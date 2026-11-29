@@ -66,6 +66,8 @@ interface EView {
   quest?: { mark: string; text: Phaser.GameObjects.Text }
   /** What it is, over its head while no quest mark is: the catalogue's `<tag>Mark` for one of its tags. */
   role?: Phaser.GameObjects.Image
+  /** A "z" rising over one asleep (a monster dozing). */
+  zz?: Phaser.GameObjects.Text
   /** The player: the tile it walks to; drawn chasing it at the walking pace (walk()). */
   walker?: { x: number; y: number; t: number }
   /** A flyer (a companion): where it heads; it is drawn gliding there, not stepped tile by tile. */
@@ -807,6 +809,14 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: v.role, y: -2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
       }
       v.role?.setVisible(show)
+      // a monster dozing (docs/creatures.md §25) breathes a "z" over its head
+      const dozing = v.snap.statuses.includes('dozing')
+      if (dozing && !v.zz) {
+        v.zz = this.add.text(5, 0, 'z', { fontFamily: 'Pixelify Sans, monospace', fontSize: '16px', color: '#e8f0ff', stroke: '#22304a', strokeThickness: 3, fontStyle: 'bold' }).setOrigin(0.5, 1).setResolution(2).setScale(0.5)
+        this.markLayer(v).add(v.zz)
+        this.tweens.add({ targets: v.zz, y: -6, alpha: 0.2, duration: 1200, repeat: -1, ease: 'Sine.easeOut' })
+      }
+      if (!dozing && v.zz) (this.tweens.killTweensOf(v.zz), v.zz.destroy(), (v.zz = undefined))
       this.positionHeadMarks(v)
     }
   }
@@ -843,7 +853,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Keep visible marks three pixels above the body's displayed top, regardless of scale or posture. */
   private positionHeadMarks(v: EView): void {
-    if (!v.markLayer || (!v.quest && !v.role?.visible)) return
+    if (!v.markLayer || (!v.quest && !v.role?.visible && !v.zz)) return
     v.markLayer.setPosition(0, v.body.getBounds().top - v.root.y - 3)
   }
 
@@ -1897,6 +1907,7 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.killTweensOf(v.root)
     if (v.role) this.tweens.killTweensOf(v.role)
     if (v.quest) this.tweens.killTweensOf(v.quest.text)
+    if (v.zz) this.tweens.killTweensOf(v.zz)
     v.head.destroy()
     v.glow?.destroy()
     for (const s of v.dragon?.segments ?? []) s.destroy()

@@ -6,7 +6,7 @@
 // an answer none before them did: the Hollow Clerk weighs a blow and gives it back (wait it out), the bog wisp draws one
 // in to its corpse-light (step off its row), the Restless robe the dead and mend them (fell them first).
 
-import type { CreatureSkill, Effect, Rule, TypeDef } from '@openworld/engine'
+import type { CreatureSkill, Effect, Rule, StatusDef, TypeDef } from '@openworld/engine'
 import { CALL, CLING, DO, ELEMENT, HARM, POWER, kitRule, skill, unleash } from './afflictions.ts'
 
 // ------------------------------------------------------------------ the skills
@@ -198,18 +198,24 @@ export const ELITE_RULES: Rule[] = [
 
 /**
  * How each kind moves in a fight (the kits module's rout goal before its kit, tactics after): those that fight from afar keep back
- * (`keepAway` cells), the wolves run when badly hurt (`fleeBelow`) and go round as a pack (`pack`).
+ * (`keepAway` cells), the wolves run when badly hurt (`fleeBelow`) and go round as a pack (`pack`); the living sleep at
+ * their hour (`dozes`, the doze goal, docs/creatures.md §25): the beasts, the slimes, the crab and the whelp at night, the
+ * bat and the spider by day. The dead, the golems, the spirits, the imp and the sporecap never do.
  */
-export const CREATURE_TACTICS: Record<string, { keepAway?: number; fleeBelow?: number; pack?: boolean; harry?: number; rally?: number }> = {
+export const CREATURE_TACTICS: Record<string, { keepAway?: number; fleeBelow?: number; pack?: boolean; harry?: number; rally?: number; dozes?: 'night' | 'day' }> = {
   [`${C}/imp/fire_imp`]: { keepAway: 3 },
   [`${C}/wisp/storm_wisp`]: { keepAway: 3 },
   [`${C}/undead/ghost`]: { keepAway: 2 },
-  [`${C}/beast/wolf`]: { fleeBelow: 0.2, pack: true },
-  [`${C}/beast/frost_wolf`]: { fleeBelow: 0.2, pack: true },
+  [`${C}/beast/wolf`]: { fleeBelow: 0.2, pack: true, dozes: 'night' },
+  [`${C}/beast/frost_wolf`]: { fleeBelow: 0.2, pack: true, dozes: 'night' },
+  [`${C}/beast/boar`]: { dozes: 'night' },
+  [`${C}/crab`]: { dozes: 'night' },
+  [`${C}/whelp`]: { dozes: 'night' },
+  ...Object.fromEntries(['green', 'fire', 'frost', 'spark', 'water'].map((k) => [`${C}/slime/${k}_slime`, { dozes: 'night' as const }])),
   [BOG_WISP]: { keepAway: 3 },
   [RESTLESS]: { keepAway: 3 },
-  [`${C}/beast/bat`]: { harry: 2 },
-  [`${C}/spider`]: { harry: 2 },
+  [`${C}/beast/bat`]: { harry: 2, dozes: 'day' },
+  [`${C}/spider`]: { harry: 2, dozes: 'day' },
   [`${C}/undead/zombie`]: { rally: 8 },
   [`${C}/undead/skeleton`]: { rally: 8 },
 }
@@ -254,3 +260,41 @@ export const WEB_RULES: Rule[] = [
     tree: { if: { param: { key: 'status', cmp: 'stage' } }, then: DO({ op: 'destroy' }), else: 'inherit' },
   }),
 ]
+
+// ------------------------------------------------------------------ kin fallen (docs/creatures.md §26)
+
+/**
+ * What a kind makes of one of its kin felled within six cells of it (combat/defeat tells them): the beasts that hunt
+ * together and the crab rage at it, as Monster Hunter's monsters do, quicker and harder for twenty seconds; the bat, the
+ * imp and the whelp break and run, as Diablo's Fallen do when one of them drops. The wolf and the frost wolf are one kin.
+ * The dead, the golems, the spirits and the slimes make nothing of it.
+ */
+export const KIN_FALL: { kin: string[]; then: 'rage' | 'rout' }[] = [
+  { kin: [`${C}/beast/wolf`, `${C}/beast/frost_wolf`], then: 'rage' },
+  { kin: [`${C}/beast/boar`], then: 'rage' },
+  { kin: [`${C}/spider`], then: 'rage' },
+  { kin: [`${C}/crab`], then: 'rage' },
+  { kin: [`${C}/beast/bat`], then: 'rout' },
+  { kin: [`${C}/imp/fire_imp`], then: 'rout' },
+  { kin: [`${C}/whelp`], then: 'rout' },
+]
+
+export const KIN_STATUSES: StatusDef[] = [
+  { id: 'enraged', name: L('enraged', '暴怒'), duration: 200, clears: ['dozing', 'routed'], props: { atk: 2, attackHaste: 0.3, moveHaste: 0.3 } },
+  { id: 'routed', name: L('routed', '溃逃'), duration: 80, clears: ['dozing'] },
+]
+
+const KIN_THEN: Record<'rage' | 'rout', Effect[]> = {
+  rage: [{ op: 'addStatus', status: 'enraged' }, { op: 'emote', mood: 'angry' }, { op: 'log', text: L('{host} rages at its fallen kin!', '{host}为倒下的同伴暴怒！') }],
+  rout: [{ op: 'addStatus', status: 'routed' }, { op: 'emote', mood: 'sad' }, { op: 'log', text: L('{host} breaks and flees!', '{host}惊慌失措地逃走了！') }],
+}
+
+export const KIN_RULES: Rule[] = KIN_FALL.flatMap(({ kin, then }) =>
+  kin.map((type) => ({
+    id: `kin/${then}/${type.split('/').pop()}`,
+    doc: `One of its kin felled near it (docs/creatures.md §26): it ${then === 'rage' ? 'rages, quicker and harder for a while' : 'breaks and runs for a while'}.`,
+    host: { type },
+    on: 'impulse/notify',
+    tree: { if: { all: [{ param: { key: 'what', cmp: 'kin-fell' } }, { any: kin.map((k) => ({ param: { key: 'kind', cmp: k } })) }] }, then: DO(...KIN_THEN[then]), else: 'inherit' },
+  })),
+)
