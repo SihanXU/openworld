@@ -90,6 +90,7 @@ const POWER: Amount = { param: 'power' }
 /** The tools that knock a built thing loose whole (core/strike): it can be picked up and set up again elsewhere. */
 const KNOCKS_LOOSE = ['tool:axe', 'tool:pickaxe', 'tool:hammer']
 const ELEMENT = { param: 'element' }
+const SNEAK_STRIKE: Effect[] = [remove('dozing'), { op: 'hurt', amount: { param: 'power', mul: 2 }, blow: true }, { op: 'foe' }, vfx('hit'), log('{host} is struck in its sleep!', '{host}在睡梦中挨了一记偷袭！')]
 /** What a blow carries beyond its power, passed on to the strike (combat.ts): a bleed it opens, health it draws back, a relic's affliction, a status it ends (Shatter, a detonation). */
 const WOUND = { bleed: { param: 'bleed' }, drain: { param: 'drain' }, afflict: { param: 'afflict' }, afflictFor: { param: 'afflictFor' }, ends: { param: 'ends' } }
 /** What burning takes from a thing with durability (nothing from one without: it cannot break). */
@@ -385,16 +386,20 @@ const BODIES: Rule[] = [
   }),
   rule({
     id: 'combat/struck',
-    doc: 'An actor struck takes the blow as anything with durability does — as well as what struck works on what it is made of (world-model.md §6.1, §6.8; a frozen one shatters under a blunt or earthen blow); the one who struck becomes its foe; the element of the blow reaches it.',
+    doc: 'An actor struck takes the blow as anything with durability does — as well as what struck works on what it is made of (world-model.md §6.1, §6.8; a frozen one shatters under a blunt or earthen blow; one dozing takes the first blow twice over, a sneak strike, and wakes: docs/creatures.md §25); the one who struck becomes its foe; the element of the blow reaches it.',
     host: ACTOR,
     on: 'impulse/strike',
     tree: IF(
       all(has('host', 'frozen'), any(param('edge', 'blunt'), param('element', 'earth'))),
       DO(remove('frozen'), { op: 'hurt', amount: { param: 'power', mul: 1.5 }, blow: true }, { op: 'foe' }, vfx('shatter')),
       IF(
-        { param: { key: 'element', cmp: { ne: '' } } },
-        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
-        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit')),
+        has('host', 'dozing'),
+        IF({ param: { key: 'element', cmp: { ne: '' } } }, DO(...SNEAK_STRIKE, emit('element', 'host', { element: ELEMENT, power: POWER })), DO(...SNEAK_STRIKE)),
+        IF(
+          { param: { key: 'element', cmp: { ne: '' } } },
+          DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
+          DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit')),
+        ),
       ),
     ),
   }),

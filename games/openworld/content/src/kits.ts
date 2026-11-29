@@ -198,18 +198,24 @@ export const ELITE_RULES: Rule[] = [
 
 /**
  * How each kind moves in a fight (the kits module's rout goal before its kit, tactics after): those that fight from afar keep back
- * (`keepAway` cells), the wolves run when badly hurt (`fleeBelow`) and go round as a pack (`pack`).
+ * (`keepAway` cells), the wolves run when badly hurt (`fleeBelow`) and go round as a pack (`pack`); the living sleep at
+ * their hour (`dozes`, the doze goal, docs/creatures.md §25): the beasts, the slimes, the crab and the whelp at night, the
+ * bat and the spider by day. The dead, the golems, the spirits, the imp and the sporecap never do.
  */
-export const CREATURE_TACTICS: Record<string, { keepAway?: number; fleeBelow?: number; pack?: boolean; harry?: number; rally?: number }> = {
+export const CREATURE_TACTICS: Record<string, { keepAway?: number; fleeBelow?: number; pack?: boolean; harry?: number; rally?: number; dozes?: 'night' | 'day' }> = {
   [`${C}/imp/fire_imp`]: { keepAway: 3 },
   [`${C}/wisp/storm_wisp`]: { keepAway: 3 },
   [`${C}/undead/ghost`]: { keepAway: 2 },
-  [`${C}/beast/wolf`]: { fleeBelow: 0.2, pack: true },
-  [`${C}/beast/frost_wolf`]: { fleeBelow: 0.2, pack: true },
+  [`${C}/beast/wolf`]: { fleeBelow: 0.2, pack: true, dozes: 'night' },
+  [`${C}/beast/frost_wolf`]: { fleeBelow: 0.2, pack: true, dozes: 'night' },
+  [`${C}/beast/boar`]: { dozes: 'night' },
+  [`${C}/crab`]: { dozes: 'night' },
+  [`${C}/whelp`]: { dozes: 'night' },
+  ...Object.fromEntries(['green', 'fire', 'frost', 'spark', 'water'].map((k) => [`${C}/slime/${k}_slime`, { dozes: 'night' as const }])),
   [BOG_WISP]: { keepAway: 3 },
   [RESTLESS]: { keepAway: 3 },
-  [`${C}/beast/bat`]: { harry: 2 },
-  [`${C}/spider`]: { harry: 2 },
+  [`${C}/beast/bat`]: { harry: 2, dozes: 'day' },
+  [`${C}/spider`]: { harry: 2, dozes: 'day' },
   [`${C}/undead/zombie`]: { rally: 8 },
   [`${C}/undead/skeleton`]: { rally: 8 },
 }
