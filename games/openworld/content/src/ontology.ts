@@ -346,6 +346,8 @@ export const STATUSES: StatusDef[] = [
   { id: 'adrenaline', name: { en: 'adrenaline', zh: '肾上腺素' }, duration: 50, every: 10 },
   // knocked senseless a moment (a Shield Bash, a Charge, actives.ts): it cannot move or strike
   { id: 'stunned', name: { en: 'stunned', zh: '眩晕' }, duration: 15, immobilize: true },
+  // a minor monster asleep at its kind's hour (kits module doze.ts): curled up, it ends as it moves; the first blow on it is a sneak strike (rules.ts combat/struck)
+  { id: 'dozing', name: { en: 'dozing', zh: '打盹' }, pose: 'sit', untilMove: true },
   // a slime that came off a felled one (rules.ts combat/split): half its size, and it splits no further
   { id: 'split_off', name: { en: 'split off', zh: '分裂体' } },
 ]
@@ -795,7 +797,7 @@ export function buildOntology(): Ontology {
   for (const kind of Object.keys(CREATURE_ROLES)) types[kind] = { ...types[kind], tags: [...(types[kind].tags ?? []), 'elemental-affinity'], props: { ...types[kind].props, ...affinityOf(types, kind) } }
   // how each moves in a fight: keeping back, fleeing hurt, a pack's flank (kits.ts CREATURE_TACTICS)
   for (const [kind, t] of Object.entries(CREATURE_TACTICS))
-    types[kind] = { ...types[kind], ...(t.pack && { tags: [...(types[kind].tags ?? []), 'pack'] }), props: { ...types[kind].props, ...(t.keepAway && { keepAway: t.keepAway }), ...(t.fleeBelow && { fleeBelow: t.fleeBelow }), ...(t.harry && { harry: t.harry }), ...(t.rally && { rally: t.rally }) } }
+    types[kind] = { ...types[kind], ...(t.pack && { tags: [...(types[kind].tags ?? []), 'pack'] }), props: { ...types[kind].props, ...(t.keepAway && { keepAway: t.keepAway }), ...(t.fleeBelow && { fleeBelow: t.fleeBelow }), ...(t.harry && { harry: t.harry }), ...(t.rally && { rally: t.rally }), ...(t.dozes && { dozes: t.dozes }) } }
   return {
     // the systems this game takes from the engine's modules (module.ts), installed in this order
     modules: MODULES,
@@ -813,7 +815,7 @@ export function buildOntology(): Ontology {
     kits: { ...KITS, ...ELITE_KITS, ...BOSS_KITS },
     encounters: BOSS_ENCOUNTERS,
     // danger first of all (but a boss's fight): what harms one is left or put right (engine wellbeing.ts)
-    goals: ['encounter', 'danger', 'rout', 'kit', 'tactics', 'threat', 'social', 'follow', 'need', 'residentWork', 'schedule', 'home', 'idle'],
+    goals: ['encounter', 'danger', 'doze', 'rout', 'kit', 'tactics', 'threat', 'social', 'follow', 'need', 'residentWork', 'schedule', 'home', 'idle'],
     // the people's social life (docs/npc-sandbox.md): deeds and their fines, the watches, the numbers, the talk panel's verbs
     deeds: DEEDS,
     laws: LAWS,

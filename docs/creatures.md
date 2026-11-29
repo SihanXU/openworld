@@ -520,3 +520,27 @@ Quest's and Zelda's chuchus do: the blob you hit comes apart and the halves come
 Checks: `tools/test/split.test.ts` holds that every minor slime has the rule and the King none; and, on the real
 Ford, that a fire slime of 11 health and 6 attack felled leaves two fire slimes of 6 health and 6 attack, split off,
 with no chance of a piece and a mind of their own, and that felling those two leaves none.
+## 25. Asleep (2026-11-29)
+
+A monster was always awake: the only way to come at one was head on. Now the living ones sleep at their hour, as
+Breath of the Wild's camps sleep through the night and Monster Hunter's monsters curl up in their nests, and one
+crept up on can be struck before it knows, as a sneak strike is in Breath of the Wild, Skyrim and Dishonored.
+
+- **Who, and when.** A kind's `dozes` (content kits.ts `CREATURE_TACTICS`, a prop of its type): the wolves, the boar,
+  the crab, the whelp and the five minor slimes at night; the bat and the cave spider by day. The dead, the golems,
+  the wisps, the imp and the sporecap never sleep, nor do the elites and the bosses.
+- **Lying down.** The kits module's `doze` goal (doze.ts), tried after `danger` and before the fight's goals: at its
+  hour, within two cells of where it lives and with no foe in its sight, it asks itself to settle (the `settle`
+  impulse every actor answers) into the status `dozing`, a posture drawn curled up (`sit`) that ends as soon as it
+  moves. While it lasts it holds still and takes nothing up.
+- **Waking.** A foe within three cells that is not sneaking, one that struck it, one of its kind fighting within
+  four cells, or the end of its hour: the goals after `doze` then take it up, and its first step gets it up. So the
+  player who sneaks (V) can come right up to it; one who walks up wakes it at three cells and sees the "!" (§18).
+- **The sneak strike.** The first blow on one dozing is twice its power, and it wakes (content rules.ts
+  `combat/struck`, with a log line). A blow's element still reaches it as before.
+- **Looks.** The page draws a "z" rising over one dozing (scene.ts), and the posture curls the body down.
+
+Checks: `tools/test/doze.test.ts` holds that ten or more minor kinds doze and none of them is an elite, a dead one,
+a golem or a wisp; that a bat by day settles down dozing at home with the player out of its sight, stays asleep as the
+player sneaks up beside it, takes 6 from a blow of 3 and 3 from the next; that one walking up beside it wakes it and
+it comes on; and that a wolf by day does not doze. Without the struck rule's change the second check fails.
