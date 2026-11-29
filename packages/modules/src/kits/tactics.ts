@@ -5,7 +5,8 @@
 // - the tag `pack`: one of a pack goes round to the foe's far side from a packmate already beside it (a flank), even
 //   past the foe's other sides;
 // - `harry` (cells): its blow struck, it falls back that far until it may strike again (hit and run);
-// - `rally` (cells): seeing no foe itself, it comes on toward the foe of one of its kind that near already in a fight.
+// - `rally` (cells): seeing no foe itself, it comes on toward the foe of one of its kind that near already in a fight;
+// - the status `routed` (one of its kin felled, content kits.ts KIN_FALL): it runs from its foe while it lasts.
 // Taking nothing up, it leaves the fight to the kit and threat goals as before.
 
 import { fireSafety, homeNow, type Dir, type Engine, type Entity, type Pos, type Scene } from '@openworld/engine'
@@ -72,7 +73,8 @@ export function tacticsGoal(eng: Engine, e: Entity, sc: Scene, mode: 'rout' | 'p
   const pack = mode === 'place' && w.hasTag(e, 'pack')
   const harry = mode === 'place' ? w.num(e, 'harry', 0) : 0
   const rally = mode === 'place' ? w.num(e, 'rally', 0) : 0
-  if (!keepAway && !fleeBelow && !pack && !harry && !rally) return false
+  const routed = mode === 'rout' && w.hasStatus({ e: e.id }, 'routed')
+  if (!keepAway && !fleeBelow && !pack && !harry && !rally && !routed) return false
   const pos = w.posOf(e)!
   const pace = () => eng.setCooldown(e.id, eng.combat.delay(e, w.num(e, 'speed', 6), 'move'))
   const may = mayStand(eng, e, sc)
@@ -86,7 +88,7 @@ export function tacticsGoal(eng: Engine, e: Entity, sc: Scene, mode: 'rout' | 'p
     return true
   }
   // hurt past its line: it runs, as far from its foe as each step takes it (within its leash)
-  if (fleeBelow && w.num(e, 'hp') <= w.num(e, 'maxHp', 1) * fleeBelow) {
+  if (routed || (fleeBelow && w.num(e, 'hp') <= w.num(e, 'maxHp', 1) * fleeBelow)) {
     if (stepBy(eng, e, (x, y) => (may(x, y) ? manhattan(seen.at, { x, y }) : -1))) {
       e.ai.state = 'flee'
       pace()

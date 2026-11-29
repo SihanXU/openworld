@@ -13,7 +13,7 @@ import { ORCHARD_RULES } from './orchard.ts'
 import { MARKET_RULES } from './market.ts'
 import { LIFE_RULES } from './life.ts'
 import { CROP_GROWTH_RULE, waterCrop } from './farming.ts'
-import { ELITE_RULES, KIT_RULES, WEB_RULES } from './kits.ts'
+import { ELITE_RULES, KIN_RULES, KIT_RULES, WEB_RULES } from './kits.ts'
 import { DROP_RULES } from './drops.ts'
 import { AFFLICTION_RULES } from './afflictions.ts'
 import { BOSS_KIT_RULES } from './bosses.ts'
@@ -326,6 +326,8 @@ const DEFEAT: Effect[] = [
   emit('notify', 'actor', { what: 'defeat', xp: { prop: 'maxHp', of: 'host' }, trophy: { prop: 'trophy', of: 'host' }, trophyChance: { prop: 'trophyChance', of: 'host' } }),
   // the story hears what fell, and to whom (quests count it)
   vfx('poof', 'tileOf:host'),
+  // its kin about see it fall, and rage or run as their kind does (kits.ts KIN_FALL)
+  emit('notify', { around: 6 }, { what: 'kin-fell', kind: { typeOf: 'host' } }, { filter: { type: 'actor/creature', notTags: ['boss'] } }),
   log('{host} is defeated.', '{host}被打倒了。'),
   { op: 'breakdown', still: true },
 ]
@@ -2198,4 +2200,4 @@ const GENERAL: Rule[] = [
   }),
 ]
 
-export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...SOCIAL_RULES, ...FAITH_RULES, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...TENTS, ...BUILDING, ...HOMESTEAD_RULES, ...WATER_RULES, ...PROCESSING_RULES, ...ORCHARD_RULES, ...MARKET_RULES, ...GENERAL, ...LIFE_RULES, ...AFFLICTION_RULES, ...KIT_RULES, ...ELITE_RULES, ...WEB_RULES, ...DROP_RULES, ...BOSS_KIT_RULES, ...ADVANCEMENT_RULES, ...VILLAGE_SHOP_RULES, ...FISHING_RULES, ...DRESSER_RULES]
+export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...SOCIAL_RULES, ...FAITH_RULES, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...TENTS, ...BUILDING, ...HOMESTEAD_RULES, ...WATER_RULES, ...PROCESSING_RULES, ...ORCHARD_RULES, ...MARKET_RULES, ...GENERAL, ...LIFE_RULES, ...AFFLICTION_RULES, ...KIT_RULES, ...ELITE_RULES, ...WEB_RULES, ...KIN_RULES, ...DROP_RULES, ...BOSS_KIT_RULES, ...ADVANCEMENT_RULES, ...VILLAGE_SHOP_RULES, ...FISHING_RULES, ...DRESSER_RULES]

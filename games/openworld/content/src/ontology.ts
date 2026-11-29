@@ -23,7 +23,7 @@ import { FOG, FOG_EVERY } from './bossrooms.ts'
 import { FAITH_STATUSES } from './faith.ts'
 import { FLOWER_CROPS, GARDEN_SPECIES, VEGETABLE_CROPS, cropHours } from './crops.ts'
 import { BOSSES, BOSS_ENCOUNTERS, BOSS_KITS, BOSS_TYPES } from './bosses.ts'
-import { CREATURE_TACTICS, ELITE_KITS, KIT_TYPES, KITS } from './kits.ts'
+import { CREATURE_TACTICS, ELITE_KITS, KIN_STATUSES, KIT_TYPES, KITS } from './kits.ts'
 import { CREATURE_DROPS } from './drops.ts'
 import { CREATURE_ROLES, CREATURE_STATS, FIERCE, FIERCE_STATUS } from './levels.ts'
 import { affinityOf } from './affinities.ts'
@@ -808,7 +808,7 @@ export function buildOntology(): Ontology {
       refusal: { en: 'I will not harm a child.', zh: '我不会伤害孩子。' },
     },
     types,
-    statuses: Object.fromEntries([...STATUSES, FIERCE_STATUS, ...BOON_STATUSES, ...SOCIAL_STATUSES, ...FAITH_STATUSES, ...SKILL_STATUSES].map((s) => [s.id, s])),
+    statuses: Object.fromEntries([...STATUSES, FIERCE_STATUS, ...BOON_STATUSES, ...SOCIAL_STATUSES, ...FAITH_STATUSES, ...SKILL_STATUSES, ...KIN_STATUSES].map((s) => [s.id, s])),
     // the creatures' own skills (kits.ts, docs/creatures.md), taken up by the kit goal before they fight as before
     // every monster's skills, the minor monsters' (kits.ts) and the bosses' (bosses.ts), and the boss fights that take
     // theirs up in turn (docs/skills.md)
