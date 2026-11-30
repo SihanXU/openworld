@@ -5,7 +5,7 @@ import { icon, mountWindow, type IconName } from './components/index.ts'
 // one is tracked (the tracker, the markers, a companion's guidance). The commission board (docs/quests.md §3) opens here too:
 // the favours on offer, to take on.
 
-import type { Frame, JournalQuest, QuestOffer } from '@openworld/engine'
+import { boardOffers, type Frame, type JournalQuest, type QuestOffer } from '@openworld/engine'
 import { $, esc, locale, t, tx } from './common.ts'
 
 type Tab = 'active' | 'done' | 'failed'
@@ -17,6 +17,7 @@ export class QuestLog {
   private tab: Tab = 'active'
   /** The board being read (its id), or none: the journal. */
   private boardOf?: string
+  private boardOnly?: string[]
   /** The quest whose log is open (its id): the latest of a tab otherwise. */
   private openId?: string
 
@@ -30,19 +31,20 @@ export class QuestLog {
     return !this.host.classList.contains('hidden')
   }
 
-  show(f?: Frame, board?: string): void {
+  show(f?: Frame, board?: string, only?: string[]): void {
     this.host.classList.remove('hidden')
     this.boardOf = board
+    this.boardOnly = board ? only : undefined
     this.sig = ''
     if (f) this.render(f)
   }
 
   render(f: Frame): void {
     const q = f.quests
-    const sig = JSON.stringify([q?.journal, q?.board, q?.tracked, this.tab, this.openId, this.boardOf, t('qTitle')])
+    const sig = JSON.stringify([q?.journal, q?.board, q?.tracked, this.tab, this.openId, this.boardOf, this.boardOnly, t('qTitle')])
     if (sig === this.sig) return
     this.sig = sig
-    if (this.boardOf) return this.renderBoard(q?.board ?? [], this.boardOf)
+    if (this.boardOf) return this.renderBoard(boardOffers(q?.board ?? [], this.boardOnly), this.boardOf)
     const all = q?.journal ?? []
     const state = (x: JournalQuest) => (x.state === 'active' ? 'active' : x.state)
     const list = all.filter((x) => state(x) === this.tab)

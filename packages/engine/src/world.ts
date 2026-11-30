@@ -3,7 +3,7 @@
 import { LOOK_TAG, lookProblems, lookTags, wornLook } from './looks.ts'
 import { calendarAt, type Calendar, type WeatherSpan, isNight } from './calendar.ts'
 import { CELL_SPACES, WAY_TAGS, cellId, parseCellId, splitLayers, type CellSpace, type Layers } from './cells.ts'
-import { OntologyIndex } from './ontology.ts'
+import { isA, OntologyIndex } from './ontology.ts'
 import { usePieces } from './stacks.ts'
 import { nextRandom } from './rng.ts'
 import { dropLevels, faceCells } from './relief.ts'
@@ -1382,7 +1382,10 @@ export class World {
     if (e.statuses && Object.keys(e.statuses).length) this.statusful.add(e.id)
     this.statusIndex(e.id)
     // (a thing brought back with its map, as it was put away, keeps its clocks as they were)
-    if (!opts.again) this.startStage(e)
+    if (!opts.again) {
+      this.startStage(e)
+      if (e.place.on === 'tile') this.startPlacementClocks(e)
+    }
     return e
   }
 
@@ -1443,11 +1446,33 @@ export class World {
   place(e: Entity, to: Place): void {
     this.guard('place', e)
     this.placeable(e, to)
+    const held = (p: Place) => p.on === 'inside' || p.on === 'hand'
+    const from = e.place
     this.detach(e)
     e.place = to
     if (to.on === 'tile' || to.on === 'resident') this.indexAdd(e)
     else this.attach(e)
     if (this.statusful.has(e.id)) this.statusIndex(e.id)
+    // taken into a hand or a holder, or out of one: its clocks begin again from now — a kept clock catches up only the time
+    // it lay where the clock comes to it (a bucket out in the rain, never the hours it was carried: docs/logs/0027). One who
+    // goes off the map and comes back (`resident`) keeps its clocks: its morning, its hunger, are had while away.
+    if (held(from) !== held(to)) this.restartClocks(e.id)
+    if (from.on !== 'tile' && to.on === 'tile') this.startPlacementClocks(e)
+  }
+
+  /** Forget how far a thing's clocks had come (`state.paces`), ready for a new placement. */
+  private restartClocks(id: Id): void {
+    const paces = this.state.paces
+    if (!paces) return
+    for (const p of this.onto.data.periods ?? []) delete paces[`${p.name}|${id}`]
+  }
+
+  /** Record placement immediately, so leaving before the next tick still leaves a clock to catch up. */
+  private startPlacementClocks(e: Entity): void {
+    for (const p of this.onto.data.periods ?? []) {
+      if (!p.fromPlacement || typeof p.host === 'string' || (p.host.type && !isA(e.type, p.host.type)) || !matches(this, e, p.host)) continue
+      ;(this.state.paces ??= {})[`${p.name}|${e.id}`] = { done: 0, at: this.state.tick }
+    }
   }
 
   /**
@@ -1659,8 +1684,9 @@ export class World {
     return isNight(this.hour(), this.nightShift())
   }
 
-  calendar(): Calendar {
-    return calendarAt(this.state.tick, this.state.seed, this.weather)
+  /** The calendar now, or at another tick (a clock's hour caught up after an absence: docs/logs/0025). */
+  calendar(tick = this.state.tick): Calendar {
+    return calendarAt(tick, this.state.seed, this.weather)
   }
 
   // ---------------------------------------------------------------- the story's own state (world-model.md §3)

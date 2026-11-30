@@ -25,7 +25,7 @@ Held Ground grows with the main line, chapter by chapter, and carries a little o
 - **Tone (0003):** new grounds are safe by day, dangerous at night.
 - **P1:** no moral dilemma. Wardens are beasts or things of the place, never people. Nobody is asked to choose who
   suffers.
-- **Still open: O3 — are new grounds tied to the main line?** This design assumes **yes**: each opens after its
+- **O3, decided 2026-11-26 (0017): yes, tied to the chapters.** (Was: still open — are new grounds tied to the main line?) This design assumes **yes**: each opens after its
   chapter's Seal-bearer falls. The alternative is grounds opened by land level alone. Everything below works either
   way; only the gate changes.
 

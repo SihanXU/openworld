@@ -2,8 +2,8 @@
 // the sprinkler, the millstone and bread, the cask, the orchard and the sheep — each played through its rules in a sandbox.
 
 import { describe, expect, it } from 'vitest'
-import { OntologyIndex, RuleLibrary, SANDBOX_MAP, TICKS_PER_DAY, buildSandbox, madeOf, type Engine, type ScenarioEntity } from '@openworld/engine'
-import { BASE_RULES, BREWS_FOR, RECIPE_BY_ID, TREE_GROWS, buildOntology, priceOf } from '../src/index.ts'
+import { OntologyIndex, RuleLibrary, SANDBOX_MAP, TICKS_PER_DAY, TICKS_PER_HOUR, buildSandbox, madeOf, tickAt, type Engine, type ScenarioEntity } from '@openworld/engine'
+import { BASE_RULES, BREWS_FOR, MILLS_FOR, RECIPE_BY_ID, TREE_GROWS, buildOntology, priceOf } from '../src/index.ts'
 
 const onto = buildOntology()
 const index = new OntologyIndex(onto)
@@ -43,26 +43,95 @@ describe('a bucket holds as many draughts as it is well made', () => {
   })
 })
 
-describe('the rain barrel', () => {
-  const barrel = (stored = 0): ScenarioEntity => ({ key: 'barrel', type: 'fixture/farm/rain_barrel', x: 2, y: 1, props: { stored } })
+describe('a bucket left out in the rain (docs/logs/0026)', () => {
+  const rainy = (eng: Engine) => { eng.world.weather = [{ day: eng.world.calendar().day, weather: 'rain' }] }
+  const hour = (eng: Engine, key: string) => period(eng, key, 'rain')
 
-  it('catches a bucketful in each hour of rain, up to three; nothing in the dry', () => {
-    const eng = patch([barrel()])
-    period(eng, 'barrel', 'rain')
-    expect(eng.world.num(get(eng, 'barrel'), 'stored')).toBe(0)
-    eng.world.weather = [{ day: eng.world.calendar().day, weather: 'rain' }]
-    for (let i = 0; i < 5; i++) period(eng, 'barrel', 'rain')
-    expect(eng.world.num(get(eng, 'barrel'), 'stored')).toBe(3)
+  it('an empty one catches a draught an hour, up to what it holds', () => {
+    const eng = patch([{ key: 'pail', type: 'item/vessel/bucket/empty', x: 2, y: 1 }])
+    hour(eng, 'pail')
+    expect(get(eng, 'pail').type).toBe('item/vessel/bucket/empty')
+    rainy(eng)
+    hour(eng, 'pail')
+    expect(get(eng, 'pail').type).toBe('item/vessel/bucket/water')
+    expect(eng.world.num(get(eng, 'pail'), 'fill')).toBe(1)
+    for (let i = 0; i < 12; i++) hour(eng, 'pail')
+    expect(eng.world.num(get(eng, 'pail'), 'fill')).toBe(10)
   })
 
-  it('fills an empty bucket and has a bucketful less; dry, it gives nothing', () => {
-    const eng = patch([barrel(1), { key: 'pail', type: 'item/vessel/bucket/empty', x: 2, y: 2, heldBy: 'actor' }])
-    eng.act('use', 'actor', { e: 'barrel' })
+  it('a master\'s bucket fills to its fifteen; one of milk catches nothing', () => {
+    const eng = patch([
+      { key: 'pail', type: 'item/vessel/bucket/water', x: 2, y: 1, props: { draughts: 15, fill: 14 } },
+      { key: 'milk', type: 'item/vessel/bucket/milk', x: 3, y: 1 },
+    ])
+    rainy(eng)
+    for (let i = 0; i < 3; i++) (hour(eng, 'pail'), hour(eng, 'milk'))
+    expect(eng.world.num(get(eng, 'pail'), 'fill')).toBe(15)
+    expect(get(eng, 'milk').type).toBe('item/vessel/bucket/milk')
+  })
+
+  it('away, it still catches the rain: the hours missed are caught up, each with its own weather (docs/logs/0027)', () => {
+    const eng = patch([{ key: 'pail', type: 'item/vessel/bucket/empty', x: 2, y: 1 }])
+    const w = eng.world
+    w.state.tick = tickAt(2, 7)
+    for (let i = 0; i < 2; i++) eng.tick()
+    w.weather = [{ day: 2, from: 9, to: 11, weather: 'rain' }, { day: 2, weather: 'sun' }]
+    // the clock jumps thirteen hours (as a map left behind is caught up when one comes back), then runs on
+    w.state.tick = tickAt(2, 20)
+    for (let i = 0; i < 40; i++) eng.tick()
     expect(get(eng, 'pail').type).toBe('item/vessel/bucket/water')
-    expect(eng.world.num(get(eng, 'barrel'), 'stored')).toBe(0)
-    const dry = patch([barrel(0), { key: 'pail', type: 'item/vessel/bucket/empty', x: 2, y: 2, heldBy: 'actor' }])
-    dry.act('use', 'actor', { e: 'barrel' })
-    expect(get(dry, 'pail').type).toBe('item/vessel/bucket/empty')
+    expect(w.num(get(eng, 'pail'), 'fill')).toBe(2)
+  })
+
+  it('carried through the rain, then set down: only the hours after it lies out count (docs/logs/0027)', () => {
+    const eng = patch([{ key: 'pail', type: 'item/vessel/bucket/empty', x: 2, y: 1 }])
+    const w = eng.world
+    w.weather = [{ day: 2, from: 0, to: 8, weather: 'sun' }, { day: 2, weather: 'rain' }]
+    // out on the ground in the dry morning (its clock running), then taken up at eight
+    w.state.tick = tickAt(2, 7)
+    for (let i = 0; i < 30; i++) eng.tick()
+    w.state.tick = tickAt(2, 8) - 10
+    for (let i = 0; i < 5; i++) eng.tick()
+    eng.author(() => w.place(get(eng, 'pail'), { on: 'inside', holder: 'actor' }))
+    // four rainy hours carried, then set down on the ground again
+    const dropped = tickAt(2, 12) + 10
+    w.state.tick = dropped
+    eng.author(() => w.place(get(eng, 'pail'), { on: 'tile', map: SANDBOX_MAP, x: 2, y: 1 }))
+    while (w.state.tick < dropped + TICKS_PER_HOUR - 1) eng.tick()
+    expect(get(eng, 'pail').type).toBe('item/vessel/bucket/empty')
+    // Its first hour on the ground is complete.
+    eng.tick()
+    expect(get(eng, 'pail').type).toBe('item/vessel/bucket/water')
+    expect(w.num(get(eng, 'pail'), 'fill')).toBe(1)
+  })
+
+  it('catches the hours away even when the player leaves in the tick they put it down', () => {
+    const eng = patch([{ key: 'pail', type: 'item/vessel/bucket/empty', x: 2, y: 2, heldBy: 'actor' }])
+    const w = eng.world
+    const other = 'other'
+    eng.loadChunk({ map: { ...w.map(SANDBOX_MAP)!, id: other }, entities: [] })
+    w.state.tick = tickAt(2, 8) + 20
+    rainy(eng)
+    const drop = eng.controls.plan('put', { x: 2, y: 1 })!
+    eng.controls.run(drop, true)
+    expect(get(eng, 'pail').place).toMatchObject({ on: 'tile', map: SANDBOX_MAP })
+    eng.author(() => eng.teleport(w.player, { map: other, x: 2, y: 2 }))
+    w.state.tick += 3 * TICKS_PER_HOUR
+    eng.author(() => eng.teleport(w.player, { map: SANDBOX_MAP, x: 2, y: 2 }))
+    for (let i = 0; i < 8; i++) eng.tick()
+    expect(w.num(get(eng, 'pail'), 'fill')).toBe(3)
+  })
+
+  it('its clock comes only to one lying on the ground: carried, it catches nothing', () => {
+    const eng = patch([
+      { key: 'out', type: 'item/vessel/bucket/empty', x: 2, y: 1 },
+      { key: 'held', type: 'item/vessel/bucket/empty', x: 2, y: 2, inside: 'actor' },
+    ])
+    rainy(eng)
+    eng.world.state.tick = Math.ceil(eng.world.state.tick / 600) * 600 - 1
+    for (let i = 0; i < 602; i++) eng.tick()
+    expect(get(eng, 'out').type).toBe('item/vessel/bucket/water')
+    expect(get(eng, 'held').type).toBe('item/vessel/bucket/empty')
   })
 })
 
@@ -144,6 +213,66 @@ describe('the cask', () => {
     expect(lying(eng, 'item/food/cider')).toBe(3)
     expect(w.num(get(eng, 'cask'), 'batch')).toBe(0)
     expect(w.prop(get(eng, 'cask'), 'makes')).toBe('')
+  })
+})
+
+describe('the waterwheel turns the millstone', () => {
+  // water at (0,0); the wheel at (1,0) beside the water and the stone; the stone at (1,1), the water two steps from it
+  const mill = (wheel = true, wheat = 10) => patch([
+    { key: 'mill', type: 'fixture/machine/millstone', x: 1, y: 1 },
+    ...(wheel ? [{ key: 'wheel', type: 'fixture/machine/waterwheel', x: 1, y: 0 }] : []),
+    ...Array.from({ length: wheat }, (_, i) => ({ key: `wheat${i}`, type: 'item/material/wheat', x: 2, y: 1, inside: 'actor' })),
+  ], 'grass', [2, 1])
+  const put = (eng: Engine, n: number) => {
+    for (let i = 0; i < n; i++) eng.act('use', 'actor', { e: 'mill' }, { instrument: { e: `wheat${i}` } })
+  }
+
+  it('takes wheat put into it, and grinds five into two of flour an hour, as long as five more are in it', () => {
+    const eng = mill()
+    const w = eng.world
+    put(eng, 4)
+    expect(w.num(get(eng, 'mill'), 'batch')).toBe(4)
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(false)
+    put(eng, 10)
+    expect(w.num(get(eng, 'mill'), 'batch')).toBe(10)
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(true)
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(2)
+    expect(w.num(get(eng, 'mill'), 'batch')).toBe(5)
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(4)
+    expect(w.num(get(eng, 'mill'), 'batch')).toBe(0)
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(false)
+  })
+
+  it('without a wheel, or with no water near, the millstone takes nothing put into it: it is turned by hand', () => {
+    const bare = mill(false)
+    put(bare, 1)
+    expect(bare.world.get('wheat0')).toBeDefined()
+    expect(bare.world.num(get(bare, 'mill'), 'batch')).toBe(0)
+    // the stone and the wheel moved off, away from the water
+    const dry = mill()
+    dry.author(() => {
+      dry.relocate(get(dry, 'mill'), { map: SANDBOX_MAP, x: 3, y: 3 })
+      dry.relocate(get(dry, 'wheel'), { map: SANDBOX_MAP, x: 3, y: 4 })
+      dry.relocate(get(dry, 'actor'), { map: SANDBOX_MAP, x: 2, y: 3 })
+    })
+    put(dry, 1)
+    expect(dry.world.get('wheat0')).toBeDefined()
+  })
+
+  it('stops while its wheel is gone, and goes on when it is back', () => {
+    const eng = mill(true, 5)
+    put(eng, 5)
+    expect(eng.world.hasStatus({ e: 'mill' }, 'grinding')).toBe(true)
+    const wheel = get(eng, 'wheel')
+    eng.author(() => eng.relocate(wheel, { map: SANDBOX_MAP, x: 4, y: 4 }))
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(0)
+    expect(eng.world.hasStatus({ e: 'mill' }, 'grinding')).toBe(true)
+    eng.author(() => eng.relocate(wheel, { map: SANDBOX_MAP, x: 1, y: 0 }))
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(2)
   })
 })
 

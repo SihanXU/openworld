@@ -1092,6 +1092,12 @@
             },
             "panel": {
               "type": "string"
+            },
+            "only": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": [
@@ -2750,7 +2756,8 @@
                   "enum": [
                     "contents",
                     "tile",
-                    "map"
+                    "map",
+                    "area"
                   ]
                 },
                 "match": {
@@ -2758,6 +2765,10 @@
                 },
                 "cmp": {
                   "$ref": "#/definitions/Bounds"
+                },
+                "radius": {
+                  "type": "number",
+                  "description": "For `in: 'area'`: how far around, 1–3 cells."
                 },
                 "stacks": {
                   "type": "boolean",

@@ -594,9 +594,9 @@ export class Menu {
   }
 
   /** The commission board was read (docs/quests.md §3): the favours on offer, in the journal's sheet. */
-  openBoard(who: string): void {
+  openBoard(who: string, only?: string[]): void {
     this.close()
-    this.quests.show(this.frame, who)
+    this.quests.show(this.frame, who, only)
   }
 
   /** A trainer opened the choice of profession. */

@@ -869,7 +869,8 @@
                   "enum": [
                     "contents",
                     "tile",
-                    "map"
+                    "map",
+                    "area"
                   ]
                 },
                 "match": {
@@ -877,6 +878,10 @@
                 },
                 "cmp": {
                   "$ref": "#/definitions/Bounds"
+                },
+                "radius": {
+                  "type": "number",
+                  "description": "For `in: 'area'`: how far around, 1–3 cells."
                 },
                 "stacks": {
                   "type": "boolean",
@@ -1892,7 +1897,11 @@
         },
         "egg": {
           "$ref": "#/definitions/Selector",
-          "description": "Loose gatherable eggs on the home ground."
+          "description": "Loose gatherable eggs on the home ground (a feed order gathers them into its warehouse: docs/logs/0021)."
+        },
+        "milkPail": {
+          "$ref": "#/definitions/Selector",
+          "description": "The empty vessel a feed order takes from its warehouse to milk an authorized milkable animal (docs/logs/0021)."
         },
         "warehouse": {
           "$ref": "#/definitions/Selector",
@@ -2737,7 +2746,11 @@
         },
         "kept": {
           "type": "boolean",
-          "description": "Kept for each host as a paced one is: a host off the active map when it came has it once it is seen again (a merchant away at six o'clock still has its morning). The rules guard what must come once a day."
+          "description": "Kept for each host as a paced one is: a host off the active map when it came has it once it is seen again (a merchant away at six o'clock still has its morning). The rules guard what must come once a day. A thing taken into a hand or a holder, or out of one, begins its clocks again (`World.place`): a bucket left out catches the rain of the hours it lay there while one was away, never of those it was carried (docs/logs/0027)."
+        },
+        "fromPlacement": {
+          "type": "boolean",
+          "description": "For an entity clock, start the first full interval when placed on the ground. A new or held thing starts at placement."
         },
         "tendedBy": {
           "type": "string",

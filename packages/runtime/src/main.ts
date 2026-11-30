@@ -736,7 +736,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
       const panels = m.frame.fx.filter((x): x is Extract<FxEvent, { t: 'panel' }> => x.t === 'panel')
       for (const x of panels) {
         if (x.panel === 'profession') menu.openProfession()
-        else if (x.panel === 'board') x.by && menu.openBoard(x.by)
+        else if (x.panel === 'board') x.by && menu.openBoard(x.by, x.only)
         else if (x.panel === 'shop' || x.panel.startsWith('shop:')) menu.openShop(x.panel === 'shop' ? undefined : x.panel.slice(5))
         else if (x.panel.startsWith('station:')) x.by && menu.openStation(x.panel.slice(8), x.by)
         else if (menu.openPanel(x.panel, x.by)) break

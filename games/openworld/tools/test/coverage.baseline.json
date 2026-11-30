@@ -1,8 +1,8 @@
 {
  "totals": {
-  "specific": 89492,
-  "generic": 46057,
-  "undefined": 112234
+  "specific": 89524,
+  "generic": 46409,
+  "undefined": 112561
  },
  "byRule": {
   "board/read": 9,
@@ -27,11 +27,11 @@
   "combat/struck": 62,
   "core/fish": 8,
   "core/open-close": 204,
-  "core/put": 45627,
+  "core/put": 45978,
   "core/put-bound": 1,
   "core/read": 297,
   "core/receive-lava": 351,
-  "core/take": 346,
+  "core/take": 347,
   "core/use": 84,
   "creature/not-taken": 2,
   "creature/offered": 4,
@@ -43,11 +43,12 @@
   "element/thaw-ice": 8,
   "farm/dig-up": 134,
   "farm/fertilize": 88,
+  "farm/fill-ditch": 2,
   "farm/harvest": 44,
   "farm/pick": 198,
   "farm/plant-acorn": 6,
   "farm/sow": 22,
-  "farm/till": 12,
+  "farm/till": 24,
   "farm/water": 176,
   "fire/warm-hands": 72,
   "fixture/receive": 75867,
@@ -65,7 +66,7 @@
   "furniture/pavilion": 9,
   "furniture/sit-bench": 9,
   "furniture/sit-chair": 9,
-  "home/crate": 1044,
+  "home/crate": 1047,
   "home/rod-panel": 2,
   "home/stall": 9,
   "mine/spent": 132,
@@ -82,7 +83,7 @@
   "station/loom": 9,
   "station/mill": 9,
   "station/workbench": 9,
-  "tile/handle": 329,
+  "tile/handle": 338,
   "use/blade": 1024,
   "use/cook": 75,
   "use/drink": 28,
@@ -90,22 +91,21 @@
   "use/eat": 96,
   "use/eat-medicine": 4,
   "use/fill": 27,
-  "use/fire": 2415,
+  "use/fire": 2422,
   "use/hammer": 190,
   "use/hoe": 168,
-  "use/oil": 688,
+  "use/oil": 690,
   "use/pickaxe": 190,
   "use/polearm": 420,
   "use/read": 4,
   "use/rope": 114,
   "use/shovel": 166,
   "use/sickle": 168,
-  "use/spell": 1020,
-  "use/water": 1200,
+  "use/spell": 1022,
+  "use/water": 1204,
   "use/weapon": 840,
   "village/shop-books": 9,
   "village/shop-store": 9,
-  "water/barrel-look": 9,
   "water/bridge": 1,
   "water/sprinkler-look": 9,
   "water/sprinkler-pour": 4,
@@ -114,1788 +114,1788 @@
   "wood/uproot": 2
  },
  "byHole": {
-  "core/handle": 1430,
+  "core/handle": 1439,
   "core/offered": 134,
-  "core/strike": 10608,
-  "core/use": 99571,
+  "core/strike": 10636,
+  "core/use": 99860,
   "tile/handle": 144,
-  "use/weapon": 347
+  "use/weapon": 348
  },
  "byHand": {
   "(empty hand)": {
    "specific": 185,
-   "generic": 430,
-   "undefined": 430
+   "generic": 431,
+   "undefined": 432
   },
   "item/weapon/blade/sword": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blade/dagger": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blade/axe": {
    "specific": 321,
-   "generic": 130,
-   "undefined": 246
+   "generic": 131,
+   "undefined": 247
   },
   "item/weapon/blade/dragonsbane": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blade/katana": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blunt/cross": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blade/scimitar": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blunt/club": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blunt/mace": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blunt/warhammer": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/polearm/spear": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/polearm/halberd": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/ranged/bow": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/magic/wand": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/magic/staff": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blade/dagger/nightfang": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blade/dagger/mirrorshard": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/ranged/bow/galestring": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/weapon/ranged/bow/starfall": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/magic/staff/emberheart": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/weapon/magic/staff/rimecrown": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/armor/helmet": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/parrying_dagger": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/breastplate": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/pauldrons": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/cloak": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/belt": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/hat": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/hood": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/boots": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/jerkin": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/robe": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/quiver": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/scabbard": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/rosary": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/tome": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/gloves": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/tool/pickaxe": {
    "specific": 318,
-   "generic": 130,
-   "undefined": 249
+   "generic": 131,
+   "undefined": 250
   },
   "item/tool/shovel": {
-   "specific": 373,
-   "generic": 130,
-   "undefined": 194
+   "specific": 380,
+   "generic": 131,
+   "undefined": 188
   },
   "item/tool/hoe": {
    "specific": 312,
-   "generic": 130,
-   "undefined": 255
+   "generic": 131,
+   "undefined": 256
   },
   "item/tool/sickle": {
    "specific": 329,
-   "generic": 130,
-   "undefined": 238
+   "generic": 131,
+   "undefined": 239
   },
   "item/tool/fishing_rod": {
    "specific": 398,
-   "generic": 130,
-   "undefined": 169
+   "generic": 131,
+   "undefined": 170
   },
   "item/tool/smith_hammer": {
    "specific": 319,
-   "generic": 130,
-   "undefined": 248
+   "generic": 131,
+   "undefined": 249
   },
   "item/tool/knife": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/tool/rope": {
    "specific": 493,
-   "generic": 130,
-   "undefined": 74
+   "generic": 131,
+   "undefined": 75
   },
   "item/tool/flint": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/tool/broom": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/tool/lockpick": {
    "specific": 395,
-   "generic": 130,
-   "undefined": 172
+   "generic": 131,
+   "undefined": 173
   },
   "item/light/torch": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/light/candle": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/light/lantern": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/vessel/bucket/empty": {
    "specific": 227,
-   "generic": 130,
-   "undefined": 340
+   "generic": 131,
+   "undefined": 341
   },
   "item/vessel/bucket/water": {
-   "specific": 563,
-   "generic": 130,
+   "specific": 564,
+   "generic": 131,
    "undefined": 4
   },
   "item/vessel/bucket/oil": {
-   "specific": 562,
-   "generic": 130,
+   "specific": 563,
+   "generic": 131,
    "undefined": 5
   },
   "item/vessel/flask/empty": {
    "specific": 227,
-   "generic": 130,
-   "undefined": 340
+   "generic": 131,
+   "undefined": 341
   },
   "item/vessel/flask/water": {
-   "specific": 563,
-   "generic": 130,
+   "specific": 564,
+   "generic": 131,
    "undefined": 4
   },
   "item/vessel/flask/oil": {
-   "specific": 562,
-   "generic": 130,
+   "specific": 563,
+   "generic": 131,
    "undefined": 5
   },
   "item/vessel/flask/holy_water": {
-   "specific": 563,
-   "generic": 130,
+   "specific": 564,
+   "generic": 131,
    "undefined": 4
   },
   "item/vessel/waterskin/full": {
-   "specific": 563,
-   "generic": 130,
+   "specific": 564,
+   "generic": 131,
    "undefined": 4
   },
   "item/vessel/waterskin/empty": {
    "specific": 227,
-   "generic": 130,
-   "undefined": 340
+   "generic": 131,
+   "undefined": 341
   },
   "item/vessel/cup": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/vessel/plate": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/vessel/pot": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/food/bread": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/apple": {
    "specific": 222,
-   "generic": 130,
-   "undefined": 345
+   "generic": 131,
+   "undefined": 346
   },
   "item/food/cheese": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/fish/raw": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/cooked": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/meat/raw": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/meat/cooked": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/chicken/raw": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/chicken/cooked": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/mushroom/raw": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/mushroom/roasted": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/berries": {
    "specific": 222,
-   "generic": 130,
-   "undefined": 345
+   "generic": 131,
+   "undefined": 346
   },
   "item/food/carrot": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/turnip": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/tomato": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/pumpkin": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/parsnip": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/potato": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/radish": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/cauliflower": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/melon": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/corn": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/blueberry": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/strawberry": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/pepper": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/eggplant": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/egg/raw": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/egg/boiled": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/pie": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/honey": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/wine": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/ale": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/potion/healing": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/potion/antidote": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/potion/fire_resist": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/potion/mystery": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/material/log": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/plank": {
    "specific": 219,
-   "generic": 129,
-   "undefined": 349
+   "generic": 130,
+   "undefined": 350
   },
   "item/material/stick": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/stone": {
    "specific": 219,
-   "generic": 129,
-   "undefined": 349
+   "generic": 130,
+   "undefined": 350
   },
   "item/material/grass": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/material/coal": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/iron_ore": {
    "specific": 220,
-   "generic": 130,
-   "undefined": 347
+   "generic": 131,
+   "undefined": 348
   },
   "item/material/gold_ore": {
    "specific": 220,
-   "generic": 130,
-   "undefined": 347
+   "generic": 131,
+   "undefined": 348
   },
   "item/material/iron_ingot": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/gold_ingot": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/steel_bar": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/flower": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/herb": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/material/fireweed": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/frostcap": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/feather": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/bone": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/slime_gel": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/venom_sac": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/ectoplasm": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/cloth": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/leather": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/wool": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/wax": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/salt": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/ash": {
    "specific": 262,
-   "generic": 130,
-   "undefined": 305
+   "generic": 131,
+   "undefined": 306
   },
   "item/seed/wheat": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/herb": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/berry": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/sunflower": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/flower/sunflower": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/seed/orchid": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/flower/orchid": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/seed/sunrose": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/flower/sunrose": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/seed/rose": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/flower/rose": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/seed/tulip": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/flower/tulip": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/seed/carrot": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/turnip": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/tomato": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/pumpkin": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/parsnip": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/potato": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/radish": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/cauliflower": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/melon": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/corn": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/blueberry": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/strawberry": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/pepper": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/eggplant": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/seed/acorn": {
    "specific": 224,
-   "generic": 130,
-   "undefined": 343
+   "generic": 131,
+   "undefined": 344
   },
   "item/material/wheat": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/thornmark": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/fertilizer": {
    "specific": 262,
-   "generic": 130,
-   "undefined": 305
+   "generic": 131,
+   "undefined": 306
   },
   "item/material/feed": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/bouquet": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/bait": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/crate_hen": {
-   "specific": 348,
+   "specific": 349,
    "generic": 0,
-   "undefined": 349
+   "undefined": 350
   },
   "item/misc/crate_calf": {
-   "specific": 348,
+   "specific": 349,
    "generic": 0,
-   "undefined": 349
+   "undefined": 350
   },
   "item/misc/crate_sheep": {
-   "specific": 348,
+   "specific": 349,
    "generic": 0,
-   "undefined": 349
+   "undefined": 350
   },
   "item/material/flour": {
    "specific": 223,
-   "generic": 130,
-   "undefined": 344
+   "generic": 131,
+   "undefined": 345
   },
   "item/food/cider": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/fruit_wine": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/seed/apple": {
    "specific": 224,
-   "generic": 130,
-   "undefined": 343
+   "generic": 131,
+   "undefined": 344
   },
   "item/vessel/bucket/milk": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/sunfish": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/perch": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/catfish": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/eel": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/pike": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/dawnscale": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/carp": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/misc/old_boot": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/gem": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/coin_pouch": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/ring": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/amulet": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/earring": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/goblet": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/crown": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/ancient_ring_shard": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/book": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/scroll": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/letter": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/map": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/proclamation": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/document/skillbook": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/document/almanac": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/relic/crown_of_thorns": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/misc/warm_ember": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/ninth_nail": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/band": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/relic/oath_thorn": {
    "specific": 219,
-   "generic": 129,
-   "undefined": 349
+   "generic": 130,
+   "undefined": 350
   },
   "item/misc/bundle": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/bundle/loose": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/order_seal": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/document/writ_of_relief": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/valuable/scallop": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/relic/post_chain": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/war_drum": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/novice_scourge": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/left_banner": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/relic/scale_of_hunger": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/blue_scarf": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/key/granary": {
    "specific": 382,
-   "generic": 130,
-   "undefined": 185
+   "generic": 131,
+   "undefined": 186
   },
   "item/relic/holy_wood": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/ferry_coin": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/kite": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/weapon/polearm/spear/holy_lance": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/document/road_pass": {
    "specific": 219,
-   "generic": 130,
-   "undefined": 348
+   "generic": 131,
+   "undefined": 349
   },
   "item/valuable/scallop/sworn": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/key": {
    "specific": 382,
-   "generic": 130,
-   "undefined": 185
+   "generic": 131,
+   "undefined": 186
   },
   "item/misc/bell": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/flute": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/lute": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/dice": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/doll": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/mirror": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/skull": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/feather_quill": {
    "specific": 395,
-   "generic": 130,
-   "undefined": 172
+   "generic": 131,
+   "undefined": 173
   },
   "item/misc/ink": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/soap": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/firework": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/bomb": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/snowball": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/clothing/hat/jellycrown": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/cloak/tidecloak": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/jerkin/gelhide": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/gloves/emberjelly": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/belt/sparkcord": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/boots/rimejelly": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/hood/frostfang": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/cloak/wolfpelt": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/breastplate/carapace": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/hat/sporecap": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/gloves/silkspinner": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/belt/tuskbelt": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/boots/batwing": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/amulet/wraithlocket": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/earring/gravebell": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/ring/bonering": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/amulet/rimeheart": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/earring/stormspark": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/ring/impember": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/amulet/cyclopseye": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/earring/cindertear": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/ring/whelpfang": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/ring/ledgerring": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/earring/fenlight": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/amulet/whiterobe": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/helmet/wardenhelm": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/breastplate/stoneheart": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/weapon/blade/sword/frostfang_frostfang_sword": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blade/dagger/frostfang_briar_dirk": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blade/axe/frostfang_bearded_axe": {
    "specific": 321,
-   "generic": 130,
-   "undefined": 246
+   "generic": 131,
+   "undefined": 247
   },
   "item/weapon/blade/scimitar/redmarch_red_talwar": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blunt/club/tithe_vale_club": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blunt/mace/tithe_vale_mace": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/blunt/warhammer/tithe_millstone_maul": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/polearm/spear/tithe_granary_guard_s_spear": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/polearm/halberd/palefen_mire_glaive": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/ranged/bow/palefen_yew_bow": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/magic/wand/holy_hallowed_wand": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/weapon/magic/staff/altar_highland_staff": {
    "specific": 307,
-   "generic": 130,
-   "undefined": 260
+   "generic": 131,
+   "undefined": 261
   },
   "item/armor/helmet/holy_hallowed_helmet": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/breastplate/holy_hallowed_breastplate": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/pauldrons/redmarch_redmarch_pauldrons": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/jerkin/frostfang_elkhide_jerkin": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/cloak/holy_hallowed_cloak": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/belt/redmarch_lash_cord_girdle": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/hat/redmarch_redmarch_hat": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/boots/redmarch_hobnailed_boots": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/robe/palefen_fenland_robe": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/gloves/palefen_gravedigger_s_gloves": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/tool/pickaxe/redmarch_redmarch_pickaxe": {
    "specific": 318,
-   "generic": 130,
-   "undefined": 249
+   "generic": 131,
+   "undefined": 250
   },
   "item/tool/shovel/frostfang_snow_shovel": {
-   "specific": 373,
-   "generic": 130,
-   "undefined": 194
+   "specific": 380,
+   "generic": 131,
+   "undefined": 188
   },
   "item/tool/hoe/tithe_dry_field_hoe": {
    "specific": 312,
-   "generic": 130,
-   "undefined": 255
+   "generic": 131,
+   "undefined": 256
   },
   "item/tool/sickle/tithe_barley_sickle": {
    "specific": 329,
-   "generic": 130,
-   "undefined": 238
+   "generic": 131,
+   "undefined": 239
   },
   "item/tool/smith_hammer/redmarch_redmarch_smith_hammer": {
    "specific": 319,
-   "generic": 130,
-   "undefined": 248
+   "generic": 131,
+   "undefined": 249
   },
   "item/tool/knife/frostfang_flensing_knife": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/ring/palefen_mourning_ring": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/amulet/palefen_moth_locket": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/earring/palefen_fenland_earring": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/quiver/redmarch_horse_archer_s_quiver": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/tome/altar_psalter": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/hood/frostfang_snow_hood": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/tool/rope/altar_climbing_rope": {
    "specific": 493,
-   "generic": 130,
-   "undefined": 74
+   "generic": 131,
+   "undefined": 75
   },
   "item/tool/broom/holy_nave_broom": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/tool/fishing_rod/frostfang_ice_fishing_rod": {
    "specific": 398,
-   "generic": 130,
-   "undefined": 169
+   "generic": 131,
+   "undefined": 170
   },
   "item/light/torch/redmarch_signal_torch": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/light/candle/tithe_tithe_candle": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/light/lantern/palefen_ferryman_s_lantern": {
-   "specific": 566,
-   "generic": 130,
+   "specific": 567,
+   "generic": 131,
    "undefined": 1
   },
   "item/vessel/cup/altar_novice_s_cup": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/vessel/plate/holy_gilt_plate": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/vessel/pot/tithe_gruel_pot": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/food/bread/tithe_barley_loaf": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/cheese/redmarch_mare_s_curd": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/pie/tithe_turnip_pasty": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/honey/altar_abbey_honey": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/wine/holy_spiced_wine": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/ale/frostfang_juniper_ale": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/apple/redmarch_sun_dried_apricot": {
    "specific": 222,
-   "generic": 130,
-   "undefined": 345
+   "generic": 131,
+   "undefined": 346
   },
   "item/food/berries/redmarch_rosehips": {
    "specific": 222,
-   "generic": 130,
-   "undefined": 345
+   "generic": 131,
+   "undefined": 346
   },
   "item/food/fish/raw/frostfang_arctic_char": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/food/fish/cooked/palefen_smoked_eel": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/meat/cooked/redmarch_spit_roast_mutton": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/food/mushroom/raw/palefen_gravemoss_morel": {
    "specific": 226,
-   "generic": 130,
-   "undefined": 341
+   "generic": 131,
+   "undefined": 342
   },
   "item/potion/healing/holy_myrrh_elixir": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/potion/antidote/tithe_salt_purge": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/material/cloth/redmarch_red_felt": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/leather/altar_goatskin": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/wool/altar_highland_wool": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/salt/tithe_salt_bloom": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/herb/frostfang_sea_wormwood": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/material/feather/palefen_crow_feather": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/material/log/palefen_bog_oak": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/coin_pouch/frostfang_sealskin_purse": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/gem/redmarch_fire_agate": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/book/altar_rule_of_the_abbey": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/scroll/redmarch_muster_scroll": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/letter/holy_letter_of_safe_conduct": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/document/map/holy_map_of_the_holy_city": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/bell/frostfang_ship_s_bell": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/flute/redmarch_signal_horn": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/lute/frostfang_coast_fiddle": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/dice/frostfang_walrus_ivory_dice": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/doll/tithe_corn_dolly": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/feather_quill/palefen_crow_quill": {
    "specific": 395,
-   "generic": 130,
-   "undefined": 172
+   "generic": 131,
+   "undefined": 173
   },
   "item/misc/ink/altar_illuminator_s_gold_ink": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/soap/tithe_ash_soap": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/key/altar_reliquary_key": {
    "specific": 382,
-   "generic": 130,
-   "undefined": 185
+   "generic": 131,
+   "undefined": 186
   },
   "item/potion/fire_resist/redmarch_ember_ward_draught": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/material/wax/tithe_tally_wax": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/misc/mirror/palefen_veiled_mirror": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/valuable/goblet/tithe_guildmaster_s_goblet": {
    "specific": 218,
-   "generic": 130,
-   "undefined": 349
+   "generic": 131,
+   "undefined": 350
   },
   "item/food/chicken/cooked/holy_roast_capon": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/parrying_dagger/redmarch_main_gauche": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/helmet/watch": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/pauldrons/thornward": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/breastplate/ashguard": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/gloves/ashguard": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/belt/ashenwatch": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/boots/pitman": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/hood/reliquary": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/cloak/ferryman": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/hat/wildwood": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/earring/wildwood": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/amulet/lashmark": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/ring/turnedback": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/armor/jerkin/ashenwatch": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/clothing/robe/pilgrims": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   },
   "item/valuable/crown/elect": {
    "specific": 221,
-   "generic": 130,
-   "undefined": 346
+   "generic": 131,
+   "undefined": 347
   }
  },
  "byTarget": {
@@ -2224,7 +2224,7 @@
    "generic": 2,
    "undefined": 288
   },
-  "fixture/sign/questboard": {
+  "fixture/sign/questboard/commissions": {
    "specific": 421,
    "generic": 2,
    "undefined": 288
@@ -2884,11 +2884,6 @@
    "generic": 1,
    "undefined": 337
   },
-  "fixture/farm/rain_barrel": {
-   "specific": 389,
-   "generic": 1,
-   "undefined": 321
-  },
   "fixture/farm/sprinkler": {
    "specific": 386,
    "generic": 1,
@@ -2898,6 +2893,11 @@
    "specific": 386,
    "generic": 1,
    "undefined": 324
+  },
+  "fixture/machine/waterwheel": {
+   "specific": 377,
+   "generic": 1,
+   "undefined": 333
   },
   "fixture/machine/cask": {
    "specific": 390,
@@ -3270,9 +3270,9 @@
    "undefined": 339
   },
   "tile:grass": {
-   "specific": 31,
+   "specific": 33,
    "generic": 352,
-   "undefined": 328
+   "undefined": 326
   },
   "tile:drygrass": {
    "specific": 27,
@@ -3285,9 +3285,9 @@
    "undefined": 332
   },
   "tile:dirt": {
-   "specific": 31,
+   "specific": 33,
    "generic": 352,
-   "undefined": 328
+   "undefined": 326
   },
   "tile:path": {
    "specific": 27,
@@ -3355,14 +3355,14 @@
    "undefined": 332
   },
   "tile:sand": {
-   "specific": 31,
+   "specific": 33,
    "generic": 352,
-   "undefined": 328
+   "undefined": 326
   },
   "tile:snow": {
-   "specific": 31,
+   "specific": 33,
    "generic": 352,
-   "undefined": 328
+   "undefined": 326
   },
   "tile:ice": {
    "specific": 27,
@@ -3510,19 +3510,24 @@
    "undefined": 332
   },
   "tile:farmland": {
-   "specific": 53,
+   "specific": 55,
    "generic": 352,
-   "undefined": 306
+   "undefined": 304
   },
   "tile:mud": {
    "specific": 27,
    "generic": 352,
    "undefined": 332
   },
-  "tile:salt": {
-   "specific": 31,
+  "tile:ditch": {
+   "specific": 32,
    "generic": 352,
-   "undefined": 328
+   "undefined": 327
+  },
+  "tile:salt": {
+   "specific": 33,
+   "generic": 352,
+   "undefined": 326
   },
   "tile:spring": {
    "specific": 27,
