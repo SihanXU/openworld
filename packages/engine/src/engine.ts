@@ -2080,26 +2080,30 @@ export class Engine {
     for (const p of w.onto.data.periods ?? []) {
       // a host may keep its own pace (everyProp, paceBy): the period comes on as its pace is each tick
       // (hunger: hungry, or asleep, slower), what it has come carried over a change of pace — never at
-      // once on a change, never a stretch at the old pace after it; the first on the clock's own beat
-      const own = !!p.everyProp || !!p.paceBy || !!p.kept
+      // once on a change, never a stretch at the old pace after it. Placement clocks start when set down.
+      const own = !!p.everyProp || !!p.paceBy || !!p.kept || (typeof p.host !== 'string' && !!p.fromPlacement)
       if (!own && t % p.every !== 0) continue
       // hosts back from away that had the slot of their day that sees to what this clock brings (a meal)
       const tended: Ref[] = []
+      // a slot caught up after an absence: the tick it was due (its event's `at`: the weather of that hour, docs/logs/0025)
+      const due = new Map<Id, number>()
       const comes = (e: Entity): boolean => {
         const every = Math.max(1, Math.round((p.everyProp ? w.num(e, p.everyProp, p.every) : p.every) * this.paceOf(p, e)))
         const k = `${p.name}|${e.id}`
-        // first seen: as far as the clock's own beat has come; then the ticks gone by (a jump of the
-        // clock, a step on the overworld, counts too: one a tick until it has caught up)
-        // how far it has come toward its next: the ticks gone by since, over its interval as its pace is now (kept
-        // with the state, `paces`, so a loaded save keeps its phase)
+        // The saved progress keeps its phase on load. Without it, a placement clock starts afresh;
+        // other clocks join their usual beat. A jump of the clock catches up one slot per tick.
         const paces = (w.state.paces ??= {})
-        let was = paces[k] ?? { done: (((t - 1) % every) + every) % every / every, at: t - 1 }
+        let was = paces[k] ?? (p.fromPlacement
+          ? { done: 0, at: t }
+          : { done: (((t - 1) % every) + every) % every / every, at: t - 1 })
         // back from away past a slot of its day that sees to it (a meal had at home): the time away runs from there
         const fed = p.tendedBy && paces[k] && t - was.at > 1 ? this.wellbeing.tendedSince(e, p.tendedBy, was.at) : undefined
         if (fed !== undefined) (tended.push({ e: e.id }), (was = { done: 0, at: fed }))
         const done = was.done + (t - was.at) / every
         if (done < 1 - 1e-9) return ((paces[k] = { done, at: t }), false)
         paces[k] = { done: Math.max(0, done - 1), at: t }
+        const when = Math.round(t - (done - 1) * every)
+        if (when < t) due.set(e.id, when)
         return true
       }
       const hosts: Ref[] =
@@ -2111,7 +2115,7 @@ export class Engine {
               .filter((e) => (own ? comes(e) : true))
               .map((e) => ({ e: e.id }))
       for (const h of tended) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name, tended: p.tendedBy! }, origin: 'world' })
-      for (const h of hosts) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name }, origin: 'world' })
+      for (const h of hosts) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name, ...(due.has(h.e) && { at: due.get(h.e)! }) }, origin: 'world' })
     }
   }
 
@@ -2176,7 +2180,9 @@ export class Engine {
   loadChunk(chunk: MapChunk): void {
     const s = this.world.state
     s.maps[chunk.map.id] = chunk.map
-    this.write(() => this.chunks.arrive(chunk))
+    this.write(() => {
+      if (this.chunks.arrive(chunk)) for (const h of this.hooks.afterLoadChunk) h(chunk.map.id)
+    })
     this.mapArrived(chunk.map.id)
     // a map as it was made, or as it was put away (a save leaves its relations out): where it starts, not events
     this.diffMap(chunk.map.id, true)

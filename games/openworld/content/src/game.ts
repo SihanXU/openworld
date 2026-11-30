@@ -9,6 +9,7 @@ import { BASE_RULES } from './rules.ts'
 import { CHAPEL_SIGN } from './village.ts'
 import { SET_DEFS, setOfSlot } from './sets.ts'
 import { SOCIAL } from './social.ts'
+import { migrateRainBarrels } from './migrateRainBarrels.ts'
 
 /** The forged sets' ids (each profession's armour; its trinkets are `<id>_trinkets`). */
 const FORGED = new Set(SET_DEFS.map((s) => s.id))
@@ -16,6 +17,9 @@ const FORGED = new Set(SET_DEFS.map((s) => s.id))
 /** This game's own save history: what its older saves kept that the world reads otherwise now. */
 function upgradeSave(eng: Engine): void {
     const w = eng.world
+    migrateRainBarrels(w)
+    // A saved barrel can be put away with a map. Replace it as its map's entities are loaded.
+    eng.hooks.afterLoadChunk.push(() => migrateRainBarrels(w))
     for (const e of Object.values(w.state.entities)) {
       // Older crops used their finite watering deadline as the growth clock. Keep that deadline;
       // the new water supply is spent by growth, rather than making Irrigation delay it.

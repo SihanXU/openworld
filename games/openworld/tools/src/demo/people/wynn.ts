@@ -8,7 +8,8 @@ export const wynn: PersonDef = {
   role: 'child',
   name: { en: 'Wynn', zh: '温' },
   gender: 'female',
-  look: { parts: { hair: 'hair.pigtails', face: 'face.child', outfit: 'outfit.pinafore' }, colors: { hair: 'chestnut', eyes: 'hazel', skin: 'light', 'outfit.1': 'woad', 'outfit.2': 'ivory' } },
+  // shoes pinned (docs/logs/0025): the generator's small chance of none had left her barefoot
+  look: { parts: { hair: 'hair.pigtails', face: 'face.child', outfit: 'outfit.pinafore', shoes: 'shoes.shoes' }, colors: { hair: 'chestnut', eyes: 'hazel', skin: 'light', 'outfit.1': 'woad', 'outfit.2': 'ivory' } },
   age: 8,
   temperament: { personality: 'bold', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
   ties: { 'npc.maud': 'mother' },

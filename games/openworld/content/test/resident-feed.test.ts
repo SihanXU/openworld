@@ -434,3 +434,58 @@ describe('resident feeding work', () => {
     expect(eng.society.ownerOf(chick!)).toBeUndefined()
   })
 })
+
+describe('a feed order tends the herd: milks the fed cows and gathers the eggs (docs/logs/0021)', () => {
+  const stored = (eng: EngineType, type: string) => (eng.world.get('store')?.contents ?? []).filter((id) => eng.world.get(id)?.type === type).length
+  const morning = (eng: EngineType) => { eng.world.state.tick = 600 }
+
+  it('takes an empty bucket from the warehouse, milks the order\'s fed cow, and puts the bucket of milk back', () => {
+    const eng = farm()
+    eng.author(() => {
+      eng.world.add({ id: 'pail', type: 'item/vessel/bucket/empty', place: { on: 'inside', holder: 'store' } })
+      eng.world.setStatus({ e: 'cow' }, 'fed', 600 + 6000)
+    })
+    assignFeed(eng)
+    morning(eng)
+    expect(until(eng, () => stored(eng, 'item/vessel/bucket/milk') === 1)).toBe(true)
+    expect(stored(eng, 'item/vessel/bucket/empty')).toBe(0)
+    expect(eng.world.hasStatus({ e: 'cow' }, 'milked')).toBe(true)
+    // the cow was fed already: the feed is still in the warehouse
+    expect(inside(eng, 'feed', 'store')).toBe(true)
+    expect(eng.world.get('worker')!.residentWork!.cargoIds).toEqual([])
+  })
+
+  it('feeds a hungry cow first, then milks it', () => {
+    const eng = farm()
+    eng.author(() => eng.world.add({ id: 'pail', type: 'item/vessel/bucket/empty', place: { on: 'inside', holder: 'store' } }))
+    assignFeed(eng)
+    morning(eng)
+    expect(until(eng, () => stored(eng, 'item/vessel/bucket/milk') === 1, 2400)).toBe(true)
+    expect(eng.world.get('feed')).toBeUndefined()
+  })
+
+  it('says so when there is no empty bucket, and takes nothing', () => {
+    const eng = farm()
+    eng.author(() => eng.world.setStatus({ e: 'cow' }, 'fed', 600 + 6000))
+    assignFeed(eng)
+    morning(eng)
+    for (let i = 0; i < 200; i++) eng.tick()
+    expect(eng.world.get('worker')!.residentWork!.blockedReason).toMatchObject({ en: expect.stringContaining('no empty bucket') })
+    expect(eng.world.get('worker')!.residentWork!.cargoIds).toEqual([])
+    expect(inside(eng, 'feed', 'store')).toBe(true)
+  })
+
+  it('gathers the eggs lying on the ground into the warehouse, never another\'s', () => {
+    const eng = farm()
+    eng.author(() => {
+      eng.world.setStatus({ e: 'cow' }, 'fed', 600 + 6000)
+      for (const [i, x, y] of [[0, 4, 5], [1, 6, 6], [2, 8, 1]] as const) eng.world.add({ id: `egg${i}`, type: 'item/food/egg/raw', place: { on: 'tile', map: SANDBOX_MAP, x, y } })
+      eng.world.add({ id: 'theirs', type: 'item/food/egg/raw', props: { owner: 'steward' }, place: { on: 'tile', map: SANDBOX_MAP, x: 2, y: 6 } })
+    })
+    assignFeed(eng)
+    morning(eng)
+    expect(until(eng, () => stored(eng, 'item/food/egg/raw') === 3, 2400)).toBe(true)
+    expect(eng.world.get('theirs')!.place).toMatchObject({ on: 'tile', x: 2, y: 6 })
+    expect(eng.world.get('worker')!.residentWork!.cargoIds).toEqual([])
+  })
+})

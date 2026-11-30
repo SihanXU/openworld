@@ -4,9 +4,10 @@
 // forged sets' pieces, the professions' skills that went.
 
 import { describe, expect, it } from 'vitest'
-import { Game, MAINHAND, OFFHAND, RuleLibrary, type Entity } from '@openworld/engine'
+import { Game, LOOSE, MAINHAND, OFFHAND, RuleLibrary, type Entity } from '@openworld/engine'
 import { socialOf } from '@openworld/modules'
-import { BASE_RULES, GAME, PLOTS_LAYOUT, PROFESSIONS_LAYOUT, RANGER_LAYOUT, SET_DEFS, SOCIAL, STOCK_LAYOUT, STORY_RULES, buildOntology, decodeChunk, migratePlots, migrateProfessions, migrateStock } from '@openworld-game/content'
+import { BASE_RULES, GAME, PLOTS_LAYOUT, PROFESSIONS_LAYOUT, RANGER_LAYOUT, SET_DEFS, SOCIAL, STOCK_LAYOUT, STORY_RULES, buildOntology, decodeChunk, migratePlots, migrateProfessions, migrateRainBarrels, migrateStock } from '@openworld-game/content'
+import { CLIENT_GAME } from '../../client/src/game.ts'
 import { buildFord } from '../src/demo/world.ts'
 
 const onto = buildOntology()
@@ -61,9 +62,200 @@ describe('the Held Ground\'s plots and Firstlight\'s loom in an older save', () 
     eng.author(() => migratePlots(g, [chunk('haven')]))
     expect(w.get('haven.plot.loom')).toBeUndefined()
   })
+
+  it('brings the new board and tables into a Held Ground kept whole by an old save', async () => {
+    const { g, index, chunk, eng, w } = game()
+    const ids = ['haven.table.1', 'haven.table.2', 'haven.table.3']
+    eng.author(() => {
+      w.transform(w.get('haven.board')!, 'fixture/sign/questboard')
+      for (const id of ids) w.destroy(w.get(id)!)
+      w.setFact('content.haven-plots-v2', true)
+    })
+    const saved = structuredClone(g.save({ whole: true }))
+    delete saved.state.chunks?.haven
+    const previousLoad = Game.load(structuredClone(saved), index, onto, lib(), GAME.upgradeSave)
+    previousLoad.loadChunk(chunk('haven'))
+    const savedAgain = structuredClone(previousLoad.save())
+    expect(savedAgain.state.chunks?.haven?.gone).toEqual(expect.arrayContaining(ids))
+    const occupied = chunk('haven').entities.find((e) => e.id === ids[0])!.place
+    previousLoad.engine.author(() => previousLoad.engine.world.create('fixture/craft/workbench', occupied, { id: 'player.bench' }))
+    const withWorkbench = structuredClone(previousLoad.save())
+    expect(withWorkbench.state.chunks?.haven?.things?.some((e) => e.id === 'player.bench')).toBe(true)
+    for (const [old, blocked] of [[saved, false], [savedAgain, false], [withWorkbench, true]] as const) {
+      const loaded = Game.load(old, index, onto, lib(), GAME.upgradeSave)
+      const world = loaded.engine.world
+      await CLIENT_GAME.upgrade!(loaded, { index, chunk: async (id) => chunk(id) })
+      loaded.loadChunk(chunk('haven'))
+      expect(world.get('haven.board')?.type).toBe('fixture/sign/questboard/commissions')
+      const restored = blocked ? ids.slice(1) : ids
+      if (blocked) {
+        expect(world.get('player.bench')?.place).toEqual(occupied)
+        expect(world.get(ids[0])).toBeUndefined()
+      }
+      for (const id of restored) {
+        expect(world.get(id)?.type).toBe('fixture/furniture/table')
+        expect(world.state.chunks?.haven?.gone ?? []).not.toContain(id)
+      }
+      const again = Game.load(structuredClone(loaded.save()), index, onto, lib(), GAME.upgradeSave)
+      again.loadChunk(chunk('haven'))
+      expect(again.engine.world.get('haven.board')?.type).toBe('fixture/sign/questboard/commissions')
+      for (const id of restored) expect(again.engine.world.get(id)?.type).toBe('fixture/furniture/table')
+      if (blocked) {
+        expect(again.engine.world.get('player.bench')?.place).toEqual(occupied)
+        expect(again.engine.world.get(ids[0])).toBeUndefined()
+      }
+    }
+  })
+
+  it('keeps a wide fixture when a sparse save predates the new table sites', async () => {
+    const { index, chunk } = game()
+    const old = Game.create(index, onto, lib())
+    const haven = chunk('haven')
+    old.loadChunk(chunk('ford'))
+    old.loadChunk({ ...haven, entities: haven.entities
+      .filter((e) => !e.id.startsWith('haven.table.'))
+      .map((e) => e.id === 'haven.board' ? { ...e, type: 'fixture/sign/questboard' } : e) })
+    const at = { on: 'tile', map: 'haven', x: 22, y: 22 } as const
+    old.engine.author(() => old.engine.world.add({ id: 'player.long-table', type: 'fixture/furniture/table/long', place: at }))
+    const saved = structuredClone(old.save())
+    expect(saved.state.chunks?.haven?.away).toBe(true)
+    expect(saved.state.chunks?.haven?.gone ?? []).not.toContain('haven.table.1')
+    const loaded = Game.load(saved, index, onto, lib(), GAME.upgradeSave)
+    await CLIENT_GAME.upgrade!(loaded, { index, chunk: async (id) => chunk(id) })
+    loaded.loadChunk(haven)
+    const world = loaded.engine.world
+    expect(world.get('player.long-table')?.place).toEqual(at)
+    expect(world.get('haven.table.1')).toBeUndefined()
+    expect(world.get('haven.table.2')?.type).toBe('fixture/furniture/table')
+    expect(world.get('haven.table.3')?.type).toBe('fixture/furniture/table')
+    loaded.engine.author(() => world.destroy(world.get('haven.table.2')!))
+    const again = Game.load(structuredClone(loaded.save()), index, onto, lib(), GAME.upgradeSave)
+    await CLIENT_GAME.upgrade!(again, { index, chunk: async (id) => chunk(id) })
+    again.loadChunk(haven)
+    expect(again.engine.world.get('player.long-table')?.place).toEqual(at)
+    expect(again.engine.world.get('haven.table.1')).toBeUndefined()
+    expect(again.engine.world.get('haven.table.2')).toBeUndefined()
+    expect(again.engine.world.get('haven.table.3')?.type).toBe('fixture/furniture/table')
+  })
+})
+
+describe('the rain barrel of an older save (docs/logs/0026)', () => {
+  it('comes apart where it stands into its four planks and two sticks, once', () => {
+    const { eng, w } = game()
+    eng.author(() => {
+      w.add({ id: 'old.barrel', type: 'fixture/farm/rain_barrel', props: { stored: 2, holds: 3 }, place: { on: 'tile', map: 'haven', x: 20, y: 20 } })
+    })
+    const at = (type: string) => w.placedAt('haven', 20, 20).filter((e) => e.type === type).length
+    const planks = at('item/material/plank'), sticks = at('item/material/stick')
+    eng.author(() => migrateRainBarrels(w))
+    expect(w.get('old.barrel')).toBeUndefined()
+    expect([at('item/material/plank') - planks, at('item/material/stick') - sticks]).toEqual([4, 2])
+    eng.author(() => migrateRainBarrels(w))
+    expect(at('item/material/plank') - planks).toBe(4)
+  })
+
+  it('puts a held barrel\'s materials in the holder\'s inventory and frees their hand', () => {
+    const { eng, w } = game()
+    const player = w.player
+    const prior = new Set(player.contents)
+    eng.author(() => {
+      w.add({ id: 'old.held-barrel', type: 'fixture/farm/rain_barrel', place: { on: 'hand', holder: player.id } })
+    })
+    expect(player.held).toBe('old.held-barrel')
+
+    eng.author(() => migrateRainBarrels(w))
+
+    expect(player.held).toBeUndefined()
+    expect(w.get('old.held-barrel')).toBeUndefined()
+    const recovered = (player.contents ?? []).filter((id) => !prior.has(id)).map((id) => w.get(id))
+    expect(recovered.map((item) => item?.type).sort()).toEqual([
+      ...Array<string>(4).fill('item/material/plank'),
+      ...Array<string>(2).fill('item/material/stick'),
+    ])
+    for (const item of recovered) expect(item?.place).toEqual({ on: 'inside', holder: player.id })
+  })
+
+  it('leaves a packed barrel as loose materials with the same owner', () => {
+    const { eng, w } = game()
+    const at = { on: 'tile', map: 'haven', x: 20, y: 20 } as const
+    const before = new Set(w.placedAt(at.map, at.x, at.y).map((e) => e.id))
+    eng.author(() => {
+      w.add({ id: 'old.pack', type: LOOSE, place: at, props: { owner: 'player' } })
+      w.add({ id: 'old.packed-barrel', type: 'fixture/farm/rain_barrel', place: { on: 'inside', holder: 'old.pack' } })
+      migrateRainBarrels(w)
+    })
+    expect(w.get('old.pack')).toBeUndefined()
+    expect(w.get('old.packed-barrel')).toBeUndefined()
+    const recovered = w.placedAt(at.map, at.x, at.y).filter((e) => !before.has(e.id))
+    expect(recovered.filter((e) => e.type === 'item/material/plank')).toHaveLength(4)
+    expect(recovered.filter((e) => e.type === 'item/material/stick')).toHaveLength(2)
+    for (const item of recovered) expect(w.prop(item, 'owner')).toBe('player')
+  })
+
+  it('converts a barrel when restoring a map put away in a save already marked as upgraded', () => {
+    const { g, index, chunk, eng, w } = game()
+    const barrel = 'old.away-barrel'
+    const at = { map: 'haven', x: 20, y: 20 }
+    const materials = (g: Game, type: string) => g.engine.world.placedAt(at.map, at.x, at.y).filter((e) => e.type === `item/material/${type}`).length
+    const before = ['plank', 'stick'].map((type) => materials(g, type))
+    eng.author(() => {
+      w.add({ id: barrel, type: 'fixture/farm/rain_barrel', place: { on: 'tile', ...at } })
+      w.setFact('content.rain-barrels-gone', true)
+    })
+    const saved = structuredClone(g.save())
+    expect(saved.state.chunks?.haven?.things?.some((e) => e.id === barrel)).toBe(true)
+    const loaded = Game.load(saved, index, onto, lib(), GAME.upgradeSave)
+    loaded.loadChunk(chunk('ford'))
+    loaded.loadChunk(chunk('haven'))
+    expect(loaded.engine.world.get(barrel)).toBeUndefined()
+    expect(['plank', 'stick'].map((type, i) => materials(loaded, type) - before[i])).toEqual([4, 2])
+
+    const again = Game.load(structuredClone(loaded.save()), index, onto, lib(), GAME.upgradeSave)
+    again.loadChunk(chunk('haven'))
+    expect(again.engine.world.get(barrel)).toBeUndefined()
+    expect(['plank', 'stick'].map((type, i) => materials(again, type) - before[i])).toEqual([4, 2])
+  })
 })
 
 describe('the merchants of an older save', () => {
+  it('restores Gisela\'s rain tolerance when a save keeps her older tags', () => {
+    const { g, index, eng, w } = game()
+    eng.author(() => w.removeTag(w.get('npc.gisela')!, 'endures:wet'))
+    const saved = structuredClone(g.save())
+    expect(saved.state.chunks?.['@people']?.changed?.['npc.gisela']?.tags).not.toContain('endures:wet')
+    const loaded = Game.load(saved, index, onto, lib(), GAME.upgradeSave)
+    expect(loaded.engine.world.hasTag(loaded.engine.world.get('npc.gisela')!, 'endures:wet')).toBe(true)
+  })
+
+  it('a pedlar\'s goods that wait for the road come into her pack the morning after their chapter opens, an older save\'s list taking them in (docs/logs/0023)', () => {
+    const { g, index, eng, w } = game()
+    const gisela = w.get('npc.gisela')!
+    const now = String(w.prop(gisela, 'stock'))
+    expect(now).toContain('item/material/salt/redmarch_red_salt*2@world.ch2')
+    // carried from the start: only what waits for nothing
+    const has = (type: string) => (gisela.contents ?? []).filter((id) => w.get(id)?.type === type).length
+    expect(has('item/material/salt/frostfang_sea_salt')).toBe(2)
+    expect(has('item/material/salt/redmarch_red_salt')).toBe(0)
+    // as a save from before kept it (round one's list: nothing that waits), and its layout fact unset
+    eng.author(() => {
+      w.setProp(gisela, 'stock', now.split('|').filter((part) => !part.includes('@')).join('|'))
+      w.setFact(STOCK_LAYOUT, false)
+    })
+    eng.author(() => migrateStock(g, index))
+    expect(String(w.prop(gisela, 'stock')).split('|').sort()).toEqual(now.split('|').sort())
+    const morning = () => {
+      eng.author(() => w.setProp(gisela, 'restocked', -1))
+      eng.queue({ kind: 'time/period', host: { e: 'npc.gisela' }, roles: {}, params: { name: 'morning' }, origin: 'world' })
+    }
+    morning()
+    expect(has('item/material/salt/redmarch_red_salt')).toBe(0)
+    eng.author(() => w.setFact('world.ch2', true))
+    morning()
+    expect(has('item/material/salt/redmarch_red_salt')).toBe(2)
+    expect(has('item/material/wool/redmarch_fat_tail_fleece')).toBe(2)
+    expect(has('item/material/salt/tithe_rock_salt')).toBe(0)
+  })
+
   it('one who traded before keeps what it sold and sells what it sells now (every kind, at least as many); its next restock brings them', () => {
     const { g, index, eng, w } = game()
     const marta = w.get('npc.marta')!
