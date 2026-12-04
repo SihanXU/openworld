@@ -4,6 +4,7 @@
 import type { Engine, GameDef } from '@openworld/engine'
 import { HUNGER_EVERY, RESIDENT_MEAL, residentSchedule } from '@openworld/modules'
 import { STORY_RULES } from './ford.ts'
+import { migrateCloak } from './migrateCloak.ts'
 import { TERRAIN_CHARS, buildOntology } from './ontology.ts'
 import { BASE_RULES } from './rules.ts'
 import { CHAPEL_SIGN } from './village.ts'
@@ -43,6 +44,8 @@ function upgradeSave(eng: Engine): void {
         if (now !== set) w.setProp(e, 'set', now)
       }
     }
+    // the watchman's cloak, from before its wall hooks (migrateCloak.ts)
+    migrateCloak(eng)
     // Residents who came to live on the Held Ground before it had a table (docs/logs/0011) kept a day without meals:
     // their day is the residence's as it is now — two meals at the table, their day place by the hearth.
     // (the bed and the day place from the map's anchors where its map is loaded, else from the day they kept)

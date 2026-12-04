@@ -17,6 +17,8 @@ import { decor, piles, strew, unshut } from '../showcase/dress.ts'
 import { wildFloor } from '../wildfloor.ts'
 import { noise, seal, ways, woods } from './country.ts'
 import { HALLS } from '../../art/arch/plans.ts'
+import ABBEY_CRYPT from '../../../../client/src/abbey-crypt.json'
+import ABBEY_TOMB from '../../../../client/src/abbey-tomb.json'
 
 /** Edge openings: the Ford's east edge into the Rest, the Rest into the road, the road into the field and to the abbey. */
 export const PILGRIM = {
@@ -121,10 +123,12 @@ export function buildRest(): MapBuilder {
 
 /** The chapel of the Five at the Rest: the five wounds round Astra over the altar, the nave, and the priest's cell beside it. */
 export function buildRestChapel(): MapBuilder {
-  const { m, P } = flHouse('prchapel', 'waystation.chapel', 'Chapel of the Five', '五伤礼拜堂', 'floor_stone', ['nave', 'cell'], { music: 'temple' })
+  // (dressed as the user drew it, 2026-11-24: tools/src/art/rest-chapel.py, its walls, the runner, the cell's things)
+  const { m, P } = flHouse('wschapel', 'waystation.chapel', 'Chapel of the Five', '五伤礼拜堂', 'floor_stone', ['nave', 'cell'], { music: 'temple' })
   const N = P.nave
   const ax = N.x + 5
-  m.rect(ax - 1, N.y + 1, 3, N.h - 1, 'carpet')
+  // the runner from the altar to the door, deep red, gold lines and the cross on it
+  m.scenery('wschapel_runner', ax - 1, N.y + 1)
   m.fixture('fixture/sacred/altar', ax, N.y, {
     id: 'waystation.altar',
     name: L('The altar of the five wounds', '五伤祭坛'),
@@ -132,15 +136,21 @@ export function buildRestChapel(): MapBuilder {
     props: { text: 'Astra on the holy wood, carved in white stone: a crown of thorns, the scourge\'s marks, the ribs of the fast, the nails, the lance in the side. Below: WHO BEARS, IS NEAR TO GOD.', text_zh: '白石雕的阿斯特拉，钉在圣木上：头戴荆棘冠，身上有鞭痕，肋骨因断食而根根分明，手足钉着圣钉，肋旁一道枪伤。底下刻着：承受者，近于神。' },
   })
   for (const x of [ax - 3, ax + 3]) m.fixture('fixture/light/candles', x, N.y, { statuses: { lit: -1 } })
-  m.fixture('fixture/furniture/bookstand', N.x + 1, N.y + 3, { name: L('The Litany of the Five', '五苦祷文'), tags: ['readable'], props: { text: 'Suffering is not God\'s abandonment. It is the proof the debt is being paid. As long as one bears the Five, the Long Night shall not return.', text_zh: '苦难并非神的遗弃。苦难，是灾厄得以被偿还的证明。只要仍有人承担五苦，极夜便不会归来。' } })
-  for (const x of [ax - 3, ax + 3]) m.fixture('fixture/furniture/bench', x, N.y + 6)
+  m.fixture('fixture/furniture/bookstand', ax + 5, N.y, { name: L('The Litany of the Five', '五苦祷文'), tags: ['readable'], props: { text: 'Suffering is not God\'s abandonment. It is the proof the debt is being paid. As long as one bears the Five, the Long Night shall not return.', text_zh: '苦难并非神的遗弃。苦难，是灾厄得以被偿还的证明。只要仍有人承担五苦，极夜便不会归来。' } })
+  // a long pew either side of the runner, along the nave
+  for (const [x, side] of [[ax - 2, 'w'], [ax + 2, 'e']] as const) m.fixture('fixture/furniture/pew/long', x, N.y + N.h - 3, { id: `waystation.pew.${side}` })
+  // a pot of flowers in each of the nave's south corners
+  for (const x of [N.x + 1, N.x + N.w - 2]) m.fixture('fixture/nature/plant', x, N.y + N.h - 2)
   // the priest's cell: his cot, his rug, the wood for the brazier he does not light
   const C = P.cell
-  m.fixture('fixture/furniture/bed', C.x + 3, C.y + 1, { name: L("The priest's cot", '司铎的小床') })
-  m.building('decor_rug', C.x + 1, C.y + 4)
-  m.building('decor_firewood', C.x, C.y)
+  m.fixture('fixture/furniture/bed', C.x + 4, C.y + 1, { name: L("The priest's cot", '司铎的小床') })
+  // his night table at the cot's head, and a pot of flowers in the cell's south-east corner
+  m.fixture('fixture/container/drawers', C.x + 3, C.y, { id: 'waystation.nightstand', name: L('Night table', '床头柜') })
+  m.fixture('fixture/nature/plant', C.x + C.w - 1, C.y + C.h - 2)
+  m.scenery('wschapel_rug', C.x, C.y + 3)
+  m.scenery('wschapel_firewood', C.x, C.y - 1)
   m.anchor('caius.altar', ax, N.y + 2)
-  m.anchor('caius.bed', C.x + 3, C.y + 2)
+  m.anchor('caius.bed', C.x + 4, C.y + 2)
   m.regions.altar = [ax - 2, N.y + 1, 5, 3]
   return m
 }
@@ -387,42 +397,83 @@ const TOMB_ARCH = (() => {
 const TOMB_DOOR = HALLS.abtomb.doors[0]
 
 /**
- * The crypt under the abbey church: its vault on two rows of pillars, the abbey's priors in their niches along it (the
- * Order's knights lie in the ossuary under Thornwood Hollow: hollow.ts), and at its head the arch into the priors' tomb,
- * its fog across it (docs/boss-rooms.md: Prior Wendel's room, buildAbbeyTomb).
+ * The torches on a crypt's walls lit (their flames where the wall's picture has them, cells): drawn over the wall's
+ * picture, which a light at a wall's cell is under otherwise, and taken back half a cell, the renderer putting a light at
+ * its cell's middle; a warm glow about each flame, a little brighter at its heart.
+ */
+function torchLight(m: MapBuilder, torches: number[][]): void {
+  for (const [x, y] of torches) {
+    m.lights.push({ x: x - 0.5, y: y - 0.5, w: 2.5, h: 2.3, color: '#ffb35a', shape: 'glow', when: 'always', strength: 0.38, aboveScenery: true })
+    m.lights.push({ x: x - 0.5, y: y - 0.5, w: 0.9, h: 1.1, color: '#ffd59a', shape: 'glow', when: 'always', strength: 0.35, aboveScenery: true })
+  }
+}
+
+/**
+ * The crypt under the abbey church (the user's sheet and mock-up of 2026-12-01; tools/src/art/abbey-crypt.py), the first
+ * map of the crypts' kit: its vault in dark flags, the pale aisle from the stair up to the arch at its head, the thorns
+ * set into it; four pedestals either side; the abbey's priors in their niches along the north wall, between pilasters,
+ * torches on them (the Order's knights lie in the ossuary under Thornwood Hollow: hollow.ts); and at its head the arch
+ * of thorns into the priors' tomb, its fog across it (docs/boss-rooms.md: Prior Wendel's room, buildAbbeyTomb).
  */
 export function buildAbbeyCrypt(): MapBuilder {
-  const { m, P } = flHouse('abcrypt', 'abbey.crypt', 'The Abbey Crypt', '修道院地下墓室', 'floor_stone', ['vault', 'entry'], { music: 'crypt', light: 'dark' })
+  const { m, P } = flHouse('abcrypt', 'abbey.crypt', 'The Abbey Crypt', '修道院地下墓室', 'crypt_floor', ['vault', 'entry'], { music: 'crypt', light: 'dark' })
   m.zone = 'combat'
   m.gearLevel = 5
   const V = P.vault
-  for (const y of [V.y + 2, V.y + 5]) for (const x of [V.x + 3, V.x + 7, V.x + 14, V.x + 18]) m.building('crypt_pillar', x, y)
-  for (const [x, y] of [[V.x, V.y], [V.x + V.w - 1, V.y], [V.x, V.y + V.h - 1]] as const) m.fixture('fixture/light/brazier', x, y, { statuses: { lit: -1 } })
-  for (const x of [V.x + 1, V.x + 3, V.x + 5, V.x + V.w - 6, V.x + V.w - 4, V.x + V.w - 2]) m.fixture('fixture/sacred/gravestone', x, V.y + V.h - 1, { name: L("A prior's niche", '院长的壁龛'), props: { text: 'The niche of a prior of the abbey, a ring of thorns carved over it. The name has been chiselled off and cut again lower down, smaller. Below that it has been cut a third time.', text_zh: '修道院一位院长的壁龛，上方刻着一圈荆棘。名字被凿掉过，在下面重刻了一遍，字小了些；再往下，又刻了第三遍。' } })
-  m.creature('undead/skeleton', V.x + 5, V.y + 3, HUNT(4))
+  const E = P.entry
+  // the aisle, four cells wide from the stair to the arch, the thorns set into it at the vault's middle
+  m.rect(E.x, V.y, E.w, V.h + E.h, 'crypt_aisle')
+  m.building('abcrypt_thorns', E.x + 1, V.y + 3)
+  // the pedestals, two either side of the aisle; a flag rusted here and there; stones fallen from the vault
+  for (const y of [V.y + 2, V.y + 6]) for (const x of [V.x + 3, V.x + V.w - 4]) m.building('abcrypt_pedestal', x, y)
+  for (const [x, y] of [[V.x + 2, V.y + 4], [V.x + 6, V.y + 7], [V.x + 8, V.y + 1], [V.x + 14, V.y + 1], [V.x + 19, V.y + 6], [V.x + 16, V.y + 5]] as const) m.building('abcrypt_rust', x, y)
+  // what stands along the vault's walls: on its first row and a row up from its last — the braziers in the corners,
+  // lit, Firstlight's chapel's candles by them, stones fallen from the vault
+  const N = V.y
+  const S = V.y + V.h - 2
+  for (const [x, y] of [[V.x, N], [V.x + V.w - 1, N], [V.x, S], [V.x + V.w - 1, S]] as const) m.fixture('fixture/light/brazier', x, y, { statuses: { lit: -1 } })
+  for (const [x, y] of [[V.x + 1, N], [V.x + V.w - 3, N], [V.x + 1, S], [V.x + V.w - 2, S]] as const) m.fixture('fixture/light/candles', x, y, { statuses: { lit: -1 } })
+  for (const [x, y] of [[V.x + V.w - 6, N], [V.x + V.w - 3, S]] as const) m.building('decor_stones', x, y)
+  // the priors, each in the niche the wall's picture has over its cell
+  for (const [x, y] of ABBEY_CRYPT.niches) m.fixture('fixture/sacred/gravestone', x, y, { name: L("A prior's niche", '院长的壁龛'), props: { text: 'The niche of a prior of the abbey, a ring of thorns carved over it. The name has been chiselled off and cut again lower down, smaller. Below that it has been cut a third time.', text_zh: '修道院一位院长的壁龛，上方刻着一圈荆棘。名字被凿掉过，在下面重刻了一遍，字小了些；再往下，又刻了第三遍。' } })
+  m.creature('undead/skeleton', V.x + 6, V.y + 3, HUNT(4))
   m.creature('undead/ghost', V.x + 16, V.y + 3, { behaviour: 'ranged', temper: 'aggressive', sight: 5, leash: 5 })
   // the arch at its head into the priors' tomb, its fog across it: through it one is sealed in with the last keeper
-  for (const [x, y] of TOMB_ARCH) {
+  // (the fog's ids its own: its picture, drawn taller to fill the arch, is drawn by them, catalog.ts placedSprites)
+  for (const [i, [x, y]] of TOMB_ARCH.entries()) {
     m.set(x, y, 'door')
     m.portal(x, y, 'abbey.tomb', TOMB_DOOR[0], TOMB_DOOR[1] - 1, L("The Priors' Tomb", '院长墓穴'))
-    m.fixture('fixture/fog', x, y, { name: L("The keeper's fog", '看守的雾门'), props: { boss: 'wendel', interior: 'abbey.tomb', interiorX: TOMB_DOOR[0], interiorY: TOMB_DOOR[1] - 1 } })
+    m.fixture('fixture/fog', x, y, { id: `abbey.crypt.fog_${i ? 'e' : 'w'}`, name: L("The keeper's fog", '看守的雾门'), props: { boss: 'wendel', interior: 'abbey.tomb', interiorX: TOMB_DOOR[0], interiorY: TOMB_DOOR[1] - 1 } })
   }
-  for (const [x, y, w] of [[V.x + 1.5, V.y + 0.5, 3], [V.x + V.w - 1.5, V.y + 0.5, 3], [TOMB_ARCH[0][0] + 1, V.y + 0.5, 3]] as const) m.lights.push({ x, y, w, h: w * 0.75, color: x > V.x + 5 && x < V.x + V.w - 5 ? '#fff0c8' : '#ff9a4a', shape: 'glow', when: 'always', strength: 0.35 })
-  wildFloor(m, 1, (x, y) => inRect([TOMB_ARCH[0][0] - 1, V.y, TOMB_ARCH.length + 2, 2], x, y) || inRect([P.entry.x, P.entry.y - 1, P.entry.w, P.entry.h + 1], x, y), [0, 0, m.w, m.h], 'barrow')
+  // the light: the braziers' fire, the torches on the pilasters, the fog's pale glow in the arch
+  for (const [x, y] of [[V.x, N], [V.x + V.w - 1, N], [V.x, S], [V.x + V.w - 1, S]] as const) m.lights.push({ x, y: y - 0.2, w: 3, h: 2.25, color: '#ff9a4a', shape: 'glow', when: 'always', strength: 0.35 })
+  torchLight(m, ABBEY_CRYPT.torches)
+  m.lights.push({ x: TOMB_ARCH[0][0] + 0.5, y: V.y, w: 3, h: 2.25, color: '#fff0c8', shape: 'glow', when: 'always', strength: 0.35 })
   return m
 }
 
 /**
- * The priors' tomb, Prior Wendel's room behind its fog (docs/boss-rooms.md §4.3): the abbey's last keeper on the dais at
- * its head under the wall of bones, braziers at its corners; one comes in at its foot, sealed behind while he stands.
+ * The priors' tomb, Prior Wendel's room behind its fog (docs/boss-rooms.md §4.3), in the user's sheet and mock-up of
+ * 2026-12-01 (tools/src/art/abbey-tomb.py), the crypts' kit: at its head the dais under the wall of bones, the closed arch
+ * where the Crown's altar stands empty; the Order's old runner from the door up to it, the last keeper on it before the
+ * dais; the priors' sarcophagi two either side; braziers at its corners. One comes in at its foot, sealed behind while
+ * he stands.
  */
 export function buildAbbeyTomb(): MapBuilder {
-  const { m, P } = flHouse('abtomb', 'abbey.tomb', "The Priors' Tomb", '院长墓穴', 'floor_stone', ['tomb', 'entry'], { music: 'crypt', light: 'dark', floors: [['dais', 'flagstone']] })
+  const { m, P } = flHouse('abtomb', 'abbey.tomb', "The Priors' Tomb", '院长墓穴', 'crypt_floor', ['tomb', 'entry'], { music: 'crypt', light: 'dark', floors: [['dais', 'crypt_aisle']] })
   m.zone = 'combat'
   m.gearLevel = 5
   const T = P.tomb
-  for (const [x, y] of [[T.x, T.y], [T.x + T.w - 1, T.y], [T.x, T.y + T.h - 1], [T.x + T.w - 1, T.y + T.h - 1]] as const) m.fixture('fixture/light/brazier', x, y, { statuses: { lit: -1 } })
-  m.rect(T.x + 7, T.y + 1, 4, T.h - 1, 'carpet')
+  const D = P.dais
+  // the braziers: at the head's corners, and a row up from the foot's
+  const S = T.y + T.h - 2
+  const BRAZIERS = [[T.x, T.y], [T.x + T.w - 1, T.y], [T.x, S], [T.x + T.w - 1, S]] as const
+  for (const [x, y] of BRAZIERS) m.fixture('fixture/light/brazier', x, y, { statuses: { lit: -1 } })
+  // the dais's steps, and the Order's runner from the door's passage up to them
+  m.building('abtomb_dais', D.x, D.y)
+  m.building('abtomb_carpet', T.x + 7, T.y)
+  // the priors' sarcophagi, two either side of the runner
+  for (const [name, x, y] of [['effigy', T.x + 2, T.y + 2], ['thorns', T.x + T.w - 4, T.y + 2], ['thorns_w', T.x + 2, T.y + 6], ['effigy_e', T.x + T.w - 4, T.y + 6]] as const) m.building(`abtomb_sarcophagus_${name}`, x, y)
   // the Order's last keeper: Prior Wendel, who sent the Crown east and never sent the relief
   const abbot = m.creature('undead/skeleton', T.x + 9, T.y + 1, { id: ABBOT_ID, sight: 5, leash: 6, loot: [ORDER_SEAL] })
   abbot.name = L('Prior Wendel, the Last Keeper', '最后的看守·温德尔院长')
@@ -432,8 +483,15 @@ export function buildAbbeyTomb(): MapBuilder {
   // its door back down to the crypt, the fog across it (sealed while he stands)
   m.portal(TOMB_DOOR[0], TOMB_DOOR[1], 'abbey.crypt', TOMB_ARCH[0][0], TOMB_ARCH[0][1] + 1, L('The Abbey Crypt', '修道院地下墓室'))
   m.fixture('fixture/fog', TOMB_DOOR[0], TOMB_DOOR[1], { name: L("The keeper's fog", '看守的雾门'), props: { boss: 'wendel' } })
-  for (const [x, y, w] of [[T.x + 9, T.y + 1, 5], [T.x + 1, T.y + 1, 3], [T.x + T.w - 1, T.y + 1, 3]] as const) m.lights.push({ x, y, w, h: w * 0.75, color: '#ff9a4a', shape: 'glow', when: 'always', strength: 0.4 })
-  wildFloor(m, 1.2, (x, y) => inRect([T.x + 6, T.y, 6, 4], x, y) || inRect([P.entry.x, P.entry.y - 1, P.entry.w, P.entry.h + 1], x, y), [0, 0, m.w, m.h], 'barrow')
+  // (made after the fog, so the fog keeps the id a save knows it by) a candle near the dais; stones fallen by the walls;
+  // bones lying where they fell (each its own picture, turned and set off its cells by chance: abbey-tomb.py)
+  m.fixture('fixture/light/candles', T.x + 3, T.y + 1, { statuses: { lit: -1 } })
+  for (const [x, y] of [[T.x + 14, T.y], [T.x + 1, S], [T.x + T.w - 2, S]] as const) m.building('decor_stones', x, y)
+  for (const [i, [x, y]] of ([[T.x + 4, T.y + 2], [T.x + 12, T.y], [T.x + 1, T.y + 4], [T.x + 13, T.y + 7]] as const).entries()) m.building(`abtomb_bones_${i}`, x, y)
+  // the light: the braziers' fire, the torches on the runs' pilasters, a little before the empty altar
+  for (const [x, y] of BRAZIERS) m.lights.push({ x, y: y - 0.2, w: 3, h: 2.25, color: '#ff9a4a', shape: 'glow', when: 'always', strength: 0.4 })
+  torchLight(m, ABBEY_TOMB.torches)
+  m.lights.push({ x: T.x + 8.5, y: D.y - 0.5, w: 4, h: 3, color: '#ff9a4a', shape: 'glow', when: 'always', strength: 0.3 })
   return m
 }
 
