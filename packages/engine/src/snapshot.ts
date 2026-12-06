@@ -215,7 +215,7 @@ export interface Frame {
     /** One's own look (docs/looks.md), before what is worn goes over it: what the dresser's panel edits. */
     look?: Look
     held?: ItemInfo
-    /** The skill bar's six slots (Shift+1–6): the active skill in each, ticks of its cooldown left and in all. */
+    /** The skill bar's six slots (1–6 with the skill bar up: Shift+Tab): the active skill in each, ticks of its cooldown left and in all. */
     skillbar: ({ id: string; left: number; cooldown: number; /** one has it now (what lent it is still worn) */ usable: boolean } | null)[]
     /** Every active skill one has now, and where it comes from (the skill panel). */
     actives: KnownActive[]

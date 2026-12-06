@@ -4,7 +4,7 @@ import { ACTIONS, actionOf, bind, changed, defaultKeys, equal, fillKeys, holder,
 const A = () => defaultKeys()
 
 describe('the keyboard map', () => {
-  it('the default is the left hand on the keys: E the hand, G put, R turns, Space strikes, Tab opens the bag (I too), Shift+Tab brings the next row', () => {
+  it('the default is the left hand on the keys: E the hand, G put, R turns, Space strikes, Tab opens the bag (I too), Shift+Tab switches the bars, Shift+R brings the next row', () => {
     const m = A()
     expect(actionOf(m, 'KeyE', false)).toBe('hands')
     expect(actionOf(m, 'KeyG', false)).toBe('put')
@@ -12,7 +12,8 @@ describe('the keyboard map', () => {
     expect(actionOf(m, 'Space', false)).toBe('attack')
     expect(actionOf(m, 'Tab', false)).toBe('bag')
     expect(actionOf(m, 'KeyI', false)).toBe('bag')
-    expect(actionOf(m, 'Tab', true)).toBe('row')
+    expect(actionOf(m, 'Tab', true)).toBe('bars')
+    expect(actionOf(m, 'KeyR', true)).toBe('row')
     expect(actionOf(m, 'ArrowUp', false)).toBe('up')
   })
 
@@ -21,14 +22,25 @@ describe('the keyboard map', () => {
     expect(actionOf(A(), 'KeyF', false)).toBeUndefined()
   })
 
-  it('Shift held: a Shift-bound key first (Shift+1 casts), else the plain one (Shift+W still walks up)', () => {
+  it('Shift held: a Shift-bound key first (Shift+R brings the next row), else the plain one (Shift+1 is 1, Shift+W still walks up)', () => {
     const m = A()
-    expect(actionOf(m, 'Digit1', true)).toBe('cast1')
+    expect(actionOf(m, 'KeyR', true)).toBe('row')
+    expect(actionOf(m, 'Digit1', true)).toBe('slot1')
     expect(actionOf(m, 'Digit1', false)).toBe('slot1')
     expect(actionOf(m, 'Digit7', true)).toBe('slot7')
     expect(actionOf(m, 'KeyW', true)).toBe('up')
     expect(actionOf(m, 'ShiftLeft', true)).toBe('run')
     expect(actionOf(m, 'ShiftRight', true)).toBe('walk')
+  })
+
+  it('the skills are cast with the number keys once the bars are switched: a key of their own only if the player gives one', () => {
+    const m = A()
+    for (let n = 1; n <= 6; n++) expect(m[`cast${n}` as keyof Keymap]).toEqual([])
+    // a map kept from before, Shift+Tab still on the row: the switch keeps the key, the row loses it
+    const old = parse({ keys: { row: [{ code: 'Tab', shift: true }], cast1: [{ code: 'Digit1', shift: true }] } })
+    expect(actionOf(old, 'Tab', true)).toBe('bars')
+    expect(old.row).toEqual([])
+    expect(actionOf(old, 'Digit1', true)).toBe('cast1')
   })
 
   it('no key is two actions\'', () => {
@@ -104,7 +116,8 @@ describe('the keyboard map', () => {
 
   it('a text\'s keys are the keys that do it now; a lesson\'s key, written as the default\'s, is shown as the key now', () => {
     let m: Keymap = A()
-    expect(fillKeys('Press {key:hands} to pick up, {key:move} to walk, {key:slots} to hold, {key:casts} to cast.', m, 'en')).toBe('Press E to pick up, WASD to walk, 1–0 to hold, Shift+1–6 to cast.')
+    expect(fillKeys('Press {key:hands} to pick up, {key:move} to walk, {key:slots} to hold, {key:casts} to cast.', m, 'en')).toBe('Press E to pick up, WASD to walk, 1–0 to hold, 1–6 to cast.')
+    expect(fillKeys('{key:bars}', m, 'zh')).toBe('Shift+Tab')
     expect(fillKeys('按 {key:attack} 攻击，{key:nothing} 不变', m, 'zh')).toBe('按 空格 攻击，{key:nothing} 不变')
     // an aside naming a key the map leaves unbound goes
     const none = unbind(unbind(m, 'journal', 0), 'skills', 0)

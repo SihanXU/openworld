@@ -1,8 +1,9 @@
-// The skill bar (bottom left): the six slots of active skills (engine actives.ts), cast with Shift+1–6 or a
-// click. Each slot is a square, bevelled frame round the skill's picture, its key in the corner; while a skill
+// The skill bar (bottom left): the six slots of active skills (engine actives.ts), cast with the number keys 1–6
+// once Shift+Tab has switched them from the toolbar to it (main.ts; `keysOn`), or with a click. Each slot is a square,
+// bevelled frame round the skill's picture, its key in the corner while the numbers are the bar's; while a skill
 // rests, a dark sweep runs round it with the seconds left, and it flashes when it is ready again (after the
 // skill bars of action games: Dungeon Fighter's). Hidden until an active skill is learned. A learned active skill goes in the first empty slot by itself;
-// one is moved by dragging it to another slot, set from the skill tree (hovering it, Shift+1–6), and taken out
+// one is moved by dragging it to another slot, set from the skill tree (hovering it, 1–6), and taken out
 // with a right click; all of it is managed in the skill panel (U, ui/skillpanel.ts).
 
 import type { Frame } from '@openworld/engine'
@@ -16,12 +17,15 @@ export const SKILLBAR_KEYS = ['1', '2', '3', '4', '5', '6']
 export class SkillBar {
   private shown = ''
   private wasCooling: boolean[] = []
+  /** The number keys are the skill bar's (Shift+Tab), not the toolbar's. */
+  keysOn = false
 
   constructor(private send: { cast: (slot: number) => void; set: (slot: number, id: string | null) => void }) {
     const bar = document.createElement('div')
     bar.className = 'skillbar'
     bar.id = 'skillbar'
-    bar.innerHTML = SKILLBAR_KEYS.map((_, i) => `<div class="sb-slot empty" data-slot="${i}"><img class="sb-icon" alt="" draggable="false"><div class="sb-cd"></div><span class="sb-sec"></span><kbd data-kbd="cast${i + 1}">${esc(kbd(`cast${i + 1}` as Action))}</kbd></div>`).join('')
+    // the switch's key on the bar's edge: what turns the numbers to it, and back
+    bar.innerHTML = `<kbd class="sb-switch" data-kbd="bars">${esc(kbd('bars'))}</kbd>` + SKILLBAR_KEYS.map((_, i) => `<div class="sb-slot empty" data-slot="${i}"><img class="sb-icon" alt="" draggable="false"><div class="sb-cd"></div><span class="sb-sec"></span><kbd data-kbd="slot${i + 1}">${esc(kbd(`slot${i + 1}` as Action))}</kbd></div>`).join('')
     $('#hud').appendChild(bar)
     // the classes module's: a game without it has no skills to cast
     if (!hasModule('classes')) bar.classList.add('hidden')
@@ -39,6 +43,17 @@ export class SkillBar {
     })
   }
 
+  /** The number keys to the skill bar, or back to the toolbar; never to a bar not shown. */
+  switchKeys(): void {
+    this.setKeys(!this.keysOn && !$('#skillbar').classList.contains('hidden'))
+  }
+
+  private setKeys(on: boolean): void {
+    this.keysOn = on
+    // the bar the numbers drive is lit, its keys shown; the other dims (game.css)
+    $('#hud').classList.toggle('skill-keys', on)
+  }
+
   /** The keys drawn on the slots, drawn again (the keys or the language changed). */
   relabel(): void {
     relabelKeys($('#skillbar'))
@@ -50,6 +65,7 @@ export class SkillBar {
     const zh = locale.value === 'zh'
     // six empty slots say nothing to one who has learned no active skill yet: the bar comes with the first
     if (hasModule('classes')) $('#skillbar').classList.toggle('hidden', !bar.some(Boolean) && !f.player.actives?.length)
+    if (this.keysOn && $('#skillbar').classList.contains('hidden')) this.setKeys(false)
     // what is set where: redrawn only when it changes
     const sig = bar.map((s) => s?.id ?? '').join('|') + locale.value
     const slots = [...document.querySelectorAll<HTMLElement>('#skillbar .sb-slot')]

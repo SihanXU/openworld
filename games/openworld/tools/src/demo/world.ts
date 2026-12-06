@@ -11,13 +11,14 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { storyTopics, tickAt, type AiData, type Entity, type MapMeta, type Pos, type StepDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@openworld/engine'
-import { CH2, CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, FIN, FINALE, REGIONS, QUESTS, STORY_RULES, SOCIAL_COIN, codexEntries, FIRSTLIGHT, GUIDE_BEATS, INVARIANTS, PROLOGUE_BEATS, PROTECTED_FACTS, PLAYER_LOOK, favouriteFor, generateLook, piecesSoldBy, type RawChunk } from '@openworld-game/content'
+import { CH2, CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, FIN, FINALE, REGIONS, TRIAL, QUESTS, STORY_RULES, SOCIAL_COIN, codexEntries, FIRSTLIGHT, GUIDE_BEATS, INVARIANTS, PROLOGUE_BEATS, PROTECTED_FACTS, PLAYER_LOOK, favouriteFor, generateLook, piecesSoldBy, type RawChunk } from '@openworld-game/content'
 import { MapBuilder, itemOf, linkEdge, reseed, rng } from './builder.ts'
 import { GROUND_YIELD, appears, clump, comeBack, fierce, lay } from './kit.ts'
 import { plantGarden } from './garden.ts'
 import { EAST_ROAD, EMBERFALL, LAIR, MINE, PASS, buildEastRoad, buildEmberfall, buildLair, buildMine, buildPass } from './quest/maps.ts'
 import { QUEST_SCENES } from './quest/scenes.ts'
 import { PAT, PROLOGUE, TUTORIAL, buildFoot, buildFootHut, buildSummit, buildTutorial } from './prologue.ts'
+import { buildTrial } from './trial.ts'
 import { BARROW, HOLLOW, buildBarrow, buildHollow, buildOssuary, buildSanctum } from './hollow.ts'
 import type { PersonDef, Slot } from './person.ts'
 import { buildOverworld, edgesWhen, placeCells, readContinent, siteOf } from './overworld.ts'
@@ -834,6 +835,8 @@ export function buildFord(opts: { overworld?: boolean } = {}): FordWorld {
   // the tutorial: a plot of its own, linked to nothing
   reseed(4254)
   const tutorial = buildTutorial()
+  // the trial grounds (docs/trial.md): a field of its own, linked to nothing, a run from the title
+  const trial = buildTrial()
   // (what is built after the prologue's maps has its own seed: redrawing them moves nothing else)
   reseed(4256)
   linkEdge(summit, row(summit, summit.h - 1, PROLOGUE.summitSouth), [0, -1], foot, row(foot, 0, PROLOGUE.footNorth), [0, 1])
@@ -862,7 +865,7 @@ export function buildFord(opts: { overworld?: boolean } = {}): FordWorld {
   const grounds = buildHavenGrounds()
   // every building walked into (interiors.ts): Emberfall's, the East Road farmhouse; the tents, gone into by hand
   const elsewhere = [...emberfallRooms().map((r) => (ember.linkInterior(r.door, r.map), r.map)), ...eastRoadRooms().map((r) => (road.linkInterior(r.door, r.map), r.map)), ...tentRooms(m, forest, haven)]
-  const builders = [m, meadow, ...rooms.map((r) => r.map), pasture, forest, hollow, barrow, ossuary, sanctum, ...flanks, mill, millhouse, millcellar, dawnhill, hillmine, chapel, ...pilgrimage, road, ember, mine, pass, lair, ...march, ...vale, ...fens, ...heights, ...holy, summit, foot, footHut, tutorial, offstage, haven, ...grounds, ...elsewhere]
+  const builders = [m, meadow, ...rooms.map((r) => r.map), pasture, forest, hollow, barrow, ossuary, sanctum, ...flanks, mill, millhouse, millcellar, dawnhill, hillmine, chapel, ...pilgrimage, road, ember, mine, pass, lair, ...march, ...vale, ...fens, ...heights, ...holy, summit, foot, footHut, tutorial, trial, offstage, haven, ...grounds, ...elsewhere]
   const at = placeMaps(builders, m)
   for (const b of builders)
     for (const [name, [x, y]] of Object.entries(b.anchors)) {
@@ -953,7 +956,7 @@ export function buildFord(opts: { overworld?: boolean } = {}): FordWorld {
     // mode of its own (docs/prologue.md)
     start: { map: summit.id, x: PAT.spawn[0], y: PAT.spawn[1] },
     // one comes round in the clearing early in the morning: a long day to get ready for the night
-    starts: { tutorial: { at: { map: tutorial.id, x: TUTORIAL.spawn[0], y: TUTORIAL.spawn[1] }, hour: 7, statuses: { out_cold: 50 } }, creator: { at: { map: 'meadow.smithy', x: 6, y: 10 }, hour: 9, props: { creativeWorkshop: true, hunger: 10 } } },
+    starts: { tutorial: { at: { map: tutorial.id, x: TUTORIAL.spawn[0], y: TUTORIAL.spawn[1] }, hour: 7, statuses: { out_cold: 50 } }, creator: { at: { map: 'meadow.smithy', x: 6, y: 10 }, hour: 9, props: { creativeWorkshop: true, hunger: 10 } }, [TRIAL.start]: { at: { map: TRIAL.map, x: TRIAL.spawn[0], y: TRIAL.spawn[1] }, hour: 10, props: { [TRIAL.mark]: 1, level: TRIAL.level, hp: 200, maxHp: 200, atk: 4, def: 2, hunger: 0, maxHunger: 0, skillPoints: 0 } } },
     startHour: START_HOUR,
     maps: [...builders.map((b, i) => metaOf(b, chunks[i])), { id: overworld.map.id, name: overworld.map.name, kind: overworld.map.kind, region: overworld.map.region, width: overworld.map.width, height: overworld.map.height, portals: [], npcs: 0, items: 0 }, ...backdrop.map((c) => ({ ...backdropMeta(c), npcs: backdropPeople.get(c.map.id) ?? 0, ...(c.map.regions && Object.keys(c.map.regions).length && { regions: c.map.regions }) }))],
     // the continent's regions (docs/continent.md), as the world map draws them

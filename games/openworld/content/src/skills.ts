@@ -154,7 +154,7 @@ export const SKILLS: SkillDef[] = [
   { id: 'firemaker', branch: 'gathering', icon: 'flame', requires: ['big-pack'], ability: true, name: { en: 'Firemaker', zh: '钻木取火' }, doc: { en: 'Light a campfire, brazier or candles with a plain stick.', zh: '用一根普通树枝就能点燃营火、火盆或蜡烛。' } },
 ]
 
-// the active skills (engine/src/actives.ts): cast from the skill bar (Shift+1–6), then they rest. Everyone's four — two
+// the active skills (engine/src/actives.ts): cast from the skill bar (1–6 with the skill bar up: Shift+Tab), then they rest. Everyone's four — two
 // blows, a quickness, a mending — and four for each profession. Cooldowns in ticks (10 a second).
 const ACTIVE = (id: string, branch: string, requires: string[], active: SkillDef['active'], en: string, zh: string, docEn: string, docZh: string, profession?: string): SkillDef =>
   ({ id, branch, icon: id, requires, ability: true, active, ...(profession && { profession }), name: { en, zh }, doc: { en: `${docEn} Cooldown ${active!.cooldown / 10} s.`, zh: `${docZh}冷却 ${active!.cooldown / 10} 秒。` } })

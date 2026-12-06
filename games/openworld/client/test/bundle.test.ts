@@ -34,10 +34,11 @@ describe('OpenWorld from its bundle', () => {
     expect(g.crafting.shops!.flatMap((s) => s.shelves.filter((x) => x.sell).map((x) => x.group))).toEqual(['sell', 'store-sell'])
   })
 
-  it('its plugin brings its own panels (code, not data): companion, boons, the Held Ground and bait', () => {
+  it('its plugin brings its own panels (code, not data): companion, boons, the Held Ground, bait and the trial grounds\' (with their acts)', () => {
     expect(bundle.client.panels).toBeUndefined()
     const more = plugin(g) as Partial<ClientGame>
-    expect(Object.keys(more.panels ?? {})).toEqual(['companion', 'boons', 'haven', 'bait'])
+    expect(Object.keys(more.panels ?? {})).toEqual(['companion', 'boons', 'haven', 'bait', 'trial'])
+    expect(more.trial).toBe(CLIENT_GAME.trial)
     expect(more.panels!.companion).toBe(more.panels!.boons)
     expect(bundle.client.describeItem).toBeUndefined()
     expect(more.describeItem).toBe(CLIENT_GAME.describeItem)

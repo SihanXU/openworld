@@ -1,26 +1,41 @@
 :root {
   --ui-font: 'Fusion Pixel', monospace;
-  --ui-ink: #51351f;
-  --ui-muted: #806044;
-  --ui-frame: #8c4c2b;
-  --ui-frame-dark: #502e20;
-  --ui-wood: #c88748;
-  --ui-wood-light: #efbd73;
-  --ui-paper: #f8dfab;
-  --ui-paper-light: #fff0c7;
-  --ui-inset: #ebc78d;
-  --ui-gold: #c48b36;
-  --ui-green: #6d8b45;
-  --ui-good: #476333;
-  --ui-danger: #ab4e35;
-  --ui-info: #36686e;
+  --ui-ink: #3e2614;
+  --ui-muted: #7a5434;
+  --ui-frame: #7a4224;
+  --ui-frame-dark: #3d2113;
+  --ui-wood: #b8723a;
+  --ui-wood-light: #e8ae66;
+  --ui-paper: #f9e3b4;
+  --ui-paper-light: #fff3d3;
+  --ui-inset: #edc98e;
+  --ui-gold: #d29a38;
+  --ui-gold-light: #f6d98a;
+  --ui-green: #5f8a3a;
+  --ui-good: #3f6a2a;
+  --ui-danger: #b04a30;
+  --ui-info: #2f6f78;
+  /* surfaces, lit from above: the paper of a window, a wooden strip, a raised button, a card, a sunk well */
+  --ui-paper-grad: linear-gradient(180deg, #fce9c0 0%, #f4d59c 100%);
+  --ui-wood-grad: linear-gradient(180deg, #c58246 0%, #a35f2e 100%);
+  --ui-tray-grad: linear-gradient(180deg, #5c3622 0%, #3e2416 100%);
+  --ui-button-grad: linear-gradient(180deg, #fee6b2 0%, #efc37c 100%);
+  --ui-button-hover: linear-gradient(180deg, #fff3d0 0%, #f7d496 100%);
+  --ui-green-grad: linear-gradient(180deg, #88b254 0%, #5a8434 100%);
+  --ui-danger-grad: linear-gradient(180deg, #d4704c 0%, #a3402a 100%);
+  --ui-card-bg: linear-gradient(180deg, #fff6dc 0%, #f8e2b5 100%);
+  --ui-card-border: #c4935a;
+  --ui-card-shadow: inset 0 2px #fffbea, 0 2px 0 #b98049;
+  --ui-well-bg: linear-gradient(180deg, #e9c88e 0%, #f1d39c 100%);
+  --ui-well-border: #b88650;
+  --ui-well-shadow: inset 2px 2px 0 #d2a465, inset -1px -1px 0 #fff0c9;
   --ui-border: 2px;
   --ui-space: 8px;
   --ui-label: 12px;
   --ui-body: 24px;
   --ui-title: 24px;
   --ui-cover: 48px;
-  --ui-shadow: 0 4px 0 #502e20, 0 8px 0 #291e2455;
+  --ui-shadow: 0 4px 0 #2a160c, 0 14px 30px #0e080480;
   --ui-edge: 24px;
   --ui-viewport-height: 100dvh;
   --ui-viewport-width: 100vw;
@@ -46,7 +61,7 @@
   --parch-2: var(--ui-inset);
   --parch-3: #dbae71;
   --brass: var(--ui-gold);
-  --brass-hi: #f6d391;
+  --brass-hi: var(--ui-gold-light);
   --brass-lo: #945e2e;
   --ink-warm: var(--ui-ink);
   --ink-soft: var(--ui-muted);
@@ -55,7 +70,7 @@
   --good: var(--ui-good);
   --bad: var(--ui-danger);
   --grain: none;
-  --glow: 0 0 0 2px var(--ui-gold);
+  --glow: 0 0 0 2px var(--ui-gold), 0 0 10px #f6d98a99;
 }
 
 html { font-synthesis: none; text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }

@@ -402,11 +402,13 @@ Bomb's veil, Envenom's poisoned blows, an Arrow Rain's volleys) is combat bookke
 mending is told to the caster, who answers it (content `body/stage`, what = mend). Cooldowns rest on the engine's
 cooldown table (`skill:<id>:<actor>`), as the Dash's do.
 
-**The skill bar** (client `ui/skillbar.ts`, bottom left): six slots, `Entity.skillbar`, cast with **Shift+1–6**
-or a click, after Dungeon Fighter's — square bevelled frames, the key in the corner, a dark sweep and the
+**The skill bar** (client `ui/skillbar.ts`, bottom left): six slots, `Entity.skillbar`, cast with **1–6** once
+**Shift+Tab** has turned the number keys from the toolbar to it (the bar lit gold, the toolbar dimmed; 7–0 then do
+nothing; Shift+Tab again turns them back; 2026-12-06), or a click, after Dungeon Fighter's — square bevelled frames,
+the key in the corner while the numbers are the bar's, a dark sweep and the
 seconds while a skill rests, a flash when it is ready. It shows once an active skill is learned (2026-10-20: six
 empty slots said nothing before). A learned active skill goes in the first empty slot;
-over the skill tree, hovering a learned one and pressing Shift+1–6 sets it there; slots are dragged to swap
+over the skill tree, hovering a learned one and pressing 1–6 sets it there (whichever bar is up); slots are dragged to swap
 and right-clicked to empty. The twenty icons are drawn by code (`tools/src/art/skill-actives.ts`), not by the
 image generator the other icons came from. Proved by `tools/test/actives.test.ts`.
 

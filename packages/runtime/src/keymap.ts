@@ -13,7 +13,7 @@ export const ACTIONS = [
   'hands', 'put', 'rotate',
   'attack', 'dash', 'draw', 'sneak', 'ability',
   'cast1', 'cast2', 'cast3', 'cast4', 'cast5', 'cast6',
-  'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'slot7', 'slot8', 'slot9', 'slot10', 'row',
+  'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'slot7', 'slot8', 'slot9', 'slot10', 'bars', 'row',
   'bag', 'craft', 'skills', 'skillPanel', 'quests', 'journal', 'map', 'build', 'companion',
 ] as const
 export type Action = (typeof ACTIONS)[number]
@@ -52,7 +52,9 @@ export function defaultKeys(): Keymap {
     draw: [k('KeyX')],
     sneak: [k('KeyV')],
   ability: [k('KeyZ')],
-    row: [k('Tab', true)],
+    // the number keys drive the toolbar or the skill bar (main.ts): Shift+Tab switches them
+    bars: [k('Tab', true)],
+    row: [k('KeyR', true)],
     bag: [k('Tab'), k('KeyI')],
     craft: [k('KeyC')],
     skills: [k('KeyK')],
@@ -63,7 +65,8 @@ export function defaultKeys(): Keymap {
     build: [k('KeyB')],
     companion: [k('KeyP')],
   } as Partial<Keymap>
-  for (let n = 1; n <= 6; n++) m[`cast${n}` as Action] = [k(digit(n), true)]
+  // a skill cast at once, whichever bar the numbers drive: no key of its own unless the player gives it one
+  for (let n = 1; n <= 6; n++) m[`cast${n}` as Action] = []
   for (let n = 1; n <= 10; n++) m[`slot${n}` as Action] = [k(digit(n))]
   return m as Keymap
 }
@@ -71,7 +74,7 @@ export function defaultKeys(): Keymap {
 export const same = (a: Binding, b: Binding) => a.code === b.code && !!a.shift === !!b.shift
 
 /**
- * The action a key does: one bound with Shift only while Shift is held (Shift+1 casts), one bound without it whether
+ * The action a key does: one bound with Shift only while Shift is held (Shift+Tab switches the bars), one bound without it whether
  * or not (Shift held to run, W still walks up), the Shift-bound one first.
  */
 export function actionOf(map: Keymap, code: string, shift: boolean): Action | undefined {
@@ -266,22 +269,23 @@ export const ACTION_NAME: Record<Action, [string, string]> = {
   draw: ['Draw or sheathe your weapon', '拔刀 / 收刀'],
   sneak: ['Sneak', '潜行'],
   ability: ['Next ability (workshop elemental use)', '切换御术（造物能力）'],
-  cast1: ['Skill 1', '技能 1'],
-  cast2: ['Skill 2', '技能 2'],
-  cast3: ['Skill 3', '技能 3'],
-  cast4: ['Skill 4', '技能 4'],
-  cast5: ['Skill 5', '技能 5'],
-  cast6: ['Skill 6', '技能 6'],
-  slot1: ['Toolbar 1', '快捷栏 1'],
-  slot2: ['Toolbar 2', '快捷栏 2'],
-  slot3: ['Toolbar 3', '快捷栏 3'],
-  slot4: ['Toolbar 4', '快捷栏 4'],
-  slot5: ['Toolbar 5', '快捷栏 5'],
-  slot6: ['Toolbar 6', '快捷栏 6'],
+  cast1: ['Skill 1 at once (either bar)', '直接施放技能 1（不用切换）'],
+  cast2: ['Skill 2 at once (either bar)', '直接施放技能 2（不用切换）'],
+  cast3: ['Skill 3 at once (either bar)', '直接施放技能 3（不用切换）'],
+  cast4: ['Skill 4 at once (either bar)', '直接施放技能 4（不用切换）'],
+  cast5: ['Skill 5 at once (either bar)', '直接施放技能 5（不用切换）'],
+  cast6: ['Skill 6 at once (either bar)', '直接施放技能 6（不用切换）'],
+  slot1: ['Toolbar 1 · skill 1', '快捷栏 1 · 技能 1'],
+  slot2: ['Toolbar 2 · skill 2', '快捷栏 2 · 技能 2'],
+  slot3: ['Toolbar 3 · skill 3', '快捷栏 3 · 技能 3'],
+  slot4: ['Toolbar 4 · skill 4', '快捷栏 4 · 技能 4'],
+  slot5: ['Toolbar 5 · skill 5', '快捷栏 5 · 技能 5'],
+  slot6: ['Toolbar 6 · skill 6', '快捷栏 6 · 技能 6'],
   slot7: ['Toolbar 7', '快捷栏 7'],
   slot8: ['Toolbar 8', '快捷栏 8'],
   slot9: ['Toolbar 9', '快捷栏 9'],
   slot10: ['Toolbar 10', '快捷栏 10'],
+  bars: ['Number keys: toolbar or skill bar', '数字键切换：快捷栏 / 技能栏'],
   row: ['Next bag row to the toolbar', '把背包的下一行换到快捷栏'],
   bag: ['Bag (its tabs: the other panels)', '背包（页签切到其他面板）'],
   craft: ['Crafting', '制作'],
@@ -299,7 +303,7 @@ export const GROUPS: { name: [string, string]; actions: Action[] }[] = [
   { name: ['Moving', '移动'], actions: ['up', 'down', 'left', 'right', 'run', 'walk'] },
   { name: ['Acting', '交互'], actions: ['hands', 'put', 'rotate'] },
   { name: ['Fighting', '战斗'], actions: ['attack', 'dash', 'draw', 'sneak', 'ability', 'cast1', 'cast2', 'cast3', 'cast4', 'cast5', 'cast6'] },
-  { name: ['Toolbar', '快捷栏'], actions: ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'slot7', 'slot8', 'slot9', 'slot10', 'row'] },
+  { name: ['Toolbar and skill bar', '快捷栏与技能栏'], actions: ['bars', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'slot7', 'slot8', 'slot9', 'slot10', 'row'] },
   { name: ['Panels', '面板'], actions: ['bag', 'craft', 'skills', 'skillPanel', 'quests', 'journal', 'map', 'build', 'companion'] },
 ]
 
@@ -322,7 +326,8 @@ export function slotKeys(map: Keymap, lang: Lang): string {
 
 /**
  * A text's keys filled in: `{key:hands}` is the key of the hand; `{key:move}` the four steps, `{key:slots}` the toolbar's,
- * `{key:casts}` the skill bar's. A name no action has is left as it is; a key in parentheses that has none now goes with them.
+ * `{key:casts}` the skill bar's (the first six number keys, with the bars switched to it: `{key:bars}`). A name no action
+ * has is left as it is; a key in parentheses that has none now goes with them.
  */
 export function fillKeys(text: string, map: Keymap, lang: Lang): string {
   if (!text.includes('{key:')) return text
@@ -331,7 +336,7 @@ export function fillKeys(text: string, map: Keymap, lang: Lang): string {
   return text.replace(/ ?[（(]\{key:([a-zA-Z0-9]+)\}[)）]/g, (all, name: string) => (unbound(name) ? '' : all)).replace(/\{key:([a-zA-Z0-9]+)\}/g, (all, name: string) => {
     if (name === 'move') return moveKeys(map, lang)
     if (name === 'slots') return slotKeys(map, lang)
-    if (name === 'casts') return `${keyOf(map, 'cast1', lang)}–${keyOf(map, 'cast6', lang).replace(/^Shift\+/, '')}`
+    if (name === 'casts') return `${keyOf(map, 'slot1', lang)}–${keyOf(map, 'slot6', lang)}`
     return (ACTIONS as readonly string[]).includes(name) ? keyOf(map, name as Action, lang) : all
   })
 }

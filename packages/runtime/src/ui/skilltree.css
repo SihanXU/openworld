@@ -31,7 +31,7 @@ body.with-tabs #skills.sk-page { --sk-top: calc(var(--ui-measured-tabs, 56px) + 
   }
   & .sk-bar > * { pointer-events: auto; }
   & .sk-bar .sk-title { flex: 0 0 auto; padding: 4px 14px; font: 400 24px/1.3 var(--ui-font); color: var(--ui-ink); background: var(--ui-paper); border: 2px solid var(--ui-frame); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); }
-  & .sk-bar .sk-points { margin-left: auto; padding: 3px 12px; font: 400 12px/1.6 var(--ui-font); color: var(--ui-muted); background: var(--ui-paper-light); border: 1px solid #ab916a; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+  & .sk-bar .sk-points { margin-left: auto; padding: 3px 12px; font: 400 12px/1.6 var(--ui-font); color: var(--ui-muted); background: var(--ui-paper-light); border: 1px solid #c4935a; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
   & .sk-bar .sk-points b { color: var(--ui-ink); }
   & .sk-bar .sk-points.has { color: var(--ui-paper-light); background: var(--ui-green); border-color: #4d6631; }
   & .sk-bar .sk-points.has b { color: #fff8e0; }

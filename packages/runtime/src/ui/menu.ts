@@ -6,7 +6,7 @@ import { mountWindow, itemSlotHtml } from './components/index.ts'
 
 import type { AiQuality, CodexEntry, CodexView, Frame, ItemInfo, Look, Plan, Recipe, Rule, Text, Tree } from '@openworld/engine'
 import { splitStacks, stackKey } from '@openworld/engine'
-import { catalog, game, hasModule, itemIconSignature, ontology, professionById, type ShopDef } from '../game.ts'
+import { catalog, game, hasModule, itemIconSignature, ontology, professionById, type ShopDef, type TrialOpData } from '../game.ts'
 import { personLook } from '../assets/looks.ts'
 import { FH, FW, IDLE_ROW, composeSprite } from '../assets/figure/sprite.ts'
 import { artEpoch, assetUrl } from '../render/assets.ts'
@@ -216,6 +216,8 @@ export interface MenuSend {
   setQuality(q: AiQuality): void
   /** The player turned a companion's leading the way on or off (Options). */
   guiding(on: boolean): void
+  /** An act of the game's trial run (its panel's: ClientGame.trial). */
+  trial?(op: TrialOpData): void
 }
 
 type PickedStack = { slot: number; item: string; count: number; sourceCount: number }
@@ -452,7 +454,7 @@ export class Menu {
   get chestOpen(): boolean {
     return !$('#chest').classList.contains('hidden')
   }
-  /** The skill tree's node under the pointer (Shift+1–6 sets an active one in the skill bar). */
+  /** The skill tree's node under the pointer (1–6 sets an active one in the skill bar). */
   hoveredSkill(): string | undefined {
     return this.skills.hovered
   }
@@ -1020,11 +1022,11 @@ export class Menu {
   private optionsHtml(): string {
     return `<div class="options">
       <div class="opt"><span>${t('language')}</span><button id="oLang">${locale.value === 'zh' ? '中文 → English' : 'English → 中文'}</button></div>
-      <div class="opt"><span>${t('sound')}</span><button id="oSound">${this.muted ? t('off') : t('on')}</button></div>
+      <div class="opt"><span>${t('sound')}</span><button id="oSound" class="ui-switch" aria-pressed="${!this.muted}">${this.muted ? t('off') : t('on')}</button></div>
       ${volumeRows('o')}
-      <div class="opt"><span>${t('optTracker')}</span><button id="oTracker">${prefs.get('tracker') ? t('on') : t('off')}</button></div>
-      <div class="opt"><span>${t('optMarkers')}</span><button id="oMarkers">${prefs.get('markers') ? t('on') : t('off')}</button></div>
-      <div class="opt"><span>${t('optGuide')}</span><button id="oGuide">${prefs.get('guide') ? t('on') : t('off')}</button></div>
+      <div class="opt"><span>${t('optTracker')}</span><button id="oTracker" class="ui-switch" aria-pressed="${prefs.get('tracker')}">${prefs.get('tracker') ? t('on') : t('off')}</button></div>
+      <div class="opt"><span>${t('optMarkers')}</span><button id="oMarkers" class="ui-switch" aria-pressed="${prefs.get('markers')}">${prefs.get('markers') ? t('on') : t('off')}</button></div>
+      <div class="opt"><span>${t('optGuide')}</span><button id="oGuide" class="ui-switch" aria-pressed="${prefs.get('guide')}">${prefs.get('guide') ? t('on') : t('off')}</button></div>
       ${game().worldFilter ? `<div class="opt"><span>${t('optFilter')}</span><button id="oFilter">${t({ off: 'filterOff', light: 'filterLight', full: 'filterFull' }[prefs.filter()])}</button></div>` : ''}
       <div class="opt-acts"><button id="oSave">${t('save')}</button><button id="oNew">${t('toTitle')}</button>${import.meta.env.DEV ? `<button id="oDev">${t('devConsole')}</button>` : ''}</div>
       ${this.ai.html()}

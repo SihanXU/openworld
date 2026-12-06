@@ -865,3 +865,9 @@ body.with-tabs .overlay .sheet { max-height: calc(100dvh - 72px); }
 .ab-slot.fam-empower { border-color: #b48ad8 #4a2a6a #2a1a3a #a47ac8; }
 .ab-slot.chosen { box-shadow: 0 0 0 2px #ffd55a, inset 0 0 6px rgba(255,213,90,.35); }
 .ab-cycle { font: 600 9px var(--pixel); color: #ffe9a8; padding: 0 3px; text-shadow: 1px 1px 0 #000; }
+
+/* the trial run's button (cover.trial): its panel again, beside the clock */
+#trialButton { position: fixed; z-index: 30; top: 16px; right: 192px; padding: 7px 14px; font: 600 13px/1.2 var(--ui-font, sans-serif); color: #fff6dc; background: #5b3d24; border: 2px solid #c79a5a; border-radius: 4px; box-shadow: 0 3px 0 #2c1c10, 0 6px 14px rgba(0, 0, 0, 0.35); cursor: pointer; }
+#trialButton:hover { background: #6e4a2b; }
+#trialButton.hidden, #app.on-cover #trialButton { display: none; }
+@media (max-width: 720px) { #trialButton { top: auto; bottom: 112px; right: 12px; } }

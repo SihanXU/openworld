@@ -10,6 +10,9 @@ import type { PanelFactory } from './ui/panels.ts'
 
 type Words = { en: string; zh: string }
 
+/** An act of a trial run as its panel words it: the game's own shape, passed through the runtime untouched (JSON). */
+export type TrialOpData = { op: string } & Record<string, unknown>
+
 /** A kind of item as the panels show it: a form of the game's item catalogue. */
 export interface FormInfo {
   id: string
@@ -83,6 +86,11 @@ export interface CoverDef {
   /** Optional authored start for an in-game creative workshop. */
   workshopStart?: string
   /**
+   * A trial run of its own (a sandbox: a start of the world's, played with no slot, as the tutorial is), offered on the
+   * title's menu: where it begins, and the game's panel its controls are in (opened as it begins, and by its button).
+   */
+  trial?: TrialDef
+  /**
    * The world behind the title: places of the game's world, one taken each time the title opens, drawn live (the
    * world runs there, at the hour given, with no story) under a camera drifting slowly about the place. None: a dark cover.
    */
@@ -91,6 +99,15 @@ export interface CoverDef {
   companion?: boolean | string
   /** The line of credits in the title's settings (default: the pack's; false: none). */
   credit?: Text | false
+}
+
+/** The title's trial run: its start (a name in the world's `starts`), its panel's key (ClientGame.panels), its words. */
+export interface TrialDef {
+  start: string
+  panel: string
+  name: Text
+  /** A line under its name on the title's menu. */
+  note?: Text
 }
 
 /** A place behind the title: the point the camera drifts about, in cells (it stands right of the menu). */
@@ -161,6 +178,11 @@ export interface ClientGame extends GameDef {
   fresh?(game: Game): void
   /** The dev console's summon: a boss kit's body at a place, and what the log says. */
   summon?(kit: string, at: Pos, id: string): { body: Entity; say?: Text }
+  /**
+   * The trial run's acts (cover.trial), asked by its panel and run in the worker: the game's own (as the author, in a
+   * world of the trial's alone). False: nothing done.
+   */
+  trial?(game: Game, op: TrialOpData): boolean
   dev?: { shortcuts: DevShortcut[] }
   /** The interface's words the game says its own way, by the runtime's key (ui/common.ts STRINGS): a module's panel speaking of the game's people and places. */
   texts?: Record<string, Text>

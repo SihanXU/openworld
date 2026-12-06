@@ -39,8 +39,22 @@ into its HTML content.
 
 The theme has one ownership chain: `tokens.css` (palette, font aliases and dimensions),
 `components.css` (shared chrome), and `layout.css` (game compositions and responsive behavior).
-The honey-coloured wood frame uses an original nine-slice SVG (`ui/assets/window-frame.svg`);
-shared icons use a 12×12 pixel grid instead of platform-dependent symbols. `creator.css` and
+The window frame is an original nine-slice SVG (`ui/assets/window-frame.svg`, 36×36 sliced at 12 and drawn
+1:1 in the 12px border, so every pixel lands on one): an outline, a bevelled walnut band, a gold bead and the
+paper's edge, with brass studs at the corners; `window-frame-small.svg` is the same at 8px (the building palette).
+Shared icons use a 12×12 pixel grid instead of platform-dependent symbols.
+
+The look (2026-12-06), lit from above throughout: a window's paper is a soft gradient brighter at the top; its
+head is a wooden strip with the title in light letters (cream, a dark drop) and a red close button; its foot a
+darker paper band. Buttons are raised (a light top edge, a dark lip, pressed down when held): paper by default,
+green for the primary or chosen one, red for danger. Slots are wells sunk into the paper, gold-lit under the
+pointer, a gold ring round the one held. Cards (`--ui-card-bg`, `--ui-card-border`, `--ui-card-shadow`) and sunk
+wells (`--ui-well-*`) are tokens, as are the surfaces (`--ui-paper-grad`, `--ui-wood-grad`, `--ui-tray-grad`,
+`--ui-button-grad`, `--ui-green-grad`, `--ui-danger-grad`). The HUD's toolbar and skill bar, the panel tabs and the
+skill panel's bar sit on dark wooden trays; tooltips are dark plum with a gold edge; the focus ring is gold. An
+on/off setting is a `button.ui-switch` with `aria-pressed` (a lever beside its word). The number keys drive the
+toolbar or the skill bar (Shift+Tab, `ui/skillbar.ts`): the bar they drive is lit and shows its keys, the other
+dims. `creator.css` and
 `cover.css` compose these controls into the portrait dresser and the two-page new-game flow.
 Features, clothing and colours have separate tabs; moving between the traveller and journey
 pages keeps the chosen appearance, difficulty and save slot. Only starting an occupied slot

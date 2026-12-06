@@ -117,8 +117,8 @@ alone. `npm run build` produces a static site in `games/openworld/client/dist`.
 | G | Put down, put into a container, give |
 | Space / Q | Attack / dash |
 | X / V | Draw or sheathe your weapon / sneak |
-| 1–0, mouse wheel | Select a toolbar slot (Shift+Tab swaps in the next row of the bag) |
-| Shift+1–6 | Skills |
+| 1–0, mouse wheel | Select a toolbar slot (Shift+R or Shift+wheel swaps in the next row of the bag) |
+| Shift+Tab, then 1–6 | Switch the number keys to the skill bar and cast skills (Shift+Tab again: back to the toolbar) |
 | Tab or I, C, K, U, L, J, M | Bag, crafting, skill tree, skills, quests, codex, world map |
 | B / R | Build mode / rotate |
 | Esc | Menu |

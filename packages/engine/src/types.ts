@@ -520,7 +520,7 @@ export interface Entity {
   slots?: (string | null)[]
   /** Stable membership of each physical bag stack. Optional in older saves; aligned with `slots` when present. */
   slotItems?: (Id[] | null)[]
-  /** The skill bar (the one at the keys): the active skills set in its six slots (Shift+1–6), by id. */
+  /** The skill bar (the one at the keys): the active skills set in its six slots (1–6 with the skill bar up: Shift+Tab), by id. */
   skillbar?: (string | null)[]
   /** The player: the selected slot (what is held). */
   selected?: number
@@ -1503,7 +1503,7 @@ export interface SkillDef {
   ability?: boolean
   /** The client's round icon for it (ui/skillIcons.ts). */
   icon?: string
-  /** An active skill: cast from the skill bar (Shift+1–6), then it rests (actives.ts). */
+  /** An active skill: cast from the skill bar (1–6 with the skill bar up: Shift+Tab), then it rests (actives.ts). */
   active?: ActiveDef
   /**
    * A talent that strengthens an active skill (Dungeon Fighter's "enhancements"): learned, its numbers are added to

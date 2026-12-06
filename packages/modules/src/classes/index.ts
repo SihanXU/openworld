@@ -147,7 +147,7 @@ export function setSkill(eng: Engine, slot: number, id: string | null): boolean 
   return true
 }
 
-/** Cast the skill in a slot of the skill bar (Shift+1–6); a cast that cannot be made says why (once a press). */
+/** Cast the skill in a slot of the skill bar (1–6 with the skill bar up: Shift+Tab); a cast that cannot be made says why (once a press). */
 export function cast(eng: Engine, slot: number, p: Entity = eng.world.player): boolean {
   const w = eng.world
   const id = skillbar(eng, p)[slot]

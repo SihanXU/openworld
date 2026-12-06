@@ -12,7 +12,7 @@
 #menuSheet[data-tab='inventory'] {
   --inv-slot: 48px;
   --inv-gap: 6px;
-  --inv-line: #ab916a;
+  --inv-line: #c4935a;
   --inv-well: #e3bb7f;
   --inv-deep: #d2a465;
 
@@ -182,4 +182,10 @@
   #menuSheet[data-tab='inventory'] :is(.cs, .cs-sheet, .inv-side) { grid-row: auto; grid-column: auto; max-height: none; }
   #menuSheet[data-tab='inventory'] .cs-stage { min-height: 260px; }
   #menuSheet[data-tab='inventory'] .inv-well { overflow: visible; }
+}
+/* a phone's narrow column, too narrow for ten slots of the least size: the rows wrap at five, each slot as wide as five
+   let it be (the order of the slots is the same, read across) */
+@container (width < 440px) {
+  #menuSheet[data-tab='inventory'] .inv-side > * { --pack-slot: clamp(36px, calc((100cqw - 24px - 4 * var(--inv-gap)) / 5), 60px); --pack-width: calc(5 * var(--pack-slot) + 4 * var(--inv-gap) + 24px); }
+  #menuSheet[data-tab='inventory'] .grid-row { grid-template-columns: repeat(5, var(--pack-slot)); }
 }

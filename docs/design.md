@@ -252,10 +252,11 @@ farmland lies there). A creature does not take what is put on it; a rope *used* 
 and what it makes of that is its own nature, undefined until the AI says.
 
 Other keys: Esc (menu, and closes anything open), Tab (the bag, with tabs over it to the other panels;
-I too), J (journal), M (map), 1–0 and the wheel (toolbar), Shift+Tab and Shift+wheel (the next row to the
-toolbar), Shift (walk), WASD (move), X (draw), V (sneak), Q (dash), Shift+1–6 (the skill bar), B (build mode),
-R (in build mode, turn; with a floor in hand, the right click to the ceiling). Dialogue moves on with E or a
-click; a yes/no question is answered with E.
+I too), J (journal), M (map), 1–0 and the wheel (toolbar), Shift+R and Shift+wheel (the next row to the
+toolbar), Shift (walk), WASD (move), X (draw), V (sneak), Q (dash), Shift+Tab (the number keys switch between the
+toolbar and the skill bar: with the skill bar up, 1–6 cast and 7–0 do nothing; 2026-12-06, after Shift+1–6 was found
+awkward to reach), B (build mode), R (in build mode, turn; with a floor in hand, the right click to the ceiling).
+Dialogue moves on with E or a click; a yes/no question is answered with E.
 
 **The keys are the player's** (2026-10-20, `runtime/src/keymap.ts`): every key the page answers to is an
 action's — the hand and put, the turn, the attack, the steps, the panels, the toolbar, the skill bar —, a key and
@@ -365,7 +366,7 @@ was cut).
 - **Inventory**
   - 30 slots in three rows of ten; the first row is the toolbar (keys 1–0), and the selected
     slot is what the player holds; there is no separate hand slot.
-  - Shift+Tab (or Shift and the wheel, either way) brings the next row to the toolbar; a new kind takes the
+  - Shift+R (or Shift and the wheel, either way) brings the next row to the toolbar; a new kind takes the
     first free slot, the toolbar's first; with the bag full it stays on the ground. What the magnet
     pulls in never takes the selected slot while another is free (2026-10-20: the drops of a fight
     flew into the empty hand and the fist held them); a take (E) lands in the hand, as it means to.

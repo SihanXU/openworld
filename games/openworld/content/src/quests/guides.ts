@@ -11,6 +11,7 @@ import type { QuestDef, StepDef } from '@openworld/engine'
 import { L } from './kit.ts'
 import { FIRSTLIGHT } from '../firstlight.ts'
 import { PILGRIMAGE, WAYSHRINES, shrineFact } from '../pilgrimage.ts'
+import { TRIAL } from '../trial.ts'
 
 /** The companion's id (tools/src/demo/world.ts): the one who speaks the guides' lines. */
 export const LUMI_ID = 'pip'
@@ -30,15 +31,17 @@ const FISH = { type: 'item/food/fish' }
 
 /** Only in a game proper: the clearing's tutorial (quest `awakening`, begun only there) has its own lessons. */
 const IN_GAME = { awakening: 0 }
+/** Nor the trial grounds' run (trial.ts): its traveller, marked so, has a profession and points to try, not to be taught. */
+const NOT_TRIAL = { [TRIAL.mark]: 0 }
 
 // ------------------------------------------------------------------ the beats: the moments she notices
 
 export const GUIDE_BEATS: StepDef[] = [
   // a skill point unspent: the tree is worth a look (quiet: the quest's first line is hers)
-  { id: 'guide_skill', when: { props: { skillPoints: { gte: 1 } }, quest: IN_GAME } },
+  { id: 'guide_skill', when: { props: { skillPoints: { gte: 1 }, ...NOT_TRIAL }, quest: IN_GAME } },
   { id: 'guide_skill_learned', when: { skill: true, after: 'guide_skill' } },
   // level five and no road chosen: the trainer will take you on
-  { id: 'guide_profession', when: { props: { level: { gte: 5 }, profession: 0 }, quest: IN_GAME } },
+  { id: 'guide_profession', when: { props: { level: { gte: 5 }, profession: 0, ...NOT_TRIAL }, quest: IN_GAME } },
   { id: 'guide_profession_chosen', when: { props: { profession: { ne: 0 } }, after: 'guide_profession' } },
   // the garden's lesson: a seed sown on the bare row, a crop watered
   { id: 'guide_sowed', when: { map: FIRSTLIGHT.map, on: { type: 'fixture/crop', cells: GARDEN_BARE_ROW, count: 1 }, quest: { guide_farm: { gte: 10 } } } },

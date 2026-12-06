@@ -1591,6 +1591,10 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
         if (a) game!.mods.fallback(a.id, true)
         break
       }
+      // the trial run's panel (ClientGame.trial): the game's own acts, in a world of the trial's alone
+      case 'trial':
+        if (game && played().trial?.(game, m.op)) game.engine.controls.sync()
+        break
       case 'debug': {
         if (!game) break
         const eng = game.engine

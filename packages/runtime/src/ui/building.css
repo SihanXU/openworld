@@ -9,12 +9,15 @@
   max-height: calc(var(--ui-viewport-height) - var(--build-top) - var(--build-bottom));
   min-height: 0; padding: 0; overflow: hidden;
   border: 8px solid var(--ui-frame);
-  border-image: url('./assets/window-frame.svg') 8 / 8px / 0 stretch;
+  border-image: url('./assets/window-frame-small.svg') 8 / 8px / 0 stretch;
   color: var(--ui-ink); background: var(--ui-paper);
   box-shadow: var(--ui-shadow); font: 400 12px/1.5 var(--ui-font);
 }
-.build-panel > header { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; min-height: 56px; padding: 8px 12px; gap: 8px; }
-.build-panel > header strong { font: 400 24px/1.25 var(--ui-font); }
+.build-panel > header { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; min-height: 56px; padding: 8px 12px; gap: 8px; color: #fff1d0; background: var(--ui-wood-grad); border-bottom: 2px solid var(--ui-frame-dark); box-shadow: inset 0 2px #dfa262, inset 0 -2px #8a4c25, 0 2px #f2cf8e; }
+.build-panel > header strong { font: 400 24px/1.25 var(--ui-font); color: #fff3d6; text-shadow: 0 2px #4a2814; }
+/* its close button the red one, as every window's head has */
+.build-panel > header [data-close] { color: #fff1d6; background: linear-gradient(180deg, #d26e4a 0%, #a3412a 100%); border-color: #3d140a; box-shadow: inset 0 2px #ee9c78, inset 0 -3px #82301e, 0 2px #2a0f07; }
+.build-panel > header [data-close]:hover:not(:disabled) { background: linear-gradient(180deg, #e3825c 0%, #b54c32 100%); color: #fff7e6; }
 .build-panel > nav { display: flex; flex: 0 0 auto; gap: 0; margin: 0 12px; padding: 0; border-bottom: 2px solid var(--ui-frame); }
 .build-panel > nav button {
   flex: 1; min-width: 0; min-height: 36px; margin-bottom: -2px; padding: 6px 8px;

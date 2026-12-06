@@ -428,7 +428,8 @@ describe('keymap', () => {
   it('maps default keys', () => {
     expect(actionOf(defaultKeys(), 'KeyZ', false)).toBe('ability');
     expect(actionOf(defaultKeys(), 'Digit1', false)).toBe('slot1');
-    expect(actionOf(defaultKeys(), 'Digit1', true)).toBe('cast1');
+    expect(actionOf(defaultKeys(), 'Digit1', true)).toBe('slot1');
+    expect(actionOf(defaultKeys(), 'Tab', true)).toBe('bars');
     expect(actionOf(defaultKeys(), 'KeyQ', false)).toBe('dash');
   });
 });

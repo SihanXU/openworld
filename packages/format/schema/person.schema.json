@@ -225,7 +225,7 @@
               "null"
             ]
           },
-          "description": "The skill bar (the one at the keys): the active skills set in its six slots (Shift+1–6), by id."
+          "description": "The skill bar (the one at the keys): the active skills set in its six slots (1–6 with the skill bar up: Shift+Tab), by id."
         },
         "selected": {
           "type": "number",
@@ -1839,7 +1839,7 @@
               "null"
             ]
           },
-          "description": "The skill bar (the one at the keys): the active skills set in its six slots (Shift+1–6), by id."
+          "description": "The skill bar (the one at the keys): the active skills set in its six slots (1–6 with the skill bar up: Shift+Tab), by id."
         },
         "selected": {
           "type": "number",

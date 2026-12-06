@@ -3,6 +3,7 @@
 import type { ResearchArtReview, ResearchDesign, ResearchMissing, ResearchProblemCode, AiQuality, Aim, CodexView, Difficulty, Dir, Frame, Key, LibraryData, Look, MapData, ModSpec, Patch, PixelArt, Plan, PlacementPreview, Pos, Recipe, RegionLook, Rule, SceneCmd, StatusDef, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@openworld/engine'
 import type { TransferProgress } from './transferQueue.ts'
 import type { SaveWithQuestions } from './saves.ts'
+import type { TrialOpData } from './game.ts'
 
 /** Where the mouse points: its tile, and what is drawn at the point, top first (the keys act there when it is next to the player). */
 export type Tile = Aim
@@ -112,7 +113,7 @@ export type ToWorker =
   | { t: 'buildAim'; id?: string; tile?: Tile; /** in the ceiling over the tile (a floor, R in the palette) */ up?: boolean }
   | { t: 'build'; id: string; tile: Tile; /** the palette's turn (R): stairs go up this way */ facing?: Dir; /** the palette's turn (R) for a floor: laid in the ceiling over the tile */ up?: boolean }
   | { t: 'answer'; yes: boolean }
-  /** Slots: select (toolbar), cycle (wheel), next row (Tab, Shift+Tab back), swap and quick move (menu), drop (out of the menu), organize. */
+  /** Slots: select (toolbar), cycle (wheel), next row (Shift+R or Shift+wheel; the wheel back: the last), swap and quick move (menu), drop (out of the menu), organize. */
   | { t: 'select'; slot: number }
   | { t: 'cycle'; dir: 1 | -1 }
   | { t: 'row'; dir: 1 | -1 }
@@ -129,7 +130,7 @@ export type ToWorker =
   | { t: 'cancelCraft' }
   /** The skill tree: spend skill points on a skill. */
   | { t: 'learn'; id: string }
-  /** The skill bar: cast the skill in a slot (Shift+1–6), or set one there (null: empty it). */
+  /** The skill bar: cast the skill in a slot (1–6 with the skill bar up, or a click), or set one there (null: empty it). */
   | { t: 'cast'; slot: number }
   | { t: 'setSkill'; slot: number; id: string | null }
   /** Take up (or change to) a profession at a trainer. */
@@ -199,6 +200,8 @@ export type ToWorker =
   | { t: 'debug'; op: 'god'; on?: boolean }
   /** development: play a story step now (`id`), or a scene written here (`script`): a CG, a line, looked at without playing to it */
   | { t: 'debug'; op: 'scene'; id?: string; script?: SceneCmd[] }
+  /** An act of the game's trial run (its panel's: ClientGame.trial), done in the worker as the game says. */
+  | { t: 'trial'; op: TrialOpData }
 
 /** Routes stale frame-driven attacks/use messages against the worker's authoritative fishing state. */
 export function routeFishingWorkerInput(

@@ -7,7 +7,8 @@ import { mountWindow } from './components/index.ts'
 
 import type { Frame, KnownActive } from '@openworld/engine'
 import { skillById } from '../game.ts'
-import { $, esc, locale, tx } from './common.ts'
+import { $, esc, kbd, locale, tx } from './common.ts'
+import type { Action } from '../keymap.ts'
 import { skillPng } from './skillIcons.ts'
 import { SKILLBAR_KEYS } from './skillbar.ts'
 
@@ -50,7 +51,7 @@ export class SkillPanel {
     const slots = SKILLBAR_KEYS.map((k, i) => {
       const s = bar[i]
       const def = s ? skillById()[s.id] : undefined
-      return `<div class="sp-slot${def ? '' : ' empty'}${s && !s.usable ? ' lost' : ''}${this.picked ? ' target' : ''}" data-slot="${i}" title="${def ? esc(tx(def.name)) : ''}">${def ? `<img src="${skillPng(def.icon ?? def.id)}" alt="" draggable="false">` : ''}<kbd>⇧${k}</kbd></div>`
+      return `<div class="sp-slot${def ? '' : ' empty'}${s && !s.usable ? ' lost' : ''}${this.picked ? ' target' : ''}" data-slot="${i}" title="${def ? esc(tx(def.name)) : ''}">${def ? `<img src="${skillPng(def.icon ?? def.id)}" alt="" draggable="false">` : ''}<kbd>${esc(kbd(`slot${i + 1}` as Action) || k)}</kbd></div>`
     }).join('')
     const cards = known.map((k) => {
       const def = skillById()[k.id]
@@ -58,7 +59,7 @@ export class SkillPanel {
       const at = bar.findIndex((s) => s?.id === k.id)
       return `<div class="sp-card${this.picked === k.id ? ' picked' : ''}" data-skill="${k.id}" draggable="true">
         <img class="sp-icon" src="${skillPng(def.icon ?? def.id)}" alt="" draggable="false">
-        <div class="sp-text"><div class="sp-head"><b>${esc(tx(def.name))}</b>${source(k)}${at >= 0 ? `<span class="sp-in">⇧${SKILLBAR_KEYS[at]}</span>` : ''}</div>
+        <div class="sp-text"><div class="sp-head"><b>${esc(tx(def.name))}</b>${source(k)}${at >= 0 ? `<span class="sp-in">${esc(kbd(`slot${at + 1}` as Action) || SKILLBAR_KEYS[at])}</span>` : ''}</div>
         <div class="sp-doc">${esc(tx(def.doc))}</div></div></div>`
     }).join('')
     const hint = zh ? '把技能拖到上面的格子里，或先点技能再点格子；右键格子清空。技能来自天赋树、技能书，或身上的装备（脱下装备，技能也会失去）。' : 'Drag a skill to a slot above, or click it and then a slot; right click a slot to empty it. Skills come from the skill tree, skill books, or what you wear (taken off, its skill goes with it).'

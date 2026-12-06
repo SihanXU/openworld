@@ -44,6 +44,8 @@ export interface CoverHandlers {
   start(slot: Slot, data: SlotData | undefined, game?: NewGame): void
   /** The tutorial, on its own: no slot is written, and walking out of it ends it (back to the title); it starts from the panel's choices like any new game. */
   tutorial(game?: NewGame): void
+  /** The game's trial run (cover.trial): no slot is written; it begins at once. */
+  trial?(): void
   /** The world behind the title: at this place (its people, never the traveller). */
   backdrop(scene: CoverScene, at: [number, number]): void
   toggleLocale(): void
@@ -57,7 +59,7 @@ export interface CoverHandlers {
   ai: AiOptions
 }
 
-type Item = 'continue' | 'new' | 'load' | 'settings'
+type Item = 'continue' | 'new' | 'trial' | 'load' | 'settings'
 /** model: the first offer of a model to ask, when there is none (docs/byok.md) */
 type Panel = 'new' | 'load' | 'settings' | 'keys' | 'model'
 
@@ -238,7 +240,7 @@ export class Cover {
   }
 
   private items(): Item[] {
-    return [...(this.latest() ? ['continue' as const] : []), 'new', 'load', 'settings']
+    return [...(this.latest() ? ['continue' as const] : []), 'new', ...(game().cover?.trial && this.on.trial ? ['trial' as const] : []), 'load', 'settings']
   }
 
   private render(): void {
@@ -248,10 +250,10 @@ export class Cover {
     // what the game's cover shows (ClientGame.cover): its title, its world behind, its companion
     const cv = game().cover ?? {}
     const title = esc(cv.title ? tx(cv.title) : game().id)
-    const label: Record<Item, string> = { continue: t('cvContinue'), new: t('newGame'), load: t('cvLoad'), settings: t('cvSettings') }
+    const label: Record<Item, string> = { continue: t('cvContinue'), new: t('newGame'), trial: cv.trial ? esc(tx(cv.trial.name)) : '', load: t('cvLoad'), settings: t('cvSettings') }
     const line = (i: Item) => {
       const off = i === 'load' && !this.slots.some(Boolean)
-      const note = i === 'continue' && latest ? `<small>${esc(this.line(this.slots[latest - 1]!.summary))}</small>` : ''
+      const note = i === 'continue' && latest ? `<small>${esc(this.line(this.slots[latest - 1]!.summary))}</small>` : i === 'trial' && cv.trial?.note ? `<small>${esc(tx(cv.trial.note))}</small>` : ''
       return `<button class="cv-item${i === this.chosen ? ' on' : ''}" data-item="${i}" ${off ? 'disabled' : ''}>${label[i]}${note}</button>`
     }
     const pip = cv.companion ? `<span class="cv-pip" style="background-image:url('${encodeURI(companionSheet(cv.companion))}')"></span>` : ''
@@ -303,6 +305,7 @@ export class Cover {
     const latest = this.latest()
     if (i === 'continue' && latest) return this.busy(), this.on.start(latest, this.slots[latest - 1])
     if (i === 'load' && !this.slots.some(Boolean)) return
+    if (i === 'trial') return this.busy(), this.on.trial?.()
     if (i === 'new') {
       this.newStep = Object.keys(game().looks.bodies).length ? 'look' : 'journey'
       this.newSlot = SLOTS.find((slot) => !this.slots[slot - 1]) ?? 1

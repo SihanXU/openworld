@@ -1115,7 +1115,7 @@ export class Controls {
     this.select(i)
   }
 
-  /** Tab: the next row of the bag becomes the toolbar (Shift+Tab: the last row). The selected column stays. */
+  /** The row key (Shift+R, Shift+wheel): the next row of the bag becomes the toolbar (the wheel back: the last row). The selected column stays. */
   nextRow(dir: 1 | -1 = 1): void {
     const p = this.me
     const slots = p.slots ?? []

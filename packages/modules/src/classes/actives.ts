@@ -1,5 +1,5 @@
 // Active skills (docs/skill-tree.md, the skill bar): a skill learned in the tree that is cast — from the
-// skill bar's six slots (Shift+1–6) — and then rests for its cooldown. Like the dash (combat.ts), a cast is
+// skill bar's six slots (1–6 with the skill bar up: Shift+Tab) — and then rests for its cooldown. Like the dash (combat.ts), a cast is
 // the game's own logic made of the acts every actor has: its blows are acts of using the weapon on what
 // it strikes (their outcomes are the rules'), its steps are moves; what it leaves on the caster (a speed,
 // a guard, a veil, a poisoned edge) is combat bookkeeping, as a dash's slipstream is; a mending is told
