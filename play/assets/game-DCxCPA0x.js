@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./main-BMNUa6Ey.js","./register-ClZTsGOn.js","./src-Df1xVhjF.js","./src-Bi_bLw8c.js","./scene-BCJLg_4j.js","./components-UDXevpP7.js","./hud-C6312-b_.js","./creator-JVLRvTfv.js","./main-CkqtO6iI.css","./game-Dnvnwg3v.css"])))=>i.map(i=>d[i]);
+import{H as e,u as t}from"./register-ClZTsGOn.js";e(()=>new Worker(new URL(new URL(`worker-yEvYOelV.js`,import.meta.url).href,``+import.meta.url),{type:`module`})),t(()=>import(`./main-BMNUa6Ey.js`),__vite__mapDeps([0,1,2,3,4,5,6,7,8,9]),import.meta.url);
