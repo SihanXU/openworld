@@ -9,6 +9,7 @@ import { Kits } from './cast.ts'
 import { encounter, kitFrame, telegraphsOn } from './encounter.ts'
 import { kitGoal } from './kit.ts'
 import { tacticsGoal } from './tactics.ts'
+import { dozeGoal } from './doze.ts'
 import { unleash } from './unleash.ts'
 import { rally } from './rally.ts'
 
@@ -17,6 +18,7 @@ export * from './encounter.ts'
 export * from './kit.ts'
 export * from './pattern.ts'
 export * from './tactics.ts'
+export * from './doze.ts'
 export * from './unleash.ts'
 export * from './rally.ts'
 
@@ -30,6 +32,8 @@ export const kitsModule: EngineModule = {
     // how a minor monster moves in a fight (tactics.ts): keeping away, fleeing hurt, flanking with its pack
     rout: { paced: true, urgent: true, run: (eng, e, sc) => tacticsGoal(eng, e, sc, 'rout') },
     tactics: { paced: true, urgent: true, run: (eng, e, sc) => tacticsGoal(eng, e, sc, 'place') },
+    // a minor monster asleep at its kind's hour (doze.ts)
+    doze: { paced: true, urgent: true, run: dozeGoal },
   },
   effects: { unleash, rally },
   spec: {
