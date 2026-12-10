@@ -544,3 +544,26 @@ Checks: `tools/test/doze.test.ts` holds that ten or more minor kinds doze and no
 a golem or a wisp; that a bat by day settles down dozing at home with the player out of its sight, stays asleep as the
 player sneaks up beside it, takes 6 from a blow of 3 and 3 from the next; that one walking up beside it wakes it and
 it comes on; and that a wolf by day does not doze. Without the struck rule's change the second check fails.
+
+## 26. Kin fallen (2026-11-30)
+
+A monster made nothing of one of its own felled beside it: a pack fought on as before, one at a time. Now its kin about
+answer as their kind does. Monster Hunter's monsters rage when hurt and harried, and pack beasts in many games turn
+savage when one of them falls; Diablo's Fallen break and scatter when one of their number drops, and a broken line
+running is the morale of Total War and Mount & Blade.
+
+- **Who tells them.** A thing felled (content rules.ts `combat/defeat`, the shared `DEFEAT` effects) sends news,
+  `notify` with `what: kin-fell` and its own kind, to every creature within six cells of it (`around: 6`, never a boss).
+- **Who answers, and how.** Content kits.ts `KIN_FALL`: a list of kins, each with what its kind does, and a rule per
+  kind made from it (`kin/<rage|rout>/<kind>`, host the kind, on `impulse/notify`; anything else it hears it leaves to
+  the rules above it).
+  - *Rage*: the wolf and the frost wolf (one kin), the boar, the cave spider, the crab. The status `enraged` for
+    twenty seconds: +2 attack, +30% to its pace of moving and of striking. It wakes one dozing (§25).
+  - *Rout*: the bat, the fire imp, the whelp. The status `routed` for eight seconds: the kits module's rout goal
+    (tactics.ts) has it run from its foe as one past its `fleeBelow` does, and, cornered, it fights. It wakes one dozing.
+  - The dead, the golems, the spirits and the slimes make nothing of it; nor does a kind of another kin.
+- **Looks.** An angry emote over one that rages, a sad one over one that runs, and a log line each.
+
+Checks: `tools/test/kinfall.test.ts` holds that a wolf felled beside a frost wolf leaves the frost wolf `enraged` with
+its attack two higher, and a boar beside them not; that a bat felled leaves the bat beside it `routed` and further from
+the one who felled it after three seconds; and that a wolf felled nine cells off goes unseen by its kin.
