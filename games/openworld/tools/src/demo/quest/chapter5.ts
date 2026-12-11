@@ -19,6 +19,7 @@ import { linkStair } from '../showcase/rooms.ts'
 import { pave } from '../showcase/street.ts'
 import { noise, seal, ways } from './country.ts'
 import { spot } from './chapter2.ts'
+import BENEATH from '../../../../client/src/beneath-altar.json'
 
 /** Edge openings: the road in from Nailgate (east, at the foot), up to the abbey (the stair's north edge, the abbey's south). */
 export const HEIGHTS = {
@@ -173,20 +174,37 @@ export function buildWhiteveil(): MapBuilder {
   return m
 }
 
-/** The church: the altar over the catacombs, the pews, the statues of the martyrs, the stair down in the east chapel. */
+/**
+ * The church, as the user drew it (2026-11-25, tools/src/art/whiteveil-church.py: their sheet and mock-up): the altar of
+ * Whiteveil in its apse under the window of the lance, the robed dead carved on its face, a candelabrum either side; the
+ * apse's green stone come forward into the nave, the slab with its grates before the altar over the catacombs' air; the
+ * statues of Astra with the lance either side of it among lilies; three pews either side of the runner; in the west
+ * chapel the chest under its white cloth (the sets' chest, the Stole of the Elect) and a candlestick; in the east chapel
+ * the arch over the stair down to the catacombs, lilies either side.
+ */
 export function buildAbbeyChurch(): MapBuilder {
-  const { m, P } = altarHall('chapel', 'whiteveil.church', 'The Church of Whiteveil', '白纱修道院教堂', 'marble', { music: 'temple', floors: [['apse', 'floor_stone']] })
+  const { m, P } = altarHall('wvchurch', 'whiteveil.church', 'The Church of Whiteveil', '白纱修道院教堂', 'marble', { music: 'temple', floors: [['apse', 'floor_stone']] })
   const N = P.nave
   const A = P.apse
-  m.rect(N.x + 9, A.y, 2, N.y + N.h - A.y + 3, 'carpet_royal')
-  m.fixture('fixture/sacred/altar/high', A.x + 3, A.y, { name: L('The altar of Whiteveil', '白纱修道院的祭坛'), tags: ['readable'], props: { text: 'A high altar of white stone. Carved round its foot, many figures in robes lie side by side with their faces covered. Over them: THEY WERE TOLD TO REST YET A LITTLE WHILE.', text_zh: '一座白石砌的高祭坛。坛脚四周刻着许多穿袍子的人，脸盖着，并排躺着。他们上方刻着：他们被吩咐再安息片时。' } })
-  for (const [x, y] of [[A.x + 1, A.y], [A.x + 6, A.y]] as Cell[]) m.fixture('fixture/light/candelabrum', x, y, lit)
-  for (const [x, y] of [[A.x, A.y + 1], [A.x + 7, A.y + 1]] as Cell[]) m.fixture('fixture/sacred/statue/martyr', x, y)
-  for (const y of [N.y + 2, N.y + 5, N.y + 8]) for (const x of [N.x + 2, N.x + 13]) m.fixture('fixture/furniture/pew', x, y)
-  m.fixture('fixture/light/candles', P.chapelW.x + 1, P.chapelW.y, lit)
+  // the runner from below the steps to the door, never up onto the altar's platform
+  m.rect(N.x + 9, N.y + 1, 2, N.h + 2, 'carpet_royal')
+  m.scenery('wvchurch_floor', A.x - 4, A.y)
+  m.fixture('fixture/sacred/altar/high', A.x + 3, A.y, { id: 'whiteveil.altar', name: L('The altar of Whiteveil', '白纱修道院的祭坛'), tags: ['readable'], props: { text: 'A high altar of white stone. Carved round its foot, many figures in robes lie side by side with their faces covered. Over them: THEY WERE TOLD TO REST YET A LITTLE WHILE.', text_zh: '一座白石砌的高祭坛。坛脚四周刻着许多穿袍子的人，脸盖着，并排躺着。他们上方刻着：他们被吩咐再安息片时。' } })
+  for (const [id, x] of [['w', A.x], ['e', A.x + 7]] as const) m.fixture('fixture/light/candelabrum', x, A.y, { id: `whiteveil.candles.${id}`, ...lit })
+  for (const [id, x] of [['w', A.x - 2], ['e', A.x + 9]] as const) m.fixture('fixture/sacred/statue/martyr', x, N.y, { id: `whiteveil.statue.${id}` })
+  const lilies = L('Lilies in a stone urn', '石瓶里的白百合')
+  const W = P.chapelW
   const E = P.chapelE
-  m.doors.down = [E.x + 1, E.y + 1]
+  for (const [i, x, y] of [[1, A.x - 3, N.y], [2, A.x - 1, N.y], [3, A.x + 8, N.y], [4, A.x + 10, N.y], [5, W.x + 2, W.y], [6, E.x, E.y + 1], [7, E.x + 2, E.y + 1]] as const)
+    m.fixture('fixture/nature/plant', x, y, { id: `whiteveil.lilies.${i}`, name: lilies })
+  for (const y of [N.y + 3, N.y + 5, N.y + 7]) for (const x of [N.x + 5, N.x + 14]) m.fixture('fixture/furniture/pew', x, y)
+  m.fixture('fixture/light/candles', W.x, W.y + 1, { id: 'whiteveil.candles.chapel', ...lit })
+  // the stair down to the catacombs against the east chapel's wall, under its arch
+  m.doors.down = [E.x + 1, E.y]
+  m.scenery('wvchurch_stair', E.x, E.y - 3)
   glow(m, A.x + 4, A.y + 1.5, 10, 4, '#ffe2a0', 0.45)
+  glow(m, E.x + 1.5, E.y + 0.2, 4, 3, '#ffc46b', 0.35)
+  glow(m, W.x + 0.5, W.y + 1.2, 3, 2.5, '#ffc46b', 0.35)
   m.anchor('benedek.altar', ...spot(m, N.x + 10, A.y + 2, true))
   return m
 }
@@ -292,21 +310,36 @@ export function buildBeneathAltar(): MapBuilder {
   const P = HEIGHTS.floor
   const m = new MapBuilder('beneathaltar', L('Beneath the Altar', '坛下'), 'field', P.w, P.h, 'marble', 'ruins', 'dark', 'altar')
   m.gearLevel = 18
+  // (the user's sheet and mock-up of 2026-12-04, tools/src/art/beneath-altar.py): the rock of the Heights round it, the
+  // north wall an arcade of blind arches standing on its first four rows; one comes in through the south rock
   for (let y = 0; y < P.h; y++)
     for (let x = 0; x < P.w; x++) {
-      if (x < 2 || y < 2 || x >= P.w - 2 || y >= P.h - 1) m.set(x, y, 'cave_wall')
-      else if (Math.hypot(x + 0.5 - 15, y + 0.5 - 6) < 3.2) m.set(x, y, 'carpet_royal')
+      if (x < 2 || y < 1 || x >= P.w - 2 || y >= P.h - 2) m.set(x, y, 'cave_wall')
+      else if (y < 4) m.set(x, y, 'wall')
     }
+  // the vault's own picture, drawn as ground: the arcade, the rock, the floor's curb and cut lines, the sign in its
+  // middle, the rug under the altar, the door's pillars
+  m.building('beneath_vault', 0, 0)
   const [ax, ay] = CH5_AT.floor.altar
   m.fixture(LANCE_ALTAR, ax, ay, { id: 'beneathaltar.altar' })
-  for (const [x, y] of [[ax - 2, ay], [ax + 3, ay], [4, 4], [P.w - 5, 4], [4, P.h - 5], [P.w - 5, P.h - 5]] as Cell[]) m.fixture('fixture/light/candelabrum', x, y, lit)
-  glow(m, ax + 1, ay + 1, 10, 6, '#fff0c0', 0.5)
+  const CANDELABRA = [[ax - 2, ay], [ax + 3, ay], [4, 4], [P.w - 5, 4], [4, P.h - 5], [P.w - 5, P.h - 5]] as Cell[]
+  for (const [x, y] of CANDELABRA) m.fixture('fixture/light/candelabrum', x, y, lit)
+  // the light: white-gold about the altar, the ring over the Lance, the candelabra's warmth on the floor (a light is
+  // drawn at its cell's middle: the vault's middle, x 15.0, is ax + 0.5)
+  glow(m, ax + 0.5, ay + 0.5, 10, 6, '#fff0c0', 0.5)
+  m.lights.push({ x: BENEATH.ring[0] - 0.5, y: BENEATH.ring[1] - 0.5, w: 1.8, h: 1.8, color: '#fff0c0', shape: 'glow', when: 'always', strength: 0.45, aboveScenery: true })
+  for (const [x, y] of CANDELABRA) glow(m, x, y - 0.3, 3, 2.4, '#ffc070', 0.3)
   // the white-robed heaped round the walls and the altar, leaving the floor between
   for (let y = 3; y < P.h - 3; y++)
     for (let x = 3; x < P.w - 3; x++) {
       const edge = Math.min(x - 3, y - 3, P.w - 4 - x, P.h - 4 - y)
       const d = Math.hypot(x + 0.5 - 15, y + 0.5 - 6)
-      if ((edge <= 1 || (d > 3.2 && d < 6)) && m.free(x, y) && rng.chance(edge === 0 || d < 5 ? 0.9 : 0.55) && !(x >= 12 && x <= 17 && y >= 21)) m.fixture(rng.chance(0.3) ? ROBED_KNEELING : ROBED_SLEEPER, x, y)
+      if ((edge <= 1 || (d > 3.2 && d < 6)) && m.free(x, y) && rng.chance(edge === 0 || d < 5 ? 0.9 : 0.55) && !(x >= 12 && x <= 17 && y >= 21)) {
+        const kneeling = rng.chance(0.3)
+        // (one lying is longer than its cell: none lies against another in its row, so none lies over another)
+        if (!kneeling && m.entities.some((e) => e.type === ROBED_SLEEPER && e.place.on === 'tile' && e.place.x === x - 1 && e.place.y === y)) continue
+        m.fixture(kneeling ? ROBED_KNEELING : ROBED_SLEEPER, x, y)
+      }
     }
   // the Witnesses (the campaign's body: content chapter5.ts)
   const [wx, wy] = CH5_AT.floor.witnesses

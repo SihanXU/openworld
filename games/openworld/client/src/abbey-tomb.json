@@ -1,0 +1,438 @@
+{
+ "walls": {
+  "img": "lsw/Buildings/AbbeyTombWalls.png",
+  "pixelsPerTile": 64,
+  "slices": [
+   {
+    "row": 6,
+    "col": 7,
+    "tw": 10,
+    "th": 7,
+    "x": 0,
+    "y": 0,
+    "grid": [
+     "          ",
+     "          ",
+     "          ",
+     "          ",
+     "          ",
+     "          ",
+     "##########"
+    ]
+   },
+   {
+    "row": 7,
+    "col": 1,
+    "tw": 22,
+    "th": 7,
+    "x": 640,
+    "y": 0,
+    "grid": [
+     "                      ",
+     "                      ",
+     "                      ",
+     "                      ",
+     "                      ",
+     "                      ",
+     " ######        ###### "
+    ]
+   },
+   {
+    "row": 8,
+    "col": 1,
+    "tw": 22,
+    "th": 7,
+    "x": 0,
+    "y": 448,
+    "grid": [
+     "                      ",
+     "                      ",
+     "                      ",
+     "                      ",
+     "                      ",
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 9,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 1408,
+    "y": 448,
+    "grid": [
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 10,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 0,
+    "y": 896,
+    "grid": [
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 11,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 1408,
+    "y": 896,
+    "grid": [
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 12,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 0,
+    "y": 1024,
+    "grid": [
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 13,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 1408,
+    "y": 1024,
+    "grid": [
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 14,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 0,
+    "y": 1152,
+    "grid": [
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 15,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 1408,
+    "y": 1152,
+    "grid": [
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 16,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 0,
+    "y": 1280,
+    "grid": [
+     "                      ",
+     " #                  # "
+    ]
+   },
+   {
+    "row": 17,
+    "col": 1,
+    "tw": 22,
+    "th": 2,
+    "x": 1408,
+    "y": 1280,
+    "grid": [
+     "                      ",
+     " ########    ######## "
+    ]
+   },
+   {
+    "row": 18,
+    "col": 8,
+    "tw": 8,
+    "th": 2,
+    "x": 0,
+    "y": 1408,
+    "grid": [
+     "        ",
+     " #    # "
+    ]
+   },
+   {
+    "row": 19,
+    "col": 8,
+    "tw": 8,
+    "th": 2,
+    "x": 512,
+    "y": 1408,
+    "grid": [
+     "        ",
+     " ## ### "
+    ]
+   },
+   {
+    "row": 20,
+    "col": 9,
+    "tw": 5,
+    "th": 2,
+    "x": 1024,
+    "y": 1408,
+    "grid": [
+     "     ",
+     " ### "
+    ]
+   }
+  ]
+ },
+ "buildings": {
+  "carpet": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 4,
+   "d": 10,
+   "doors": [],
+   "ground": true,
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 9,
+     "col": 0,
+     "tw": 4,
+     "th": 10,
+     "x": 0,
+     "y": 0,
+     "grid": [
+      "....",
+      "....",
+      "....",
+      "....",
+      "....",
+      "....",
+      "....",
+      "....",
+      "....",
+      "...."
+     ]
+    }
+   ]
+  },
+  "dais": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 8,
+   "d": 1,
+   "doors": [],
+   "ground": true,
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 0,
+     "col": 0,
+     "tw": 8,
+     "th": 1,
+     "x": 256,
+     "y": 0,
+     "grid": [
+      "........"
+     ]
+    }
+   ]
+  },
+  "sarcophagus_effigy": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 2,
+   "d": 1,
+   "doors": [],
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 0,
+     "col": 0,
+     "tw": 2,
+     "th": 2,
+     "x": 256,
+     "y": 128,
+     "grid": [
+      "  ",
+      "##"
+     ]
+    }
+   ]
+  },
+  "sarcophagus_effigy_e": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 2,
+   "d": 1,
+   "doors": [],
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 0,
+     "col": 0,
+     "tw": 2,
+     "th": 2,
+     "x": 384,
+     "y": 128,
+     "grid": [
+      "  ",
+      "##"
+     ]
+    }
+   ]
+  },
+  "sarcophagus_thorns": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 2,
+   "d": 1,
+   "doors": [],
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 0,
+     "col": 0,
+     "tw": 2,
+     "th": 2,
+     "x": 512,
+     "y": 128,
+     "grid": [
+      "  ",
+      "##"
+     ]
+    }
+   ]
+  },
+  "sarcophagus_thorns_w": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 2,
+   "d": 1,
+   "doors": [],
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 0,
+     "col": 0,
+     "tw": 2,
+     "th": 2,
+     "x": 640,
+     "y": 128,
+     "grid": [
+      "  ",
+      "##"
+     ]
+    }
+   ]
+  },
+  "bones_0": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 2,
+   "d": 2,
+   "doors": [],
+   "ground": true,
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 1,
+     "col": 0,
+     "tw": 2,
+     "th": 2,
+     "x": 256,
+     "y": 256,
+     "grid": [
+      "..",
+      ".."
+     ]
+    }
+   ]
+  },
+  "bones_1": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 2,
+   "d": 2,
+   "doors": [],
+   "ground": true,
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 1,
+     "col": 0,
+     "tw": 2,
+     "th": 2,
+     "x": 384,
+     "y": 256,
+     "grid": [
+      "..",
+      ".."
+     ]
+    }
+   ]
+  },
+  "bones_2": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 2,
+   "d": 2,
+   "doors": [],
+   "ground": true,
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 1,
+     "col": 0,
+     "tw": 2,
+     "th": 2,
+     "x": 512,
+     "y": 256,
+     "grid": [
+      "..",
+      ".."
+     ]
+    }
+   ]
+  },
+  "bones_3": {
+   "img": "lsw/Fixtures/AbbeyTomb.png",
+   "w": 2,
+   "d": 2,
+   "doors": [],
+   "ground": true,
+   "pixelsPerTile": 64,
+   "slices": [
+    {
+     "row": 1,
+     "col": 0,
+     "tw": 2,
+     "th": 2,
+     "x": 640,
+     "y": 256,
+     "grid": [
+      "..",
+      ".."
+     ]
+    }
+   ]
+  }
+ },
+ "torches": [
+  [
+   5.71,
+   5.013
+  ],
+  [
+   18.29,
+   5.013
+  ]
+ ]
+}
