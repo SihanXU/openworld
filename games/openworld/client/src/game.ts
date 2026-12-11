@@ -78,6 +78,7 @@ import {
   RANGER_LAYOUT,
   migrateTents,
   HAVEN_LAYOUT,
+  HAVEN_FURNITURE_LAYOUT, migrateHavenFurniture,
   SMITHY_LAYOUT,
   WAYPOINTS_LAYOUT,
   OVERWORLD_LAYOUT,
@@ -157,6 +158,11 @@ export const CLIENT_GAME: ClientGame = {
   wild: wildChunkFor,
   async upgrade(game, { index, chunk }) {
     const w = game.engine.world
+    // The tables must be present before the Part One upgrade loads a previously visited whole map.
+    if (!w.fact(HAVEN_FURNITURE_LAYOUT) && w.state.loadedMaps.includes('haven')) {
+      const haven = await chunk('haven')
+      game.engine.author(() => migrateHavenFurniture(game, haven))
+    }
     if (!w.fact(FIRSTLIGHT_LAYOUT)) {
       const [ford, village] = await Promise.all(['ford', 'meadow'].map(chunk))
       game.engine.author(() => migrateFirstlight(game, index, ford, village))
@@ -236,7 +242,7 @@ export const CLIENT_GAME: ClientGame = {
   fresh(game) {
     prepareCreator(game, RECIPES)
     const w = game.engine.world
-    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(FIRSTLIGHT_HOUSES, true), w.setFact(PART_ONE_LAYOUT, true), w.setFact(PROLOGUE_LAYOUT, true), w.setFact(CHAPEL_LAYOUT, true), w.setFact(BOSS_ROOMS_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(COMPANION_NAME, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true), w.setFact(HAVEN_LAYOUT, true), w.setFact(PLOTS_LAYOUT, true), w.setFact(STOCK_LAYOUT, true), w.setFact(STATS_LAYOUT, true), w.setFact(GEAR_LAYOUT, true), w.setFact(VOWS_LAYOUT, true), w.setFact(PROFESSIONS_LAYOUT, true), w.setFact(RANGER_LAYOUT, true)))
+    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(FIRSTLIGHT_HOUSES, true), w.setFact(PART_ONE_LAYOUT, true), w.setFact(PROLOGUE_LAYOUT, true), w.setFact(CHAPEL_LAYOUT, true), w.setFact(BOSS_ROOMS_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(COMPANION_NAME, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true), w.setFact(HAVEN_LAYOUT, true), w.setFact(HAVEN_FURNITURE_LAYOUT, true), w.setFact(PLOTS_LAYOUT, true), w.setFact(STOCK_LAYOUT, true), w.setFact(STATS_LAYOUT, true), w.setFact(GEAR_LAYOUT, true), w.setFact(VOWS_LAYOUT, true), w.setFact(PROFESSIONS_LAYOUT, true), w.setFact(RANGER_LAYOUT, true)))
   },
   summon(kit, at, id) {
     const body = createBoss(kit, at, id)

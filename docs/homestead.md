@@ -93,9 +93,11 @@ What the ground's own buildings let one make and set up (each made from the bag,
 a tool knocks it loose again):
 
 - **Dug well** (`fixture/water/well/dug`; the workshop): a well where it is wanted, water that never runs out.
-- **Rain barrel** (`fixture/farm/rain_barrel`; the workshop; content `water.ts`): out under the sky it catches a
-  bucketful in each hour of rain or storm (the `rain` period, only while one is on its map), up to three. An empty
-  bucket is filled from it and a part-spent one topped up; each takes a bucketful (`draw`). Dry, it gives nothing.
+- **A bucket left out in the rain** (2026-11-26, docs/logs/0026; content `water.ts`): an empty bucket or a bucket of
+  water not full, lying on the ground under the sky, catches a draught in each hour of rain or storm (the `rain` period,
+  kept: caught up while one is away, each hour with its own weather, counted from when it was set down), up to what it
+  holds. Carried, stored, or of milk, it catches nothing. (It replaced the
+  rain barrel, which the dug well outdid: the same workshop, water without end.)
 - **Sprinkler** (`fixture/farm/sprinkler`; Workshop II): a bucket poured into it gives it that many mornings of
   water, up to ten (what does not fit runs off). Each morning (the `morning` period, kept) it waters the growing crops
   two steps round it that still want water this stage, and spends a day. A crop watered only by it grows a stage a day.
@@ -104,6 +106,14 @@ a tool knocks it loose again):
 - **Millstone** (`fixture/machine/millstone`, a station `mill`; the workshop; content `processing.ts`): five wheat
   ground into two flour (`mill/flour`). Flour cooked over a lit fire is bread (`use/cook`, its `cookedType`), so a
   loaf is still worth six.
+- **Irrigation ditch** (terrain `ditch`; 2026-11-26, docs/logs/0019): a shovel swung at diggable ground with water right
+  beside it (water, deep water, another ditch) digs a ditch, so it is dug from the water out a cell at a time. It is a
+  water source (a bucket fills there), and a crop right beside it (radius 1) has water at every stage (`farming.ts`
+  `HAS_WATER`). A shovel fills it in (dirt). One steps across it.
+- **Waterwheel** (`fixture/machine/waterwheel`; the workshop; 2026-11-26, docs/logs/0020): set right beside a millstone
+  with water within two steps of the stone, it turns it. A turned stone takes wheat put into it (a hopper of 20) and
+  grinds five into two flour each hour by itself (`mill/load-wheat`, `mill/load`, `mill/ground`), the hand's ratio. A
+  stone with no wheel stays the hand-turned station.
 - **Cask** (`fixture/machine/cask`; the storehouse): apples or berries put in one at a time (one kind, up to twelve),
   a hand seals it (`brewing`, two days), and then one cider (apples) or fruit wine (berries) for each comes out beside
   it. Priced from what it takes (`prices.ts` ruleWays).
@@ -114,8 +124,9 @@ a tool knocks it loose again):
   without a wound, every two days (`home/shear`, `shorn`); two fed sheep breed a lamb as cows do. Wool weaves into
   cloth one to one (`weave/wool`, the weaving shed). The stall buys wool, flour, cider and fruit wine.
 
-Deferred (docs/logs/0005, 0006): an irrigation ditch and a waterwheel (an engine condition for what lies next to a
-thing), soil fertility (a quality on what `spawn` makes), preservation (the world has no spoilage yet).
+Deferred (docs/logs/0005, 0006): soil fertility (a quality on what `spawn` makes), preservation (the world has no
+spoilage yet). (The irrigation ditch and the waterwheel, deferred there for want of a "next to" condition, came with
+round two: docs/logs/0018–0020.)
 
 ## Fishing
 
@@ -209,11 +220,14 @@ resident's physical cargo and then the selected physical warehouse; it does not 
 stock or take anything from a private bag. Full storage stops the next harvest, including at the 999-item stack
 limit.
 
-The second job is a **feeder**. The player explicitly selects a real available warehouse and owned animals; the
-list starts empty, stays tied to those animal IDs, and does not add newborns. An owned animal may remain selected
-while already fed, but the resident fetches exactly one real feed item only when that animal needs it. The resident
-uses the same feeding rule as a person, so eggs and breeding keep their usual effects; the job never milks or sells
-anything. The manual Stockman action keeps its normal nearby herd behavior. A feed already carried for an animal
+The second job is a **feeder**, since 2026-11-26 the **herd keeper** (docs/logs/0021). The player explicitly selects a
+real available warehouse and owned animals; the list starts empty, stays tied to those animal IDs, and does not add
+newborns. An owned animal may remain selected while already fed, but the resident fetches exactly one real feed item
+only when that animal needs it. The resident uses the same feeding rule as a person, so eggs and breeding keep their
+usual effects. With no feeding to do, it milks the order's fed cows (an empty bucket taken from the warehouse, the
+game's `milkPail`; the ordinary `home/milk` rule) and gathers the eggs lying on the ground that are not another's,
+and carries them into the warehouse. It never sells anything, and it does not shear yet (a resident's sickle swing would
+take the combat path; deferred). The manual Stockman action keeps its normal nearby herd behavior. A feed already carried for an animal
 that dies, leaves the ground, or gets fed by someone else is returned as that same item when it is safe to do so;
 if the selected warehouse cannot take it, it remains tracked for recovery. Existing livestock without provable
 ownership cannot be assigned, and animals owned by another person are unavailable.

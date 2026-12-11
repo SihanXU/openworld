@@ -8,9 +8,9 @@
 // converse: every placed thing witnesses some requirement.
 
 import { describe, expect, it } from 'vitest'
-import { textOf, isPatch, restoreLibrary, EVENT_KINDS, FIRE_RADIUS, FIGHT_TICKS, APPEAR_EVERY, Game, RuleLibrary, SLOT_COUNT, TICKS_PER_HOUR, isRoot, kindCovers, leaves, rulesTie, tickAt, xpToNext, astar, performPlacement, snapshot, regionId, madeOf, CEILING, type Engine, type Entity, type GameEvent, type Key, type Patch, type Plan, type Ref, type World } from '@openworld/engine'
+import { boardOffers, textOf, isPatch, restoreLibrary, EVENT_KINDS, FIRE_RADIUS, FIGHT_TICKS, APPEAR_EVERY, Game, RuleLibrary, SLOT_COUNT, TICKS_PER_HOUR, isRoot, kindCovers, leaves, rulesTie, tickAt, xpToNext, astar, performPlacement, snapshot, regionId, madeOf, CEILING, type Engine, type Entity, type GameEvent, type Key, type Patch, type Plan, type Ref, type World } from '@openworld/engine'
 import { travelToWaypoint, activeBoon, boonsOf, PROFESSION_LEVEL, takeProfession, socialOf, kitsOf } from '@openworld/modules'
-import { ALBERIC_ID, ACTIVE_SKILLS, SET_PIECES, CH1, HAVEN_UPGRADES, SET_DEFS, BOSS_BY_ID, DRAWINGS, HAVEN, BASE_RULES, SOCIAL_COIN, CROP_STAGES, NIGHT_CAP, NIGHT_EVERY, TREE_GROWS, VEIN_REGROWS, FIRSTLIGHT, TUTORIAL_DONE, TUTORIAL_DUMMY, TUTORIAL_HOUSE, TUTORIAL_OPEN, PART_TWO, CHAPTER_TWO, CHAPTER_THREE, CHAPTER_FOUR, CHAPTER_FIVE, FINALE, CH3, CH4, CH5, FIN, THE_FIVE, DUST_HEAP, FORM_BY_ID, PLACEMENT_BY_ID, PROFESSION_BY_ID, RECIPE_BY_ID, RECIPES, SKILLS, STORY_RULES, GARDEN_CROPS, WILD_W, buildOntology, decodeChunk, wildCell, wildChunk, wildChunkFor, ABBOT_ID, SWORN_SCALLOP, BOSS_ROOMS } from '@openworld-game/content'
+import { ALBERIC_ID, ACTIVE_SKILLS, SET_PIECES, CH1, HAVEN_UPGRADES, SET_DEFS, BOSS_BY_ID, DRAWINGS, HAVEN, BASE_RULES, SOCIAL_COIN, CROP_STAGES, NIGHT_CAP, NIGHT_EVERY, TREE_GROWS, VEIN_REGROWS, FIRSTLIGHT, TUTORIAL_DONE, TUTORIAL_DUMMY, TUTORIAL_HOUSE, TUTORIAL_OPEN, PART_TWO, CHAPTER_TWO, CHAPTER_THREE, CHAPTER_FOUR, CHAPTER_FIVE, FINALE, CH3, CH4, CH5, FIN, THE_FIVE, DUST_HEAP, FORM_BY_ID, PLACEMENT_BY_ID, PROFESSION_BY_ID, RECIPE_BY_ID, RECIPES, SKILLS, STORY_RULES, GARDEN_CROPS, WILD_W, buildOntology, decodeChunk, wildCell, wildChunk, wildChunkFor, ABBOT_ID, SWORN_SCALLOP, BOSS_ROOMS, COMMISSIONS } from '@openworld-game/content'
 import { OVERWORLD } from '../src/demo/overworld.ts'
 import { AT, FOOTBRIDGE, PASTURE_GAP, SOUTH_GAP, STAND, WEST_GAP, buildFord } from '../src/demo/world.ts'
 import { CH1_AT } from '../src/demo/quest/chapter1.ts'
@@ -3521,6 +3521,8 @@ req('R1', 'a radiant favour (docs/quests.md §3): one hungry with no coin who fo
   w.fx.length = 0
   f.eng.interact('interact', 'player', { e: board.id }, { instrument: null })
   expect(w.fx.some((x) => x.t === 'panel' && x.panel === 'board')).toBe(true)
+  // (an ordinary board lists every favour: docs/logs/0025)
+  expect((w.fx.find((x) => x.t === 'panel' && x.panel === 'board') as { only?: string[] }).only).toBeUndefined()
   f.eng.controls.board(board.id, ref)
   ticks(f, 2)
   expect(q.stateOf(w.get(ref))).toBe('active')
@@ -4977,7 +4979,7 @@ req('H6', "the Held Ground's people: one in full regard (ten hearts), not bound 
   expect(s.residenceBeds().map((b) => [b.anchor, b.who ?? null])).toEqual([['home.camp', 'npc.tam'], ['home.lodge1.a', null], ['home.lodge1.b', null]])
 })
 
-req('H7', "the Held Ground's commission board: once the ground is one's own, Firstlight's people ask for what it grows — bread for those who keep the vigil, wool for the children, apples for the sick — and the board by the stall shows it; a commission turned down costs nothing, and one left too long ends kindly (docs/logs/0004 P1, 0008)", [], () => {
+req('H7', "the Held Ground's commission board: once the ground is one's own, Firstlight's people ask for what it grows — bread for those who keep the vigil, wool for the children, apples for the sick — and the board by the stall shows it; a commission turned down costs nothing, and one left too long ends kindly (docs/logs/0004 P1, 0008)", ['fixture/sign/questboard/commissions'], () => {
   const f = fresh()
   const w = W(f)
   const q = f.eng.quests
@@ -4991,7 +4993,7 @@ req('H7', "the Held Ground's commission board: once the ground is one's own, Fir
   expect(offered().length).toBeGreaterThan(0)
   expect(q.board().some((o) => offered().some((x) => x.id === o.ref))).toBe(true)
   // the board stands by the stall, and a hand on it opens it
-  expect(w.get('haven.board')!.type).toBe('fixture/sign/questboard')
+  expect(w.get('haven.board')!.type).toBe('fixture/sign/questboard/commissions')
   stand(f, HAVEN.heart[0] + 2, HAVEN.heart[1] + 4, 'up', 'haven')
   // (coming onto the Held Ground plays the Oath-Thorn's scene first, which holds every act until it is read through)
   expect(ticks(f, 900, () => !!w.fact('seen.oath_thorn') && !w.scene)).toBe(true)
@@ -5000,6 +5002,27 @@ req('H7', "the Held Ground's commission board: once the ground is one's own, Fir
   // (a bare hand: without `instrument: null` whatever the player holds would be used on it)
   f.eng.act('hands', 'player', { e: 'haven.board' }, { instrument: null })
   expect(w.fx.some((x) => x.t === 'panel' && x.panel === 'board')).toBe(true)
+  // it lists only the commissions (docs/logs/0025): its panel names them, and the offers are filtered to them
+  const panel = w.fx.find((x) => x.t === 'panel' && x.panel === 'board') as { only?: string[] } | undefined
+  expect(panel?.only).toEqual(COMMISSIONS.map((c) => c.id))
+  expect(boardOffers(q.board(), panel?.only).length).toBeGreaterThan(0)
+  expect(boardOffers(q.board(), panel?.only).every((o) => panel!.only!.includes(o.quest!))).toBe(true)
+})
+
+req('H9', "the Held Ground's table: the residents' day places, where they eat morning and evening, stand in a row off the tilled earth, and every one of them is at a table (docs/logs/0011, 0022)", ['fixture/furniture/table'], () => {
+  const f = fresh()
+  const w = W(f)
+  const m = w.map('haven')!
+  const days = Object.entries(m.anchors ?? {}).filter(([k]) => /^home\.lodge\d\.[ab]\.day$/.test(k)).map(([, at]) => at)
+  expect(days).toHaveLength(6)
+  const tables = ['haven.table.1', 'haven.table.2', 'haven.table.3'].map((id) => w.posOf(w.get(id)!)!)
+  for (const t of tables) expect([t.map, w.get(`haven.table.${tables.indexOf(t) + 1}`)!.type]).toEqual(['haven', 'fixture/furniture/table'])
+  for (const [x, y] of days) {
+    expect(w.terrainAt('haven', x, y)).not.toBe('farmland')
+    expect(tables.some((t) => Math.max(Math.abs(t.x - x), Math.abs(t.y - y)) <= 1)).toBe(true)
+  }
+  // the way in from the thorn stays open between them
+  expect(w.placedAt('haven', 24, 22).filter((e) => w.onto.resolve(e.type).solid)).toEqual([])
 })
 
 req('H8', "the Held Ground's market day: every third day, once the ground is one's own, Gisela, a pedlar of the pilgrim roads, comes through the thorn's way and keeps her pack open by the stall from seven to seven — salt, honey and fleece from the roads, apple seedlings — and buys what the ground grows; between market days she is on the roads (docs/logs/0009)", ['npc.gisela'], () => {
@@ -5012,20 +5035,44 @@ req('H8', "the Held Ground's market day: every third day, once the ground is one
   expect(def.trade!.fence).toBeUndefined()
   const gisela = w.get('npc.gisela')!
   expect(w.hasTag(gisela, 'merchant')).toBe(true)
-  // the story counts the days: nothing before the knight falls; then every third midnight is a market day
-  const midnight = () => f.eng.queue({ kind: 'time/period', host: { e: 'story' }, roles: {}, params: { name: 'market' }, origin: 'world' })
-  midnight()
+  // Use the clock itself: midnight changes the count, and dawn of the same day never changes it again.
+  const crossHour = (day: number, hour: number) => {
+    w.state.tick = tickAt(day, hour) - 1
+    f.eng.tick()
+  }
+  const firstDay = w.calendar().day + 1
+  crossHour(firstDay, 0)
   expect(w.fact('haven.market') ?? 0).toBe(0)
+  expect(w.fact('haven.marketDays')).toBeUndefined()
   author(f, () => w.setFact('sins.defeated.alberic', 1))
   const days: number[] = []
-  for (let i = 0; i < 6; i++) (midnight(), days.push(Number(w.fact('haven.market') ?? 0)))
-  expect(days).toEqual([0, 0, 1, 0, 0, 1])
-  // a market day's morning on the Held Ground: she is there, by the stall
-  author(f, () => w.setFact('haven.market', 1))
-  setHour(f, w.calendar().day + 1, 7.5)
+  for (let day = firstDay + 1; day <= firstDay + 6; day++) {
+    crossHour(day, 0)
+    days.push(Number(w.fact('haven.market') ?? 0))
+    const count = w.fact('haven.marketDays')
+    crossHour(day, 6)
+    expect.soft(w.fact('haven.marketDays')).toBe(count)
+  }
+  expect.soft(days).toEqual([0, 0, 1, 0, 0, 1])
+  // Wait in the camp through opening time. Entering after seven would skip the scheduled arrival.
+  expect(w.fact('haven.market')).toBe(1)
+  const marketDay = w.calendar().day
+  w.weather = [{ day: marketDay, weather: 'rain' }]
+  setHour(f, marketDay, 6.5)
   stand(f, HAVEN.heart[0] + 3, HAVEN.heart[1] + 3, 'up', 'haven')
-  ticks(f, 1300, () => w.posOf(gisela)?.map === 'haven')
+  ticks(f, 2)
+  expect(w.posOf(gisela)?.map).toBe('offstage')
+  crossHour(marketDay, 7)
+  ticks(f, 60, () => w.posOf(gisela)?.map === 'haven')
   expect(w.posOf(gisela)?.map).toBe('haven')
+  // the first time one comes near her (after the knight's welcome), she says who she is and gives a seedling (docs/logs/0025)
+  author(f, () => w.setFact('seen.haven_first', 1))
+  const seeds = () => (w.player.contents ?? []).filter((id) => w.get(id)?.type === 'item/seed/apple').length
+  const before = seeds()
+  const at = w.posOf(gisela)!
+  stand(f, at.x, at.y + 1, 'up', 'haven')
+  expect(ticks(f, 600, () => { f.eng.story.advance(); return !!w.fact('seen.gisela_first') && !w.scene })).toBe(true)
+  expect(seeds()).toBe(before + 1)
 })
 
 req('H2', "the homestead: Alberic's stall sells seeds, fertilizer, feed, beasts in crates and bait for Dawnmarks and buys back what one grows, raises and catches; a fed cow gives milk to a bucket once a day; a crated hen set down walks out; a rod made at hand, baited, fishes the pond", [

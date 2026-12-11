@@ -486,13 +486,14 @@ function person(p: PersonDef, at: (name: string) => Pos, meal?: Pos): Entity {
   const household = householdOf(p.id)
   const purse = p.purse ?? (p.role === 'child' ? 2 : 10)
   // what they sell, and the pieces of the main line's sets content says they sell (docs/sets.md: one of each)
-  const stock: [string, number][] = [...(p.trade?.stock ?? []), ...piecesSoldBy(p.id).map((x): [string, number] => [x.type, 1])]
+  // (an entry that waits for a story fact is not carried at the start: the morning's restock brings it once the fact is set)
+  const stock: [string, number, string?][] = [...(p.trade?.stock ?? []), ...piecesSoldBy(p.id).map((x): [string, number] => [x.type, 1])]
   // (their age's tag: a child under eighteen is `minor` — never robbed, stolen from or preached unbelief, social.ts)
   const tags = [...(p.tags ?? []), ...(p.age < 18 ? ['minor'] : []), ...(p.watch ? ['watchman'] : []), ...(p.trade ? ['merchant'] : []), ...(p.trade?.fence ? ['fence'] : []), ...(p.hireling ? ['hireling'] : []), ...(p.essential ? ['essential'] : [])]
   const carried = [
     ...(p.items ?? []).map((spec, i) => ({ id: `${p.id}.item${i}`, ...itemOf(spec, `${p.id}.item${i}`) })),
     // (their gear at their level: world-model.md §6.8)
-    ...stock.flatMap(([form, n], i) => Array.from({ length: n }, (_, j) => ({ id: `${p.id}.stock${i}.${j}`, ...itemOf({ form, level: p.trade?.level ?? 1 }, `${p.id}.stock${i}.${j}`) }))),
+    ...stock.flatMap(([form, n, when], i) => when ? [] : Array.from({ length: n }, (_, j) => ({ id: `${p.id}.stock${i}.${j}`, ...itemOf({ form, level: p.trade?.level ?? 1 }, `${p.id}.stock${i}.${j}`) }))),
     ...Array.from({ length: purse }, (_, i) => ({ id: `${p.id}.coin${i}`, type: SOCIAL_COIN })),
   ].map((e) => ({ ...e, place: { on: 'inside' as const, holder: p.id } }))
   return {
@@ -509,7 +510,7 @@ function person(p: PersonDef, at: (name: string) => Pos, meal?: Pos): Entity {
       ...(household && { household }),
       ...(p.fights && { fights: true }),
       ...(p.watch && { watch: p.watch }),
-      ...(stock.length && { stock: stock.map(([form, n]) => `${form}*${n}`).join('|') }),
+      ...(stock.length && { stock: stock.map(([form, n, when]) => `${form}*${n}${when ? `@${when}` : ''}`).join('|') }),
       ...(p.trade?.level && p.trade.level > 1 && { gearLevel: p.trade.level }),
       ...(p.honesty !== undefined && { honesty: p.honesty }),
       ...(p.lawful === false && { lawful: false }),

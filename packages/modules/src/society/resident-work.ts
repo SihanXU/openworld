@@ -380,6 +380,7 @@ function localizedReason(reason: string): Text {
     'recovery-away': L('The worker is away from the residence. Task cargo can only be put down when the worker is back on this ground.', '居民已离开领地；须待其回到此处后才能放下岗位物资。'),
     'no-bucket': L('Crops need water, but there is no bucket in the selected warehouse.', '作物需要浇水，但指定仓库里没有水桶。'),
     'no-water': L('Crops need water, but there is no water on this ground to fill a bucket.', '作物需要浇水，但这片地上没有可以装水的地方。'),
+    'no-pail': L('A fed cow could be milked, but there is no empty bucket in the selected warehouse.', '有喂饱的奶牛可以挤奶，但指定仓库里没有空木桶。'),
   }
   return reasons[reason] ?? L(reason, reason)
 }
@@ -955,7 +956,125 @@ function deliverFeed(eng: Engine, worker: Entity, order: Extract<ResidentWorkOrd
   return true
 }
 
+/** The most a resident carries of what the herd gives (eggs, a bucket of milk) before taking it to the warehouse. */
+const HERD_LOAD = 6
+
+const matches = (eng: Engine, selector: Selector | undefined, e: Entity): boolean => {
+  const view = selector && eng.world.view({ e: e.id })
+  return !!selector && !!view && matchSelector(selector, view)
+}
+const reach = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+
+/** The order's own animals that can be milked now (fed, not milked today: the game's `milkable`). */
+function milkableAnimals(eng: Engine, order: Extract<ResidentWorkOrder, { kind: 'feed' }>): Entity[] {
+  const def = workDef(eng)
+  if (!def?.milkable || !def.milkPail) return []
+  return order.animalIds.map((id) => authorizedAnimal(eng, order, id, false)).filter((a): a is Entity => !!a && matches(eng, def.milkable, a))
+}
+
+/** An empty pail in the warehouse the worker may take for the player. */
+function pailInWarehouse(eng: Engine, box: Entity): Entity | undefined {
+  const w = eng.world
+  const selector = workDef(eng)?.milkPail
+  return (box.contents ?? []).map((id) => w.get(id)).filter((item): item is Entity =>
+    !!item && item.place.on === 'inside' && item.place.holder === box.id && !item.frozenBy && matches(eng, selector, item) &&
+    eng.society.relation(eng.society.ownerOf(item), w.player) !== 'another').sort((a, b) => a.id.localeCompare(b.id))[0]
+}
+
+/** Eggs lying loose on the order's ground (the game's `egg`), not another's: from the type index, never a scan of every thing. */
+function eggsOnGround(eng: Engine, order: Extract<ResidentWorkOrder, { kind: 'feed' }>): Entity[] {
+  const w = eng.world
+  const selector = workDef(eng)?.egg
+  if (!selector?.type) return []
+  return w.ofType(selector.type).filter((egg) => egg.place.on === 'tile' && egg.place.map === order.map && !egg.frozenBy && matches(eng, selector, egg) &&
+    eng.society.relation(eng.society.ownerOf(egg), w.player) !== 'another')
+}
+
+/** Take a thing for the player (a permitted take: not a theft) and record it as the order's cargo. */
+function takeForPlayer(eng: Engine, worker: Entity, item: Entity): boolean {
+  reserve(eng, worker, item, () => eng.act('take', worker.id, { e: item.id }, { instrument: null, params: { into: 'contents' } }))
+  if (!directOrNestedIn(eng.world, item.id, worker.id)) return false
+  queueWorker(eng, worker, 'resident-work-internal', { action: 'record', cargo: JSON.stringify([item.id]) })
+  return true
+}
+
+/**
+ * What a feed order does besides feeding (docs/logs/0021): it milks the order's fed cows (an empty bucket taken from the
+ * warehouse) and gathers the eggs lying on the ground, and carries it all into the warehouse. Feeding comes first while
+ * there is feed to give. Undefined when there is none of this to do (the feeding goes on as before), else whether the
+ * worker acted (or is on its way).
+ */
+function tendHerd(eng: Engine, worker: Entity, order: Extract<ResidentWorkOrder, { kind: 'feed' }>, box: Entity): boolean | undefined {
+  const w = eng.world
+  const def = workDef(eng)
+  const at = w.posOf(worker)
+  if (!def || !at || order.pendingAnimalId) return undefined
+  const cargo = workCargo(eng, worker)
+  // a feed in hand is a feeding under way
+  if (cargo.some((e) => matches(eng, def.feed, e))) return undefined
+  const pail = cargo.find((e) => matches(eng, def.milkPail, e))
+  const cows = milkableAnimals(eng, order)
+  const eggs = eggsOnGround(eng, order)
+  const step = (target: Pos, key: string): boolean => {
+    routeAdjacent(eng, worker, target, key)
+    return true
+  }
+  const gather = (): boolean => {
+    const egg = chooseAnimal(eng, worker, eggs)!
+    const pos = w.posOf(egg)!
+    if (reach(at, pos) > 1) return step(pos, `egg:${egg.id}`)
+    if (!eng.ready(worker.id) || eng.busy(worker)) return true
+    takeForPlayer(eng, worker, egg)
+    setReason(eng, worker)
+    eng.setCooldown(worker.id, TICK_STEP * 2)
+    return true
+  }
+  if (!cargo.length) {
+    if (eligibleAnimals(eng, order).length && feedInWarehouse(eng, box).length) return undefined
+    if (cows.length) {
+      const stored = pailInWarehouse(eng, box)
+      if (stored) {
+        const bp = w.posOf(box)!
+        if (reach(at, bp) > 1) return step(bp, `warehouse:${box.id}`)
+        if (!openWarehouse(eng, worker, box)) {
+          setReason(eng, worker, 'warehouse-closed')
+          return false
+        }
+        setReason(eng, worker, takeForPlayer(eng, worker, stored) ? undefined : 'no-pail')
+        eng.setCooldown(worker.id, TICK_STEP * 2)
+        return true
+      }
+      if (!eggs.length) {
+        setReason(eng, worker, 'no-pail')
+        return false
+      }
+    }
+    return eggs.length ? gather() : undefined
+  }
+  // an empty bucket in hand: the nearest cow to milk, else it goes back
+  if (pail) {
+    if (!cows.length) {
+      deposit(eng, worker, order, box)
+      return true
+    }
+    const cow = chooseAnimal(eng, worker, cows)!
+    const pos = w.posOf(cow)!
+    if (reach(at, pos) > 1) return step(pos, `animal:${cow.id}`)
+    if (!eng.ready(worker.id) || eng.busy(worker)) return true
+    eng.act('use', worker.id, { e: cow.id }, { instrument: { e: pail.id } })
+    setReason(eng, worker)
+    eng.setCooldown(worker.id, TICK_STEP * 2)
+    return true
+  }
+  // what the herd gave (milk, eggs): more eggs while there is room in the arms, then the warehouse
+  if (eggs.length && cargo.length < HERD_LOAD) return gather()
+  deposit(eng, worker, order, box)
+  return true
+}
+
 function runFeed(eng: Engine, worker: Entity, order: Extract<ResidentWorkOrder, { kind: 'feed' }>, box: Entity): boolean {
+  const herd = tendHerd(eng, worker, order, box)
+  if (herd !== undefined) return herd
   const w = eng.world
   const cargo = workCargo(eng, worker)
   if (order.cargoIds.length) {
