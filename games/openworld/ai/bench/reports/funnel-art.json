@@ -50,21 +50,967 @@
   "weapon-blade-katana",
   "weapon-blunt-cross",
   "weapon-polearm-spear-holy-lance",
-  "weapon-ranged-bow"
+  "weapon-ranged-bow",
+  "sprite-fixture-tall-bearer-statue",
+  "sprite-fixture-tile-binding-sigil",
+  "sprite-fixture-wide-apple-tree",
+  "sprite-skill-death-mark",
+  "sprite-fixture-tall-dead-wheat",
+  "sprite-fixture-tile-blast-trap",
+  "sprite-fixture-wide-apple-fruiting",
+  "sprite-skill-binding-sigil",
+  "sprite-fixture-tall-ledger",
+  "sprite-fixture-tile-briar",
+  "sprite-fixture-wide-arms-rack",
+  "sprite-skill-dominion-of-hell",
+  "sprite-fixture-tall-planted-sword",
+  "sprite-fixture-tile-caltrops",
+  "sprite-fixture-wide-bier",
+  "sprite-skill-army-of-the-dead",
+  "sprite-fixture-tall-red-standard",
+  "sprite-fixture-tile-channel-black",
+  "sprite-fixture-wide-fish-rack",
+  "sprite-skill-cut-deep",
+  "sprite-fixture-tall-reeds",
+  "sprite-fixture-tile-channel-dust",
+  "sprite-fixture-wide-great-scale",
+  "sprite-skill-assassinate",
+  "sprite-fixture-tall-robe-pole",
+  "sprite-fixture-tile-channel-thorn",
+  "sprite-fixture-wide-hanging-pan",
+  "sprite-skill-blur",
+  "sprite-fixture-tall-scarecrow",
+  "sprite-fixture-tile-channel-white",
+  "sprite-fixture-wide-loom",
+  "sprite-skill-all-five",
+  "sprite-fixture-tall-scourging-post",
+  "sprite-fixture-tile-dust-heap",
+  "sprite-fixture-wide-millstone",
+  "sprite-skill-black-flame",
+  "sprite-fixture-tall-sewing-frame",
+  "sprite-fixture-tile-flame-wall",
+  "sprite-fixture-wide-nets",
+  "sprite-skill-confess",
+  "sprite-fixture-tall-standing-a",
+  "sprite-fixture-tile-grave-hands",
+  "sprite-fixture-wide-washing-line",
+  "sprite-skill-brand-heretic",
+  "sprite-fixture-tall-standing-b",
+  "sprite-fixture-tile-holy-ground",
+  "sprite-skill-apostles",
+  "sprite-fixture-tall-standing-c",
+  "sprite-fixture-tile-miasma",
+  "sprite-skill-blessed-hands",
+  "sprite-fixture-tall-wayside-scale",
+  "sprite-fixture-tile-night-pool",
+  "sprite-skill-anointed",
+  "sprite-fixture-tile-red-channel",
+  "sprite-skill-cleave",
+  "sprite-fixture-tile-snare",
+  "sprite-skill-angler",
+  "sprite-fixture-tile-spikes",
+  "sprite-skill-apiarist",
+  "sprite-fixture-tile-sprinkler",
+  "sprite-skill-cold-wave",
+  "sprite-fixture-tile-web",
+  "sprite-skill-blizzard",
+  "sprite-fixture-tile-weight-of-sin",
+  "sprite-skill-arcane-barrier",
+  "sprite-skill-all-is-kindling",
+  "sprite-skill-combustion",
+  "sprite-skill-heavens-might",
+  "sprite-skill-high-voltage",
+  "sprite-skill-dawn-flight",
+  "sprite-skill-ambusher",
+  "sprite-skill-arrow-rain",
+  "sprite-skill-hawks-sight",
+  "sprite-skill-deadeye",
+  "sprite-skill-falling-feathers",
+  "sprite-skill-arrow-flurry",
+  "sprite-skill-apprentice-smith",
+  "sprite-skill-mend",
+  "sprite-skill-gale-step",
+  "sprite-skill-sixth-suffering",
+  "sprite-skill-blade-spell-union",
+  "sprite-skill-exorcist",
+  "sprite-skill-chains-of-binding",
+  "sprite-skill-gate-of-the-styx",
+  "sprite-skill-bone-ward",
+  "sprite-skill-envenom",
+  "sprite-skill-fade",
+  "sprite-skill-deadly-grace",
+  "sprite-skill-atonement",
+  "sprite-skill-blood-for-blood",
+  "sprite-skill-dies-irae",
+  "sprite-skill-burn-the-heretic",
+  "sprite-skill-call-the-faithful",
+  "sprite-skill-cleric-renew",
+  "sprite-skill-blessed-arms",
+  "sprite-skill-whirlwind",
+  "sprite-skill-bait-saver",
+  "sprite-skill-beekeeper",
+  "sprite-skill-endless-winter",
+  "sprite-skill-deep-chill",
+  "sprite-skill-arcane-missiles",
+  "sprite-skill-burnout",
+  "sprite-skill-conflagration",
+  "sprite-skill-judgement-bolt",
+  "sprite-skill-lightning-bolt",
+  "set-crop-blueberry",
+  "set-gear-ashenwatch",
+  "set-walk-zombie",
+  "set-crop-carrot",
+  "set-gear-ashguard",
+  "set-walk-stone-golem",
+  "set-crop-cauliflower",
+  "set-gear-blackbalance",
+  "set-walk-crab",
+  "set-crop-corn",
+  "set-gear-chalkstair",
+  "set-walk-storm-wisp",
+  "set-crop-melon",
+  "set-gear-elect",
+  "set-walk-cow",
+  "set-crop-parsnip",
+  "set-gear-fivewounds",
+  "set-walk-chicken",
+  "set-crop-pepper",
+  "set-gear-lightened",
+  "set-crop-potato",
+  "set-gear-pilgrims",
+  "set-crop-pumpkin",
+  "set-gear-reinholder",
+  "set-crop-strawberry",
+  "set-gear-restless",
+  "set-crop-tomato",
+  "set-gear-tithe",
+  "set-crop-turnip",
+  "set-gear-watch",
+  "set-crop-wheat"
  ],
  "funnel": [
   {
-   "stage": "16x16 icons the catalogue names",
+   "stage": "icon: 16x16 icons the catalogue names",
    "n": 53
   },
   {
-   "stage": "that a type of the world uses",
+   "stage": "icon: that a type of the world uses",
    "n": 50
   },
   {
-   "stage": "that pass the program checks themselves (tasks)",
+   "stage": "icon: that pass the program checks themselves (tasks)",
    "n": 50
+  },
+  {
+   "stage": "sprite: pictures the game names that are not item icons (fixture frames the catalogue cuts, skill emblems)",
+   "n": 604
+  },
+  {
+   "stage": "sprite: that a type of the world uses, or whose generator says what the emblem shows",
+   "n": 423
+  },
+  {
+   "stage": "sprite: that are hard-edged pixel art on a clear ground",
+   "n": 405
+  },
+  {
+   "stage": "sprite: in a class of at least 4 such pictures",
+   "n": 405
+  },
+  {
+   "stage": "sprite: kept (every fixture; 60 skill emblems, in turn from each branch of the tree)",
+   "n": 105
+  },
+  {
+   "stage": "sprite: that pass the program checks themselves (tasks)",
+   "n": 105
+  },
+  {
+   "stage": "set: sets of pictures the game names (a crop's stages, a gear set's pieces, a creature's walk)",
+   "n": 56
+  },
+  {
+   "stage": "set: whose every picture is a drawing on a clear ground, at one size",
+   "n": 56
+  },
+  {
+   "stage": "set: with at least 2 other sets to show that hold no drawing of its own",
+   "n": 49
+  },
+  {
+   "stage": "set: that pass every program check themselves, picture by picture and against each other",
+   "n": 49
+  },
+  {
+   "stage": "set: that bring a silhouette no earlier set has, so no task is a recolour of another (tasks)",
+   "n": 31
   }
  ],
- "commit": "7ad959230d107f19416b529978c832d86ddb9fd2"
+ "notes": {
+  "icon": {
+   "tasks": 50
+  },
+  "sprite": {
+   "tasks": {
+    "fixture-tall": 14,
+    "fixture-tile": 20,
+    "fixture-wide": 11,
+    "skill": 60
+   },
+   "in_class": {
+    "fixture-tall": 14,
+    "fixture-tile": 20,
+    "fixture-wide": 11,
+    "skill": 360
+   },
+   "calibration": {
+    "fixture-wide": {
+     "pictures": 11,
+     "sizes": [
+      "32x32",
+      "32x48",
+      "48x32",
+      "48x56",
+      "64x32"
+     ],
+     "drawn_share": [
+      0.397,
+      0.771
+     ],
+     "colours": [
+      7,
+      13
+     ],
+     "largest_part": [
+      0.844,
+      1
+     ],
+     "rules_at": "32x32",
+     "rules": {
+      "w": 32,
+      "h": 32,
+      "solid": 255,
+      "quant": 1,
+      "maxFaint": 0,
+      "minDrawn": 244,
+      "maxDrawn": 921,
+      "minColours": 6,
+      "maxColours": 14,
+      "minLargest": 0.75,
+      "maxCopy": 0.9
+     }
+    },
+    "fixture-tall": {
+     "pictures": 14,
+     "sizes": [
+      "16x20",
+      "16x24",
+      "16x26",
+      "16x32",
+      "16x40"
+     ],
+     "drawn_share": [
+      0.341,
+      0.823
+     ],
+     "colours": [
+      6,
+      13
+     ],
+     "largest_part": [
+      1,
+      1
+     ],
+     "rules_at": "16x40",
+     "rules": {
+      "w": 16,
+      "h": 40,
+      "solid": 255,
+      "quant": 1,
+      "maxFaint": 0,
+      "minDrawn": 131,
+      "maxDrawn": 576,
+      "minColours": 5,
+      "maxColours": 14,
+      "minLargest": 0.9,
+      "maxCopy": 0.9
+     }
+    },
+    "fixture-tile": {
+     "pictures": 20,
+     "sizes": [
+      "16x16"
+     ],
+     "drawn_share": [
+      0.129,
+      0.672
+     ],
+     "colours": [
+      2,
+      10
+     ],
+     "largest_part": [
+      0.204,
+      1
+     ],
+     "rules_at": "16x16",
+     "rules": {
+      "w": 16,
+      "h": 16,
+      "solid": 255,
+      "quant": 1,
+      "maxFaint": 0,
+      "minDrawn": 19,
+      "maxDrawn": 215,
+      "minColours": 2,
+      "maxColours": 11,
+      "minLargest": 0.18,
+      "maxCopy": 0.9
+     }
+    },
+    "skill": {
+     "pictures": 360,
+     "sizes": [
+      "64x64"
+     ],
+     "drawn_share": [
+      0.114,
+      0.622
+     ],
+     "colours": [
+      4,
+      20
+     ],
+     "largest_part": [
+      0.23,
+      1
+     ],
+     "rules_at": "64x64",
+     "rules": {
+      "w": 64,
+      "h": 64,
+      "solid": 255,
+      "quant": 1,
+      "maxFaint": 0,
+      "minDrawn": 280,
+      "maxDrawn": 3184,
+      "minColours": 3,
+      "maxColours": 22,
+      "minLargest": 0.2,
+      "maxCopy": 0.9
+     }
+    }
+   },
+   "dropped": {
+    "its generator does not say what the emblem shows": [
+     "acrobat",
+     "adrenaline",
+     "agony",
+     "arcane-edge",
+     "arcane-recovery",
+     "archmage",
+     "axe",
+     "battle-tempo",
+     "berry-farmer",
+     "berserker",
+     "blade-and-spell",
+     "blade-channel",
+     "blade-mastery",
+     "blood-drinker",
+     "blood-offering",
+     "blood-on-steel",
+     "bountiful",
+     "brutal",
+     "brute",
+     "caltrops",
+     "clean-cut",
+     "combo",
+     "composter",
+     "confess-plus",
+     "consecrate-plus",
+     "crimson-whirl",
+     "crimson-whirl-plus",
+     "critical",
+     "cross-cut",
+     "cross-cut-plus",
+     "dagger",
+     "dance-plus",
+     "dash",
+     "deadly-focus",
+     "death-dance",
+     "defiance",
+     "drumstick",
+     "edge-discipline",
+     "elemental-attunement",
+     "evasive-step",
+     "executioner",
+     "fan-plus",
+     "farmer",
+     "feed-on-pain",
+     "final-offering",
+     "first-strike",
+     "flame",
+     "flame-enchant",
+     "flame-slash",
+     "flash-step",
+     "fleet-archer",
+     "fleet-stance",
+     "flesh-for-blade",
+     "flowing-blade",
+     "flowing-water",
+     "flurry-plus",
+     "focus-stance",
+     "fortress",
+     "frenzy",
+     "frost-enchant",
+     "frost-ring",
+     "frugal",
+     "fruit-farmer",
+     "golden-harvest",
+     "gourd-farmer",
+     "grain-farmer",
+     "green-fingers",
+     "hammer",
+     "hardy",
+     "healing-light-plus",
+     "heart",
+     "hearty-meals",
+     "heaven-rending",
+     "hemorrhage",
+     "herb-gardener",
+     "holy-light-plus",
+     "honed-blade",
+     "hunters-mark",
+     "iaido",
+     "iaido-mastery",
+     "iaido-plus",
+     "iaido-stance",
+     "iron-will",
+     "irrigation",
+     "issen",
+     "kenjutsu",
+     "last-stand",
+     "lethal-edge",
+     "lingering-smoke",
+     "mage-focus",
+     "magnet",
+     "mana-shield",
+     "mana-tempered",
+     "market-gardener",
+     "master-farmer",
+     "mirror-stance",
+     "momentum",
+     "nimble",
+     "no-mind",
+     "numbness",
+     "offering-plus",
+     "pack",
+     "pain-pact",
+     "pain-spread",
+     "pain-vessel",
+     "parry",
+     "perennial-keeper",
+     "phantom-step",
+     "phantom-sword-dance",
+     "phoenix",
+     "piercing-thrust",
+     "potent-venom",
+     "prayer-plus",
+     "precision",
+     "psalm-plus",
+     "purging-flame-plus",
+     "pursuit",
+     "quick-draw",
+     "quick-hands",
+     "radiant-blow-plus",
+     "ranger-archery",
+     "rebuke-plus",
+     "regeneration",
+     "rending-sacrifice",
+     "renew",
+     "rich-soil",
+     "ringing-blade",
+     "rising-plus",
+     "rising-slash",
+     "root-farmer",
+     "seed-merchant",
+     "seed-saver",
+     "shackles-plus",
+     "shadow",
+     "shadow-mastery",
+     "shadow-recovery",
+     "sheath-cut",
+     "shield",
+     "sixth-suffering-plus",
+     "slipstream",
+     "smite-plus",
+     "sniper",
+     "spear-of-sorrow-plus",
+     "spell-echo",
+     "sprinkler",
+     "steady-aim",
+     "steady-breath",
+     "step-cut",
+     "step-cut-plus",
+     "swallow-plus",
+     "swallow-return",
+     "sweep",
+     "swift",
+     "sword",
+     "sword-god",
+     "sword-heart",
+     "sword-soul",
+     "tailwind",
+     "ten-thousand-swords",
+     "ten-thousand-thunders",
+     "thick-skin",
+     "thrust-plus",
+     "thunder-enchant",
+     "thunder-thrust",
+     "thunder-thrust-plus",
+     "torment-plus",
+     "trinity-cut",
+     "undying-avatar",
+     "undying-rage",
+     "untouchable",
+     "unwavering",
+     "void-slash",
+     "way-of-the-blade",
+     "whirl-cut",
+     "whirl-cut-plus",
+     "wide-hoe",
+     "wind-blade",
+     "wind-cutter",
+     "windrunner",
+     "wrath-plus",
+     "zanshin"
+    ],
+    "not hard-edged pixel art on a clear ground (half-transparent pixels, or over 90% of the frame drawn)": [
+     "fixture-tile/chalk-stone",
+     "fixture-tile/chalk-door",
+     "fixture-tile/chalk-bridge",
+     "fixture-tile/chalk-man",
+     "fixture-tall/fog",
+     "fixture-tall/grave-post",
+     "fixture-wide/holy-wood-tree",
+     "fixture-tall/instrument-niche",
+     "fixture-wide/lance-altar",
+     "fixture-tile/mist",
+     "fixture-tall/nail-post",
+     "fixture-tile/niche",
+     "fixture-tile/niche-empty",
+     "fixture-tall/robed-kneeling",
+     "fixture-tile/robed-sleeper",
+     "fixture-tile/salt-pan",
+     "fixture-tall/shroud",
+     "fixture-wide/soot"
+    ]
+   }
+  },
+  "set": {
+   "tasks": {
+    "crop": 13,
+    "gear": 12,
+    "walk": 6
+   },
+   "candidates": {
+    "crop": 15,
+    "gear": 32,
+    "walk": 9
+   },
+   "calibration": {
+    "crop": {
+     "pictures": 45,
+     "drawn_share": [
+      0.07,
+      0.474
+     ],
+     "colours": [
+      3,
+      16
+     ],
+     "largest_part": [
+      0.239,
+      1
+     ],
+     "faint_share": [
+      0,
+      0.182
+     ],
+     "picture_rules": {
+      "w": 16,
+      "h": 24,
+      "solid": 128,
+      "quant": 64,
+      "maxFaint": 0.23,
+      "minDrawn": 16,
+      "maxDrawn": 228,
+      "minColours": 2,
+      "maxColours": 18,
+      "minLargest": 0.21,
+      "maxCopy": 0.9
+     },
+     "sets": 15,
+     "shared_palette": {
+      "sprout": [
+       0.906,
+       1
+      ],
+      "young": [
+       0.967,
+       1
+      ],
+      "ripe": [
+       0.412,
+       1
+      ]
+     },
+     "colours_over_a_set": [
+      6,
+      18
+     ],
+     "overlap_of_consecutive": [
+      0.182,
+      0.953
+     ],
+     "area_ratio_by_link": [
+      [
+       1.778,
+       3.381
+      ],
+      [
+       1.049,
+       2.229
+      ]
+     ],
+     "pixels_differing": [
+      12,
+      266
+     ],
+     "rules": {
+      "minShared": {
+       "sprout": 0.81,
+       "young": 0.87,
+       "ripe": 0.37
+      },
+      "maxColours": 20,
+      "minOverlap": 0.16,
+      "area": [
+       [
+        1.6,
+        3.72
+       ],
+       [
+        0.94,
+        2.46
+       ]
+      ],
+      "distinct": "all",
+      "minDiffer": 6
+     },
+     "size": "16x24"
+    },
+    "gear": {
+     "pictures": 153,
+     "drawn_share": [
+      0.18,
+      0.695
+     ],
+     "colours": [
+      4,
+      5
+     ],
+     "largest_part": [
+      1,
+      1
+     ],
+     "faint_share": [
+      0,
+      0
+     ],
+     "picture_rules": {
+      "w": 16,
+      "h": 16,
+      "solid": 255,
+      "quant": 1,
+      "maxFaint": 0,
+      "minDrawn": 27,
+      "maxDrawn": 223,
+      "minColours": 3,
+      "maxColours": 6,
+      "minLargest": 0.9,
+      "maxCopy": 0.9
+     },
+     "sets": 32,
+     "shared_palette": {
+      "shoulders": [
+       1,
+       1
+      ],
+      "neck": [
+       1,
+       1
+      ],
+      "hands": [
+       1,
+       1
+      ],
+      "waist": [
+       1,
+       1
+      ],
+      "head": [
+       1,
+       1
+      ],
+      "body": [
+       1,
+       1
+      ],
+      "feet": [
+       1,
+       1
+      ],
+      "ear": [
+       1,
+       1
+      ],
+      "ring": [
+       1,
+       1
+      ]
+     },
+     "colours_over_a_set": [
+      5,
+      5
+     ],
+     "pixels_differing": [
+      47,
+      178
+     ],
+     "rules": {
+      "minShared": {
+       "shoulders": 0.9,
+       "neck": 0.9,
+       "hands": 0.9,
+       "waist": 0.9,
+       "head": 0.9,
+       "body": 0.9,
+       "feet": 0.9,
+       "ear": 0.9,
+       "ring": 0.9
+      },
+      "maxColours": 6,
+      "distinct": "all",
+      "minDiffer": 23
+     },
+     "size": "16x16"
+    },
+    "walk": {
+     "pictures": 144,
+     "drawn_share": [
+      0.266,
+      0.613
+     ],
+     "colours": [
+      5,
+      11
+     ],
+     "largest_part": [
+      0.989,
+      1
+     ],
+     "faint_share": [
+      0,
+      0
+     ],
+     "picture_rules": {
+      "w": 16,
+      "h": 16,
+      "solid": 255,
+      "quant": 1,
+      "maxFaint": 0,
+      "minDrawn": 40,
+      "maxDrawn": 197,
+      "minColours": 4,
+      "maxColours": 12,
+      "minLargest": 0.89,
+      "maxCopy": 0.9
+     },
+     "sets": 9,
+     "shared_palette": {
+      "down-1": [
+       1,
+       1
+      ],
+      "down-2": [
+       1,
+       1
+      ],
+      "down-3": [
+       1,
+       1
+      ],
+      "down-4": [
+       1,
+       1
+      ],
+      "up-1": [
+       1,
+       1
+      ],
+      "up-2": [
+       1,
+       1
+      ],
+      "up-3": [
+       1,
+       1
+      ],
+      "up-4": [
+       1,
+       1
+      ],
+      "left-1": [
+       1,
+       1
+      ],
+      "left-2": [
+       1,
+       1
+      ],
+      "left-3": [
+       1,
+       1
+      ],
+      "left-4": [
+       1,
+       1
+      ],
+      "right-1": [
+       1,
+       1
+      ],
+      "right-2": [
+       1,
+       1
+      ],
+      "right-3": [
+       1,
+       1
+      ],
+      "right-4": [
+       1,
+       1
+      ]
+     },
+     "colours_over_a_set": [
+      6,
+      11
+     ],
+     "overlap_of_consecutive": [
+      0.7,
+      0.971
+     ],
+     "area_ratio_by_link": [
+      [
+       1,
+       1.104
+      ],
+      [
+       0.906,
+       1
+      ],
+      [
+       1,
+       1.055
+      ],
+      [
+       0.948,
+       1
+      ]
+     ],
+     "pixels_differing": [
+      2,
+      131
+     ],
+     "rules": {
+      "minShared": {
+       "down-1": 0.9,
+       "down-2": 0.9,
+       "down-3": 0.9,
+       "down-4": 0.9,
+       "up-1": 0.9,
+       "up-2": 0.9,
+       "up-3": 0.9,
+       "up-4": 0.9,
+       "left-1": 0.9,
+       "left-2": 0.9,
+       "left-3": 0.9,
+       "left-4": 0.9,
+       "right-1": 0.9,
+       "right-2": 0.9,
+       "right-3": 0.9,
+       "right-4": 0.9
+      },
+      "maxColours": 12,
+      "minOverlap": 0.63,
+      "area": [
+       [
+        0.9,
+        1.22
+       ],
+       [
+        0.81,
+        1.1
+       ],
+       [
+        0.9,
+        1.17
+       ],
+       [
+        0.85,
+        1.1
+       ]
+      ],
+      "distinct": "chain",
+      "minDiffer": 1
+     },
+     "size": "16x16"
+    }
+   },
+   "dropped": {
+    "every silhouette of it is one an earlier set of the category has (a recolour)": [
+     "crop/eggplant",
+     "crop/radish",
+     "gear/curia",
+     "gear/fenwalker",
+     "gear/grainguild",
+     "gear/gravelamp",
+     "gear/hoard",
+     "gear/lashmark",
+     "gear/lastdoor",
+     "gear/pitman",
+     "gear/redorder",
+     "gear/thornward",
+     "gear/vigil",
+     "gear/wardens",
+     "gear/whiterobed",
+     "walk/ice-golem",
+     "walk/bog-wisp",
+     "walk/sheep"
+    ],
+    "fewer than 2 other sets can be shown without showing a drawing of its own": [
+     "gear/almoner",
+     "gear/ferryman",
+     "gear/fiveseals",
+     "gear/reliquary",
+     "gear/second",
+     "gear/turnedback",
+     "gear/wildwood"
+    ]
+   }
+  }
+ },
+ "commit": "59467d9a8b1035e1674d3b4689e62be5b731d8c6"
 }

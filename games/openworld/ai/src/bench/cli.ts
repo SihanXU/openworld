@@ -8,7 +8,7 @@
 //   stats                                   the tasks by track, system, source and difficulty
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { trackBuilder, trackModule, validateTask, type Validity } from './harness.ts'
 import { judgeFromEnv } from './judge.ts'
@@ -25,7 +25,10 @@ async function main(): Promise<void> {
   if (cmd === 'build') {
     const t = track() ?? (console.error('--track is required'), process.exit(2))
     const commit = opt('commit') ?? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()
-    const report = await (await trackBuilder(t))({ commit, root: opt('root') ?? TASKS, limit: opt('limit') ? Number(opt('limit')) : undefined })
+    const root = opt('root') ?? TASKS
+    // a full build replaces the track's tasks: one the funnel no longer keeps does not stay behind
+    if (!opt('limit')) rmSync(join(root, t), { recursive: true, force: true })
+    const report = await (await trackBuilder(t))({ commit, root, limit: opt('limit') ? Number(opt('limit')) : undefined })
     mkdirSync(join(BENCH, 'reports'), { recursive: true })
     writeFileSync(join(BENCH, 'reports', `funnel-${t}.json`), JSON.stringify({ ...report, commit }, null, 1) + '\n')
     for (const s of report.funnel) console.log(`${String(s.n).padStart(6)}  ${s.stage}`)

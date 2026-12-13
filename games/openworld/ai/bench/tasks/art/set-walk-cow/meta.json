@@ -1,0 +1,23 @@
+{
+ "id": "set-walk-cow",
+ "track": "art",
+ "system": "creature",
+ "source": "heldout",
+ "difficulty": "hard",
+ "commit": "59467d9a8b1035e1674d3b4689e62be5b731d8c6",
+ "tags": [
+  "set",
+  "walk",
+  "16x16",
+  "16-pictures",
+  "creature",
+  "animation"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 1800,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}

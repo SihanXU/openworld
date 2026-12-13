@@ -1,0 +1,71 @@
+{
+ "split": "set",
+ "category": "gear",
+ "type": "gearset/elect",
+ "name": "The Elect",
+ "pictures": [
+  "head",
+  "shoulders",
+  "body",
+  "hands",
+  "waist",
+  "feet"
+ ],
+ "rules": {
+  "w": 16,
+  "h": 16,
+  "solid": 255,
+  "quant": 1,
+  "maxFaint": 0,
+  "minDrawn": 27,
+  "maxDrawn": 223,
+  "minColours": 3,
+  "maxColours": 6,
+  "minLargest": 0.9,
+  "maxCopy": 0.9
+ },
+ "set": {
+  "chains": [],
+  "cyclic": false,
+  "minShared": {
+   "head": 0.9,
+   "shoulders": 0.9,
+   "body": 0.9,
+   "hands": 0.9,
+   "waist": 0.9,
+   "feet": 0.9
+  },
+  "maxColours": 6,
+  "distinct": "all",
+  "minDiffer": 23
+ },
+ "brief": "6 pictures, 16x16 pixels each, of one gear set, a 16x16 icon for each of its pieces: \"The Elect\", for a 2D role-playing game, in the style of the game's other sets of that kind. In order: head (Circlet of the Elect (crown, worn on the head)); shoulders (Stole of the Elect (cloak, worn on the shoulders)); body (Robe Cut to Your Measure (robe, worn on the body)); hands (Gloves of the Elect (gloves, worn on the hands)); waist (Cincture of the Elect (belt, worn on the waist)); feet (Slippers of the Elect (boots, worn on the feet)).",
+ "rubric": [
+  {
+   "id": "recognizable",
+   "basis": "instruction",
+   "ask": "Image 1 is the submitted set, enlarged, in the order the brief lists the pictures. Does each picture read as the piece it is named for: head (Circlet of the Elect), shoulders (Stole of the Elect), body (Robe Cut to Your Measure), hands (Gloves of the Elect), waist (Cincture of the Elect), feet (Slippers of the Elect)? Image 2 is the game's own drawing of the same set in the same order; the submission need not match it, only be as readable."
+  },
+  {
+   "id": "one-thing",
+   "basis": "art_bible#set",
+   "ask": "Do the pictures of image 1 read as one gear set (\"The Elect\"): the same colours used for the same materials, the same scale, the same weight of outline and way of shading in every picture, as they do in image 2?"
+  },
+  {
+   "id": "pieces",
+   "ask": "Are the 6 pictures of image 1 6 different pieces of gear, each for its own part of the body, and none a copy of another with a detail changed?",
+   "basis": "art_bible#set"
+  },
+  {
+   "id": "style",
+   "basis": "art_bible#style",
+   "ask": "Image 3 shows other complete sets of the same kind from the game, one set to a block. Does image 1 belong with them: the same pixel scale, the same use of outline and shades, colours of the same family?"
+  },
+  {
+   "id": "craft",
+   "basis": "art_bible#craft",
+   "ask": "Is every picture of image 1 a deliberate drawing: no stray pixels, no noise, no picture that is empty, cut off or an accident?"
+  }
+ ],
+ "pass": 1
+}

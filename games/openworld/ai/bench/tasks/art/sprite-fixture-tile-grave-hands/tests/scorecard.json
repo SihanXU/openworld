@@ -1,0 +1,46 @@
+{
+ "split": "sprite",
+ "category": "fixture-tile",
+ "type": "fixture/hazard/grave_hands",
+ "name": "the dead's hands",
+ "pictures": [
+  "grave-hands"
+ ],
+ "rules": {
+  "w": 16,
+  "h": 16,
+  "solid": 255,
+  "quant": 1,
+  "maxFaint": 0,
+  "minDrawn": 19,
+  "maxDrawn": 215,
+  "minColours": 2,
+  "maxColours": 11,
+  "minLargest": 0.18,
+  "maxCopy": 0.9
+ },
+ "brief": "A 16x16 pixel picture of \"the dead's hands\" (a fixture of the world, one 16x16 tile) for a 2D role-playing game, in the style of the game's other pictures of that kind.",
+ "rubric": [
+  {
+   "id": "recognizable",
+   "basis": "instruction",
+   "ask": "Image 1 is the submitted picture, enlarged. Would a player recognise it as \"the dead's hands\" (a fixture of the world, one 16x16 tile)? Image 3 is the game's own drawing of it; the submission need not match it, only be as readable."
+  },
+  {
+   "id": "style",
+   "basis": "art_bible#style",
+   "ask": "Image 2 shows other pictures of the same kind from the game (a fixture of the world, one 16x16 tile). Does image 1 belong with them: the same pixel scale, the same weight of outline, the same number of shades per material, colours of the same family?"
+  },
+  {
+   "id": "subject",
+   "basis": "art_bible#silhouette",
+   "ask": "Does image 1 show only the thing asked for, on an empty ground, without a frame, a badge, a backdrop or lettering?"
+  },
+  {
+   "id": "craft",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a deliberate drawing: no stray pixels, no noise, no parts that read as an accident?"
+  }
+ ],
+ "pass": 1
+}

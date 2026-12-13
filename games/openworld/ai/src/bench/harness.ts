@@ -30,6 +30,8 @@ export interface BuildReport {
   /** From candidates to tasks, stage by stage: the construction funnel the paper reports. */
   funnel: { stage: string; n: number }[]
   tasks: string[]
+  /** What a track wants kept beside its funnel (what was dropped, and why). */
+  notes?: Record<string, unknown>
 }
 
 export interface TrackModule {

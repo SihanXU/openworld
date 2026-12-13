@@ -1,0 +1,22 @@
+{
+ "id": "sprite-fixture-tall-standing-b",
+ "track": "art",
+ "system": "remains",
+ "source": "heldout",
+ "difficulty": "hard",
+ "commit": "59467d9a8b1035e1674d3b4689e62be5b731d8c6",
+ "tags": [
+  "sprite",
+  "fixture-tall",
+  "16x26",
+  "remains",
+  "standing"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}

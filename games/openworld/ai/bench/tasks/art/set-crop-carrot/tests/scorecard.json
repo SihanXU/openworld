@@ -1,0 +1,82 @@
+{
+ "split": "set",
+ "category": "crop",
+ "type": "fixture/crop/carrot",
+ "name": "Carrot",
+ "pictures": [
+  "sprout",
+  "young",
+  "ripe"
+ ],
+ "rules": {
+  "w": 16,
+  "h": 24,
+  "solid": 128,
+  "quant": 64,
+  "maxFaint": 0.23,
+  "minDrawn": 16,
+  "maxDrawn": 228,
+  "minColours": 2,
+  "maxColours": 18,
+  "minLargest": 0.21,
+  "maxCopy": 0.9
+ },
+ "set": {
+  "chains": [
+   [
+    "sprout",
+    "young",
+    "ripe"
+   ]
+  ],
+  "cyclic": false,
+  "minShared": {
+   "sprout": 0.81,
+   "young": 0.87,
+   "ripe": 0.37
+  },
+  "maxColours": 20,
+  "minOverlap": 0.16,
+  "area": [
+   [
+    1.6,
+    3.72
+   ],
+   [
+    0.94,
+    2.46
+   ]
+  ],
+  "distinct": "all",
+  "minDiffer": 6
+ },
+ "brief": "3 pictures, 16x24 pixels each, of one crop growing through its stages: \"Carrot\", for a 2D role-playing game, in the style of the game's other sets of that kind. In order: sprout (two tiny light-green leaves.); young (a small fan of feathery teal-moss leaves with no visible root.); ripe (a fuller irregular fan of serrated leaves above one stout orange carrot shoulder peeking out of the ground, not a whole floating root.).",
+ "rubric": [
+  {
+   "id": "recognizable",
+   "basis": "instruction",
+   "ask": "Image 1 is the submitted set, enlarged, in the order the brief lists the pictures. Would a player recognise the last picture as a ripe carrot, and the first two as the same plant younger? Image 2 is the game's own drawing of the same set in the same order; the submission need not match it, only be as readable."
+  },
+  {
+   "id": "one-thing",
+   "basis": "art_bible#set",
+   "ask": "Do the pictures of image 1 read as one crop growing through its stages (\"Carrot\"): the same colours used for the same materials, the same scale, the same weight of outline and way of shading in every picture, as they do in image 2?"
+  },
+  {
+   "id": "stages",
+   "ask": "Do the pictures of image 1 read as one plant growing, in this order: a sprout, a young plant, the ripe plant, each larger than the one before and rooted in the same spot at the bottom of its picture?",
+   "basis": "art_bible#set"
+  },
+  {
+   "id": "style",
+   "basis": "art_bible#style",
+   "ask": "Image 3 shows other complete sets of the same kind from the game, one set to a block. Does image 1 belong with them: the same pixel scale, the same use of outline and shades, colours of the same family?"
+  },
+  {
+   "id": "craft",
+   "basis": "art_bible#craft",
+   "ask": "Is every picture of image 1 a deliberate drawing: no stray pixels, no noise, no picture that is empty, cut off or an accident?"
+  }
+ ],
+ "pass": 1
+}

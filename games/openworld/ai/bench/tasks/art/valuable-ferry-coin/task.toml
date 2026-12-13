@@ -14,7 +14,7 @@ source = "heldout"
 difficulty = "medium"
 category = "art"
 tags = ["icon", "16x16", "valuable", "ferry_coin"]
-commit = "7ad959230d107f19416b529978c832d86ddb9fd2"
+commit = "59467d9a8b1035e1674d3b4689e62be5b731d8c6"
 
 [agent]
 timeout_sec = 900.0

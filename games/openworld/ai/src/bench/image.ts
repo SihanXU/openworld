@@ -114,3 +114,109 @@ export function row(rs: Raster[]): Raster {
   }
   return { w, h, rgba }
 }
+
+// ---------------------------------------------------------------- pictures that are not hard-edged icons, and sets of pictures
+
+/**
+ * How a category of pictures is read. The icons are hard-edged (a pixel is clear or opaque, colours are exact). The
+ * game's illustrated pictures are not: their edges are a little see-through and their tones run, so a pixel counts as
+ * drawn from an alpha upward and colours are compared after each channel is divided by a step.
+ */
+export interface Reading { solid: number; quant: number }
+export const HARD: Reading = { solid: 255, quant: 1 }
+
+const keyAt = (r: Raster, i: number, q: number) => (Math.floor(r.rgba[i * 4] / q) << 16) | (Math.floor(r.rgba[i * 4 + 1] / q) << 8) | Math.floor(r.rgba[i * 4 + 2] / q)
+
+export interface Census {
+  /** Pixels at or above the reading's alpha. */
+  drawn: number
+  /** Pixels that are neither clear nor drawn. */
+  faint: number
+  colours: Set<number>
+  /** The largest 8-connected group of drawn pixels, as a share of them. */
+  largest: number
+}
+
+export function census(r: Raster, k: Reading = HARD): Census {
+  const left = new Set<number>()
+  const colours = new Set<number>()
+  let faint = 0
+  for (let i = 0; i < r.w * r.h; i++) {
+    const a = r.rgba[i * 4 + 3]
+    if (a >= k.solid) { left.add(i); colours.add(keyAt(r, i, k.quant)) } else if (a !== 0) faint++
+  }
+  const drawn = left.size
+  let largest = 0
+  while (left.size) {
+    const todo = [left.values().next().value as number]
+    left.delete(todo[0])
+    let size = 0
+    while (todo.length) {
+      const p = todo.pop()!
+      size++
+      const x = p % r.w, y = Math.floor(p / r.w)
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy
+        if (X >= 0 && X < r.w && Y >= 0 && Y < r.h && left.delete(Y * r.w + X)) todo.push(Y * r.w + X)
+      }
+    }
+    largest = Math.max(largest, size)
+  }
+  return { drawn, faint, colours, largest: drawn ? largest / drawn : 0 }
+}
+
+/**
+ * Two pictures of one size under a reading: the silhouettes' overlap (IoU), the share of the pixels drawn in either
+ * that are drawn in both in the same colour (1 for a copy, however little of the frame is drawn), the pixels that differ.
+ */
+export function compare(a: Raster, b: Raster, k: Reading = HARD): { silhouette: number; same: number; differ: number } {
+  const n = a.w * a.h
+  if (a.w !== b.w || a.h !== b.h) return { silhouette: 0, same: 0, differ: Math.max(n, b.w * b.h) }
+  let both = 0, either = 0, same = 0, differ = 0
+  for (let i = 0; i < n; i++) {
+    const pa = a.rgba[i * 4 + 3] >= k.solid, pb = b.rgba[i * 4 + 3] >= k.solid
+    if (pa || pb) either++
+    if (pa && pb) { both++; if (keyAt(a, i, k.quant) === keyAt(b, i, k.quant)) same++; else differ++ } else if (pa !== pb) differ++
+  }
+  return { silhouette: either ? both / either : 1, same: either ? same / either : 1, differ }
+}
+
+/** The share of a picture's drawn pixels whose colour is also drawn in one of the others: how far it keeps to their palette. */
+export function sharedPalette(r: Raster, others: Raster[], k: Reading = HARD): number {
+  const theirs = new Set<number>()
+  for (const o of others) for (const c of census(o, k).colours) theirs.add(c)
+  let drawn = 0, shared = 0
+  for (let i = 0; i < r.w * r.h; i++) if (r.rgba[i * 4 + 3] >= k.solid) { drawn++; if (theirs.has(keyAt(r, i, k.quant))) shared++ }
+  return drawn ? shared / drawn : 0
+}
+
+/** A frame cut out of a sheet. */
+export function cut(r: Raster, x0: number, y0: number, w: number, h: number): Raster {
+  if (x0 < 0 || y0 < 0 || x0 + w > r.w || y0 + h > r.h) throw new Error(`a ${w}x${h} frame at ${x0},${y0} is outside a ${r.w}x${r.h} sheet`)
+  const rgba = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) rgba.set(r.rgba.subarray(((y0 + y) * r.w + x0) * 4, ((y0 + y) * r.w + x0 + w) * 4), y * w * 4)
+  return { w, h, rgba }
+}
+
+/** A picture with every pixel moved by a function of its place (pixels sent outside are dropped). */
+export function moved(r: Raster, to: (x: number, y: number) => [number, number]): Raster {
+  const rgba = new Uint8Array(r.w * r.h * 4)
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+    const [X, Y] = to(x, y)
+    if (X >= 0 && X < r.w && Y >= 0 && Y < r.h) rgba.set(r.rgba.subarray((y * r.w + x) * 4, (y * r.w + x) * 4 + 4), (Y * r.w + X) * 4)
+  }
+  return { ...r, rgba }
+}
+
+/** Rasters one above another, on the same flat ground as `row`. */
+export function stack(rs: Raster[]): Raster {
+  const w = Math.max(0, ...rs.map((r) => r.w)), h = rs.reduce((n, r) => n + r.h, 0)
+  const rgba = new Uint8Array(w * h * 4).fill(150)
+  for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255
+  let y0 = 0
+  for (const r of rs) {
+    for (let y = 0; y < r.h; y++) rgba.set(r.rgba.subarray(y * r.w * 4, (y + 1) * r.w * 4), ((y0 + y) * w) * 4)
+    y0 += r.h
+  }
+  return { w, h, rgba }
+}

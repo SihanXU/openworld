@@ -1,0 +1,22 @@
+{
+ "id": "sprite-fixture-tall-dead-wheat",
+ "track": "art",
+ "system": "nature",
+ "source": "heldout",
+ "difficulty": "hard",
+ "commit": "59467d9a8b1035e1674d3b4689e62be5b731d8c6",
+ "tags": [
+  "sprite",
+  "fixture-tall",
+  "16x24",
+  "nature",
+  "dead_wheat"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}

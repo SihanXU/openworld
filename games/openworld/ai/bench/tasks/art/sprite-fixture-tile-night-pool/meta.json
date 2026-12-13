@@ -1,0 +1,22 @@
+{
+ "id": "sprite-fixture-tile-night-pool",
+ "track": "art",
+ "system": "hazard",
+ "source": "heldout",
+ "difficulty": "medium",
+ "commit": "59467d9a8b1035e1674d3b4689e62be5b731d8c6",
+ "tags": [
+  "sprite",
+  "fixture-tile",
+  "16x16",
+  "hazard",
+  "night_pool"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}

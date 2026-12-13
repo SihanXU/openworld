@@ -1,0 +1,22 @@
+{
+ "id": "sprite-fixture-tile-sprinkler",
+ "track": "art",
+ "system": "farm",
+ "source": "heldout",
+ "difficulty": "medium",
+ "commit": "59467d9a8b1035e1674d3b4689e62be5b731d8c6",
+ "tags": [
+  "sprite",
+  "fixture-tile",
+  "16x16",
+  "farm",
+  "sprinkler"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}
