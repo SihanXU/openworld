@@ -261,6 +261,9 @@ client (Phaser 4 + DOM HUD)  →  engine (pure TS, in a Web Worker)  →  Mod po
   pages are shown with a banner, never fail the check), `wiki/en/site.json` the navigation's headings, `wiki/en/terms.json`
   the term table. A link or template argument may name a page in Chinese in an English page: it resolves to the English page
   (`relink` rewrites it); templates have English names too (`TEMPLATE_EN`).
+- `games/openworld/ai/src/bench/` + `games/openworld/ai/bench/tasks/` — the benchmark (docs/bench.md): four tracks (rule,
+  code, content, art) of tasks made from what the authors made, each a Harbor task directory whose reference passes,
+  whose empty submission fails and whose break cases are caught (`npm run bench -- validate`). Not the same as `bench/`.
 - `bench/` — the RSI experiments' benchmark pool (docs/rsi-experiments.md §4.1): `pool.py` counts the
   public SWE-style datasets by date (each at a pinned revision), freezes a pool as identifiers only
   (`bench/pools/`), fetches a pool's instances into `var/bench/`; `fresh/` the fresh pool's miner
@@ -446,6 +449,7 @@ npm run latency -- --n 20 # live-profile latency bench (fresh library each run; 
 npm run improve -- --select 8 --confirm 8   # one outer-loop turn (costs model calls)
 npm run engine-task -- toggle-status --state <dir>
 npm run ladder -- candidates | validate | issues [--limit n] | status   # this repository's commits as fail-to-pass tasks (docs/rsi-experiments.md §5)
+npm run bench -- build --track <rule|code|content|art> | lint | validate | stats   # the benchmark: task packages in Harbor's format, their validity checks (no model; docs/bench.md)
 npm run rsi -- plan | milestone | heldout <world-vN> --arm G|F   # a milestone of the RSI experiments (§6; needs LSW_MODEL_PIN)
 npm run upstream -- scan [--data var] [--sweep]   # candidates for base rules from the learned layer (no model)
 npm run upstream -- propose --candidate <n> | propose <hole> <class> [--note …] [--dry] [--max 3]   # one proposal → a PR (costs model calls; --dry prints the issue)

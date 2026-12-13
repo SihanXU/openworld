@@ -1,0 +1,70 @@
+// The benchmark's command line (docs/bench.md §8):
+//
+//   build     --track <t> [--limit n]      make the track's tasks under tasks/<t>/ (and print the funnel)
+//   lint      [--track <t>]                the format of every task directory
+//   validate  [--track <t>] [--id <id>] [--report <file> [--resume 1]]    the reference passes, nothing fails, the breaks are caught
+//   workspace --track <t> --env <dir> --out <dir>     the agent's starting directory (a Dockerfile runs this)
+//   grade     --track <t> --tests <dir> --work <dir> --out <dir>     the verifier (tests/test.sh runs this)
+//   stats                                   the tasks by track, system, source and difficulty
+
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { trackBuilder, trackModule, validateTask, type Validity } from './harness.ts'
+import { judgeFromEnv } from './judge.ts'
+import { BENCH, REPO, TASKS, TRACKS, lintTask, loadTasks, writeGrade, type Track } from './task.ts'
+
+const argv = process.argv.slice(2)
+const cmd = argv[0]
+const opt = (name: string): string | undefined => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined }
+const need = (name: string): string => { const v = opt(name); if (!v) { console.error(`--${name} is required`); process.exit(2) } return v }
+const track = (): Track | undefined => { const t = opt('track'); if (t && !TRACKS.includes(t as Track)) { console.error(`no track ${t} (${TRACKS.join(', ')})`); process.exit(2) } return t as Track | undefined }
+const tally = <T,>(xs: T[], key: (x: T) => string) => { const m: Record<string, number> = {}; for (const x of xs) m[key(x)] = (m[key(x)] ?? 0) + 1; return m }
+
+async function main(): Promise<void> {
+  if (cmd === 'build') {
+    const t = track() ?? (console.error('--track is required'), process.exit(2))
+    const commit = opt('commit') ?? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()
+    const report = await (await trackBuilder(t))({ commit, root: opt('root') ?? TASKS, limit: opt('limit') ? Number(opt('limit')) : undefined })
+    mkdirSync(join(BENCH, 'reports'), { recursive: true })
+    writeFileSync(join(BENCH, 'reports', `funnel-${t}.json`), JSON.stringify({ ...report, commit }, null, 1) + '\n')
+    for (const s of report.funnel) console.log(`${String(s.n).padStart(6)}  ${s.stage}`)
+  } else if (cmd === 'lint') {
+    let bad = 0
+    for (const t of loadTasks(opt('root') ?? TASKS, track())) { const p = lintTask(t); if (p.length) { bad++; console.log(`${t.meta.track}/${t.meta.id}: ${p.join('; ')}`) } }
+    console.log(bad ? `${bad} task(s) with problems` : 'every task is well formed')
+    process.exit(bad ? 1 : 0)
+  } else if (cmd === 'validate') {
+    const judge = judgeFromEnv()
+    const tasks = loadTasks(opt('root') ?? TASKS, track()).filter((t) => !opt('id') || t.meta.id === opt('id'))
+    // a long run keeps what it has: the report is written after every task, and --resume takes up where one stopped
+    const report = opt('report')
+    const out: Validity[] = report && opt('resume') && existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) : []
+    for (const t of tasks) {
+      if (out.some((v) => v.track === t.meta.track && v.id === t.meta.id)) continue
+      let v: Validity
+      try { v = await validateTask(t, judge) } catch (err) { v = { id: t.meta.id, track: t.meta.track, oracle: false, nop: false, missed: [], breaks: 0, notes: [`error: ${(err as Error).message.slice(0, 200)}`] } }
+      out.push(v)
+      if (report) writeFileSync(report, JSON.stringify(out, null, 1) + '\n')
+      const good = v.oracle && v.nop && !v.missed.length
+      if (!good || opt('verbose')) console.log(`${good ? 'ok  ' : 'FAIL'} ${v.track}/${v.id}: reference ${v.oracle ? 'passes' : 'REFUSED'}, nothing ${v.nop ? 'fails' : 'PASSES'}, breaks caught ${v.breaks - v.missed.length}/${v.breaks}${v.missed.length ? ` (missed ${v.missed.join(', ')})` : ''}${v.notes.length ? ` | ${v.notes.join(' | ')}` : ''}`)
+    }
+    const bad = out.filter((v) => !(v.oracle && v.nop && !v.missed.length))
+    console.log(`${out.length - bad.length}/${out.length} task(s) valid: reference passes ${out.filter((v) => v.oracle).length}, nothing fails ${out.filter((v) => v.nop).length}, breaks caught ${out.reduce((n, v) => n + v.breaks - v.missed.length, 0)}/${out.reduce((n, v) => n + v.breaks, 0)}`)
+    process.exit(bad.length ? 1 : 0)
+  } else if (cmd === 'workspace') {
+    await (await trackModule(track()!)).workspace(need('env'), need('out'))
+  } else if (cmd === 'grade') {
+    const g = await (await trackModule(track()!)).grade({ tests: need('tests'), work: need('work'), judge: judgeFromEnv() })
+    writeGrade(need('out'), g)
+    console.log(`reward ${g.reward}${g.pending ? ` (pending: ${g.pending})` : ''}\n${g.checks.map((c) => `${c.ok ? 'pass' : 'FAIL'} ${c.id}${c.observed ? `: ${c.observed}` : ''}`).join('\n')}`)
+  } else if (cmd === 'stats') {
+    const tasks = loadTasks(opt('root') ?? TASKS, track())
+    console.log(JSON.stringify({ tasks: tasks.length, track: tally(tasks, (t) => t.meta.track), source: tally(tasks, (t) => t.meta.source), difficulty: tally(tasks, (t) => `${t.meta.track}:${t.meta.difficulty}`), system: tally(tasks, (t) => `${t.meta.track}:${t.meta.system}`) }, null, 1))
+  } else {
+    console.error('usage: bench <build|lint|validate|workspace|grade|stats> [--track rule|code|content|art] ...')
+    process.exit(2)
+  }
+}
+
+main().catch((err) => { console.error(err); process.exit(1) })

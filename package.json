@@ -35,6 +35,7 @@
     "agent": "tsx packages/ai/scripts/agent.ts",
     "curriculum": "tsx games/openworld/ai/src/curriculum.ts",
     "rulebench": "tsx games/openworld/ai/src/rulebench.ts",
+    "bench": "tsx games/openworld/ai/src/bench/cli.ts",
     "improve": "tsx games/openworld/ai/src/curriculum.ts improve",
     "engine-task": "tsx games/openworld/ai/src/engine-tasks.ts",
     "upstream": "tsx games/openworld/ai/src/upstream.ts",
