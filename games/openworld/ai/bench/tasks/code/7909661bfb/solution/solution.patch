@@ -1,0 +1,439 @@
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 10a7dffc..67d330fb 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -329,14 +329,14 @@ export class EffectRunner {
+         const { map, x, y } = host.place
+         let z = host.place.z - 1
+         while (z > 0 && !w.occupant(map, x, y, 'floor', z)) z--
+-        const levels = host.place.z - z
++        const from = host.place.z
+         eng.touch({ e: host.id })
+         // the cell it lands in may be taken (a hen under the floor, a boulder): it comes down beside it
+-        let to = { map, x, y }
+-        if (w.clashesAt(map, x, y, z, w.spacesOf(host), host.id).length) to = eng.nearestFree({ map, x, y }, host) ?? to
+-        w.place(host, { on: 'tile', ...to, ...(z && to.x === x && to.y === y && { z }) })
++        let to = { map, x, y, z }
++        if (w.clashesAt(map, x, y, z, w.spacesOf(host), host.id).length) to = { ...to, ...eng.nearestFree(to, host) }
++        w.place(host, { on: 'tile', ...to })
+         eng.touch({ e: host.id })
+-        eng.fallBy(host, levels, ev)
++        eng.fallBy(host, from - to.z, ev)
+         return
+       }
+       case 'breakdown': {
+@@ -346,10 +346,10 @@ export class EffectRunner {
+         const rate = w.onto.data.params?.recovery ?? 1
+         const material = [...(host.tags ?? []), ...w.onto.resolve(host.type).tags].find((t) => t.startsWith('material:'))
+         if (at)
+-          for (const part of w.onto.resolve(host.type).makeup ?? []) {
++          for (const [i, part] of (w.onto.resolve(host.type).makeup ?? []).entries()) {
+             // the expected count: whole parts, and the fraction by chance
+             const expect = part.count * (part.chance ?? 1) * rate
+-            const n = w.luck !== undefined ? Math.ceil(expect) : Math.floor(expect) + (w.rand() < expect - Math.floor(expect) ? 1 : 0)
++            const n = Math.floor(expect) + (w.chance(eff, expect - Math.floor(expect), i) ? 1 : 0)
+             for (let i = 0; i < n; i++) {
+               const made = w.create(part.type, { on: 'tile', map: at.map, x: at.x, y: at.y, ...(at.z && { z: at.z }) }, material && w.onto.resolve(part.type).tags.includes('portable') ? { tags: [material] } : {})
+               eng.touch({ e: made.id })
+@@ -587,7 +587,7 @@ export class EffectRunner {
+     for (const to of this.receivers(eff.to, ev)) {
+       const v = w.view(to)
+       if (!v || (eff.filter && !matchSelector(eff.filter, v))) continue
+-      if (eff.chance !== undefined && w.luck === undefined && w.rand() >= eff.chance) continue
++      if (eff.chance !== undefined && !w.chance(eff, eff.chance)) continue
+       eng.queue({
+         kind: `impulse/${eff.impulse as Impulse}`,
+         host: to,
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 83d22a71..851e17f6 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -1045,7 +1045,7 @@ export class Engine {
+     for (let r = 1; r < 6; r++)
+       for (let dy = -r; dy <= r; dy++)
+         for (let dx = -r; dx <= r; dx++)
+-          if (actor ? this.world.fits(actor, p.map, p.x + dx, p.y + dy) : this.world.walkable(p.map, p.x + dx, p.y + dy)) return { map: p.map, x: p.x + dx, y: p.y + dy }
++          if (actor ? this.world.fits(actor, p.map, p.x + dx, p.y + dy, p.z) : this.world.walkable(p.map, p.x + dx, p.y + dy, undefined, false, p.z)) return { ...p, x: p.x + dx, y: p.y + dy }
+     return undefined
+   }
+ 
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index c13646bb..6b7c23e9 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -12,7 +12,7 @@ import { STORY, textOf } from './engine.ts'
+ import { OntologyIndex, isA, withTerrainTypes } from './ontology.ts'
+ import { deriveRecipes } from './recipes.ts'
+ import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf } from './rules.ts'
+-import { REPEAT_TIMES, checkExpectations, endlessYield, replay, scenarioEvent } from './sandbox.ts'
++import { REPEAT_TIMES, buildSandbox, checkExpectations, endlessYield, replay, scenarioEvent } from './sandbox.ts'
+ import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
+ import { RECENT_LINES, type View } from './world.ts'
+ 
+@@ -283,7 +283,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+     expectations: [
+       '{key, hasStatus} {key, lacksStatus} {key, isType} {key, destroyed:true} {key, exists:true}',
+       '{key, propGt:[k,n]} {key, propLt:[k,n]} {tile:[x,y], terrain} {tile:[x,y], hasStatus} {spawned:type}',
+-      'Scenario: {terrain?: string[][], entities:[{key,type,x,y,tags?,statuses?,props?,heldBy?,inside?}], event:{kind?, host?, actor?, target?, instrument?, other?, item?, source?, params?}, ticks?} — roles reference entity keys, "tile:x,y" (a cell top) or "tile:x,y:floor|soil|volume" (what takes that space in it); kind defaults to act/use, host to the instrument (or the actor)',
++      'Scenario: {terrain?: string[][], entities:[{key,type,x,y,z?,tags?,statuses?,props?,heldBy?,inside?}], cells?:[{x,y,z?,space?,type?,statuses?,props?}], residents?:{story?:props,world?:props}, event:{kind?, host?, actor?, target?, instrument?, other?, item?, source?, params?}, ticks?} — roles reference entity keys or "tile:x,y[,z][:floor|soil|volume]" (a cell top or a specific space); kind defaults to act/use, host to the instrument (or the actor)',
+     ],
+     ontology: {
+       // without types: the model is shown the request's own types (the brief) and asks for the rest (the router)
+@@ -759,27 +759,31 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+   }
+   const entities: ScenarioEntity[] = []
+   const keyOf = new Map<string, string>()
+-  // a kept cell thing's own state (a notched tree, a wet floor): its cell carries it
++  // Terrain rows supply the top; lower spaces and upstairs cells keep their actual type.
+   const cells: NonNullable<Scenario['cells']> = []
+-  for (let y = 0; y <= 2 * WINDOW; y++)
+-    for (let x = 0; x <= 2 * WINDOW; x++) {
+-      const top = w.cellTop(center.map, ox + x, oy + y)
+-      for (const c of w.entitiesAt(center.map, ox + x, oy + y))
+-        if (w.isTerrain(c) && !w.isStatic(c) && (c.statuses || c.props))
+-          cells.push({ x, y, ...(c !== top && { space: w.spacesOf(c)[0] }), statuses: c.statuses && Object.keys(c.statuses), props: c.props && { ...c.props } })
+-    }
++  const storeys = Math.max(center.z ?? 0, w.onto.data.params?.storeys ?? 4)
++  for (let z = 0; z <= storeys; z++)
++    for (let y = 0; y <= 2 * WINDOW; y++)
++      for (let x = 0; x <= 2 * WINDOW; x++) {
++        const top = w.cellTop(center.map, ox + x, oy + y, z)
++        for (const c of w.entitiesAt(center.map, ox + x, oy + y, z))
++          if (w.isTerrain(c) && (z || c !== top || (!w.isStatic(c) && (c.statuses || c.props))))
++            cells.push({ x, y, ...(z && { z }), space: w.spacesOf(c)[0], ...((z || c !== top) && { type: c.type }), statuses: c.statuses && Object.keys(c.statuses), props: c.props && { ...c.props } })
++      }
+   const addEntity = (id: string, key: string) => {
+     const e = w.get(id)
+     // what makes up a cell comes with the terrain rows
+     if (!e || keyOf.has(id) || w.isPlaceless(e) || w.isTerrain(e)) return
+     const p = w.posOf(e)
+     if (!p) return
++    if (e.place.on === 'hand' || e.place.on === 'inside') addEntity(e.place.holder, `holder_${key}`)
+     keyOf.set(id, key)
+     const se: ScenarioEntity = {
+       key,
+       type: e.type,
+       x: p.x - ox,
+       y: p.y - oy,
++      ...(p.z && { z: p.z }),
+       tags: e.tags?.length ? [...e.tags] : undefined,
+       statuses: e.statuses ? Object.keys(e.statuses) : undefined,
+       props: e.props ? { ...e.props } : undefined,
+@@ -800,8 +804,8 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+     if (w.isTerrain(e)) {
+       const p = w.posOf(e)
+       // the cell's top by its cell alone; what lies under it (the floor under a tree) by its space too
+-      const space = w.cellTop(p?.map ?? '', p?.x ?? 0, p?.y ?? 0)?.id === e.id ? undefined : w.spacesOf(e)[0]
+-      return p && `tile:${p.x - ox},${p.y - oy}${space ? `:${space}` : ''}`
++      const space = p?.z || w.cellTop(p?.map ?? '', p?.x ?? 0, p?.y ?? 0)?.id !== e.id ? w.spacesOf(e)[0] : undefined
++      return p && `tile:${p.x - ox},${p.y - oy}${p.z ? `,${p.z}` : ''}${space ? `:${space}` : ''}`
+     }
+     if (w.isPlaceless(e)) return e.id
+     // make sure holders come first so held/inside links resolve
+@@ -819,11 +823,33 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+   }
+   event.host = roleKey(ev.host, 'host') ?? undefined
+   let n = 0
+-  for (let y = 0; y <= 2 * WINDOW; y++)
+-    for (let x = 0; x <= 2 * WINDOW; x++)
+-      for (const e of w.entitiesAt(center.map, ox + x, oy + y)) if (!keyOf.has(e.id) && n < 12) addEntity(e.id, `n${++n}`)
++  const carry = (id: string) => {
++    const e = w.get(id)
++    for (const child of [...(e?.contents ?? []), ...(e?.held ? [e.held] : [])]) {
++      if (keyOf.has(child)) continue
++      addEntity(child, `c${++n}`)
++      carry(child)
++    }
++  }
++  // A participant's bag and cover are needed even when the loose-neighbour limit is full.
++  for (const id of [...keyOf.keys()]) {
++    carry(id)
++    const p = w.posOf(w.get(id))!
++    for (let z = (p.z ?? 0) + 1; z <= storeys; z++)
++      for (const e of w.entitiesAt(p.map, p.x, p.y, z)) if (w.spacesOf(e).some((s) => s === 'floor' || s === 'volume')) addEntity(e.id, `roof${++n}`)
++  }
++  n = 0
++  for (let z = 0; z <= storeys; z++)
++    for (let y = 0; y <= 2 * WINDOW; y++)
++      for (let x = 0; x <= 2 * WINDOW; x++)
++        for (const e of w.entitiesAt(center.map, ox + x, oy + y, z)) if (!w.isTerrain(e) && !keyOf.has(e.id) && n < 12) addEntity(e.id, `n${++n}`)
++  const residents: NonNullable<Scenario['residents']> = {}
++  for (const id of ['story', 'world'] as const) {
++    const props = w.get(id)?.props
++    if (props && Object.keys(props).length) residents[id] = { ...props }
++  }
+   const player = keyOf.get(w.state.player) ?? '__player'
+-  return { terrain, entities, player, event, ...(cells.length && { cells }) }
++  return { terrain, entities, player, event, ...(cells.length && { cells }), ...(Object.keys(residents).length && { residents }) }
+ }
+ 
+ // ---------------------------------------------------------------- validation
+@@ -1053,8 +1079,8 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       else if (!patchIds.has(rp.resolution.rule!.id)) errors.push(`replay: the triggering event resolved to "${rp.resolution.rule!.id}", not to the patch`)
+       errors.push(...rp.errors.map((e) => `replay: ${e}`))
+       // the repeat check (world-model.md §8.4): again and again with no time between, it must stop making things
+-      const again = replay(ctx.scenario, ctx.ontology, cand)
+-      if (again.resolution.defined && endlessYield(again.engine, scenarioEvent(ctx.scenario, again.engine)))
++      const again = buildSandbox(ctx.scenario, ctx.ontology, cand)
++      if (rp.resolution.defined && endlessYield(again, scenarioEvent(ctx.scenario, again), true))
+         errors.push(`endless yield: the triggering event, repeated with no time between on a host that is not used up, keeps making things (${REPEAT_TIMES} times). A yield must cost its host — change it (a status that gates the yield and runs out, durability) or use it up`)
+       // no person in the scene is hurt or removed by what the world learns by itself
+       if (ctx.world)
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 757318d5..bf3c39e4 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -76,7 +76,7 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     const v = ev?.params?.[c.param.key]
+     return v !== undefined && cmp(v, c.param.cmp)
+   }
+-  if ('chance' in c) return world.luck ?? world.rand() < c.chance
++  if ('chance' in c) return world.chance(c, c.chance)
+   if ('hour' in c) {
+     const h = world.hour()
+     return c.hour.from <= c.hour.to ? h >= c.hour.from && h < c.hour.to : h >= c.hour.from || h < c.hour.to
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index 47c3ca4c..c452ac1a 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -4,7 +4,7 @@
+ 
+ import { Engine, type Resolution } from './engine.ts'
+ import type { World } from './world.ts'
+-import { parseCellId } from './cells.ts'
++import { cellId, parseCellId, type CellSpace } from './cells.ts'
+ import type { Verb } from './types.ts'
+ import type { RuleLibrary } from './rules.ts'
+ import type { Entity, Expectation, GameEvent, MapData, Ontology, Ref, Scenario, Space, WorldState } from './types.ts'
+@@ -56,9 +56,12 @@ export function buildSandbox(sc: Scenario, ontology: Ontology, lib: RuleLibrary)
+ function fill(eng: Engine, sc: Scenario, player: string): void {
+   const w = eng.world
+   if (!sc.entities.some((e) => e.key === player)) w.add({ id: player, type: 'actor/person/player', place: { on: 'none' } })
+-  // two passes: holders first, then things inside/held
+-  const ordered = [...sc.entities].sort((a, b) => Number(!!(a.heldBy || a.inside)) - Number(!!(b.heldBy || b.inside)))
+-  for (const s of ordered) {
++  // holders before their contents, including nested bags
++  const pending = [...sc.entities]
++  while (pending.length) {
++    const i = pending.findIndex((s) => !pending.some((h) => h.key === (s.heldBy ?? s.inside)))
++    if (i < 0) throw new Error('cyclic scenario holding')
++    const [s] = pending.splice(i, 1)
+     const e: Entity = {
+       id: s.key,
+       type: s.type,
+@@ -68,7 +71,7 @@ function fill(eng: Engine, sc: Scenario, player: string): void {
+         ? { on: 'hand', holder: s.heldBy }
+         : s.inside
+           ? { on: 'inside', holder: s.inside }
+-          : { on: 'tile', map: SANDBOX_MAP, x: s.x, y: s.y },
++          : { on: 'tile', map: SANDBOX_MAP, x: s.x, y: s.y, ...(s.z && { z: s.z }) },
+       facing: 'down',
+     }
+     const r = w.onto.resolve(s.type)
+@@ -78,21 +81,27 @@ function fill(eng: Engine, sc: Scenario, player: string): void {
+     w.add(e)
+     for (const st of s.statuses ?? []) w.setStatus({ e: e.id }, st, -1)
+   }
++  for (const [id, props] of Object.entries(sc.residents ?? {}))
++    for (const [k, v] of Object.entries(props)) w.setProp(w.get(id)!, k, v)
+   for (const c of sc.cells ?? []) {
+-    const top = c.space ? w.occupant(SANDBOX_MAP, c.x, c.y, c.space) : w.cellTop(SANDBOX_MAP, c.x, c.y)
++    let top = c.space ? w.occupant(SANDBOX_MAP, c.x, c.y, c.space, c.z) : w.cellTop(SANDBOX_MAP, c.x, c.y, c.z)
++    if (c.type) {
++      if (top) w.transform(top, c.type)
++      else top = w.add({ id: cellId(SANDBOX_MAP, c.x, c.y, (c.space ?? w.onto.resolve(c.type).occupies?.[0] ?? 'floor') as CellSpace, c.z), type: c.type, place: { on: 'tile', map: SANDBOX_MAP, x: c.x, y: c.y, ...(c.z && { z: c.z }) } })
++    }
+     if (!top) continue
+     for (const [k, v] of Object.entries(c.props ?? {})) w.setProp(top, k, v)
+     for (const st of c.statuses ?? []) w.setStatus({ e: top.id }, st, -1)
+   }
+ }
+ 
+-/** A scenario's role: a thing by key, or a cell (`tile:x,y`: what makes it up on top; `tile:x,y:space`: what takes that space). */
++/** A scenario's role: a thing by key, or a cell (`tile:x,y[,z][:space]`). */
+ function roleRef(w: World, key: string | undefined): Ref | undefined {
+   if (!key) return undefined
+   if (key.startsWith('tile:')) {
+     const [at, space] = key.slice(5).split(':')
+-    const [x, y] = at.split(',').map(Number)
+-    const top = space ? w.occupant(SANDBOX_MAP, x, y, space as Space) : w.cellTop(SANDBOX_MAP, x, y)
++    const [x, y, z = 0] = at.split(',').map(Number)
++    const top = space ? w.occupant(SANDBOX_MAP, x, y, space as Space, z) : w.cellTop(SANDBOX_MAP, x, y, z)
+     return top && { e: top.id }
+   }
+   return { e: key }
+@@ -135,6 +144,9 @@ export function repeatYields(eng: Engine, ev: GameEvent, times = REPEAT_TIMES):
+ /** How often the repeat check replays an event, and how many of the last replays must make nothing. */
+ export const REPEAT_TIMES = 12
+ export const REPEAT_TAIL = 4
++/** Maximum complete chance assignments explored before refusing an unproven patch. */
++export const REPEAT_ASSIGNMENTS = 64
++export class RepeatLimitError extends Error {}
+ /** The events someone can make happen again at will (the rest wait on time or on a change). */
+ export const REPEATABLE = ['act', 'impulse', 'contact', 'bump', 'seen']
+ 
+@@ -143,23 +155,36 @@ export const REPEATABLE = ['act', 'impulse', 'contact', 'bump', 'seen']
+  * still makes things at the end — something from nothing, as often as one likes. A yield must cost
+  * its host: change it (a status that gates the yield and runs out, a stage, durability) or use it up.
+  */
+-export function endlessYield(eng: Engine, ev: GameEvent): boolean {
++export function endlessYield(eng: Engine, ev: GameEvent, prime = false): boolean {
+   // only what someone can do again at will: acts and what they set off (impulses, contact, bumps,
+   // being seen). The clock's events wait on time, a threshold on the host changing, broken content
+   // is reported once.
+   if (!REPEATABLE.some((k) => ev.kind === k || ev.kind.startsWith(k + '/'))) return false
+-  // exact, not by luck: a yield that comes one time in twenty is as endless as one that always
+-  // comes, so every chance is forced, once each way (a chance that gates the yield, or its absence)
+-  const other = new Engine(structuredClone(eng.world.state), eng.world.onto.data, eng.lib)
+-  return [eng, other].some((e, i) => {
+-    e.world.luck = i === 0
+-    try {
+-      const ys = repeatYields(e, ev)
+-      return ys.length === REPEAT_TIMES && !!e.world.get(ev.host.e) && ys.slice(-REPEAT_TAIL).some((n) => n > 0)
+-    } finally {
+-      delete e.world.luck
++  // Discover sites as they are reached; each alternative starts from the same world.
++  const pending = [new Map<object, boolean>()]
++  const sites = new Map<object, object[]>()
++  let assignments = 0
++  while (pending.length) {
++    if (assignments++ === REPEAT_ASSIGNMENTS) throw new RepeatLimitError(`repeat check: exceeded ${REPEAT_ASSIGNMENTS} chance assignments; safety could not be established`)
++    const choices = pending.pop()!
++    const e = new Engine(structuredClone(eng.world.state), eng.world.onto.data, eng.lib)
++    e.seedRelations(eng.activeMap)
++    e.world.luck = (site, part) => {
++      let parts = sites.get(site)
++      if (!parts) sites.set(site, (parts = []))
++      const key = parts[part] ??= {}
++      if (!choices.has(key)) {
++        pending.push(new Map(choices).set(key, false))
++        choices.set(key, true)
++      }
++      return choices.get(key)!
+     }
+-  })
++    // The triggering replay must use the same assignment, before it can gate later yields.
++    if (prime) repeatYields(e, ev, 1)
++    const ys = repeatYields(e, ev)
++    if (ys.length === REPEAT_TIMES && !!e.world.get(ev.host.e) && ys.slice(-REPEAT_TAIL).some((n) => n > 0)) return true
++  }
++  return false
+ }
+ 
+ /** Replay a scenario's event once (and optional ticks); report effect errors. */
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index eb353688..0a15c3ef 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -1112,9 +1112,11 @@ export interface Scenario {
+   ticks?: number
+   /** Which entity key is the player (default: "actor"). */
+   player?: string
+-  /** What the things on top of some cells carry (statuses, props), at their place in the terrain rows. */
+-  cells?: { x: number; y: number; space?: Space; statuses?: string[]; props?: Record<string, PropValue> }[]
+-  /** The event to replay. Roles refer to scenario entity keys, `tile:x,y` (a cell's top) or `tile:x,y:space` (what takes that space in it). */
++  /** Instance props of the story and world, when rules need resident context. */
++  residents?: Partial<Record<'story' | 'world', Record<string, PropValue>>>
++  /** Cell types and state not supplied by the terrain rows, addressed by space and storey. */
++  cells?: { x: number; y: number; z?: number; space?: Space; type?: string; statuses?: string[]; props?: Record<string, PropValue> }[]
++  /** The event to replay. Roles refer to entity keys or `tile:x,y[,z][:space]` (a cell's top or a specific space). */
+   event: {
+     kind?: EventKind
+     host?: string
+@@ -1133,6 +1135,7 @@ export interface ScenarioEntity {
+   type: string
+   x: number
+   y: number
++  z?: number
+   tags?: string[]
+   statuses?: string[]
+   props?: Record<string, PropValue>
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index f663dcdf..c8614e97 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -90,12 +90,8 @@ export class World {
+   fx: FxEvent[] = []
+   /** The last lines logged or said, kept past the drain of `fx` (a request's recent context). */
+   recent: Text[] = []
+-  /**
+-   * The repeat check's luck (world-model.md §8.4): set, every chance in an outcome comes out this
+-   * way (a chance condition holds or fails, a chance emit or part of a breakdown is always made),
+-   * so a yield that only sometimes comes is seen as the endless one it is. Unset in play.
+-   */
+-  luck?: boolean
++  /** The repeat check's assignment by chance site (world-model.md §8.4). Unset in play. */
++  luck?: (site: object, part: number) => boolean
+   /**
+    * The state changes only through its one writer (design.md §5.13, A2). The engine claims it
+    * when it is made and lends it to outcomes (the effect runner), the clock (a status running
+@@ -239,6 +235,11 @@ export class World {
+     return nextRandom(this.state)
+   }
+ 
++  /** Only outcomes with nonzero probability are explored in the repeat check. */
++  chance(site: object, p: number, part = 0): boolean {
++    return this.luck ? (p <= 0 ? false : p >= 1 ? true : this.luck(site, part)) : this.rand() < p
++  }
++
+   /** A thing by id: one kept in the state, or a cell thing of a map's static data (a destroyed one is gone). */
+   get(id: Id | undefined): Entity | undefined {
+     if (!id) return undefined
+@@ -355,10 +356,10 @@ export class World {
+   }
+ 
+   /** What makes up a cell on top, of the things drawn as its ground: what fills it, else what roots in it, else its floor. */
+-  cellTop(map: string, x: number, y: number): Entity | undefined {
++  cellTop(map: string, x: number, y: number, z = 0): Entity | undefined {
+     let top: Entity | undefined
+     let rank = -1
+-    for (const e of this.entitiesAt(map, x, y)) {
++    for (const e of this.entitiesAt(map, x, y, z)) {
+       if (!this.isTerrain(e)) continue
+       for (const s of this.spacesOf(e)) {
+         const r = CELL_RANK[s]
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index e6f4cfe0..880fcdf1 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -8,7 +8,9 @@ import { RECOVERY } from '@lsw/content'
+ import { connected, economySteps, freeLunch } from './economy.ts'
+ import {
+   RuleLibrary,
++  RepeatLimitError,
+   buildModSpec,
++  buildSandbox,
+   endlessYield,
+   replay,
+   scenarioEvent,
+@@ -205,8 +207,10 @@ export class WorldLibrary {
+       if (!this.lib.rules.has(reg.rule)) continue
+       try {
+         const rp = replay(reg.scenario, this.fullOntology(), this.lib)
+-        if (rp.resolution.defined && endlessYield(rp.engine, scenarioEvent(reg.scenario, rp.engine))) out.push({ rule: reg.rule, reason: 'endless yield: its event, repeated on an unchanged host, keeps making things' })
+-      } catch {
++        const eng = buildSandbox(reg.scenario, this.fullOntology(), this.lib)
++        if (rp.resolution.defined && endlessYield(eng, scenarioEvent(reg.scenario, eng), true)) out.push({ rule: reg.rule, reason: 'endless yield: its event, repeated on an unchanged host, keeps making things' })
++      } catch (err) {
++        if (err instanceof RepeatLimitError) out.push({ rule: reg.rule, reason: err.message })
+         /* a scenario no longer buildable (types removed): nothing to judge */
+       }
+     }
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 3e326671..ac4c1d71 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -363,6 +363,13 @@ export class Modder {
+         const attempt: Attempt = { phase, patch, errors: res.errors, warnings: res.warnings, ...(fixes.length ? { fixes } : {}), ...(derived?.length ? { derived } : {}) }
+         ep.attempts.push(attempt)
+         if (!res.ok) {
++          const meanwhile = eo.revise ? undefined : library.covering(req)
++          if (meanwhile) {
++            ep.outcome = 'covered'
++            ep.rules = [meanwhile.rule]
++            ep.patch = meanwhile.patch
++            break
++          }
+           if (repairs++ >= h.repair.maxRounds) break
+           retry(repairUser(res.errors, res.warnings), 'repair')
+           continue

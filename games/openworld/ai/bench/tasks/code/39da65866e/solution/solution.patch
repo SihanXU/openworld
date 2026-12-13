@@ -1,0 +1,321 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 9fb11526..0d66136c 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -49,7 +49,7 @@ const menu = new Menu({
+   quickMove: (slot) => send({ t: 'quickMove', slot }),
+   drop: (slot, all) => send({ t: 'drop', slot, all }),
+   organize: () => send({ t: 'organize' }),
+-  craft: (id) => send({ t: 'craft', id }),
++  craft: (id, all) => send({ t: 'craft', id, all }),
+   learn: (id) => send({ t: 'learn', id }),
+   atlas: () => send({ t: 'atlas' }),
+   travel: (waypoint) => send({ t: 'travel', waypoint }),
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index f8884c18..9c2edeb0 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -35,7 +35,7 @@ export type ToWorker =
+   | { t: 'drop'; slot: number; all: boolean }
+   | { t: 'organize' }
+   /** The crafting panel: make a recipe from what is carried. */
+-  | { t: 'craft'; id: string }
++  | { t: 'craft'; id: string; /** as many as what is carried makes */ all?: boolean }
+   /** The skill tree: spend skill points on a skill. */
+   | { t: 'learn'; id: string }
+   /** Take up (or change to) a profession at a trainer. */
+diff --git a/packages/client/src/ui/common.ts b/packages/client/src/ui/common.ts
+index d54dd75c..81529b88 100644
+--- a/packages/client/src/ui/common.ts
++++ b/packages/client/src/ui/common.ts
+@@ -36,6 +36,9 @@ const STRINGS: Record<string, [string, string]> = {
+   craft: ['Craft', '制作'],
+   craftIt: ['Craft', '制作'],
+   needMore: ['Not enough materials', '材料不够'],
++  craftAll: ['All', '全部'],
++  craftAllTip: ['Make as many as what you carry makes (or Shift-click Craft)', '用身上的材料做到做不了为止（或按住 Shift 点制作）'],
++  toolKept: ['A tool it needs carried; not used up', '需要带着的工具，不会消耗'],
+   level: ['Level', '等级'],
+   xp: ['Experience', '经验'],
+   skillPoints: ['Skill points', '技能点'],
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index e7a9a22a..14bd411d 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -23,7 +23,7 @@ export interface MenuSend {
+   quickMove(slot: number): void
+   drop(slot: number, all: boolean): void
+   organize(): void
+-  craft(id: string): void
++  craft(id: string, all?: boolean): void
+   /** The skill tree: spend skill points on a skill. */
+   learn(id: string): void
+   /** The world map asks for the atlas, and travels to a waypoint stone. */
+@@ -298,26 +298,36 @@ export class Menu {
+   private craftHtml(f?: Frame): string {
+     if (!f) return ''
+     const have = (type: string) => f.player.slots.reduce((n, s) => n + (s && s.item.type === type ? s.count : 0), 0)
++    const tool = (tag: string) => f.player.slots.some((s) => s?.item.tags.includes(tag))
+     const rows = RECIPES.map((r) => {
+-      const ok = r.needs.every((n) => have(n.type) >= n.count)
++      // how many times what is carried makes it (the tools are not used up)
++      const times = (r.tools ?? []).every(tool) ? Math.min(...r.needs.map((n) => Math.floor(have(n.type) / n.count))) : 0
++      const ok = times > 0
+       const needs = r.needs
+         .map((n) => {
+           const h = have(n.type)
+           return `<span class="need${h >= n.count ? '' : ' short'}" data-item="need:${n.type}"><span class="icon" data-icon="need:${n.type}"></span>${h}/${n.count}</span>`
+         })
+-        .join('')
++        .join('') +
++        (r.tools ?? []).map((tag) => {
++          const form = toolForm(tag)
++          return form ? `<span class="need tool${tool(tag) ? '' : ' short'}" data-item="need:${form}" title="${esc(t('toolKept'))}"><span class="icon" data-icon="need:${form}"></span>${tool(tag) ? '✓' : '✗'}</span>` : ''
++        }).join('')
+       return `<div class="recipe${ok ? '' : ' off'}">
+         <div class="slot" data-item="recipe:${r.id}"><div class="icon" data-icon="recipe:${r.id}"></div></div>
+         <div class="rname">${esc(tx(r.name))}${r.station && r.station !== 'hands' ? ` <span class="station">${esc(tx({ en: 'at a ' + r.station, zh: r.station === 'workbench' ? '需在工作台旁' : r.station }))}</span>` : ''}</div>
+         <div class="needs">${needs}</div>
+-        <button data-craft="${r.id}" ${ok ? '' : `disabled title="${esc(t('needMore'))}"`}>${t('craftIt')}</button>
++        <button data-craft="${r.id}" ${ok ? '' : `disabled title="${esc(t('needMore'))}"`}>${t('craftIt')}${r.count && r.count > 1 ? ` ×${r.count}` : ''}</button>
++        ${times > 1 ? `<button class="all" data-craft-all="${r.id}" title="${esc(t('craftAllTip'))}">${t('craftAll')} ×${times}</button>` : ''}
+       </div>`
+     }).join('')
+     return `<div class="recipes">${rows}</div>`
+   }
+ 
+   private wireCraft(): void {
+-    $('#menuSheet').querySelectorAll<HTMLButtonElement>('[data-craft]').forEach((b) => (b.onclick = () => this.send.craft(b.dataset.craft!)))
++    // Shift-click makes as many as one can, as the "all" button does
++    $('#menuSheet').querySelectorAll<HTMLButtonElement>('[data-craft]').forEach((b) => (b.onclick = (e) => this.send.craft(b.dataset.craft!, e.shiftKey)))
++    $('#menuSheet').querySelectorAll<HTMLButtonElement>('[data-craft-all]').forEach((b) => (b.onclick = () => this.send.craft(b.dataset.craftAll!, true)))
+   }
+ 
+   // ---------------------------------------------------------------- options
+@@ -428,10 +438,15 @@ function craftInfos(): ItemInfo[] {
+     if (!f) return extra.sprite && extra.name ? { id, type, sprite: extra.sprite, name: extra.name, tags: [...(extra.tags ?? [])], statuses: [], props: { ...(extra.props ?? {}) } } : undefined
+     return { id, type, sprite: f.sprite, name: extra.name ?? { en: f.en, zh: f.zh }, tags: [...(f.tags ?? []), ...(extra.tags ?? [])], statuses: [], props: { ...(f.props ?? {}), ...(extra.props ?? {}) } }
+   }
+-  const needs = [...new Set(RECIPES.flatMap((r) => r.needs.map((n) => n.type)))]
++  const needs = [...new Set([...RECIPES.flatMap((r) => r.needs.map((n) => n.type)), ...RECIPES.flatMap((r) => (r.tools ?? []).map(toolForm)).filter((x): x is string => !!x)])]
+   return [...RECIPES.map((r) => of(`recipe:${r.id}`, r.make.type, { name: r.name, tags: r.make.tags, props: r.make.props, sprite: r.sprite })), ...needs.map((n) => of(`need:${n}`, n))].filter((x): x is ItemInfo => !!x)
+ }
+ 
++/** The item form that stands for a tool tag in the crafting panel (an axe for `tool:axe`). */
++function toolForm(tag: string): string | undefined {
++  return Object.values(FORM_BY_ID).find((f) => f.tags?.includes(tag))?.id
++}
++
+ function keyOf(it: ItemInfo): string {
+   return JSON.stringify([it.type, it.name, [...it.tags].sort(), [...it.statuses].sort()])
+ }
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 7d3187bd..6329689d 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -520,7 +520,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         break
+       case 'craft': {
+         const r = RECIPE_BY_ID[m.id]
+-        if (r) game?.engine.controls.craft(r)
++        if (r) m.all ? game?.engine.controls.craftAll(r) : game?.engine.controls.craft(r)
+         break
+       }
+       case 'atlas': {
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index 910dbf1a..642059f5 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -22,6 +22,9 @@ export interface Form {
+   makeup?: TypeDef['makeup']
+   station?: string
+   craftLevel?: number
++  /** Tools its making needs carried, not used up; how many one making gives. */
++  tools?: string[]
++  yields?: number
+ }
+ 
+ export type Context = 'home' | 'shop' | 'smithy' | 'inn' | 'temple' | 'library' | 'wild' | 'dungeon' | 'farm' | 'npc'
+@@ -188,7 +191,8 @@ export const FORMS: Form[] = [
+   W('item/potion/mystery', 'Murky Potion', '浑浊药水', 'item:potion_purple', { tags: ['drinkable', 'glass', 'fragile', 'magical', 'unknown'], where: { dungeon: 1, library: 0.5 } }),
+   // materials
+   W('item/material/log', 'Log', '木头', 'item:log', { tags: ['wooden', 'flammable', 'fuel'], props: { material: 'wood' }, where: { wild: 1, farm: 1, home: 0.5 } }),
+-  W('item/material/plank', 'Plank', '木板', 'item:plank', { tags: ['wooden', 'flammable'], props: { material: 'wood' }, where: { smithy: 1, farm: 0.5 } }),
++  // a log split with an axe at hand (the crafting panel; or the axe on a log on the ground): two planks
++  W('item/material/plank', 'Plank', '木板', 'item:plank', { tags: ['wooden', 'flammable'], props: { material: 'wood' }, where: { smithy: 1, farm: 0.5 }, makeup: [{ type: 'item/material/log', count: 1 }], station: 'hands', tools: ['tool:axe'], yields: 2 }),
+   W('item/material/stick', 'Stick', '树枝', 'item:stick', { tags: ['wooden', 'flammable', 'fuel'], props: { material: 'wood' }, where: { wild: 3 } }),
+   W('item/material/stone', 'Stone', '石块', 'item:stone', { tags: ['stone', 'heavy'], props: { material: 'stone' }, where: { wild: 3, dungeon: 2 } }),
+   W('item/material/grass', 'Cut Grass', '干草', 'item:grass', { tags: ['plant', 'flammable', 'fuel', 'fiber'], props: { material: 'plant' }, where: { wild: 3, farm: 1 } }),
+@@ -283,7 +287,7 @@ export function itemTypes(): TypeDef[] {
+       sprite: f.sprite,
+       tags: f.tags ?? [],
+       props: f.props,
+-      ...(f.makeup && { makeup: f.makeup, station: f.station, craftLevel: f.craftLevel }),
++      ...(f.makeup && { makeup: f.makeup, station: f.station, craftLevel: f.craftLevel, tools: f.tools, yields: f.yields }),
+     })),
+   ]
+ }
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 51993b25..c998539f 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -787,7 +787,8 @@ const GROUND: Rule[] = [
+     doc: 'An axe splits a log into two planks.',
+     host: { type: 'item/material/log' },
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:axe'), DO(log('You split the log into planks.', '你把木头劈成了木板。'), { op: 'transform', into: 'item/material/plank' }, { op: 'spawn', type: 'item/material/plank', at: 'tileOf:host' }, vfx('dust'))),
++    // the two planks pop out (the magnet takes them in), as anything a rule drops
++    tree: IF(tag('instrument', 'tool:axe'), DO(log('You split the log into planks.', '你把木头劈成了木板。'), { op: 'spawn', type: 'item/material/plank', at: 'tileOf:host' }, { op: 'spawn', type: 'item/material/plank', at: 'tileOf:host' }, vfx('dust'), { op: 'destroy' })),
+   }),
+   rule({
+     id: 'farm/till',
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index a81dd105..c56ada5c 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -596,7 +596,9 @@ export class Controls {
+   }
+ 
+   canCraft(r: Recipe): boolean {
+-    return r.needs.every((n) => this.count(n.type) >= n.count)
++    const p = this.w.player
++    const carried = [p.held, ...(p.contents ?? [])].map((id) => this.w.get(id)).filter((e): e is Entity => !!e && !e.frozenBy)
++    return r.needs.every((n) => this.count(n.type) >= n.count) && (r.tools ?? []).every((tag) => carried.some((e) => this.w.hasTag(e, tag)))
+   }
+ 
+   /** The crafting panel: an act of crafting (the recipe's needs are used up, what it makes goes into the bag). */
+@@ -610,6 +612,13 @@ export class Controls {
+     return true
+   }
+ 
++  /** Make it again and again while what it needs is carried (the crafting panel's "all"): how many times. */
++  craftAll(r: Recipe, most = 99): number {
++    let n = 0
++    while (n < most && this.craft(r)) n++
++    return n
++  }
++
+   // ---------------------------------------------------------------- the magnet
+ 
+   /** Dropped items within MAGNET tiles fly into the bag while there is room: an act of taking each, quietly. */
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 537dec18..9654fcfb 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -350,7 +350,7 @@ export class EffectRunner {
+         if (at)
+           for (const part of w.onto.resolve(host.type).makeup ?? []) {
+             // the expected count: whole parts, and the fraction by chance
+-            const expect = part.count * (part.chance ?? 1) * rate
++            const expect = (part.count * (part.chance ?? 1) * rate) / (w.onto.resolve(host.type).yields ?? 1)
+             const n = w.luck !== undefined ? Math.ceil(expect) : Math.floor(expect) + (w.rand() < expect - Math.floor(expect) ? 1 : 0)
+             for (let i = 0; i < n; i++) {
+               const made = w.create(part.type, { on: 'tile', map: at.map, x: at.x, y: at.y, ...(at.z && { z: at.z }) }, material && w.onto.resolve(part.type).tags.includes('portable') ? { tags: [material] } : {})
+@@ -492,6 +492,11 @@ export class EffectRunner {
+         if (!host || !r) return
+         const carried = [...(host.contents ?? []), ...(host.held ? [host.held] : [])].map((id) => w.get(id)!).filter(Boolean)
+         if (!r.needs.every((n) => carried.filter((e) => e.type === n.type && !e.frozenBy).length >= n.count)) return
++        // the tools it needs, carried (not used up)
++        if (!(r.tools ?? []).every((tag) => carried.some((e) => !e.frozenBy && w.hasTag(e, tag)))) {
++          w.fx.push({ t: 'log', text: { en: 'You need the right tool for that.', zh: '缺少需要的工具。' } })
++          return
++        }
+         // a station's recipe is made beside one (a workbench within reach); the hands' anywhere
+         if (r.station && r.station !== 'hands') {
+           const p = w.posOf(host)
+@@ -516,8 +521,9 @@ export class EffectRunner {
+         }
+         const quality = qualityFor(w.onto.data, w.num(host, 'level', 1), r.level ?? 1)
+         const look = r.make.tags || r.make.name ? r.make : madeOf(w.onto.data, w.onto, r.make.type, material, quality)
+-        const made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(look))
++        let made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(look))
+         eng.touch({ e: made.id })
++        for (let i = 1; i < (r.count ?? 1); i++) (made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(look))), eng.touch({ e: made.id })
+         const p = w.posOf(host)
+         if (p) w.fx.push({ t: 'pickup', item: made.id, sprite: r.sprite, name: r.name, map: p.map, x: p.x, y: p.y })
+         return
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index 7d03c62b..414a5779 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -19,6 +19,8 @@ export interface ResolvedType {
+   terrain?: string
+   /** What it is made of (TypeDef.makeup). */
+   makeup?: MakeupPart[]
++  /** How many one making gives (TypeDef.yields): what it breaks back into is its share. */
++  yields?: number
+   /** How long it stays what it is (TypeDef.stage). */
+   stage?: StageDef
+   /** The order its goals are tried in (TypeDef.goals). */
+@@ -114,6 +116,7 @@ export class OntologyIndex {
+     let occupies: Space[] | undefined
+     let terrain: string | undefined
+     let makeup: MakeupPart[] | undefined
++    let yields: number | undefined
+     let stage: StageDef | undefined
+     let goals: string[] | undefined
+     let name: TypeDef['name']
+@@ -130,12 +133,12 @@ export class OntologyIndex {
+       if (def.reach) reach = def.reach
+       if (def.occupies) occupies = def.occupies
+       if (def.terrain) terrain = def.terrain
+-      if (def.makeup) makeup = def.makeup
++      if (def.makeup) (makeup = def.makeup), (yields = def.yields)
+       if (def.stage) stage = def.stage
+       if (def.goals) goals = def.goals
+       if (def.name) name = def.name
+     }
+-    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, makeup, stage, goals, name, chain, depth: parts.length }
++    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, makeup, yields, stage, goals, name, chain, depth: parts.length }
+     this.cache.set(id, r)
+     return r
+   }
+diff --git a/packages/engine/src/recipes.ts b/packages/engine/src/recipes.ts
+index b2b2bac9..1690f279 100644
+--- a/packages/engine/src/recipes.ts
++++ b/packages/engine/src/recipes.ts
+@@ -22,6 +22,8 @@ export function deriveRecipes(onto: OntologyIndex): Recipe[] {
+       make: { type: id },
+       station: def.station,
+       level: def.craftLevel ?? 1,
++      ...(def.tools?.length && { tools: def.tools }),
++      ...(def.yields && def.yields > 1 && { count: def.yields }),
+     })
+   }
+   return out
+@@ -53,7 +55,8 @@ export function gearProps(form: Record<string, PropValue>, m?: MaterialDef, q?:
+ 
+ export function madeOf(data: Ontology, onto: OntologyIndex, type: string, material?: string, quality?: string): Omit<Entity, 'id' | 'place'> {
+   const r = onto.resolve(type)
+-  const m = material ? data.materials?.[material] : undefined
++  // a material that is the thing's own (a plank is wood) does not name it again: one kind of plank
++  const m = material && r.props.material !== material ? data.materials?.[material] : undefined
+   const q = quality ? data.qualities?.find((x) => x.id === quality) : undefined
+   const tags = [...(m ? [`material:${m.id}`, ...(m.tags ?? [])] : []), ...(q?.tag ? [q.tag] : [])]
+   const props: Record<string, PropValue> = {}
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 37ace002..6f004cd9 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -69,6 +69,10 @@ export interface TypeDef {
+   station?: string
+   /** The level its recipe asks (default 1): a maker above it makes it finer. */
+   craftLevel?: number
++  /** Tools its making needs carried (tags: `tool:axe`), not used up (Elin's tool requirement). */
++  tools?: string[]
++  /** How many one making gives (a log splits into two planks); what one breaks back into is its share of the makeup. */
++  yields?: number
+   /**
+    * Things bigger than a tile: the base they stand on, [width, depth] in tiles — centred on
+    * their own tile, reaching back (north) from it. A solid thing blocks all of it, and only
+@@ -774,6 +778,10 @@ export interface Recipe {
+   /** Where it is made: `hands`, or a station within reach. */
+   station?: string
+   level?: number
++  /** Tools it needs carried (tags), not used up. */
++  tools?: string[]
++  /** How many one making gives (default 1). */
++  count?: number
+ }
+ 
+ export interface Portal {

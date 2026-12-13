@@ -1,0 +1,375 @@
+diff --git a/package.json b/package.json
+index 220c134f..80619162 100644
+--- a/package.json
++++ b/package.json
+@@ -19,6 +19,7 @@
+     "improve": "tsx packages/tools/src/improve.ts",
+     "engine-task": "tsx packages/tools/src/engine-tasks.ts",
+     "latency": "tsx packages/tools/src/latency.ts",
++    "ford-live": "tsx packages/tools/src/ford-live.ts",
+     "test": "vitest run",
+     "typecheck": "tsc -p packages/engine && tsc -p packages/content && tsc -p packages/tools && tsc -p packages/agent && tsc -p packages/modder && tsc -p packages/client",
+     "check": "npm run typecheck && npm test"
+diff --git a/packages/client/src/ui/dev.ts b/packages/client/src/ui/dev.ts
+index 4f818efe..3d290489 100644
+--- a/packages/client/src/ui/dev.ts
++++ b/packages/client/src/ui/dev.ts
+@@ -5,6 +5,9 @@
+ import type { Frame, ModSpec, Patch, Rule, ValidationResult, WorldIndex } from '@lsw/engine'
+ import type { LibraryView, RecordView } from '../protocol.ts'
+ import { $, esc, locale } from './common.ts'
++import { template } from './template.ts'
++
++export { template }
+ 
+ export interface DevSend {
+   patch(id: string | undefined, patch: Patch): void
+@@ -229,31 +232,6 @@ function ruleCard(r: Rule): string {
+     ${r.doc ? `<div class="muted">${esc(r.doc)}</div>` : ''}<pre>${esc(JSON.stringify({ host: r.host, tree: r.tree }, null, 2))}</pre></div>`
+ }
+ 
+-/** A starting-point patch for a record: a rule for the host's class, a visible outcome, and the triggering case as a test. */
+-export function template(r: RecordView): Patch {
+-  const req = r.request
+-  const ev = req.event
+-  const host = ev.host
+-  const leaf = (t?: { type: string }) => (t ? t.type.split('/').pop()! : 'thing')
+-  const hostType = !host ? undefined : host.kind === 'tile' ? host.type : host.typeChain.length > 1 ? host.typeChain[host.typeChain.length - 2] : host.type
+-  return {
+-    author: 'human',
+-    note: `for ${req.summary}`,
+-    artifacts: [
+-      {
+-        kind: 'rule',
+-        rule: {
+-          id: `patch/${leaf(host)}-${ev.kind.replace('/', '-')}`,
+-          host: hostType ? { type: hostType } : { kind: 'fixture' },
+-          on: ev.kind,
+-          doc: 'TODO: one-line description',
+-          tree: { do: [{ op: 'vfx', fx: 'sparkle' }, { op: 'log', text: { en: 'TODO: what happens', zh: 'TODO：发生了什么' } }] },
+-          tests: [{ name: 'the triggering event', given: req.scenario, expect: [{ key: 'host', exists: true }] }],
+-        },
+-      },
+-    ],
+-  }
+-}
+ 
+ /** The request + spec as a self-contained prompt for any LLM. */
+ export function llmPrompt(r: RecordView, spec?: ModSpec): string {
+diff --git a/packages/client/src/ui/template.ts b/packages/client/src/ui/template.ts
+new file mode 100644
+index 00000000..4c07d477
+--- /dev/null
++++ b/packages/client/src/ui/template.ts
+@@ -0,0 +1,34 @@
++// The Mod Console's starting-point patch, kept apart from the DOM so it can be checked headlessly.
++
++import type { Patch } from '@lsw/engine'
++import type { RecordView } from '../protocol.ts'
++
++/** A starting-point patch for a record: a rule for the host's class, a visible outcome, and the triggering case as a test. */
++export function template(r: RecordView): Patch {
++  const req = r.request
++  const ev = req.event
++  const host = ev.host
++  const leaf = (t?: { type: string }) => (t ? t.type.split('/').pop()! : 'thing')
++  const hostType = !host ? undefined : host.kind === 'tile' ? host.type : host.typeChain.length > 1 ? host.typeChain[host.typeChain.length - 2] : host.type
++  // the host as the scenario names it (its role's key); a tile or a resident has no entity to expect
++  const sc = req.scenario.event
++  const hostKey = sc.host ?? sc.instrument ?? sc.actor ?? sc.target
++  const expect = hostKey && req.scenario.entities.some((e) => e.key === hostKey) ? [{ key: hostKey, exists: true as const }] : []
++  return {
++    author: 'human',
++    note: `for ${req.summary}`,
++    artifacts: [
++      {
++        kind: 'rule',
++        rule: {
++          id: `patch/${leaf(host)}-${ev.kind.replace('/', '-')}`,
++          host: hostType ? { type: hostType } : { kind: 'fixture' },
++          on: ev.kind,
++          doc: 'TODO: one-line description',
++          tree: { do: [{ op: 'vfx', fx: 'sparkle' }, { op: 'log', text: { en: 'TODO: what happens', zh: 'TODO：发生了什么' } }] },
++          tests: [{ name: 'the triggering event', given: req.scenario, expect }],
++        },
++      },
++    ],
++  }
++}
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 1ee0435e..ccac7de0 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -255,7 +255,7 @@ export function buildModSpec(onto: Ontology, lib: RuleLibrary): ModSpec {
+     ],
+     events: EVENTS,
+     impulses: IMPULSES,
+-    primitives: { ...PRIMITIVES, _roles: 'RoleRef = host | actor | target | instrument | other | item | source | tileOf:<role>', _amount: 'Amount = number | {param, mul?, add?} | {prop, of: role, mul?, add?}' },
++    primitives: { _shape: 'Each effect is ONE flat object naming its op: {"op": "spawn", "type": "item/tool/rope", "at": "target"} — never {"spawn": {…}}. Below, `name {args}` lists the fields beside op.', ...PRIMITIVES, _roles: 'RoleRef = host | actor | target | instrument | other | item | source | tileOf:<role>', _amount: 'Amount = number | {param, mul?, add?} | {prop, of: role, mul?, add?}' },
+     expectations: [
+       '{key, hasStatus} {key, lacksStatus} {key, isType} {key, destroyed:true} {key, exists:true}',
+       '{key, propGt:[k,n]} {key, propLt:[k,n]} {tile:[x,y], terrain} {tile:[x,y], hasStatus} {spawned:type}',
+diff --git a/packages/modder/src/fixes.ts b/packages/modder/src/fixes.ts
+index 7b540299..45bea859 100644
+--- a/packages/modder/src/fixes.ts
++++ b/packages/modder/src/fixes.ts
+@@ -3,7 +3,7 @@
+ // the latency bench, every malformed first answer had a correct rule inside the wrong wrapper.
+ // Each fix is recorded on the attempt, so the episode shows what was changed and why.
+ 
+-import type { Artifact, Cond, Effect, ModRequest, Patch, Rule, Tree, ValidationResult } from '@lsw/engine'
++import { PRIMITIVES, type Artifact, type Cond, type Effect, type ModRequest, type Patch, type Rule, type Tree, type ValidationResult } from '@lsw/engine'
+ 
+ const looksLikeRule = (x: Record<string, unknown>) => typeof x.on === 'string' && (!!x.tree || Array.isArray(x.do))
+ 
+@@ -51,15 +51,35 @@ export function normalizePatch(x: unknown): { patch?: Patch; fixes: string[] } {
+   return { patch: { ...(o as object), artifacts } as Patch, fixes }
+ }
+ 
+-/** A rule with `do` (and maybe `if`) beside its tree instead of in it. */
++/** A rule with `do` (and maybe `if`) beside its tree instead of in it; effects keyed by their op. */
+ function treeOf(r: Record<string, unknown>, fixes: string[]): Rule {
+-  if (r.tree || !Array.isArray(r.do)) return r as unknown as Rule
++  const id = String(r.id)
++  if (r.tree) return { ...(r as object), tree: flatEffects(r.tree as Tree, id, fixes) } as Rule
++  if (!Array.isArray(r.do)) return r as unknown as Rule
+   const { do: effects, if: cond, ...rest } = r
+-  const leaf: Tree = { do: effects as Effect[] }
+-  fixes.push(`moved the effects of "${String(r.id)}" into its tree`)
++  const leaf = flatEffects({ do: effects as Effect[] }, id, fixes)
++  fixes.push(`moved the effects of "${id}" into its tree`)
+   return { ...(rest as object), tree: cond ? { if: cond as Cond, then: leaf } : leaf } as Rule
+ }
+ 
++/** An effect written as `{spawn: {type, at}}` is `{op: 'spawn', type, at}`: the op is its only key. */
++function flatEffects(t: Tree, id: string, fixes: string[]): Tree {
++  if (!t || typeof t !== 'object') return t
++  if ('if' in t) return { ...t, then: flatEffects(t.then, id, fixes), ...(t.else !== undefined ? { else: flatEffects(t.else, id, fixes) } : {}) }
++  if (!('do' in t) || !Array.isArray(t.do)) return t
++  let n = 0
++  const effects = t.do.map((e) => {
++    const o = e as unknown as Record<string, unknown>
++    const keys = o && typeof o === 'object' && !('op' in o) ? Object.keys(o) : []
++    if (keys.length !== 1 || !(keys[0] in PRIMITIVES)) return e
++    const args = o[keys[0]]
++    n++
++    return { op: keys[0], ...(args && typeof args === 'object' ? args : {}) } as Effect
++  })
++  if (n) fixes.push(`flattened ${n} effect(s) of "${id}" written as {op: {...}} into {op, ...}`)
++  return n ? { ...t, do: effects } : t
++}
++
+ /**
+  * A rule that answers a broader kind than the one asked (`impulse` for `impulse/strike`) and so
+  * ties with another patch there: narrow it to the requested kind. Returns the narrowed patch, or
+diff --git a/packages/tools/src/ford-live.ts b/packages/tools/src/ford-live.ts
+new file mode 100644
+index 00000000..da2c5c96
+--- /dev/null
++++ b/packages/tools/src/ford-live.ts
+@@ -0,0 +1,205 @@
++// The AI interface on the Ford with a real model (the live profile; review, reflection and
++// escalation off). Each scenario reaches one kind of hole through the game's own path — an
++// undefined act, receive, strike, handle, taken, offered, a person stuck, content broken — and
++// the modder answers in-process, with a fresh library and self-state. The record, the episode
++// and what the game did with the patch are printed and written to var/live-smoke/. Costs model
++// calls (~$0.05 a scenario with Kimi K3).
++//
++//   npm run ford-live                 # all eight
++//   npm run ford-live -- "stump"      # the scenarios whose name contains it ("-stump": all but)
++
++import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import { Game, RuleLibrary, TICKS_PER_HOUR, tickAt, type Engine, type Entity, type Key, type UndefinedRecord } from '@lsw/engine'
++import { BASE_RULES, STORY_RULES, buildOntology, decodeChunk } from '@lsw/content'
++import { modelFromEnv, openModder, type WorldEpisode } from '@lsw/modder'
++import { AT, STAND, buildFord } from './demo/world.ts'
++
++openModder({ data: mkdtempSync(join(tmpdir(), 'lsw-warm-')), model: null }) // loads .env
++const model = modelFromEnv()
++if (!model) throw new Error('no model')
++const modder = openModder({ data: mkdtempSync(join(tmpdir(), 'lsw-live-')), model })
++const { state } = modder.opts
++const h = state.harness()
++state.setHarness({ ...h, review: { ...h.review, enabled: false }, reflect: { ...h.reflect, enabled: false }, escalate: false }, 'live smoke')
++const onto = buildOntology()
++
++interface Ford {
++  game: Game
++  eng: Engine
++}
++function fresh(): Ford {
++  const { index, chunks } = buildFord()
++  const game = Game.create(index, onto, new RuleLibrary([...BASE_RULES, ...STORY_RULES, ...modder.opts.library.lib.patches()]))
++  for (const c of chunks) game.loadChunk(decodeChunk(c))
++  game.mods.timeoutTicks = 1e9 // the test waits for the model, not the clock
++  game.mods.provider = {
++    resolve: async (req) => {
++      const r = await modder.resolve({ request: req }, 'live')
++      return r.patch
++    },
++  }
++  const eng = game.engine
++  const w = eng.world
++  w.write(() => {
++    w.setFact('seen.arrival', true)
++    w.player.props!.quest = 1
++    w.create('item/food/bread', { on: 'inside', holder: 'player' })
++    eng.controls.sync()
++  })
++  w.strict = true
++  return { game, eng }
++}
++const W = (f: Ford) => f.eng.world
++const ofType = (f: Ford, type: string) => Object.values(W(f).state.entities).find((e) => e.type === type)!
++const stand = (f: Ford, x: number, y: number, facing: Entity['facing'] = 'up') => W(f).write(() => (W(f).place(W(f).player, { on: 'tile', map: 'ford', x, y }), (W(f).player.facing = facing)))
++function hold(f: Ford, e: Entity): void {
++  W(f).write(() => W(f).place(e, { on: 'inside', holder: 'player' }))
++  f.eng.controls.sync()
++  f.eng.controls.select(W(f).player.slots!.indexOf(f.eng.controls.key(e)))
++}
++const run = (f: Ford, key: Key, x: number, y: number, layer?: number) => {
++  const plan = f.eng.controls.plan(key, { x, y }, layer)
++  if (!plan) throw new Error(`no plan for ${key} at ${x},${y}`)
++  f.eng.controls.run(plan, true)
++  return plan
++}
++const ticks = (f: Ford, n: number, until?: () => boolean) => {
++  for (let i = 0; i < n; i++) {
++    if (W(f).state.scene?.waiting === 'advance') f.eng.scenes.advance()
++    f.eng.tick()
++    if (until?.()) return true
++  }
++  return false
++}
++
++const SCENARIOS: { name: string; act: (f: Ford) => void }[] = [
++  {
++    name: 'bread used on the winch (act/use)',
++    act: (f) => {
++      hold(f, ofType(f, 'item/food/bread'))
++      stand(f, ...STAND.winch)
++      run(f, 'use', ...AT.winch)
++    },
++  },
++  {
++    name: 'the axe put on the dead tree (receive)',
++    act: (f) => {
++      hold(f, ofType(f, 'item/weapon/blade/axe'))
++      stand(f, ...STAND.tree, 'right')
++      run(f, 'put', ...AT.deadTree, 0)
++    },
++  },
++  {
++    name: 'the axe on the chopping stump (strike)',
++    act: (f) => {
++      const stump = ofType(f, 'fixture/nature/stump')
++      const { x, y } = stump.place as { x: number; y: number }
++      hold(f, ofType(f, 'item/weapon/blade/axe'))
++      stand(f, x - 1, y, 'right')
++      f.eng.controls.run(f.eng.controls.plan('use', { x, y, stack: [{ e: stump.id }] })!, true)
++    },
++  },
++  {
++    name: 'a bare hand on the raft (handle)',
++    act: (f) => {
++      stand(f, ...STAND.raft, 'right')
++      run(f, 'hands', ...AT.raft)
++    },
++  },
++  {
++    name: 'taking the winch (taken)',
++    act: (f) => {
++      stand(f, ...STAND.winch)
++      run(f, 'take', ...AT.winch)
++    },
++  },
++  {
++    name: 'the rope given to a fire slime (offered)',
++    act: (f) => {
++      const slime = W(f).get('ford.fire_slime')!
++      stand(f, ...STAND.road, 'right')
++      W(f).write(() => W(f).place(slime, { on: 'tile', map: 'ford', x: STAND.road[0] + 1, y: STAND.road[1] }))
++      hold(f, ofType(f, 'item/tool/rope'))
++      run(f, 'put', STAND.road[0] + 1, STAND.road[1])
++    },
++  },
++  {
++    name: 'Hesper cannot tend her soaked fire (stuck)',
++    act: (f) => {
++      W(f).state.tick = tickAt(2, 17.8)
++      const fire = W(f).get('ford.campfire')!
++      W(f).write(() => {
++        W(f).clearStatus({ e: fire.id }, 'lit')
++        W(f).setStatus({ e: fire.id }, 'wet', W(f).state.tick + 4000)
++      })
++      stand(f, ...AT.spawn)
++      ticks(f, TICKS_PER_HOUR, () => f.game.mods.records.length > 0)
++    },
++  },
++  {
++    name: 'the rope burns (broken)',
++    act: (f) => {
++      const rope = ofType(f, 'item/tool/rope')
++      W(f).write(() => W(f).place(rope, { on: 'tile', map: 'ford', x: STAND.road[0], y: STAND.road[1] }))
++      f.eng.queue({ kind: 'impulse/element', host: { e: rope.id }, roles: {}, params: { element: 'fire', power: 2 }, origin: 'world' })
++      ticks(f, 300, () => f.game.mods.records.length > 0)
++    },
++  },
++]
++
++const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
++const out: unknown[] = []
++const only = process.argv[2]
++for (const sc of SCENARIOS) {
++  if (only && (only.startsWith('-') ? sc.name.includes(only.slice(1)) : !sc.name.includes(only))) continue
++  const f = fresh()
++  const t0 = Date.now()
++  try {
++    sc.act(f)
++  } catch (err) {
++    out.push({ scenario: sc.name, error: (err as Error).message })
++    console.log(`\n## ${sc.name}\n  setup failed: ${(err as Error).message}`)
++    continue
++  }
++  const rec: UndefinedRecord | undefined = f.game.mods.records[0]
++  if (!rec) {
++    out.push({ scenario: sc.name, error: 'no request raised' })
++    console.log(`\n## ${sc.name}\n  no request raised`)
++    continue
++  }
++  const heldWhileWaiting = Object.values(W(f).state.entities).filter((e) => e.frozenBy === rec.id).map((e) => e.id)
++  while ((rec.status === 'pending' || rec.awaiting) && Date.now() - t0 < 120_000) await sleep(100)
++  const ms = Date.now() - t0
++  // what the game does with it now: the replay, and the same act again
++  f.eng.trace.length = 0
++  ticks(f, 5)
++  const replayed = f.eng.trace.filter((t) => t.rule?.startsWith('patch/')).map((t) => `${t.ev.kind}@${'e' in t.ev.host ? t.ev.host.e : 'tile'} → ${t.rule}`)
++  const ep = state.episodes().at(-1) ? (state.episode(state.episodes().at(-1)!.id) as WorldEpisode | undefined) : undefined
++  const rules = (ep?.patch?.artifacts ?? []).flatMap((a) => (a.kind === 'rule' ? [a.rule] : []))
++  const row = {
++    scenario: sc.name,
++    request: { summary: rec.request.summary, kind: rec.request.event.kind, host: rec.request.event.host?.type, hole: rec.request.hole, origin: rec.origin },
++    heldWhileWaiting,
++    status: rec.status,
++    ms,
++    episode: ep && { id: ep.id, outcome: ep.outcome, attempts: ep.attempts.map((a) => ({ phase: a.phase, errors: a.errors, fixes: (a as { fixes?: string[] }).fixes, derived: (a as { derived?: string[] }).derived })), usage: ep.usage, calls: ep.calls?.map((c) => ({ ms: c.ms, out: c.output, reasoning: c.reasoning, provider: c.provider })) },
++    rules,
++    replayed,
++    stillHeld: Object.values(W(f).state.entities).filter((e) => e.frozenBy === rec.id).map((e) => e.id),
++    fx: W(f).fx.filter((x) => x.t === 'log' || x.t === 'say').slice(-4).map((x) => ('text' in x ? (typeof x.text === 'string' ? x.text : x.text.en) : '')),
++  }
++  out.push(row)
++  console.log(`\n## ${sc.name}`)
++  console.log(`  request: ${row.request.summary} | ${row.request.kind} host ${row.request.host} hole ${row.request.hole.rule}${row.request.hole.path.length ? ' via ' + row.request.hole.path.join(' & ') : ''} (${row.request.origin}); held: ${heldWhileWaiting.join(',') || '—'}`)
++  console.log(`  → ${rec.status} in ${(ms / 1000).toFixed(1)} s; episode ${ep?.outcome} after ${ep?.attempts.length} attempt(s), ${ep?.usage.calls} call(s), $${(ep?.usage.cost ?? 0).toFixed(4)}`)
++  for (const a of ep?.attempts ?? []) console.log(`    ${a.phase}: ${a.errors.length ? a.errors.slice(0, 3).join(' | ') : 'valid'}`)
++  for (const r of rules) console.log(`  rule ${r.id} [${r.on}] host ${JSON.stringify(r.host)}: ${r.doc ?? ''}\n    ${JSON.stringify(r.tree).slice(0, 600)}`)
++  console.log(`  replay: ${replayed.join('; ') || '—'}; still held: ${row.stillHeld.join(',') || '—'}; lines: ${row.fx.join(' / ')}`)
++}
++mkdirSync('var/live-smoke', { recursive: true })
++const file = `var/live-smoke/${new Date().toISOString().replace(/[:.]/g, '-')}.json`
++writeFileSync(file, JSON.stringify(out, null, 1))
++const cost = state.episodes().reduce((s, e) => s + ((state.episode(e.id) as WorldEpisode | undefined)?.usage.cost ?? 0), 0)
++console.log(`\nwritten ${file}; total cost $${cost.toFixed(3)}`)

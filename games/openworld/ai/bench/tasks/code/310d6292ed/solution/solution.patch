@@ -1,0 +1,224 @@
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 9c411cee..4b7a9f47 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -119,6 +119,8 @@ export const TERRAINS: TerrainDef[] = [
+ export const STATUSES: StatusDef[] = [
+   { id: 'burning', name: { en: 'burning', zh: '燃烧' }, duration: 45, clears: ['frozen'], overlay: 'fire' },
+   { id: 'wet', name: { en: 'wet', zh: '潮湿' }, duration: 400, clears: ['burning'], overlay: 'wet' },
++  // water a line was cast into: nothing bites there until it settles
++  { id: 'stirred', name: { en: 'stirred up', zh: '搅浑' }, duration: 100 },
+   { id: 'frozen', name: { en: 'frozen', zh: '冰冻' }, duration: 40, clears: ['burning', 'wet'], immobilize: true, overlay: 'ice' },
+   { id: 'electrified', name: { en: 'electrified', zh: '感电' }, duration: 8, immobilize: true, overlay: 'spark' },
+   { id: 'oiled', name: { en: 'oiled', zh: '油污' }, duration: 900, overlay: 'oil' },
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 4211cfe6..0ca2f7a5 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -709,12 +709,16 @@ const GROUND: Rule[] = [
+   }),
+   rule({
+     id: 'core/fish',
+-    doc: 'A line cast into water: sometimes something bites.',
++    doc: 'A line cast into water: sometimes something bites; a cast stirs the water, and nothing bites there until it settles (a yield waits on time, world-model.md D23).',
+     host: { type: 'tile', tags: ['water'] },
+     on: 'impulse/handle',
+     tree: IF(
+       tag('instrument', 'tool:fishing'),
+-      IF({ chance: 0.35 }, DO({ op: 'spawn', type: 'item/food/fish/raw', at: 'actor', into: 'contents' }, vfx('splash'), log('A tug — you reel in a fish!', '一沉——你拉上来一条鱼！')), DO(vfx('splash'), log('The float bobs. Nothing bites — yet.', '浮漂晃了晃。还没咬钩。'))),
++      IF(
++        has('host', 'stirred'),
++        DO(vfx('splash'), log('The water is stirred up. Let it settle.', '水被搅浑了，等它静下来。')),
++        IF({ chance: 0.35 }, DO(add('stirred'), { op: 'spawn', type: 'item/food/fish/raw', at: 'actor', into: 'contents' }, vfx('splash'), log('A tug — you reel in a fish!', '一沉——你拉上来一条鱼！')), DO(add('stirred'), vfx('splash'), log('The float bobs. Nothing bites — yet.', '浮漂晃了晃。还没咬钩。'))),
++      ),
+     ),
+   }),
+   rule({
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 9de092e7..0e75a53a 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -11,7 +11,7 @@ import type { Engine, Resolution, UndefinedSink } from './engine.ts'
+ import { STORY, textOf } from './engine.ts'
+ import { OntologyIndex, isA, withTerrainTypes } from './ontology.ts'
+ import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf } from './rules.ts'
+-import { checkExpectations, replay } from './sandbox.ts'
++import { REPEAT_TIMES, checkExpectations, endlessYield, replay, scenarioEvent } from './sandbox.ts'
+ import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
+ import { RECENT_LINES, type View } from './world.ts'
+ 
+@@ -39,6 +39,9 @@ export interface EntityInfo {
+   tags: string[]
+   statuses: string[]
+   props: Record<string, unknown>
++  /** What it is made of (its material's category and hardness), and what it leaves when it breaks (world-model.md §8.1). */
++  material?: { id: string; category: string; hardness: number }
++  makeup?: { type: string; count: number; chance?: number }[]
+   /** Offset from the host's tile. */
+   at?: [number, number]
+ }
+@@ -177,6 +180,8 @@ const AUTHORING_RULES = [
+   'Give the player feedback: a `vfx` and/or a `say`/`log` line, so the outcome is visible.',
+   'Name slots ({actor}, {target}, {host}, …) read "you" when they are the player: write lines that read right either way — no verb or possessive straight after a slot ("a warm glow mends {target}", not "{actor} holds" or "{target}\'s wounds").',
+   'Keep emissions local and bounded: an area radius of at most 3, and a chance below 1 when it could cascade.',
++  'A yield must cost its host (world-model.md §8.4): what someone can do again at will (an act, what it sets off) may not keep making things from a host that is neither changed nor used up — the validator replays the triggering event 12 times with no time between, and refuses an endless yield. Change the host (a status that gates the yield and runs out, its durability, its type) or use it up.',
++  'Things with durability (props.maxHp) already lose it to blows and fire, and break into their makeup: a blow on a tree, rock or a wall is defined. A new type that can break names props.material and what it leaves (makeup [{type, count}] or a rule of its own on threshold/cross "broken").',
+   'An act hosted by an instrument that consumes or changes it says so: `destroy` or `transform` the host.',
+   'Outcomes the world started by itself (origin "world") happen without the player asking: keep them small and legible, never harm a person, never touch the story\'s facts, and let people react with say/emote, a notice to the story (a topic), or goto.',
+ ]
+@@ -627,6 +632,8 @@ function info(eng: Engine, role: string, v: View | undefined, origin?: { x: numb
+     tags: [...v.tags],
+     statuses: [...v.statuses],
+     props: v.props,
++    material: v.entity && w.materialOf(v.entity),
++    makeup: w.onto.resolve(v.type).makeup,
+     at: p && origin ? [p.x - origin.x, p.y - origin.y] : undefined,
+   }
+ }
+@@ -1023,6 +1030,10 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       if (!rp.resolution.defined) errors.push('replay: the triggering event is still undefined under the patch')
+       else if (!patchIds.has(rp.resolution.rule!.id)) errors.push(`replay: the triggering event resolved to "${rp.resolution.rule!.id}", not to the patch`)
+       errors.push(...rp.errors.map((e) => `replay: ${e}`))
++      // the repeat check (world-model.md §8.4): again and again with no time between, it must stop making things
++      const again = replay(ctx.scenario, ctx.ontology, cand)
++      if (again.resolution.defined && endlessYield(again.engine, scenarioEvent(ctx.scenario, again.engine)))
++        errors.push(`endless yield: the triggering event, repeated with no time between on a host that is not used up, keeps making things (${REPEAT_TIMES} times). A yield must cost its host — change it (a status that gates the yield and runs out, durability) or use it up`)
+       // no person in the scene is hurt or removed by what the world learns by itself
+       if (ctx.world)
+         for (const se of ctx.scenario.entities) {
+@@ -1227,6 +1238,20 @@ export function newTypeProblems(t: TypeDef, onto: Ontology, patch: Patch): strin
+   const same = Object.values(onto.types).find((o) => o.id !== t.id && (o.id.split('/').at(-1) === leaf || (enName(t) && enName(o) === enName(t))))
+   if (same) out.push(`"${same.id}" already is this thing (same name): use it, or name what is different about the new one`)
+   if (t.art) out.push(...artProblems(t.art))
++  // what it is made of and how it breaks (world-model.md §8.3), read through what it inherits
++  const index = new OntologyIndex({ ...onto, types: { ...onto.types, ...Object.fromEntries(patch.artifacts.flatMap((a) => (a?.kind === 'type' && a.type?.id ? [[a.type.id, a.type]] : []))) } })
++  const r = index.resolve(t.id)
++  const material = r.props.material
++  if (material !== undefined && (typeof material !== 'string' || !onto.materials?.[material])) out.push(`props.material "${String(material)}" is not a material: one of ${Object.keys(onto.materials ?? {}).join(', ')}`)
++  if (typeof r.props.maxHp === 'number') {
++    if (material === undefined) out.push('a thing that can break (props.maxHp) names what it is made of: props.material (one of the materials)')
++    const ownRule = patch.artifacts.some((a) => a?.kind === 'rule' && a.rule?.host?.type === t.id && a.rule.on === 'threshold/cross')
++    if (!r.makeup?.length && !ownRule) out.push('a thing that can break (props.maxHp) says what it leaves: makeup [{type, count, chance?}] (what it is made of), or a rule of its own on threshold/cross "broken"')
++  }
++  for (const [i, m] of (t.makeup ?? []).entries()) {
++    if (!m || typeof m.type !== 'string' || !(m.type in onto.types || ownTypes.has(m.type))) out.push(`makeup[${i}]: unknown type "${m?.type}"${m?.type ? closest(m.type, onto) : ''}`)
++    if (!(typeof m?.count === 'number' && m.count > 0)) out.push(`makeup[${i}].count: a number above 0`)
++  }
+   return out
+ }
+ 
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index 0559b910..76a8aeba 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -4,6 +4,7 @@
+ 
+ import { Engine, type Resolution } from './engine.ts'
+ import type { World } from './world.ts'
++import { parseCellId } from './cells.ts'
+ import type { Verb } from './types.ts'
+ import type { RuleLibrary } from './rules.ts'
+ import type { Entity, Expectation, GameEvent, MapData, Ontology, Ref, Scenario, WorldState } from './types.ts'
+@@ -112,6 +113,44 @@ export function scenarioEvent(sc: Scenario, eng: Engine): GameEvent {
+   return { kind, host, roles, params: e.params ?? {}, cause: e.actor, origin: e.actor && e.actor === sc.player ? 'player' : 'world' }
+ }
+ 
++/**
++ * What one event makes, replayed again and again with no time between (world-model.md §8.4):
++ * the things each replay made (cell things changing are not things made), while its host stands.
++ */
++export function repeatYields(eng: Engine, ev: GameEvent, times = REPEAT_TIMES): number[] {
++  const w = eng.world
++  const out: number[] = []
++  for (let i = 0; i < times && w.get(ev.host.e); i++) {
++    const before = new Set(Object.keys(w.state.entities))
++    eng.queue({ ...structuredClone(ev), depth: 0 })
++    eng.flush()
++    let made = 0
++    for (const id of Object.keys(w.state.entities)) if (!before.has(id) && !parseCellId(id) && w.get(id)) made++
++    out.push(made)
++  }
++  return out
++}
++
++/** How often the repeat check replays an event, and how many of the last replays must make nothing. */
++export const REPEAT_TIMES = 12
++export const REPEAT_TAIL = 4
++/** The events someone can make happen again at will (the rest wait on time or on a change). */
++export const REPEATABLE = ['act', 'impulse', 'contact', 'bump', 'seen']
++
++/**
++ * An endless yield (D23): replayed with no time between, on a host that is not used up, the event
++ * still makes things at the end — something from nothing, as often as one likes. A yield must cost
++ * its host: change it (a status that gates the yield and runs out, a stage, durability) or use it up.
++ */
++export function endlessYield(eng: Engine, ev: GameEvent): boolean {
++  // only what someone can do again at will: acts and what they set off (impulses, contact, bumps,
++  // being seen). The clock's events wait on time, a threshold on the host changing, broken content
++  // is reported once.
++  if (!REPEATABLE.some((k) => ev.kind === k || ev.kind.startsWith(k + '/'))) return false
++  const ys = repeatYields(eng, ev)
++  return ys.length === REPEAT_TIMES && !!eng.world.get(ev.host.e) && ys.slice(-REPEAT_TAIL).some((n) => n > 0)
++}
++
+ /** Replay a scenario's event once (and optional ticks); report effect errors. */
+ export function replay(sc: Scenario, ontology: Ontology, lib: RuleLibrary): ReplayResult {
+   const errors: string[] = []
+diff --git a/packages/modder/src/cli.ts b/packages/modder/src/cli.ts
+index 1beeacdd..074f316e 100644
+--- a/packages/modder/src/cli.ts
++++ b/packages/modder/src/cli.ts
+@@ -57,6 +57,13 @@ switch (cmd) {
+     break
+   }
+   case 'library':
++    if (args[0] === 'audit') {
++      // the patches that make something from nothing: listed, for you to remove (library remove <id>)
++      const bad = library.audit()
++      for (const b of bad) console.log(`${b.rule}  ${b.reason}`)
++      console.log(`${library.patchRules().length} patch rules, ${library.regression.length} with the event that asked for them: ` + (bad.length ? `${bad.length} to review (npm run modder -- library remove <id>)` : 'none makes something from nothing'))
++      break
++    }
+     if (args[0] === 'remove') {
+       if (!args[1]) throw new Error('usage: library remove <rule-id>')
+       console.log(library.remove(args[1]) ? `removed ${args[1]}` : `no patch rule "${args[1]}"`)
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index c154fd13..f0d89c9e 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -7,7 +7,9 @@ import { dirname } from 'node:path'
+ import {
+   RuleLibrary,
+   buildModSpec,
++  endlessYield,
+   replay,
++  scenarioEvent,
+   validatePatch,
+   type ModRequest,
+   type ModSpec,
+@@ -162,6 +164,25 @@ export class WorldLibrary {
+     return w
+   }
+ 
++  /**
++   * The patches that make something from nothing (world-model.md §8.4, the stick farms): the event
++   * each answered, repeated with no time between on a host not used up, keeps yielding. Listed
++   * for the user, who removes them (`library remove <id>`); nothing is removed here.
++   */
++  audit(): { rule: string; reason: string }[] {
++    const out: { rule: string; reason: string }[] = []
++    for (const reg of this.regression) {
++      if (!this.lib.rules.has(reg.rule)) continue
++      try {
++        const rp = replay(reg.scenario, this.fullOntology(), this.lib)
++        if (rp.resolution.defined && endlessYield(rp.engine, scenarioEvent(reg.scenario, rp.engine))) out.push({ rule: reg.rule, reason: 'endless yield: its event, repeated on an unchanged host, keeps making things' })
++      } catch {
++        /* a scenario no longer buildable (types removed): nothing to judge */
++      }
++    }
++    return out
++  }
++
+   /** Roll a patch rule back (the log keeps both the addition and the removal). */
+   remove(ruleId: string, now = new Date()): boolean {
+     if (this.lib.rules.get(ruleId)?.source?.origin !== 'patch') return false

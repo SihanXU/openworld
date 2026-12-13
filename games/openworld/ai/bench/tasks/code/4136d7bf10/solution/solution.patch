@@ -1,0 +1,270 @@
+diff --git a/games/openworld/content/src/game.ts b/games/openworld/content/src/game.ts
+index ceaeee84..93d56da3 100644
+--- a/games/openworld/content/src/game.ts
++++ b/games/openworld/content/src/game.ts
+@@ -22,6 +22,14 @@ function upgradeSave(eng: Engine): void {
+       // a smith's Masterwork was its station's `<station>:masterwork` before the engine named the lift `<station>:lift`
+       for (const [key, v] of Object.entries(e.props ?? {})) if (key.endsWith(':masterwork') && typeof v === 'number') (w.setProp(e, `${key.slice(0, -':masterwork'.length)}:lift`, v), w.setProp(e, key, undefined))
+     }
++    // The First Seal's stage 40 (across the river) showed the White Knight until the Pilgrim's Road came between them
++    // (2026-10-12, docs/chapter-1.md §14): it shows the oath at the Pilgrims' Rest now, and the knight from stage 80. A
++    // save at that stage from before shows what the stage shows now (the oath's own fact moves it on, as ever).
++    const seal = w.get('quest.first_seal')
++    if (seal && w.prop(seal, 'state') === 'active' && w.prop(seal, 'stage') === 40 && w.prop(seal, 'obj.oath') === undefined) {
++      w.setProp(seal, 'obj.oath', 'shown')
++      if (w.prop(seal, 'obj.knight') === 'shown') w.setProp(seal, 'obj.knight', undefined)
++    }
+ }
+ 
+ export const GAME: GameDef = {
+diff --git a/games/openworld/content/src/items.ts b/games/openworld/content/src/items.ts
+index 964c839c..b4b0a8b4 100644
+--- a/games/openworld/content/src/items.ts
++++ b/games/openworld/content/src/items.ts
+@@ -345,6 +345,9 @@ export const FORMS: Form[] = [
+   W('item/valuable/order_seal', "The Order's Seal", '荆棘骑士团印章', 'item:amulet', { tags: ['holy', 'metal', 'wearable', 'important', 'quality:vowed'], props: { slot: 'neck', def: 2, holdFast: 0.1, value: 80, text: 'A bronze seal on a chain: a ring of thorns, and in it a knight kneeling — not before a lord, before a child. Around the rim: WE HOLD, THAT OTHERS NEED NOT.', text_zh: '链子上挂着一枚青铜印章：一圈荆棘，圈里一个骑士单膝跪下——跪的不是领主，而是一个孩子。边缘刻着：我们坚守，好让别人不必。' }, where: {} }),
+   W('item/document/writ_of_relief', 'Writ of Relief', '替任文书', 'item:letter', { tags: ['paper', 'flammable', 'readable', 'holy', 'important'], props: { value: 5, text: 'BY THE HOLY SEE OF THE FIVE. To Brother-Knight Alberic of the Thorn, First Seal-bearer: in the fortieth year of your bearing you shall be relieved of the Crown, and a successor sent to take it up. — The seal is unbroken. It was never sent. On the back, in a later, smaller hand: "No successor could be found who would bear it. Let him hold. He will not know the difference." ', text_zh: '五苦圣座谕令。致荆棘骑士团骑士兄弟阿尔贝里克，第一持印者：于汝承印之第四十年，当卸下荆冠，另遣继任者承之。——封蜡完好无损。它从未被寄出。背面是后来添上的一行小字："寻不到愿意承受的继任者。让他继续守着吧。他不会察觉其中分别。"' }, where: {} }),
+   W('item/valuable/scallop', "Pilgrim's Scallop", '朝圣者的扇贝', 'item:amulet', { tags: ['holy', 'keepsake', 'wearable', 'quality:vowed'], props: { slot: 'neck', def: 1, xpRate: 0.1, moveHaste: 0.15 }, where: {} }),
++  // the pilgrim's own scallop, given at the Pilgrims' Rest for the oath (pilgrimage.ts SWORN_SCALLOP): a scallop, but not
++  // the one the pilgrim before left in the forest, which Sister Ilse asks after (quests/side.ts, `sworn` tells them apart)
++  W('item/valuable/scallop/sworn', 'Sworn Scallop', '立誓扇贝', 'item:amulet', { tags: ['holy', 'keepsake', 'wearable', 'sworn', 'quality:fine'], props: { slot: 'neck', def: 1, moveHaste: 0.1 }, where: {} }),
+   // keys
+   W('item/key', 'Key', '钥匙', 'item:key', { tags: ['key', 'metal'], materials: ['iron', 'bronze', 'silver', 'gold'], where: { home: 0.3, dungeon: 0.5, npc: 0.2 } }),
+   // misc
+diff --git a/games/openworld/content/src/pilgrimage.ts b/games/openworld/content/src/pilgrimage.ts
+index 838393c2..869e5d32 100644
+--- a/games/openworld/content/src/pilgrimage.ts
++++ b/games/openworld/content/src/pilgrimage.ts
+@@ -25,37 +25,48 @@ export const PILGRIMAGE = {
+ export const ABBOT_ID = 'abbey.abbot'
+ export const ORDER_SEAL = 'item/valuable/order_seal'
+ export const WRIT = 'item/document/writ_of_relief'
++/** The pilgrim's own scallop, given at the Rest for the oath: not the scallop of the pilgrim before (the errand's). */
++export const SWORN_SCALLOP = 'item/valuable/scallop/sworn'
+ 
+ /** One of the five wayside shrines: the suffering it keeps, what it asks to be laid on it, what is cut on it. */
+ export interface Wayshrine {
+   id: string
+   name: Words
+-  /** What lights it: a thing of this kind, laid on it (G). */
++  /** What lights it: a thing of this kind, laid on it (G) — never what one must not give away (`KEPT`). */
+   takes: Selector
+   /** What it asks, in a word (its objective, the pilgrims' hints). */
+   asks: Words
+   text: Words
+ }
+ 
++/**
++ * What a shrine never takes, whatever it asks: a relic (the Crown of Thorns is worn on the head), what matters most (the
++ * Order's seal is metal), what is bound to one, and a keepsake (Mia's ring, a pilgrim's scallop). Laid on a shrine, it is
++ * refused and stays the pilgrim's. (Tags a thing carries, never the derived ones a quest gives: the validator knows only
++ * what some type carries.)
++ */
++export const KEPT = ['relic', 'important', 'bound', 'keepsake']
++const offering = (sel: Selector): Selector => ({ ...sel, notTags: [...(sel.notTags ?? []), ...KEPT] })
++
+ export const WAYSHRINES: Wayshrine[] = [
+   {
+-    id: 'crown', name: L('Shrine of the Crown', '荆棘冠之龛'), takes: { tags: ['wearable'], props: { slot: 'head' } }, asks: L('something worn on the head: pride laid down', '一件戴在头上的东西：放下骄傲'),
++    id: 'crown', name: L('Shrine of the Crown', '荆棘冠之龛'), takes: offering({ tags: ['wearable'], props: { slot: 'head' } }), asks: L('something worn on the head: pride laid down', '一件戴在头上的东西：放下骄傲'),
+     text: L('THE FIRST SUFFERING: THE CROWN. He let them press the thorns into his brow, and did not lift his hand. — Lay down what you wear on your head, and be lowly.', '第一苦：戴冠。他任由荆棘刺进额头，没有抬手。——放下你头上戴的东西，谦卑下来。'),
+   },
+   {
+-    id: 'scourge', name: L('Shrine of the Pillar', '鞭刑柱之龛'), takes: { tags: ['fiber'] }, asks: L('a rope or a cord: the scourge', '一根绳索：鞭子'),
++    id: 'scourge', name: L('Shrine of the Pillar', '鞭刑柱之龛'), takes: offering({ tags: ['fiber'] }), asks: L('a rope or a cord: the scourge', '一根绳索：鞭子'),
+     text: L('THE SECOND SUFFERING: THE SCOURGE. Bound to the pillar, he bled for every one of us. — Lay down a cord, the scourge you were spared.', '第二苦：受鞭。他被绑在刑柱上，为我们每一个人流血。——放下一根绳，那是你被免去的鞭子。'),
+   },
+   {
+-    id: 'scales', name: L('Shrine of the Scales', '饥刑之秤之龛'), takes: { tags: ['edible'] }, asks: L('something to eat: a meal fasted', '一样吃的：斋戒一餐'),
++    id: 'scales', name: L('Shrine of the Scales', '饥刑之秤之龛'), takes: offering({ tags: ['edible'] }), asks: L('something to eat: a meal fasted', '一样吃的：斋戒一餐'),
+     text: L('THE THIRD SUFFERING: HUNGER. Upon the scales his flesh grew lighter than sin. — Lay down a meal you will not eat.', '第三苦：受饥。在天平上，他的肉身变得比罪还轻。——放下一顿你不吃的饭。'),
+   },
+   {
+-    id: 'nails', name: L('Shrine of the Nails', '钉刑圣木之龛'), takes: { tags: ['metal'] }, asks: L('something of iron or metal: the nails', '一件铁器或金属：圣钉'),
++    id: 'nails', name: L('Shrine of the Nails', '钉刑圣木之龛'), takes: offering({ tags: ['metal'] }), asks: L('something of iron or metal: the nails', '一件铁器或金属：圣钉'),
+     text: L('THE FOURTH SUFFERING: THE NAILS. They fixed him to the holy wood, that he might not leave us. — Lay down metal, and be held.', '第四苦：受钉。他们把他钉在圣木上，好让他不离开我们。——放下金属，被钉住、被留住。'),
+   },
+   {
+-    id: 'lance', name: L('Shrine of the Lance', '穿心圣枪之龛'), takes: { tags: ['light'] }, asks: L('a light — a torch or a candle: the dawn', '一盏光——火把或蜡烛：黎明'),
++    id: 'lance', name: L('Shrine of the Lance', '穿心圣枪之龛'), takes: offering({ tags: ['light'] }), asks: L('a light — a torch or a candle: the dawn', '一盏光——火把或蜡烛：黎明'),
+     text: L('THE FIFTH SUFFERING: THE LANCE. When it pierced his heart, the sun rose. — Lay down a light, and the dawn will remember you.', '第五苦：受枪。圣枪刺穿他心口的那一刻，太阳升起了。——放下一盏光，黎明会记得你。'),
+   },
+ ]
+@@ -70,29 +81,36 @@ export const PILGRIMAGE_TYPES: TypeDef[] = [
+ ]
+ 
+ const lit = 'lit'
+-/** A shrine given what its suffering asks: the offering is taken (gone), it lights, and the story keeps it. */
++/**
++ * A shrine given what its suffering asks: the offering is taken (gone), it lights, and the story keeps it. What must not
++ * be given away is refused first, whatever the shrine asks (`KEPT`), and is not taken.
++ */
+ const OFFERED = (s: Wayshrine): Tree => ({
+   if: { has: { role: 'host', status: lit } },
+   then: { do: [{ op: 'log', text: L('{host} already burns.', '{host}已经亮着了。') }] },
+   else: {
+-    if: { is: { role: 'item', sel: s.takes } },
+-    then: {
+-      do: [
+-        { op: 'emit', impulse: 'notify', to: 'item', params: { what: 'consumed' } },
+-        { op: 'addStatus', status: lit },
+-        { op: 'vfx', fx: 'sparkle' },
+-        { op: 'log', text: L(`{item} is laid on {host}. A light kindles in the carving.`, `{item}被放在{host}上。刻痕里亮起了一点光。`) },
+-        { op: 'emit', impulse: 'notify', to: 'story', params: { what: 'facts', [`fact.${shrineFact(s.id)}`]: 1 } },
+-      ] as Effect[],
++    if: { any: KEPT.map((tag) => ({ has: { role: 'item' as const, tag } })) },
++    then: { do: [{ op: 'log', text: L('{host} stays dark. {item} is not a thing to give away.', '{host}没有亮起来。{item}不是能献出去的东西。') }] },
++    else: {
++      if: { is: { role: 'item', sel: s.takes } },
++      then: {
++        do: [
++          { op: 'emit', impulse: 'notify', to: 'item', params: { what: 'consumed' } },
++          { op: 'addStatus', status: lit },
++          { op: 'vfx', fx: 'sparkle' },
++          { op: 'log', text: L(`{item} is laid on {host}. A light kindles in the carving.`, `{item}被放在{host}上。刻痕里亮起了一点光。`) },
++          { op: 'emit', impulse: 'notify', to: 'story', params: { what: 'facts', [`fact.${shrineFact(s.id)}`]: 1 } },
++        ] as Effect[],
++      },
++      else: { do: [{ op: 'log', text: L(`Nothing kindles. {host} asks for ${s.asks.en}.`, `什么也没亮起来。{host}要的是${s.asks.zh}。`) }] },
+     },
+-    else: { do: [{ op: 'log', text: L(`Nothing kindles. {host} asks for ${s.asks.en}.`, `什么也没亮起来。{host}要的是${s.asks.zh}。`) }] },
+   },
+ })
+ 
+ export const PILGRIMAGE_RULES: Rule[] = WAYSHRINES.map((s) =>
+   story({
+     id: `pilgrim/shrine-${s.id}`,
+-    doc: `The ${s.id} shrine on the Pilgrim's Road: laid ${s.asks.en} (G), it takes it, lights (lit) and tells the story (${shrineFact(s.id)}); laid anything else, it says what it asks; lit, it stays lit.`,
++    doc: `The ${s.id} shrine on the Pilgrim's Road: laid ${s.asks.en} (G), it takes it, lights (lit) and tells the story (${shrineFact(s.id)}); laid a relic, something important or bound, or a keepsake, it refuses it and does not take it; laid anything else, it says what it asks; lit, it stays lit.`,
+     host: { type: `fixture/sacred/wayshrine/${s.id}` },
+     on: 'impulse/receive',
+     tree: OFFERED(s),
+diff --git a/games/openworld/content/src/quests/main.ts b/games/openworld/content/src/quests/main.ts
+index b2d3a343..4296ca7a 100644
+--- a/games/openworld/content/src/quests/main.ts
++++ b/games/openworld/content/src/quests/main.ts
+@@ -8,7 +8,7 @@ import { L, gear } from './kit.ts'
+ import { TUTORIAL_LESSONS, TUTORIAL_DONE } from '../prologue.ts'
+ import { ALBERIC_ID, CH1 } from '../chapter1.ts'
+ import { ASKS, BLADE, DRAGON } from '../quest.ts'
+-import { ABBOT_ID, PILGRIMAGE, WAYSHRINES, shrineFact } from '../pilgrimage.ts'
++import { ABBOT_ID, PILGRIMAGE, SWORN_SCALLOP, WAYSHRINES, shrineFact } from '../pilgrimage.ts'
+ 
+ /** The White Knight is down: what comes before him is behind you. */
+ export const PAST_KNIGHT: QuestTrigger = { fact: { [CH1.knight]: { ne: 0 } } }
+@@ -180,7 +180,7 @@ const firstSeal: QuestDef = {
+     { n: 20, on: { fact: { [CH1.flameStolen]: 1 } }, done: ['thanks'], show: ['letter'], hint: L('The Firstlight is gone. Wait for morning in the village: something is coming up the road.', '初火不见了。在村里等到天亮：有人正沿着大路赶来。'), log: L('A man in grey took the Firstlight in the night and walked east over the river on ice he made as he went.', '夜里一个灰衣人拿走了初火，边走边在河上结冰，往东过了河。') },
+     { n: 30, on: { fact: { [CH1.letter]: 1 } }, done: ['letter'], show: ['ilse', 'river'], hint: L('The White Knight tore three planks out of the footbridge by the marsh. An axe fells a tree (two swings) and splits a log into planks; G lays a plank on the water. Any other way across counts too: E handles things, F takes, G puts or hands over, left click uses what you hold, right click uses it on yourself.', '白骑士拆走了沼泽边小桥上的三块木板。斧头能砍倒树（砍两下），也能把木头劈成木板；G 把木板铺到水上。别的过河办法也算：E 空手摆弄，F 拿取，G 放下或交出，左键用手里的东西，右键对自己用。'), log: L('The Holy City has called the pilgrimage, and named me pilgrim. The road begins across the river.', '圣城发布了朝圣令，封我为朝圣者。路从河对岸开始。') },
+     { n: 40, on: { fact: { 'ford.crossed': 1 } }, from: [30], done: ['river'], show: ['oath'], hint: L("East of the river, the Church keeps a Rest for pilgrims. Its priest takes the pilgrim's oath: kneel at the altar of the five wounds in its chapel.", '河东边，教会为朝圣者设了一座驿站。驿站的司铎主持朝圣者之誓：到礼拜堂里的五伤祭坛前跪下。'), log: L('Across the river. The Church keeps a Rest for pilgrims on the road east.', '过了河。往东的路上，教会为朝圣者设了一座驿站。') },
+-    { n: 50, on: { fact: { [PILGRIMAGE.oath]: 1 } }, done: ['oath'], show: SHRINES, hint: L('Five shrines on the Pilgrim\'s Road, one for each suffering. Lay on each (G) what it asks: something worn on the head, a cord, a meal, a piece of metal, a light.', '朝圣者之路上有五座圣龛，一苦一座。在每座龛上放下（G）它要的东西：一样戴在头上的、一根绳、一顿饭、一块金属、一盏光。'), log: L('I knelt at the five wounds and swore the pilgrim\'s oath. The priest said the knight was due relief once — and then said nothing more.', '我在五道圣伤前跪下，立了朝圣者之誓。司铎说那位骑士本该有人去接替——然后就什么也不说了。'), reward: { xp: 20, items: [{ type: 'item/valuable/scallop', count: 1 }] } },
++    { n: 50, on: { fact: { [PILGRIMAGE.oath]: 1 } }, done: ['oath'], show: SHRINES, hint: L('Five shrines on the Pilgrim\'s Road, one for each suffering. Lay on each (G) what it asks: something worn on the head, a cord, a meal, a piece of metal, a light.', '朝圣者之路上有五座圣龛，一苦一座。在每座龛上放下（G）它要的东西：一样戴在头上的、一根绳、一顿饭、一块金属、一盏光。'), log: L('I knelt at the five wounds and swore the pilgrim\'s oath. The priest said the knight was due relief once — and then said nothing more.', '我在五道圣伤前跪下，立了朝圣者之誓。司铎说那位骑士本该有人去接替——然后就什么也不说了。'), reward: { xp: 20, items: [{ type: SWORN_SCALLOP, count: 1 }] } },
+     { n: 60, on: { objectives: SHRINES }, done: SHRINES, show: ['writ', 'seal'], hint: L('The path north from the middle of the road climbs to the Abbey of the Thorn, where the knight was made. Read what was left in the chapter hall; the Order\'s last keeper is in the crypt under the shrine.', '大路中段往北的小路通向荆棘修道院，骑士就是在那里受封的。读一读骑士团大厅里留下的东西；骑士团最后的看守在神龛下面的墓室里。'), log: L('All five shrines burn. The road points north, to the abbey where the knight was made.', '五座圣龛都亮了。路指向北边——那座骑士受封的修道院。') },
+     { n: 70, on: { objectives: ['writ', 'seal'] }, done: ['writ', 'seal'], show: ['field'], hint: L("East along the road to the Kneeling Field. The knight's kingdom is past it, on the East Road.", '沿着大路往东，到跪石原。骑士的王国就在它后面，东大路上。'), log: L('They promised him relief after forty years, and never sent it. He has held for three hundred.', '他们答应过四十年后有人接替他，却从未派人去。他已经守了三百年。'), reward: { xp: 40 } },
+     { n: 80, on: { fact: { [PILGRIMAGE.field]: 1 } }, from: [70], done: ['field'], show: ['knight'], hint: L('Through the field to the East Road, past the burned farm, into the knight\'s ring of thorns. Watch where his blows will land, and be elsewhere.', '穿过跪石原到东大路，经过烧毁的农庄，进入骑士的荆棘圈。看清他的攻击会落在哪里，然后躲开。'), log: L('The Kneeling Field: the pilgrims before me, in stone. The newest has no name yet.', '跪石原：在我之前的朝圣者，都成了石头。最新的那块还没有名字。') },
+diff --git a/games/openworld/content/src/quests/side.ts b/games/openworld/content/src/quests/side.ts
+index cb984995..788ad257 100644
+--- a/games/openworld/content/src/quests/side.ts
++++ b/games/openworld/content/src/quests/side.ts
+@@ -161,7 +161,8 @@ export const SIDE_QUESTS: QuestDef[] = [
+     offer: L('A camp in the forest, with the Church\'s proclamation nailed up beside it? ...Bring me what he left. If he wore the scallop, bring that.', '森林里的营地，旁边还钉着教会的朝圣令？……把他留下的东西带给我。要是他戴着扇贝徽记，就把那个带来。'),
+     waiting: L('The scallop is the pilgrim\'s mark. Every one of us is given one when we are named.', '扇贝是朝圣者的标记。每一个被点名的人都会得到一枚。'),
+     done: L('Brother Cassian. He sat in this chapel when I was a novice and asked me to pray for him. The Church named him pilgrim thirty-one years ago. ...They told us he reached the Holy City. Keep it. He would want it walking.', '卡西安修士。我还是见习修女的时候，他坐在这间礼拜堂里，请我为他祈祷。三十一年前，教会点名他为朝圣者。……他们告诉我们，他到达了圣城。你留着吧。他会希望它继续上路。'),
+-    asks: [{ id: 'scallop', text: L("The pilgrim's scallop", '朝圣者的扇贝'), carry: { type: 'item/valuable/scallop' }, count: 1, keep: true, where: 'forest:camp' }],
++    // (his, not the one the Rest gives a pilgrim for the oath: that is sworn, items.ts)
++    asks: [{ id: 'scallop', text: L("The pilgrim's scallop", '朝圣者的扇贝'), carry: { type: 'item/valuable/scallop', notTags: ['sworn'] }, count: 1, keep: true, where: 'forest:camp' }],
+     reward: { xp: 40, items: [{ type: 'item/potion/healing', count: 2 }, gear('item/valuable/amulet', 'neck', "Cassian's Prayer Cord", '卡西安的祈祷绳', 'vowed', { def: 1, 'night:def': 1 })] },
+   }),
+   errand({
+diff --git a/games/openworld/content/src/village.ts b/games/openworld/content/src/village.ts
+index 23bb0e00..c6f18322 100644
+--- a/games/openworld/content/src/village.ts
++++ b/games/openworld/content/src/village.ts
+@@ -82,16 +82,18 @@ const BOOKS: Recipe[] = ACTIVE_SKILLS.map((s) => {
+ 
+ export const VILLAGE_SHOP_RECIPES: Recipe[] = [...STORE, ...BOOKS]
+ 
+-/** A hand on a shop's counter opens its panel (the stall's is homestead.ts home/stall). */
++/**
++ * A hand on a shop's counter opens its panel (the stall's is homestead.ts home/stall). A counter or stand with something
++ * written on it instead (the litany on the bookstand in the Pilgrims' Rest's chapel) is read, as any written thing is.
++ */
+ export const VILLAGE_SHOP_RULES: Rule[] = [
+   { station: 'store', type: 'fixture/furniture/counter/store' },
+   { station: 'books', type: 'fixture/furniture/bookstand' },
+ ].map(({ station, type }) => ({
+   id: `village/shop-${station}`,
+-  label: L('Trade at {target}', '在{target}交易'),
+-  doc: `A hand on the ${station === 'store' ? 'general store\'s counter' : 'church\'s bookstand'}: its shelves are shown (the shop panel; buying and selling are made there).`,
++  doc: `A hand on the ${station === 'store' ? 'general store\'s counter' : 'church\'s bookstand'}: its shelves are shown (the shop panel; buying and selling are made there) — unless it is a written thing (readable, with a text), which is read (core/read).`,
+   host: { type },
+   on: 'impulse/handle',
+-  tree: { do: [{ op: 'panel', panel: `shop:${station}` }] },
++  tree: { if: { all: [{ has: { role: 'host', tag: 'readable' } }, { prop: { role: 'host', key: 'text' } }] }, then: 'inherit', else: { do: [{ op: 'panel', panel: `shop:${station}` }], label: L('Trade at {target}', '在{target}交易') } },
+   source: { origin: 'base' },
+ }))
+diff --git a/games/openworld/tools/src/demo/people/caius.ts b/games/openworld/tools/src/demo/people/caius.ts
+index 2ca00be6..12743680 100644
+--- a/games/openworld/tools/src/demo/people/caius.ts
++++ b/games/openworld/tools/src/demo/people/caius.ts
+@@ -26,12 +26,15 @@ export const caius: PersonDef = {
+     ],
+   },
+   lines: [
+-    line('greeting:first', 'Peace on your road, pilgrim. Kneel at the five wounds before you go on; the Seal-bearer will know you have.', '愿你一路平安，朝圣者。上路之前，先在五道圣伤前跪下；持印者会知道你跪过。'),
++    // (a first meeting may come before the knight falls or after: it says nothing of him either way — `rest_after` and
++    // his line on the knight's fall are what he says once the road is open)
++    line('greeting:first', 'Peace on your road, pilgrim. I am Father Caius; the Holy See keeps me at this Rest to bless the pilgrims it sends east, and to keep the five wounds.', '愿你一路平安，朝圣者。我是凯乌斯司铎；圣座派我驻守这座驿站，为它派往东边的朝圣者祝福，也守着五道圣伤。'),
+     line('default', 'Suffering is not God\'s abandonment. Say it until you believe it; that is what I do.', '苦难并非神的遗弃。一遍遍地念，念到你相信为止；我就是这么做的。'),
+     line('default', 'Five shrines on the road. Lay at each what its suffering asks: a thing for the head, a cord, a meal, metal, a light.', '路上有五座圣龛。在每座龛上放下它那一苦要的东西：一样戴在头上的、一根绳、一顿饭、一块金属、一盏光。'),
+     line('default', 'The Seal-bearer on the East Road was a gentle man, they say. The Crown asks a great deal of the gentle.', '据说东大路上那位持印者，曾经是个温和的人。荆冠对温和的人索取得格外多。'),
+     line('hour:evening', 'Another evening come early. I write the hour in the book. Sister Ilse writes it in hers. Neither of us writes what it means.', '又一个提前到来的黄昏。我把时辰记进册子。伊尔丝修女也记在她的册子里。我们谁都没写它意味着什么。'),
+     line(`fact:ch1.writ`, 'You found the writ. ...Yes. I knew. I was told it was not a pilgrim\'s concern, and I decided to believe it. Go on. Don\'t look at me like that.', '你找到那份文书了。……是的。我知道。有人告诉我那不是朝圣者该操心的事，我就决定相信了。走吧。别那样看着我。', { once: true, mood: 'sad' }),
+     line('fact:sins.defeated.alberic', 'Three hundred years, and it took one pilgrim and a fairy. God forgive us for how long we let him hold.', '三百年，最后只用了一个朝圣者和一个精灵。愿神宽恕我们，让他守了那么久。', { mood: 'sad' }),
++    line('fact:sins.defeated.alberic', 'The road east is open. Go on when you are ready, pilgrim: four more Seal-bearers wait, and the Crown is only the first of the five.', '往东的路通了。准备好了就继续上路吧，朝圣者：还有四位持印者在等着，荆棘冠只是五件中的第一件。'),
+   ],
+ }
+diff --git a/games/openworld/tools/src/demo/quest/pilgrimage.ts b/games/openworld/tools/src/demo/quest/pilgrimage.ts
+index 51d93381..e416cee9 100644
+--- a/games/openworld/tools/src/demo/quest/pilgrimage.ts
++++ b/games/openworld/tools/src/demo/quest/pilgrimage.ts
+@@ -279,9 +279,10 @@ export function buildField(): MapBuilder {
+ 
+ export const PILGRIMAGE_STORY: StepDef[] = [
+   {
+-    // The Rest: the Church's priest has been waiting for the pilgrim the letter named.
++    // The Rest: the Church's priest has been waiting for the pilgrim the letter named (not once the knight has fallen:
++    // the road the oath was for is behind them — `rest_after` greets them then).
+     id: 'rest_arrival',
+-    when: { map: 'waystation', facts: { [CH1.letter]: 1 } },
++    when: { map: 'waystation', facts: { [CH1.letter]: 1, [CH1.knight]: 0 } },
+     script: [
+       say('npc.caius', 'A pilgrim, at last — and with a fairy, as the letter said. Welcome to the Rest. I am Father Caius; the Holy See keeps me here to send the pilgrims on.', '终于来了一位朝圣者——还带着精灵，正如信上所说。欢迎来到驿站。我是凯乌斯司铎；圣座派我驻守在这里，送朝圣者上路。', 'happy'),
+       say('npc.caius', 'Before the road, the oath. Come to the chapel and kneel at the five wounds. A pilgrim who has not knelt does not reach the First Seal-bearer.', '上路之前，先立誓。到礼拜堂来，在五道圣伤前跪下。没跪过的朝圣者，到不了第一持印者面前。'),
+@@ -290,9 +291,9 @@ export const PILGRIMAGE_STORY: StepDef[] = [
+     ],
+   },
+   {
+-    // The oath: at the altar of the five wounds, the priest takes the pilgrim through the Five.
++    // The oath: at the altar of the five wounds, the priest takes the pilgrim through the Five. Not past the knight.
+     id: 'pilgrim_oath',
+-    when: { map: 'waystation.chapel', region: 'altar', after: 'rest_arrival' },
++    when: { map: 'waystation.chapel', region: 'altar', after: 'rest_arrival', facts: { [CH1.knight]: 0 } },
+     script: [
+       say('npc.caius', 'Kneel. — Say after me. The first suffering: the Crown. He let them press the thorns into his brow, and did not lift his hand.', '跪下。——跟着我念。第一苦：戴冠。他任由荆棘刺进额头，没有抬手。'),
+       say('npc.caius', 'The second: the Scourge. Bound to the pillar, he bled for every one of us. The third: Hunger. On the scales his flesh grew lighter than sin.', '第二苦：受鞭。他被绑在刑柱上，为我们每一个人流血。第三苦：受饥。在天平上，他的肉身变得比罪还轻。'),
+@@ -303,6 +304,15 @@ export const PILGRIMAGE_STORY: StepDef[] = [
+       { fact: PILGRIMAGE.oath, value: 1 },
+     ],
+   },
++  {
++    // The Rest once the knight has fallen: the priest greets the one who came back from him (or comes by first after him).
++    id: 'rest_after',
++    when: { map: 'waystation', facts: { [CH1.knight]: { ne: 0 } } },
++    script: [
++      say('npc.caius', 'You came from the east. From him. ...Then it is done, and the road is open. The Holy See will have its Crown, the first of the five.', '你是从东边来的。从他那里。……那么，事情办完了，路也通了。圣座会得到它的荆棘冠——五件圣器的第一件。', 'sad'),
++      say('npc.caius', 'Rest here as long as you need, pilgrim. The chapel is open, and the five wounds keep.', '想在这里歇多久都行，朝圣者。礼拜堂一直开着，五道圣伤也一直在。'),
++    ],
++  },
+   {
+     // First onto the Pilgrim's Road: the knight's mark on every signpost.
+     id: 'way_first',

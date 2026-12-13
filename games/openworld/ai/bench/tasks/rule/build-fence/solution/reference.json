@@ -1,0 +1,41 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Build a fence",
+    "zh": "搭篱笆"
+  },
+  "host": {
+    "type": "fixture/build/stakes"
+  },
+  "on": "impulse/strike",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "instrument",
+        "tag": "tool:hammer"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "transform",
+          "into": "fixture/fence"
+        },
+        {
+          "op": "vfx",
+          "fx": "dust"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "You nail up a fence.",
+            "zh": "你钉好了一段栅栏。"
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

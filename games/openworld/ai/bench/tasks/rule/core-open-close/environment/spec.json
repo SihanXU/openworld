@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/container/chest",
+   "verb": "hands",
+   "rule": "core/open-close",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/container/chest",
+   "verb": "use",
+   "rule": "core/open-close",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "core/open-close"
+}

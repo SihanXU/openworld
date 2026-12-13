@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "item/tool/smith_hammer",
+   "target": "fixture/container/chest",
+   "verb": "use",
+   "rule": "use/hammer",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/smith_hammer",
+   "target": "fixture/container/chest#open",
+   "verb": "use",
+   "rule": "use/hammer",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/smith_hammer",
+   "target": "fixture/container/chest#locked",
+   "verb": "use",
+   "rule": "use/hammer",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "use/hammer"
+}

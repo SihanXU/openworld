@@ -1,0 +1,16 @@
+{
+ "tests": [
+  "packages/editor/test/events.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/editor/test/events.test.ts::on the starter a batch is undone and made again as one",
+  "packages/editor/test/events.test.ts::on the starter a story made of quick events alone plays to its end: a villager asks for two stones, they are brought, she rewards",
+  "packages/editor/test/events.test.ts::on the starter finds where each fact is set and read, and every place an id is named",
+  "packages/editor/test/events.test.ts::quick events a chest holds what it is given; a sign says its words in both languages",
+  "packages/editor/test/events.test.ts::quick events a door leads to a cell of another map, and its way back to the cell before it",
+  "packages/editor/test/events.test.ts::quick events a merchant carries their stock and a purse of the coin; a favour is a quest of the starter's shape",
+  "packages/editor/test/events.test.ts::quick events its own kind: a child type, free; a first rule for it on the hand"
+ ],
+ "PASS_TO_PASS": []
+}

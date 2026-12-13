@@ -1,0 +1,40 @@
+diff --git a/games/openworld/tools/src/demo/check.ts b/games/openworld/tools/src/demo/check.ts
+index b17e9001..0c735929 100644
+--- a/games/openworld/tools/src/demo/check.ts
++++ b/games/openworld/tools/src/demo/check.ts
+@@ -34,9 +34,9 @@ for (let t = 0; t < TICKS_PER_HOUR * 48; t++) {
+       const e = w.get(n.id)!
+       const s = scheduleAt(scheduleFor(eng, e), w.hour())
+       const p = w.posOf(e)
+-      // an hour with a threat at hand (or flat on the ground) is not the schedule's to keep
++      // an hour with a threat at hand (or flat on the ground, or held in the cells) is not the schedule's to keep
+       const threatened = w.entitiesOnMap(p?.map ?? '').some((o) => o.place.on === 'tile' && p && eng.hostileTo(o, e) && Math.abs(o.place.x - p.x) + Math.abs(o.place.y - p.y) <= 6)
+-      if (threatened || w.hasStatus({ e: e.id }, 'down')) continue
++      if (threatened || w.hasStatus({ e: e.id }, 'down') || w.hasStatus({ e: e.id }, 'jailed')) continue
+       const away = !s || !p || p.map !== s.map || Math.abs(p.x - s.x) + Math.abs(p.y - s.y) > 3
+       totalAll++
+       if (away) offAll++
+diff --git a/packages/modules/src/society/social.ts b/packages/modules/src/society/social.ts
+index b25c11ee..b0278035 100644
+--- a/packages/modules/src/society/social.ts
++++ b/packages/modules/src/society/social.ts
+@@ -558,11 +558,17 @@ export class Social {
+     return !this.isAnothers(thing, seller) || w.hasTag(merchant, 'fence')
+   }
+ 
+-  /** What a merchant offers: what it carries that is its own to sell (not coin, not what it wears). */
++  /**
++   * What a merchant offers: what it carries that is its own to sell (not coin, not what it wears). One hungry keeps
++   * its food: where everyone sells, the hungry would otherwise buy the loaf off each other faster than they eat it.
++   */
+   stock(merchant: Entity): Entity[] {
+     const w = this.w
+     const worn = new Set(w.worn(merchant).map((x) => x.id))
+-    return (merchant.contents ?? []).map((id) => w.get(id)).filter((e): e is Entity => !!e && !this.isCoin(e) && !worn.has(e.id) && !e.frozenBy && this.owns(merchant, e))
++    const keepsFood = w.hasStatus({ e: merchant.id }, 'hungry')
++    return (merchant.contents ?? [])
++      .map((id) => w.get(id))
++      .filter((e): e is Entity => !!e && !this.isCoin(e) && !worn.has(e.id) && !e.frozenBy && this.owns(merchant, e) && !(keepsFood && w.hasTag(e, 'edible')))
+   }
+ 
+   // ---------------------------------------------------------------- noticing (§2.3)

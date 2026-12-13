@@ -1,0 +1,68 @@
+{
+ "track": "content",
+ "tasks": [
+  "meadow-cook",
+  "meadow-elder",
+  "meadow-guards",
+  "meadow-woodhouse",
+  "meadow-store",
+  "meadow-smithy",
+  "meadow-church",
+  "meadow-lane",
+  "barrow",
+  "ossuary",
+  "sanctum",
+  "charcoal-hut",
+  "reedbend-cabin",
+  "millhouse",
+  "millcellar",
+  "hillmine",
+  "chapel",
+  "waystation-chapel",
+  "waystation-hostel",
+  "abbey-hall",
+  "abbey-crypt",
+  "abbey-tomb",
+  "lair",
+  "redcamp-warhall",
+  "redcamp-hospital",
+  "scourgehouse-hall",
+  "scourgehouse-undercroft",
+  "scourgehouse-cells",
+  "scalefloor",
+  "fairweight-home-1",
+  "fairweight-weighhouse",
+  "fairweight-guild",
+  "fairweight-granary",
+  "fairweight-poorhouse",
+  "blackbalance-counting",
+  "deadford",
+  "boneisle-reliquary",
+  "holiest",
+  "foot-hut",
+  "haven-quarry",
+  "haven-springs",
+  "emberfall-elder",
+  "emberfall-smithy",
+  "emberfall-herbalist"
+ ],
+ "funnel": [
+  {
+   "stage": "authored maps of the world (hand-made: not the overworld, not the backdrop)",
+   "n": 113
+  },
+  {
+   "stage": "of a usable size (each side 7 to 32 cells, 4 to 64 objects on its cells)",
+   "n": 68
+  },
+  {
+   "stage": "that pass every program check themselves",
+   "n": 64
+  },
+  {
+   "stage": "that are not nearly the same as one already kept (tasks)",
+   "n": 44
+  }
+ ],
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2"
+}

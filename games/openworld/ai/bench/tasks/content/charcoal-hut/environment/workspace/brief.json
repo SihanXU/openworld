@@ -1,0 +1,59 @@
+{
+ "map": "charcoal.hut",
+ "name": "Orrin's Hut",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   15,
+   25
+  ],
+  "height": [
+   12,
+   22
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/crate",
+   "name": "crate",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/sack",
+   "name": "sack",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/drawers",
+   "name": "chest of drawers",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_wood",
+   "name": "wooden floor",
+   "min": 34
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 20
+  }
+ ]
+}

@@ -1,0 +1,914 @@
+diff --git a/packages/agent/src/state.ts b/packages/agent/src/state.ts
+index 87b3bff2..e223a577 100644
+--- a/packages/agent/src/state.ts
++++ b/packages/agent/src/state.ts
+@@ -24,8 +24,8 @@ import { similarity } from './util.ts'
+ export type Outcome = 'accepted' | 'covered' | 'failed'
+ 
+ export interface Attempt<P = unknown> {
+-  /** design: a fresh draft; repair: after validator diagnostics; review: after a reviewer's notes. */
+-  phase: 'design' | 'repair' | 'review'
++  /** design: a fresh draft; repair: after validator diagnostics; review: after a reviewer's notes; find, create: the router's later layers. */
++  phase: 'design' | 'repair' | 'review' | 'find' | 'create'
+   patch?: P
+   errors: string[]
+   warnings: string[]
+@@ -55,6 +55,11 @@ export interface Episode<Req = unknown, P = unknown> {
+   escalatedFrom?: string
+   /** a revision of this episode's rules, after a late review */
+   revises?: string
++  /** the layers of the router the episode went through (world episodes): local, then find, then create */
++  route?: ('local' | 'find' | 'create')[]
++  /** the things the design asked for beyond the request, by name, and the types it created */
++  needed?: string[]
++  created?: string[]
+   request: Req
+   key: string
+   terms: string[]
+@@ -200,6 +205,8 @@ export interface Harness {
+   escalate: boolean
+   /** a late review asking for changes sends the rule back for one offline revision */
+   revise: boolean
++  /** design: episodes worked at once (live requests first); background: reviews, reflections, escalations at once */
++  concurrency?: { design: number; background: number }
+ }
+ 
+ /** The naive agent loop: the starting point of a self-improvement run (no hooks, no notes, no skills). */
+@@ -232,6 +239,7 @@ export const DEFAULT_HARNESS: Harness = {
+   },
+   escalate: true,
+   revise: true,
++  concurrency: { design: 1, background: 3 },
+ }
+ 
+ /** The harness as one profile sees it. */
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index d049bfae..63c1387f 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -7,7 +7,7 @@ import Phaser from 'phaser'
+ import type { Dir, Frame, ItemInfo, Key, LibraryData, SaveData, Text } from '@lsw/engine'
+ import { CATALOG } from './assets/catalog.ts'
+ import type { FromWorker, Tile, ToWorker } from './protocol.ts'
+-import { assetUrl } from './render/assets.ts'
++import { assetUrl, registerArt } from './render/assets.ts'
+ import { WorldScene } from './render/scene.ts'
+ import { kvGet, kvSet } from './storage.ts'
+ import { writeSlot, type Slot } from './saves.ts'
+@@ -149,7 +149,7 @@ menu.facesetOf = faceset
+ 
+ const paintIcons = (items: ItemInfo[]) => {
+   for (const it of items) {
+-    const d = CATALOG.items[it.sprite]
++    const d = it.sprite.startsWith('art:') && scene.textures.exists(it.sprite) ? { img: it.sprite, x: 0, y: 0, w: 16, h: 16 } : CATALOG.items[it.sprite]
+     if (!d) continue
+     const c = crop(d.img, d.x, d.y, d.w, d.h)
+     if (!c) continue
+@@ -248,6 +248,12 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       dev.setModder(m)
+       hud.modderOnline = m.online
+       break
++    case 'art':
++      for (const a of m.arts) registerArt(scene, a.id, a.art)
++      break
++    case 'creating':
++      hud.message(`✦ ${t('creating')}: ${m.names.map((n) => tx(n)).join(locale.value === 'zh' ? '、' : ', ')}…`, 'ai')
++      break
+     case 'loading':
+       break
+     case 'choices':
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index 2695cd11..352209fd 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -1,6 +1,6 @@
+ // Messages between the main thread (render + UI) and the engine Worker.
+ 
+-import type { Aim, Dir, Frame, Key, LibraryData, MapData, ModSpec, Patch, PlacementPreview, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
++import type { Aim, Dir, Frame, Key, LibraryData, MapData, ModSpec, Patch, PixelArt, PlacementPreview, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
+ 
+ /** Where the mouse points: its tile, and what is drawn at the point, top first (the keys act there when it is next to the player). */
+ export type Tile = Aim
+@@ -91,6 +91,10 @@ export type FromWorker =
+   /** The layer chooser's list for a key at a tile. */
+   | { t: 'choices'; key: Key; tile?: Tile; list: { layer: number; name: Text; label?: Text; unknown?: boolean }[] }
+   | { t: 'modder'; online: boolean; url?: string; model?: string | null }
++  /** The pictures of things the world learned (types a patch introduced): drawn as textures `art:<id>`. */
++  | { t: 'art'; arts: { id: string; art: PixelArt }[] }
++  /** The modder is making things the world does not have yet; the act waits for them. */
++  | { t: 'creating'; names: Text[] }
+   | { t: 'error'; message: string }
+   /** The world map's data: the visited maps where they lie, their terrain, the waypoint stones. */
+   | { t: 'atlas'; atlas: Atlas }
+diff --git a/packages/client/src/render/assets.ts b/packages/client/src/render/assets.ts
+index cd1211e4..a098529e 100644
+--- a/packages/client/src/render/assets.ts
++++ b/packages/client/src/render/assets.ts
+@@ -1,6 +1,7 @@
+ // Loading and slicing the Ninja Adventure pack at runtime from the catalogue.
+ 
+ import Phaser from 'phaser'
++import type { PixelArt } from '@lsw/engine'
+ import type { ActorDef, Catalog, FxDef, SpriteDef } from '../assets/types.ts'
+ 
+ // encodeURI, not encodeURIComponent: folders like "Hit & Impact" must keep a raw '&' for Vite.
+@@ -46,6 +47,25 @@ export function spriteFrames(scene: Phaser.Scene, key: string, d: SpriteDef): st
+   return names
+ }
+ 
++/** A learned thing's picture (16x16 as data) as the texture `art:<id>`, once. */
++export function registerArt(scene: Phaser.Scene, id: string, art: PixelArt): void {
++  const key = `art:${id}`
++  if (scene.textures.exists(key)) return
++  const c = document.createElement('canvas')
++  c.width = 16
++  c.height = 16
++  const g = c.getContext('2d')!
++  art.grid.forEach((row, y) =>
++    [...row].forEach((ch, x) => {
++      const colour = art.palette[ch]
++      if (ch === '.' || !colour) return
++      g.fillStyle = colour
++      g.fillRect(x, y, 1, 1)
++    }),
++  )
++  scene.textures.addCanvas(key, c)
++}
++
+ /** Actor sheet: frame name `${key}:${col},${row}` (col = direction, row = frame). */
+ export function actorFrames(scene: Phaser.Scene, key: string, a: ActorDef): { img: string; fw: number; fh: number } {
+   const img = `${a.dir}/${a.sheet}`
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 1f590c8b..e4a11bed 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -498,6 +498,8 @@ export class WorldScene extends Phaser.Scene {
+   }
+ 
+   private textureFor(e: EntitySnap): { img: string; frame: string; ax: number; ay: number; actor?: EView['actor'] } {
++    // a thing the world learned, with a picture of its own
++    if (e.kind !== 'actor' && e.sprite?.startsWith('art:') && this.textures.exists(e.sprite)) return { img: e.sprite, frame: '__BASE', ax: 8, ay: 14 }
+     if (e.kind === 'actor') {
+       const a = this.actorDef(e)
+       if (a) {
+diff --git a/packages/client/src/ui/common.ts b/packages/client/src/ui/common.ts
+index 92b17bac..d54dd75c 100644
+--- a/packages/client/src/ui/common.ts
++++ b/packages/client/src/ui/common.ts
+@@ -121,6 +121,7 @@ const STRINGS: Record<string, [string, string]> = {
+   noThreads: ['No threads yet. Try something the world has never seen.', '还没有新的线。试试这个世界从没见过的事。'],
+   learned: ['A new thread is woven', '织入了一根新线'],
+   learning: ['The world pauses…', '世界停顿了一下……'],
++  creating: ['The world is making something new', '世界正在创造新物体'],
+   noModder: ['No modder online, nothing learned', '没有连上 modder，这次没学到'],
+   'weather.sun': ['Clear', '晴'],
+   'weather.cloud': ['Cloudy', '多云'],
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index d6e07ca5..43a4289a 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -15,6 +15,7 @@ import {
+   type Dir,
+   type GameEvent,
+   type LibraryData,
++  type ModProgress,
+   type ModRequest,
+   type Patch,
+   type PatchLogEntry,
+@@ -58,6 +59,7 @@ const ontology = buildOntology()
+ // ------------------------------------------------------------------ the modder service
+ 
+ const MODDER_TIMEOUT_TICKS = 150 // with a modder online, an interaction waits up to 15 s; a later patch still teaches the world
++const PROGRESS_MS = 1000 // how often a waiting request asks where it is
+ const SYNC_MS = 15_000
+ let modderUrl = ''
+ let modderSeq = 0
+@@ -99,14 +101,47 @@ async function resolveRemote(request: ModRequest): Promise<Patch | null> {
+     request,
+     workspace: { patches: { rules: lib.patches(), types: lib.types, statuses: lib.statuses }, regression: game!.mods.regression },
+   }
+-  const res = await fetch(`${modderUrl}/resolve`, {
+-    method: 'POST',
+-    headers: { 'Content-Type': 'application/json' },
+-    body: JSON.stringify(body),
+-    signal: AbortSignal.timeout(240_000),
+-  })
+-  const reply = (await res.json()) as ResolveReply
+-  return reply.patch
++  const watching = watchProgress(request.id)
++  try {
++    const res = await fetch(`${modderUrl}/resolve`, {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json' },
++      body: JSON.stringify(body),
++      signal: AbortSignal.timeout(240_000),
++    })
++    const reply = (await res.json()) as ResolveReply
++    return reply.patch
++  } finally {
++    watching.stop()
++  }
++}
++
++/**
++ * While a request waits, ask the modder where it is. Once it is making things the world does not
++ * have yet, the act waits for them past the time-out (the player is told), until the patch comes.
++ */
++function watchProgress(id: string): { stop: () => void } {
++  let told = false
++  const timer = setInterval(async () => {
++    try {
++      const p = (await (await fetch(`${modderUrl}/progress?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(2000) })).json()) as ModProgress
++      if (told || !game || (p.stage !== 'create' && p.stage !== 'art')) return
++      told = true
++      if (game.mods.hold(id)) post({ t: 'creating', names: p.creating ?? [] })
++    } catch {
++      /* the reply still comes, or the request fails: either ends the wait */
++    }
++  }, PROGRESS_MS)
++  return { stop: () => clearInterval(timer) }
++}
++
++/** The pictures of learned things not sent to the main thread yet. */
++const artSent = new Set<string>()
++function sendArts(): void {
++  const arts = (game?.engine.lib.types ?? []).filter((t) => t.art && !artSent.has(t.id)).map((t) => ({ id: t.id, art: t.art! }))
++  if (!arts.length) return
++  for (const a of arts) artSent.add(a.id)
++  post({ t: 'art', arts })
+ }
+ 
+ function noteProbe(hole: { ev: GameEvent; res: Resolution } | undefined): void {
+@@ -305,7 +340,7 @@ function loop(): void {
+   post({ t: 'frame', frame, perf: { tickMs: lastTickMs, entities: Object.keys(w.state.entities).length, loaded: w.state.loadedMaps.length } })
+   if (buildAim && PLACEMENT_BY_ID[buildAim.id]) post({ t: 'placement', preview: previewPlacement(eng, w.state.player, PLACEMENT_BY_ID[buildAim.id], { map: frame.map, x: buildAim.tile.x, y: buildAim.tile.y }) })
+   if (eng.lib.version !== lastRecordsVersion || frame.fx.some((f) => f.t === 'undefined' || f.t === 'patched')) {
+-    if (eng.lib.version !== lastRecordsVersion) post({ t: 'library', library: eng.lib.toJSON() })
++    if (eng.lib.version !== lastRecordsVersion) (post({ t: 'library', library: eng.lib.toJSON() }), sendArts())
+     lastRecordsVersion = eng.lib.version
+     sendRecords()
+   }
+@@ -347,6 +382,8 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+   lastMap = ''
+   await ensureMaps()
+   post({ t: 'ready', stats: index.stats, name: index.name, resumed: !!init.save && !fresh && compatible })
++  artSent.clear()
++  sendArts()
+   sendRecords()
+   void connectModder(init.modder ?? modderUrl)
+   if (timer) clearInterval(timer)
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 040c51d1..54ed2e6d 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -12,7 +12,7 @@ import { STORY, textOf } from './engine.ts'
+ import { OntologyIndex, isA } from './ontology.ts'
+ import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf } from './rules.ts'
+ import { checkExpectations, replay } from './sandbox.ts'
+-import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Tree, TypeDef } from './types.ts'
++import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
+ import type { View } from './world.ts'
+ 
+ // ---------------------------------------------------------------- contract
+@@ -122,6 +122,16 @@ export interface ResolveReply {
+   diagnostics?: string[]
+ }
+ 
++/**
++ * Where a request is in the modder (GET /progress?id=): waiting its turn, designed from what the
++ * request holds (local), looked up in the world's catalogue (find), or making things the world
++ * does not have yet (create, art), with their names. While it creates, the client keeps waiting.
++ */
++export interface ModProgress {
++  stage: 'queued' | 'local' | 'find' | 'create' | 'art'
++  creating?: Text[]
++}
++
+ /** One entry of the shared library's append-only patch log (GET /patches?since=seq). */
+ export type PatchLogEntry =
+   | { seq: number; at: string; patch: Patch; rules: string[]; request?: string; /** the triggering event (kept server-side as regression) */ scenario?: Scenario }
+@@ -209,7 +219,7 @@ const IMPULSES: Record<string, string> = {
+  * It carries no library version: a model's prompt built from it stays byte for byte the same
+  * while the library grows, so a provider's prompt cache keeps serving it.
+  */
+-export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | 'statuses'>): ModSpec {
++export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | 'statuses'>, opts: { types?: boolean } = {}): ModSpec {
+   const types = { ...onto.types }
+   for (const t of lib?.types ?? []) types[t.id] = t
+   const statuses = { ...onto.statuses }
+@@ -269,7 +279,8 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+       'Scenario: {terrain?: string[][], entities:[{key,type,x,y,tags?,statuses?,props?,heldBy?,inside?}], event:{kind?, host?, actor?, target?, instrument?, other?, item?, source?, params?}, ticks?} — roles reference entity keys or "tile:x,y"; kind defaults to act/use, host to the instrument (or the actor)',
+     ],
+     ontology: {
+-      types: Object.values(types).map((t) => ({ id: t.id, kind: t.kind, tags: t.tags ?? [], name: t.name ? textOf(t.name) : undefined })),
++      // without types: the model is shown the request's own types (the brief) and asks for the rest (the router)
++      types: opts.types === false ? [] : Object.values(types).map((t) => ({ id: t.id, kind: t.kind, tags: t.tags ?? [], name: t.name ? textOf(t.name) : undefined })),
+       statuses: Object.values(statuses).map((s) => ({ id: s.id, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })),
+       terrains: Object.values(onto.terrains).map((t) => ({ id: t.id, tags: t.tags ?? [], solid: t.solid, liquid: t.liquid })),
+       elements: onto.elements,
+@@ -403,6 +414,17 @@ export class ModPort implements UndefinedSink {
+     for (const r of this.records) if (r.status === 'pending' && t >= r.deadline) this.fallback(r.id)
+   }
+ 
++  /**
++   * The modder is making things the world does not have yet: the outcome waits for them, past the
++   * time-out, until the patch comes (or the asking fails, which runs the default as ever).
++   */
++  hold(id: string): boolean {
++    const r = this.get(id)
++    if (!r || r.status !== 'pending') return false
++    r.deadline = Number.POSITIVE_INFINITY
++    return true
++  }
++
+   observe(ev: GameEvent, rule: string): void {
+     if (!ev.kind.startsWith('act/') || ev.kind === 'act/move') return
+     try {
+@@ -800,7 +822,11 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       if (!t?.id || typeof t.id !== 'string') errors.push(`${where}: type.id required`)
+       else if (!['actor', 'item', 'fixture'].includes(t.kind)) errors.push(`${where}: type.kind must be actor|item|fixture`)
+       else if (!t.id.startsWith(t.kind + '/')) errors.push(`${where}: type id must start with "${t.kind}/"`)
+-      else onto.types[t.id] = t
++      else {
++        const problems = newTypeProblems(t, onto, patch)
++        if (problems.length) errors.push(...problems.map((p) => `${where} (type "${t.id}"): ${p}`))
++        else onto.types[t.id] = t
++      }
+     } else if (a?.kind === 'status') {
+       if (!a.status?.id) errors.push(`${where}: status.id required`)
+       else onto.statuses[a.status.id] = a.status
+@@ -815,7 +841,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+   const checkSel = (s: Selector | undefined, where: string) => {
+     if (!s) return
+     if (typeof s !== 'object') return errors.push(`${where}: selector must be an object`)
+-    if (s.type && !s.type.startsWith('tile/') && !known(s.type)) errors.push(`${where}.type: unknown type "${s.type}"${s.type in onto.terrains ? ` — a terrain is named "tile/${s.type}"` : ''}`)
++    if (s.type && !s.type.startsWith('tile/') && !known(s.type)) errors.push(`${where}.type: unknown type "${s.type}"${s.type in onto.terrains ? ` — a terrain is named "tile/${s.type}"` : closest(s.type, onto)}`)
+     if (s.type?.startsWith('tile/') && !(s.type.slice(5) in onto.terrains)) errors.push(`${where}.type: unknown terrain "${s.type}"`)
+     for (const st of [...(s.status ?? []), ...(s.notStatus ?? [])]) if (!(st in onto.statuses)) errors.push(`${where}: unknown status "${st}"`)
+     if (s.kind && !['actor', 'item', 'fixture', 'tile', 'resident'].includes(s.kind)) errors.push(`${where}.kind invalid`)
+@@ -880,8 +906,8 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if ('of' in any) errors.push(`${where}: effects act on the host only (no "of"): to affect another thing, emit an impulse to it`)
+     for (const k of ['at', 'to'] as const) if (k in any && typeof any[k] === 'string' && e.op !== 'emit' && !ROLE_REFS.has(any[k] as string)) errors.push(`${where}.${k}: role ref must be one of ${[...ROLE_REFS].join('|')}`)
+     if (RESIDENT_ONLY.has(e.op) && !resident) errors.push(`${where}: ${e.op} is the story's and the world's only — notify the story instead`)
+-    if (e.op === 'spawn' && !/^@prop:(host|actor|target|instrument|other|item|source)\.\w+$/.test(e.type) && !(e.type in onto.types)) errors.push(`${where}: unknown type "${e.type}"`)
+-    if (e.op === 'transform' && !e.into.startsWith('@prop:') && !(e.into in onto.types)) errors.push(`${where}: unknown type "${e.into}"`)
++    if (e.op === 'spawn' && !/^@prop:(host|actor|target|instrument|other|item|source)\.\w+$/.test(e.type) && !(e.type in onto.types)) errors.push(`${where}: unknown type "${e.type}"${closest(e.type, onto)}`)
++    if (e.op === 'transform' && !e.into.startsWith('@prop:') && !(e.into in onto.types)) errors.push(`${where}: unknown type "${e.into}"${closest(e.into, onto)}`)
+     if ((e.op === 'addStatus' || e.op === 'removeStatus') && !(e.status in onto.statuses)) errors.push(`${where}: unknown status "${e.status}"`)
+     if (e.op === 'setTerrain' && !(e.terrain in onto.terrains)) errors.push(`${where}: unknown terrain "${e.terrain}"`)
+     if (e.op === 'vfx' && !onto.vfx.includes(e.fx)) errors.push(`${where}: unknown vfx "${e.fx}"`)
+@@ -1133,3 +1159,65 @@ export function rulesTie(a: Rule, b: Rule, onto?: Ontology): boolean {
+ 
+ // re-exported helpers some tools use
+ export { isDo, isHole, STORY }
++
++// ---------------------------------------------------------------- new types: names and pictures
++
++const SEGMENT = /^[a-z0-9]+(_[a-z0-9]+)*$/
++const HEX = /^#[0-9a-fA-F]{6}$/
++const words = (id: string) => id.toLowerCase().split(/[/_\s-]+/).filter(Boolean)
++const enName = (t: TypeDef) => (typeof t.name === 'string' ? t.name : t.name?.en ?? '').trim().toLowerCase()
++
++/** The types whose id or English name shares the most words with `name` (an id or a plain name), best first. */
++export function closestTypes(name: string, onto: Ontology, n = 6): string[] {
++  const want = new Set(words(name))
++  return Object.values(onto.types)
++    .map((t) => [new Set([...words(t.id), ...words(enName(t))].filter((w) => want.has(w))).size, t.id] as const)
++    .filter(([s]) => s > 0)
++    .sort((a, b) => b[0] - a[0] || a[1].length - b[1].length)
++    .slice(0, n)
++    .map(([, t]) => t)
++}
++
++/** " — the closest known types: a, b, c" for an unknown type id (by shared words), or "". */
++export function closest(id: string, onto: Ontology, n = 4): string {
++  const found = closestTypes(id, onto, n)
++  return found.length ? ` — the closest known types: ${found.join(', ')}` : ''
++}
++
++/**
++ * What is wrong with a type a patch introduces: it must be new, live under a type that exists
++ * (or another of the patch's own), have a lowercase snake_case id, an English and a Chinese
++ * name, not be another name for something the world has, and draw a valid picture if it has one.
++ */
++export function newTypeProblems(t: TypeDef, onto: Ontology, patch: Patch): string[] {
++  const out: string[] = []
++  if (t.id in onto.types) out.push('a type of this id exists already: use it instead of defining it')
++  const segs = t.id.split('/')
++  if (segs.length < 2 || !segs.every((s) => SEGMENT.test(s))) out.push('ids are lowercase snake_case segments under the kind, e.g. "item/material/iron_ingot"')
++  const parent = segs.slice(0, -1).join('/')
++  const ownTypes = new Set(patch.artifacts.flatMap((a) => (a?.kind === 'type' && a.type?.id ? [a.type.id] : [])))
++  if (segs.length > 2 && !(parent in onto.types) && !ownTypes.has(parent)) out.push(`its parent "${parent}" does not exist${closest(parent, onto)}`)
++  const name = t.name
++  if (!name || typeof name === 'string' || !name.en?.trim() || !name.zh?.trim()) out.push('a new type needs a name in both languages: {"en": "...", "zh": "..."}')
++  const leaf = segs.at(-1)!
++  const same = Object.values(onto.types).find((o) => o.id !== t.id && (o.id.split('/').at(-1) === leaf || (enName(t) && enName(o) === enName(t))))
++  if (same) out.push(`"${same.id}" already is this thing (same name): use it, or name what is different about the new one`)
++  if (t.art) out.push(...artProblems(t.art))
++  return out
++}
++
++/** What is wrong with a 16x16 picture given as data. */
++export function artProblems(art: PixelArt): string[] {
++  const out: string[] = []
++  if (!Array.isArray(art?.grid) || art.grid.length !== 16 || !art.grid.every((r) => typeof r === 'string' && r.length === 16)) out.push('art.grid must be 16 strings of 16 characters')
++  const pal = art?.palette && typeof art.palette === 'object' ? art.palette : {}
++  const keys = Object.keys(pal)
++  if (!keys.length || keys.length > 8) out.push('art.palette must have 1 to 8 colours')
++  for (const [k, v] of Object.entries(pal)) if (k.length !== 1 || k === '.' || !HEX.test(String(v))) out.push(`art.palette entry "${k}": one character (not ".") to a "#rrggbb" colour`)
++  if (!out.length) {
++    const unknown = new Set(art.grid.join('').split('').filter((c) => c !== '.' && !(c in pal)))
++    if (unknown.size) out.push(`art.grid uses characters not in the palette: ${[...unknown].join(' ')}`)
++    if (art.grid.join('').replace(/\./g, '').length < 20) out.push('art.grid draws almost nothing')
++  }
++  return out
++}
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 1fa419d4..92d3c430 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -22,6 +22,16 @@ export const DIRS: Record<Dir, [number, number]> = {
+ 
+ export type EntityKind = 'actor' | 'item' | 'fixture' | 'resident'
+ 
++/**
++ * A 16x16 icon as data: one string per row, one character per pixel ("." transparent), each
++ * other character a colour of the palette. Things the world learned carry their own picture
++ * this way (the client draws it), so it travels with the patch like the rest of the type.
++ */
++export interface PixelArt {
++  grid: string[]
++  palette: Record<string, string>
++}
++
+ /** A node in the is-a hierarchy. Type ids are slash paths: `item/container/bucket`. */
+ export interface TypeDef {
+   id: string
+@@ -31,8 +41,10 @@ export interface TypeDef {
+   tags?: string[]
+   /** Default properties (instances may override). */
+   props?: Record<string, PropValue>
+-  /** Render key; resolved by the client's art layer. */
++  /** Render key; resolved by the client's art layer (`art:<type id>` for a type that carries its own `art`). */
+   sprite?: string
++  /** Its own picture, for a type a patch introduced (sprite `art:<id>`). */
++  art?: PixelArt
+   /** Fixtures and tiles: does it block movement? Actors occupy their footprint. */
+   solid?: boolean
+   /**
+diff --git a/packages/modder/src/brief.ts b/packages/modder/src/brief.ts
+index 0313f045..f09c8ca6 100644
+--- a/packages/modder/src/brief.ts
++++ b/packages/modder/src/brief.ts
+@@ -63,6 +63,20 @@ export function briefOf(req: ModRequest, lib: RuleLibrary, onto: Ontology): stri
+   if (ev.host) out.push(line('host (your rule is its nature)', ev.host))
+   for (const [role, e] of Object.entries(ev.roles)) if (e) out.push(line(role, e))
+   if (ev.kind.startsWith('act/use') && !ev.roles.instrument) out.push('- instrument: none (bare hands)')
++  // the relative directory: what else lives beside each role's type (the router's first place to look)
++  const dirs = new Map<string, string[]>()
++  for (const e of [ev.host, ...Object.values(ev.roles)]) {
++    if (!e || e.kind === 'tile') continue
++    const parent = e.type.split('/').slice(0, -1).join('/')
++    if (parent.includes('/')) (dirs.get(parent) ?? dirs.set(parent, []).get(parent)!).push(e.type.split('/').at(-1)!)
++  }
++  if (dirs.size) {
++    out.push('', '## The directories of this request (beside each role\'s type)')
++    for (const [parent, here] of dirs) {
++      const children = Object.keys(onto.types).filter((t) => t.startsWith(parent + '/') && !t.slice(parent.length + 1).includes('/'))
++      out.push(`- ${parent}/ (${[...new Set(here)].join(', ')} here): ${children.map((c) => c.slice(parent.length + 1)).join(', ')}`)
++    }
++  }
+   const related = relatedRules(req, lib)
+   out.push('', `## Rules about this host or this event (${related.length})`)
+   out.push(...(related.length ? related.slice(0, MAX_RELATED).map(compactRule) : ['(none: this is new ground)']))
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index b8e4630a..993a7671 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -14,14 +14,14 @@
+ // Two profiles of one harness (state.ts): LIVE while a player waits, OFFLINE for everything
+ // nobody waits on — curriculum, a failed live request worked again, a revision after review.
+ 
+-import { buildModSpec, type ModRequest, type ModWorkspace, type Patch, type ResolveBody, type ResolveReply } from '@lsw/engine'
++import { artProblems, buildModSpec, closestTypes, type ModProgress, type ModRequest, type ModWorkspace, type Patch, type PixelArt, type ResolveBody, type ResolveReply, type TypeDef } from '@lsw/engine'
+ import { briefOf, relatedRules } from './brief.ts'
+ import { changesNothing, deriveTests } from './derive.ts'
+ import { narrowKinds, normalizePatch, qualifyTerrains } from './fixes.ts'
+ import type { WorldLibrary } from './library.ts'
+ import { Meter, parseJson, reflectAgent, runAgent, type AgentTask, type ChatMessage, type ChatOptions, type Model, type TaskSource } from '@lsw/agent'
+ import { materializeWorld } from './repo.ts'
+-import { FINALIZE, NO_JSON, REFLECT_SYSTEM, REVIEW_SYSTEM, designSystem, designUser, reflectUser, repairUser, reviewUser, reviseUser, revisionUser } from './prompts.ts'
++import { ART_SYSTEM, FINALIZE, NO_JSON, REFLECT_SYSTEM, REVIEW_SYSTEM, artUser, catalogueOf, createUser, designSystem, designUser, findUser, reflectUser, repairUser, reviewUser, reviseUser, revisionUser, type Creation, type Need } from './prompts.ts'
+ import { coarseTerms, signatureOf, type Signature } from './signature.ts'
+ import { profileOf, safeName, type Attempt as AgentAttempt, type Episode as AgentEpisode, type Harness, type Profile, type SelfState } from '@lsw/agent'
+ 
+@@ -50,10 +50,40 @@ interface EpisodeOptions {
+ 
+ const TOOL_OUTPUT_CAP = 12_000
+ 
++/** Turns to do one kind of work, a few at a time; the lower priority goes first (live before offline). */
++class Gate {
++  private running = 0
++  private queue: { priority: number; go: () => void }[] = []
++  constructor(private limit: () => number) {}
++  async acquire(priority: number): Promise<() => void> {
++    if (this.running >= this.limit()) {
++      await new Promise<void>((go) => {
++        this.queue.push({ priority, go })
++        this.queue.sort((a, b) => a.priority - b.priority)
++      })
++    }
++    this.running++
++    let done = false
++    return () => {
++      if (done) return
++      done = true
++      this.running--
++      this.queue.shift()?.go()
++    }
++  }
++}
++
+ export class Modder {
+   private inflight = new Map<string, Promise<ResolveReply>>()
+-  /** Work after the reply: reflections, late reviews, escalations, revisions (in order). */
+-  private backlog: Promise<void> = Promise.resolve()
++  /** Designs, one at a time by default (harness concurrency.design): what one patch adds, the next request sees. */
++  private design = new Gate(() => this.opts.state.harness().concurrency?.design ?? 1)
++  /** Work after the reply: reflections, late reviews, escalations, revisions (harness concurrency.background at once). */
++  private jobs: { what: string; job: () => Promise<void> }[] = []
++  private running = 0
++  private idle: (() => void)[] = []
++  /** Where each class of request is (GET /progress), and the class of each request id. */
++  private progress = new Map<string, ModProgress>()
++  private requestKey = new Map<string, string>()
+   /** Live episodes that went cleanly, waiting to be reflected on together (harness reflect.batch). */
+   private clean: { ep: Episode; sig: Signature }[] = []
+ 
+@@ -71,23 +101,51 @@ export class Modder {
+     this.opts.log?.(line)
+   }
+ 
+-  /** Resolves when all background work started so far is done. */
++  /** Resolves when all background work started so far (and what it started) is done. */
+   async settled(): Promise<void> {
+-    let seen: Promise<void>
+-    do {
+-      seen = this.backlog
+-      await seen
+-    } while (seen !== this.backlog)
++    if (!this.running && !this.jobs.length) return
++    await new Promise<void>((done) => this.idle.push(done))
+   }
+ 
+   private later(what: string, job: () => Promise<void>): void {
+-    this.backlog = this.backlog.then(() => job().catch((err) => this.log(`${what}: ${(err as Error).message}`)))
++    this.jobs.push({ what, job })
++    this.pump()
++  }
++
++  private pump(): void {
++    const limit = this.opts.state.harness().concurrency?.background ?? 3
++    while (this.running < limit && this.jobs.length) {
++      const { what, job } = this.jobs.shift()!
++      this.running++
++      job()
++        .catch((err) => this.log(`${what}: ${(err as Error).message}`))
++        .finally(() => {
++          this.running--
++          this.pump()
++        })
++    }
++    if (!this.running && !this.jobs.length) for (const done of this.idle.splice(0)) done()
++  }
++
++  /** Where a request is: waiting its turn, designing, finding, creating (undefined: not here, or done). */
++  progressOf(requestId: string): ModProgress | undefined {
++    const key = this.requestKey.get(requestId)
++    return key ? this.progress.get(key) : undefined
+   }
+ 
+   async resolve(body: ResolveBody, profile: Profile = this.opts.profile ?? 'live'): Promise<ResolveReply> {
+     const req = body?.request
+     if (!req?.event || !req.scenario || !req.context) return { patch: null, outcome: 'failed', diagnostics: ['malformed request'] }
+     const sig = signatureOf(req)
++    this.requestKey.set(req.id, sig.key)
++    try {
++      return await this.resolveClass(req, body, sig, profile)
++    } finally {
++      this.requestKey.delete(req.id)
++    }
++  }
++
++  private async resolveClass(req: ModRequest, body: ResolveBody, sig: Signature, profile: Profile): Promise<ResolveReply> {
+     const hit = this.cover(req, sig)
+     if (hit) return hit
+     // the same class already being worked on: wait for it, then see whether it answers this one too
+@@ -146,7 +204,23 @@ export class Modder {
+     }
+   }
+ 
++  /** One design at a time (live first); a request that waited is answered by what was committed meanwhile, if it can be. */
+   private async episode(req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, eo: EpisodeOptions): Promise<ResolveReply> {
++    if (!this.progress.has(sig.key)) this.progress.set(sig.key, { stage: 'queued' })
++    const release = await this.design.acquire(eo.profile === 'live' ? 0 : 1)
++    try {
++      if (!eo.revise) {
++        const hit = this.cover(req, sig)
++        if (hit) return hit
++      }
++      return await this.work(req, ws, sig, eo)
++    } finally {
++      release()
++      this.progress.delete(sig.key)
++    }
++  }
++
++  private async work(req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, eo: EpisodeOptions): Promise<ResolveReply> {
+     const t0 = Date.now()
+     const { state, library } = this.opts
+     const h = profileOf(state.harness(), eo.profile)
+@@ -167,10 +241,18 @@ export class Modder {
+     const ctx: ToolContext = { library: lib, ontology: library.fullOntology(lib), request: req, state, validate, skillsRead: ep.skillsRead }
+     const tools = h.design.toolRounds > 0 ? buildTools(ctx, h.tools) : []
+     // the system prompt is the same for every request and every client (the base ontology), so
+-    // it is served from the provider's prompt cache; what patches added goes in the user turn
++    // it is served from the provider's prompt cache; what patches added goes in the user turn.
++    // The router (one call, no tools: live): the design sees the request's own types and asks for
++    // the rest by name; the harness finds them in the catalogue, or has them created.
++    const router = h.design.toolRounds === 0
++    let stage: 'local' | 'find' | 'create' = 'local'
++    let creations: Creation[] = []
++    const at = (p: ModProgress) => this.progress.set(sig.key, p)
++    at({ stage: 'local' })
++    if (router) ep.route = ['local']
+     const added = { types: lib.types.filter((t) => !(t.id in library.ontology.types)), statuses: lib.statuses.filter((s) => !(s.id in library.ontology.statuses)) }
+     const messages: ChatMessage[] = [
+-      { role: 'system', content: designSystem(buildModSpec(library.ontology), h) },
++      { role: 'system', content: designSystem(buildModSpec(library.ontology, undefined, { types: !router }), h, router) },
+       { role: 'user', content: designUser(req, recall, h.design.brief ? briefOf(req, lib, ctx.ontology) : undefined, added) + (eo.revise ? `\n\n${revisionUser(eo.revise.episode.patch!, eo.revise.notes)}` : '') },
+     ]
+ 
+@@ -184,9 +266,39 @@ export class Modder {
+     }
+     try {
+       for (;;) {
+-        const answer = await this.converse(model, messages, tools, h, ep)
++        const answer = await this.converse(model, messages, tools, h, ep, stage === 'local' ? undefined : SLOW_MS)
+         let bracketsRepaired = false
+-        const { patch: draft, fixes } = normalizePatch(parseJson(answer, () => (bracketsRepaired = true)))
++        const parsed = parseJson(answer, () => (bracketsRepaired = true))
++        const ask = router ? routeOf(parsed) : undefined
++        if (ask?.need && stage === 'local') {
++          // find: what the design needs beyond the request, in the whole catalogue
++          stage = 'find'
++          ep.route!.push('find')
++          ep.needed = ask.need.map((n) => n.name)
++          at({ stage: 'find' })
++          ep.attempts.push({ phase, errors: [], warnings: [], raw: answer.slice(0, 2000) })
++          const candidates = new Map(ask.need.map((n) => [n.name, closestTypes(n.name, ctx.ontology)]))
++          retry(findUser(ask.need, candidates, catalogueOf(Object.values(ctx.ontology.types))), 'find')
++          continue
++        }
++        if (ask?.create && stage !== 'create') {
++          // create: the world has no such thing; the player is told, and waits for it
++          stage = 'create'
++          if (!ep.route!.includes('find')) ep.route!.push('find')
++          ep.route!.push('create')
++          creations = ask.create
++          at({ stage: 'create', creating: creations.map((c) => c.name) })
++          ep.attempts.push({ phase, errors: [], warnings: [], raw: answer.slice(0, 2000) })
++          retry(createUser(creations), 'create')
++          continue
++        }
++        if (ask) {
++          ep.attempts.push({ phase, errors: [ask.need ? 'asked for more things after the catalogue: write the patch now' : 'asked to create again: write the patch now'], warnings: [], raw: answer.slice(0, 2000) })
++          if (repairs++ >= h.repair.maxRounds) break
++          retry(`${ask.need ? 'You have the catalogue.' : 'Creating is already under way.'} Answer now with ONLY the JSON object {"patch": {"artifacts": [...]}, "summary": "..."}.`, 'repair')
++          continue
++        }
++        const { patch: draft, fixes } = normalizePatch(parsed)
+         if (bracketsRepaired) fixes.unshift('repaired the JSON brackets (one closed too early, or missing at the end)')
+         if (!draft) {
+           // say what was wrong: no JSON at all, JSON that does not parse (and where), or JSON with no patch in it
+@@ -215,6 +327,15 @@ export class Modder {
+           if (withTests.ok) ((patch = d.patch), (res = withTests))
+           else derived.push(`derived test dropped: ${withTests.errors[0]}`)
+         }
++        // the new things' pictures, drawn once the patch holds (a thing with no picture shows its parent's)
++        if (res.ok && patch.artifacts.some((a) => a.kind === 'type' && !a.type.art)) {
++          at({ stage: 'art', creating: patch.artifacts.flatMap((a) => (a.kind === 'type' ? [a.type.name as { en: string; zh: string }] : [])) })
++          const drawn = await this.drawAll(model, patch, creations)
++          const again = validate(drawn)
++          if (again.ok) ((patch = drawn), (res = again))
++          else fixes.push(`pictures dropped: ${again.errors[0]}`)
++        }
++        if (res.ok) ep.created = patch.artifacts.flatMap((a) => (a.kind === 'type' ? [a.type.id] : []))
+         const attempt: Attempt = { phase, patch, errors: res.errors, warnings: res.warnings, ...(fixes.length ? { fixes } : {}), ...(derived?.length ? { derived } : {}) }
+         ep.attempts.push(attempt)
+         if (!res.ok) {
+@@ -379,9 +500,41 @@ export class Modder {
+   }
+ 
+   /** The design conversation: tool calls until the model answers, or the round budget runs out. */
+-  private async converse(model: Model, messages: ChatMessage[], tools: Tool[], h: Harness, ep: Episode): Promise<string> {
++  /** Each new type of the patch gets a picture (two tries each); one that cannot be drawn keeps its parent's. */
++  private async drawAll(model: Model, patch: Patch, creations: Creation[]): Promise<Patch> {
++    const artifacts = []
++    for (const a of patch.artifacts) {
++      if (a.kind !== 'type' || a.type.art) {
++        artifacts.push(a)
++        continue
++      }
++      const why = creations.find((c) => c.id === a.type.id)?.why ?? `a new kind of ${a.type.id.split('/').slice(-2, -1)[0] ?? 'thing'}`
++      const art = await this.draw(model, a.type, why)
++      artifacts.push(art ? { ...a, type: { ...a.type, art, sprite: `art:${a.type.id}` } } : a)
++    }
++    return { ...patch, artifacts }
++  }
++
++  private async draw(model: Model, t: TypeDef, why: string): Promise<PixelArt | undefined> {
++    const name = typeof t.name === 'object' && t.name ? (t.name as { en: string; zh: string }) : { en: String(t.name ?? t.id), zh: String(t.name ?? t.id) }
++    const messages: ChatMessage[] = [
++      { role: 'system', content: ART_SYSTEM },
++      { role: 'user', content: artUser({ id: t.id, name }, why) },
++    ]
++    for (let i = 0; i < 2; i++) {
++      const r = await model.chat(messages, { json: true, temperature: 0.4, purpose: 'art', reasoning: 'medium', deadlineMs: SLOW_MS })
++      const j = parseJson(r.content) as Partial<PixelArt> | undefined
++      const art = { grid: j?.grid ?? [], palette: j?.palette ?? {} } as PixelArt
++      const problems = artProblems(art)
++      if (!problems.length) return art
++      messages.push({ role: 'assistant', content: r.content }, { role: 'user', content: `Fix this and answer with the whole JSON again: ${problems.join('; ')}` })
++    }
++    return undefined
++  }
++
++  private async converse(model: Model, messages: ChatMessage[], tools: Tool[], h: Harness, ep: Episode, deadlineMs?: number): Promise<string> {
+     const specs = tools.map(({ name, description, parameters }) => ({ name, description, parameters }))
+-    const call: ChatOptions = { temperature: h.design.temperature, purpose: 'design', reasoning: h.design.reasoning, hedgeMs: h.design.hedgeMs, deadlineMs: h.design.deadlineMs, retries: h.design.retries, provider: h.design.provider }
++    const call: ChatOptions = { temperature: h.design.temperature, purpose: 'design', reasoning: h.design.reasoning, hedgeMs: h.design.hedgeMs, deadlineMs: deadlineMs ?? h.design.deadlineMs, retries: h.design.retries, provider: h.design.provider }
+     for (let round = 0; round < h.design.toolRounds; round++) {
+       const r = await model.chat(messages, { ...call, tools: specs })
+       if (!r.toolCalls.length) {
+@@ -493,3 +646,18 @@ function unreadable(answer: string): string {
+     return `the answer's JSON does not parse (${msg.replace(/ in JSON at position \d+.*$/, '')})${near} — count the brackets of the tree`
+   }
+ }
++
++/** Finding and creating take longer than a design (a long catalogue, a picture): their calls may. */
++const SLOW_MS = 60_000
++
++/** The router's two answers besides a patch: things needed beyond the request, or things to create. */
++function routeOf(j: unknown): { need?: Need[]; create?: Creation[] } | undefined {
++  if (!j || typeof j !== 'object' || 'patch' in j) return undefined
++  const o = j as { need?: unknown; create?: unknown }
++  const need = Array.isArray(o.need) ? o.need.filter((n): n is Need => !!n && typeof (n as Need).name === 'string' && !!(n as Need).name.trim()) : []
++  if (need.length) return { need }
++  const create = Array.isArray(o.create)
++    ? o.create.filter((c): c is Creation => !!c && typeof (c as Creation).id === 'string' && typeof (c as Creation).name?.en === 'string' && typeof (c as Creation).name?.zh === 'string')
++    : []
++  return create.length ? { create } : undefined
++}
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index 9b90bb0f..45e63308 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -10,7 +10,19 @@ import type { Harness, EpisodeEntry, Episode as AgentEpisode, Lesson, SkillMeta
+ type Episode = AgentEpisode<ModRequest, Patch>
+ import { compactRule } from './tools.ts'
+ 
+-export function designSystem(spec: ModSpec, h: Harness): string {
++/**
++ * The router (pipeline.ts): the design sees only the request's own types; what lies beyond them it
++ * asks for by name, and the harness finds it in the catalogue or has it created.
++ */
++export const ROUTER_RULES = [
++  '',
++  'Things beyond this request:',
++  '- The ModSpec lists no types. You know the types of the request (its roles, their parents and the directories they sit in, in the brief) and those named by the rules shown. Name no other type id from memory.',
++  '- If the most plausible outcome needs a thing you were not shown (a product, a material, a creature: what smelting, cooking, breaking or mixing makes), do not write a patch yet. Answer with ONLY: {"need": [{"name": "<the thing, in plain English>", "why": "<one line>"}]}. The harness looks it up in the world\'s full catalogue, and has it created if the world has no such thing.',
++  '- Most outcomes need nothing beyond the request: then answer with the patch at once.',
++].join('\n')
++
++export function designSystem(spec: ModSpec, h: Harness, router = false): string {
+   return [
+     'You are the modder of a 2D JRPG world whose mechanics are data. Every happening is an event with one outcome, given by the rules of its host. When an event reaches an outcome the rules leave undefined (request.hole), you are called to write the missing rule(s) as a patch: a rule for the host\'s class that answers that event. The engine validates every patch (schema, ontology, ties at equal specificity, a sandbox replay of the event, your tests, regression) before it applies it. Once applied, a rule holds for every instance of the class you wrote, so you are writing the physics of the world, not a one-off answer.',
+     '',
+@@ -42,6 +54,7 @@ export function designSystem(spec: ModSpec, h: Harness): string {
+     '- Nothing for nothing: if the outcome makes something (a stick shaken from a tree, food), let it cost or run out — use the instrument up, or change or spend the host (a status that clears with time, a prop that counts down) — so it is not a faucet pressed forever.',
+     '- Your rule writes only its host; to affect anything else, emit an impulse to it and its receiver answers. Player-facing text is {"en": "...", "zh": "..."}; {host}, {actor}, {target}, {instrument}, {item} insert names.',
+     '- If nothing should happen, still define it: {"do": []} (no change) or a short in-world line of feedback is a valid answer.',
++    ...(router ? [ROUTER_RULES] : []),
+     ...(h.addenda.length ? ['', 'Your own working notes:', ...h.addenda.map((a) => `- ${a}`)] : []),
+     '',
+     '# ModSpec',
+@@ -207,3 +220,88 @@ function episodeSection(ep: Episode, coarse?: string[]): string[] {
+     `skills read: ${ep.skillsRead.join(', ') || '(none)'}`,
+   ]
+ }
++
++// ---------------------------------------------------------------- the router: find, then create
++
++export interface Need {
++  name: string
++  why?: string
++}
++export interface Creation {
++  id: string
++  name: { en: string; zh: string }
++  parent?: string
++  why?: string
++}
++
++/** The catalogue: every type, grouped under its parent, with its English name where it differs from its id. */
++export function catalogueOf(types: TypeDef[]): string {
++  const kids = new Map<string, string[]>()
++  for (const t of types) {
++    const segs = t.id.split('/')
++    const parent = segs.slice(0, -1).join('/') || '(root)'
++    const leaf = segs.at(-1)!
++    const en = typeof t.name === 'string' ? t.name : t.name?.en
++    const label = en && en.toLowerCase().replace(/[^a-z0-9]+/g, '_') !== leaf ? `${leaf} (${en})` : leaf
++    ;(kids.get(parent) ?? kids.set(parent, []).get(parent)!).push(label)
++  }
++  return [...kids].map(([p, c]) => `${p}/: ${c.join(', ')}`).join('\n')
++}
++
++/** Find: the things the design asked for, the closest matches by name, and the whole catalogue. */
++export function findUser(needs: Need[], candidates: Map<string, string[]>, catalogue: string): string {
++  return [
++    '# What you asked for, and what the world has',
++    ...needs.map((n) => `- "${n.name}"${n.why ? ` (${n.why})` : ''}: closest by name: ${candidates.get(n.name)?.join(', ') || '(none)'}`),
++    '',
++    '# The world\'s catalogue (every type: parent/: children)',
++    catalogue,
++    '',
++    'For each thing: if the catalogue has it, or something that serves just as well, write the patch now with its exact id.',
++    'If the world truly has no such thing, answer with ONLY: {"create": [{"id": "<existing parent>/<snake_case>", "name": {"en": "...", "zh": "..."}, "why": "<one line>"}]}. Create only what is missing; reuse everything else.',
++  ].join('\n')
++}
++
++/** Create: define the new types in the patch, beside the rule that makes them. */
++export function createUser(creations: Creation[]): string {
++  return [
++    '# Create',
++    `The world is making ${creations.length === 1 ? 'a new thing' : 'new things'}: ${creations.map((c) => `${c.id} (${c.name.en} / ${c.name.zh})`).join(', ')}.`,
++    'Write the patch with, for each, a type artifact beside your rule(s):',
++    '{"kind": "type", "type": {"id": "<parent>/<snake_case>", "kind": "item|fixture|actor", "name": {"en": "...", "zh": "..."}, "tags": ["only what it adds to its parent"], "props": {}}}',
++    '- The parent must exist; the new type inherits its tags and its rules, so choose the parent whose behaviour fits (an ingot under item/material, a dish under item/food).',
++    '- Its name is what a player would call it, in both languages; it must not be another name for a thing the world has.',
++    '- Do not draw it: an artist draws its icon next.',
++    'Answer with ONLY the JSON object {"patch": {"artifacts": [...]}, "summary": "..."}.',
++  ].join('\n')
++}
++
++// ---------------------------------------------------------------- the artist
++
++export const ART_SYSTEM = 'You are a pixel artist for the 16x16 icon pack of a JRPG. You answer with JSON only.'
++
++/** Two icons of the pack as character grids, for the style: outline, tones, light. */
++export const ART_REFERENCES: { name: string; grid: string[]; palette: Record<string, string> }[] = [
++  {
++    name: 'Stone (item/material/stone)',
++    grid: ['.......kk.......', '....kkkaak......', '..kkaabaaakkk...', '.kaaaaababbbbk..', 'kaaaaaaabaabbbk.', 'kaaaaaabaabbcck.', 'kaaaaaabaabccck.', 'kaaaaabcbbcccck.', '.kaaaaccccccck..', '.kaabbbbdccck...', '..kbaaaabdck....', '.kaaaaaabck..kk.', '.kaaaaabcck.kcck', '..kkbbbccck.kcck', '....kkccck...kk.', '......kkk.......'],
++    palette: { k: '#141b1b', a: '#b6beb0', b: '#8d977f', c: '#5f7160', d: '#485341' },
++  },
++  {
++    name: 'Red Gem (item/material/gem)',
++    grid: ['..kkkkkk........', '.kaaaaaakk......', 'kaaaabbbaakk....', 'kaaaabaabbbbk...', 'kaaaabaaabccbk..', 'kaaaabaabbbbcbk.', 'kaaaababbbbbcbk.', 'kaabbabcbbbbcbk.', 'kbbbbbaaccbbcbk.', 'kcbbbbbbbbcccbk.', 'kbcbbcccbbbbbbk.', 'kbbcddccccbbbbk.', 'kbbbccddcccccck.', 'kbbcccccddccck..', '.kkkkkkkkkkkkk..', '................'],
++    palette: { k: '#141b1b', a: '#f2eaf1', b: '#ff8b62', c: '#e66a3a', d: '#a5608b' },
++  },
++]
++
++export function artUser(t: { id: string; name: { en: string; zh: string } }, what: string): string {
++  return [
++    `Draw a 16x16 pixel-art inventory icon of: ${t.name.en} (${t.id}) - ${what}.`,
++    'Draw it in a 3/4 view where it helps (a lighter top face above a darker front face), as the pack does.',
++    'Match the style of the game\'s icon pack exactly, shown here as character grids ("." is transparent, each other character is one palette colour):',
++    ...ART_REFERENCES.flatMap((r) => ['', `${r.name}:`, ...r.grid, `palette ${JSON.stringify(r.palette)}`]),
++    '',
++    'Style rules of the pack: a 1-pixel dark outline "k" = #141b1b around the whole shape; 3-4 tones of the object\'s colour plus a highlight; light from the top-left; flat colours, no dithering noise; the object fills about 12-14 px and is centred; transparent background.',
++    'Answer with ONLY a JSON object: {"grid": [16 strings of exactly 16 characters], "palette": {"<char>": "#rrggbb", ...}} using at most 7 colours ("." not counted).',
++  ].join('\n')
++}
+diff --git a/packages/modder/src/server.ts b/packages/modder/src/server.ts
+index 52b045b8..3cd18772 100644
+--- a/packages/modder/src/server.ts
++++ b/packages/modder/src/server.ts
+@@ -3,6 +3,7 @@
+ //   POST /resolve         ResolveBody → ResolveReply (a validated patch, or why not)
+ //   GET  /patches?since=n the shared library's patch log after seq n (clients sync from it)
+ //   GET  /stats           the numbers the paper reports
++//   GET  /progress?id=r   where request r is (queued, local, find, create, art; {} when not here)
+ 
+ import { createServer, type IncomingMessage, type Server } from 'node:http'
+ import type { ResolveBody } from '@lsw/engine'
+@@ -33,6 +34,7 @@ export function createModderServer(modder: Modder, opts: ServerOptions = {}): Se
+         const since = Number(url.searchParams.get('since') ?? 0) || 0
+         return send(200, { seq: library.seq, entries: library.since(since) })
+       }
++      if (req.method === 'GET' && url.pathname === '/progress') return send(200, modder.progressOf(url.searchParams.get('id') ?? '') ?? {})
+       if (req.method === 'GET' && url.pathname === '/stats') return send(200, { library: libraryInfo(), state: state.stats(), snapshots: state.snapshots() })
+       if (req.method === 'POST' && url.pathname === '/resolve') {
+         const body = (await readJson(req, opts.maxBody ?? 4_000_000)) as ResolveBody

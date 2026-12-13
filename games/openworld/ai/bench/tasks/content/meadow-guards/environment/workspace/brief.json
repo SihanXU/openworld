@@ -1,0 +1,59 @@
+{
+ "map": "meadow.guards",
+ "name": "The Watch House",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   16,
+   28
+  ],
+  "height": [
+   13,
+   23
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/chair",
+   "name": "chair",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/rack",
+   "name": "cooking rack",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 47
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 22
+  }
+ ]
+}

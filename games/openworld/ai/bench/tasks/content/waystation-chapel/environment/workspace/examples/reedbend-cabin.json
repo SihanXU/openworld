@@ -1,0 +1,48 @@
+{
+ "map": {
+  "id": "reedbend.cabin",
+  "name": {"en":"Hilde's Cabin","zh":"希尔德的小屋"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 25,
+  "height": 17,
+  "portals": [],
+  "zone": "combat",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXXXXXXXXXXXV",
+   "VXffffffffXXXfffffXXfffXV",
+   "VXffffffffffXfffffXffffXV",
+   "VXffffffffffXfffffXffffXV",
+   "VXffcccffffffffffffffffXV",
+   "VXffcccfffffXfffffXffffXV",
+   "VXffffffffffXfffffXffffXV",
+   "VXffffffffffXfffffXffffXV",
+   "VXXXXfffXXXXXXXXXXXXXXXXV",
+   "VVVVXXDXXVVVVVVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"reedbend.cabin~1","type":"fixture/light/fireplace","place":{"on":"tile","map":"reedbend.cabin","x":7,"y":8}},
+  {"id":"reedbend.cabin~2","type":"fixture/container/cupboard","name":{"en":"Hilde's cupboard","zh":"希尔德的橱柜"},"place":{"on":"tile","map":"reedbend.cabin","x":2,"y":9}},
+  {"id":"reedbend.cabin~3","type":"fixture/furniture/table","name":{"en":"Hilde's table","zh":"希尔德的桌子"},"place":{"on":"tile","map":"reedbend.cabin","x":5,"y":11}},
+  {"id":"reedbend.cabin~4","type":"fixture/furniture/chair","place":{"on":"tile","map":"reedbend.cabin","x":4,"y":11}},
+  {"id":"reedbend.cabin~5","type":"fixture/nature/plant","place":{"on":"tile","map":"reedbend.cabin","x":11,"y":14}},
+  {"id":"reedbend.cabin~6","type":"fixture/container/barrel","place":{"on":"tile","map":"reedbend.cabin","x":2,"y":14}},
+  {"id":"reedbend.cabin~7","type":"fixture/furniture/bed","place":{"on":"tile","map":"reedbend.cabin","x":16,"y":9}},
+  {"id":"reedbend.cabin~8","type":"fixture/container/drawers","place":{"on":"tile","map":"reedbend.cabin","x":14,"y":8}},
+  {"id":"reedbend.cabin~9","type":"fixture/container/chest","place":{"on":"tile","map":"reedbend.cabin","x":13,"y":13}},
+  {"id":"reedbend.cabin~a","type":"fixture/container/crate","name":{"en":"Smoked eels","zh":"熏鳗鱼箱"},"place":{"on":"tile","map":"reedbend.cabin","x":21,"y":8}},
+  {"id":"reedbend.cabin~d","type":"fixture/container/barrel","name":{"en":"Salt","zh":"盐"},"place":{"on":"tile","map":"reedbend.cabin","x":22,"y":10}},
+  {"id":"reedbend.cabin~e","type":"fixture/container/barrel","place":{"on":"tile","map":"reedbend.cabin","x":21,"y":14}},
+  {"id":"reedbend.cabin~f","type":"fixture/container/sack","place":{"on":"tile","map":"reedbend.cabin","x":22,"y":14}}
+ ]
+}

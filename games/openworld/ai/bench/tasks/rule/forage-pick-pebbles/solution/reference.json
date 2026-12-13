@@ -1,0 +1,40 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick up {target}",
+    "zh": "捡起{target}"
+  },
+  "doc": "A hand on pebbles picks it up: stone in the bag, and it is gone from the ground.",
+  "host": {
+    "type": "fixture/nature/pebbles"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "spawn",
+        "type": "item/material/stone",
+        "at": "actor",
+        "into": "contents",
+        "count": 1
+      },
+      {
+        "op": "destroy"
+      },
+      {
+        "op": "vfx",
+        "fx": "leaves"
+      },
+      {
+        "op": "log",
+        "text": {
+          "en": "You pick up the pebbles.",
+          "zh": "你捡起了卵石。"
+        }
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

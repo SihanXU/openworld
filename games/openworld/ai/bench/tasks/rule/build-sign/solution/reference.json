@@ -1,0 +1,45 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Make a sign",
+    "zh": "做告示牌"
+  },
+  "host": {
+    "type": "fixture/build/post"
+  },
+  "on": "impulse/strike",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "instrument",
+        "tag": "tool:hammer"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "transform",
+          "into": "fixture/sign"
+        },
+        {
+          "op": "addTag",
+          "tag": "blank"
+        },
+        {
+          "op": "vfx",
+          "fx": "dust"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "You nail up a blank sign.",
+            "zh": "你钉好了一块空白的告示牌。"
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

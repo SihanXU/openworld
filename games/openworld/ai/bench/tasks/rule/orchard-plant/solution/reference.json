@@ -1,0 +1,69 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Plant {instrument}",
+    "zh": "种下{instrument}"
+  },
+  "doc": "A tree seedling takes root in diggable ground that nothing stands on, and becomes a young tree there (its `cropType`).",
+  "host": {
+    "tags": [
+      "tree-seed"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "all": [
+        {
+          "is": {
+            "role": "target",
+            "sel": {
+              "type": "tile",
+              "tags": [
+                "diggable"
+              ]
+            }
+          }
+        },
+        {
+          "count": {
+            "role": "target",
+            "in": "tile",
+            "match": {
+              "type": "fixture"
+            },
+            "cmp": {
+              "eq": 0
+            }
+          }
+        }
+      ]
+    },
+    "then": {
+      "do": [
+        {
+          "op": "log",
+          "text": {
+            "en": "You plant {host}.",
+            "zh": "你种下了{host}。"
+          }
+        },
+        {
+          "op": "move",
+          "to": "target"
+        },
+        {
+          "op": "transform",
+          "into": "@prop:cropType"
+        },
+        {
+          "op": "vfx",
+          "fx": "dust"
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

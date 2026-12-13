@@ -1,0 +1,59 @@
+{
+ "map": "chapel",
+ "name": "Chapel of the First Dawn",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   15,
+   27
+  ],
+  "height": [
+   15,
+   27
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/pew",
+   "name": "pew",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/boulder",
+   "name": "boulder",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/altar",
+   "name": "altar",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/beast",
+   "name": "beast",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 37
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 21
+  }
+ ]
+}

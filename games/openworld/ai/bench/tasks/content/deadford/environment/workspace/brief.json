@@ -1,0 +1,65 @@
+{
+ "map": "deadford",
+ "name": "The Ford of the Dead",
+ "kind": "field",
+ "bounds": {
+  "width": [
+   22,
+   32
+  ],
+  "height": [
+   22,
+   32
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/fog",
+   "name": "wall of fog",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/lantern",
+   "name": "lantern post",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/holy_wood",
+   "name": "The Holy Wood",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "mud",
+   "name": "mud",
+   "min": 139
+  },
+  {
+   "kind": "terrain",
+   "id": "water",
+   "name": "water",
+   "min": 113
+  },
+  {
+   "kind": "terrain",
+   "id": "rock",
+   "name": "rock",
+   "min": 38
+  }
+ ]
+}

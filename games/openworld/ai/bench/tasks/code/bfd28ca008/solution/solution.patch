@@ -1,0 +1,432 @@
+diff --git a/packages/agent/src/state.ts b/packages/agent/src/state.ts
+index e223a577..a20e6ca2 100644
+--- a/packages/agent/src/state.ts
++++ b/packages/agent/src/state.ts
+@@ -205,7 +205,7 @@ export interface Harness {
+   escalate: boolean
+   /** a late review asking for changes sends the rule back for one offline revision */
+   revise: boolean
+-  /** design: episodes worked at once (live requests first); background: reviews, reflections, escalations at once */
++  /** design: episodes worked at once, one per lane (live requests first); background: reviews, reflections, escalations at once */
+   concurrency?: { design: number; background: number }
+ }
+ 
+@@ -239,7 +239,7 @@ export const DEFAULT_HARNESS: Harness = {
+   },
+   escalate: true,
+   revise: true,
+-  concurrency: { design: 1, background: 3 },
++  concurrency: { design: 4, background: 3 },
+ }
+ 
+ /** The harness as one profile sees it. */
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index a1348dce..6016766e 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -10,6 +10,7 @@ import { PRIMITIVES, RESIDENT_ONLY } from './effects.ts'
+ import type { Engine, Resolution, UndefinedSink } from './engine.ts'
+ import { STORY, textOf } from './engine.ts'
+ import { OntologyIndex, isA, withTerrainTypes } from './ontology.ts'
++import { deriveRecipes } from './recipes.ts'
+ import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf } from './rules.ts'
+ import { REPEAT_TIMES, checkExpectations, endlessYield, replay, scenarioEvent } from './sandbox.ts'
+ import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
+@@ -512,6 +513,8 @@ export class ModPort implements UndefinedSink {
+         eng.lib.addStatus(a.status, now)
+       }
+     }
++    // a new thing made at hand or at a station from its makeup can be crafted at once (world-model.md §6.4)
++    if (patch.artifacts.some((a) => a.kind === 'type')) for (const r of deriveRecipes(w.onto)) eng.recipes.set(r.id, r)
+     const trigger = rec?.origin ?? patch.trigger ?? a0trigger(patch)
+     for (const a of patch.artifacts) {
+       if (a.kind !== 'rule') continue
+@@ -1229,6 +1232,8 @@ export function closest(id: string, onto: Ontology, n = 4): string {
+ export function newTypeProblems(t: TypeDef, onto: Ontology, patch: Patch): string[] {
+   const out: string[] = []
+   if (t.id in onto.types) out.push('a type of this id exists already: use it instead of defining it')
++  // a cell's ground is drawn and walked as its terrain (world-model.md §4.6): a patch makes things on cells, not new ground
++  if (t.id.startsWith('tile/')) out.push('a patch cannot make a new kind of ground (tile/*): make a thing that lies on the cell instead (a fixture), or turn the cell into a terrain the world has')
+   const segs = t.id.split('/')
+   if (segs.length < 2 || !segs.every((s) => SEGMENT.test(s))) out.push('ids are lowercase snake_case segments under the kind, e.g. "item/material/iron_ingot"')
+   const parent = segs.slice(0, -1).join('/')
+@@ -1245,11 +1250,11 @@ export function newTypeProblems(t: TypeDef, onto: Ontology, patch: Patch): strin
+   const r = index.resolve(t.id)
+   const material = r.props.material
+   if (material !== undefined && (typeof material !== 'string' || !onto.materials?.[material])) out.push(`props.material "${String(material)}" is not a material: one of ${Object.keys(onto.materials ?? {}).join(', ')}`)
+-  if (typeof r.props.maxHp === 'number') {
+-    if (material === undefined) out.push('a thing that can break (props.maxHp) names what it is made of: props.material (one of the materials)')
+-    const ownRule = patch.artifacts.some((a) => a?.kind === 'rule' && a.rule?.host?.type === t.id && a.rule.on === 'threshold/cross')
+-    if (!r.makeup?.length && !ownRule) out.push('a thing that can break (props.maxHp) says what it leaves: makeup [{type, count, chance?}] (what it is made of), or a rule of its own on threshold/cross "broken"')
+-  }
++  // every thing the AI makes is made of something, so it can be crafted, broken and recovered like the world's own (§8.3)
++  if (material === undefined) out.push(`a new thing names what it is made of: props.material (one of ${Object.keys(onto.materials ?? {}).join(', ')})`)
++  const ownRule = patch.artifacts.some((a) => a?.kind === 'rule' && a.rule?.host?.type === t.id && a.rule.on === 'threshold/cross')
++  if (!r.makeup?.length && !(typeof r.props.maxHp === 'number' && ownRule))
++    out.push('a new thing says what it is made of, which is also what it leaves when it breaks: makeup [{type, count, chance?}] of types the world has (or the patch defines)')
+   for (const [i, m] of (t.makeup ?? []).entries()) {
+     if (!m || typeof m.type !== 'string' || !(m.type in onto.types || ownTypes.has(m.type))) out.push(`makeup[${i}]: unknown type "${m?.type}"${m?.type ? closest(m.type, onto) : ''}`)
+     if (!(typeof m?.count === 'number' && m.count > 0)) out.push(`makeup[${i}].count: a number above 0`)
+diff --git a/packages/modder/src/economy.ts b/packages/modder/src/economy.ts
+new file mode 100644
+index 00000000..9e42dbff
+--- /dev/null
++++ b/packages/modder/src/economy.ts
+@@ -0,0 +1,159 @@
++// The economy check (world-model.md §8.4, §10.2): no combination of conversions makes more of
++// anything than it takes. Every conversion the world knows is a step (what it takes, what it
++// gives): a recipe, a thing broken down into its makeup, a rule that turns one item into others.
++// A "free lunch" is a mix of steps, each run some number of times, after which no thing is fewer
++// and some thing is more. That is a linear programme: with x_j in [0, 1] the times step j runs,
++// maximise the total net gain subject to every thing's net change being >= 0. x = 0 is feasible,
++// so the simplex starts there with no first phase; a positive optimum is a free lunch, and the
++// steps with x_j > 0 are the cycle to show. (With one input and one output per step this is
++// currency arbitrage, a positive cycle Bellman-Ford finds; several in and out need the LP.)
++
++import { OntologyIndex, deriveRecipes, type Effect, type Ontology, type Rule, type Selector, type Tree } from '@lsw/engine'
++
++export interface Step {
++  name: string
++  takes: Map<string, number>
++  gives: Map<string, number>
++}
++
++export interface FreeLunch {
++  gain: number
++  /** the steps of the mix and how often each runs (scaled so the largest is 1) */
++  uses: { step: string; times: number }[]
++  /** what the mix leaves more of */
++  makes: { type: string; n: number }[]
++}
++
++const EPS = 1e-9
++
++/** Every conversion the ontology and these rules say: recipes, breaking down, rules turning items into others. */
++export function economySteps(onto: Ontology, rules: Rule[], recovery: number): Step[] {
++  const index = new OntologyIndex(onto)
++  const out: Step[] = []
++  for (const r of deriveRecipes(index)) out.push({ name: `recipe ${r.id}`, takes: new Map(r.needs.map((n) => [n.type, n.count])), gives: new Map([[r.make.type, 1]]) })
++  for (const id of Object.keys(onto.types)) {
++    const r = index.resolve(id)
++    if (typeof r.props.maxHp === 'number' && r.makeup?.length) out.push({ name: `break ${id}`, takes: new Map([[id, 1]]), gives: new Map(r.makeup.map((m) => [m.type, m.count * (m.chance ?? 1) * recovery])) })
++  }
++  for (const rule of rules) out.push(...ruleSteps(rule, onto))
++  return out
++}
++
++/**
++ * A rule's conversions, one per leaf (branches are exclusive): an item host that is used up
++ * (transformed or destroyed) is what the leaf takes; a thing put into the host (an `item` the
++ * leaf takes into its contents) is taken too; what the leaf spawns, and what the host becomes,
++ * is what it gives. A leaf that takes nothing is a faucet, the repeat check's to judge.
++ */
++export function ruleSteps(rule: Rule, onto: Ontology): Step[] {
++  const host = rule.host?.type
++  const out: Step[] = []
++  const walk = (t: Tree, item: string | undefined, path: string) => {
++    if (!t || t === 'inherit' || 'undefined' in t) return
++    if ('if' in t) {
++      const named = itemType(t.if) ?? item
++      walk(t.then, named, `${path}.then`)
++      walk(t.else ?? 'inherit', item, `${path}.else`)
++      return
++    }
++    const fx: Effect[] = t.do
++    const takes = new Map<string, number>()
++    const gives = new Map<string, number>()
++    const usedUp = fx.some((e) => e.op === 'destroy' || (e.op === 'transform' && !e.into.startsWith('@')))
++    if (host && host.startsWith('item/') && host in onto.types && usedUp) takes.set(host, 1)
++    if (item && fx.some((e) => e.op === 'emit' && e.impulse === 'taken' && e.to === 'item' && (e.params as { into?: unknown } | undefined)?.into === 'contents')) takes.set(item, (takes.get(item) ?? 0) + 1)
++    for (const e of fx) {
++      if (e.op === 'transform' && !e.into.startsWith('@') && host?.startsWith('item/')) gives.set(e.into, (gives.get(e.into) ?? 0) + 1)
++      if (e.op === 'spawn' && !e.type.startsWith('@') && typeof (e.count ?? 1) === 'number') gives.set(e.type, (gives.get(e.type) ?? 0) + Number(e.count ?? 1))
++    }
++    if (takes.size && gives.size) out.push({ name: `rule ${rule.id}${path}`, takes, gives })
++  }
++  walk(rule.tree, undefined, '')
++  return out
++}
++
++/** The item type a condition names for the `item` role ({is: {role: 'item', sel: {type}}}, also inside `all`). */
++function itemType(c: unknown): string | undefined {
++  const o = c as { is?: { role?: string; sel?: Selector }; all?: unknown[] }
++  if (o?.is?.role === 'item' && o.is.sel?.type) return o.is.sel.type
++  for (const x of o?.all ?? []) {
++    const t = itemType(x)
++    if (t) return t
++  }
++  return undefined
++}
++
++/** The steps that share a thing with `seed` steps, and so may combine with them. */
++export function connected(steps: Step[], seed: Step[]): Step[] {
++  const things = new Set<string>()
++  const add = (s: Step) => [...s.takes.keys(), ...s.gives.keys()].forEach((t) => things.add(t))
++  seed.forEach(add)
++  const inside = new Set(seed)
++  for (let grew = true; grew; ) {
++    grew = false
++    for (const s of steps) {
++      if (inside.has(s)) continue
++      if ([...s.takes.keys(), ...s.gives.keys()].some((t) => things.has(t))) (inside.add(s), add(s), (grew = true))
++    }
++  }
++  return [...inside]
++}
++
++/** The best free lunch among these steps, or undefined when none makes more than it takes. */
++export function freeLunch(steps: Step[]): FreeLunch | undefined {
++  if (!steps.length) return undefined
++  const items = [...new Set(steps.flatMap((s) => [...s.takes.keys(), ...s.gives.keys()]))]
++  const net = (s: Step, t: string) => (s.gives.get(t) ?? 0) - (s.takes.get(t) ?? 0)
++  // rows: one per thing (sum_j -net_ij x_j <= 0), one per step (x_j <= 1); objective: total net
++  const A: number[][] = [...items.map((t) => steps.map((s) => -net(s, t))), ...steps.map((_, j) => steps.map((__, k) => (k === j ? 1 : 0)))]
++  const b = [...items.map(() => 0), ...steps.map(() => 1)]
++  const c = steps.map((s) => items.reduce((a, t) => a + net(s, t), 0))
++  const x = simplexMax(A, b, c)
++  const gain = c.reduce((a, cj, j) => a + cj * x[j], 0)
++  if (gain <= 1e-7) return undefined
++  const top = Math.max(...x)
++  const uses = steps.map((s, j) => ({ step: s.name, times: x[j] / top })).filter((u) => u.times > 1e-6)
++  const makes = items.map((t) => ({ type: t, n: steps.reduce((a, s, j) => a + net(s, t) * x[j], 0) / top })).filter((m) => m.n > 1e-6)
++  return { gain, uses, makes }
++}
++
++/**
++ * max c·x subject to A x <= b, x >= 0, with b >= 0 (so x = 0 is a vertex). Dense tableau,
++ * Bland's rule (no cycling). Returns x.
++ */
++export function simplexMax(A: number[][], b: number[], c: number[]): number[] {
++  const m = A.length
++  const n = c.length
++  // tableau: m rows of [A | I | b], the last row the objective [-c | 0 | 0]
++  const T: number[][] = A.map((row, i) => [...row, ...Array.from({ length: m }, (_, k) => (k === i ? 1 : 0)), b[i]])
++  T.push([...c.map((v) => -v), ...Array(m).fill(0), 0])
++  const basis = Array.from({ length: m }, (_, i) => n + i)
++  const width = n + m
++  for (let iter = 0; iter < 50 * (m + n); iter++) {
++    const z = T[m]
++    let col = -1
++    for (let j = 0; j < width; j++) if (z[j] < -EPS) ((col = j), (j = width)) // Bland: the first improving column
++    if (col < 0) break
++    let row = -1
++    let best = Infinity
++    for (let i = 0; i < m; i++) {
++      const a = T[i][col]
++      if (a <= EPS) continue
++      const ratio = T[i][width] / a
++      if (ratio < best - EPS || (Math.abs(ratio - best) <= EPS && basis[i] < basis[row])) ((best = ratio), (row = i))
++    }
++    if (row < 0) break // unbounded cannot happen with x <= 1; stop rather than loop
++    const p = T[row][col]
++    for (let j = 0; j <= width; j++) T[row][j] /= p
++    for (let i = 0; i <= m; i++) {
++      if (i === row) continue
++      const f = T[i][col]
++      if (Math.abs(f) <= EPS) continue
++      for (let j = 0; j <= width; j++) T[i][j] -= f * T[row][j]
++    }
++    basis[row] = col
++  }
++  const x = Array(n).fill(0)
++  for (let i = 0; i < m; i++) if (basis[i] < n) x[basis[i]] = T[i][width]
++  return x
++}
+diff --git a/packages/modder/src/index.ts b/packages/modder/src/index.ts
+index 1e32b303..6e7a5bd3 100644
+--- a/packages/modder/src/index.ts
++++ b/packages/modder/src/index.ts
+@@ -7,6 +7,7 @@ export * from './fixes.ts'
+ export * from './derive.ts'
+ export * from './prompts.ts'
+ export * from './pipeline.ts'
++export * from './economy.ts'
+ export * from './server.ts'
+ export * from './open.ts'
+ export * from './repo.ts'
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index f0d89c9e..e6f4cfe0 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -4,6 +4,8 @@
+ 
+ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+ import { dirname } from 'node:path'
++import { RECOVERY } from '@lsw/content'
++import { connected, economySteps, freeLunch } from './economy.ts'
+ import {
+   RuleLibrary,
+   buildModSpec,
+@@ -128,12 +130,40 @@ export class WorldLibrary {
+ 
+   /** replaces: patch rules this patch takes the place of (a revision), judged as if they were gone. */
+   validate(patch: Patch, req?: ModRequest, ws?: ModWorkspace, replaces: string[] = []): ValidationResult {
+-    return validatePatch(patch, {
++    const lib = this.workspace(ws, replaces)
++    const result = validatePatch(patch, {
+       ontology: this.ontology,
+-      library: this.workspace(ws, replaces),
++      library: lib,
+       scenario: req?.scenario,
+       regression: [...this.regression, ...(ws?.regression ?? [])].filter((r) => !replaces.includes(r.rule)),
+     })
++    if (!result.ok) return result
++    const lunch = this.economy(patch, lib)
++    return lunch ? { ...result, ok: false, errors: [...result.errors, lunch] } : result
++  }
++
++  /**
++   * The economy check (economy.ts): with this patch's conversions (its rules, its new types'
++   * recipes and breaking down) among the world's, does any mix of them make more than it takes,
++   * where none did before? Then it says which steps, and what they make from nothing.
++   */
++  private economy(patch: Patch, lib: RuleLibrary): string | undefined {
++    const rules = patch.artifacts.flatMap((a) => (a.kind === 'rule' ? [a.rule] : []))
++    const types = patch.artifacts.flatMap((a) => (a.kind === 'type' ? [a.type] : []))
++    if (!rules.length && !types.length) return undefined
++    const before = this.fullOntology(lib)
++    const after: Ontology = { ...before, types: { ...before.types, ...Object.fromEntries(types.map((t) => [t.id, t])) } }
++    const known = [...lib.rules.values()]
++    const old = economySteps(before, known, RECOVERY)
++    const all = economySteps(after, [...known, ...rules], RECOVERY)
++    const oldNames = new Set(old.map((s) => s.name))
++    const fresh = all.filter((s) => !oldNames.has(s.name) || types.some((t) => s.name.endsWith(` ${t.id}`)))
++    if (!fresh.length) return undefined
++    const pool = connected(all, fresh)
++    const lunch = freeLunch(pool)
++    if (!lunch || freeLunch(pool.filter((s) => oldNames.has(s.name) && !fresh.includes(s)))) return undefined
++    const fmt = (n: number) => (Math.round(n * 100) / 100).toString()
++    return `economy: these conversions together make something from nothing (world-model.md §8.4) — ${lunch.uses.map((u) => `${u.step} ×${fmt(u.times)}`).join(', ')} leave more ${lunch.makes.map((m) => `${m.type} (+${fmt(m.n)})`).join(', ')} than they take. Make the outcome take as much as it gives, or give less.`
+   }
+ 
+   /**
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 51cf4fa5..3e326671 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -75,8 +75,14 @@ class Gate {
+ 
+ export class Modder {
+   private inflight = new Map<string, Promise<ResolveReply>>()
+-  /** Designs, one at a time by default (harness concurrency.design): what one patch adds, the next request sees. */
+-  private design = new Gate(() => this.opts.state.harness().concurrency?.design ?? 1)
++  /**
++   * Designs run in parallel (harness concurrency.design at once, live first): each is worked and
++   * validated in its own sandbox, and the commit re-validates against the library as it is then.
++   * Requests whose patches would be written in the same place queue in one lane (laneOf), so the
++   * later one sees what the earlier committed and is often answered by it.
++   */
++  private design = new Gate(() => this.opts.state.harness().concurrency?.design ?? 4)
++  private lanes = new Map<string, Promise<void>>()
+   /** Work after the reply: reflections, late reviews, escalations, revisions (harness concurrency.background at once). */
+   private jobs: { what: string; job: () => Promise<void> }[] = []
+   private running = 0
+@@ -206,9 +212,10 @@ export class Modder {
+     }
+   }
+ 
+-  /** One design at a time (live first); a request that waited is answered by what was committed meanwhile, if it can be. */
++  /** A design in its lane, then in a slot (live first); one that waited is answered by what was committed meanwhile, if it can be. */
+   private async episode(req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, eo: EpisodeOptions): Promise<ResolveReply> {
+     if (!this.progress.has(sig.key)) this.progress.set(sig.key, { stage: 'queued' })
++    const leave = await this.enterLane(laneOf(req))
+     const release = await this.design.acquire(eo.profile === 'live' ? 0 : 1)
+     try {
+       if (!eo.revise) {
+@@ -218,10 +225,25 @@ export class Modder {
+       return await this.work(req, ws, sig, eo)
+     } finally {
+       release()
++      leave()
+       this.progress.delete(sig.key)
+     }
+   }
+ 
++  /** Wait for the designs ahead in this lane; the returned function lets the next one in. */
++  private async enterLane(lane: string): Promise<() => void> {
++    const ahead = this.lanes.get(lane) ?? Promise.resolve()
++    let done!: () => void
++    const mine = new Promise<void>((r) => (done = r))
++    const tail = ahead.then(() => mine)
++    this.lanes.set(lane, tail)
++    await ahead
++    return () => {
++      done()
++      if (this.lanes.get(lane) === tail) this.lanes.delete(lane)
++    }
++  }
++
+   private async work(req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, eo: EpisodeOptions): Promise<ResolveReply> {
+     const t0 = Date.now()
+     const { state, library } = this.opts
+@@ -291,7 +313,7 @@ export class Modder {
+           creations = ask.create
+           at({ stage: 'create', creating: creations.map((c) => c.name) })
+           ep.attempts.push({ phase, errors: [], warnings: [], raw: answer.slice(0, 2000) })
+-          retry(createUser(creations), 'create')
++          retry(createUser(creations, Object.keys(ctx.ontology.materials ?? {})), 'create')
+           continue
+         }
+         if (ask) {
+@@ -658,3 +680,14 @@ function routeOf(j: unknown): { need?: Need[]; create?: Creation[] } | undefined
+     : []
+   return create.length ? { create } : undefined
+ }
++
++/**
++ * Where a request's patch is written: its rule belongs to the host, and answers one kind of event.
++ * Patches are usually written for a class (all creatures, every material), so the lane is the
++ * event kind and the host type's first two segments: two requests in one lane would likely write
++ * the same rule, and queue; any others are designed side by side.
++ */
++export function laneOf(req: ModRequest): string {
++  const host = req.event.host?.type.split('/').slice(0, 2).join('/') ?? '-'
++  return `${req.event.kind}|${host}`
++}
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index 8199571f..a3322089 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -263,14 +263,18 @@ export function findUser(needs: Need[], candidates: Map<string, string[]>, catal
+ }
+ 
+ /** Create: define the new types in the patch, beside the rule that makes them. */
+-export function createUser(creations: Creation[]): string {
++export function createUser(creations: Creation[], materials: string[] = []): string {
+   return [
+     '# Create',
+     `The world is making ${creations.length === 1 ? 'a new thing' : 'new things'}: ${creations.map((c) => `${c.id} (${c.name.en} / ${c.name.zh})`).join(', ')}.`,
+     'Write the patch with, for each, a type artifact beside your rule(s):',
+-    '{"kind": "type", "type": {"id": "<parent>/<snake_case>", "name": {"en": "...", "zh": "..."}, "tags": ["only what it adds to its parent"], "props": {}}}',
++    '{"kind": "type", "type": {"id": "<parent>/<snake_case>", "name": {"en": "...", "zh": "..."}, "tags": ["only what it adds to its parent"], "props": {"material": "<one of the materials>"}, "makeup": [{"type": "<a type the world has>", "count": 1}], "station": "hands | workbench (optional)"}}',
+     '- The parent must exist; the new type inherits its tags and its rules, so choose the parent whose behaviour fits (an ingot under item/material, a dish under item/food).',
+     '- Its name is what a player would call it, in both languages; it must not be another name for a thing the world has.',
++    `- props.material: what it is made of, one of: ${materials.join(', ') || '(see the ModSpec)'}.`,
++    '- makeup: the things it is made of, by type and count (an iron ingot: one iron ore); it is also what it leaves when broken, so it takes no more than the outcome took to make it.',
++    '- station (optional): "hands" or "workbench" when a player could also make it there from its makeup; leave it out when only your rule makes it (smelting in a forge).',
++    '- A new kind of ground (tile/...) cannot be made; make a thing that lies on the cell instead.',
+     '- Do not draw it: an artist draws its icon next.',
+     'Answer with ONLY the JSON object {"patch": {"artifacts": [...]}, "summary": "..."}.',
+   ].join('\n')
+diff --git a/packages/tools/src/eval-objects.ts b/packages/tools/src/eval-objects.ts
+index cd385240..968aef0b 100644
+--- a/packages/tools/src/eval-objects.ts
++++ b/packages/tools/src/eval-objects.ts
+@@ -83,7 +83,7 @@ interface Result {
+   cost?: number
+   s: number
+   rules: { id: string; doc?: string }[]
+-  types: { id: string; name: unknown; tags?: string[] }[]
++  types: { id: string; name: unknown; tags?: string[]; material?: unknown; makeup?: unknown }[]
+   pictures: string[]
+ }
+ const results: Result[] = []
+@@ -146,7 +146,7 @@ for (const c of cases) {
+   const cost = eps.reduce((a, e) => a + (e.usage.cost ?? 0), 0)
+   const calls = eps.reduce((a, e) => a + e.usage.calls, 0)
+   const pictures = types.filter((t) => t.art).map((t) => picture(t.id, t.art!))
+-  const r: Result = { case: c.name, kind: c.find ? 'find' : 'create', pass, why, holes, routes: eps.map((e) => e.route ?? []), needed: eps.flatMap((e) => e.needed ?? []), calls, cost, s: (Date.now() - t0) / 1000, rules: rules.map((x) => ({ id: x.id, doc: x.doc })), types: types.map((t) => ({ id: t.id, name: t.name, tags: t.tags })), pictures }
++  const r: Result = { case: c.name, kind: c.find ? 'find' : 'create', pass, why, holes, routes: eps.map((e) => e.route ?? []), needed: eps.flatMap((e) => e.needed ?? []), calls, cost, s: (Date.now() - t0) / 1000, rules: rules.map((x) => ({ id: x.id, doc: x.doc })), types: types.map((t) => ({ id: t.id, name: t.name, tags: t.tags, material: t.props?.material, makeup: t.makeup })), pictures }
+   results.push(r)
+   console.log(`  ${pass ? 'PASS' : 'FAIL'} — ${why}`)
+   console.log(`  holes: ${holes}`)

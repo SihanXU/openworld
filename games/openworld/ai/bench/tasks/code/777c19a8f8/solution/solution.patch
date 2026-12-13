@@ -1,0 +1,639 @@
+diff --git a/packages/content/src/ford.ts b/packages/content/src/ford.ts
+index 06fa86cb..f648279c 100644
+--- a/packages/content/src/ford.ts
++++ b/packages/content/src/ford.ts
+@@ -7,7 +7,7 @@
+ // `quest` prop: the story's rules keep the facts (others notify it), and the world's own patches
+ // may not touch them (design.md §5.11).
+ 
+-import type { Cond, Effect, Invariant, RoleName, Rule, Selector, Text } from '@lsw/engine'
++import type { Cond, Effect, Invariant, Lesson, RoleName, Rule, Selector, Text } from '@lsw/engine'
+ import { QUEST_OBJECTIVES, QUEST_RULES } from './quest.ts'
+ import { BOSS_RULES } from './bosses.ts'
+ 
+@@ -19,6 +19,8 @@ export interface Objective {
+   title: Text
+   hint: Text
+   progress?: { fact: string; need: number; label: Text }[]
++  /** The stage's lessons, in order (docs/prologue.md, the drills). */
++  lessons?: Lesson[]
+ }
+ 
+ export const OBJECTIVES: Record<number, Objective> = {
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 9d99e884..d1784bb8 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -451,7 +451,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/build/stakes', 'stakes', '木桩', ['wooden', 'flammable']),
+   F('fixture/build/post', 'sign post', '牌子立柱', ['wooden', 'flammable']),
+   F('fixture/build/ring', 'stone ring', '石圈', ['stone']),
+-  F('fixture/dummy', 'training dummy', '训练假人', ['wooden', 'flammable', 'straw'], { solid: true }),
++  // a training dummy: knocked down it stands up again (train/dummy), for practising blows (the tutorial's)
++  F('fixture/dummy', 'training dummy', '训练假人', ['wooden', 'flammable', 'straw'], { solid: true, props: { material: 'wood', maxHp: 12, hp: 12 } }),
+   F('fixture/scarecrow', 'scarecrow', '稻草人', ['straw', 'cloth', 'wooden', 'flammable'], { solid: true }),
+ ]
+ 
+diff --git a/packages/content/src/prologue.ts b/packages/content/src/prologue.ts
+index 7aa814ea..1303c7e0 100644
+--- a/packages/content/src/prologue.ts
++++ b/packages/content/src/prologue.ts
+@@ -4,7 +4,7 @@
+ // it on and let Pip, the fairy, say one line each; the objectives are what the HUD shows meanwhile.
+ // Every beat waits for a state, never for a path: whatever gets the player there counts.
+ 
+-import type { StepCond, StepDef, Text } from '@lsw/engine'
++import type { Lesson, StepCond, StepDef, Text } from '@lsw/engine'
+ import type { Objective } from './ford.ts'
+ 
+ const L = (en: string, zh: string): Text => ({ en, zh })
+@@ -21,6 +21,65 @@ export const TUTORIAL_OPEN = 'tutorial.open'
+ /** The tutorial's last stage: the way out is open, down to the foot. */
+ export const TUTORIAL_DONE = 8
+ 
++/** Where the tutorial teaches the house (docs/prologue.md): the bed at its heart, walls north, west and east, the door south — the first wall goes on this outline. */
++export const TUTORIAL_HOUSE = { bed: [20, 12], walls: [[20, 11], [19, 12], [21, 12]], door: [20, 13] } as const
++/** Where the training dummy stands, beside the house. */
++export const TUTORIAL_DUMMY = [23, 13] as const
++/** Where one walks to first (the move lesson), a few steps from where one comes round. */
++const FIRST_SPOT = [15, 12] as const
++
++const cells = (xs: readonly (readonly [number, number])[]): [number, number][] => xs.map(([x, y]) => [x, y])
++
++/**
++ * The tutorial's lessons, by stage (docs/prologue.md, the drills): each teaches one thing by the deed —
++ * a thing spotlit, the key drawn over it, the keys it does not teach locked (the first ones only), done
++ * when the state holds. A lock never keeps one from what the lesson itself needs (gathering for the
++ * campfire, wood for the walls), so it cannot leave one stuck. One short line each; the stages' hints
++ * stay for E on Pip.
++ */
++export const TUTORIAL_LESSONS: Record<number, Lesson[]> = {
++  1: [
++    { id: 'move', say: L('Over here — WASD walks.', '到这儿来——WASD 走路。'), key: 'WASD', focus: { spot: [...FIRST_SPOT] }, allow: ['move'], done: { spot: { x: FIRST_SPOT[0], y: FIRST_SPOT[1], r: 0 } } },
++    { id: 'take', say: L('Berries! Stand by them and press F.', '浆果！站到旁边按 F 捡起来。'), key: 'F', focus: { type: 'item/food/berries' }, allow: ['move', 'take'], done: { carrying: 'item/food/berries' } },
++    { id: 'hold', say: L('Take them in hand: their number on the toolbar.', '拿到手上：按快捷栏上它们那一格的数字。'), key: '1–0', focus: { ui: 'slot:item/food/berries' }, allow: ['move', 'select'], done: { holding: 'item/food/berries' } },
++    { id: 'eat', say: L('A right click eats what you hold.', '右键吃掉手里的东西。'), key: 'RMB', focus: { self: true }, allow: ['move', 'select', 'self'], done: { facts: { 'prologue.meals': { gte: 1 } } } },
++  ],
++  2: [
++    { id: 'bag', say: L('I opens your bag: everything you carry.', '按 I 打开背包：身上的东西都在里面。'), key: 'I', focus: { ui: 'bag' }, allow: ['move', 'bag'], done: { facts: { 'ui.bag': { gte: 1 } } } },
++    { id: 'stick', say: L('A stick — F.', '一根树枝——按 F。'), key: 'F', focus: { type: 'item/material/stick' }, done: { carrying: 'item/material/stick' } },
++    { id: 'stone', say: L('A stone.', '一块石头。'), key: 'F', focus: { type: 'item/material/stone' }, done: { carrying: 'item/material/stone' } },
++    { id: 'grass', say: L('And a tuft of grass.', '再来一把草。'), key: 'F', focus: { type: 'item/material/grass' }, done: { carrying: 'item/material/grass' } },
++  ],
++  3: [
++    { id: 'craft', say: L('C opens crafting. Make the stone axe.', '按 C 打开制作，做一把石斧。'), key: 'C', focus: { ui: 'craft:item/weapon/blade/axe' }, allow: ['move', 'craft'], only: ['item/weapon/blade/axe'], done: { carrying: 'item/weapon/blade/axe' } },
++  ],
++  4: [
++    { id: 'hold-axe', say: L('The axe in hand.', '把斧头拿到手上。'), key: '1–0', focus: { ui: 'slot:item/weapon/blade/axe' }, allow: ['move', 'select'], done: { holding: 'item/weapon/blade/axe' } },
++    { id: 'chop', say: L('A tree in the grove: left click, again and again.', '东边林子里的树：左键，一下一下砍。'), key: 'LMB', focus: { terrain: 'tree', from: [27, 12] }, allow: ['move', 'select', 'use'], done: { carrying: 'item/material/log' } },
++    { id: 'split', say: L('C: the logs into planks — the axe at hand does it.', '按 C：把原木做成木板——身上有斧头就行。'), key: 'C', focus: { ui: 'craft:item/material/plank' }, allow: ['move', 'select', 'use', 'craft'], only: ['item/material/plank'], done: { carrying: 'item/material/plank' } },
++  ],
++  5: [
++    { id: 'campfire', say: L('B opens building: set a campfire down.', '按 B 打开建造：放一堆营火。'), key: 'B', focus: { ui: 'build:campfire' }, allow: ['move', 'build', 'take'], only: ['campfire'], done: { near: { type: 'fixture/light/campfire', r: 12 } } },
++    { id: 'torch', say: L('C: a torch — a stick and grass.', '按 C 做一支火把：树枝加草。'), key: 'C', focus: { ui: 'craft:item/light/torch' }, done: { carrying: 'item/light/torch' } },
++    { id: 'light', say: L('Torch in hand, left click the fire.', '拿着火把，左键点营火。'), key: 'LMB', focus: { type: 'fixture/light/campfire' }, done: { near: { type: 'fixture/light/campfire', r: 12, status: 'lit' } } },
++  ],
++  6: [
++    { id: 'wall', say: L('B: a wall — the first one on the outline.', '按 B 选墙——第一面放在画好的轮廓上。'), key: 'B', focus: { cells: cells(TUTORIAL_HOUSE.walls), ui: 'build:put:structure/wall' }, allow: ['move', 'build', 'put', 'select', 'craft', 'use', 'take'], only: ['structure/wall'], cells: cells(TUTORIAL_HOUSE.walls), done: { on: { type: 'structure/wall', cells: cells(TUTORIAL_HOUSE.walls) } } },
++    { id: 'door', say: L('Walls round, and a door.', '把墙围起来，再装一扇门。'), key: 'B', focus: { cells: cells([TUTORIAL_HOUSE.door]), ui: 'build:put:structure/door' }, done: { near: { type: 'structure/door', r: 10 } } },
++    { id: 'bed', say: L('A bed inside.', '屋里放一张床。'), key: 'B', focus: { cells: cells([TUTORIAL_HOUSE.bed]), ui: 'build:put:fixture/furniture/bed' }, done: { near: { type: 'fixture/furniture/bed', r: 10 } } },
++    { id: 'ceiling', say: L('Now a ceiling: in B choose the floor, and R makes it the ceiling.', '最后是天花板：在 B 里选地板，按 R 切成天花板。'), key: 'R', focus: { ui: 'build:put:structure/floor' }, done: { room: 'bedroom' } },
++  ],
++  7: [
++    { id: 'chooser', say: L('Hold E on the bed: every layer of a cell, to choose from.', '对着床长按 E：一格里的每一层都列出来，任你选。'), key: 'hold E', focus: { type: 'fixture/furniture/bed' }, done: { facts: { 'ui.chooser': { gte: 1 } } } },
++    { id: 'dummy', say: L('A dummy by the house: left click until it topples.', '屋旁有个假人：左键打，直到把它打倒。'), key: 'LMB', focus: { type: 'fixture/dummy' }, allow: ['move', 'select', 'use'], done: { facts: { 'tutorial.dummy': { gte: 1 } } } },
++    { id: 'shut', say: L('Before dark, shut the door: E.', '天黑前关上门：按 E。'), key: 'E', focus: { type: 'structure/door' }, done: { near: { type: 'structure/door', r: 10, exact: true } } },
++    { id: 'sleep', say: L('Then sleep in your bed: E.', '然后上床睡觉：按 E。'), key: 'E', focus: { type: 'fixture/furniture/bed' }, done: { statuses: { asleep: true } } },
++  ],
++  [TUTORIAL_DONE]: [
++    { id: 'map', say: L('M: the world map — every place you have been.', '按 M 打开世界地图：去过的地方都在上面。'), key: 'M', focus: { ui: 'map' }, done: { facts: { 'ui.map': { gte: 1 } } } },
++  ],
++}
++
+ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
+   1: { title: L('Find something to eat', '找点吃的'), hint: L('WASD moves you. F picks up what you point at; hold it (1–0) and right click to eat it.', 'WASD 移动。F 捡起鼠标指着的东西；用 1–0 拿在手上，右键吃掉。') },
+   2: { title: L('Gather sticks, stones and grass', '收集树枝、石头和草'), hint: L('They lie about the clearing, and more turn up. F picks them up; Tab shows the bag.', '空地上到处都有，而且会不断长出来。F 捡起来；Tab 打开背包。') },
+@@ -30,9 +89,13 @@ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
+   6: { title: L('Build a house with a bed', '盖一间有床的屋子'), hint: L('C makes walls, a door, a floor and a bed from planks. G sets them down: walls and a door round you, the bed at your feet. The floor over your head is the ceiling: hold G and choose The ceiling (or in the build palette, B, R turns a floor into a ceiling).', 'C 用木板做墙、门、地板和床。G 放下：墙和门围住自己，床放在脚下。头顶那块是天花板：长按 G 选“天花板”（或在建造模式 B 里按 R 把地板切换成天花板）。') },
+   7: { title: L('Get through the night', '熬过这一夜'), hint: L('Things walk in the dark. Sleep in your bed (E) — not on an empty stomach, or hunger wakes you in the night. At first light we go.', '天黑以后会有东西出来游荡。在床上睡一觉（E）——别空着肚子睡，不然会半夜饿醒。天一亮我们就出发。') },
+   [TUTORIAL_DONE]: { title: L('Take the path south', '沿小路往南走'), hint: L('The path out of the clearing runs south, down to the foot of the mountain.', '空地南边的小路通往山脚。') },
++}
++for (const [stage, lessons] of Object.entries(TUTORIAL_LESSONS)) PROLOGUE_OBJECTIVES[Number(stage)] = { ...PROLOGUE_OBJECTIVES[Number(stage)], lessons }
++const PROLOGUE_REST: Record<number, Objective> = {
+   [PROLOGUE_AT_FOOT]: { title: L('Try something the world has never seen', '做一件世界从没见过的事'), hint: L('Use what you hold on the old seal stone, put something on it, strike it — anything. The world learns.', '拿着东西对古老的封印石用一用、放点东西上去、打它一下——什么都行。世界会学习。') },
+   [PROLOGUE_AT_FOOT + 1]: { title: L('Down to the Ford', '下山去渡口'), hint: L('The trail runs south off the mountain. J: the Threadbook keeps what the world has learned.', '小路往南下山。J：织线簿记着世界学会的事。') },
+ }
++Object.assign(PROLOGUE_OBJECTIVES, PROLOGUE_REST)
+ 
+ /** Every prologue beat waits for its stage too: once past it, it never fires (nor pulls the stage back). */
+ const at = (stage: number, when: StepCond = {}): StepCond => ({ ...when, props: { ...when.props, prologue: stage } })
+@@ -43,37 +106,37 @@ export const PROLOGUE_BEATS: StepDef[] = [
+     id: 'tut_wake',
+     when: { map: 'tutorial', statuses: { out_cold: false }, props: { prologue: { lt: 1 } } },
+     props: { prologue: 1 },
+-    say: L('Hey! You are awake at last! I am Pip — a fairy, and from today I go where you go. You must be starving — there are berries on the ground. F picks them up, a right click eats.', '嘿！你终于醒啦！我是小啾，是个精灵，从今天起你去哪儿我就去哪儿。你一定饿坏了吧——地上有浆果。按 F 捡起来，右键就能吃。'),
++    say: L('Hey! You are awake at last! I am Pip — a fairy, and from today I go where you go.', '嘿！你终于醒啦！我是小啾，是个精灵，从今天起你去哪儿我就去哪儿。'),
+   },
+   {
+     id: 'tut_ate',
+     when: at(1, { facts: { 'prologue.meals': { gte: 1 } } }),
+     props: { prologue: 2 },
+-    say: L('Better! To make anything we need sticks, stones and grass. They lie all about — F picks them up.', '好多了吧！要做东西，得先有树枝、石头和草。到处都有——按 F 捡起来。'),
++    say: L('Better! To make anything we need sticks, stones and grass.', '好多了吧！要做东西，得先有树枝、石头和草。'),
+   },
+   {
+     id: 'tut_gathered',
+     when: at(2, { carrying: ['item/material/stick', 'item/material/stone', 'item/material/grass'] }),
+     props: { prologue: 3 },
+-    say: L('That is an axe\'s worth! C opens crafting — make a stone axe.', '这些够做一把斧头了！按 C 打开制作，做一把石斧。'),
++    say: L('That is an axe\'s worth!', '这些够做一把斧头了！'),
+   },
+   {
+     id: 'tut_axe',
+     when: at(3, { carrying: 'item/weapon/blade/axe' }),
+     props: { prologue: 4 },
+-    say: L('An axe! Hold it and left click a tree in the grove. Then the axe on a log splits it into planks.', '斧头！拿在手上，左键点东边林子里的树。再用斧头点原木，就能劈成木板。'),
++    say: L('An axe! Now wood.', '斧头！该去砍木头了。'),
+   },
+   {
+     id: 'tut_planks',
+     when: at(4, { carrying: 'item/material/plank' }),
+     props: { prologue: 5 },
+-    say: L('Planks! Night comes early in the woods, and things walk in the dark. A fire first: B, a ring of stones and sticks — and a torch to light it (C).', '木板！林子里天黑得早，天黑以后会有东西出来游荡。先生火：按 B 用石头和树枝围一堆营火，再做支火把（C）点着它。'),
++    say: L('Planks! Night comes early in the woods, and things walk in the dark. A fire first.', '木板！林子里天黑得早，天黑以后会有东西出来游荡。先生火。'),
+   },
+   {
+     id: 'tut_fire',
+     when: at(5, { near: { type: 'fixture/light/campfire', r: 12, status: 'lit' } }),
+     props: { prologue: 6 },
+-    say: L('Warm! Now a roof over your head: walls and a door round you, a bed at your feet and a ceiling over it all. C makes them from planks; G sets them down (hold G for the ceiling).', '暖和了！现在给自己盖个顶：墙和门围住自己，床放在脚下，再在头顶铺上天花板。C 用木板做，G 放下（长按 G 选天花板）。'),
++    say: L('Warm! Now a roof over your head.', '暖和了！现在给自己盖个屋子。'),
+   },
+   {
+     id: 'tut_house',
+diff --git a/packages/content/src/quest.ts b/packages/content/src/quest.ts
+index faf80c6e..07c36e0f 100644
+--- a/packages/content/src/quest.ts
++++ b/packages/content/src/quest.ts
+@@ -220,7 +220,11 @@ export const QUEST_RULES: Rule[] = [
+     tree: IF(
+       what('waypoint'),
+       DO({ op: 'addProp', key: 'waypoints.attuned', delta: 1 }),
+-      IF(what('meal'), DO({ op: 'addProp', key: 'prologue.meals', delta: 1 }), IF(what('experiment'), DO({ op: 'addProp', key: 'world.experiments', delta: 1 }))),
++      IF(
++        what('meal'),
++        DO({ op: 'addProp', key: 'prologue.meals', delta: 1 }),
++        IF(what('experiment'), DO({ op: 'addProp', key: 'world.experiments', delta: 1 }), IF(what('dummy'), DO({ op: 'addProp', key: 'tutorial.dummy', delta: 1 }))),
++      ),
+     ),
+   }),
+ ]
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index d9be3e58..6f773f88 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -368,6 +368,14 @@ const BODIES: Rule[] = [
+     on: 'time/period',
+     tree: IF(param('status', 'adrenaline'), DO({ op: 'heal', amount: 1 }), 'inherit'),
+   }),
++  rule({
++    id: 'train/dummy',
++    label: L('Strike {target}', '打{target}'),
++    doc: 'A training dummy knocked down (no health left) stands up again, whole, and the story hears of it (the tutorial\'s blow lesson waits on it).',
++    host: { type: 'fixture/dummy' },
++    on: 'threshold/cross',
++    tree: IF(param('name', 'broken'), DO(vfx('poof', 'tileOf:host'), { op: 'heal', amount: 99 }, emit('notify', 'story', { what: 'dummy' }), log('{host} topples, and rocks upright again.', '{host}被打倒了，又晃晃悠悠地立了起来。')), 'inherit'),
++  }),
+   rule({
+     id: 'body/hungry',
+     doc: 'Under six tenths of a full food bar one is hungry (hunger falls slowly then: a body goes days without food); fed over it again, one is not.',
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index e6d58550..5628ba10 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -24,7 +24,7 @@ import { isRoot } from './rules.ts'
+ import { parseCellId } from './cells.ts'
+ import type { Engine } from './engine.ts'
+ import type { Writer } from './world.ts'
+-import type { Aim, Dir, Entity, Id, Place, Plan, Pos, PropValue, Recipe, Ref, SkillDef, Text, Verb } from './types.ts'
++import type { Aim, Dir, Entity, Id, LessonInput, Place, Plan, Pos, PropValue, Recipe, Ref, SkillDef, Text, Verb } from './types.ts'
+ import { cannotLearn, skillsOf } from './progression.ts'
+ import { companionsOf, nearAttunedWaypoint } from './boons.ts'
+ import { OFFHAND, PROFESSION_LEVEL, canWield, cannotChoose, itemProfession, type ProfessionDef, type ProfessionRefusal } from './profession.ts'
+@@ -394,9 +394,34 @@ export class Controls {
+ 
+   // ---------------------------------------------------------------- running
+ 
++  /** Answering a question: its plan passed the lesson's gate when it was asked. */
++  private answering = false
++  /** When a refusal was last shown (the key shakes once, not every tick a key is held). */
++  private refused = -Infinity
++
++  /**
++   * May the keys do this now (docs/prologue.md, the drills)? A lesson at hand that names what works
++   * lets nothing else; making and setting down only what it names (`only`), and that only where it
++   * names (`cells`). A refusal is shown (the key shakes, the companion repeats the lesson). It is the
++   * keys' own concern: which actor they move is never asked.
++   */
++  allows(input: LessonInput, what?: { type?: string; at?: { x: number; y: number } }): boolean {
++    const l = this.eng.story.lesson()?.def
++    if (!l?.allow) return true
++    let ok = l.allow.includes(input)
++    const named = !!what?.type && !!l.only?.includes(what.type)
++    if (ok && l.only && what?.type && (input === 'craft' || input === 'build' || input === 'put')) ok = named
++    if (ok && named && l.cells && what?.at) ok = l.cells.some(([x, y]) => x === what.at!.x && y === what.at!.y)
++    if (!ok && this.w.state.tick - this.refused >= 5) {
++      this.refused = this.w.state.tick
++      this.w.fx.push({ t: 'lesson', blocked: input })
++    }
++    return ok
++  }
++
+   /** The attack key: a blow in the facing direction (the engine's cooldown paces a held key). */
+   strike(): void {
+-    if (this.eng.busy(this.w.player)) return
++    if (this.eng.busy(this.w.player) || !this.allows('use')) return
+     this.eng.playerAttack()
+   }
+ 
+@@ -405,6 +430,8 @@ export class Controls {
+     const eng = this.eng
+     const w = this.w
+     const p = w.player
++    // a lesson at hand: only what it teaches (setting a thing down, only that thing, only where it says)
++    if (!this.answering && !this.allows(plan.key, plan.key === 'put' ? { type: this.entity(plan.instrument)?.type, at: plan.at } : undefined)) return {}
+     if (eng.busy(p)) return {}
+     this.face(plan.at)
+     // the build palette's turn (R): one faces that way setting it down (stairs go up that way)
+@@ -430,7 +457,13 @@ export class Controls {
+     const q = this.w.state.question
+     if (!q) return
+     delete this.w.state.question
+-    if (yes) this.run(q.plan, true)
++    // what was asked was let through the lesson's gate when it was asked
++    this.answering = true
++    try {
++      if (yes) this.run(q.plan, true)
++    } finally {
++      this.answering = false
++    }
+   }
+ 
+   /** The inventory's context menu: a key's act on an item in the bag (or in an open chest). */
+@@ -544,7 +577,7 @@ export class Controls {
+ 
+   select(i: number): void {
+     const p = this.w.player
+-    if (i < 0 || i >= ROW || this.eng.busy(p)) return
++    if (i < 0 || i >= ROW || this.eng.busy(p) || !this.allows('select')) return
+     this.stow()
+     p.selected = i
+     this.sync()
+@@ -733,6 +766,12 @@ export class Controls {
+ 
+   /** The crafting panel: an act of crafting (the recipe's needs are used up, what it makes goes into the bag). */
+   craft(r: Recipe): boolean {
++    // the crafting panel (C): a lesson at hand may let it make only what it teaches
++    return this.allows('craft', { type: r.make.type }) && this.makeOne(r)
++  }
++
++  /** Make it from what is carried (the panel's, and the palette's when none is carried). */
++  private makeOne(r: Recipe): boolean {
+     const p = this.w.player
+     if (this.eng.busy(p) || !this.canCraft(r)) return false
+     this.stow()
+@@ -810,10 +849,11 @@ export class Controls {
+ 
+   /** Set a type down at the aim — or (`up`) in the ceiling over it (the build palette): one carried, or one made from what is carried first; facing a way (stairs go up it). */
+   place(type: string, aim: Aim, facing?: Dir, up = false): boolean {
+-    if (this.eng.busy(this.w.player) || !this.previewPlace(type, aim, up).ok) return false
++    if (this.eng.busy(this.w.player) || !this.previewPlace(type, aim, up).ok || !this.allows('build', { type, at: aim })) return false
+     if (!this.carriedOf(type)) {
+       const r = this.recipeFor(type)
+-      if (!r || !this.craft(r)) return false
++      // made on the spot to be set down: the palette's own (a lesson that lets it set one down lets it make one)
++      if (!r || !this.makeOne(r)) return false
+     }
+     const thing = this.carriedOf(type)
+     const plan = thing && this.planPut(thing.id, aim, up)
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 7ae00c56..f6d25942 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -1126,6 +1126,8 @@ export class Engine {
+   /** Player movement request (held direction); respects speed. `walk` (Shift) is slower than the default run. */
+   movePlayer(dir: Dir, walk = false): boolean {
+     const p = this.world.player
++    // a lesson at hand that does not let the keys move (docs/prologue.md, the drills)
++    if (!this.controls.allows('move')) return false
+     if (!this.ready(p.id) || this.pendingTransition) {
+       if (!this.busy(p)) p.facing = dir
+       return false
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 1ebaaf7a..0b3d8c4c 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -2,7 +2,7 @@
+ 
+ import type { Calendar } from './calendar.ts'
+ import type { Engine } from './engine.ts'
+-import type { Appearance, BossState, Dir, FxEvent, Id, PropValue, SceneState, Text } from './types.ts'
++import type { Appearance, BossState, Dir, FxEvent, Id, LessonInput, PropValue, SceneState, Text } from './types.ts'
+ import { SLOT_COUNT } from './controls.ts'
+ import { parseCellId } from './cells.ts'
+ import { skillsOf } from './progression.ts'
+@@ -136,11 +136,64 @@ export interface Frame {
+   prompt?: Prompt
+   /** Quests: the marks over the people on this map ('!' to give, '?' to take back), and the player's log. */
+   quests: { marks: Record<Id, '!' | '?'>; log: QuestView[] }
++  /** The lesson at hand (docs/prologue.md, the drills): what to spotlight, the key to draw, what the keys may do. */
++  lesson?: LessonView
++}
++
++/** A lesson as the view shows it: its focus resolved to a thing, a cell, cells or a panel's part. */
++export interface LessonView {
++  id: string
++  key?: string
++  /** The inputs that work (none: all). */
++  allow?: LessonInput[]
++  only?: string[]
++  focus?: { id?: Id; tile?: [number, number]; cells?: [number, number][]; ui?: string }
++  /** Which of its stage's lessons it is, and how many there are. */
++  index: number
++  total: number
+ }
+ 
+ /** How forgiving a game is of a fall (chosen at a new game): get up where one fell, rise at home leaving what one carried, or one life. */
+ export type Difficulty = 'easy' | 'normal' | 'hardcore'
+ 
++/**
++ * The lesson at hand, as the view shows it (docs/prologue.md, the drills): its focus resolved — the
++ * nearest thing of a type on the player's map (with a status), the nearest cell of a terrain, the
++ * player, a spot, cells (an outline), or a panel's part the view finds itself.
++ */
++function lessonView(eng: Engine): LessonView | undefined {
++  const at = eng.story.lesson()
++  if (!at) return undefined
++  const w = eng.world
++  const { def } = at
++  const p = w.player
++  const pos = w.posOf(p)
++  const f = def.focus
++  let focus: LessonView['focus']
++  if (f && pos) {
++    const d = (x: number, y: number) => Math.max(Math.abs(x - pos.x), Math.abs(y - pos.y))
++    if (f.self) focus = { id: p.id }
++    else if (f.type) {
++      const near = w
++        .entitiesOnMap(pos.map)
++        .filter((e) => e.place.on === 'tile' && e.id !== p.id && e.type.startsWith(f.type!) && (!f.status || w.hasStatus({ e: e.id }, f.status)))
++        .sort((a, b) => (a.place.on === 'tile' && b.place.on === 'tile' ? d(a.place.x, a.place.y) - d(b.place.x, b.place.y) : 0))[0]
++      if (near) focus = { id: near.id }
++    } else if (f.terrain) {
++      let best: [number, number] | undefined
++      const [ox, oy] = f.from ?? [pos.x, pos.y]
++      const from = (x: number, y: number) => Math.max(Math.abs(x - ox), Math.abs(y - oy))
++      for (let r = 0; r <= 24 && !best; r++)
++        for (let y = oy - r; y <= oy + r && !best; y++)
++          for (let x = ox - r; x <= ox + r && !best; x++) if (from(x, y) === r && w.terrainAt(pos.map, x, y) === f.terrain) best = [x, y]
++      if (best) focus = { tile: best }
++    } else if (f.spot) focus = { tile: f.spot }
++    if (f.cells) focus = { ...focus, cells: f.cells }
++    if (f.ui) focus = { ...focus, ui: f.ui }
++  }
++  return { id: def.id, key: def.key, ...(def.allow && { allow: def.allow }), ...(def.only && { only: def.only }), ...(focus && { focus }), index: at.index, total: at.total }
++}
++
+ /** The game's difficulty (the story keeps it; a game from before it was chosen is normal). */
+ export function difficultyOf(eng: Engine): Difficulty {
+   const d = eng.world.fact('game.difficulty')
+@@ -338,6 +391,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+     quests: questsOf(eng, entities),
+     ...(fallen(eng) && { fallen: fallen(eng) }),
+     facts: { ...(w.story?.props ?? {}) },
++    ...((lesson) => lesson && { lesson })(lessonView(eng)),
+     container: box && {
+       id: box.id,
+       name: box.name ?? w.onto.resolve(box.type).name ?? box.type.split('/').pop()!,
+diff --git a/packages/engine/src/story.ts b/packages/engine/src/story.ts
+index 588f5133..8ac912d2 100644
+--- a/packages/engine/src/story.ts
++++ b/packages/engine/src/story.ts
+@@ -17,12 +17,14 @@ import { DIRS } from './types.ts'
+ import { cmp } from './rules.ts'
+ import { regionId } from './world.ts'
+ import { calendarAt, isNight, tickAt } from './calendar.ts'
+-import type { Dir, Effect, Entity, Id, Pos, Ref, SceneCmd, StepCond, StepDef, Text } from './types.ts'
++import type { Dir, Effect, Entity, Id, Lesson, Pos, Ref, SceneCmd, StepCond, StepDef, Text } from './types.ts'
+ 
+ const MOVE_STEP_TICKS = 4
+ const MOVE_TIMEOUT = 900
+ /** How often (ticks) the steps without a region are looked at. */
+ const CHECK_EVERY = 3
++/** A lesson's line waits this long (ticks) after the companion last spoke, so a beat's line is read first. */
++const LESSON_AFTER_SAY = 30
+ 
+ /**
+  * What the story asks for now, for a companion to tell (E on it): the first guide whose stage
+@@ -36,7 +38,7 @@ export interface Guide {
+   until?: number
+   /** The prop's value when the leader has none yet. */
+   start?: number
+-  stages: Record<number, { title: Text; hint: Text; progress?: { fact: string; need: number; label: Text }[] }>
++  stages: Record<number, { title: Text; hint: Text; progress?: { fact: string; need: number; label: Text }[]; lessons?: Lesson[] }>
+ }
+ 
+ export class Story {
+@@ -44,6 +46,8 @@ export class Story {
+   guides: Guide[] = []
+   /** The player entered a region, or a step played: the steps with a region are looked at on the next tick (an event, not a poll). */
+   private arrived = false
++  /** When the companion last spoke for the story (a beat's line): a lesson's line waits for it to be read. */
++  private said = -Infinity
+ 
+   constructor(private eng: Engine) {}
+ 
+@@ -85,7 +89,7 @@ export class Story {
+     ]
+     this.eng.script(effects, { target: { e: lead.id } }, `step/${d.id}`)
+     const bird = this.eng.companions.of(lead.id)[0]
+-    if (d.say && bird) w.fx.push({ t: 'say', who: bird.id, text: d.say })
++    if (d.say && bird) (w.fx.push({ t: 'say', who: bird.id, text: d.say }), (this.said = w.state.tick))
+     if (d.script) w.scene = { id: d.id, step: 0 }
+     // what has a region may begin now that the story moved
+     this.arrived = true
+@@ -123,14 +127,22 @@ export class Story {
+       for (const type of typeof c.carrying === 'string' ? [c.carrying] : c.carrying) if (!carried.some((x) => x.type.startsWith(type))) return false
+     }
+     for (const [s, want] of Object.entries(c.statuses ?? {})) if (w.hasStatus({ e: lead.id }, s) !== want) return false
++    if (c.holding && !w.get(lead.held)?.type.startsWith(c.holding)) return false
++    if (c.spot && Math.max(Math.abs(pos.x - c.spot.x), Math.abs(pos.y - c.spot.y)) > (c.spot.r ?? 1)) return false
++    if (c.on) {
++      const { type, cells, count = 1 } = c.on
++      let n = 0
++      for (const [x, y] of cells) n += w.placedAt(pos.map, x, y).filter((e) => e.type.startsWith(type)).length
++      if (n < count) return false
++    }
+     if (c.skill) {
+       const skills = (lead.tags ?? []).filter((t) => t.startsWith('skill:'))
+       if (c.skill === true ? !skills.length : !skills.includes(`skill:${c.skill}`)) return false
+     }
+     if (c.after && !w.fact(`seen.${c.after}`)) return false
+     if (c.near) {
+-      const { type, r, status } = c.near
+-      const seen = w.entitiesOnMap(pos.map).some((e) => e.place.on === 'tile' && e.type.startsWith(type) && Math.max(Math.abs(e.place.x - pos.x), Math.abs(e.place.y - pos.y)) <= r && (!status || w.hasStatus({ e: e.id }, status)))
++      const { type, r, status, exact } = c.near
++      const seen = w.entitiesOnMap(pos.map).some((e) => e.place.on === 'tile' && (exact ? e.type === type : e.type.startsWith(type)) && Math.max(Math.abs(e.place.x - pos.x), Math.abs(e.place.y - pos.y)) <= r && (!status || w.hasStatus({ e: e.id }, status)))
+       if (!seen) return false
+     }
+     if (c.room && !w.roomsOf(pos.map).some((r) => w.hasTag(r, `role:${c.room}`))) return false
+@@ -179,6 +191,7 @@ export class Story {
+             this.play(d)
+             break
+           }
++      if (now) this.lessonTick()
+       return
+     }
+     for (let guard = 0; guard < 50; guard++) {
+@@ -210,6 +223,55 @@ export class Story {
+     }
+   }
+ 
++  // ---------------------------------------------------------------- lessons (docs/prologue.md, the drills)
++
++  /** The lesson at hand: the first of the leader's stage's lessons the story has not marked done (`lesson.<id>`); none while a scene plays. */
++  lesson(): { def: Lesson; index: number; total: number } | undefined {
++    const w = this.eng.world
++    if (w.scene) return undefined
++    const lead = this.leader()
++    for (const g of this.guides) {
++      const v = Number(lead.props?.[g.prop] ?? g.start ?? 0)
++      if (g.until !== undefined && v >= g.until) continue
++      const list = g.stages[v]?.lessons ?? []
++      const i = list.findIndex((l) => !w.fact(`lesson.${l.id}`))
++      return i < 0 ? undefined : { def: list[i], index: i, total: list.length }
++    }
++    return undefined
++  }
++
++  /** The lesson at hand begins (its line, once the companion's last is read) and ends when its state holds. */
++  private lessonTick(): void {
++    const at = this.lesson()
++    if (!at) return
++    const w = this.eng.world
++    const { def } = at
++    if (!w.fact(`lesson.${def.id}.begun`)) {
++      if (w.state.tick - this.said < LESSON_AFTER_SAY) return
++      this.story([{ op: 'setProp', key: `lesson.${def.id}.begun`, value: w.state.tick }])
++      const bird = this.eng.companions.of(this.leader().id)[0]
++      if (def.say && bird) (w.fx.push({ t: 'say', who: bird.id, text: def.say }), (this.said = w.state.tick))
++    }
++    if (this.met(def.done)) this.finish(def.id)
++  }
++
++  /** A lesson is done: the story keeps it, and the view shows it (a tick). */
++  private finish(id: string): void {
++    this.story([{ op: 'setProp', key: `lesson.${id}`, value: this.eng.world.state.tick }])
++    this.eng.world.fx.push({ t: 'lesson', done: id })
++  }
++
++  /** The player skips the lesson at hand (Esc held): it is done, and what it locked works again. */
++  skipLesson(): void {
++    const at = this.lesson()
++    if (at) this.finish(at.def.id)
++  }
++
++  /** The player opened a panel (the bag, the map, the build palette) or chose from the chooser: the story notes it (`ui.<what>`), for a lesson that waits on it. */
++  ui(what: string): void {
++    this.story([{ op: 'setProp', key: `ui.${what}`, value: this.eng.world.state.tick }])
++  }
++
+   // ---------------------------------------------------------------- objectives
+ 
+   /** The objective now, as a companion says it: "Mend the bridge — three planks … (planks 1/3)". */
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 9c36f805..2310aa72 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -584,14 +584,51 @@ export interface StepCond {
+   skill?: boolean | string
+   /** Another step has played. */
+   after?: string
+-  /** Something of a type starting with this stands within r tiles of the leader (in view), with this status if one is named (a lit fire). */
+-  near?: { type: string; r: number; status?: string }
++  /** Something of a type starting with this stands within r tiles of the leader (in view), with this status if one is named (a lit fire); `exact`: of that type itself (a shut door, not an open one). */
++  near?: { type: string; r: number; status?: string; exact?: boolean }
++  /** The leader holds (in hand) something of a type starting with this. */
++  holding?: string
++  /** The leader stands within r tiles of this spot (of their map). */
++  spot?: { x: number; y: number; r?: number }
++  /** At least `count` (1) things of a type starting with this stand on these cells of the leader's map. */
++  on?: { type: string; cells: [number, number][]; count?: number }
+   /** A room with this role (bedroom, kitchen …) stands on the leader's map. */
+   room?: string
+   /** The first morning (05:00, when the night ends) after another step played has come. */
+   morningAfter?: string
+ }
+ 
++/**
++ * What a lesson lets the keys do (docs/prologue.md, the drills): moving, the five inputs, choosing
++ * a toolbar slot, making (C), setting a thing down from the build palette (B) and its turn (R), and
++ * the panels (the bag, the map). The input's own concern: which actor the keys move is not asked.
++ */
++export type LessonInput = 'move' | 'hands' | 'take' | 'put' | 'use' | 'self' | 'select' | 'craft' | 'build' | 'rotate' | 'bag' | 'map' | 'chooser'
++
++/**
++ * One lesson of a guide's stage (docs/prologue.md, the drills): it teaches one thing by the deed — what
++ * is shown (a thing spotlit, the key drawn over it), what the keys may do meanwhile, and the state that
++ * ends it. A guide's stage holds its lessons in order; the one at hand is the first not yet done (the
++ * story keeps `lesson.<id>`).
++ */
++export interface Lesson {
++  id: string
++  /** The companion's one short line as it begins. */
++  say?: Text
++  /** The key drawn over the focus ('F', 'LMB', 'RMB', 'E', 'C', 'B', 'R', '1', 'WASD', 'Tab', 'M', 'hold G'). */
++  key?: string
++  /** What is spotlit: the nearest thing of a type (with a status), the nearest cell of a terrain (nearest to `from`, else to the leader: the grove's trees, not the forest's rim), the leader, a spot, cells (an outline), or a panel's part (`ui`). */
++  focus?: { type?: string; status?: string; terrain?: string; from?: [number, number]; self?: boolean; spot?: [number, number]; cells?: [number, number][]; ui?: string }
++  /** While it lasts, only these inputs work (the rest do nothing; the key shakes). None: every input works. */
++  allow?: LessonInput[]
++  /** Making and setting down: only these (a recipe's or a type's id, a placement recipe's id). */
++  only?: string[]
++  /** Setting down what `only` names: only on these cells. */
++  cells?: [number, number][]
++  /** Done when this holds (state, never path). */
++  done: StepCond
++}
++
+ /**
+  * A step of the story's script (world-model.md §6.12): when its trigger holds it plays, once (or
+  * once a day); it may take control while it plays (a scene: its `script`) or not (a beat); its
+@@ -1253,3 +1290,5 @@ export type FxEvent =
+   | { t: 'levelup'; level: number }
+   /** A rule opened one of the player's panels ('profession'). */
+   | { t: 'panel'; panel: string; by?: Id }
++  /** A lesson (docs/prologue.md, the drills): done (its id), or an input it does not allow tried (the key shakes). */
++  | { t: 'lesson'; done?: string; blocked?: LessonInput }
+diff --git a/packages/tools/src/demo/prologue.ts b/packages/tools/src/demo/prologue.ts
+index fc9d671c..c3261a42 100644
+--- a/packages/tools/src/demo/prologue.ts
++++ b/packages/tools/src/demo/prologue.ts
+@@ -4,7 +4,7 @@
+ // of flowers, and runs out of the map's south edge at the top of the Ford's cliff.
+ 
+ import { MapBuilder, rng } from './builder.ts'
+-import { TUTORIAL_OPEN } from '@lsw/content'
++import { TUTORIAL_DUMMY, TUTORIAL_OPEN } from '@lsw/content'
+ import { L, GROUND_YIELD, appears } from './kit.ts'
+ 
+ /** Edge openings: the foot's way in from the north (the tutorial's road comes out there), its way out below, the Ford's cliff stair. */
+@@ -101,6 +101,8 @@ export function buildTutorial(): MapBuilder {
+   for (const [x, y] of TUTORIAL.sticks) m.item('item/material/stick', x, y)
+   for (const [x, y] of TUTORIAL.stones) m.item('item/material/stone', x, y)
+   for (const [x, y] of TUTORIAL.grass) m.item('item/material/grass', x, y)
++  // a training dummy beside where the house goes: the tutorial's blow lesson (it stands up again)
++  m.fixture('fixture/dummy', TUTORIAL_DUMMY[0], TUTORIAL_DUMMY[1])
+   m.regions.exit = [exit[0] - 3, h - 5, 8, 5]
+   // the way out: only once the story has opened it
+   for (const [i, x] of exit.entries()) m.portals.push({ x, y: h - 1, to: 'foot', tx: TUTORIAL.arrive[0] + i, ty: TUTORIAL.arrive[1], label: L('Mountain Foot', '山脚'), opensWhen: TUTORIAL_OPEN })

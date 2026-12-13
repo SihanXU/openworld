@@ -1,0 +1,57 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick {target}",
+    "zh": "采摘{target}"
+  },
+  "doc": "A hand on an orchard tree in fruit picks it: its fruit (three; a Fruit Farmer two more) into the bag, and the tree is bare again until it bears the next day.",
+  "host": {
+    "type": "fixture/orchard",
+    "tags": [
+      "fruiting"
+    ]
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "spawn",
+        "type": "@prop:host.fruitType",
+        "at": "actor",
+        "into": "contents",
+        "count": {
+          "prop": "fruit",
+          "of": "host"
+        }
+      },
+      {
+        "op": "spawn",
+        "type": "@prop:host.fruitType",
+        "at": "actor",
+        "into": "contents",
+        "count": {
+          "prop": "harvest:fruit",
+          "of": "actor"
+        }
+      },
+      {
+        "op": "log",
+        "text": {
+          "en": "You pick {host}.",
+          "zh": "你摘下了{host}的果子。"
+        }
+      },
+      {
+        "op": "transform",
+        "into": "@prop:bareType"
+      },
+      {
+        "op": "vfx",
+        "fx": "leaves"
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

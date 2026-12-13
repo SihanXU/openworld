@@ -1,0 +1,968 @@
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index 9f89739c..e7cf4892 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -273,6 +273,10 @@ export const CATALOG: Catalog = {
+       px(NATURE, 256, 128, 32, 32, 16, 31), // big grey rock
+     ],
+     stump: [t(NATURE, 4, 8), t(NATURE, 14, 18), t(NATURE, 12, 13), px(NATURE, 0, 128, 32, 32, 16, 29), px(NATURE, 32, 128, 32, 32, 16, 29)],
++    // the overworld: woods and mountains drawn as the trees and rocks they stand for
++    ow_forest: [px(NATURE, 32, 0, 32, 32, 16, 31), px(NATURE, 0, 0, 32, 32, 16, 31)],
++    ow_mountain: [px(NATURE, 208, 128, 32, 32, 16, 31), px(NATURE, 256, 128, 32, 32, 16, 31)],
++    ow_hills: [t(NATURE, 15, 9), t(NATURE, 7, 12)],
+     // Bare dead trees (the pack has no burnt trees; these read as charred).
+     charred_tree: [px(NATURE, 64, 0, 32, 32, 16, 31), t(NATURE, 4, 9)],
+     // Tall grass tufts. The pack's tufts are green: tint them golden (e.g. 0xe0c060) for dry
+@@ -421,6 +425,9 @@ export const CATALOG: Catalog = {
+     'fixture:fountain': { base: px(DESERT, 128, 112, 32, 32, 16, 28) },
+     'fixture:trough': { base: t(ELEM, 6, 10) },
+     'fixture:sign': { base: t(ELEM, 0, 2) },
++    // a place on the overworld: a signpost where it is; the wild shows no mark of its own
++    'site:place': { base: t(ELEM, 0, 2) },
++    'site:wild': { base: t(DETAIL, 3, 2) },
+     'fixture:noticeboard': { base: t(ELEM, 1, 2) },
+     'fixture:craft': { base: t(HOUSE, 29, 15) },
+     'fixture:anvil': { base: t(HOUSE, 29, 15) },
+diff --git a/packages/client/src/assets/ground.ts b/packages/client/src/assets/ground.ts
+index 36b4fc2b..b820f1cd 100644
+--- a/packages/client/src/assets/ground.ts
++++ b/packages/client/src/assets/ground.ts
+@@ -167,7 +167,8 @@ export class GroundAtlas {
+ }
+ 
+ /** Terrains drawn with another terrain's tiles (ice = frozen-looking water). */
+-const ALIAS: Record<string, string> = { ice: 'water', dirt: 'path' }
++// the overworld's grounds are drawn as the local ones they stand for
++const ALIAS: Record<string, string> = { ice: 'water', dirt: 'path', ow_sea: 'deepwater', ow_river: 'water', ow_road: 'path', ow_plain: 'grass', ow_forest: 'grass', ow_hills: 'drygrass', ow_mountain: 'grass', ow_snow: 'snow' }
+ /** Tints composited over a terrain's tiles. */
+ const TINT: Record<string, string> = {
+   drygrass: 'rgba(214,190,90,0.30)',
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 503864ea..6c8601ee 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -28,7 +28,7 @@ import {
+   type ResolveReply,
+   type WorldIndex,
+ } from '@lsw/engine'
+-import { BASE_RULES, BOSS_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, RECIPE_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateFirstlight, type RawChunk } from '@lsw/content'
++import { BASE_RULES, BOSS_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, RECIPE_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateFirstlight, wildChunkFor, type RawChunk } from '@lsw/content'
+ import type { Atlas, AtlasMap, FromWorker, LibraryView, RecordView, SaveSummary, Tile, ToWorker } from './protocol.ts'
+ 
+ const TICK_MS = 100
+@@ -215,9 +215,11 @@ async function ensureMaps(): Promise<void> {
+     fetching.add(id)
+     post({ t: 'loading', what: id })
+     try {
+-      const raw = await fetchJson<RawChunk>(`maps/${id}.json`)
+-      if (game.engine.world.state.loadedMaps.includes(id)) game.loadMapData(decodeMap(raw.map))
+-      game.loadChunk(decodeChunk(raw))
++      // a wilderness is made here, from the world's seed and its cell (world-model.md §5.7); the rest is fetched
++      const made = wildChunkFor(game.engine.world, id)
++      const chunk = made ?? decodeChunk(await fetchJson<RawChunk>(`maps/${id}.json`))
++      if (game.engine.world.state.loadedMaps.includes(id)) game.loadMapData(chunk.map)
++      game.loadChunk(chunk)
+     } catch (err) {
+       post({ t: 'error', message: `could not load map ${id}: ${(err as Error).message}` })
+     } finally {
+@@ -376,8 +378,8 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+     // re-fetch base terrain for the map we are standing on
+     const here = game.engine.world.posOf(game.engine.world.player)?.map
+     if (here) {
+-      const raw = await fetchJson<RawChunk>(`maps/${here}.json`)
+-      game.loadMapData(decodeMap(raw.map))
++      const made = wildChunkFor(game.engine.world, here)
++      game.loadMapData(made?.map ?? decodeMap((await fetchJson<RawChunk>(`maps/${here}.json`)).map))
+     }
+     for (const id of game.engine.world.state.loadedMaps) if (id !== here) delete game.engine.world.state.maps[id]
+   } else {
+diff --git a/packages/content/src/chunk.ts b/packages/content/src/chunk.ts
+index cefaa31e..64ae0db1 100644
+--- a/packages/content/src/chunk.ts
++++ b/packages/content/src/chunk.ts
+@@ -22,6 +22,8 @@ export interface RawMap {
+   regions?: MapData['regions']
+   forage?: MapData['forage']
+   zone?: MapData['zone']
++  scale?: MapData['scale']
++  site?: MapData['site']
+ }
+ 
+ export interface RawChunk {
+@@ -50,6 +52,8 @@ export function decodeMap(m: RawMap): MapData {
+     regions: m.regions,
+     forage: m.forage,
+     zone: m.zone,
++    scale: m.scale,
++    site: m.site,
+   }
+ }
+ 
+diff --git a/packages/content/src/index.ts b/packages/content/src/index.ts
+index 7bc69491..29dd47d9 100644
+--- a/packages/content/src/index.ts
++++ b/packages/content/src/index.ts
+@@ -14,3 +14,4 @@ export * from './migrateFirstlight.ts'
+ export * from './bosses.ts'
+ export * from './migrateBosses.ts'
+ export * from './village.ts'
++export * from './wild.ts'
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index df158126..42c4bf38 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -38,6 +38,15 @@ export const TERRAIN_CHARS: Record<string, string> = {
+   a: 'ash',
+   t: 'charred_tree',
+   K: 'burnt_wall',
++  // the overworld's ground (world-model.md §5.1)
++  '0': 'ow_sea',
++  '1': 'ow_plain',
++  '2': 'ow_forest',
++  '3': 'ow_hills',
++  '4': 'ow_mountain',
++  '5': 'ow_snow',
++  '6': 'ow_road',
++  '7': 'ow_river',
+   u: 'stump',
+   g: 'gravel',
+   B: 'bridge',
+@@ -59,6 +68,8 @@ export const RECOVERY = 0.5
+ /** A drop of a level does no harm; each level beyond it hurts this much (world-model.md §5.5). */
+ export const SAFE_FALL = 1
+ export const FALL_DAMAGE = 6
++/** Heavy weather slows a long step (world-model.md §5.6): rain, storm, snow. */
++export const RAIN_COST = 1.5
+ 
+ /**
+  * How well each capability and each edge works on each material category (world-model.md §6.1,
+@@ -117,6 +128,17 @@ export const TERRAINS: TerrainDef[] = [
+   T('farmland', '农田', 'farmland', ['ground', 'diggable', 'soil'], { color: '#7a5634' }),
+   T('mud', '泥潭', 'mud', ['ground', 'wet-ground'], { color: '#5e4a33' }),
+   T('void', '虚空', 'void', [], { solid: true, color: '#000000' }),
++  // the overworld (world-model.md §5.1): an ordinary map whose every cell is a local map; each step
++  // costs time by its ground (props.cost: road half, rough ground half again); sea, mountains and
++  // rivers do not let one pass
++  T('ow_sea', '海', 'sea', ['water', 'overworld'], { solid: true, liquid: true, color: '#2c5fae' }),
++  T('ow_plain', '平原', 'plains', ['ground', 'overworld'], { props: { cost: 1 }, color: '#6ab04c' }),
++  T('ow_forest', '森林', 'forest', ['ground', 'overworld', 'wooded'], { props: { cost: 1.5 }, color: '#2f6b33' }),
++  T('ow_hills', '丘陵', 'hills', ['ground', 'overworld', 'rough'], { props: { cost: 1.5 }, color: '#8a9a52' }),
++  T('ow_mountain', '山脉', 'mountains', ['overworld', 'rock'], { solid: true, color: '#7d7a74' }),
++  T('ow_snow', '雪原', 'snowfield', ['ground', 'overworld', 'cold'], { props: { cost: 1.5 }, color: '#eef3f6' }),
++  T('ow_road', '大道', 'road', ['ground', 'overworld', 'road'], { props: { cost: 0.5 }, color: '#c9a86a' }),
++  T('ow_river', '河流', 'river', ['water', 'overworld'], { solid: true, liquid: true, color: '#3d7fd6' }),
+ ]
+ 
+ export const STATUSES: StatusDef[] = [
+@@ -276,6 +298,11 @@ const RESIDENTS: TypeDef[] = [
+   { id: 'resident/story', name: { en: 'the story', zh: '故事' } },
+   // a map's named area (world-model.md §5.4): entering and leaving it is the relation in-region
+   { id: 'region', name: { en: 'an area', zh: '区域' } },
++  // a cell of the overworld, standing for its local map (world-model.md §5.1, §5.6): it covers the
++  // cell's block of the overworld; empty hands on it go in (props.map: the map it stands for)
++  { id: 'site', name: { en: 'a place', zh: '地点' }, sprite: 'site', footprint: [3, 3] },
++  { id: 'site/wild', name: { en: 'the wild', zh: '荒野' }, sprite: 'site:wild' },
++  { id: 'site/place', name: { en: 'a place', zh: '地点' }, sprite: 'site:place' },
+ ]
+ 
+ const fixtureTypes: TypeDef[] = [
+@@ -390,7 +417,7 @@ export function buildOntology(): Ontology {
+     // what things are made of, and how well each instrument works on each (world-model.md §4.5, §6.1)
+     materials: MATERIAL_DEFS,
+     efficiency: EFFICIENCY,
+-    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE },
++    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST },
+     periods: [
+       { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 0ca2f7a5..23a46bc8 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -38,15 +38,19 @@ const spread = (chance: number): Effect => emit('element', { area: { radius: 1 }
+ 
+ // ------------------------------------------------------------------ the roots: resolution is total
+ 
++/** A place of the overworld (world-model.md §5.6): what is done to it from there is out of reach. */
++const SITE: Selector = { type: 'site' }
++const TOO_FAR = log('Too far to reach: go in first (E).', '够不着：先进去（E）。')
++
+ const ROOTS: Rule[] = [
+   rule({
+     id: 'core/use',
+-    doc: 'Using a thing on something is undefined unless its nature says (the AI answers); a bare hand strikes what a blow is aimed at (and any creature), and handles anything else.',
++    doc: 'Using a thing on something is undefined unless its nature says (the AI answers) — on a place of the overworld it is out of reach; a bare hand strikes what a blow is aimed at (and any creature), and handles anything else.',
+     on: 'act/use',
+     tree: IF(
+       { none: 'instrument' },
+       IF(any(param('attack', true), is('target', { type: 'actor/creature' })), DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND })), DO(emit('handle', 'target'))),
+-      HOLE(log('Nothing happens.', '什么也没有发生。')),
++      IF(is('target', SITE), DO(TOO_FAR), HOLE(log('Nothing happens.', '什么也没有发生。'))),
+     ),
+   }),
+   rule({
+@@ -1270,4 +1274,24 @@ const JOURNEY: Rule[] = [
+   }),
+ ]
+ 
+-export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY]
++// ------------------------------------------------------------------ the overworld (world-model.md §5.1, §5.6)
++
++
++const SITES: Rule[] = [
++  rule({
++    id: 'site/enter',
++    doc: 'Empty hands on a place of the overworld: one goes in — pushed into the map it stands for, on the side one stands.',
++    host: SITE,
++    on: 'impulse/handle',
++    tree: DO(emit('push', 'actor', { map: { prop: 'map', of: 'host' } })),
++  }),
++  rule({
++    id: 'site/far',
++    doc: 'Anything else done to a place of the overworld (a blow, something put, taken) is out of reach: defined, nothing changes (the question would mix scales).',
++    host: SITE,
++    on: 'impulse',
++    tree: DO(TOO_FAR),
++  }),
++]
++
++export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES]
+diff --git a/packages/content/src/wild.ts b/packages/content/src/wild.ts
+new file mode 100644
+index 00000000..4959c514
+--- /dev/null
++++ b/packages/content/src/wild.ts
+@@ -0,0 +1,174 @@
++// The wilderness (world-model.md §5.7): every overworld cell without a hand-made map is a map made
++// from the world's seed and the cell, by a recipe for its ground — the same seed and cell always
++// give the same map, so only what changed there is kept (D20). Its edges are open: whichever way
++// one walks out, one is back on the overworld (§5.1).
++
++import { Rng, type AiData, type Entity, type MapChunk, type MapData, type Text, type World } from '@lsw/engine'
++
++export const WILD_W = 40
++export const WILD_H = 30
++
++/** A wilderness map's id: its overworld cell. */
++export const wildId = (cx: number, cy: number): string => `wild.${cx}.${cy}`
++
++/** The cell a wilderness map's id names, if it is one. */
++export function wildCell(id: string): { cx: number; cy: number } | undefined {
++  const m = /^wild\.(-?\d+)\.(-?\d+)$/.exec(id)
++  return m ? { cx: +m[1], cy: +m[2] } : undefined
++}
++
++/**
++ * The wilderness map `id`, made from what the world holds: its site on the overworld (its ground,
++ * its block) and the world's seed. Undefined when `id` is not a wilderness's or no site names it.
++ */
++export function wildChunkFor(w: World, id: string): MapChunk | undefined {
++  const cell = wildCell(id)
++  const site = cell && Object.values(w.state.entities).find((e) => e.type.startsWith('site') && e.props?.map === id)
++  if (!cell || !site || site.place.on !== 'tile') return undefined
++  const size = w.onto.resolve(site.type).footprint[0]
++  const ground = String(site.props?.ground ?? 'ow_plain')
++  return wildChunk(w.state.seed, cell.cx, cell.cy, ground, { map: site.place.map, x: site.place.x - Math.floor((size - 1) / 2), y: site.place.y - (size - 1), size })
++}
++
++/** A number from the world's seed and a cell (and a salt): the cell's own randomness. */
++function cellSeed(seed: number, cx: number, cy: number, salt = 0): number {
++  let h = (seed ^ 0x9e3779b9) >>> 0
++  for (const v of [cx, cy, salt]) h = Math.imul(h ^ (v + 0x7f4a7c15), 0x85ebca6b) >>> 0
++  return h ^ (h >>> 13)
++}
++
++interface Recipe {
++  name: Text
++  ground: string
++  /** The ground's patches: a terrain, how many, how big. */
++  patches: [string, number, number][]
++  /** What stands on it, by chance per cell. */
++  growth: [string, number][]
++  creatures: [string, number][]
++  items: [string, number][]
++}
++
++const SLIME: Omit<AiData, 'home'> = { behaviour: 'melee', temper: 'aggressive', sight: 4, leash: 6 }
++const SHY: Omit<AiData, 'home'> = { behaviour: 'melee', temper: 'wary', sight: 5, leash: 8 }
++
++/** A recipe for each ground of the overworld. */
++const RECIPES: Record<string, Recipe> = {
++  ow_plain: {
++    name: { en: 'Open Plains', zh: '开阔平原' },
++    ground: 'grass',
++    patches: [['flowers', 4, 3], ['drygrass', 3, 4]],
++    growth: [['tree', 0.03], ['bush', 0.015], ['rock', 0.008]],
++    creatures: [['actor/creature/slime/green_slime', 2], ['actor/creature/animal/chicken', 1]],
++    items: [['item/food/berries', 3], ['item/material/stick', 3], ['item/material/stone', 2]],
++  },
++  ow_forest: {
++    name: { en: 'Deep Woods', zh: '幽深林地' },
++    ground: 'grass',
++    patches: [['flowers', 2, 2]],
++    growth: [['tree', 0.2], ['pine', 0.06], ['bush', 0.04]],
++    creatures: [['actor/creature/beast/boar', 1], ['actor/creature/slime/green_slime', 1]],
++    items: [['item/food/mushroom/raw', 4], ['item/material/stick', 4]],
++  },
++  ow_hills: {
++    name: { en: 'Rolling Hills', zh: '起伏丘陵' },
++    ground: 'grass',
++    patches: [['drygrass', 5, 4], ['gravel', 2, 2]],
++    growth: [['rock', 0.05], ['bush', 0.02], ['tree', 0.015]],
++    creatures: [['actor/creature/beast/wolf', 1], ['actor/creature/slime/green_slime', 1]],
++    items: [['item/material/stone', 4], ['item/material/herb', 2]],
++  },
++  ow_snow: {
++    name: { en: 'Snowfield', zh: '雪原' },
++    ground: 'snow',
++    patches: [['ice', 1, 2]],
++    growth: [['pine', 0.08], ['rock', 0.02]],
++    creatures: [['actor/creature/beast/frost_wolf', 1], ['actor/creature/slime/frost_slime', 1]],
++    items: [['item/material/stone', 2], ['item/material/stick', 2]],
++  },
++  ow_road: {
++    name: { en: 'The Road', zh: '大道' },
++    ground: 'grass',
++    patches: [['flowers', 2, 3]],
++    growth: [['tree', 0.02], ['bush', 0.01]],
++    creatures: [['actor/creature/slime/green_slime', 1]],
++    items: [['item/material/stick', 2]],
++  },
++}
++
++/** The grounds a wilderness can be made for (the overworld's passable ground). */
++export const WILD_GROUNDS = Object.keys(RECIPES)
++
++/**
++ * A wilderness map for overworld cell (cx, cy), whose ground is `ground` (an overworld terrain),
++ * lying at `site` on the overworld. Deterministic: the world's seed and the cell decide everything.
++ */
++export function wildChunk(seed: number, cx: number, cy: number, ground: string, site: MapData['site']): MapChunk {
++  const r = RECIPES[ground] ?? RECIPES.ow_plain
++  const rng = new Rng(cellSeed(seed, cx, cy))
++  const id = wildId(cx, cy)
++  const terrain: string[] = new Array(WILD_W * WILD_H).fill(r.ground)
++  const at = (x: number, y: number) => y * WILD_W + x
++  for (const [t, n, size] of r.patches)
++    for (let k = 0; k < n; k++) {
++      const px = rng.int(2, WILD_W - 3)
++      const py = rng.int(2, WILD_H - 3)
++      for (let y = py - size; y <= py + size; y++)
++        for (let x = px - size; x <= px + size; x++)
++          if (x >= 0 && y >= 0 && x < WILD_W && y < WILD_H && Math.hypot(x - px, y - py) <= size + rng.next() - 0.5) terrain[at(x, y)] = t
++    }
++  // a road runs across a road's cell, west to east
++  if (ground === 'ow_road') {
++    let y = Math.floor(WILD_H / 2)
++    for (let x = 0; x < WILD_W; x++) {
++      for (const dy of [0, 1]) terrain[at(x, y + dy)] = 'path'
++      if (rng.chance(0.2)) y = Math.max(3, Math.min(WILD_H - 5, y + (rng.chance(0.5) ? 1 : -1)))
++    }
++  }
++  const open = (x: number, y: number) => !['tree', 'pine', 'bush', 'rock', 'water', 'ice', 'path'].includes(terrain[at(x, y)])
++  // what grows: never in the middle, where one comes in from where one stood
++  for (let y = 0; y < WILD_H; y++)
++    for (let x = 0; x < WILD_W; x++) {
++      if (!open(x, y) || Math.hypot(x - WILD_W / 2, y - WILD_H / 2) < 3) continue
++      for (const [t, p] of r.growth) if (rng.chance(p)) (terrain[at(x, y)] = t)
++    }
++  const entities: Entity[] = []
++  let n = 0
++  const spot = (): [number, number] | undefined => {
++    for (let tries = 0; tries < 40; tries++) {
++      const x = rng.int(2, WILD_W - 3)
++      const y = rng.int(2, WILD_H - 3)
++      if (open(x, y) && !entities.some((e) => e.place.on === 'tile' && e.place.x === x && e.place.y === y)) return [x, y]
++    }
++    return undefined
++  }
++  for (const [type, count] of r.items)
++    for (let k = 0; k < count; k++) {
++      const s = spot()
++      if (s) entities.push({ id: `${id}~${n++}`, type, place: { on: 'tile', map: id, x: s[0], y: s[1] } })
++    }
++  for (const [type, count] of r.creatures)
++    for (let k = 0; k < count; k++) {
++      const s = spot()
++      if (!s) continue
++      const ai = type.includes('/animal/') ? SHY : SLIME
++      entities.push({ id: `${id}~${n++}`, type, facing: 'down', place: { on: 'tile', map: id, x: s[0], y: s[1] }, ai: { ...structuredClone(ai), home: { map: id, x: s[0], y: s[1] } } })
++    }
++  const map: MapData = {
++    id,
++    name: r.name,
++    kind: 'wild',
++    width: WILD_W,
++    height: WILD_H,
++    terrain,
++    portals: [],
++    light: 'outdoor',
++    zone: 'combat',
++    site,
++    forage: [
++      { type: 'item/material/stick', on: ['grass', 'snow'], max: 4 },
++      { type: 'item/material/stone', on: ['grass', 'snow'], max: 3 },
++      { type: 'item/material/grass', on: ['grass', 'drygrass'], max: 4 },
++    ],
++  }
++  return { map, entities }
++}
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index c041bc73..d9883297 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -157,7 +157,8 @@ export class Controls {
+       return c ? w.cellRef(c.map, c.x, c.y) : r
+     }
+     const sig = (r: Ref) => r.e
+-    const es = w.entitiesAt(at.map, at.x, at.y)
++    // what stands there, and what bigger stands beside it and covers it with its base (a tent, a place on the overworld)
++    const es = [...w.entitiesAt(at.map, at.x, at.y), ...w.coveringAt(at.map, at.x, at.y)]
+     // in the order they are drawn: bodies over what can be carried, that over what it lies on
+     const bodies = es.filter((e) => w.isAgent(e))
+     const loose = es.filter((e) => !w.isAgent(e) && w.isPortable(e)).reverse()
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 16ce9b0a..6b186ea0 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -233,6 +233,8 @@ export class EffectRunner {
+         // a step to a place (a scene's direction, a person arriving through a portal), or one tile
+         const p = ev.params
+         if (typeof p?.x === 'number' && typeof p?.y === 'number') return eng.placeSelf(host, { map: String(p.map ?? w.posOf(host)?.map ?? eng.activeMap), x: p.x, y: p.y })
++        // to a map with no place named: in through what sent it (a site, world-model.md §5.6)
++        if (typeof p?.map === 'string') return eng.enterFrom(host, p.map, ev.roles.source && w.get(ev.roles.source.e))
+         let dir = eff.dir ?? (p?.dir as Entity['facing'])
+         // away from a role (a gust from the one who cast it)
+         const from = eff.away && this.pos(ev, eff.away)
+@@ -525,6 +527,8 @@ export class EffectRunner {
+     if (typeof v !== 'object' || v === null) return v
+     if ('typeOf' in v) return this.eng.world.view(this.roleRef(ev, v.typeOf))?.type
+     if ('param' in v && v.mul === undefined && v.add === undefined) return ev.params?.[v.param]
++    // a role's prop passed on as it is (a word too: a site's map)
++    if ('prop' in v && v.mul === undefined && v.add === undefined) return this.eng.world.view(this.roleRef(ev, v.of))?.props[v.prop]
+     return this.amount(ev, v)
+   }
+ 
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index c586a8e6..48ed7656 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -5,7 +5,7 @@
+ // containment, diffed after every outcome), sight, and the active, dormant and resident parts of
+ // the world. Pure, deterministic, no AI.
+ 
+-import { isNight } from './calendar.ts'
++import { TICKS_PER_MINUTE, isNight } from './calendar.ts'
+ import { EffectRunner } from './effects.ts'
+ import { Controls } from './controls.ts'
+ import { Scenes } from './scenes.ts'
+@@ -51,6 +51,13 @@ const MAX_DEPTH = 12
+ const INVARIANT_EVERY = 30
+ /** The resident hosts (design.md §5.5). */
+ export const STORY = 'story'
++
++/** Where on a site's block one stood going in: the tile, and the point (0..1 across the block) it stands for. */
++export interface Entry {
++  rel: [number, number]
++  tile: [number, number]
++  size: number
++}
+ export const WORLD_HOST = 'world'
+ 
+ const OPAQUE_TERRAIN = ['wall', 'tree', 'rock', 'roof']
+@@ -87,7 +94,9 @@ export class Engine {
+   /** Portal graph of every map (loaded or not): map -> outgoing portals. */
+   graph: Record<string, { to: string; x: number; y: number; tx: number; ty: number }[]> = {}
+   /** Set when the player walked into a portal whose map isn't loaded yet. */
+-  pendingTransition?: { map: string; x: number; y: number }
++  pendingTransition?: { map: string; x: number; y: number; entry?: Entry }
++  /** Ticks to run at once at the end of this tick: a long step (the overworld) passing (world-model.md §6.11). */
++  private fastForward = 0
+   /** Resolution trace of the last dispatched events (for tests and the dev panel). */
+   trace: { ev: GameEvent; rule?: string; defined: boolean }[] = []
+ 
+@@ -716,6 +725,11 @@ export class Engine {
+     const portalHere = w.map(map)?.portals.find((p) => p.x === nx && p.y === ny)
+     // only the player uses portals by stepping on them; NPCs transfer from the tile beside
+     if (portalHere && !isPlayer) return false
++    // off the edge of a map that lies on the overworld: out onto its cell there (world-model.md §5.1)
++    if (!w.inBounds(map, nx, ny) && isPlayer && w.map(map)?.site) {
++      this.leaveByEdge(e, x, y, dir)
++      return true
++    }
+     // a cliff cannot be climbed: one bumps into it (what makes up the cell above)
+     const over = w.stepOver(e, map, x, y, nx, ny)
+     if ('climb' in over) {
+@@ -747,6 +761,15 @@ export class Engine {
+     this.touch({ e: e.id })
+     // a step off a ledge is a fall (world-model.md §5.5): the faller strikes itself by the drop
+     if ('fall' in over) this.fallBy(e, over.fall, ev)
++    // a step on a map with a scale lasts its minutes, by its ground and the weather (world-model.md §5.6)
++    const scale = w.map(map)?.scale
++    if (scale) {
++      const cost = w.num(w.cellTop(map, nx, ny) ?? e, 'cost', 1)
++      const wet = ['rain', 'storm', 'snow'].includes(w.calendar().weather) ? (w.onto.data.params?.rainCost ?? 1) : 1
++      const ticks = Math.round(scale * cost * wet * TICKS_PER_MINUTE)
++      if (isPlayer) this.fastForward = ticks
++      else this.setCooldown(e.id, ticks)
++    }
+     // a successful step charges the swiftness talents (combat.ts)
+     recordCombatStep(w, e)
+     if (isPlayer && portalHere) this.travel(e, { map: portalHere.to, x: portalHere.tx, y: portalHere.ty })
+@@ -768,6 +791,71 @@ export class Engine {
+     this.hurt(e, harm, undefined, true, ev)
+   }
+ 
++  /**
++   * Out of a map by its edge (world-model.md §5.1, Elin's ExitBorder): onto its cell's block on the
++   * overworld, at the tile of the same part of the map (the bank one left from) nearest where one
++   * left. A part the block does not show: its nearest open tile.
++   */
++  private leaveByEdge(e: Entity, x: number, y: number, dir: Dir): void {
++    const w = this.world
++    const map = w.map(w.posOf(e)!.map)!
++    const site = map.site!
++    const part = w.partAt(map.id, x, y)
++    const at = [(x + 0.5) / map.width, (y + 0.5) / map.height]
++    let best: { x: number; y: number; d: number; same: boolean } | undefined
++    for (let j = 0; j < site.size; j++)
++      for (let i = 0; i < site.size; i++) {
++        const tx = site.x + i
++        const ty = site.y + j
++        const open = !w.map(site.map) || w.walkable(site.map, tx, ty, e.id)
++        if (!open) continue
++        const same = w.regionPart(map.id, i, j, site.size) === part
++        const d = Math.hypot((i + 0.5) / site.size - at[0], (j + 0.5) / site.size - at[1])
++        if (!best || (same && !best.same) || (same === best.same && d < best.d)) best = { x: tx, y: ty, d, same }
++      }
++    e.facing = dir
++    this.travel(e, { map: site.map, x: best?.x ?? site.x, y: best?.y ?? site.y })
++  }
++
++  /**
++   * Into a map through the thing that stands for it (a site, world-model.md §5.6): one arrives where
++   * one stands on it — its block of the overworld scaled to the map — in the part that tile shows,
++   * at the nearest place one fits; from beside it, on the side one came from.
++   */
++  enterFrom(e: Entity, map: string, through: Entity | undefined): void {
++    const w = this.world
++    const p = w.posOf(e)
++    const size = through ? this.world.onto.resolve(through.type).footprint[0] : 1
++    const bx = through?.place.on === 'tile' ? through.place.x - Math.floor((size - 1) / 2) : 0
++    const by = through?.place.on === 'tile' ? through.place.y - (size - 1) : 0
++    const rel: [number, number] = p ? [Math.min(1, Math.max(0, (p.x - bx + 0.5) / size)), Math.min(1, Math.max(0, (p.y - by + 0.5) / size))] : [0.5, 0.5]
++    const tile: [number, number] = [Math.min(size - 1, Math.floor(rel[0] * size)), Math.min(size - 1, Math.floor(rel[1] * size))]
++    const entry: Entry = { rel, tile, size }
++    if (!w.map(map)) {
++      this.pendingTransition = { map, x: -1, y: -1, entry }
++      return
++    }
++    this.teleport(e, this.entryPoint(e, map, entry))
++  }
++
++  /** Where one comes into a map from a tile of its block: in that tile's part, nearest the point it stands for. */
++  private entryPoint(e: Entity, map: string, entry: Entry): Pos {
++    const w = this.world
++    const m = w.map(map)!
++    const part = w.regionPart(map, entry.tile[0], entry.tile[1], entry.size)
++    const tx = entry.rel[0] * m.width
++    const ty = entry.rel[1] * m.height
++    let best: { x: number; y: number; d: number; same: boolean } | undefined
++    for (let y = 0; y < m.height; y++)
++      for (let x = 0; x < m.width; x++) {
++        if (!w.fits(e, map, x, y)) continue
++        const same = part < 0 || w.partAt(map, x, y) === part
++        const d = Math.hypot(x + 0.5 - tx, y + 0.5 - ty)
++        if (!best || (same && !best.same) || (same === best.same && d < best.d)) best = { x, y, d, same }
++      }
++    return { map, x: best?.x ?? Math.floor(m.width / 2), y: best?.y ?? Math.floor(m.height / 2) }
++  }
++
+   /** A step to a place: an act of moving there (a scene's direction, a person arriving through a portal). */
+   relocate(e: Entity, to: Pos): void {
+     this.act('move', e.id, { e: e.id }, { instrument: null, params: { map: to.map, x: to.x, y: to.y } })
+@@ -991,6 +1079,20 @@ export class Engine {
+     this.invariantTick()
+     this.scenes.tick()
+     this.flush()
++    // a long step's time passes now, all at once; harm stops it (world-model.md §6.11)
++    if (this.fastForward > 0) {
++      const n = this.fastForward
++      this.fastForward = 0
++      const p = this.world.player
++      const hp = w.num(p, 'hp')
++      for (let i = 0; i < n; i++) {
++        this.tick()
++        if (w.num(p, 'hp') < hp) {
++          w.fx.push({ t: 'log', text: { en: 'Hurt, you stop on the way.', zh: '你受了伤，停下了脚步。' } })
++          break
++        }
++      }
++    }
+   }
+ 
+   /** A status runs out (the clock clears it): a time/timer event (its actor: who gave it). */
+@@ -1102,7 +1204,8 @@ export class Engine {
+     if (this.pendingTransition?.map === chunk.map.id) {
+       const to = this.pendingTransition
+       this.pendingTransition = undefined
+-      this.write(() => this.teleport(this.world.player, to))
++      const p = this.world.player
++      this.write(() => this.teleport(p, to.entry ? this.entryPoint(p, to.map, to.entry) : to))
+     }
+   }
+ 
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 49601939..0708aa0d 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -99,6 +99,8 @@ export interface WorldParams {
+   safeFall: number
+   /** The harm of each level fallen beyond the safe height. */
+   fallDamage: number
++  /** How much longer a long step takes in rain, a storm or snow (a map with a `scale`). */
++  rainCost?: number
+ }
+ 
+ /** The spaces of a cell (world-model.md §5.2): what one stands on, what fills it, what roots in it, a body. */
+@@ -534,6 +536,10 @@ export interface MapData {
+    * down; more down is a fall, more up a cliff.
+    */
+   heights?: number[]
++  /** A step here lasts this many minutes (times its ground's `cost`): the overworld's scale. Without it, a step is a body's own pace. */
++  scale?: number
++  /** Where the map lies on the overworld: the top left of its cell's block there (world-model.md §5.1). Its open edges lead to it. */
++  site?: { map: string; x: number; y: number; size: number }
+   portals: Portal[]
+   /** Render hints (the engine ignores them): prefab stamps, room wall frames, music, light. */
+   stamps?: { key: string; x: number; y: number }[]
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index f1323888..b9abf550 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -142,6 +142,8 @@ export class World {
+   private areas = new Map<string, Set<Id>>() // map -> its regions' ids
+   /** Each map's static cell things (from its data, recomputed when the data is replaced). */
+   private layers = new Map<string, { data: MapData; layers: Layers }>()
++  /** Each map's parts (from its data). */
++  private parts = new Map<string, { data: MapData; parts: Int32Array }>()
+   /** The static cell things asked for so far: built from the map's data, not state (world-model.md §4.6). */
+   private statics = new Map<Id, Entity>()
+   /** Things that currently carry statuses, by id. */
+@@ -385,6 +387,81 @@ export class World {
+     return rows.length ? Math.max(...rows.map((r) => table[r][category])) : 1
+   }
+ 
++  /**
++   * A map's parts (world-model.md §5.1, D22): the cells one could reach from one another, whatever
++   * stands in the way that can be broken (trees, rock), but not across what has no floor to stand
++   * on (water, lava, the void) — a river splits a map into its banks. -1: no part (no floor).
++   * From the map's data, so it never changes with play.
++   */
++  partsOf(map: string): Int32Array | undefined {
++    const data = this.state.maps[map]
++    if (!data) return undefined
++    const hit = this.parts.get(map)
++    if (hit?.data === data) return hit.parts
++    const layers = this.layersOf(map)!
++    const n = data.width * data.height
++    const parts = new Int32Array(n).fill(-1)
++    const open = (i: number) => { const f = layers.floor[i]; return f !== undefined && !this.isSolidTerrain(f) }
++    let next = 0
++    for (let s = 0; s < n; s++) {
++      if (parts[s] !== -1 || !open(s)) continue
++      const queue = [s]
++      parts[s] = next
++      while (queue.length) {
++        const i = queue.pop()!
++        const x = i % data.width
++        const y = (i - x) / data.width
++        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
++          const nx = x + dx
++          const ny = y + dy
++          if (nx < 0 || ny < 0 || nx >= data.width || ny >= data.height) continue
++          const j = ny * data.width + nx
++          if (parts[j] === -1 && open(j)) (parts[j] = next), queue.push(j)
++        }
++      }
++      next++
++    }
++    this.parts.set(map, { data, parts })
++    return parts
++  }
++
++  /** The part a cell lies in (-1: none). */
++  partAt(map: string, x: number, y: number): number {
++    const m = this.state.maps[map]
++    if (!m || !this.inBounds(map, x, y)) return -1
++    return this.partsOf(map)![y * m.width + x]
++  }
++
++  /**
++   * The part most of a region of a map lies in: the region the tile (i, j) of an overworld block of
++   * `size` × `size` tiles stands for (-1: mostly no floor).
++   */
++  regionPart(map: string, i: number, j: number, size: number): number {
++    const m = this.state.maps[map]
++    const parts = this.partsOf(map)
++    if (!m || !parts) return -1
++    const count = new Map<number, number>()
++    for (let y = Math.floor((j * m.height) / size); y < Math.floor(((j + 1) * m.height) / size); y++)
++      for (let x = Math.floor((i * m.width) / size); x < Math.floor(((i + 1) * m.width) / size); x++) {
++        const p = parts[y * m.width + x]
++        if (p >= 0) count.set(p, (count.get(p) ?? 0) + 1)
++      }
++    let best = -1
++    let most = 0
++    for (const [p, c] of count) if (c > most) [best, most] = [p, c]
++    return best
++  }
++
++  /** Things whose base covers a tile (a big thing drawn over the tiles beside its own: a tent, a site), but bodies. */
++  coveringAt(map: string, x: number, y: number): Entity[] {
++    const out: Entity[] = []
++    const [mw, md] = this.onto.maxFootprint
++    for (let dy = 0; dy < md; dy++)
++      for (let dx = -Math.floor(mw / 2); dx <= Math.floor(mw / 2); dx++)
++        for (const e of this.entitiesAt(map, x + dx, y + dy)) if (!this.isAgent(e) && (dx || dy) && this.covers(e, map, x, y)) out.push(e)
++    return out
++  }
++
+   /** The ground height of a column, in half levels (0 off the map or where the map says none). */
+   heightAt(map: string, x: number, y: number): number {
+     const m = this.state.maps[map]
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index dccdfe60..d6bd30e1 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -5,7 +5,7 @@
+ // no picture without a thing, and no wall without one: what the map shows and what blocks are
+ // terrain or entities (a big thing blocks its type's footprint, and only while it stands).
+ 
+-import type { AiData, Entity, Forage, Portal, PropValue, Text } from '@lsw/engine'
++import type { AiData, Entity, Forage, MapData, Portal, PropValue, Text } from '@lsw/engine'
+ import { CHAR_OF, FORM_BY_ID, buildOntology, makeItem, type RawChunk } from '@lsw/content'
+ import { OntologyIndex, Rng, baseCovers, splitLayers } from '@lsw/engine'
+ import type { PrefabDef } from '../../../client/src/assets/types.ts'
+@@ -41,6 +41,8 @@ export class MapBuilder {
+   forage: Forage[] = []
+   /** Peaceful (towns, camps) or combat (night brings monsters): MapData.zone. */
+   zone: 'peaceful' | 'combat' = 'combat'
++  /** Where the map lies on the overworld (MapData.site): its open edges lead there. */
++  site?: MapData['site']
+   /** Ground heights in half levels (MapData.heights): a level is two, a ramp is a column between. */
+   heights: number[][] = []
+ 
+@@ -416,6 +418,7 @@ export class MapBuilder {
+         music: this.music,
+         light: this.light,
+         zone: this.zone,
++        site: this.site,
+       },
+       entities: this.entities,
+     }
+diff --git a/packages/tools/src/demo/overworld.ts b/packages/tools/src/demo/overworld.ts
+new file mode 100644
+index 00000000..509964ec
+--- /dev/null
++++ b/packages/tools/src/demo/overworld.ts
+@@ -0,0 +1,153 @@
++// The overworld (world-model.md §5.1): a continent ringed by sea, every cell of it a local map —
++// the hand-made ones where their edge links put them, the wild everywhere else. Each cell is a
++// block of BLOCK × BLOCK tiles, so a map split by a barrier shows its parts side by side with the
++// barrier between (the Ford: the west bank, the river, the far bank); the river and a mountain
++// range carry the Ford's barrier across the continent, so only the Ford crosses it (D22).
++
++import { OntologyIndex, World, type Entity, type MapData, type WorldState } from '@lsw/engine'
++import { buildOntology, decodeMap, wildId, type RawChunk } from '@lsw/content'
++import { MapBuilder, rng } from './builder.ts'
++import { L } from './kit.ts'
++
++export const OVERWORLD = 'overworld'
++/** Tiles to a side of a cell's block. */
++export const BLOCK = 3
++/** Cells across and down the continent and its sea. */
++export const CELLS = { w: 16, h: 12 }
++/** The Ford's cell. */
++export const FORD_CELL = { x: 7, y: 5 }
++/** Minutes an overworld step lasts on plain ground (world-model.md §5.6). */
++export const OVERWORLD_STEP = 30
++
++/** The ground of each hand-made map's cell. */
++const GROUND: Record<string, string> = {
++  ford: 'ow_plain',
++  meadow: 'ow_plain',
++  pasture: 'ow_plain',
++  forest: 'ow_forest',
++  hollow: 'ow_forest',
++  barrow: 'ow_hills',
++  eastroad: 'ow_road',
++  emberfall: 'ow_plain',
++  mine: 'ow_hills',
++  pass: 'ow_hills',
++  lair: 'ow_hills',
++  summit: 'ow_snow',
++  slope: 'ow_hills',
++  foot: 'ow_hills',
++}
++
++/**
++ * Each map's cell, from the edge links (a portal on a map's east edge puts the map it leads to in
++ * the cell east of it): relative to the origin's cell. Maps reached only through doors have none.
++ */
++export function placeCells(builders: MapBuilder[], origin: MapBuilder): Map<string, { x: number; y: number }> {
++  const by = new Map(builders.map((b) => [b.id, b]))
++  const out = new Map([[origin.id, { x: 0, y: 0 }]])
++  const queue = [origin]
++  while (queue.length) {
++    const a = queue.shift()!
++    const pa = out.get(a.id)!
++    for (const p of a.portals) {
++      const b = by.get(p.to)
++      if (!b || out.has(b.id)) continue
++      const d = p.x === a.w - 1 ? [1, 0] : p.x === 0 ? [-1, 0] : p.y === a.h - 1 ? [0, 1] : p.y === 0 ? [0, -1] : undefined
++      if (!d) continue
++      out.set(b.id, { x: pa.x + d[0], y: pa.y + d[1] })
++      queue.push(b)
++    }
++  }
++  return out
++}
++
++/** Where a hand-made map lies on the overworld: the top left of its cell's block. */
++export const siteOf = (cell: { x: number; y: number }) => ({ map: OVERWORLD, x: (FORD_CELL.x + cell.x) * BLOCK, y: (FORD_CELL.y + cell.y) * BLOCK, size: BLOCK })
++
++/** A world holding the hand-made maps' data, to read their parts as the engine does. */
++function partsWorld(chunks: RawChunk[]): World {
++  const maps: Record<string, MapData> = Object.fromEntries(chunks.map((c) => [c.map.id, decodeMap(c.map)]))
++  const state = { tick: 0, seed: 1, rng: 1, player: 'p', entities: {}, maps, loadedMaps: [], counter: 0, spawn: { map: 'ford', x: 0, y: 0 } } as WorldState
++  return new World(state, new OntologyIndex(buildOntology()))
++}
++
++/**
++ * The overworld map, with a site on each cell of land. `chunks` are the hand-made maps (their
++ * `site` set), `cells` where each lies (relative to the Ford's cell).
++ */
++export function buildOverworld(chunks: RawChunk[], cells: Map<string, { x: number; y: number }>): RawChunk {
++  const m = new MapBuilder(OVERWORLD, L('The Frostfang Coast', '霜牙海岸'), 'overworld', CELLS.w * BLOCK, CELLS.h * BLOCK, 'ow_sea', 'Village', 'outdoor', 'frostfang')
++  m.zone = 'peaceful'
++  const handmade = new Map<string, string>()
++  for (const [id, c] of cells) handmade.set(`${FORD_CELL.x + c.x},${FORD_CELL.y + c.y}`, id)
++  // the barrier the Ford crosses: a mountain range north of it, the river south of it, sea to sea
++  const barrier = new Map<string, string>()
++  for (let y = 1; y < FORD_CELL.y; y++) barrier.set(`${FORD_CELL.x + 1},${y}`, 'ow_mountain')
++  for (let y = FORD_CELL.y + 1; y < CELLS.h - 1; y++) barrier.set(`${FORD_CELL.x},${y}`, 'ow_river')
++  // the land: an island of the cells round the middle, roughly round, with every hand-made cell on it
++  const land = (cx: number, cy: number) => {
++    if (handmade.has(`${cx},${cy}`)) return true
++    if (cx < 1 || cy < 1 || cx >= CELLS.w - 1 || cy >= CELLS.h - 1) return false
++    const d = Math.hypot((cx - (CELLS.w - 1) / 2) / 7, (cy - (CELLS.h - 1) / 2) / 5)
++    return d < 0.95 + (rng.next() - 0.5) * 0.25
++  }
++  const grounds = ['ow_plain', 'ow_plain', 'ow_forest', 'ow_forest', 'ow_hills']
++  const block = (cx: number, cy: number, t: string) => m.rect(cx * BLOCK, cy * BLOCK, BLOCK, BLOCK, t)
++  const kept: { cx: number; cy: number; ground: string; map?: string }[] = []
++  for (let cy = 0; cy < CELLS.h; cy++)
++    for (let cx = 0; cx < CELLS.w; cx++) {
++      const k = `${cx},${cy}`
++      const id = handmade.get(k)
++      if (!id && barrier.has(k) && land(cx, cy)) {
++        block(cx, cy, barrier.get(k)!)
++        continue
++      }
++      if (!land(cx, cy)) continue
++      const ground = id ? (GROUND[id] ?? 'ow_plain') : cy <= 2 ? (rng.chance(0.6) ? 'ow_snow' : 'ow_hills') : rng.pick(grounds)
++      block(cx, cy, ground)
++      kept.push({ cx, cy, ground, map: id })
++    }
++  // each hand-made block shows its map's parts: a tile of no part, or one that would touch
++  // another part's tile, is the barrier between them (water: the river)
++  const w = partsWorld(chunks)
++  for (const k of kept) {
++    if (!k.map) continue
++    const parts = w.partsOf(k.map)!
++    const data = w.map(k.map)!
++    const tile: { part: number; count: number }[][] = []
++    for (let j = 0; j < BLOCK; j++) {
++      tile.push([])
++      for (let i = 0; i < BLOCK; i++) {
++        const part = w.regionPart(k.map, i, j, BLOCK)
++        let count = 0
++        for (let y = Math.floor((j * data.height) / BLOCK); y < Math.floor(((j + 1) * data.height) / BLOCK); y++)
++          for (let x = Math.floor((i * data.width) / BLOCK); x < Math.floor(((i + 1) * data.width) / BLOCK); x++) if (parts[y * data.width + x] === part) count++
++        tile[j].push({ part, count })
++      }
++    }
++    for (let j = 0; j < BLOCK; j++)
++      for (let i = 0; i < BLOCK; i++)
++        for (const [di, dj] of [[1, 0], [0, 1]]) {
++          const a = tile[j][i]
++          const b = tile[j + dj]?.[i + di]
++          if (!b || a.part < 0 || b.part < 0 || a.part === b.part) continue
++          if (a.count <= b.count) a.part = -1
++          else b.part = -1
++        }
++    for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) if (tile[j][i].part < 0) m.set(k.cx * BLOCK + i, k.cy * BLOCK + j, 'ow_river')
++  }
++  // the mountain trail's foot meets the Ford's west bank only: the corner above the far bank is rock
++  const foot = cells.get('foot')
++  if (foot) m.set((FORD_CELL.x + foot.x) * BLOCK + BLOCK - 1, (FORD_CELL.y + foot.y) * BLOCK + BLOCK - 1, 'ow_mountain')
++  // a site on each cell of land: the place it stands for
++  const names = new Map(chunks.map((c) => [c.map.id, c.map.name]))
++  const entities: Entity[] = []
++  for (const k of kept) {
++    const place = { on: 'tile' as const, map: OVERWORLD, x: k.cx * BLOCK + 1, y: k.cy * BLOCK + BLOCK - 1 }
++    if (k.map) entities.push({ id: `site.${k.map}`, type: 'site/place', name: names.get(k.map), place, props: { map: k.map } })
++    else entities.push({ id: `site.${k.cx}.${k.cy}`, type: 'site/wild', place, props: { map: wildId(k.cx, k.cy), ground: k.ground } })
++  }
++  const chunk = m.chunk()
++  chunk.map.scale = OVERWORLD_STEP
++  chunk.entities.push(...entities)
++  return chunk
++}
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 012b98f7..c6b49e73 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -20,6 +20,7 @@ import { QUEST_SCENES } from './quest/scenes.ts'
+ import { PAT, PROLOGUE, buildFoot, buildSlope, buildSummit } from './prologue.ts'
+ import { BARROW, HOLLOW, buildBarrow, buildHollow } from './hollow.ts'
+ import type { PersonDef, Slot } from './person.ts'
++import { buildOverworld, placeCells, siteOf } from './overworld.ts'
+ import { PEOPLE } from './people.ts'
+ 
+ const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../../client/public/world')
+@@ -562,7 +563,15 @@ export function buildFord(): FordWorld {
+     return { map: b.id, x: a[0], y: a[1] }
+   }
+   const npcs = PEOPLE.map((p) => person(p, anchorAt))
++  // the overworld (world-model.md §5.1): each map on its cell, the rest of the continent wild
++  const cells = placeCells(builders, m)
++  for (const b of builders) {
++    const c = cells.get(b.id)
++    if (c) b.site = siteOf(c)
++  }
+   const chunks = builders.map((b) => b.chunk())
++  reseed(4260)
++  const overworld = buildOverworld(chunks, cells)
+   let items = 0
+   let fixtures = 0
+   let creatures = 0
+@@ -580,7 +589,7 @@ export function buildFord(): FordWorld {
+     // a new game begins on the mountain (docs/prologue.md)
+     start: { map: summit.id, x: PAT.spawn[0], y: PAT.spawn[1] },
+     startHour: START_HOUR,
+-    maps: builders.map((b, i) => metaOf(b, chunks[i])),
++    maps: [...builders.map((b, i) => metaOf(b, chunks[i])), { id: overworld.map.id, name: overworld.map.name, kind: overworld.map.kind, region: overworld.map.region, width: overworld.map.width, height: overworld.map.height, portals: [], npcs: 0, items: 0 }],
+     npcs,
+     bosses: BOSSES,
+     player: {
+@@ -614,7 +623,7 @@ export function buildFord(): FordWorld {
+       { day: 2, from: 8, to: 24, weather: 'sun' },
+     ],
+   }
+-  return { index, chunks }
++  return { index, chunks: [...chunks, overworld] }
+ }
+ 
+ /**

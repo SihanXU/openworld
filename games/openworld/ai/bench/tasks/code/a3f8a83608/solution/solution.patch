@@ -1,0 +1,1199 @@
+diff --git a/packages/client/src/boss-challenge.ts b/packages/client/src/boss-challenge.ts
+index 2e77e2d2..8f0ace63 100644
+--- a/packages/client/src/boss-challenge.ts
++++ b/packages/client/src/boss-challenge.ts
+@@ -13,7 +13,7 @@ export function createBossChallenge(index: WorldIndex, raw: RawChunk, profession
+   const loadout = CHALLENGE_LOADOUTS[profession], role = PROFESSION_BY_ID[profession]
+   if (!loadout || !role?.weapon || !BOSS_BY_ID[bossId]) throw new Error('Unknown challenge profession or boss')
+   const settings = structuredClone(index)
+-  Object.assign(settings, { start: { map: FIRST_BOSS.map, x: 23, y: 17 }, npcs: [], companions: [], scenes: [], beats: [], quests: [], invariants: [], waypoints: [], startHour: 12 })
++  Object.assign(settings, { start: { map: FIRST_BOSS.map, x: 23, y: 17 }, npcs: [], companions: [], steps: [], quests: [], invariants: [], waypoints: [], startHour: 12 })
+   const looks: Record<string, string> = { assassin: 'NinjaDark', warrior: 'Knight', ranger: 'Hunter', mage: 'SorcererOrange' }
+   settings.player = { id: 'player', type: 'actor/person/player', look: looks[profession], facing: 'up', place: { on: 'tile', ...settings.start },
+     props: { hp: loadout.hp, maxHp: loadout.hp, atk: loadout.atk, def: loadout.def, profession, level: 20, xp: 0, maxHunger: 0, prologue: PROLOGUE_DONE, skillPoints: 100 } }
+diff --git a/packages/client/src/boss-gallery.ts b/packages/client/src/boss-gallery.ts
+index 1890bb98..a7d2250a 100644
+--- a/packages/client/src/boss-gallery.ts
++++ b/packages/client/src/boss-gallery.ts
+@@ -66,7 +66,7 @@ function render(): void {
+ function reset(): void {
+   if (!index || !raw || !ready) return
+   const settings = structuredClone(index)
+-  Object.assign(settings, { start: { map: 'eastroad', x: 23, y: 19 }, npcs: [], companions: [], scenes: [], beats: [], quests: [], invariants: [], waypoints: [], startHour: 12 })
++  Object.assign(settings, { start: { map: 'eastroad', x: 23, y: 19 }, npcs: [], companions: [], steps: [], quests: [], invariants: [], waypoints: [], startHour: 12 })
+   settings.player.place = { on: 'tile', ...settings.start }
+   settings.player.facing = 'up'
+   settings.player.props = { ...settings.player.props, hp: 200, maxHp: 200, maxHunger: 0, def: 0, atk: 8, prologue: PROLOGUE_DONE }
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 6c8601ee..563c7562 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -547,7 +547,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         doSave()
+         break
+       case 'advance':
+-        game?.engine.scenes.advance()
++        game?.engine.story.advance()
+         break
+       case 'debug': {
+         if (!game) break
+diff --git a/packages/content/src/prologue.ts b/packages/content/src/prologue.ts
+index 375d2a63..f0fc7422 100644
+--- a/packages/content/src/prologue.ts
++++ b/packages/content/src/prologue.ts
+@@ -3,7 +3,7 @@
+ // Pip, the bird, say one line each; the objectives are what the HUD shows meanwhile. Every beat
+ // waits for a state, never for a path: whatever gets the player there counts.
+ 
+-import type { Beat, BeatCond, Text } from '@lsw/engine'
++import type { StepCond, StepDef, Text } from '@lsw/engine'
+ import type { Objective } from './ford.ts'
+ 
+ const L = (en: string, zh: string): Text => ({ en, zh })
+@@ -24,9 +24,9 @@ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
+ }
+ 
+ /** Every prologue beat waits for its stage too: once past it, it never fires (nor pulls the stage back). */
+-const at = (stage: number, when: BeatCond = {}): BeatCond => ({ ...when, props: { ...when.props, prologue: stage } })
++const at = (stage: number, when: StepCond = {}): StepCond => ({ ...when, props: { ...when.props, prologue: stage } })
+ 
+-export const PROLOGUE_BEATS: Beat[] = [
++export const PROLOGUE_BEATS: StepDef[] = [
+   {
+     // the first waypoint statue in view, whenever that is
+     id: 'see_waypoint',
+diff --git a/packages/engine/src/companion.ts b/packages/engine/src/companion.ts
+index 012e9781..0fd21305 100644
+--- a/packages/engine/src/companion.ts
++++ b/packages/engine/src/companion.ts
+@@ -1,69 +1,15 @@
+-// Companions and beats (docs/prologue.md). A companion is any actor whose `companion` prop names
+-// a leader: it keeps beside them, flies over what blocks people, and follows them from map to
+-// map. It is `airborne` (its type's tag): it never blocks a tile, and blows pass under it.
+-// Following is its behaviour: each hop is an act of moving, and when it cannot go on (it is down)
+-// it reports `stuck` (design.md §5.7), whose outcome is the world's to say.
+-//
+-// Beats are the content's once-firing, non-blocking steps (the tutorial): the story's script,
+-// like a scene. Each waits for its condition on the leader; then the story keeps it as a fact,
+-// tells the leader its new stage (a notice it answers itself) and lets the companion say one line
+-// in a bubble. `@hint` (a `say` text) is the line of the latest beat — what the companion
+-// repeats when spoken to.
++// Companions (docs/prologue.md). A companion is any actor whose `companion` prop names a leader:
++// it keeps beside them, flies over what blocks people, and follows them from map to map — its
++// goal, `follow` (behaviour.ts, world-model.md §6.10). It is `airborne` (its type's tag): it never
++// blocks a tile, and blows pass under it. Each hop is an act of moving, and when it cannot go on
++// (it is down) it reports `stuck` (design.md §5.7), whose outcome is the world's to say. What it
++// says when the story moves, and when spoken to, is the story's (story.ts).
+ 
+ import type { Engine } from './engine.ts'
+-import { cmp } from './rules.ts'
+-import type { Cmp, Effect, Entity, Id, PropValue, Text } from './types.ts'
++import type { Entity, Id } from './types.ts'
+ import { DIRS } from './types.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
+-import { regionId } from './world.ts'
+ 
+-/** What a beat waits for, all on its leader (the actor the companion follows, or the player). */
+-export interface BeatCond {
+-  facts?: Record<string, Cmp>
+-  props?: Record<string, Cmp>
+-  map?: string
+-  /** The leader stands in this region of their map (MapData.regions). */
+-  region?: string
+-  /** The leader carries (hand or bag) something of a type starting with this. */
+-  carrying?: string
+-  /** The leader has learned a skill: any (true) or this one. */
+-  skill?: boolean | string
+-  /** Another beat has fired. */
+-  after?: string
+-  /** Something of a type starting with this stands within r tiles of the leader (in view: they have seen it). */
+-  near?: { type: string; r: number }
+-}
+-
+-export interface Beat {
+-  id: string
+-  when: BeatCond
+-  /** The leader's stage props: the story tells them (`notify` what = key, value), and they keep it. */
+-  props?: Record<string, PropValue>
+-  /** The story's own facts. */
+-  facts?: Record<string, PropValue>
+-  /** Said by the companion, in a bubble, when the beat fires. */
+-  say?: Text
+-  /** What the companion says when spoken to while this is the latest beat (default: `say`). */
+-  hint?: Text
+-}
+-
+-/**
+- * What the story asks for now, for a companion to tell (F on it): the first guide whose stage
+- * prop the leader is still within, and that stage's objective — its title, how to go about it,
+- * and the counts it waits on.
+- */
+-export interface Guide {
+-  /** The leader's prop that holds the stage ('prologue', 'quest'). */
+-  prop: string
+-  /** The guide applies while the stage is below this (the prologue's end). */
+-  until?: number
+-  /** The prop's value when the leader has none yet. */
+-  start?: number
+-  stages: Record<number, { title: Text; hint: Text; progress?: { fact: string; need: number; label: Text }[] }>
+-}
+-
+-/** How often (ticks) beats are checked. */
+-const EVERY = 3
+ /** Where a companion settles: within this many tiles of a leader standing still. */
+ const NEAR = 1
+ /** How far a companion may trail a leader on the move before it hurries to catch up. */
+@@ -72,8 +18,6 @@ const LAG = 3
+ const STUCK_EVERY = TICKS_PER_HOUR
+ 
+ export class Companions {
+-  beats: Beat[] = []
+-  guides: Guide[] = []
+   /** Where each companion's leader last stood, and for how many ticks (runtime only). */
+   private still = new Map<Id, { map: string; x: number; y: number; ticks: number }>()
+   /** When each companion may next report that it cannot follow (runtime only). */
+@@ -81,43 +25,11 @@ export class Companions {
+ 
+   constructor(private eng: Engine) {}
+ 
+-  load(beats: Beat[] | undefined, guides: Guide[] = []): void {
+-    this.beats = beats ?? []
+-    this.guides = guides
+-  }
+-
+-  /** The objective now, as a companion says it: "Mend the bridge — three planks … (planks 1/3)". */
+-  objective(): Text | undefined {
+-    const w = this.eng.world
+-    const lead = this.leader()
+-    for (const g of this.guides) {
+-      const v = Number(lead.props?.[g.prop] ?? g.start ?? 0)
+-      if (g.until !== undefined && v >= g.until) continue
+-      const o = g.stages[v]
+-      // within this guide's span but between its stages (the first moments): nothing to tell yet
+-      if (!o) return undefined
+-      const text = (l: 'en' | 'zh') => {
+-        const pick = (t: Text) => (typeof t === 'string' ? t : (l === 'zh' ? t.zh : undefined) ?? t.en)
+-        const counts = (o.progress ?? []).map((p) => `${pick(p.label)} ${Math.min(p.need, Number(w.fact(p.fact) ?? 0))}/${p.need}`)
+-        const head = l === 'zh' ? `现在要：${pick(o.title)}。` : `Now: ${pick(o.title)}.`
+-        return [head, pick(o.hint), counts.length ? (l === 'zh' ? `（${counts.join('，')}）` : `(${counts.join(', ')})`) : ''].filter(Boolean).join(' ')
+-      }
+-      return { en: text('en'), zh: text('zh') }
+-    }
+-    return undefined
+-  }
+-
+   /** The companions following an actor. */
+   of(leader: Id): Entity[] {
+     return Object.values(this.eng.world.state.entities).filter((e) => e.props?.companion === leader && e.place.on === 'tile')
+   }
+ 
+-  /** The beats, checked now and then (following is the companions' goal, behaviour.ts). */
+-  tick(): void {
+-    const w = this.eng.world
+-    if (w.state.tick % EVERY === 0 && !w.scene) this.checkBeats()
+-  }
+-
+   /**
+    * Follow (world-model.md §6.10): an actor with a leader keeps beside them. A companion hops every
+    * tick: it flies faster than anyone runs, so it never falls behind.
+@@ -179,63 +91,4 @@ export class Companions {
+       if (w.inBounds(map, x + dx, y + dy) && (dx || dy)) return { x: x + dx, y: y + dy }
+     return { x, y }
+   }
+-
+-  // ---------------------------------------------------------------- beats
+-
+-  private leader(): Entity {
+-    const w = this.eng.world
+-    return w.player
+-  }
+-
+-  met(c: BeatCond, lead: Entity): boolean {
+-    const w = this.eng.world
+-    const pos = w.posOf(lead)
+-    if (!pos) return false
+-    for (const [k, v] of Object.entries(c.facts ?? {})) if (!cmp(w.fact(k) ?? 0, v)) return false
+-    for (const [k, v] of Object.entries(c.props ?? {})) if (!cmp(lead.props?.[k] ?? 0, v)) return false
+-    if (c.map && pos.map !== c.map) return false
+-    if (c.region && !w.within(lead, regionId(pos.map, c.region))) return false
+-    if (c.carrying) {
+-      const carried = [lead.held, ...(lead.contents ?? [])].map((id) => w.get(id)).filter((x): x is Entity => !!x)
+-      if (!carried.some((x) => x.type.startsWith(c.carrying!))) return false
+-    }
+-    if (c.skill) {
+-      const skills = (lead.tags ?? []).filter((t) => t.startsWith('skill:'))
+-      if (c.skill === true ? !skills.length : !skills.includes(`skill:${c.skill}`)) return false
+-    }
+-    if (c.after && !w.fact(`beat.${c.after}`)) return false
+-    if (c.near) {
+-      const { type, r } = c.near
+-      const seen = w.entitiesOnMap(pos.map).some((e) => e.place.on === 'tile' && e.type.startsWith(type) && Math.max(Math.abs(e.place.x - pos.x), Math.abs(e.place.y - pos.y)) <= r)
+-      if (!seen) return false
+-    }
+-    return true
+-  }
+-
+-  private checkBeats(): void {
+-    const w = this.eng.world
+-    const lead = this.leader()
+-    for (const b of this.beats) {
+-      if (w.fact(`beat.${b.id}`) || !this.met(b.when, lead)) continue
+-      // a beat is the story's script (the tutorial's step): the story keeps it, and tells the leader their stage
+-      const effects: Effect[] = [
+-        { op: 'setProp', key: `beat.${b.id}`, value: w.state.tick },
+-        { op: 'setProp', key: 'beat.last', value: b.id },
+-        ...Object.entries(b.facts ?? {}).map(([key, value]): Effect => ({ op: 'setProp', key, value })),
+-        ...Object.entries(b.props ?? {}).map(([what, value]): Effect => ({ op: 'emit', impulse: 'notify', to: 'target', params: { what, value } })),
+-      ]
+-      this.eng.script(effects, { target: { e: lead.id } }, `beat/${b.id}`)
+-      const bird = this.of(lead.id)[0]
+-      if (b.say && bird) w.fx.push({ t: 'say', who: bird.id, text: b.say })
+-      // one beat at a time: the next waits for the next check
+-      return
+-    }
+-  }
+-
+-  /** The line a companion repeats when spoken to: the latest beat's hint. */
+-  hint(): Text | undefined {
+-    const id = this.eng.world.fact('beat.last')
+-    const b = this.beats.find((x) => x.id === id)
+-    return b ? (b.hint ?? b.say) : undefined
+-  }
+ }
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index fbf98386..ba96c5a4 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -100,9 +100,9 @@ export class EffectRunner {
+ 
+   private text(ev: GameEvent, who: Entity | undefined, t: Text): Text {
+     // a companion repeats the latest beat's line (companion.ts)
+-    if (t === '@hint') return this.eng.companions.hint() ?? { en: '…', zh: '……' }
++    if (t === '@hint') return this.eng.story.hint() ?? { en: '…', zh: '……' }
+     // what the story asks for now (the companion's guide)
+-    if (t === '@objective') return this.eng.companions.objective() ?? { en: 'Nothing presses now. Go where you like!', zh: '现在没什么急事。想去哪就去哪吧！' }
++    if (t === '@objective') return this.eng.story.objective() ?? { en: 'Nothing presses now. Go where you like!', zh: '现在没什么急事。想去哪就去哪吧！' }
+     if (t === '@line') {
+       const lines = who?.npc?.lines
+       if (lines?.length) return lines[Math.floor(this.eng.world.rand() * lines.length)]
+@@ -470,7 +470,7 @@ export class EffectRunner {
+         return
+       }
+       case 'scene':
+-        eng.scenes.start(eff.id)
++        eng.story.start(eff.id)
+         return
+       case 'fallback': {
+         const inv = eng.invariants.find((i) => i.id === ev.params?.invariant)
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index c0a57eda..fa942e2f 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -8,7 +8,7 @@
+ import { TICKS_PER_HOUR, TICKS_PER_MINUTE, isNight } from './calendar.ts'
+ import { EffectRunner } from './effects.ts'
+ import { Controls } from './controls.ts'
+-import { Scenes } from './scenes.ts'
++import { Story } from './story.ts'
+ import { deriveRecipes } from './recipes.ts'
+ import { Behaviour } from './behaviour.ts'
+ import { combatDamage, combatDelay, combatStrike, finishCombatStrike, rangeBonus, recordCombatStep } from './combat.ts'
+@@ -76,7 +76,8 @@ export class Engine {
+   npcs: NpcSim
+   /** Everyone's goals (behaviour.ts). */
+   behaviour: Behaviour
+-  scenes: Scenes
++  /** The story's script: its steps, scenes and beats (story.ts). */
++  story: Story
+   /** The player's inputs, slots and magnet (design.md §5.2–5.3). */
+   controls: Controls
+   /** Content the world must keep playable (game-design: the Ford's invariants). */
+@@ -123,7 +124,7 @@ export class Engine {
+     this.effects = new EffectRunner(this)
+     this.npcs = new NpcSim(this)
+     this.behaviour = new Behaviour(this)
+-    this.scenes = new Scenes(this)
++    this.story = new Story(this)
+     this.companions = new Companions(this)
+     this.quests = new Quests(this)
+     this.controls = new Controls(this, this.write)
+@@ -677,7 +678,7 @@ export class Engine {
+     if (w.view(a)) this.offer({ kind, host: a, roles: { other: b }, params: { how } })
+     if (w.view(b)) this.offer({ kind, host: b, roles: { other: a }, params: { how: REVERSE[how] ?? how } })
+     // the story's script hears who enters a region (its triggers are events, not polls)
+-    if (how === 'in-region' && kind === 'contact/begin') this.scenes.entered(a)
++    if (how === 'in-region' && kind === 'contact/begin') this.story.entered(a)
+   }
+ 
+   /** A map's relations as they stand, as its start (no events): a map loaded, a sandbox built. */
+@@ -1111,12 +1112,10 @@ export class Engine {
+     this.stayTick(active)
+     // everyone's behaviour, one goal system (world-model.md §6.10): their moves and blows are acts
+     this.behaviour.tick(active)
+-    // the tutorial's beats (the story's script)
+-    this.companions.tick()
+     this.undefinedSink?.tick()
+     this.controls.magnet()
+     this.invariantTick()
+-    this.scenes.tick()
++    this.story.tick()
+     this.flush()
+     // a long step's time passes now, all at once; harm stops it (world-model.md §6.11)
+     if (this.fastForward > 0) {
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 5940e4f6..19d41341 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -4,9 +4,9 @@ import { START_HOUR, TICKS_PER_HOUR, type WeatherSpan } from './calendar.ts'
+ import { Engine, type MapChunk } from './engine.ts'
+ import { ModPort } from './mod.ts'
+ import { RuleLibrary, type LibraryData } from './rules.ts'
+-import type { Beat, Guide } from './companion.ts'
++import type { Guide } from './story.ts'
+ import type { QuestDef } from './quests.ts'
+-import type { BossDef, Entity, Id, Invariant, MapData, NpcMemory, Ontology, Pos, Portal, PropValue, SceneDef, SceneState, Text, WorldState } from './types.ts'
++import type { BossDef, Entity, Id, Invariant, MapData, NpcMemory, Ontology, Pos, Portal, PropValue, SceneState, StepDef, Text, WorldState } from './types.ts'
+ import { TOPIC_DAYS } from './world.ts'
+ 
+ export interface MapMeta {
+@@ -37,16 +37,14 @@ export interface WorldIndex {
+   npcs: Entity[]
+   player: Entity
+   stats: { maps: number; npcs: number; creatures: number; items: number; itemKinds: number; fixtures: number }
+-  /** Scripted scenes (the arrival, the ferry, the far bank). */
+-  scenes?: SceneDef[]
++  /** The story's script (story.ts, world-model.md §6.12): its scenes and its beats, steps all. */
++  steps?: StepDef[]
+   /** Content the world must keep playable (the `invalid` source). */
+   invariants?: Invariant[]
+   /** Fact-key prefixes that only the story's own rules may change (design.md §5.11). */
+   protectedFacts?: string[]
+   /** Spans of time whose weather the world fixes (the evening storm). */
+   weather?: WeatherSpan[]
+-  /** The tutorial's steps (companion.ts, docs/prologue.md). */
+-  beats?: Beat[]
+   /** The story's objectives by stage, for a companion to tell (F on it). */
+   guides?: Guide[]
+   /** Quests people give (quests.ts, docs/quests.md). */
+@@ -182,7 +180,7 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+     else w.setFact(k, v)
+   }
+   delete s.facts
+-  if (s.lastBeat) (w.setFact('beat.last', s.lastBeat), delete s.lastBeat)
++  if (s.lastBeat) (w.setFact('step.last', s.lastBeat), delete s.lastBeat)
+   for (const t of s.topics ?? []) (w.setFact(`topic.${t.id}`, t.day), w.setFact(`topic.${t.id}.days`, t.days ?? TOPIC_DAYS))
+   delete s.topics
+   for (const [id, m] of Object.entries(s.memory ?? {})) {
+@@ -201,6 +199,14 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+     eng.legacyTiles.set(map, list)
+   }
+   delete s.tiles
++  // a beat was a step of its own kind; it is a step of the story's one script now (world-model.md §6.12)
++  const story = w.story
++  for (const [k, v] of Object.entries(story?.props ?? {})) {
++    if (!k.startsWith('beat.')) continue
++    w.setProp(story!, k, undefined)
++    if (k === 'beat.last') w.setFact('step.last', v)
++    else if (w.fact(`seen.${k.slice(5)}`) === undefined) w.setFact(`seen.${k.slice(5)}`, v)
++  }
+   // a stage's clock was a status of each kind of thing's own (world-model.md §6.5): it is the stage's now
+   const clock = (bag?: Record<string, number>) => {
+     for (const k of ['regrowing', 'rooting', 'laying']) if (bag && k in bag) (bag.stage = bag[k]), delete bag[k]
+@@ -223,8 +229,7 @@ function addTree(eng: Engine, e: Entity & { _items?: Entity[] }): void {
+ /** Scenes and invariants are content: read from the world on every start (they are not saved). */
+ function loadContent(eng: Engine, index: WorldIndex): void {
+   eng.bossKits = Object.fromEntries((index.bosses ?? []).map((b) => [b.id, structuredClone(b)]))
+-  eng.scenes.load(index.scenes)
+-  eng.companions.load(index.beats, index.guides)
++  eng.story.load(index.steps, index.guides)
+   eng.quests.load(index.quests)
+   eng.loadInvariants(index.invariants, index.protectedFacts)
+   // the weather the world fixes is content, like the scenes: read on every start, never saved
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index 97382363..769abcb1 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -16,7 +16,7 @@ export * from './mod.ts'
+ export * from './snapshot.ts'
+ export * from './game.ts'
+ export * from './people.ts'
+-export * from './scenes.ts'
++export * from './story.ts'
+ export * from './controls.ts'
+ export * from './progression.ts'
+ export * from './appear.ts'
+diff --git a/packages/engine/src/scenes.ts b/packages/engine/src/scenes.ts
+deleted file mode 100644
+index 35e016c7..00000000
+--- a/packages/engine/src/scenes.ts
++++ /dev/null
+@@ -1,214 +0,0 @@
+-// Scripted scenes (docs/game-design.md §8.6): the arrival, the ferry, the far bank. A scene
+-// has a place, conditions and a script; while it plays the player watches (and advances what is
+-// said); then control returns. Scenes play once unless they say they repeat, and every scene
+-// that has played is a fact (`seen.<id>`), so lines, schedules and other scenes can follow it.
+-// A scene is the story's script (design.md §5.5–5.8): it writes only the story — its facts and
+-// topics, through story-hosted effects — and sends the rest as impulses that their receivers answer
+-// themselves: a push to the place an actor must go, a notice of the player's stage.
+-
+-import type { Engine } from './engine.ts'
+-import { astar } from './path.ts'
+-import { DIRS } from './types.ts'
+-import { cmp } from './rules.ts'
+-import { regionId } from './world.ts'
+-import type { Dir, Effect, Entity, Id, Pos, Ref, SceneCmd, SceneDef } from './types.ts'
+-
+-const MOVE_STEP_TICKS = 4
+-const MOVE_TIMEOUT = 900
+-const CHECK_EVERY = 20
+-
+-export class Scenes {
+-  readonly defs = new Map<string, SceneDef>()
+-  /** The player entered a region, or a scene ended: the region scenes are checked on the next tick (an event, not a poll). */
+-  private arrived = false
+-
+-  constructor(private eng: Engine) {}
+-
+-  load(defs: SceneDef[] = []): void {
+-    for (const d of defs) this.defs.set(d.id, d)
+-  }
+-
+-  get running(): boolean {
+-    return !!this.eng.world.scene
+-  }
+-
+-  /** Start a scene now (effects, or a trigger). Returns false if another is playing or it is unknown. */
+-  start(id: string): boolean {
+-    const w = this.eng.world
+-    if (w.scene || !this.defs.has(id)) return false
+-    w.scene = { id, step: 0 }
+-    this.story([{ op: 'setProp', key: `seen.${id}`, value: true }])
+-    return true
+-  }
+-
+-  /** The story moves someone: it sends them a push to the place, and they go there themselves (it writes only itself). */
+-  private send(e: Entity, to: Pos): void {
+-    this.story([{ op: 'emit', impulse: 'push', to: 'target', params: { map: to.map, x: to.x, y: to.y } }], { e: e.id })
+-  }
+-
+-  /** Run effects as the story (its facts, topics, what it gives), with a target for its spawns and notices. */
+-  private story(effects: Effect[], target?: Ref): void {
+-    this.eng.script(effects, target ? { target } : {}, 'scene')
+-  }
+-
+-  /** Someone entered a region (the engine's contact): if it is the player, the region scenes are checked. */
+-  entered(who: Ref): void {
+-    if ('e' in who && who.e === this.eng.world.state.player) this.arrived = true
+-  }
+-
+-  /** Is a scene's place and moment now? */
+-  eligible(d: SceneDef): boolean {
+-    const w = this.eng.world
+-    const pos = w.posOf(w.player)
+-    if (d.manual || !pos || pos.map !== d.map) return false
+-    if (!d.when?.repeat && w.fact(`seen.${d.id}`)) return false
+-    const k = d.when
+-    if (!k) return true
+-    const cal = w.calendar()
+-    if (k.hour && !(k.hour.from <= k.hour.to ? cal.hour >= k.hour.from && cal.hour < k.hour.to : cal.hour >= k.hour.from || cal.hour < k.hour.to)) return false
+-    if (k.weather && !k.weather.includes(cal.weather)) return false
+-    for (const [key, c] of Object.entries(k.facts ?? {})) if (!cmp(w.fact(key) ?? 0, c)) return false
+-    if (k.region && !w.within(w.player, regionId(d.map, k.region))) return false
+-    if (k.repeat && w.fact(`seen.${d.id}.day`) === cal.day) return false
+-    return true
+-  }
+-
+-  /** The player has advanced past what was said. */
+-  advance(): void {
+-    const s = this.eng.world.scene
+-    if (s?.waiting === 'advance') {
+-      s.waiting = undefined
+-      s.line = undefined
+-      s.step++
+-    }
+-  }
+-
+-  tick(): void {
+-    const eng = this.eng
+-    const w = eng.world
+-    const t = w.state.tick
+-    if (!w.scene) {
+-      // a scene tied to a region begins when the player enters it (or stands in it as another ends);
+-      // the rest are checked now and then
+-      const arrived = this.arrived
+-      this.arrived = false
+-      if (arrived || t % CHECK_EVERY === 0)
+-        for (const d of this.defs.values())
+-          if (!!d.when?.region === arrived && this.eligible(d)) {
+-            this.start(d.id)
+-            if (d.when?.repeat) this.story([{ op: 'setProp', key: `seen.${d.id}.day`, value: w.calendar().day }])
+-            break
+-          }
+-      return
+-    }
+-    for (let guard = 0; guard < 50; guard++) {
+-      const s = w.scene
+-      if (!s) return
+-      if (s.until !== undefined) {
+-        if (t < s.until) return
+-        s.until = undefined
+-        s.step++
+-        continue
+-      }
+-      if (s.waiting === 'advance') return
+-      if (s.waiting === 'move') {
+-        if (!this.moveStep()) return
+-        s.waiting = undefined
+-        s.mover = undefined
+-        s.step++
+-        continue
+-      }
+-      const def = this.defs.get(s.id)
+-      const cmd = def?.script[s.step]
+-      if (!cmd) {
+-        w.scene = undefined
+-        this.arrived = true
+-        return
+-      }
+-      this.run(cmd)
+-      if (!w.scene?.waiting && w.scene?.until === undefined && w.scene) w.scene.step++
+-    }
+-  }
+-
+-  private who(id: Id | 'player'): Entity | undefined {
+-    const w = this.eng.world
+-    return id === 'player' ? w.player : w.get(id)
+-  }
+-
+-  private run(c: SceneCmd): void {
+-    const eng = this.eng
+-    const w = eng.world
+-    const s = w.scene!
+-    if ('card' in c) {
+-      w.fx.push({ t: 'card', text: c.card })
+-      s.line = { who: w.state.player, text: c.card, card: true }
+-      s.waiting = 'advance'
+-    } else if ('say' in c) {
+-      const e = this.who(c.say)
+-      if (!e) return // the speaker is not in the world: the line is skipped
+-      w.fx.push({ t: 'say', who: e.id, text: c.text, mood: c.mood, scene: true })
+-      s.line = { who: e.id, text: c.text, mood: c.mood }
+-      s.waiting = 'advance'
+-    } else if ('move' in c) {
+-      const e = this.who(c.move)
+-      if (!e || e.place.on !== 'tile') return
+-      const map = w.map(e.place.map)!
+-      const path = astar(map.width, map.height, (x, y) => w.walkable(map.id, x, y, e.id, true) || (x === c.x && y === c.y), e.place.x, e.place.y, c.x, c.y, undefined, (ax, ay, bx, by) => w.safeStep(e, map.id, ax, ay, bx, by))
+-      s.mover = { who: e.id, path: path ?? [[c.x, c.y]], next: w.state.tick + MOVE_STEP_TICKS }
+-      s.until = undefined
+-      s.waiting = 'move'
+-      s.started = w.state.tick
+-    } else if ('face' in c) {
+-      const e = this.who(c.face)
+-      if (e) e.facing = c.dir
+-    } else if ('emote' in c) {
+-      const e = this.who(c.emote)
+-      if (e) w.fx.push({ t: 'emote', who: e.id, mood: c.mood })
+-    } else if ('wait' in c) {
+-      s.until = w.state.tick + c.wait
+-    } else if ('fade' in c) {
+-      w.fx.push({ t: 'fade', dir: c.fade })
+-    } else if ('place' in c) {
+-      const e = w.get(c.place)
+-      if (e) this.send(e, { map: c.map, x: c.x, y: c.y })
+-    } else if ('fact' in c) {
+-      this.story([{ op: 'setProp', key: c.fact, value: c.value }])
+-    } else if ('topic' in c) {
+-      this.story([{ op: 'topic', id: c.topic, days: c.days }])
+-    } else if ('give' in c) {
+-      this.story([{ op: 'spawn', type: c.give, at: 'target', into: 'contents', still: true }], { e: w.state.player })
+-    } else if ('warp' in c) {
+-      this.send(w.player, { map: c.warp, x: c.x, y: c.y })
+-    } else if ('prop' in c) {
+-      // the story tells the player where the story stands; the player's own rule keeps it
+-      this.story([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: c.prop, value: c.value } }], { e: w.state.player })
+-    } else if ('status' in c) {
+-      if (c.add) this.story([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'status', add: c.add } }], { e: c.status })
+-      if (c.remove) this.story([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'status', remove: c.remove } }], { e: c.status })
+-    }
+-  }
+-
+-  /** One step of a scripted walk. True when it has arrived (or given up and been placed). */
+-  private moveStep(): boolean {
+-    const w = this.eng.world
+-    const s = w.scene!
+-    const m = s.mover
+-    if (!m) return true
+-    const e = w.get(m.who)
+-    if (!e || e.place.on !== 'tile') return true
+-    const started = s.started ?? w.state.tick
+-    if (!m.path.length) return true
+-    if (w.state.tick - started > MOVE_TIMEOUT) {
+-      const [x, y] = m.path[m.path.length - 1]
+-      this.send(e, { map: e.place.map, x, y })
+-      return true
+-    }
+-    if (w.state.tick < m.next) return false
+-    const [x, y] = m.path.shift()!
+-    const dir = (Object.entries(DIRS) as [Dir, [number, number]][]).find(([, [dx, dy]]) => e.place.on === 'tile' && dx === x - e.place.x && dy === y - e.place.y)?.[0]
+-    if (dir) e.facing = dir
+-    this.send(e, { map: e.place.map, x, y })
+-    m.next = w.state.tick + MOVE_STEP_TICKS
+-    return m.path.length === 0
+-  }
+-}
+diff --git a/packages/engine/src/story.ts b/packages/engine/src/story.ts
+new file mode 100644
+index 00000000..a35566f0
+--- /dev/null
++++ b/packages/engine/src/story.ts
+@@ -0,0 +1,315 @@
++// The story's script (world-model.md §6.12): one script of steps. A step waits for its trigger —
++// a condition on the one at the keys and on the story (their map and region, their stage, what
++// they carry and have learned, what stands near; the story's facts; the hour and weather; another
++// step played) — and then plays, once (or once a day): it may take control while it plays (a scene:
++// the arrival, the ferry, the far bank — lines to advance, people walked to their places) or not (a
++// beat: the tutorial's steps, a line in the companion's bubble). Either way its effects are the
++// story's own props (its facts, `seen.<id>`) and events it sends to others (a push to the place an
++// actor must go, a notice of the leader's stage): it writes only the story (design.md §5.5–5.8).
++// A step with a region begins when the one at the keys enters it, or as another step ends — an
++// event, never a poll; the rest are looked at now and then. Objectives (quests, guides) are story
++// props and leader props plus how they are shown: a guide tells the objective of the stage the
++// leader is at (the companion's `@objective`), the latest beat its hint (`@hint`).
++
++import type { Engine } from './engine.ts'
++import { astar } from './path.ts'
++import { DIRS } from './types.ts'
++import { cmp } from './rules.ts'
++import { regionId } from './world.ts'
++import type { Dir, Effect, Entity, Id, Pos, Ref, SceneCmd, StepCond, StepDef, Text } from './types.ts'
++
++const MOVE_STEP_TICKS = 4
++const MOVE_TIMEOUT = 900
++/** How often (ticks) the steps without a region are looked at. */
++const CHECK_EVERY = 3
++
++/**
++ * What the story asks for now, for a companion to tell (E on it): the first guide whose stage
++ * prop the leader is still within, and that stage's objective — its title, how to go about it,
++ * and the counts it waits on.
++ */
++export interface Guide {
++  /** The leader's prop that holds the stage ('prologue', 'quest'). */
++  prop: string
++  /** The guide applies while the stage is below this (the prologue's end). */
++  until?: number
++  /** The prop's value when the leader has none yet. */
++  start?: number
++  stages: Record<number, { title: Text; hint: Text; progress?: { fact: string; need: number; label: Text }[] }>
++}
++
++export class Story {
++  readonly defs = new Map<string, StepDef>()
++  guides: Guide[] = []
++  /** The player entered a region, or a step played: the steps with a region are looked at on the next tick (an event, not a poll). */
++  private arrived = false
++
++  constructor(private eng: Engine) {}
++
++  load(steps: StepDef[] = [], guides: Guide[] = []): void {
++    this.defs.clear()
++    for (const d of steps) this.defs.set(d.id, d)
++    this.guides = guides
++  }
++
++  get running(): boolean {
++    return !!this.eng.world.scene
++  }
++
++  /** The one the story follows: the one at the keys. */
++  private leader(): Entity {
++    return this.eng.world.player
++  }
++
++  /** Start a step now (an effect, a trigger). Returns false if another holds control or it is unknown. */
++  start(id: string): boolean {
++    const w = this.eng.world
++    const d = this.defs.get(id)
++    if (w.scene || !d) return false
++    this.play(d)
++    return true
++  }
++
++  /** A step plays: the story keeps it, sets its facts, tells the leader their stage, the companion says its line; one with a script takes control. */
++  private play(d: StepDef): void {
++    const w = this.eng.world
++    const lead = this.leader()
++    const effects: Effect[] = [
++      { op: 'setProp', key: `seen.${d.id}`, value: w.state.tick },
++      ...(d.repeat ? [{ op: 'setProp', key: `seen.${d.id}.day`, value: w.calendar().day } as Effect] : []),
++      // the latest beat: what the companion repeats when spoken to
++      ...(d.script ? [] : [{ op: 'setProp', key: 'step.last', value: d.id } as Effect]),
++      ...Object.entries(d.facts ?? {}).map(([key, value]): Effect => ({ op: 'setProp', key, value })),
++      ...Object.entries(d.props ?? {}).map(([what, value]): Effect => ({ op: 'emit', impulse: 'notify', to: 'target', params: { what, value } })),
++    ]
++    this.eng.script(effects, { target: { e: lead.id } }, `step/${d.id}`)
++    const bird = this.eng.companions.of(lead.id)[0]
++    if (d.say && bird) w.fx.push({ t: 'say', who: bird.id, text: d.say })
++    if (d.script) w.scene = { id: d.id, step: 0 }
++    // what has a region may begin now that the story moved
++    this.arrived = true
++  }
++
++  /** The story moves someone: it sends them a push to the place, and they go there themselves (it writes only itself). */
++  private send(e: Entity, to: Pos): void {
++    this.story([{ op: 'emit', impulse: 'push', to: 'target', params: { map: to.map, x: to.x, y: to.y } }], { e: e.id })
++  }
++
++  /** Run effects as the story (its facts, topics, what it gives), with a target for its spawns and notices. */
++  private story(effects: Effect[], target?: Ref): void {
++    this.eng.script(effects, target ? { target } : {}, 'step')
++  }
++
++  /** Someone entered a region (the engine's contact): if it is the player, the steps with a region are looked at. */
++  entered(who: Ref): void {
++    if ('e' in who && who.e === this.eng.world.state.player) this.arrived = true
++  }
++
++  /** Does a step's trigger hold now, for the leader and the story? */
++  met(c: StepCond, lead: Entity = this.leader()): boolean {
++    const w = this.eng.world
++    const pos = w.posOf(lead)
++    if (!pos) return false
++    if (c.map && pos.map !== c.map) return false
++    if (c.region && !w.within(lead, regionId(c.map ?? pos.map, c.region))) return false
++    const cal = w.calendar()
++    if (c.hour && !(c.hour.from <= c.hour.to ? cal.hour >= c.hour.from && cal.hour < c.hour.to : cal.hour >= c.hour.from || cal.hour < c.hour.to)) return false
++    if (c.weather && !c.weather.includes(cal.weather)) return false
++    for (const [k, v] of Object.entries(c.facts ?? {})) if (!cmp(w.fact(k) ?? 0, v)) return false
++    for (const [k, v] of Object.entries(c.props ?? {})) if (!cmp(lead.props?.[k] ?? 0, v)) return false
++    if (c.carrying) {
++      const carried = [lead.held, ...(lead.contents ?? [])].map((id) => w.get(id)).filter((x): x is Entity => !!x)
++      if (!carried.some((x) => x.type.startsWith(c.carrying!))) return false
++    }
++    if (c.skill) {
++      const skills = (lead.tags ?? []).filter((t) => t.startsWith('skill:'))
++      if (c.skill === true ? !skills.length : !skills.includes(`skill:${c.skill}`)) return false
++    }
++    if (c.after && !w.fact(`seen.${c.after}`)) return false
++    if (c.near) {
++      const { type, r } = c.near
++      const seen = w.entitiesOnMap(pos.map).some((e) => e.place.on === 'tile' && e.type.startsWith(type) && Math.max(Math.abs(e.place.x - pos.x), Math.abs(e.place.y - pos.y)) <= r)
++      if (!seen) return false
++    }
++    return true
++  }
++
++  /** Is a step's moment now: not played (today, for one that repeats), and its trigger holds? */
++  eligible(d: StepDef): boolean {
++    const w = this.eng.world
++    if (d.manual) return false
++    if (d.repeat ? w.fact(`seen.${d.id}.day`) === w.calendar().day : w.fact(`seen.${d.id}`)) return false
++    return this.met(d.when ?? {})
++  }
++
++  /** The player has advanced past what was said. */
++  advance(): void {
++    const s = this.eng.world.scene
++    if (s?.waiting === 'advance') {
++      s.waiting = undefined
++      s.line = undefined
++      s.step++
++    }
++  }
++
++  tick(): void {
++    const eng = this.eng
++    const w = eng.world
++    const t = w.state.tick
++    if (!w.scene) {
++      // a step with a region begins when the player enters it (or stands in it as another plays);
++      // the rest are looked at now and then; one step at a time
++      const arrived = this.arrived
++      this.arrived = false
++      const now = t % CHECK_EVERY === 0
++      if (arrived || now)
++        for (const d of this.defs.values())
++          if ((d.when?.region ? arrived : now) && this.eligible(d)) {
++            this.play(d)
++            break
++          }
++      return
++    }
++    for (let guard = 0; guard < 50; guard++) {
++      const s = w.scene
++      if (!s) return
++      if (s.until !== undefined) {
++        if (t < s.until) return
++        s.until = undefined
++        s.step++
++        continue
++      }
++      if (s.waiting === 'advance') return
++      if (s.waiting === 'move') {
++        if (!this.moveStep()) return
++        s.waiting = undefined
++        s.mover = undefined
++        s.step++
++        continue
++      }
++      const def = this.defs.get(s.id)
++      const cmd = def?.script?.[s.step]
++      if (!cmd) {
++        w.scene = undefined
++        this.arrived = true
++        return
++      }
++      this.run(cmd)
++      if (!w.scene?.waiting && w.scene?.until === undefined && w.scene) w.scene.step++
++    }
++  }
++
++  // ---------------------------------------------------------------- objectives
++
++  /** The objective now, as a companion says it: "Mend the bridge — three planks … (planks 1/3)". */
++  objective(): Text | undefined {
++    const w = this.eng.world
++    const lead = this.leader()
++    for (const g of this.guides) {
++      const v = Number(lead.props?.[g.prop] ?? g.start ?? 0)
++      if (g.until !== undefined && v >= g.until) continue
++      const o = g.stages[v]
++      // within this guide's span but between its stages (the first moments): nothing to tell yet
++      if (!o) return undefined
++      const text = (l: 'en' | 'zh') => {
++        const pick = (t: Text) => (typeof t === 'string' ? t : (l === 'zh' ? t.zh : undefined) ?? t.en)
++        const counts = (o.progress ?? []).map((p) => `${pick(p.label)} ${Math.min(p.need, Number(w.fact(p.fact) ?? 0))}/${p.need}`)
++        const head = l === 'zh' ? `现在要：${pick(o.title)}。` : `Now: ${pick(o.title)}.`
++        return [head, pick(o.hint), counts.length ? (l === 'zh' ? `（${counts.join('，')}）` : `(${counts.join(', ')})`) : ''].filter(Boolean).join(' ')
++      }
++      return { en: text('en'), zh: text('zh') }
++    }
++    return undefined
++  }
++
++  /** The line a companion repeats when spoken to: the latest beat's hint. */
++  hint(): Text | undefined {
++    const id = this.eng.world.fact('step.last')
++    const d = typeof id === 'string' ? this.defs.get(id) : undefined
++    return d ? (d.hint ?? d.say) : undefined
++  }
++
++  // ---------------------------------------------------------------- a step that holds control
++
++  private who(id: Id | 'player'): Entity | undefined {
++    const w = this.eng.world
++    return id === 'player' ? w.player : w.get(id)
++  }
++
++  private run(c: SceneCmd): void {
++    const eng = this.eng
++    const w = eng.world
++    const s = w.scene!
++    if ('card' in c) {
++      w.fx.push({ t: 'card', text: c.card })
++      s.line = { who: w.state.player, text: c.card, card: true }
++      s.waiting = 'advance'
++    } else if ('say' in c) {
++      const e = this.who(c.say)
++      if (!e) return // the speaker is not in the world: the line is skipped
++      w.fx.push({ t: 'say', who: e.id, text: c.text, mood: c.mood, scene: true })
++      s.line = { who: e.id, text: c.text, mood: c.mood }
++      s.waiting = 'advance'
++    } else if ('move' in c) {
++      const e = this.who(c.move)
++      if (!e || e.place.on !== 'tile') return
++      const map = w.map(e.place.map)!
++      const path = astar(map.width, map.height, (x, y) => w.walkable(map.id, x, y, e.id, true) || (x === c.x && y === c.y), e.place.x, e.place.y, c.x, c.y, undefined, (ax, ay, bx, by) => w.safeStep(e, map.id, ax, ay, bx, by))
++      s.mover = { who: e.id, path: path ?? [[c.x, c.y]], next: w.state.tick + MOVE_STEP_TICKS }
++      s.until = undefined
++      s.waiting = 'move'
++      s.started = w.state.tick
++    } else if ('face' in c) {
++      const e = this.who(c.face)
++      if (e) e.facing = c.dir
++    } else if ('emote' in c) {
++      const e = this.who(c.emote)
++      if (e) w.fx.push({ t: 'emote', who: e.id, mood: c.mood })
++    } else if ('wait' in c) {
++      s.until = w.state.tick + c.wait
++    } else if ('fade' in c) {
++      w.fx.push({ t: 'fade', dir: c.fade })
++    } else if ('place' in c) {
++      const e = w.get(c.place)
++      if (e) this.send(e, { map: c.map, x: c.x, y: c.y })
++    } else if ('fact' in c) {
++      this.story([{ op: 'setProp', key: c.fact, value: c.value }])
++    } else if ('topic' in c) {
++      this.story([{ op: 'topic', id: c.topic, days: c.days }])
++    } else if ('give' in c) {
++      this.story([{ op: 'spawn', type: c.give, at: 'target', into: 'contents', still: true }], { e: w.state.player })
++    } else if ('warp' in c) {
++      this.send(w.player, { map: c.warp, x: c.x, y: c.y })
++    } else if ('prop' in c) {
++      // the story tells the player where the story stands; the player's own rule keeps it
++      this.story([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: c.prop, value: c.value } }], { e: w.state.player })
++    } else if ('status' in c) {
++      if (c.add) this.story([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'status', add: c.add } }], { e: c.status })
++      if (c.remove) this.story([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'status', remove: c.remove } }], { e: c.status })
++    }
++  }
++
++  /** One step of a scripted walk. True when it has arrived (or given up and been placed). */
++  private moveStep(): boolean {
++    const w = this.eng.world
++    const s = w.scene!
++    const m = s.mover
++    if (!m) return true
++    const e = w.get(m.who)
++    if (!e || e.place.on !== 'tile') return true
++    const started = s.started ?? w.state.tick
++    if (!m.path.length) return true
++    if (w.state.tick - started > MOVE_TIMEOUT) {
++      const [x, y] = m.path[m.path.length - 1]
++      this.send(e, { map: e.place.map, x, y })
++      return true
++    }
++    if (w.state.tick < m.next) return false
++    const [x, y] = m.path.shift()!
++    const dir = (Object.entries(DIRS) as [Dir, [number, number]][]).find(([, [dx, dy]]) => e.place.on === 'tile' && dx === x - e.place.x && dy === y - e.place.y)?.[0]
++    if (dir) e.facing = dir
++    this.send(e, { map: e.place.map, x, y })
++    m.next = w.state.tick + MOVE_STEP_TICKS
++    return m.path.length === 0
++  }
++}
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 10549375..4ebab262 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -532,21 +532,53 @@ export interface Topic {
+ }
+ 
+ /** A scripted scene (docs/game-design.md §8.6): the arrival, the ferry, the far bank. */
+-export interface SceneDef {
++/**
++ * What starts a step of the story's script (world-model.md §6.12), on the one at the keys (the
++ * leader) and the story: all that is given must hold.
++ */
++export interface StepCond {
++  /** The leader is on this map. */
++  map?: string
++  /** The leader stands in this region (of `map`, else of their map): looked at when they enter it, and as a step plays — never polled. */
++  region?: string
++  hour?: { from: number; to: number }
++  weather?: string[]
++  /** The story's facts. */
++  facts?: Record<string, Cmp>
++  /** The leader's props (their stage). */
++  props?: Record<string, Cmp>
++  /** The leader carries (hand or bag) something of a type starting with this. */
++  carrying?: string
++  /** The leader has learned a skill: any (true) or this one. */
++  skill?: boolean | string
++  /** Another step has played. */
++  after?: string
++  /** Something of a type starting with this stands within r tiles of the leader (in view). */
++  near?: { type: string; r: number }
++}
++
++/**
++ * A step of the story's script (world-model.md §6.12): when its trigger holds it plays, once (or
++ * once a day); it may take control while it plays (a scene: its `script`) or not (a beat); its
++ * effects are the story's own props and the notices it sends.
++ */
++export interface StepDef {
+   id: string
+-  map: string
+-  /** Played only by a `scene` effect (the ferry), never by itself. */
++  when?: StepCond
++  /** Played only when something starts it (a `scene` effect: the ferry), never by itself. */
+   manual?: boolean
+-  when?: {
+-    hour?: { from: number; to: number }
+-    weather?: string[]
+-    facts?: Record<string, Cmp>
+-    /** the player stands in this region of the map (its region thing): checked when they enter it, and when a scene ends — never polled */
+-    region?: string
+-    /** default false: a scene plays once */
+-    repeat?: boolean
+-  }
+-  script: SceneCmd[]
++  /** Again each day its trigger holds (default: once). */
++  repeat?: boolean
++  /** It takes control while it plays: what is said and done, in order. */
++  script?: SceneCmd[]
++  /** The story's facts it sets. */
++  facts?: Record<string, PropValue>
++  /** The leader's stage: the story tells them (`notify` what = key, value), and they keep it. */
++  props?: Record<string, PropValue>
++  /** Said by the leader's companion, in a bubble, when it plays. */
++  say?: Text
++  /** What the companion says when spoken to while this is the latest beat (default: `say`). */
++  hint?: Text
+ }
+ 
+ /**
+diff --git a/packages/tools/src/demo/check.ts b/packages/tools/src/demo/check.ts
+index 5a3f8bfc..9532f8a6 100644
+--- a/packages/tools/src/demo/check.ts
++++ b/packages/tools/src/demo/check.ts
+@@ -26,7 +26,7 @@ const kinds: Record<string, number> = {}
+ const dispatch = eng.dispatch.bind(eng)
+ eng.dispatch = (ev) => ((kinds[ev.kind] = (kinds[ev.kind] ?? 0) + 1), dispatch(ev))
+ for (let t = 0; t < TICKS_PER_HOUR * 48; t++) {
+-  if (w.scene) eng.scenes.advance()
++  if (w.scene) eng.story.advance()
+   eng.tick()
+   // measured at the end of each hour: people have had the hour to get where their day says
+   if (w.state.tick % TICKS_PER_HOUR === TICKS_PER_HOUR - 1) {
+diff --git a/packages/tools/src/demo/quest/scenes.ts b/packages/tools/src/demo/quest/scenes.ts
+index 7226bf7b..467ce5a9 100644
+--- a/packages/tools/src/demo/quest/scenes.ts
++++ b/packages/tools/src/demo/quest/scenes.ts
+@@ -1,17 +1,16 @@
+ // The main quest's scenes (docs/main-quest.md): the burned farm on the road, the arrival in
+ // Emberfall, the elder's council, the village's send-off, the lair's mouth and the victory.
+ 
+-import type { SceneDef } from '@lsw/engine'
++import type { StepDef } from '@lsw/engine'
+ import { L } from '../kit.ts'
+ 
+ const say = (who: string, en: string, zh: string, mood?: 'neutral' | 'happy' | 'sad' | 'angry' | 'surprised' | 'shy') => ({ say: who, text: L(en, zh), ...(mood && { mood }) })
+ 
+-export const QUEST_SCENES: SceneDef[] = [
++export const QUEST_SCENES: StepDef[] = [
+   {
+     // Chapter 2: the dragon's mark on the road.
+     id: 'burned_farm',
+-    map: 'eastroad',
+-    when: { region: 'farmstead' },
++    when: { map: 'eastroad', region: 'farmstead' },
+     script: [
+       say('player', '(Everything here burned — the hay, the orchard, the hen house. The house alone still stands.)', '（这里的一切都烧光了——干草、果园、鸡舍。只剩那座房子还立着。）'),
+       say('player', '(Marks in the ash, each longer than my arm. Claws.)', '（灰烬里有印子，每一道都比我的胳膊还长。是爪痕。）', 'surprised'),
+@@ -21,8 +20,7 @@ export const QUEST_SCENES: SceneDef[] = [
+   {
+     // Chapter 3 begins: the road comes into Emberfall.
+     id: 'emberfall_arrival',
+-    map: 'emberfall',
+-    when: { region: 'gate' },
++    when: { map: 'emberfall', region: 'gate' },
+     script: [
+       say('player', '(Emberfall. Half its roofs are new thatch; the rest are still black.)', '（余烬镇。一半的屋顶是新铺的茅草，另一半还是黑的。）'),
+       { prop: 'quest', value: 3 },
+@@ -31,7 +29,7 @@ export const QUEST_SCENES: SceneDef[] = [
+   {
+     // The elder's council: what burns the hills, and what it will take (played by mq/elder-council).
+     id: 'council',
+-    map: 'emberfall',
++    when: { map: 'emberfall' },
+     manual: true,
+     script: [
+       { face: 'npc.mara', dir: 'down' },
+@@ -48,8 +46,7 @@ export const QUEST_SCENES: SceneDef[] = [
+   {
+     // Chapter 5: armed and fireproof, the village sends you up the pass.
+     id: 'ready',
+-    map: 'emberfall',
+-    when: { facts: { 'mq.blade': 1, 'mq.draught': 1 } },
++    when: { map: 'emberfall', facts: { 'mq.blade': 1, 'mq.draught': 1 } },
+     script: [
+       say('player', '(Dragonsbane at my side, the draughts in my pack. The pass east of the village climbs to Cinder Peak.)', '（屠龙剑在身侧，药剂在行囊里。镇东的山道一直通到烬峰。）'),
+       { prop: 'quest', value: 5 },
+@@ -58,8 +55,7 @@ export const QUEST_SCENES: SceneDef[] = [
+   {
+     // Chapter 6: the lair's mouth; the dragon wakes.
+     id: 'lair_gate',
+-    map: 'lair',
+-    when: { region: 'mouth' },
++    when: { map: 'lair', region: 'mouth' },
+     script: [
+       say('player', '(Heat, and the smell of scorched stone. Something vast breathes in the dark.)', '（一股热浪，还有烧焦石头的气味。有个庞然大物在黑暗里呼吸。）', 'surprised'),
+       { prop: 'quest', value: 6 },
+@@ -68,7 +64,7 @@ export const QUEST_SCENES: SceneDef[] = [
+   {
+     // The end (played by mq/dragon-slain).
+     id: 'victory',
+-    map: 'lair',
++    when: { map: 'lair' },
+     manual: true,
+     script: [
+       { wait: 20 },
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 8c8c379a..f7274e7d 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -9,7 +9,7 @@
+ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+ import { dirname, join, resolve } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+-import { tickAt, type AiData, type Entity, type MapMeta, type Pos, type SceneDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@lsw/engine'
++import { tickAt, type AiData, type Entity, type MapMeta, type Pos, type StepDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@lsw/engine'
+ import { BOSSES, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, type RawChunk } from '@lsw/content'
+ import { CATALOG } from '../../../client/src/assets/catalog.ts'
+ import { MapBuilder, itemOf, linkEdge, reseed, rng } from './builder.ts'
+@@ -437,11 +437,11 @@ function person(p: PersonDef, at: (name: string) => Pos): Entity {
+ 
+ const say = (who: string, en: string, zh: string, mood?: 'neutral' | 'happy' | 'sad' | 'angry' | 'surprised' | 'shy') => ({ say: who, text: L(en, zh), ...(mood && { mood }) })
+ 
+-const scenes: SceneDef[] = [
++const scenes: StepDef[] = [
+   {
+     // The afternoon after the storm: you come down the cliff stair from the mountain (docs/prologue.md).
+     id: 'arrival',
+-    map: 'ford',
++    when: { map: 'ford' },
+     script: [
+       { place: 'npc.hesper', map: 'ford', x: 16, y: 5 },
+       { face: 'npc.hesper', dir: 'up' },
+@@ -462,7 +462,7 @@ const scenes: SceneDef[] = [
+   {
+     // The ferry: she takes you over on the mended line (or wades you over when every way is gone).
+     id: 'ferry',
+-    map: 'ford',
++    when: { map: 'ford' },
+     manual: true,
+     script: [
+       { fade: 'out' },
+@@ -476,8 +476,7 @@ const scenes: SceneDef[] = [
+   {
+     // The goal is a state: however you got here, the far bank ends the first chapter.
+     id: 'far_bank',
+-    map: 'ford',
+-    when: { region: 'far_bank' },
++    when: { map: 'ford', region: 'far_bank' },
+     script: [
+       { fact: 'ford.crossed', value: 1 },
+       { prop: 'quest', value: 2 },
+@@ -611,7 +610,6 @@ export function buildFord(): FordWorld {
+       props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2, quest: 0, prologue: 0, hunger: 12 },
+     },
+     companions: [{ id: 'pip', type: 'actor/companion/bird', name: L('Pip', '小啾'), place: { on: 'none' }, facing: 'down' }],
+-    beats: PROLOGUE_BEATS,
+     quests: VILLAGE_QUESTS,
+     // what Pip tells when taken hold of (F): the prologue's step on the mountain, then the main quest's
+     guides: [
+@@ -620,7 +618,8 @@ export function buildFord(): FordWorld {
+     ],
+     waypoints: chunks.flatMap((c) => c.entities.filter((e) => e.type === 'fixture/sacred/waypoint').map((e) => ({ id: e.id, map: c.map.id, x: (e.place as { x: number }).x, y: (e.place as { y: number }).y, name: e.name ?? L('Waypoint', '传送雕像') }))),
+     stats: { maps: builders.length, npcs: npcs.length, creatures, items, itemKinds: kinds.size, fixtures },
+-    scenes: [...scenes, ...QUEST_SCENES],
++    // the story's one script (world-model.md §6.12): the tutorial's beats, then the scenes
++    steps: [...PROLOGUE_BEATS, ...scenes, ...QUEST_SCENES],
+     invariants: INVARIANTS,
+     protectedFacts: PROTECTED_FACTS,
+     weather: [
+diff --git a/packages/tools/src/ford-live.ts b/packages/tools/src/ford-live.ts
+index dc1c3d03..3f0edcb2 100644
+--- a/packages/tools/src/ford-live.ts
++++ b/packages/tools/src/ford-live.ts
+@@ -66,7 +66,7 @@ const run = (f: Ford, key: Key, x: number, y: number, layer?: number) => {
+ }
+ const ticks = (f: Ford, n: number, until?: () => boolean) => {
+   for (let i = 0; i < n; i++) {
+-    if (W(f).scene?.waiting === 'advance') f.eng.scenes.advance()
++    if (W(f).scene?.waiting === 'advance') f.eng.story.advance()
+     f.eng.tick()
+     if (until?.()) return true
+   }

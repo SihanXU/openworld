@@ -1,0 +1,544 @@
+diff --git a/packages/agent/src/cli.ts b/packages/agent/src/cli.ts
+index bd96a026..4c9b01d2 100644
+--- a/packages/agent/src/cli.ts
++++ b/packages/agent/src/cli.ts
+@@ -83,7 +83,7 @@ async function main(): Promise<void> {
+   if (cmd === 'task') {
+     const dir = resolve(need('dir'))
+     const r = await runAgent(
+-      { id: flag('id') ?? 'task', kind: flag('kind') ?? 'adhoc', statement: readFileSync(need('issue'), 'utf8'), env: new LocalEnv(dir), tests: flag('tests') ? { command: flag('tests')! } : undefined },
++      { id: flag('id') ?? 'task', kind: flag('kind') ?? 'adhoc', statement: readFileSync(need('issue'), 'utf8'), env: new LocalEnv(dir), localRun: true, tests: flag('tests') ? { command: flag('tests')! } : undefined },
+       { model, state, record: has('record'), log },
+     )
+     console.log(r.diff ?? '')
+diff --git a/packages/agent/src/env.ts b/packages/agent/src/env.ts
+index de3afc01..d65c6c41 100644
+--- a/packages/agent/src/env.ts
++++ b/packages/agent/src/env.ts
+@@ -5,6 +5,7 @@
+ 
+ import { spawn } from 'node:child_process'
+ import { existsSync } from 'node:fs'
++import { fileURLToPath } from 'node:url'
+ 
+ export interface ExecResult {
+   code: number
+@@ -25,6 +26,8 @@ export interface Env {
+   readonly root: string
+   /** how the workspace is called where commands run (the same path locally, a mount in a container) */
+   readonly cwd: string
++  /** commands cannot reach past the workspace (a container): only then may an agent run any command it likes */
++  readonly isolated: boolean
+   exec(cmd: string, o?: ExecOptions): Promise<ExecResult>
+   dispose?(): Promise<void>
+ }
+@@ -82,6 +85,7 @@ function run(file: string, args: string[], o: ExecOptions & { cwd?: string; env?
+  */
+ export class LocalEnv implements Env {
+   readonly cwd: string
++  readonly isolated = false
+   constructor(
+     readonly root: string,
+     private o: { shell?: string; env?: Record<string, string> } = {},
+@@ -98,6 +102,7 @@ export class LocalEnv implements Env {
+  * network by default. Needs a docker CLI on the host.
+  */
+ export class DockerEnv implements Env {
++  readonly isolated = true
+   private constructor(
+     readonly root: string,
+     readonly cwd: string,
+@@ -105,10 +110,30 @@ export class DockerEnv implements Env {
+     private docker: string,
+   ) {}
+ 
+-  static async start(o: { image: string; root: string; mount?: string; network?: boolean; docker?: string }): Promise<DockerEnv> {
++  /**
++   * `mounts`: more host paths the commands may see, read-only unless said (code the tests need —
++   * never secrets). `user`: run as this uid:gid, so what the task writes stays the host user's.
++   * `limits`: memory and process caps, so a runaway command cannot take the host down.
++   */
++  static async start(o: {
++    image: string
++    root: string
++    mount?: string
++    mounts?: { host: string; container: string; writable?: boolean }[]
++    network?: boolean
++    user?: string
++    limits?: { memory?: string; cpus?: string; pids?: number }
++    docker?: string
++  }): Promise<DockerEnv> {
+     const docker = o.docker ?? 'docker'
+     const mount = o.mount ?? '/testbed'
+-    const args = ['run', '-d', '--rm', ...(o.network ? [] : ['--network', 'none']), '-v', `${o.root}:${mount}`, '-w', mount, o.image, 'sleep', 'infinity']
++    const extra = (o.mounts ?? []).flatMap((m) => ['-v', `${m.host}:${m.container}${m.writable ? '' : ':ro'}`])
++    const limits = [
++      ...(o.limits?.memory ? ['--memory', o.limits.memory] : []),
++      ...(o.limits?.cpus ? ['--cpus', o.limits.cpus] : []),
++      ...(o.limits?.pids ? ['--pids-limit', String(o.limits.pids)] : []),
++    ]
++    const args = ['run', '-d', '--rm', ...(o.network ? [] : ['--network', 'none']), ...(o.user ? ['--user', o.user] : []), ...limits, '-v', `${o.root}:${mount}`, ...extra, '-w', mount, o.image, 'sleep', 'infinity']
+     const r = await run(docker, args, { timeoutMs: 300_000, env: process.env as Record<string, string> })
+     if (r.code !== 0) throw new Error(`docker run failed: ${r.stderr.trim() || r.stdout.trim()}`)
+     return new DockerEnv(o.root, mount, r.stdout.trim(), docker)
+@@ -125,6 +150,49 @@ export class DockerEnv implements Env {
+   }
+ }
+ 
++let dockerAnswer: Promise<boolean> | undefined
++/** Is there a Docker daemon this user can reach? Asked once per process. */
++export function dockerAvailable(docker = 'docker'): Promise<boolean> {
++  dockerAnswer ??= run(docker, ['version', '--format', '{{.Server.Version}}'], { timeoutMs: 15_000, env: process.env as Record<string, string> }).then((r) => r.code === 0 && !!r.stdout.trim())
++  return dockerAnswer
++}
++
++/**
++ * Where an unattended agent's commands run. `docker`: a container that sees only what the task
++ * mounts, with no network — the agent may run any command there. `none`: this machine — the agent
++ * gets no shell and its hooks do not run. Default: docker when a daemon answers;
++ * LSW_ISOLATION=docker|none overrides.
++ */
++export type Isolation = 'docker' | 'none'
++
++export async function chooseIsolation(): Promise<Isolation> {
++  const v = process.env.LSW_ISOLATION
++  if (v === 'docker' || v === 'none') return v
++  return (await dockerAvailable()) ? 'docker' : 'none'
++}
++
++const SANDBOX_DIR = fileURLToPath(new URL('../sandbox', import.meta.url))
++let imageAnswer: Promise<string> | undefined
++/** The sandbox image (LSW_SANDBOX_IMAGE, default `lsw-sandbox`, built from packages/agent/sandbox when missing). */
++export function sandboxImage(docker = 'docker'): Promise<string> {
++  imageAnswer ??= (async () => {
++    const name = process.env.LSW_SANDBOX_IMAGE ?? 'lsw-sandbox'
++    const env = process.env as Record<string, string>
++    if ((await run(docker, ['image', 'inspect', name], { timeoutMs: 30_000, env })).code === 0) return name
++    if (name !== 'lsw-sandbox') throw new Error(`sandbox image ${name} not found`)
++    const b = await run(docker, ['build', '-t', name, SANDBOX_DIR], { timeoutMs: 900_000, env })
++    if (b.code !== 0) throw new Error(`could not build the sandbox image: ${b.stderr.slice(-800)}`)
++    return name
++  })()
++  return imageAnswer
++}
++
++/** This process's uid:gid, so files a container writes into a mounted workspace stay the host user's. */
++export const hostUser = (): string | undefined => (typeof process.getuid === 'function' && typeof process.getgid === 'function' ? `${process.getuid()}:${process.getgid()}` : undefined)
++
++/** The caps every sandbox gets: a runaway command cannot take the host down. */
++export const SANDBOX_LIMITS = { memory: '1g', cpus: '1', pids: 256 }
++
+ /** Quote a string for a POSIX shell. */
+ export function sh(s: string): string {
+   return `'${s.replace(/'/g, `'\\''`)}'`
+diff --git a/packages/agent/src/loop.ts b/packages/agent/src/loop.ts
+index 6a9f2082..0fb71dbb 100644
+--- a/packages/agent/src/loop.ts
++++ b/packages/agent/src/loop.ts
+@@ -28,6 +28,14 @@ export interface AgentTask {
+   request?: unknown
+   /** notes about this family of tasks, shown after the statement */
+   notes?: string
++  /**
++   * A person started this task by hand and lets the agent run commands on this machine though
++   * the env is not isolated. Unattended work (curriculum, escalations, revisions, the outer loop)
++   * never sets it: there, the agent's own commands and hooks run only in a container.
++   */
++  localRun?: boolean
++  /** Release what the task holds (its workspace, its container); whoever made the task calls it when done. */
++  dispose?: () => Promise<void>
+ }
+ 
+ export interface AgentResult {
+@@ -87,6 +95,8 @@ function prepare(task: AgentTask, state: SelfState, h: Harness): string[] {
+ /** Run the hooks of a stage; each prints text for the agent (start) or a verdict (presubmit). */
+ async function hooks(task: AgentTask, h: Harness, stage: HookStage): Promise<{ name: string; ok: boolean; out: string }[]> {
+   const out: { name: string; ok: boolean; out: string }[] = []
++  // hooks are code the agent wrote for itself: they run where its commands may run, nowhere else
++  if (!task.env.isolated && !task.localRun) return out
+   for (const name of h.agent.hooks[stage] ?? []) {
+     if (!existsSync(join(task.env.root, '.agent', 'hooks', stage, `${name}.mjs`))) continue
+     const r = await task.env.exec(`node .agent/hooks/${stage}/${name}.mjs`, {
+@@ -133,6 +143,7 @@ export async function runAgent(task: AgentTask, o: AgentOptions): Promise<AgentR
+   const started = await hooks(task, h, 'start')
+   let submitted = false
+   const tools: AgentTool[] = agentTools(task.env, {
++    localRun: task.localRun,
+     testCommand: task.tests?.command,
+     testTimeoutMs: task.tests?.timeoutMs,
+     onTests: (ok, output) => ep.attempts.push({ phase: ep.attempts.length ? 'repair' : 'design', errors: ok ? [] : [clip(output.trim(), 1500)], warnings: [] }),
+diff --git a/packages/agent/src/swe.ts b/packages/agent/src/swe.ts
+index 9a039661..98a02b03 100644
+--- a/packages/agent/src/swe.ts
++++ b/packages/agent/src/swe.ts
+@@ -71,7 +71,7 @@ export async function solve(inst: SweInstance, o: SweOptions): Promise<SwePredic
+   try {
+     const statement = [inst.problem_statement.trim(), ...(o.hints && inst.hints_text ? ['', '## Hints', inst.hints_text.trim()] : [])].join('\n')
+     const r = await runAgent(
+-      { id: inst.instance_id, kind: 'swe', statement, env, tests: inst.test_cmd ? { command: inst.test_cmd } : undefined, request: { instance_id: inst.instance_id, repo: inst.repo } },
++      { id: inst.instance_id, kind: 'swe', statement, env, localRun: !env.isolated, tests: inst.test_cmd ? { command: inst.test_cmd } : undefined, request: { instance_id: inst.instance_id, repo: inst.repo } },
+       { model: o.model, state: o.state.fork(), harness: o.harness, record: false, log: o.log },
+     )
+     const patch = r.diff ?? (await gitDiff(env))
+diff --git a/packages/agent/src/tools.ts b/packages/agent/src/tools.ts
+index 198067cc..9180f5d9 100644
+--- a/packages/agent/src/tools.ts
++++ b/packages/agent/src/tools.ts
+@@ -1,7 +1,7 @@
+ // The agent's tools: the ordinary ones of a software engineer in a repository. File tools work
+ // on the host under the workspace root (paths cannot leave it); commands go through the Env.
+ 
+-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
++import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+ import { dirname, join, relative, resolve, sep } from 'node:path'
+ import type { Env } from './env.ts'
+ import { sh } from './env.ts'
+@@ -12,6 +12,11 @@ export interface AgentTool extends ToolSpec {
+ }
+ 
+ export interface ToolHooks {
++  /**
++   * Allow `run` although commands are not isolated (the env is local): only for a task a person
++   * started by hand on their own machine. Unattended work gets `run` only in a container.
++   */
++  localRun?: boolean
+   testCommand?: string
+   testTimeoutMs?: number
+   /** called by run_tests with each result (the loop records them as attempts) */
+@@ -31,6 +36,20 @@ export function inside(root: string, p: string): string {
+   return abs
+ }
+ 
++/**
++ * A path to write: inside the workspace by its name AND by where it really is — a symlink in the
++ * workspace (node_modules linked to the host's) must not carry a write out of it.
++ */
++export function insideForWrite(root: string, p: string): string {
++  const abs = inside(root, p)
++  let probe = abs
++  while (!existsSync(probe) && dirname(probe) !== probe) probe = dirname(probe)
++  const real = realpathSync(probe)
++  const rel = relative(realpathSync(root), real)
++  if (rel.startsWith('..') || resolve(rel) === rel) throw new Error(`path outside the workspace (through a link): ${p}`)
++  return abs
++}
++
+ function listDir(root: string, start: string, depth: number, limit = 400): string {
+   const out: string[] = []
+   const walk = (dir: string, d: number) => {
+@@ -124,7 +143,7 @@ export function agentTools(env: Env, hooks: ToolHooks = {}): AgentTool[] {
+       description: 'Create or overwrite a file with the given content.',
+       parameters: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] },
+       run: (a) => {
+-        const p = inside(root, str(a.path))
++        const p = insideForWrite(root, str(a.path))
+         mkdirSync(dirname(p), { recursive: true })
+         writeFileSync(p, str(a.content))
+         return `wrote ${str(a.path)} (${str(a.content).split('\n').length} lines)`
+@@ -135,7 +154,7 @@ export function agentTools(env: Env, hooks: ToolHooks = {}): AgentTool[] {
+       description: 'Replace an exact string in a file. old_string must occur exactly once (or set replace_all). Read the file first.',
+       parameters: { type: 'object', properties: { path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' }, replace_all: { type: 'boolean' } }, required: ['path', 'old_string', 'new_string'] },
+       run: (a) => {
+-        const p = inside(root, str(a.path))
++        const p = insideForWrite(root, str(a.path))
+         if (!existsSync(p)) return `(no file ${str(a.path)})`
+         const s = readFileSync(p, 'utf8')
+         const from = str(a.old_string)
+@@ -156,6 +175,8 @@ export function agentTools(env: Env, hooks: ToolHooks = {}): AgentTool[] {
+       },
+     },
+   ]
++  // a shell that is not in a container reaches the whole machine: no `run` there, unless a person asked for it
++  if (!env.isolated && !hooks.localRun) tools.splice(tools.findIndex((t) => t.name === 'run'), 1)
+   if (hooks.testCommand)
+     tools.push({
+       name: 'run_tests',
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 990dda01..51cf4fa5 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -399,7 +399,7 @@ export class Modder {
+     const { state, library } = this.opts
+     const replaces = eo.revise?.episode.rules ?? []
+     const lib = library.workspace(ws, replaces)
+-    const repo = materializeWorld({
++    const repo = await materializeWorld({
+       request: req,
+       library: lib,
+       ontology: library.fullOntology(lib),
+@@ -428,7 +428,7 @@ export class Modder {
+       const last = ep.attempts.at(-1)
+       return { patch: ep.outcome === 'accepted' ? (ep.patch ?? null) : null, outcome: ep.outcome, episode: ep.id, diagnostics: ep.outcome === 'failed' ? [...(last?.errors ?? []), ...(ep.error ? [ep.error] : [])] : undefined }
+     } finally {
+-      repo.dispose()
++      await repo.dispose()
+     }
+   }
+ 
+@@ -437,7 +437,6 @@ export class Modder {
+    * the library as it was before that request was answered.
+    */
+   taskSource(): TaskSource {
+-    const dirs = new Map<AgentTask, () => void>()
+     return {
+       kinds: ['world-repo'],
+       replay: async (ep) => {
+@@ -445,15 +444,11 @@ export class Modder {
+         if (!req?.scenario) return undefined
+         const before = this.opts.library.fork((e) => !('patch' in e && e.request === req.id))
+         if (before.covering(req)) return undefined // something else answers it now: no test of the harness
+-        const repo = materializeWorld({ request: req, library: before.lib, ontology: before.fullOntology(), spec: buildModSpec(before.ontology, before.lib), regression: before.regression })
+-        const task = { ...repo.task, terms: ep.terms }
+-        dirs.set(task, repo.dispose)
+-        return task
+-      },
+-      cleanup: async (task) => {
+-        dirs.get(task)?.()
+-        dirs.delete(task)
++        const repo = await materializeWorld({ request: req, library: before.lib, ontology: before.fullOntology(), spec: buildModSpec(before.ontology, before.lib), regression: before.regression })
++        // the task carries its own release: its workspace and its container go with it, whoever cleans up
++        return { ...repo.task, terms: ep.terms, dispose: repo.dispose }
+       },
++      cleanup: async (task: AgentTask) => task.dispose?.(),
+     }
+   }
+ 
+diff --git a/packages/modder/src/repo.ts b/packages/modder/src/repo.ts
+index 10fecfb9..7233e2bd 100644
+--- a/packages/modder/src/repo.ts
++++ b/packages/modder/src/repo.ts
+@@ -17,12 +17,43 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync,
+ import { tmpdir } from 'node:os'
+ import { dirname, join, relative, sep } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+-import { LocalEnv, type AgentTask } from '@lsw/agent'
++import { createRequire } from 'node:module'
++import { DockerEnv, LocalEnv, SANDBOX_LIMITS, chooseIsolation, hostUser, sandboxImage, sh, type AgentTask, type Env, type Isolation } from '@lsw/agent'
+ import type { EntityInfo, LibraryData, ModRequest, ModSpec, Ontology, Patch, Rule, RuleLibrary, Scenario, StatusDef, TypeDef } from '@lsw/engine'
+ 
+ const VALIDATE_CLI = fileURLToPath(new URL('./validate-cli.ts', import.meta.url))
++const REPO = fileURLToPath(new URL('../../..', import.meta.url))
++const TSX = createRequire(import.meta.url).resolve('tsx/cli')
+ const DIRS = ['rules', 'types', 'statuses']
+ 
++/**
++ * A world task in a container sees its workspace (written to), the engine's code (read-only)
++ * and nothing else — not the repository's `.env`, not `var/`, no network; there the agent may run
++ * any command. Without a container it gets no shell: file tools and the validator only
++ * (`chooseIsolation`, packages/agent/src/env.ts).
++ */
++export const worldIsolation = chooseIsolation
++
++/** The engine's code as a container sees it: read-only, under /repo, without secrets. */
++const IN_REPO = '/repo'
++const asSeen = (p: string, iso: Isolation) => (iso === 'docker' ? `${IN_REPO}/${relative(REPO, p).split(sep).join('/')}` : p)
++
++/** The validator, run from the engine's own code (never from a file the agent can edit). */
++const validateCommand = (iso: Isolation) => `node ${sh(asSeen(TSX, iso))} ${sh(asSeen(VALIDATE_CLI, iso))} .`
++
++async function worldEnv(dir: string, iso: Isolation): Promise<Env> {
++  if (iso === 'none') return new LocalEnv(dir)
++  const ro = (p: string) => ({ host: join(REPO, p), container: `${IN_REPO}/${p}` })
++  return DockerEnv.start({
++    image: await sandboxImage(),
++    root: dir,
++    mount: '/work',
++    mounts: [ro('packages'), ro('node_modules'), ro('package.json'), ro('tsconfig.base.json')],
++    user: hostUser(),
++    limits: SANDBOX_LIMITS,
++  })
++}
++
+ export interface WorldRepoState {
+   request: ModRequest
+   library: LibraryData
+@@ -35,7 +66,7 @@ export interface WorldRepo {
+   dir: string
+   task: AgentTask
+   collect(): { patch?: Patch; problems: string[] }
+-  dispose(): void
++  dispose(): Promise<void>
+ }
+ 
+ const hash = (s: string) => createHash('sha1').update(s).digest('hex')
+@@ -126,7 +157,8 @@ function issueOf(req: ModRequest, revise?: { rules: Rule[]; notes: string[] }):
+   ].join('\n')
+ }
+ 
+-export function materializeWorld(o: { request: ModRequest; library: RuleLibrary; ontology: Ontology; spec: ModSpec; regression?: { scenario: Scenario; rule: string }[]; revise?: { rules: string[]; notes: string[] } }): WorldRepo {
++export async function materializeWorld(o: { request: ModRequest; library: RuleLibrary; ontology: Ontology; spec: ModSpec; regression?: { scenario: Scenario; rule: string }[]; revise?: { rules: string[]; notes: string[] }; isolation?: Isolation }): Promise<WorldRepo> {
++  const iso = o.isolation ?? (await worldIsolation())
+   const dir = mkdtempSync(join(tmpdir(), 'lsw-world-'))
+   const lib = o.library
+   write(dir, 'ISSUE.md', issueOf(o.request, o.revise ? { rules: o.revise.rules.map((id) => lib.rules.get(id)!).filter(Boolean), notes: o.revise.notes } : undefined))
+@@ -150,24 +182,29 @@ export function materializeWorld(o: { request: ModRequest; library: RuleLibrary;
+   write(
+     dir,
+     'validate.mjs',
+-    `// the tests of this repository: the engine's validator on the rules under rules/patch/\nimport { spawnSync } from 'node:child_process'\nconst r = spawnSync('npx', ['tsx', ${JSON.stringify(VALIDATE_CLI)}, '.'], { stdio: 'inherit', shell: true })\nprocess.exit(r.status ?? 1)\n`,
++    `// the tests of this repository: the engine's validator on the rules under rules/patch/\nimport { spawnSync } from 'node:child_process'\nconst r = spawnSync(process.execPath, ${JSON.stringify([asSeen(TSX, iso), asSeen(VALIDATE_CLI, iso), '.'])}, { stdio: 'inherit' })\nprocess.exit(r.status ?? 1)\n`,
+   )
+   const state: WorldRepoState = { request: o.request, library: lib.toJSON(), replaces: o.revise?.rules ?? [], regression: o.regression ?? [] }
+   write(dir, '.lsw/state.json', JSON.stringify(state))
+   const manifest = Object.fromEntries(DIRS.flatMap((d) => files(dir, d)).map((f) => [f, hash(readFileSync(join(dir, f), 'utf8'))]))
+   write(dir, '.lsw/manifest.json', JSON.stringify(manifest))
++  const env = await worldEnv(dir, iso)
+   return {
+     dir,
+     task: {
+       id: o.request.id,
+       kind: 'world-repo',
+       statement: readFileSync(join(dir, 'ISSUE.md'), 'utf8'),
+-      env: new LocalEnv(dir),
+-      tests: { command: 'node validate.mjs', timeoutMs: 180_000 },
++      env,
++      // the validator itself, never the workspace's validate.mjs: the agent may edit that file
++      tests: { command: validateCommand(iso), timeoutMs: 180_000 },
+       request: o.request,
+     },
+     collect: () => collectPatch(dir),
+-    dispose: () => rmSync(dir, { recursive: true, force: true }),
++    dispose: async () => {
++      await env.dispose?.()
++      rmSync(dir, { recursive: true, force: true })
++    },
+   }
+ }
+ 
+diff --git a/packages/tools/src/curriculum.ts b/packages/tools/src/curriculum.ts
+index 48b8dbd1..2aa90d25 100644
+--- a/packages/tools/src/curriculum.ts
++++ b/packages/tools/src/curriculum.ts
+@@ -182,13 +182,15 @@ async function main(): Promise<void> {
+     // stage 2: an engine task now and then (the world's own code, as an SWE task)
+     if (withEngine && (i + 1) % 5 === 0) {
+       const defs = engineTaskDefs()
+-      const t = engineTask(defs[Math.floor((i + 1) / 5 - 1) % defs.length])
+-      try {
+-        const r = await runAgent(t.task, { model: modder.model, state, log: (l) => console.log(`  ${l}`) })
+-        console.log(`  engine ${t.task.id}: ${r.outcome}`)
+-      } finally {
+-        t.dispose()
+-      }
++      const t = await engineTask(defs[Math.floor((i + 1) / 5 - 1) % defs.length])
++      if (!t) console.log('  engine task skipped: no container here, and an unattended agent does not run its code on this machine')
++      else
++        try {
++          const r = await runAgent(t.task, { model: modder.model, state, log: (l) => console.log(`  ${l}`) })
++          console.log(`  engine ${t.task.id}: ${r.outcome}`)
++        } finally {
++          await t.dispose()
++        }
+     }
+     const done = i + 1
+     if (improveEvery && done % improveEvery === 0) {
+diff --git a/packages/tools/src/engine-tasks.ts b/packages/tools/src/engine-tasks.ts
+index 27e43652..dbb28102 100644
+--- a/packages/tools/src/engine-tasks.ts
++++ b/packages/tools/src/engine-tasks.ts
+@@ -13,7 +13,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
+ import { tmpdir } from 'node:os'
+ import { join, resolve } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+-import { LocalEnv, SelfState, applyPreset, modelFromEnv, runAgent, type AgentTask, type Preset, type TaskSource } from '@lsw/agent'
++import { DockerEnv, LocalEnv, SANDBOX_LIMITS, SelfState, applyPreset, chooseIsolation, hostUser, modelFromEnv, runAgent, sandboxImage, type AgentTask, type Env, type Isolation, type Preset, type TaskSource } from '@lsw/agent'
+ 
+ export const REPO = resolve(fileURLToPath(new URL('../../..', import.meta.url)))
+ const TASKS = join(REPO, 'packages/tools/tasks/engine')
+@@ -52,23 +52,47 @@ export function engineWorkspace(): { dir: string; dispose: () => void } {
+   lf(join(dir, 'packages'))
+   // dependencies: links into the real node_modules, except our own packages, which point at the copies
+   mkdirSync(join(dir, 'node_modules', '@lsw'), { recursive: true })
+-  for (const n of readdirSync(join(REPO, 'node_modules'))) if (n !== '@lsw') symlinkSync(join(REPO, 'node_modules', n), join(dir, 'node_modules', n), 'junction')
++  // (not the tools' caches: each workspace keeps its own, and a container sees the host's read-only)
++  const CACHES = new Set(['.vite', '.vite-temp', '.cache'])
++  for (const n of readdirSync(join(REPO, 'node_modules'))) if (n !== '@lsw' && !CACHES.has(n)) symlinkSync(join(REPO, 'node_modules', n), join(dir, 'node_modules', n), 'junction')
+   for (const p of PACKAGES) symlinkSync(join(dir, 'packages', p), join(dir, 'node_modules', '@lsw', p), 'junction')
+   writeFileSync(join(dir, '.gitignore'), 'node_modules/\n')
+   execSync('git init -q && git config core.autocrlf false && git add -A && git -c user.email=lsw@local -c user.name=lsw commit -qm base', { cwd: dir })
+   return { dir, dispose: () => rmSync(dir, { recursive: true, force: true }) }
+ }
+ 
+-export function engineTask(def: EngineTaskDef): { task: AgentTask; dispose: () => void } {
++/**
++ * An engine task runs the agent's own code (its change, and the tests over it), so unattended it
++ * runs only in a container: the workspace and the host's node_modules (read-only, at the same
++ * paths, so the workspace's links resolve), no network. `localRun`: a person started it by hand
++ * and lets it run on this machine. Without either there is no task (undefined).
++ */
++export async function engineTask(def: EngineTaskDef, o: { isolation?: Isolation; localRun?: boolean } = {}): Promise<{ task: AgentTask; dispose: () => Promise<void> } | undefined> {
++  const iso = o.isolation ?? (await chooseIsolation())
++  if (iso === 'none' && !o.localRun) return undefined
+   const ws = engineWorkspace()
+   const tests = 'npx vitest run packages/engine packages/content'
++  let env: Env
++  try {
++    env =
++      iso === 'docker'
++        ? await DockerEnv.start({ image: await sandboxImage(), root: ws.dir, mount: ws.dir, mounts: [{ host: join(REPO, 'node_modules'), container: join(REPO, 'node_modules') }], user: hostUser(), limits: SANDBOX_LIMITS })
++        : new LocalEnv(ws.dir)
++  } catch (err) {
++    ws.dispose()
++    throw err
++  }
+   return {
+-    dispose: ws.dispose,
++    dispose: async () => {
++      await env.dispose?.()
++      ws.dispose()
++    },
+     task: {
+       id: def.id,
+       kind: 'engine',
+       statement: def.statement,
+-      env: new LocalEnv(ws.dir),
++      env,
++      localRun: iso === 'none' && o.localRun,
+       tests: { command: tests, timeoutMs: 300_000 },
+       request: { id: def.id },
+       notes: 'This repository is the engine (packages/engine) and content (packages/content) of a rule-based game world. The tests are vitest; content tests exercise the engine through the base rule library.',
+@@ -87,21 +111,18 @@ export function engineTask(def: EngineTaskDef): { task: AgentTask; dispose: () =
+   }
+ }
+ 
++/** Engine tasks for the outer loop (unattended): only where they can run in a container. */
+ export function engineSource(): TaskSource {
+-  const open = new Map<AgentTask, () => void>()
+   return {
+     kinds: ['engine'],
+     replay: async (ep) => {
+       const def = engineTaskDefs().find((d) => d.id === (ep.request as { id?: string })?.id)
+       if (!def) return undefined
+-      const t = engineTask(def)
+-      open.set(t.task, t.dispose)
+-      return t.task
+-    },
+-    cleanup: async (task) => {
+-      open.get(task)?.()
+-      open.delete(task)
++      const t = await engineTask(def)
++      if (!t) return undefined // no container here: an unattended agent does not run its code on this machine
++      return { ...t.task, dispose: t.dispose }
+     },
++    cleanup: async (task: AgentTask) => task.dispose?.(),
+   }
+ }
+ 
+@@ -116,13 +137,15 @@ async function main(): Promise<void> {
+   if (!model) throw new Error('no model (LSW_MODEL_KEY, LSW_MODEL)')
+   const state = SelfState.open(resolve(flag('state') ?? join(REPO, 'var', 'agent-state')))
+   if (flag('preset')) applyPreset(state, flag('preset') as Preset)
+-  const t = engineTask(def)
++  // a person runs this by hand: on this machine if there is no container (they see the warning)
++  const t = (await engineTask(def, { localRun: true }))!
++  if (!t.task.env.isolated) console.log('warning: no container here — the commands and tests of the agent run on this machine')
+   try {
+     const r = await runAgent(t.task, { model, state, log: (l) => console.log(l) })
+     console.log(r.diff)
+     console.log(`${def.id}: ${r.outcome} · ${r.episode.usage.calls} steps · ${(r.episode.ms / 1000).toFixed(0)} s · $${(r.episode.usage.cost ?? 0).toFixed(3)}${r.verdict ? `\n${r.verdict.output.slice(-800)}` : ''}`)
+   } finally {
+-    t.dispose()
++    await t.dispose()
+   }
+ }
+ 

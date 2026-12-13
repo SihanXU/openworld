@@ -1,0 +1,935 @@
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index 01cfb587..9f89739c 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -225,6 +225,8 @@ export const CATALOG: Catalog = {
+     // Solid-looking fallbacks (the pointed tops have a few transparent pixels).
+     wall: [[HOUSE, 11, 9], [HOUSE, 12, 9]],
+     woodwall: [[HOUSE, 11, 5], [HOUSE, 12, 5]],
++    // a wooden wall burnt black (the pack has none: the wall, darkened by its tint in ground.ts)
++    burnt_wall: [[HOUSE, 11, 5], [HOUSE, 12, 5]],
+     roof: [[HOUSE, 13, 1], [HOUSE, 14, 1]],
+     cave_wall: [[RELIEF, 5, 1], [RELIEF, 9, 1], [RELIEF, 10, 1]],
+   },
+diff --git a/packages/client/src/assets/ground.ts b/packages/client/src/assets/ground.ts
+index 17b6dcb2..36b4fc2b 100644
+--- a/packages/client/src/assets/ground.ts
++++ b/packages/client/src/assets/ground.ts
+@@ -173,6 +173,7 @@ const TINT: Record<string, string> = {
+   drygrass: 'rgba(214,190,90,0.30)',
+   ash: 'rgba(45,40,38,0.62)',
+   charred_tree: 'rgba(40,34,30,0.45)',
++  burnt_wall: 'rgba(30,24,20,0.6)',
+   ice: 'rgba(225,245,255,0.72)',
+ }
+ /** Tiles with transparent parts are drawn over a full tile of this terrain. */
+diff --git a/packages/content/src/bosses.ts b/packages/content/src/bosses.ts
+index ac41b749..e8ff6023 100644
+--- a/packages/content/src/bosses.ts
++++ b/packages/content/src/bosses.ts
+@@ -63,7 +63,7 @@ export const BOSS_RULES: Rule[] = [
+     source: { origin: 'base', note: 'story' },
+     host: { type: `actor/creature/sin/${b.id}`, notStatus: ['down'] },
+     on: 'threshold/cross',
+-    tree: { if: { param: { key: 'name', cmp: 'defeated' } }, then: { do: [
++    tree: { if: { param: { key: 'name', cmp: 'broken' } }, then: { do: [
+       { op: 'setProp', key: 'hp', value: 0 },
+       { op: 'addStatus', status: 'down', duration: 20 },
+       { op: 'emit', impulse: 'notify', to: 'story', params: { what: `sin.${b.id}` } },
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index 098bfa76..e0f8e595 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -2,7 +2,7 @@
+ // material × quality × element, carried as tags and props, so type-level rules address
+ // whole classes while the world still holds tens of thousands of distinct items.
+ 
+-import type { Entity, PropValue, Rng, TypeDef } from '@lsw/engine'
++import type { Entity, MaterialDef, PropValue, Rng, TypeDef } from '@lsw/engine'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ 
+ export interface Form {
+@@ -30,28 +30,48 @@ export interface Material {
+   power: number // weapon power bonus
+   value: number // value multiplier
+   color: string
++  /** What tools work on (world-model.md §4.5): wood, plant, stone, ore, metal, soil, fibre, skin, bone, organic, flesh, crystal. */
++  category: string
++  /** An instrument softer than what it strikes does nothing to it. */
++  hardness: number
+ }
+ 
+ export const MATERIALS: Record<string, Material> = {
+-  wood: { id: 'wood', en: 'Wooden', zh: '木', tags: ['wooden', 'flammable'], power: 0, value: 0.6, color: '#a0703c' },
+-  bronze: { id: 'bronze', en: 'Bronze', zh: '青铜', tags: ['metal', 'conductive'], power: 1, value: 0.9, color: '#b8783a' },
+-  iron: { id: 'iron', en: 'Iron', zh: '铁', tags: ['metal', 'conductive'], power: 2, value: 1, color: '#8a8f98' },
+-  steel: { id: 'steel', en: 'Steel', zh: '钢', tags: ['metal', 'conductive'], power: 3, value: 1.6, color: '#b9c2cc' },
+-  silver: { id: 'silver', en: 'Silver', zh: '银', tags: ['metal', 'conductive', 'holy'], power: 2, value: 2.5, color: '#dfe6ee' },
+-  gold: { id: 'gold', en: 'Golden', zh: '金', tags: ['metal', 'conductive', 'precious'], power: 1, value: 5, color: '#e9c24a' },
+-  bone: { id: 'bone', en: 'Bone', zh: '骨', tags: ['bone'], power: 1, value: 0.5, color: '#e8e0c8' },
+-  stone: { id: 'stone', en: 'Stone', zh: '石', tags: ['stone'], power: 1, value: 0.4, color: '#8d8a84' },
+-  crystal: { id: 'crystal', en: 'Crystal', zh: '水晶', tags: ['crystal', 'fragile', 'arcane'], power: 3, value: 3, color: '#9fe3f0' },
+-  glass: { id: 'glass', en: 'Glass', zh: '玻璃', tags: ['glass', 'fragile'], power: 0, value: 0.8, color: '#cfeff7' },
+-  clay: { id: 'clay', en: 'Clay', zh: '陶', tags: ['clay', 'fragile'], power: 0, value: 0.4, color: '#b86a44' },
+-  leather: { id: 'leather', en: 'Leather', zh: '皮', tags: ['leather', 'flammable'], power: 0, value: 0.8, color: '#7a4b2a' },
+-  cloth: { id: 'cloth', en: 'Cloth', zh: '布', tags: ['cloth', 'flammable'], power: 0, value: 0.5, color: '#c9b79c' },
+-  silk: { id: 'silk', en: 'Silk', zh: '丝', tags: ['cloth', 'flammable', 'precious'], power: 0, value: 2.2, color: '#e7c6d8' },
+-  obsidian: { id: 'obsidian', en: 'Obsidian', zh: '黑曜石', tags: ['stone', 'volcanic', 'fragile'], power: 4, value: 2.4, color: '#2d2438' },
+-  mithril: { id: 'mithril', en: 'Mithril', zh: '秘银', tags: ['metal', 'arcane'], power: 5, value: 6, color: '#bfe0ff' },
+-  ringsteel: { id: 'ringsteel', en: 'Ringsteel', zh: '环钢', tags: ['metal', 'ancient', 'runic', 'conductive'], power: 6, value: 8, color: '#9ad0c2' },
++  wood: { id: 'wood', en: 'Wooden', zh: '木', tags: ['wooden', 'flammable'], power: 0, value: 0.6, color: '#a0703c', category: 'wood', hardness: 1 },
++  bronze: { id: 'bronze', en: 'Bronze', zh: '青铜', tags: ['metal', 'conductive'], power: 1, value: 0.9, color: '#b8783a', category: 'metal', hardness: 3 },
++  iron: { id: 'iron', en: 'Iron', zh: '铁', tags: ['metal', 'conductive'], power: 2, value: 1, color: '#8a8f98', category: 'metal', hardness: 4 },
++  steel: { id: 'steel', en: 'Steel', zh: '钢', tags: ['metal', 'conductive'], power: 3, value: 1.6, color: '#b9c2cc', category: 'metal', hardness: 5 },
++  silver: { id: 'silver', en: 'Silver', zh: '银', tags: ['metal', 'conductive', 'holy'], power: 2, value: 2.5, color: '#dfe6ee', category: 'metal', hardness: 3 },
++  gold: { id: 'gold', en: 'Golden', zh: '金', tags: ['metal', 'conductive', 'precious'], power: 1, value: 5, color: '#e9c24a', category: 'metal', hardness: 2 },
++  bone: { id: 'bone', en: 'Bone', zh: '骨', tags: ['bone'], power: 1, value: 0.5, color: '#e8e0c8', category: 'bone', hardness: 2 },
++  stone: { id: 'stone', en: 'Stone', zh: '石', tags: ['stone'], power: 1, value: 0.4, color: '#8d8a84', category: 'stone', hardness: 2 },
++  crystal: { id: 'crystal', en: 'Crystal', zh: '水晶', tags: ['crystal', 'fragile', 'arcane'], power: 3, value: 3, color: '#9fe3f0', category: 'crystal', hardness: 4 },
++  glass: { id: 'glass', en: 'Glass', zh: '玻璃', tags: ['glass', 'fragile'], power: 0, value: 0.8, color: '#cfeff7', category: 'crystal', hardness: 1 },
++  clay: { id: 'clay', en: 'Clay', zh: '陶', tags: ['clay', 'fragile'], power: 0, value: 0.4, color: '#b86a44', category: 'soil', hardness: 0 },
++  leather: { id: 'leather', en: 'Leather', zh: '皮', tags: ['leather', 'flammable'], power: 0, value: 0.8, color: '#7a4b2a', category: 'skin', hardness: 1 },
++  cloth: { id: 'cloth', en: 'Cloth', zh: '布', tags: ['cloth', 'flammable'], power: 0, value: 0.5, color: '#c9b79c', category: 'fibre', hardness: 0 },
++  silk: { id: 'silk', en: 'Silk', zh: '丝', tags: ['cloth', 'flammable', 'precious'], power: 0, value: 2.2, color: '#e7c6d8', category: 'fibre', hardness: 0 },
++  obsidian: { id: 'obsidian', en: 'Obsidian', zh: '黑曜石', tags: ['stone', 'volcanic', 'fragile'], power: 4, value: 2.4, color: '#2d2438', category: 'stone', hardness: 4 },
++  mithril: { id: 'mithril', en: 'Mithril', zh: '秘银', tags: ['metal', 'arcane'], power: 5, value: 6, color: '#bfe0ff', category: 'metal', hardness: 6 },
++  ringsteel: { id: 'ringsteel', en: 'Ringsteel', zh: '环钢', tags: ['metal', 'ancient', 'runic', 'conductive'], power: 6, value: 8, color: '#9ad0c2', category: 'metal', hardness: 7 },
+ }
+ 
++/** What else things are made of (the world's own: bodies, plants, the ground) — never an item's material. */
++const NATURAL: MaterialDef[] = [
++  { id: 'flesh', category: 'flesh', hardness: 0 },
++  { id: 'plant', category: 'plant', hardness: 0 },
++  { id: 'gel', category: 'organic', hardness: 0 },
++  { id: 'earth', category: 'soil', hardness: 0 },
++  { id: 'ice', category: 'crystal', hardness: 1 },
++  { id: 'ore', category: 'ore', hardness: 2 },
++]
++
++/** Every material, as the world reads it (world-model.md §4.5): its category and hardness. */
++export const MATERIAL_DEFS: Record<string, MaterialDef> = Object.fromEntries([
++  ...Object.values(MATERIALS).map((m) => ({ id: m.id, category: m.category, hardness: m.hardness })),
++  ...NATURAL,
++].map((m) => [m.id, m]))
++
+ export const QUALITIES = [
+   { id: 'crude', en: 'Crude', zh: '粗制', power: -1, value: 0.5, w: 3 },
+   { id: 'common', en: '', zh: '', power: 0, value: 1, w: 8 },
+@@ -98,12 +118,12 @@ export const FORMS: Form[] = [
+   W('item/clothing/boots', 'Boots', '靴子', 'item:boots', { materials: ['leather', 'cloth'], where: { home: 2, shop: 1 } }),
+   W('item/clothing/gloves', 'Gloves', '手套', 'item:gloves', { materials: ['leather', 'cloth', 'silk'], where: { home: 1, shop: 1, smithy: 1 } }),
+   // tools
+-  W('item/tool/pickaxe', 'Pickaxe', '镐', 'item:pickaxe', { tags: ['tool:pickaxe'], materials: TOOL_METALS, where: { smithy: 2, dungeon: 1, farm: 0.5 } }),
+-  W('item/tool/shovel', 'Shovel', '铲子', 'item:shovel', { tags: ['tool:shovel'], materials: TOOL_METALS, where: { farm: 2, smithy: 1, home: 0.5 } }),
+-  W('item/tool/hoe', 'Hoe', '锄头', 'item:hoe', { tags: ['tool:hoe'], materials: TOOL_METALS, where: { farm: 3 } }),
+-  W('item/tool/sickle', 'Sickle', '镰刀', 'item:sickle', { tags: ['tool:sickle', 'sharp'], materials: TOOL_METALS, where: { farm: 2 } }),
++  W('item/tool/pickaxe', 'Pickaxe', '镐', 'item:pickaxe', { tags: ['tool:pickaxe'], props: { power: 3 }, materials: TOOL_METALS, where: { smithy: 2, dungeon: 1, farm: 0.5 } }),
++  W('item/tool/shovel', 'Shovel', '铲子', 'item:shovel', { tags: ['tool:shovel'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 2, smithy: 1, home: 0.5 } }),
++  W('item/tool/hoe', 'Hoe', '锄头', 'item:hoe', { tags: ['tool:hoe'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 3 } }),
++  W('item/tool/sickle', 'Sickle', '镰刀', 'item:sickle', { tags: ['tool:sickle', 'sharp'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 2 } }),
+   W('item/tool/fishing_rod', 'Fishing Rod', '鱼竿', 'item:rod', { tags: ['tool:fishing', 'wooden', 'flammable'], where: { home: 0.5, shop: 0.5, npc: 0.3 } }),
+-  W('item/tool/smith_hammer', 'Smith Hammer', '锻锤', 'item:hammer', { tags: ['tool:hammer'], materials: TOOL_METALS, where: { smithy: 3, farm: 1, home: 0.5 } }),
++  W('item/tool/smith_hammer', 'Smith Hammer', '锻锤', 'item:hammer', { tags: ['tool:hammer'], props: { power: 3 }, materials: TOOL_METALS, where: { smithy: 3, farm: 1, home: 0.5 } }),
+   W('item/tool/knife', 'Knife', '小刀', 'item:dagger', { tags: ['tool:knife', 'sharp'], materials: TOOL_METALS, where: { home: 2, inn: 2, farm: 1 } }),
+   W('item/tool/rope', 'Rope', '绳索', 'item:rope', { tags: ['flammable', 'fiber'], where: { home: 1, shop: 2, farm: 1, dungeon: 0.5 } }),
+   W('item/tool/flint', 'Flint and Steel', '火镰', 'item:flint', { tags: ['fire-source', 'metal'], where: { home: 1, shop: 1, inn: 0.5, npc: 0.3 } }),
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index ea2f5c21..9c411cee 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -2,7 +2,7 @@
+ // for actors and fixtures. Item types come from the catalogue in items.ts.
+ 
+ import { FORAGE_EVERY, HUNGER_EFFECT_EVERY, HUNGER_EVERY, NIGHT_EVERY, type Ontology, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
+-import { ELEMENT_NAMES, MATERIALS, QUALITIES, itemTypes } from './items.ts'
++import { ELEMENT_NAMES, MATERIALS, MATERIAL_DEFS, QUALITIES, itemTypes } from './items.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ import { BOSSES, BOSS_STATUSES, BOSS_TYPES } from './bosses.ts'
+ 
+@@ -37,6 +37,7 @@ export const TERRAIN_CHARS: Record<string, string> = {
+   L: 'lava',
+   a: 'ash',
+   t: 'charred_tree',
++  K: 'burnt_wall',
+   u: 'stump',
+   g: 'gravel',
+   B: 'bridge',
+@@ -53,6 +54,28 @@ const T = (id: string, zh: string, en: string, tags: string[], extra: Partial<Te
+   ...extra,
+ })
+ 
++/** The share of what a thing is made of that it leaves when it breaks (world-model.md §6.4, D9). */
++export const RECOVERY = 0.5
++
++/**
++ * How well each capability and each edge works on each material category (world-model.md §6.1,
++ * after Elin's tool efficiency): a stone axe fells a tree in two blows, a pickaxe breaks rock in
++ * two, a sword cuts wood at half pace and stone hardly at all.
++ */
++const ROW = (wood: number, plant: number, stone: number, ore: number, soil: number, soft: number, bone: number, crystal: number) =>
++  ({ wood, plant, stone, ore, metal: ore, soil, skin: soft, organic: soft, flesh: soft, fibre: soft, bone, crystal })
++export const EFFICIENCY: Record<string, Record<string, number>> = {
++  'tool:axe': ROW(1, 1, 0.25, 0.1, 0.25, 1, 0.5, 0.25),
++  'tool:pickaxe': ROW(0.25, 0.25, 1, 1, 0.5, 0.5, 1, 1),
++  'tool:shovel': ROW(0.25, 1, 0.25, 0.1, 1, 0.25, 0.25, 0.1),
++  'tool:hammer': ROW(0.5, 0.25, 0.5, 0.5, 0.25, 0.5, 1, 1),
++  'edge:cut': ROW(0.5, 1, 0.1, 0.1, 0.1, 1, 0.5, 0.25),
++  'edge:blunt': ROW(0.25, 0.5, 0.1, 0.1, 0.1, 1, 0.5, 0.25),
++  'edge:pierce': ROW(0.25, 0.5, 0.1, 0.1, 0.1, 1, 0.25, 0.1),
++  'edge:dig': ROW(0.25, 1, 0.25, 0.1, 1, 0.25, 0.25, 0.1),
++  'edge:magic': ROW(0.25, 0.5, 0.25, 0.25, 0.25, 1, 0.5, 0.5),
++}
++
+ export const TERRAINS: TerrainDef[] = [
+   T('grass', '草地', 'grass', ['ground', 'plant', 'diggable'], { color: '#6ab04c' }),
+   T('drygrass', '枯草', 'dry grass', ['ground', 'plant', 'flammable', 'dry'], { color: '#b6b94f' }),
+@@ -65,13 +88,15 @@ export const TERRAINS: TerrainDef[] = [
+   T('ice', '冰面', 'ice', ['ground', 'cold', 'frozen-water', 'slippery'], { color: '#bfe6f5' }),
+   T('water', '浅水', 'water', ['water', 'water-source', 'conductive'], { solid: true, liquid: true, color: '#3d7fd6' }),
+   T('deepwater', '深水', 'deep water', ['water', 'water-source', 'conductive', 'deep'], { solid: true, liquid: true, color: '#2c5fae' }),
+-  T('tree', '树', 'tree', ['plant', 'tree', 'flammable', 'wooden'], { space: 'volume', solid: true, color: '#2f6b33' }),
+-  T('pine', '松树', 'pine tree', ['plant', 'tree', 'flammable', 'wooden', 'cold'], { space: 'volume', solid: true, color: '#23553a' }),
+-  T('bush', '灌木', 'bush', ['plant', 'flammable'], { space: 'volume', solid: true, color: '#4f8f3a' }),
+-  T('rock', '岩石', 'rock', ['rock', 'stone', 'mineable'], { space: 'volume', solid: true, color: '#7d7a74' }),
+-  T('wall', '石墙', 'stone wall', ['stone', 'wall'], { space: 'volume', solid: true, color: '#6b6e75' }),
+-  T('woodwall', '木墙', 'wooden wall', ['wooden', 'wall', 'flammable'], { space: 'volume', solid: true, color: '#8a5a33' }),
+-  T('roof', '屋顶', 'roof', ['roof'], { space: 'volume', solid: true, color: '#a8432f' }),
++  // what fills a cell can be broken (world-model.md §6.3): its durability, what it is made of
++  T('tree', '树', 'tree', ['plant', 'tree', 'flammable', 'wooden'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 10, hp: 10 }, makeup: [{ type: 'item/material/log', count: 4 }, { type: 'item/material/stick', count: 2 }], color: '#2f6b33' }),
++  T('pine', '松树', 'pine tree', ['plant', 'tree', 'flammable', 'wooden', 'cold'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 10, hp: 10 }, makeup: [{ type: 'item/material/log', count: 4 }, { type: 'item/material/stick', count: 2 }], color: '#23553a' }),
++  T('bush', '灌木', 'bush', ['plant', 'flammable'], { space: 'volume', solid: true, props: { material: 'plant', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/stick', count: 2 }], color: '#4f8f3a' }),
++  T('rock', '岩石', 'rock', ['rock', 'stone', 'mineable'], { space: 'volume', solid: true, props: { material: 'stone', maxHp: 10, hp: 10 }, makeup: [{ type: 'item/material/stone', count: 2 }], color: '#7d7a74' }),
++  T('wall', '石墙', 'stone wall', ['stone', 'wall'], { space: 'volume', solid: true, props: { material: 'stone', maxHp: 24, hp: 24 }, makeup: [{ type: 'item/material/stone', count: 4 }], color: '#6b6e75' }),
++  T('woodwall', '木墙', 'wooden wall', ['wooden', 'wall', 'flammable'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 12, hp: 12 }, makeup: [{ type: 'item/material/plank', count: 2 }], color: '#8a5a33' }),
++  T('burnt_wall', '焦黑的木墙', 'burnt wall', ['wall', 'burnt'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/coal', count: 2 }], color: '#3a2e28' }),
++  T('roof', '屋顶', 'roof', ['roof'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 1 }], color: '#a8432f' }),
+   T('floor_wood', '木地板', 'wooden floor', ['floor', 'wooden', 'flammable', 'indoor'], { color: '#9c7a4c' }),
+   T('floor_stone', '石地板', 'stone floor', ['floor', 'stone', 'indoor'], { color: '#8d8f94' }),
+   T('carpet', '地毯', 'carpet', ['floor', 'cloth', 'flammable', 'indoor'], { color: '#8e3b46' }),
+@@ -79,11 +104,11 @@ export const TERRAINS: TerrainDef[] = [
+   T('stairs_down', '下行阶梯', 'stairs down', ['stairs'], { color: '#4a4d52' }),
+   T('stairs_up', '上行阶梯', 'stairs up', ['stairs'], { color: '#77797e' }),
+   T('cave_floor', '洞穴地面', 'cave floor', ['ground', 'stone', 'cave'], { color: '#5a5550' }),
+-  T('cave_wall', '洞壁', 'cave wall', ['rock', 'stone', 'mineable', 'cave'], { space: 'volume', solid: true, color: '#34302c' }),
++  T('cave_wall', '洞壁', 'cave wall', ['rock', 'stone', 'mineable', 'cave'], { space: 'volume', solid: true, props: { material: 'stone', maxHp: 16, hp: 16 }, makeup: [{ type: 'item/material/stone', count: 2 }], color: '#34302c' }),
+   T('lava', '熔岩', 'lava', ['fire-source', 'hot', 'molten'], { solid: true, liquid: true, color: '#e2541b' }),
+   T('ash', '灰烬', 'ash', ['ground', 'burnt'], { color: '#5b5550' }),
+-  T('charred_tree', '焦木', 'charred tree', ['burnt', 'tree'], { space: 'volume', solid: true, color: '#3a2e28' }),
+-  T('stump', '树桩', 'stump', ['wooden', 'flammable'], { space: 'soil', color: '#7a5a3a' }),
++  T('charred_tree', '焦木', 'charred tree', ['burnt', 'tree'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/coal', count: 2 }], color: '#3a2e28' }),
++  T('stump', '树桩', 'stump', ['wooden', 'flammable'], { space: 'soil', props: { material: 'wood', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/log', count: 2 }], color: '#7a5a3a' }),
+   T('gravel', '碎石', 'gravel', ['ground', 'stone'], { color: '#8b8680' }),
+   T('bridge', '木桥', 'wooden bridge', ['wooden', 'flammable', 'road'], { color: '#a07a4a' }),
+   T('farmland', '农田', 'farmland', ['ground', 'diggable', 'soil'], { color: '#7a5634' }),
+@@ -176,7 +201,7 @@ export const PERSON_ROLES: [string, string, string][] = [
+ 
+ const actorTypes: TypeDef[] = [
+   // an agent acts by itself, with a body that takes its cells (world-model.md §4.2)
+-  P('actor', 'creature', '生物', { tags: ['agent'], props: { level: 1 } }),
++  P('actor', 'creature', '生物', { tags: ['agent'], props: { level: 1, material: 'flesh' } }),
+   P('actor/person', 'person', '人', {
+     tags: ['person', 'living', 'talkable', 'faction:folk', 'essential'],
+     props: { hp: 20, maxHp: 20, atk: 1, def: 0, speed: 2, sight: 7 },
+@@ -253,9 +278,9 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture', 'thing', '物件', [], { reach: ['ground'] }),
+   F('fixture/container', 'container', '容器', ['container'], { solid: true }),
+   F('fixture/container/chest', 'chest', '箱子', ['wooden', 'flammable'], { solid: true, props: { capacity: 12 } }),
+-  F('fixture/container/barrel', 'barrel', '木桶', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 4 } }),
+-  F('fixture/container/crate', 'crate', '板条箱', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 6 } }),
+-  F('fixture/container/pot', 'clay pot', '陶罐', ['clay', 'fragile', 'breakable'], { solid: true, props: { capacity: 2 } }),
++  F('fixture/container/barrel', 'barrel', '木桶', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 4, material: 'wood', maxHp: 1, hp: 1 }, makeup: [{ type: 'item/material/plank', count: 2 }] }),
++  F('fixture/container/crate', 'crate', '板条箱', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 6, material: 'wood', maxHp: 1, hp: 1 }, makeup: [{ type: 'item/material/plank', count: 2 }] }),
++  F('fixture/container/pot', 'clay pot', '陶罐', ['clay', 'fragile', 'breakable'], { solid: true, props: { capacity: 2, material: 'clay', maxHp: 1, hp: 1 } }),
+   F('fixture/container/wardrobe', 'wardrobe', '衣柜', ['wooden', 'flammable'], { solid: true, props: { capacity: 12 } }),
+   F('fixture/container/shelf', 'shelf', '货架', ['wooden', 'flammable'], { solid: true, props: { capacity: 8 } }),
+   F('fixture/container/bookshelf', 'bookshelf', '书架', ['wooden', 'flammable', 'paper'], { solid: true, props: { capacity: 8 } }),
+@@ -299,15 +324,15 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/sacred/seal_stone', 'seal stone', '封印石', ['ancient', 'runic']),
+   F('fixture/sacred/waypoint', 'waypoint statue', '传送雕像', ['ancient', 'runic', 'waypoint']),
+   F('fixture/nature', 'natural feature', '自然物', [], { solid: true }),
+-  F('fixture/nature/boulder', 'boulder', '巨石', ['stone', 'rock', 'mineable'], { props: { cracks: 0 } }),
+-  // the old mine's veins: a pickaxe cracks them like a boulder, and they break into their ore
+-  F('fixture/nature/vein', 'ore vein', '矿脉', ['stone', 'rock', 'mineable', 'vein'], { props: { cracks: 0, yields: 'item/material/stone', count: 1 } }),
+-  F('fixture/nature/vein/iron', 'iron vein', '铁矿脉', [], { sprite: 'fixture:vein_iron', props: { yields: 'item/material/iron_ore', count: 2 } }),
+-  F('fixture/nature/vein/coal', 'coal seam', '煤层', [], { sprite: 'fixture:vein_coal', props: { yields: 'item/material/coal', count: 2 } }),
++  F('fixture/nature/boulder', 'boulder', '巨石', ['stone', 'rock', 'mineable'], { props: { material: 'stone', maxHp: 12, hp: 12 }, makeup: [{ type: 'item/material/stone', count: 8 }] }),
++  // the old mine's veins: a pickaxe breaks them like a boulder, into the ore they hold
++  F('fixture/nature/vein', 'ore vein', '矿脉', ['stone', 'rock', 'mineable', 'vein'], { props: { material: 'ore', maxHp: 12, hp: 12 }, makeup: [{ type: 'item/material/stone', count: 2 }] }),
++  F('fixture/nature/vein/iron', 'iron vein', '铁矿脉', [], { sprite: 'fixture:vein_iron', makeup: [{ type: 'item/material/iron_ore', count: 4 }] }),
++  F('fixture/nature/vein/coal', 'coal seam', '煤层', [], { sprite: 'fixture:vein_coal', makeup: [{ type: 'item/material/coal', count: 4 }] }),
+   F('fixture/nature/haystack', 'haystack', '干草垛', ['plant', 'flammable', 'dry']),
+   F('fixture/nature/logpile', 'log pile', '柴堆', ['wooden', 'flammable']),
+   F('fixture/nature/logpile/stack', 'firewood', '柴垛', [], { sprite: 'fixture:firewood' }),
+-  F('fixture/nature/stump', 'stump', '树墩', ['wooden', 'flammable', 'surface']),
++  F('fixture/nature/stump', 'stump', '树墩', ['wooden', 'flammable', 'surface'], { props: { material: 'wood', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/log', count: 2 }] }),
+   // the small things of the ground: each a thing, never a picture
+   F('fixture/nature/flowers', 'wildflowers', '野花', ['plant', 'flower', 'flammable'], { solid: false }),
+   F('fixture/nature/reeds', 'reeds', '芦苇', ['plant', 'flammable'], { solid: false }),
+@@ -355,7 +380,12 @@ export function buildOntology(): Ontology {
+     },
+     terrains: Object.fromEntries(TERRAINS.map((t) => [t.id, t])),
+     // the lines whose crossing is an event, and the clocks (design.md §5.7)
+-    thresholds: [{ name: 'defeated', prop: 'hp', lte: 0 }],
++    // every thing with durability breaks at none (world-model.md §6.3): a person goes down, a tree falls, rock breaks
++    thresholds: [{ name: 'broken', prop: 'hp', lte: 0 }],
++    // what things are made of, and how well each instrument works on each (world-model.md §4.5, §6.1)
++    materials: MATERIAL_DEFS,
++    efficiency: EFFICIENCY,
++    params: { recovery: RECOVERY },
+     periods: [
+       { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+diff --git a/packages/content/src/quest.ts b/packages/content/src/quest.ts
+index b4a551d2..143e920c 100644
+--- a/packages/content/src/quest.ts
++++ b/packages/content/src/quest.ts
+@@ -161,7 +161,7 @@ export const QUEST_RULES: Rule[] = [
+     host: { type: DRAGON },
+     on: 'threshold/cross',
+     tree: IF(
+-      { param: { key: 'name', cmp: 'defeated' } },
++      { param: { key: 'name', cmp: 'broken' } },
+       DO(
+         { op: 'dropContents', still: true },
+         { op: 'emit', impulse: 'notify', to: 'actor', params: { what: 'defeat', xp: { prop: 'maxHp', of: 'host' } } },
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 6eab8c58..4211cfe6 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -32,6 +32,9 @@ const POWER: Amount = { param: 'power' }
+ const ELEMENT = { param: 'element' }
+ /** What a blow carries beyond its power, passed on to the strike (combat.ts): a bleed it opens, health it draws back. */
+ const WOUND = { bleed: { param: 'bleed' }, drain: { param: 'drain' } }
++/** What burning takes from a thing with durability (nothing from one without: it cannot break). */
++const WEAR: Effect = { op: 'hurt', amount: 1, element: 'fire', pierce: true }
++const spread = (chance: number): Effect => emit('element', { area: { radius: 1 } }, { element: 'fire', power: 1 }, { chance, filter: { tags: ['flammable'], notStatus: ['wet', 'burning', 'frozen'] } })
+ 
+ // ------------------------------------------------------------------ the roots: resolution is total
+ 
+@@ -60,9 +63,13 @@ const ROOTS: Rule[] = [
+   rule({ id: 'core/impulse', doc: 'What is done to a thing is undefined unless its nature says (the AI answers).', on: 'impulse', tree: HOLE() }),
+   rule({
+     id: 'core/strike',
+-    doc: 'A blow on something with no answer of its own: the element it carries still reaches it; a plain blow is undefined.',
++    doc: 'A blow on something with no answer of its own: what has durability loses it (as well as the instrument works on what it is made of; nothing if the instrument is softer — too hard), and the element the blow carries reaches it; a plain blow on what cannot break is undefined.',
+     on: 'impulse/strike',
+-    tree: IF({ param: { key: 'element', cmp: { ne: '' } } }, DO(emit('element', 'host', { element: ELEMENT, power: POWER })), HOLE()),
++    tree: IF(
++      { prop: { role: 'host', key: 'maxHp', cmp: { gt: 0 } } },
++      IF({ param: { key: 'element', cmp: { ne: '' } } }, DO({ op: 'hurt', amount: POWER, blow: true }, emit('element', 'host', { element: ELEMENT, power: POWER })), DO({ op: 'hurt', amount: POWER, blow: true })),
++      IF({ param: { key: 'element', cmp: { ne: '' } } }, DO(emit('element', 'host', { element: ELEMENT, power: POWER })), HOLE()),
++    ),
+   }),
+   rule({
+     id: 'core/handle',
+@@ -173,6 +180,20 @@ const ROOTS: Rule[] = [
+   rule({ id: 'core/bump', doc: 'Bumping is no change unless the host says.', on: 'bump', tree: NOTHING }),
+   rule({ id: 'core/time', doc: 'Time passing is no change unless the host says.', on: 'time', tree: NOTHING }),
+   rule({ id: 'core/threshold', doc: 'Gaining or losing a status, crossing a line: no change unless the host says.', on: 'threshold', tree: NOTHING }),
++  rule({
++    id: 'core/break',
++    doc: 'Something with durability at none (world-model.md §6.3): an essential one goes down (and comes to); one made of something breaks down into it (its makeup × the recovery rate) and spills what it holds; anything else is undefined (meanwhile it is gone).',
++    on: 'threshold/cross',
++    tree: IF(
++      param('name', 'broken'),
++      IF(
++        tag('host', 'essential'),
++        DO(add('down'), vfx('poof', 'tileOf:host'), log('{host} collapses.', '{host}倒下了。')),
++        IF({ makeup: 'host' }, DO(vfx('dust', 'tileOf:host'), log('{host} breaks.', '{host}碎了。'), { op: 'breakdown' }), HOLE({ op: 'dropContents' }, { op: 'destroy' })),
++      ),
++      NOTHING,
++    ),
++  }),
+   rule({ id: 'core/seen', doc: 'Seeing an act is no change unless the seer says.', on: 'seen', tree: NOTHING }),
+   rule({ id: 'core/stuck', doc: 'A person who cannot go on: undefined (the AI answers); meanwhile they wait.', on: 'stuck', tree: HOLE() }),
+   rule({ id: 'core/broken', doc: 'Content the story must keep playable broke: undefined (the AI answers); meanwhile its authored fallback runs.', on: 'broken', tree: HOLE({ op: 'fallback' }) }),
+@@ -240,23 +261,16 @@ const BODIES: Rule[] = [
+       ),
+     ),
+   }),
+-  rule({
+-    id: 'fire/scorch',
+-    doc: 'A burning body hurts now and then.',
+-    host: { type: 'actor', status: ['burning'] },
+-    on: 'time/period',
+-    tree: IF(all(param('status', 'burning'), { chance: 0.5 }), DO({ op: 'hurt', amount: 1, element: 'fire', pierce: true })),
+-  }),
+   rule({
+     id: 'combat/defeat',
+-    doc: 'At no health: the essential (people, the player) go down for a while; the rest are gone — they drop what they carried and what they leave behind, and the one who struck learns from it.',
++    doc: 'At no health: the essential (people, the player) go down for a while (as anything essential); the rest are gone — they drop what they carried and what they leave behind, and the one who struck learns from it.',
+     host: ACTOR,
+     on: 'threshold/cross',
+     tree: IF(
+-      param('name', 'defeated'),
++      param('name', 'broken'),
+       IF(
+         tag('host', 'essential'),
+-        DO(add('down'), vfx('poof', 'tileOf:host'), log('{host} collapses.', '{host}倒下了。')),
++        'inherit',
+         DO(
+           { op: 'dropContents', still: true },
+           { op: 'spawn', type: '@prop:host.drop', at: 'tileOf:host', count: { prop: 'drops', of: 'host' }, still: true },
+@@ -629,18 +643,33 @@ const FELL: Effect[] = [remove('notched'), { op: 'transform', into: 'tile/stump'
+ 
+ const GROUND: Rule[] = [
+   rule({
+-    id: 'wood/fell',
+-    doc: 'An axe on a living tree: the first blow notches it, the second fells it — a stump that grows back, two logs, a stick, and now and then an acorn.',
++    id: 'wood/notch',
++    doc: 'An axe on a living tree bites into it: it loses durability (as any blow) and shows a notch, which heals if the tree is left alone.',
+     host: LIVING_TREE,
+     on: 'impulse/strike',
++    tree: IF(tag('instrument', 'tool:axe'), DO({ op: 'hurt', amount: POWER, blow: true }, add('notched'), vfx('leaves'), log('The axe bites into {host}.', '斧头砍进了{host}。')), 'inherit'),
++  }),
++  rule({
++    id: 'wood/heal',
++    doc: 'A notch left alone heals: the tree is whole again.',
++    host: LIVING_TREE,
++    on: 'time/timer',
++    tree: IF(param('status', 'notched'), DO({ op: 'heal', amount: { prop: 'maxHp', of: 'host' } }), 'inherit'),
++  }),
++  rule({
++    id: 'wood/fell',
++    doc: 'A living tree broken falls: a stump that grows back, two logs, a stick, and now and then an acorn (a woodcutter gets a log more); one broken by fire is a charred tree.',
++    host: LIVING_TREE,
++    on: 'threshold/cross',
+     tree: IF(
+-      tag('instrument', 'tool:axe'),
++      param('name', 'broken'),
+       IF(
+-        has('host', 'notched'),
++        has('host', 'burning'),
++        DO({ op: 'transform', into: 'tile/charred_tree' }, vfx('smoke')),
+         // a woodcutter (the skill, content/src/skills.ts) gets one more log from the same tree
+         IF(tag('actor', 'skill:woodcutter'), DO(...FELL, { op: 'spawn', type: 'item/material/log', at: 'host' }), IF({ chance: 0.25 }, DO(...FELL, { op: 'spawn', type: 'item/seed/acorn', at: 'host' }), DO(...FELL))),
+-        DO(add('notched'), vfx('leaves'), log('The axe bites into {host}.', '斧头砍进了{host}。')),
+       ),
++      'inherit',
+     ),
+   }),
+   rule({
+@@ -678,34 +707,6 @@ const GROUND: Rule[] = [
+     on: 'impulse/strike',
+     tree: IF(tag('instrument', 'tool:hoe'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'))),
+   }),
+-  rule({
+-    id: 'mine/rock',
+-    doc: 'A pickaxe breaks rock: a stone, and the ground under it.',
+-    host: { type: 'tile', tags: ['mineable', 'rock'] },
+-    on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:pickaxe'), DO({ op: 'spawn', type: 'item/material/stone', at: 'host' }, vfx('dust'), log('The rock breaks apart.', '岩石碎开了。'), { op: 'destroy' })),
+-  }),
+-  rule({
+-    id: 'mine/crack',
+-    doc: 'A pickaxe cracks a boulder: two blows chip stones off, the third breaks it into stones.',
+-    host: { type: 'fixture', tags: ['mineable', 'rock'] },
+-    on: 'impulse/strike',
+-    tree: IF(
+-      tag('instrument', 'tool:pickaxe'),
+-      IF(
+-        { prop: { role: 'host', key: 'cracks', cmp: { gte: 2 } } },
+-        DO({ op: 'spawn', type: 'item/material/stone', at: 'tileOf:host', count: 2 }, vfx('dust'), log('{host} breaks apart.', '{host}碎开了。'), { op: 'destroy' }),
+-        DO({ op: 'addProp', key: 'cracks', delta: 1 }, { op: 'spawn', type: 'item/material/stone', at: 'tileOf:actor' }, vfx('dust'), log('The pickaxe cracks {host}.', '镐子在{host}上凿出了裂缝。')),
+-      ),
+-    ),
+-  }),
+-  rule({
+-    id: 'mine/chip',
+-    doc: 'A pickaxe chips a stone off anything mineable.',
+-    host: { tags: ['mineable'] },
+-    on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:pickaxe'), DO({ op: 'spawn', type: 'item/material/stone', at: 'tileOf:actor' }, vfx('dust'), log('Chips of stone fly.', '石屑纷飞。'))),
+-  }),
+   rule({
+     id: 'core/fish',
+     doc: 'A line cast into water: sometimes something bites.',
+@@ -764,10 +765,27 @@ const GROUND: Rule[] = [
+   }),
+   rule({
+     id: 'fire/burn-out-ground',
+-    doc: 'Burnt ground is ash; a burnt tree is charred; what burns on the ground (a bush, a stump, a wooden wall) is gone.',
++    doc: 'Burnt ground is ash; a burnt tree is charred, a burnt wall black; what else burns on the ground (a bush, a stump) is gone.',
+     host: { type: 'tile', tags: ['flammable'] },
+     on: 'time/timer',
+-    tree: IF(param('status', 'burning'), IF(tag('host', 'tree'), DO({ op: 'transform', into: 'tile/charred_tree' }, vfx('smoke')), DO({ op: 'transform', into: 'tile/ash' }, vfx('smoke')))),
++    tree: IF(
++      param('status', 'burning'),
++      IF(tag('host', 'tree'), DO({ op: 'transform', into: 'tile/charred_tree' }, vfx('smoke')), IF(tag('host', 'wall'), DO({ op: 'transform', into: 'tile/burnt_wall' }, vfx('smoke')), DO({ op: 'transform', into: 'tile/ash' }, vfx('smoke')))),
++    ),
++  }),
++  rule({
++    id: 'fire/wear',
++    doc: 'A burning thing with durability (a body, a tree, a wooden wall) loses it as it burns, now and then (an element is a damage channel, world-model.md §6.2).',
++    host: { status: ['burning'], props: { maxHp: { gt: 0 } } },
++    on: 'time/period',
++    tree: IF(all(param('status', 'burning'), { chance: 0.5 }), DO(WEAR), 'inherit'),
++  }),
++  rule({
++    id: 'fire/burnt-wall',
++    doc: 'A wooden wall that burns down to nothing stands black (world-model.md §10.3, 13).',
++    host: { type: 'tile/woodwall' },
++    on: 'threshold/cross',
++    tree: IF(all(param('name', 'broken'), has('host', 'burning')), DO({ op: 'transform', into: 'tile/burnt_wall' }, vfx('smoke')), 'inherit'),
+   }),
+   rule({
+     id: 'water/bridge',
+@@ -780,6 +798,7 @@ const GROUND: Rule[] = [
+ 
+ // ------------------------------------------------------------------ things on fire, things that burn what they touch
+ 
++
+ const FIRE: Rule[] = [
+   ...(
+     [
+@@ -794,7 +813,8 @@ const FIRE: Rule[] = [
+       doc: 'A burning thing reaches its flammable neighbours now and then (dry things fast).',
+       host,
+       on: 'time/period',
+-      tree: IF(param('status', 'burning'), DO(emit('element', { area: { radius: 1 } }, { element: 'fire', power: 1 }, { chance, filter: { tags: ['flammable'], notStatus: ['wet', 'burning', 'frozen'] } }))),
++      // and it wears as it burns, as anything burning does (fire/wear)
++      tree: IF(param('status', 'burning'), IF({ chance: 0.5 }, DO(spread(chance), WEAR), DO(spread(chance)))),
+     }),
+   ),
+ 
+@@ -846,10 +866,10 @@ const FIRE: Rule[] = [
+   }),
+   rule({
+     id: 'combat/break',
+-    doc: 'Breakable fixtures shatter under a blow and spill their contents; fragile ones under earth too.',
++    doc: 'Breakable fixtures shatter when broken and spill their contents (into their makeup, if they have one).',
+     host: { type: 'fixture', tags: ['breakable'] },
+-    on: 'impulse/strike',
+-    tree: DO({ op: 'dropContents' }, vfx('poof', 'tileOf:host'), { op: 'destroy' }),
++    on: 'threshold/cross',
++    tree: IF(param('name', 'broken'), IF({ makeup: 'host' }, DO(vfx('poof', 'tileOf:host'), { op: 'breakdown' }), DO({ op: 'dropContents' }, vfx('poof', 'tileOf:host'), { op: 'destroy' })), 'inherit'),
+   }),
+   rule({
+     id: 'element/shatter-fragile',
+@@ -1244,21 +1264,6 @@ const JOURNEY: Rule[] = [
+     on: 'act/use',
+     tree: IF({ same: ['actor', 'target'] }, DO(emit('coat', 'actor', { substance: 'fireproof' }), { op: 'destroy' }), 'inherit'),
+   }),
+-  rule({
+-    id: 'mine/vein',
+-    doc: 'A pickaxe on an ore vein: the third blow breaks it into what it holds (iron ore, coal).',
+-    host: { type: 'fixture/nature/vein' },
+-    on: 'impulse/strike',
+-    tree: IF(
+-      tag('instrument', 'tool:pickaxe'),
+-      IF(
+-        { prop: { role: 'host', key: 'cracks', cmp: { gte: 2 } } },
+-        DO({ op: 'spawn', type: '@prop:host.yields', at: 'tileOf:host', count: { prop: 'count', of: 'host' } }, vfx('dust'), log('{host} breaks open.', '{host}被凿开了。'), { op: 'destroy' }),
+-        DO({ op: 'addProp', key: 'cracks', delta: 1 }, vfx('dust'), log('The pick bites into {host}.', '镐头凿进了{host}。')),
+-      ),
+-      'inherit',
+-    ),
+-  }),
+ ]
+ 
+ export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY]
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 99972aa0..16ce9b0a 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -26,7 +26,8 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   addProp: 'addProp {key, delta, min?, max?} — delta and max are Amounts',
+   addTag: 'addTag {tag}',
+   removeTag: 'removeTag {tag}',
+-  hurt: 'hurt {amount, element?, pierce?} — the host loses health (its defence applies unless pierce); at none, threshold/cross "defeated"',
++  hurt: 'hurt {amount, element?, pierce?, blow?} — the host loses health, or durability (hp; its defence applies unless pierce); at none, threshold/cross "broken". blow: a strike\'s — times how well the instrument (what struck, else the striker\'s own body) works on the host\'s material (the efficiency table), and nothing if the instrument is softer than it ("too hard")',
++  breakdown: 'breakdown — the host breaks into what it is made of (its makeup × the world\'s recovery rate, in its material), what it holds spills out, and it is gone (the root outcome of broken for anything with a makeup)',
+   heal: 'heal {amount}',
+   feed: 'feed {amount} — the host\'s hunger rises by amount, up to its maxHunger',
+   gainXp: 'gainXp {amount} — the host gains experience; enough raises its level (props xp, level, skillPoints)',
+@@ -212,6 +213,8 @@ export class EffectRunner {
+         }
+         w.transform(host, into)
+         delete host.name
++        // a thing become another is whole as what it is now (a felled tree's stump, a regrown tree)
++        if (host.props?.hp !== undefined && w.onto.resolve(into).props.maxHp !== undefined) w.setProp(host, 'hp', undefined)
+         eng.touch({ e: host.id })
+         return
+       }
+@@ -280,8 +283,38 @@ export class EffectRunner {
+         if (host) w.removeTag(host, eff.tag)
+         return
+       case 'hurt':
+-        if (host) eng.hurt(host, this.amount(ev, eff.amount), eff.element, eff.pierce, ev)
++        if (host) eng.hurt(host, this.amount(ev, eff.amount), eff.element, eff.pierce, ev, eff.blow)
+         return
++      case 'breakdown': {
++        if (!host) return
++        if (w.hasTag(host, 'essential')) return
++        const at = w.posOf(host)
++        const rate = w.onto.data.params?.recovery ?? 1
++        const material = [...(host.tags ?? []), ...w.onto.resolve(host.type).tags].find((t) => t.startsWith('material:'))
++        if (at)
++          for (const part of w.onto.resolve(host.type).makeup ?? []) {
++            // the expected count: whole parts, and the fraction by chance
++            const expect = part.count * (part.chance ?? 1) * rate
++            const n = Math.floor(expect) + (w.rand() < expect - Math.floor(expect) ? 1 : 0)
++            for (let i = 0; i < n; i++) {
++              const made = w.create(part.type, { on: 'tile', map: at.map, x: at.x, y: at.y }, material && w.onto.resolve(part.type).tags.includes('portable') ? { tags: [material] } : {})
++              eng.touch({ e: made.id })
++              // it pops out for the magnet, as anything a rule drops
++              if (w.isPortable(made)) made.dropped = true
++            }
++          }
++        // what it held spills where it stood
++        for (const id of [...(host.contents ?? []), ...(host.held ? [host.held] : [])]) {
++          const c = w.get(id)
++          if (!c || !at) continue
++          w.place(c, { on: 'tile', map: at.map, x: at.x, y: at.y })
++          eng.touch({ e: c.id })
++          c.dropped = true
++        }
++        eng.touch({ e: host.id }, true)
++        w.destroy(host)
++        return
++      }
+       case 'heal': {
+         if (!host) return
+         // whole points: a tenth of a body mends at least one
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 2e9af598..5c49ce2e 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -538,9 +538,27 @@ export class Engine {
+   }
+ 
+   /** The host loses health; its defence applies unless pierce. One who is down takes no more. */
+-  hurt(e: Entity, amount: number, element?: string, pierce?: boolean, by?: GameEvent): void {
++  hurt(e: Entity, amount: number, element?: string, pierce?: boolean, by?: GameEvent, blow = false): void {
+     const w = this.world
+     if (w.hasStatus({ e: e.id }, 'down')) return
++    // what has no durability cannot be harmed (world-model.md §4.2: without maxHp, it cannot break)
++    if (w.prop(e, 'maxHp') === undefined) return
++    if (blow) {
++      // a blow: what struck (else the striker's own body) on what the host is made of (world-model.md §6.1)
++      const struckWith = by?.roles.instrument ? w.get(by.roles.instrument.e) : undefined
++      const striker = by?.roles.actor ? w.get(by.roles.actor.e) : undefined
++      const tool = struckWith ?? striker
++      const mine = tool && w.materialOf(tool)
++      const its = w.materialOf(e)
++      if (mine && its && mine.hardness < its.hardness) {
++        w.fx.push({ t: 'log', text: { en: 'Too hard.', zh: '太硬了。' } })
++        const p = w.posOf(e)
++        if (p) w.fx.push({ t: 'vfx', fx: 'dust', map: p.map, x: p.x, y: p.y })
++        return
++      }
++      const edge = by?.params?.edge
++      if (tool) amount *= w.efficiency(tool, typeof edge === 'string' ? edge : undefined, e)
++    }
+     const def = pierce ? 0 : w.num(e, 'def')
+     // fireproof (the herbalist's draught): fire does a quarter of its harm
+     if (element === 'fire' && w.hasStatus({ e: e.id }, 'fireproof')) amount *= 0.25
+@@ -551,7 +569,8 @@ export class Engine {
+     // a blow that found nothing (dodged, or the moment after a dash)
+     if (dmg <= 0) return
+     w.fx.push({ t: 'damage', who: e.id, amount: dmg, element })
+-    let hp = w.num(e, 'hp', 1) - dmg
++    // what has durability starts whole: its hp is its maxHp until it is struck
++    let hp = w.num(e, 'hp', w.num(e, 'maxHp', 1)) - dmg
+     // Phoenix (the skill): once a day, any lethal damage leaves 30% health and a moment untouchable
+     if (hp <= 0 && w.hasTag(e, 'skill:phoenix') && w.prop(e, 'phoenixDay') !== w.calendar().day) {
+       hp = Math.max(1, Math.ceil(w.num(e, 'maxHp', 1) * 0.3))
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index cece9689..9de092e7 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -195,7 +195,7 @@ const EVENTS: Record<string, string> = {
+   'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status, or at the pace the status sets; actor: who gave it) or name (a declared period: hunger, vitals, forage, weather, storm, night, dawn).',
+   'time/timer': 'a status ran out on the host (param status; actor: who gave it).',
+   'threshold/gain|lose': 'the host gained or lost a status (param status).',
+-  'threshold/cross': 'a prop of the host came to a declared line (param name: defeated at hp 0, starving at hunger 0; param prop).',
++  'threshold/cross': 'a prop of the host came to a declared line (param name: broken at hp 0 — for every thing with durability: a person goes down, a tree falls, a rock breaks into its makeup — starving at hunger 0; param prop).',
+   seen: 'the host (an actor) saw someone act: roles actor (the doer), target, instrument; params act (the verb), owner (mine | another | nobody: whose the target was before), defined (the world had an answer for the act and all it set going).',
+   stuck: 'the host cannot go on with what it does (param activity): the day of a person — target is what it needs (gone, or not as it must be), or the spot they cannot reach; a companion that cannot follow (activity follow) — target is its leader.',
+   broken: 'the story: content it must keep playable broke (param invariant; target the person it belongs to). The default is the invariant\'s fallback.',
+@@ -267,6 +267,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+       '{weather:[sun|cloud|rain|storm|fog]} — the weather now',
+       '{exists: Selector} — something matching it exists anywhere in the world',
+       '{outdoors:true} — the host is out under the sky',
++      "{makeup: role} — the role's type says what it is made of (its makeup: what it leaves when it breaks)",
+     ],
+     events: EVENTS,
+     impulses: IMPULSES,
+@@ -886,6 +887,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       return
+     }
+     if ('none' in c) return role(c.none, `${where}.none`)
++    if ('makeup' in c) return role(c.makeup, `${where}.makeup`)
+     if ('same' in c) return c.same.forEach((r, i) => role(r, `${where}.same[${i}]`))
+     if ('has' in c) {
+       role(c.has.role, `${where}.has.role`)
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index 1b4f410e..3de28478 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -1,7 +1,7 @@
+ // The is-a hierarchy. Type ids are slash paths, so `a isA b` is a prefix test; the
+ // registry merges tags/props/sprite down the chain and caches the result per type.
+ 
+-import type { Ontology, PropValue, Space, StatusDef, TerrainDef, TypeDef } from './types.ts'
++import type { MakeupPart, Ontology, PropValue, Space, StatusDef, TerrainDef, TypeDef } from './types.ts'
+ 
+ export interface ResolvedType {
+   id: string
+@@ -17,6 +17,8 @@ export interface ResolvedType {
+   occupies?: Space[]
+   /** The terrain it is drawn as, if it makes up its cell (TypeDef.terrain). */
+   terrain?: string
++  /** What it is made of (TypeDef.makeup). */
++  makeup?: MakeupPart[]
+   name?: TypeDef['name']
+   /** Ancestor chain from root to self (only registered ids). */
+   chain: string[]
+@@ -37,7 +39,7 @@ export function withTerrainTypes(data: Ontology): Ontology {
+ /** The type of the cell things made of a terrain: its space, what stands on it (a floor: the ground by default), whether it blocks. */
+ export function terrainType(t: TerrainDef): TypeDef {
+   const space = t.space ?? 'floor'
+-  return { id: `tile/${t.id}`, name: t.name, tags: t.tags, solid: t.solid, occupies: [space], terrain: t.id, reach: t.reach ?? (space === 'floor' ? ['ground'] : []) }
++  return { id: `tile/${t.id}`, name: t.name, tags: t.tags, props: t.props, makeup: t.makeup, solid: t.solid, occupies: [space], terrain: t.id, reach: t.reach ?? (space === 'floor' ? ['ground'] : []) }
+ }
+ 
+ export function typeDepth(type: string): number {
+@@ -107,6 +109,7 @@ export class OntologyIndex {
+     let reach: string[] | undefined
+     let occupies: Space[] | undefined
+     let terrain: string | undefined
++    let makeup: MakeupPart[] | undefined
+     let name: TypeDef['name']
+     for (let i = 1; i <= parts.length; i++) {
+       const p = parts.slice(0, i).join('/')
+@@ -121,9 +124,10 @@ export class OntologyIndex {
+       if (def.reach) reach = def.reach
+       if (def.occupies) occupies = def.occupies
+       if (def.terrain) terrain = def.terrain
++      if (def.makeup) makeup = def.makeup
+       if (def.name) name = def.name
+     }
+-    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, name, chain, depth: parts.length }
++    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, makeup, name, chain, depth: parts.length }
+     this.cache.set(id, r)
+     return r
+   }
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 5bc59aca..9b392568 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -91,6 +91,10 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     for (const e of Object.values(world.state.entities)) if (e.place.on !== 'none' && matchSelector(c.exists, world.view({ e: e.id }))) return true
+     return false
+   }
++  if ('makeup' in c) {
++    const v = roles[c.makeup]
++    return !!v && !!world.onto.resolve(v.type).makeup?.length
++  }
+   if ('outdoors' in c) {
+     const host = roles.host
+     const map = (host && world.refPos(host.ref)?.map) ?? world.posOf(world.player)?.map
+@@ -244,8 +248,18 @@ export function factsOnTheStory(rule: Rule): Rule {
+  * Rules written when a cell was a terrain with an override (world-model.md §4.6): a cell is made
+  * of things, so `setTerrain {terrain}` — the host becomes that terrain — is the host transforming
+  * into `tile/<terrain>` (which gives way when that space of its cell is taken). Applied in place.
++ * And a thing at no health was `defeated`; every thing with durability is `broken` (world-model.md
++ * D30): a condition on the old name reads the new one.
+  */
+ export function cellsAsThings(rule: Rule): Rule {
++  const cond = (c: unknown): void => {
++    if (!c || typeof c !== 'object') return
++    const node = c as Record<string, unknown>
++    for (const k of ['all', 'any']) if (Array.isArray(node[k])) (node[k] as unknown[]).forEach(cond)
++    if (node.not) cond(node.not)
++    const p = node.param as { key?: string; cmp?: unknown } | undefined
++    if (p?.key === 'name' && p.cmp === 'defeated') p.cmp = 'broken'
++  }
+   const effects = (list: unknown): void => {
+     if (!Array.isArray(list)) return
+     list.forEach((e, i) => {
+@@ -256,7 +270,7 @@ export function cellsAsThings(rule: Rule): Rule {
+   const tree = (t: unknown): void => {
+     if (!t || typeof t !== 'object') return
+     const node = t as Record<string, unknown>
+-    if ('if' in node) tree(node.then), tree(node.else)
++    if ('if' in node) cond(node.if), tree(node.then), tree(node.else)
+     effects(node.do)
+     effects(node.default)
+   }
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index fa33e062..34634cd9 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -56,6 +56,11 @@ export interface TypeDef {
+   occupies?: Space[]
+   /** It is drawn as the ground of its cell, this terrain (the cell things of a map's data; world-model.md §4.6). */
+   terrain?: string
++  /**
++   * What it is made of, which is also what it leaves when it breaks (world-model.md §6.4): each
++   * part's count is scaled by the world's recovery rate, in the thing's own material.
++   */
++  makeup?: MakeupPart[]
+   /**
+    * Things bigger than a tile: the base they stand on, [width, depth] in tiles — centred on
+    * their own tile, reaching back (north) from it. A solid thing blocks all of it, and only
+@@ -68,6 +73,30 @@ export interface TypeDef {
+ 
+ export type PropValue = number | string | boolean
+ 
++/** A part of what a thing is made of: `count` of `type`, each with `chance` (default 1). */
++export interface MakeupPart {
++  type: string
++  count: number
++  chance?: number
++}
++
++/**
++ * A material (world-model.md §4.5): its category (what tools work on: wood, stone, ore, flesh …)
++ * and its hardness — an instrument softer than what it strikes does nothing (Elin: a tool below the
++ * material's level). Things carry theirs as a `material:<id>` tag, or their type's `material` prop.
++ */
++export interface MaterialDef {
++  id: string
++  category: string
++  hardness: number
++}
++
++/** Numbers the world is made with (world-model.md §11): data, never literals in the engine. */
++export interface WorldParams {
++  /** The share of its makeup a thing leaves when it breaks (D9). */
++  recovery: number
++}
++
+ /** The spaces of a cell (world-model.md §5.2): what one stands on, what fills it, what roots in it, a body. */
+ export type Space = 'floor' | 'soil' | 'volume' | 'body'
+ 
+@@ -101,6 +130,10 @@ export interface TerrainDef {
+   reach?: string[]
+   /** The space it takes in its cell (default `floor`): ground is a floor; trees, rock and walls fill the volume; a stump roots in the soil. */
+   space?: 'floor' | 'soil' | 'volume'
++  /** Its props as a thing (its material, its durability: maxHp and hp). */
++  props?: Record<string, PropValue>
++  /** What it is made of (TypeDef.makeup). */
++  makeup?: MakeupPart[]
+   color?: string // fallback render color
+ }
+ 
+@@ -116,12 +149,22 @@ export interface Ontology {
+   factions?: Record<string, FactionDef>
+   /** Numeric lines that are events when a prop crosses them (design.md §5.7: threshold). */
+   thresholds?: ThresholdDef[]
++  /** The materials things are made of, by id. */
++  materials?: Record<string, MaterialDef>
++  /**
++   * How well an instrument works on a material category (world-model.md §6.1): rows are its
++   * capabilities (`tool:axe` …) and its edge (`edge:cut` …); an instrument takes its best row.
++   * A category no row names: 1.
++   */
++  efficiency?: Record<string, Record<string, number>>
++  /** The world parameters. */
++  params?: WorldParams
+   /** Clocks that make `time/period` events for the hosts they name. */
+   periods?: PeriodDef[]
+ }
+ 
+ export interface ThresholdDef {
+-  /** The event's `name` param ("defeated", "starving"). */
++  /** The event's `name` param ("broken", "starving"). */
+   name: string
+   prop: string
+   /** Crossed when the value comes to this or below. */
+@@ -755,6 +798,8 @@ export type Cond =
+   | { exists: Selector }
+   /** The host's map (the player's, for the story and the world) is out under the sky. */
+   | { outdoors: true }
++  /** A role's type says what it is made of (it has a makeup). */
++  | { makeup: RoleName }
+ 
+ /** A role, or the cell under it (`tileOf:`: the thing that makes up that cell on top — what fills it, roots in it, or the floor). */
+ export type RoleRef = RoleName | 'tileOf:host' | 'tileOf:actor' | 'tileOf:target' | 'tileOf:instrument' | 'tileOf:other' | 'tileOf:item' | 'tileOf:source'
+@@ -788,7 +833,9 @@ export type Effect =
+   | { op: 'addProp'; key: string; delta: Amount; min?: number; max?: Amount }
+   | { op: 'addTag'; tag: string }
+   | { op: 'removeTag'; tag: string }
+-  | { op: 'hurt'; amount: Amount; element?: string; pierce?: boolean }
++  | { op: 'hurt'; amount: Amount; element?: string; pierce?: boolean; blow?: boolean }
++  /** The host breaks into what it is made of (its makeup × the recovery rate, in its material), spills what it holds, and is gone. */
++  | { op: 'breakdown' }
+   | { op: 'heal'; amount: Amount }
+   | { op: 'feed'; amount: Amount }
+   | { op: 'gainXp'; amount: Amount }
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 4abc95a1..38759165 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -14,6 +14,7 @@ import type {
+   Pos,
+   PropValue,
+   Ref,
++  MaterialDef,
+   SceneState,
+   Space,
+   Text,
+@@ -368,6 +369,22 @@ export class World {
+     return this.hasTag(e, 'agent')
+   }
+ 
++  /** What it is made of: its own `material:<id>` tag (an item's), else its type's, else its `material` prop. */
++  materialOf(e: Entity): MaterialDef | undefined {
++    const tag = [...(e.tags ?? []), ...this.onto.resolve(e.type).tags].find((t) => t.startsWith('material:'))
++    const id = tag ? tag.slice(9) : this.prop(e, 'material')
++    return typeof id === 'string' ? this.onto.data.materials?.[id] : undefined
++  }
++
++  /** How well an instrument works on what a thing is made of (world-model.md §6.1): its best row of the efficiency table for the thing's material category. */
++  efficiency(instrument: Entity, edge: string | undefined, target: Entity): number {
++    const category = this.materialOf(target)?.category
++    const table = this.onto.data.efficiency
++    if (!category || !table) return 1
++    const rows = [...(edge ? [`edge:${edge}`] : []), ...this.onto.resolve(instrument.type).tags, ...(instrument.tags ?? [])].filter((r) => table[r]?.[category] !== undefined)
++    return rows.length ? Math.max(...rows.map((r) => table[r][category])) : 1
++  }
++
+   /** Can it be carried? (the `portable` tag) */
+   isPortable(e: Entity): boolean {
+     return this.hasTag(e, 'portable')
+diff --git a/packages/tools/src/coverage.ts b/packages/tools/src/coverage.ts
+index 2b3033f8..a0abef0b 100644
+--- a/packages/tools/src/coverage.ts
++++ b/packages/tools/src/coverage.ts
+@@ -230,6 +230,8 @@ function summarize(cells: Cell[], fired: { cell: Cell; rules: string[] }[], onto
+     const v = view(cell.target.split('#')[0])
+     if (ids.some((id) => !isRoot(byId.get(id)!) && singles(byId.get(id)!).some((s) => fits(s, v)))) usedFixtures.add(cell.target.split('#')[0])
+   }
++  // And one that breaks into something (its makeup: a boulder gives stone, a vein its ore, world-model.md §6.4).
++  for (const t of [...new Set(cells.map((c) => c.target.split('#')[0]))]) if (t.startsWith('fixture/') && index.resolve(t).makeup?.length) usedFixtures.add(t)
+   // A form has a purpose when some rule singles it out: as the instrument whose nature an act is
+   // (an axe on a tree), as the thing acted on (a log to split), or as something carried (ink to
+   // write with). Many of those states are out of the sweep's reach, so they are read from the rules.
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index d96cb372..15a76387 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -17,7 +17,7 @@ export function reseed(seed: number): void {
+   rng = new Rng(seed)
+ }
+ 
+-const SOLID_TERRAIN = new Set(['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
++const SOLID_TERRAIN = new Set(['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'burnt_wall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
+ /** The content's types, for what the builder must know of a thing: its footprint, whether it is solid. */
+ const ONTO = new OntologyIndex(buildOntology())
+ 
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 254032f3..012b98f7 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -26,7 +26,7 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../../client/publi
+ export const VERSION = 'ford-3'
+ export const START_HOUR = 13
+ const L = (en: string, zh: string): Text => ({ en, zh })
+-const SOLID = new Set(['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
++const SOLID = new Set(['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'burnt_wall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
+ 
+ /**
+  * The river, row by row: its near (west) edge and far (east) edge. It comes down from the north

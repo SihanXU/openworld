@@ -1,0 +1,15 @@
+{
+ "tests": [
+  "games/openworld/content/test/wards.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/wards.test.ts::wards keeps a warded status from taking hold while the warding one lasts"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/wards.test.ts::wards is declared by the draught: fireproof wards off burning",
+  "games/openworld/content/test/wards.test.ts::wards lets it take hold once the warding status is gone",
+  "games/openworld/content/test/wards.test.ts::wards wards off only what it names: other statuses still take hold",
+  "games/openworld/content/test/wards.test.ts::wards without it, burning takes hold as it always did"
+ ]
+}

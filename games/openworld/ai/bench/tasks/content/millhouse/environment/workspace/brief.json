@@ -1,0 +1,59 @@
+{
+ "map": "millhouse",
+ "name": "The Mill",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   19,
+   32
+  ],
+  "height": [
+   14,
+   24
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/sack",
+   "name": "sack",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/table",
+   "name": "table",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/crate",
+   "name": "crate",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_wood",
+   "name": "wooden floor",
+   "min": 55
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 26
+  }
+ ]
+}

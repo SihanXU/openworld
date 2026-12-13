@@ -1,0 +1,14 @@
+{
+ "tests": [
+  "packages/content/test/woodcutting.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/content/test/woodcutting.test.ts::woodcutting a cleared grove grows back in two days, except where stumps were dug out",
+  "packages/content/test/woodcutting.test.ts::woodcutting a notch heals if the tree is left alone",
+  "packages/content/test/woodcutting.test.ts::woodcutting breaks a charred tree down to coal and ash",
+  "packages/content/test/woodcutting.test.ts::woodcutting does not grow a tree around someone standing on the stump",
+  "packages/content/test/woodcutting.test.ts::woodcutting turns one tree into four planks"
+ ],
+ "PASS_TO_PASS": []
+}

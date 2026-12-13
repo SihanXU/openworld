@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/nature/pebbles",
+   "verb": "hands",
+   "rule": "forage/pick/pebbles",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/nature/pebbles",
+   "verb": "use",
+   "rule": "forage/pick/pebbles",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/nature/pebbles",
+   "verb": "use",
+   "rule": "forage/pick/pebbles",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "forage/pick/pebbles"
+}

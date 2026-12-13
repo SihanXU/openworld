@@ -1,0 +1,21 @@
+{
+ "id": "misc-thornmark",
+ "track": "art",
+ "system": "misc",
+ "source": "heldout",
+ "difficulty": "medium",
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2",
+ "tags": [
+  "icon",
+  "16x16",
+  "misc",
+  "thornmark"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}

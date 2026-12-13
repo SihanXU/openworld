@@ -1,0 +1,12 @@
+{
+ "cells": [
+  {
+   "hand": "item/food/wine",
+   "target": "person",
+   "verb": "use",
+   "rule": "use/drink",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "use/drink"
+}

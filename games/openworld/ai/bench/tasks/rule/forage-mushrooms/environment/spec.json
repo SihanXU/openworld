@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/nature/mushroom_ring",
+   "verb": "hands",
+   "rule": "forage/mushrooms",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/nature/mushroom_ring",
+   "verb": "use",
+   "rule": "forage/mushrooms",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/nature/mushroom_ring",
+   "verb": "use",
+   "rule": "forage/mushrooms",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "forage/mushrooms"
+}

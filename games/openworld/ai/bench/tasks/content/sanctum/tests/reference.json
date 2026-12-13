@@ -1,0 +1,47 @@
+{
+ "map": {
+  "id": "sanctum",
+  "name": {"en":"The Warden's Sanctum","zh":"守墓者圣所"},
+  "kind": "dungeon",
+  "region": "frostfang",
+  "width": 24,
+  "height": 18,
+  "portals": [],
+  "zone": "combat",
+  "light": "dark",
+  "music": "barrow_floors",
+  "rows": [
+   "OOOOOOOOOOOOOOOOOOOOOOOO",
+   "OOOOOOOOOOOF<FOOOOOOOOOO",
+   "OOOOOOOOOOOFFFOOOOOOOOOO",
+   "OOOOOOOOOOOFFFOOOOOOOOOO",
+   "OOOOOOOOOOOFFFOOOOOOOOOO",
+   "OOOOOOFFFXFFFFFXFFOOOOOO",
+   "OOOOOFFFFFFFFFFFFFFOOOOO",
+   "OOOOFFFFFFFFFFFFFFFFOOOO",
+   "OOFFFFFFFFFFFFFFFFFFFFOO",
+   "OOXXFFFFFFFFFFFFFFFFXXOO",
+   "OOXXFFFFFFFFFFFFFFFFXXOO",
+   "OOFFFFFFFFFFFFFFFFFFFFOO",
+   "OOOOFFFFFFFFFFFFFFFFOOOO",
+   "OOOOOFFFFFFFFFFFFFFOOOOO",
+   "OOOOOOFFFFFFFFFFFFOOOOOO",
+   "OOOOOOOOOFFFFFFFOOOOOOOO",
+   "OOOOOOOOOFFFFFFFOOOOOOOO",
+   "OOOOOOOOOOOOOOOOOOOOOOOO"
+  ]
+ },
+ "entities": [
+  {"id":"sanctum~1","type":"fixture/light/brazier","place":{"on":"tile","map":"sanctum","x":6,"y":6}},
+  {"id":"sanctum~2","type":"fixture/light/brazier","place":{"on":"tile","map":"sanctum","x":17,"y":6}},
+  {"id":"sanctum~3","type":"fixture/light/brazier","place":{"on":"tile","map":"sanctum","x":6,"y":13}},
+  {"id":"sanctum~4","type":"fixture/light/brazier","place":{"on":"tile","map":"sanctum","x":17,"y":13}},
+  {"id":"sanctum.vow","type":"fixture/sacred/altar","name":{"en":"The Commander's vow","zh":"骑士长的誓言"},"place":{"on":"tile","map":"sanctum","x":12,"y":15}},
+  {"id":"barrow.warden","type":"actor/creature/undead/warden","place":{"on":"tile","map":"sanctum","x":12,"y":11}},
+  {"id":"sanctum~c6","type":"actor/creature/undead/skeleton","place":{"on":"tile","map":"sanctum","x":8,"y":10}},
+  {"id":"sanctum~c7","type":"actor/creature/undead/skeleton","place":{"on":"tile","map":"sanctum","x":16,"y":10}},
+  {"id":"sanctum.candles.1","type":"fixture/light/candles","place":{"on":"tile","map":"sanctum","x":10,"y":15}},
+  {"id":"sanctum.candles.2","type":"fixture/light/candles","place":{"on":"tile","map":"sanctum","x":14,"y":15}},
+  {"id":"sanctum~8","type":"fixture/fog","name":{"en":"The warden's fog","zh":"守墓者的雾门"},"place":{"on":"tile","map":"sanctum","x":12,"y":1}}
+ ]
+}

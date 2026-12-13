@@ -1,0 +1,48 @@
+{
+ "map": {
+  "id": "haven.springs",
+  "name": {"en":"The Mending Springs","zh":"愈泉谷"},
+  "kind": "field",
+  "region": "frostfang",
+  "width": 32,
+  "height": 24,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "outdoor",
+  "music": "field",
+  "rows": [
+   "PTTPTTPTTPTTPTTPTTPTTPTTPTTPTTPT",
+   "TPPPPPPPPPPPPPTTTTTTTTTPPPPPPPPT",
+   "TPPPTPPPPPPPPPPTTTTRRRTPPPPPPPPP",
+   "PPTTTTPPPPRRnRRRRnnTRRTRPPPPPTTT",
+   "TPTTTTTRRPnnnnnRnnnnnnnRRRRPTTTT",
+   "TPTTTRRRRRnnn...nnnnnnnnnRRRPTTP",
+   "PPPTTRRRRnn......nnnnnnnnnRRPTTT",
+   "TPPPPRRRn.........nhhh..nnRRPPTT",
+   "TPPPPRnn.hhh.......hhh...nnRRPTP",
+   "PPPPPnnn.hhh.......hhh...nnRRPTT",
+   "TTTPPnTn.hhh.............nnRRPPT",
+   "TTTTTRnnn................nnRRPPP",
+   "PTTTRRnnn.....hhh.......nnnRRPPT",
+   "TTTTRRnnnn....hhh.....nnnnRRRPPT",
+   "TTTPRRnnRn....hhh.....nnnnRRRPPP",
+   "PPPnnnnnnn.......nnnnnnnnnnnnPPT",
+   "TPPPnnnnnnn....n=nnnnnnnnnnnnPPT",
+   "TPPPPnnnnnnnnnn===nnnnnnnnnnnPPP",
+   "PPPPPnnnnnnnnnnn=nnnnnnnnnnnPTTT",
+   "TPPTTTnnnnnnnnnn=nnnnnnnPTTnTTTT",
+   "TPPTTTPPnnnnnnnn=nnnTTTPPTTTTTTP",
+   "PPPTTTPPPnnnTnnn=:nnTTTPPPTTTTTT",
+   "TPPPPPPPPPTTTnn===nnTPPPPPTTTTTT",
+   "TPTTPTTPTTPTTPT===TPTTPTTPTTPTTP"
+  ]
+ },
+ "entities": [
+  {"id":"haven.springs~i1","type":"item/material/herb","place":{"on":"tile","map":"haven.springs","x":6,"y":12}},
+  {"id":"haven.springs~i2","type":"item/material/herb","place":{"on":"tile","map":"haven.springs","x":25,"y":12}},
+  {"id":"haven.springs~i3","type":"item/material/herb","place":{"on":"tile","map":"haven.springs","x":7,"y":16}},
+  {"id":"haven.springs~i4","type":"item/material/frostcap","place":{"on":"tile","map":"haven.springs","x":24,"y":16}},
+  {"id":"haven.springs~i5","type":"item/material/frostcap","place":{"on":"tile","map":"haven.springs","x":5,"y":9}},
+  {"id":"haven.springs~6","type":"fixture/sign","place":{"on":"tile","map":"haven.springs","x":14,"y":18}}
+ ]
+}

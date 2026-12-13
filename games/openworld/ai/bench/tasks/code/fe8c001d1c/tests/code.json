@@ -1,0 +1,18 @@
+{
+ "tests": [
+  "games/openworld/tools/test/pilgrimage.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/pilgrimage.test.ts::the wayside shrines never take a relic or what matters most: the Crown of Thorns on the Shrine of the Crown, the Order's seal and the ninth nail on the Shrine of the Nails"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/pilgrimage.test.ts::Firstlight's chapel an older save keeps its sign where the church stood: on loading it stands by the chapel and says whose it is",
+  "games/openworld/tools/test/pilgrimage.test.ts::Firstlight's chapel is Sister Ilse's, behind Astra's altar on the square: Brother Anselm keeps its bookstand; the First Dawn's is the chapel on Dawn Hill",
+  "games/openworld/tools/test/pilgrimage.test.ts::an older save at the First Seal across the river shows the oath at the Rest (stage 40 showed the knight before the road came between), and the oath moves it on",
+  "games/openworld/tools/test/pilgrimage.test.ts::the Pilgrims' Rest after the knight before the knight, the welcome and the oath play as ever",
+  "games/openworld/tools/test/pilgrimage.test.ts::the Pilgrims' Rest after the knight neither the welcome nor the oath plays once the White Knight has fallen; the priest greets one who comes from him, and speaks of the road, not of kneeling to him",
+  "games/openworld/tools/test/pilgrimage.test.ts::the Rest's chapel its litany on the bookstand is read with a hand (E), as any written thing; the skill books are Firstlight's chapel's",
+  "games/openworld/tools/test/pilgrimage.test.ts::the oath's scallop is the pilgrim's own (sworn): taking it does not count as finding the scallop of the pilgrim before (The Pilgrim Before)"
+ ]
+}

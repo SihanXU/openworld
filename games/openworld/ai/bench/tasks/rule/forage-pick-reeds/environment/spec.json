@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/nature/reeds",
+   "verb": "hands",
+   "rule": "forage/pick/reeds",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/nature/reeds",
+   "verb": "use",
+   "rule": "forage/pick/reeds",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/nature/reeds",
+   "verb": "use",
+   "rule": "forage/pick/reeds",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "forage/pick/reeds"
+}

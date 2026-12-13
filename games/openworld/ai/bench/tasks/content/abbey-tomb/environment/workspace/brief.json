@@ -1,0 +1,53 @@
+{
+ "map": "abbey.tomb",
+ "name": "The Priors' Tomb",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   18,
+   30
+  ],
+  "height": [
+   15,
+   27
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/light/brazier",
+   "name": "brazier",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/fog",
+   "name": "wall of fog",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/undead",
+   "name": "undead",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 46
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 22
+  },
+  {
+   "kind": "terrain",
+   "id": "carpet",
+   "name": "carpet",
+   "min": 11
+  }
+ ]
+}

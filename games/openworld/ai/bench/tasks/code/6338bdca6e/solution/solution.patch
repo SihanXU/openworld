@@ -1,0 +1,657 @@
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index e7cf4892..adb3154d 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -427,6 +427,10 @@ export const CATALOG: Catalog = {
+     'fixture:sign': { base: t(ELEM, 0, 2) },
+     // a place on the overworld: a signpost where it is; the wild shows no mark of its own
+     'site:place': { base: t(ELEM, 0, 2) },
++    // what one builds, set in its cell: drawn as the wall, the floor, the stairs of the place
++    'structure:wall': { base: t(HOUSE, 11, 5) },
++    'structure:floor': { base: t(IFLOOR, 12, 1) },
++    'structure:stairs': { base: t(ELEM, 6, 12) },
+     'site:wild': { base: t(DETAIL, 3, 2) },
+     'fixture:noticeboard': { base: t(ELEM, 1, 2) },
+     'fixture:craft': { base: t(HOUSE, 29, 15) },
+@@ -569,6 +573,10 @@ export const CATALOG: Catalog = {
+     'item:potion_purple': t(HOUSE, 21, 13),
+     'item:log': t(CAMP, 8, 8),
+     'item:plank': t(HOUSE, 31, 17),
++    // what one builds, carried
++    'structure:wall': t(HOUSE, 11, 5),
++    'structure:floor': t(IFLOOR, 12, 1),
++    'structure:stairs': t(ELEM, 6, 12),
+     'item:stick': icon('Items/Resource/Branch.png', 16, 16),
+     'item:stone': icon('Items/Resource/Rock.png', 16, 16),
+     // cut grass: one of the meadow's tufts
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index a3803ee5..f13ca583 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -6,6 +6,9 @@ import Phaser from 'phaser'
+ import { cellId, type Aim, type Dir, type EntitySnap, type Frame, type FxEvent, type MapData, type Ref, type Text } from '@lsw/engine'
+ import { CATALOG } from '../assets/catalog.ts'
+ import { GroundAtlas, T, groundTile, hash2 } from '../assets/ground.ts'
++
++/** How much higher a storey is drawn than the one below it (world-model.md §5.2). */
++const STOREY_LIFT = 10
+ import type { SpriteDef } from '../assets/types.ts'
+ import { DIR_COL, actorFrames, assetUrl, fxAnim, preloadCatalog, spriteFrames } from './assets.ts'
+ 
+@@ -75,6 +78,8 @@ export class WorldScene extends Phaser.Scene {
+   private base?: MapData
+   private overrides = new Map<string, string>() // "x,y" -> terrain
+   private statics: Phaser.GameObjects.GameObject[] = []
++  /** Where the player stands (and on which storey): what is above them near them fades. */
++  private playerAt?: { x: number; y: number; z: number }
+   /** The durability bars over struck cells. */
+   private tileBars?: Phaser.GameObjects.Graphics
+   private objects = new Map<string, Phaser.GameObjects.Image>() // terrain objects by "x,y"
+@@ -305,6 +310,7 @@ export class WorldScene extends Phaser.Scene {
+     }
+     if (f.map !== this.base.id) return
+     this.playerId = f.player.id
++    this.playerAt = { x: f.player.x, y: f.player.y, z: f.player.z ?? 0 }
+     this.applyTiles(f)
+     this.bossWarnings ??= this.add.graphics().setDepth(-20)
+     this.bossWarnings.clear()
+@@ -555,7 +561,8 @@ export class WorldScene extends Phaser.Scene {
+         return { img, frame: `${a.key}:${col},0`, ax: fw / 2, ay: a.def.anchorY ?? fh, actor: { key: a.key, rows: a.def.rows, cols: a.def.cols, tint: a.def.tint, scale: a.def.scale } }
+       }
+     }
+-    if ((!e.tags.includes('agent') && !e.tags.includes('portable'))) {
++    // a thing set in its cell (a built wall, a laid floor) is drawn as part of the place
++    if (!e.tags.includes('agent') && (!e.tags.includes('portable') || e.spaces)) {
+       const f = this.fixtureDef(e)
+       if (f) {
+         // a look of its own among the type's variants, kept for its life
+@@ -586,7 +593,7 @@ export class WorldScene extends Phaser.Scene {
+     const body = this.add.sprite(0, 0, t.img, t.frame)
+     body.setOrigin(t.ax / body.width, t.ay / body.height)
+     if (t.actor?.scale) body.setScale(t.actor.scale)
+-    if ((!e.tags.includes('agent') && e.tags.includes('portable'))) body.setScale(0.8)
++    if (!e.tags.includes('agent') && e.tags.includes('portable') && !e.spaces) body.setScale(0.8)
+     // small growth and litter sit a little off the grid, never in rows
+     if ((!e.tags.includes('agent') && !e.tags.includes('portable')) && this.fixtureDef(e)?.loose) body.setPosition((hashStr(e.id, 23) % 9) - 4, (hashStr(e.id, 29) % 5) - 2)
+     const hp = this.add.graphics()
+@@ -635,7 +642,8 @@ export class WorldScene extends Phaser.Scene {
+     const prev = v.snap
+     v.snap = e
+     const px = e.x * T + T / 2
+-    const py = (e.y + 1) * T
++    // a storey above the ground's is drawn raised
++    const py = (e.y + 1) * T - (e.z ?? 0) * STOREY_LIFT
+     // a flyer glides toward where it is (update()); only a long way off does it appear there at once
+     if (e.tags.includes('companion')) {
+       if (first || !v.flyer || Math.max(Math.abs(prev.x - e.x), Math.abs(prev.y - e.y)) > 6) v.root.setPosition(px, py)
+@@ -683,7 +691,10 @@ export class WorldScene extends Phaser.Scene {
+     }
+     // items lie on top of the fixture sharing their tile (a table, a counter), under actors
+     // what lies flat on the ground (moss, leaves, pebbles) is under all that stands
+-    v.root.setDepth((!e.tags.includes('agent') && !e.tags.includes('portable')) && this.fixtureDef(e)?.ground ? -45 : py + (e.tags.includes('agent') ? 2 : (!e.tags.includes('agent') && e.tags.includes('portable')) ? 1 : 0))
++    v.root.setDepth((!e.tags.includes('agent') && !e.tags.includes('portable')) && this.fixtureDef(e)?.ground ? -45 : (e.z ?? 0) * 4000 + py + (e.tags.includes('agent') ? 2 : (!e.tags.includes('agent') && e.tags.includes('portable') && !e.spaces) ? 1 : 0))
++    // what stands on a storey above the player, near them, fades: one sees under the floor overhead
++    const me = this.playerAt
++    v.root.setAlpha(me && (e.z ?? 0) > me.z && Math.abs(e.x - me.x) <= 3 && Math.abs(e.y - me.y) <= 3 ? 0.3 : 1)
+     // status overlay + tint
+     const top = OVERLAY_OF.find(([s]) => e.statuses.includes(s))
+     const want = top?.[1]
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 519dfeba..f5615f2c 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -70,6 +70,8 @@ export const SAFE_FALL = 1
+ export const FALL_DAMAGE = 6
+ /** Heavy weather slows a long step (world-model.md §5.6): rain, storm, snow. */
+ export const RAIN_COST = 1.5
++/** How many storeys may stand above the ground (world-model.md §5.2). */
++export const STOREYS = 4
+ 
+ /**
+  * How well each capability and each edge works on each material category (world-model.md §6.1,
+@@ -107,8 +109,8 @@ export const TERRAINS: TerrainDef[] = [
+   T('pine', '松树', 'pine tree', ['plant', 'tree', 'flammable', 'wooden', 'cold'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 10, hp: 10 }, makeup: [{ type: 'item/material/log', count: 4 }, { type: 'item/material/stick', count: 2 }], color: '#23553a' }),
+   T('bush', '灌木', 'bush', ['plant', 'flammable'], { space: 'volume', solid: true, props: { material: 'plant', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/stick', count: 2 }], color: '#4f8f3a' }),
+   T('rock', '岩石', 'rock', ['rock', 'stone', 'mineable'], { space: 'volume', solid: true, props: { material: 'stone', maxHp: 10, hp: 10 }, makeup: [{ type: 'item/material/stone', count: 2 }], color: '#7d7a74' }),
+-  T('wall', '石墙', 'stone wall', ['stone', 'wall'], { space: 'volume', solid: true, props: { material: 'stone', maxHp: 24, hp: 24 }, makeup: [{ type: 'item/material/stone', count: 4 }], color: '#6b6e75' }),
+-  T('woodwall', '木墙', 'wooden wall', ['wooden', 'wall', 'flammable'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 12, hp: 12 }, makeup: [{ type: 'item/material/plank', count: 2 }], color: '#8a5a33' }),
++  T('wall', '石墙', 'stone wall', ['stone', 'wall'], { space: 'volume', solid: true, props: { material: 'stone', maxHp: 24, hp: 24, supports: 2 }, makeup: [{ type: 'item/material/stone', count: 4 }], color: '#6b6e75' }),
++  T('woodwall', '木墙', 'wooden wall', ['wooden', 'wall', 'flammable'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 12, hp: 12, supports: 2 }, makeup: [{ type: 'item/material/plank', count: 2 }], color: '#8a5a33' }),
+   T('burnt_wall', '焦黑的木墙', 'burnt wall', ['wall', 'burnt'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/coal', count: 2 }], color: '#3a2e28' }),
+   T('roof', '屋顶', 'roof', ['roof'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 1 }], color: '#a8432f' }),
+   T('floor_wood', '木地板', 'wooden floor', ['floor', 'wooden', 'flammable', 'indoor'], { color: '#9c7a4c' }),
+@@ -303,6 +305,13 @@ const RESIDENTS: TypeDef[] = [
+   { id: 'site', name: { en: 'a place', zh: '地点' }, sprite: 'site', footprint: [3, 3] },
+   { id: 'site/wild', name: { en: 'the wild', zh: '荒野' }, sprite: 'site:wild' },
+   { id: 'site/place', name: { en: 'a place', zh: '地点' }, sprite: 'site:place' },
++  // what one builds (world-model.md §6.6): a thing one carries and sets down — set in a cell it takes
++  // its space there (a wall the volume, a floor the floor, on the storey where it comes to rest), and
++  // can be picked up again; a floor needs holding up (walls hold what is laid over them, two cells round)
++  { id: 'structure', name: { en: 'structure', zh: '建筑件' }, tags: ['portable', 'structure', 'wooden', 'flammable'], props: { material: 'wood' } },
++  { id: 'structure/wall', name: { en: 'Wooden Wall', zh: '木墙' }, sprite: 'structure:wall', occupies: ['volume'], solid: true, tags: ['wall', 'opaque'], props: { maxHp: 12, hp: 12, supports: 2 }, makeup: [{ type: 'item/material/plank', count: 2 }], station: 'hands' },
++  { id: 'structure/floor', name: { en: 'Wooden Floor', zh: '木地板' }, sprite: 'structure:floor', occupies: ['floor'], reach: ['ground'], props: { maxHp: 8, hp: 8, needsSupport: true }, makeup: [{ type: 'item/material/plank', count: 2 }], station: 'hands' },
++  { id: 'structure/stairs', name: { en: 'Wooden Stairs', zh: '木楼梯' }, sprite: 'structure:stairs', tags: ['stairs'], props: { maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 3 }], station: 'hands' },
+ ]
+ 
+ const fixtureTypes: TypeDef[] = [
+@@ -419,7 +428,7 @@ export function buildOntology(): Ontology {
+     materials: MATERIAL_DEFS,
+     qualities: QUALITY_DEFS(),
+     efficiency: EFFICIENCY,
+-    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST },
++    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST, storeys: STOREYS },
+     periods: [
+       { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 23a46bc8..a19468ef 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -184,6 +184,12 @@ const ROOTS: Rule[] = [
+   rule({ id: 'core/bump', doc: 'Bumping is no change unless the host says.', on: 'bump', tree: NOTHING }),
+   rule({ id: 'core/time', doc: 'Time passing is no change unless the host says.', on: 'time', tree: NOTHING }),
+   rule({ id: 'core/threshold', doc: 'Gaining or losing a status, crossing a line: no change unless the host says.', on: 'threshold', tree: NOTHING }),
++  rule({
++    id: 'core/fall',
++    doc: 'What stood on something and stands on nothing now falls to the first floor below (physics: defined, never asked; nothing happens while a floor is there).',
++    on: 'contact/end',
++    tree: IF(param('how', 'on'), DO({ op: 'fall' }), NOTHING),
++  }),
+   rule({
+     id: 'core/break',
+     doc: 'Something with durability at none (world-model.md §6.3): an essential one goes down (and comes to); one made of something breaks down into it (its makeup × the recovery rate) and spills what it holds; anything else is undefined (meanwhile it is gone).',
+@@ -1277,6 +1283,25 @@ const JOURNEY: Rule[] = [
+ // ------------------------------------------------------------------ the overworld (world-model.md §5.1, §5.6)
+ 
+ 
++// ------------------------------------------------------------------ building (world-model.md §6.6, §6.7)
++
++const BUILDING: Rule[] = [
++  rule({
++    id: 'build/stack',
++    doc: 'Something put on a built thing goes on top of it: it comes to rest on the lowest storey with room for it there (a floor laid over a wall, a bed set on a floor).',
++    host: { type: 'structure' },
++    on: 'impulse/receive',
++    tree: IF({ none: 'item' }, 'inherit', DO(taken('tile'))),
++  }),
++  rule({
++    id: 'build/collapse',
++    doc: 'A floor that loses what held it up (the wall under it broken) and has nothing else to hold it comes down: it breaks, and what stood on it falls.',
++    host: { props: { needsSupport: true } },
++    on: 'contact/end',
++    tree: IF(all(param('how', 'support'), not({ rel: { role: 'host', how: 'support' } })), DO(vfx('dust', 'tileOf:host'), log('{host} comes down.', '{host}塌了下来。'), { op: 'setProp', key: 'hp', value: 0 }), 'inherit'),
++  }),
++]
++
+ const SITES: Rule[] = [
+   rule({
+     id: 'site/enter',
+@@ -1294,4 +1319,4 @@ const SITES: Rule[] = [
+   }),
+ ]
+ 
+-export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES]
++export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...BUILDING]
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 3764a800..6fe9100a 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -28,6 +28,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   addTag: 'addTag {tag}',
+   removeTag: 'removeTag {tag}',
+   hurt: 'hurt {amount, element?, pierce?, blow?} — the host loses health, or durability (hp; its defence applies unless pierce); at none, threshold/cross "broken". blow: a strike\'s — times how well the instrument (what struck, else the striker\'s own body) works on the host\'s material (the efficiency table), and nothing if the instrument is softer than it ("too hard")',
++  fall: 'fall — with nothing under it on its storey, the host drops to the first floor below, struck by the drop beyond the safe height (the root of contact/end on)',
+   breakdown: 'breakdown — the host breaks into what it is made of (its makeup × the world\'s recovery rate, in its material), what it holds spills out, and it is gone (the root outcome of broken for anything with a makeup)',
+   heal: 'heal {amount}',
+   feed: 'feed {amount} — the host\'s hunger rises by amount, up to its maxHunger',
+@@ -288,6 +289,20 @@ export class EffectRunner {
+       case 'hurt':
+         if (host) eng.hurt(host, this.amount(ev, eff.amount), eff.element, eff.pierce, ev, eff.blow)
+         return
++      case 'fall': {
++        // nothing under it on its storey: it drops to the first floor below, struck by the drop
++        if (!host || host.place.on !== 'tile' || !host.place.z || w.occupant(host.place.map, host.place.x, host.place.y, 'floor', host.place.z)) return
++        if (w.stanceOf(host) === 'air') return
++        const { map, x, y } = host.place
++        let z = host.place.z - 1
++        while (z > 0 && !w.occupant(map, x, y, 'floor', z)) z--
++        const levels = host.place.z - z
++        eng.touch({ e: host.id })
++        w.place(host, { on: 'tile', map, x, y, ...(z && { z }) })
++        eng.touch({ e: host.id })
++        eng.fallBy(host, levels, ev)
++        return
++      }
+       case 'breakdown': {
+         if (!host) return
+         if (w.hasTag(host, 'essential')) return
+@@ -614,10 +629,15 @@ export class EffectRunner {
+     if (!at) return undefined
+     const holder = w.get(at.e)
+     if (!holder) return undefined
+-    // onto a cell (or what makes one up: it holds nothing)
++    // onto a cell (or what makes one up: it holds nothing): it comes to rest on the lowest storey
++    // from there with room for it and something to hold it (building is this, world-model.md §6.6)
+     if (into === 'tile' || w.isTerrain(holder)) {
+       const p = w.posOf(holder)
+-      return p ? { on: 'tile', map: p.map, x: p.x, y: p.y } : undefined
++      if (!p) return undefined
++      const thing = moving ? w.get(moving) : undefined
++      const z = thing ? w.settleZ(thing, p.map, p.x, p.y, p.z ?? 0) : (p.z ?? 0)
++      if (z === undefined) return undefined
++      return { on: 'tile', map: p.map, x: p.x, y: p.y, ...(z && { z }) }
+     }
+     if (into === 'hand' && (!holder.held || holder.held === moving)) return { on: 'hand', holder: holder.id }
+     return { on: 'inside', holder: holder.id }
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 3c01f690..4c46282c 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -627,14 +627,16 @@ export class Engine {
+       hosts.add(r.e)
+       const e = w.get(r.e)
+       addTile(w.posOf(e))
+-      // where it was: the cells of what it lay on, and whoever lay on it (a thing with a reach changed, moved or gone)
++      // where it was: the cells of what it lay on, and whoever relied on it (lay on it, or was held up by it:
++      // a thing with a reach, or one that supports, changed, moved or gone)
+       for (const k of rel[r.e] ?? []) if (k.startsWith('on|')) addTile(w.posOf(w.get(w.keyRef(k.slice(3)).e)))
+-      if (!e || w.reachOf(e).length)
+-        for (const [h, ks] of Object.entries(rel)) if (ks.some((k) => k === `on|${r.e}` || k.startsWith(`on|${r.e}#`))) hosts.add(h)
++      if (!e || w.reachOf(e).length || w.prop(e, 'supports') !== undefined)
++        for (const [h, ks] of Object.entries(rel)) if (ks.some((k) => w.keyRef(k.slice(k.indexOf('|') + 1)).e === r.e)) hosts.add(h)
+     }
++    const storeys = w.onto.data.params?.storeys ?? 4
+     for (const t of tiles) {
+       const [map, x, y] = t.split(':')
+-      for (const o of w.entitiesAt(map, +x, +y)) hosts.add(o.id)
++      for (let z = 0; z <= storeys; z++) for (const o of w.entitiesAt(map, +x, +y, z)) hosts.add(o.id)
+     }
+     for (const h of hosts) this.diff(h)
+   }
+@@ -733,17 +735,33 @@ export class Engine {
+       this.leaveByEdge(e, x, y, dir)
+       return true
+     }
++    // storeys (world-model.md §5.2, §5.5): on a floor one walks; from stairs up onto the floor above;
++    // onto the stairs below from above them; off a floor's edge one falls to the first below
++    const z = e.place.z ?? 0
++    const floorAt = (zz: number) => !!w.occupant(map, nx, ny, 'floor', zz)
++    const stairsAt = (sx: number, sy: number, zz: number) => w.entitiesAt(map, sx, sy, zz).some((o) => w.hasTag(o, 'stairs'))
++    let nz = z
++    let drop = 0
++    if (!floorAt(z) || (stairsAt(x, y, z) && floorAt(z + 1))) {
++      if (stairsAt(x, y, z) && floorAt(z + 1)) nz = z + 1
++      else if (z > 0 && stairsAt(nx, ny, z - 1)) nz = z - 1
++      else if (z > 0 && w.stanceOf(e) !== 'air') {
++        nz = z - 1
++        while (nz > 0 && !floorAt(nz)) nz--
++        drop = z - nz
++      }
++    }
+     // a cliff cannot be climbed: one bumps into it (what makes up the cell above)
+-    const over = w.stepOver(e, map, x, y, nx, ny)
++    const over = z === 0 && nz === 0 ? w.stepOver(e, map, x, y, nx, ny) : ({ walk: true } as const)
+     if ('climb' in over) {
+       const cliff = w.cellTop(map, nx, ny)
+       this.offer({ kind: 'bump', host: { e: e.id }, roles: cliff ? { other: { e: cliff.id } } : {}, params: { dir }, cause: ev.cause, origin: ev.origin })
+       return false
+     }
+-    if (!w.fits(e, map, nx, ny)) {
+-      const other = w.actorAt(map, nx, ny)
+-      if (!isPlayer || !other?.npc || this.busy(other) || w.blocked(map, nx, ny)) {
+-        const thing = w.inBounds(map, nx, ny) ? (other ?? w.solidAt(map, nx, ny)) : undefined
++    if (!w.fits(e, map, nx, ny, nz)) {
++      const other = w.actorAt(map, nx, ny, undefined, nz)
++      if (!isPlayer || !other?.npc || this.busy(other) || w.blocked(map, nx, ny, undefined, nz)) {
++        const thing = w.inBounds(map, nx, ny) ? (other ?? w.solidAt(map, nx, ny, undefined, nz)) : undefined
+         const other2 = thing ?? w.cellTop(map, nx, ny)
+         const ref: Ref | undefined = other2 && { e: other2.id }
+         this.offer({ kind: 'bump', host: { e: e.id }, roles: ref ? { other: ref } : {}, params: { dir }, cause: ev.cause, origin: ev.origin })
+@@ -760,8 +778,9 @@ export class Engine {
+       this.queue({ kind: 'impulse/push', host: { e: other.id }, roles: { source: { e: e.id }, actor: { e: e.id } }, params: { dir: back, swap: true }, cause: ev.cause, origin: ev.origin })
+     }
+     this.touch({ e: e.id })
+-    w.place(e, { on: 'tile', map, x: nx, y: ny })
++    w.place(e, { on: 'tile', map, x: nx, y: ny, ...(nz && { z: nz }) })
+     this.touch({ e: e.id })
++    if (drop) this.fallBy(e, drop, ev)
+     // a step off a ledge is a fall (world-model.md §5.5): the faller strikes itself by the drop
+     if ('fall' in over) this.fallBy(e, over.fall, ev)
+     // a step on a map with a scale lasts its minutes, by its ground and the weather (world-model.md §5.6)
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 0e75a53a..faf6026e 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -273,6 +273,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+       '{exists: Selector} — something matching it exists anywhere in the world',
+       '{outdoors:true} — the host is out under the sky',
+       "{makeup: role} — the role's type says what it is made of (its makeup: what it leaves when it breaks)",
++      "{rel: {role, how}} — the role has that relation now: on (stands on something), support (something holds it up), in-region …",
+     ],
+     events: EVENTS,
+     impulses: IMPULSES,
+@@ -895,6 +896,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     }
+     if ('none' in c) return role(c.none, `${where}.none`)
+     if ('makeup' in c) return role(c.makeup, `${where}.makeup`)
++    if ('rel' in c) return role(c.rel.role, `${where}.rel.role`)
+     if ('same' in c) return c.same.forEach((r, i) => role(r, `${where}.same[${i}]`))
+     if ('has' in c) {
+       role(c.has.role, `${where}.has.role`)
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 9b392568..58c1e530 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -91,6 +91,10 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     for (const e of Object.values(world.state.entities)) if (e.place.on !== 'none' && matchSelector(c.exists, world.view({ e: e.id }))) return true
+     return false
+   }
++  if ('rel' in c) {
++    const e = roles[c.rel.role]?.entity
++    return !!e && world.relationsOf(e).some((k) => k.startsWith(`${c.rel.how}|`))
++  }
+   if ('makeup' in c) {
+     const v = roles[c.makeup]
+     return !!v && !!world.onto.resolve(v.type).makeup?.length
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 80f59198..56f7325c 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -25,6 +25,10 @@ export interface EntitySnap {
+   sprite: string
+   x: number
+   y: number
++  /** The storey it stands on (omitted: the ground's). */
++  z?: number
++  /** The spaces it takes in its cell, if any (a built wall, a floor laid): drawn as part of the place, not as a thing lying there. */
++  spaces?: string[]
+   facing: Dir
+   statuses: string[]
+   tags: string[]
+@@ -72,6 +76,8 @@ export interface Frame {
+     id: Id
+     x: number
+     y: number
++    /** The storey the player is on (omitted: the ground's). */
++    z?: number
+     facing: Dir
+     hp: number
+     maxHp: number
+@@ -167,6 +173,8 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       sprite: r.sprite ?? e.type,
+       x: e.place.x,
+       y: e.place.y,
++      ...(e.place.z && { z: e.place.z }),
++      ...(w.spacesOf(e).some((s) => s !== 'body') && { spaces: w.spacesOf(e) }),
+       facing: e.facing ?? 'down',
+       statuses: Object.keys(e.statuses ?? {}),
+       tags: [...r.tags, ...(e.tags ?? [])],
+@@ -233,6 +241,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       id: p.id,
+       x: pos.x,
+       y: pos.y,
++      ...(pos.z && { z: pos.z }),
+       facing: p.facing ?? 'down',
+       hp: w.num(p, 'hp'),
+       maxHp: w.num(p, 'maxHp', 1),
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index ecd8d29e..db496ff4 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -118,6 +118,8 @@ export interface WorldParams {
+   fallDamage: number
+   /** How much longer a long step takes in rain, a storm or snow (a map with a `scale`). */
+   rainCost?: number
++  /** How many storeys may stand above the ground (world-model.md §5.2). */
++  storeys?: number
+ }
+ 
+ /** The spaces of a cell (world-model.md §5.2): what one stands on, what fills it, what roots in it, a body. */
+@@ -218,11 +220,13 @@ export interface Pos {
+   map: string
+   x: number
+   y: number
++  /** The storey (world-model.md §5.2): 0 the ground's, 1 the floor above it … (omitted: 0). */
++  z?: number
+ }
+ 
+ /** Where an entity is: on a tile, inside a container/inventory, or nowhere (destroyed). */
+ export type Place =
+-  | { on: 'tile'; map: string; x: number; y: number }
++  | { on: 'tile'; map: string; x: number; y: number; z?: number } // z: the storey (omitted: the ground's)
+   | { on: 'inside'; holder: Id } // in a container's contents or an actor's inventory
+   | { on: 'hand'; holder: Id } // the actor's single held-item slot
+   | { on: 'resident' } // a host on no map: the world, the story (design.md §5.5)
+@@ -839,6 +843,8 @@ export type Cond =
+   | { outdoors: true }
+   /** A role's type says what it is made of (it has a makeup). */
+   | { makeup: RoleName }
++  /** A role has a relation now (world-model.md §7): `on`, `support`, `in-region` … */
++  | { rel: { role: RoleName; how: string } }
+ 
+ /** A role, or the cell under it (`tileOf:`: the thing that makes up that cell on top — what fills it, roots in it, or the floor). */
+ export type RoleRef = RoleName | 'tileOf:host' | 'tileOf:actor' | 'tileOf:target' | 'tileOf:instrument' | 'tileOf:other' | 'tileOf:item' | 'tileOf:source'
+@@ -875,6 +881,8 @@ export type Effect =
+   | { op: 'hurt'; amount: Amount; element?: string; pierce?: boolean; blow?: boolean }
+   /** The host breaks into what it is made of (its makeup × the recovery rate, in its material), spills what it holds, and is gone. */
+   | { op: 'breakdown' }
++  /** With nothing under it on its storey, the host drops to the first floor below (and is struck by the drop). */
++  | { op: 'fall' }
+   | { op: 'heal'; amount: Amount }
+   | { op: 'feed'; amount: Amount }
+   | { op: 'gainXp'; amount: Amount }
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index b9abf550..7ec5dfbc 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -23,6 +23,10 @@ import type {
+ import { DIRS } from './types.ts'
+ 
+ export const tileKey = (map: string, x: number, y: number) => `${map}:${x}:${y}`
++/** A cell's key in the index: its tile, and its storey above the ground's. */
++export const cellKey = (map: string, x: number, y: number, z = 0) => (z ? `${tileKey(map, x, y)}@${z}` : tileKey(map, x, y))
++/** The storey a place is on (0: the ground's). */
++export const storeyOf = (p: Place): number => (p.on === 'tile' ? (p.z ?? 0) : 0)
+ export const NO_EXPIRY = -1
+ /** A ref's key in the statusful set and the relation index: the thing's id. */
+ export const refKey = (r: Ref): string => r.e
+@@ -177,7 +181,7 @@ export class World {
+     }
+     if (e.place.on !== 'tile') return
+     for (const [x, y] of this.occupiedCells(e)) {
+-      const k = tileKey(e.place.map, x, y)
++      const k = cellKey(e.place.map, x, y, e.place.z)
+       let s = this.onTile.get(k)
+       if (!s) this.onTile.set(k, (s = new Set()))
+       s.add(e.id)
+@@ -192,7 +196,7 @@ export class World {
+   private indexRemove(e: Entity): void {
+     if (e.place.on === 'area') this.areas.get(e.place.map)?.delete(e.id)
+     if (e.place.on !== 'tile') return
+-    for (const [x, y] of this.occupiedCells(e)) this.onTile.get(tileKey(e.place.map, x, y))?.delete(e.id)
++    for (const [x, y] of this.occupiedCells(e)) this.onTile.get(cellKey(e.place.map, x, y, e.place.z))?.delete(e.id)
+     this.onMap.get(e.place.map)?.delete(e.id)
+   }
+ 
+@@ -205,8 +209,8 @@ export class World {
+   }
+ 
+   /** Moving a large actor validates its whole body, not just its anchor. */
+-  fits(e: Entity, map: string, x: number, y: number): boolean {
+-    return this.occupiedCells(e, x, y).every(([cx, cy]) => this.walkable(map, cx, cy, e.id, !!e.npc))
++  fits(e: Entity, map: string, x: number, y: number, z = 0): boolean {
++    return this.occupiedCells(e, x, y).every(([cx, cy]) => this.walkable(map, cx, cy, e.id, !!e.npc, z))
+   }
+ 
+   // ---------------------------------------------------------------- basics
+@@ -275,10 +279,11 @@ export class World {
+     return `${prefix}${this.state.counter.toString(36)}`
+   }
+ 
+-  /** Every thing in a cell: the kept ones, then the cell things of the map's static data. */
+-  entitiesAt(map: string, x: number, y: number): Entity[] {
++  /** Every thing in a cell (on storey z: 0, the ground's): the kept ones, then the cell things of the map's static data. */
++  entitiesAt(map: string, x: number, y: number, z = 0): Entity[] {
+     const out: Entity[] = []
+-    for (const id of this.onTile.get(tileKey(map, x, y)) ?? []) out.push(this.state.entities[id])
++    for (const id of this.onTile.get(cellKey(map, x, y, z)) ?? []) out.push(this.state.entities[id])
++    if (z) return out
+     for (const space of CELL_SPACES) {
+       const e = this.staticThing(map, x, y, space)
+       if (e) out.push(e)
+@@ -287,8 +292,8 @@ export class World {
+   }
+ 
+   /** What stands or lies in a cell: its things but those that make it up (its ground, what roots in or fills it). */
+-  placedAt(map: string, x: number, y: number): Entity[] {
+-    return this.entitiesAt(map, x, y).filter((e) => !this.isTerrain(e))
++  placedAt(map: string, x: number, y: number, z = 0): Entity[] {
++    return this.entitiesAt(map, x, y, z).filter((e) => !this.isTerrain(e))
+   }
+ 
+   /** The spaces a thing takes in its cell (world-model.md §5.2): its type's, else a body for a walking agent, the volume for a solid thing. */
+@@ -300,8 +305,8 @@ export class World {
+   }
+ 
+   /** What takes a space of a cell, if anything. */
+-  occupant(map: string, x: number, y: number, space: Space): Entity | undefined {
+-    return this.entitiesAt(map, x, y).find((e) => this.spacesOf(e).includes(space))
++  occupant(map: string, x: number, y: number, space: Space, z = 0): Entity | undefined {
++    return this.entitiesAt(map, x, y, z).find((e) => this.spacesOf(e).includes(space))
+   }
+ 
+   /** How high in its cell a thing lies: the floor, the soil, the volume (-1: it makes up no cell). */
+@@ -453,15 +458,56 @@ export class World {
+   }
+ 
+   /** Things whose base covers a tile (a big thing drawn over the tiles beside its own: a tent, a site), but bodies. */
+-  coveringAt(map: string, x: number, y: number): Entity[] {
++  coveringAt(map: string, x: number, y: number, z = 0): Entity[] {
+     const out: Entity[] = []
+     const [mw, md] = this.onto.maxFootprint
+     for (let dy = 0; dy < md; dy++)
+       for (let dx = -Math.floor(mw / 2); dx <= Math.floor(mw / 2); dx++)
+-        for (const e of this.entitiesAt(map, x + dx, y + dy)) if (!this.isAgent(e) && (dx || dy) && this.covers(e, map, x, y)) out.push(e)
++        for (const e of this.entitiesAt(map, x + dx, y + dy, z)) if (!this.isAgent(e) && (dx || dy) && this.covers(e, map, x, y)) out.push(e)
+     return out
+   }
+ 
++  /**
++   * What holds a thing up (world-model.md §6.7): if it needs support (`needsSupport`), the things
++   * on the storey below within their `supports` reach (a wall holds a floor laid over it, two
++   * cells round); on the ground's storey the ground holds everything.
++   */
++  supportersOf(e: Entity): Entity[] {
++    const p = e.place
++    if (p.on !== 'tile' || !this.prop(e, 'needsSupport')) return []
++    const z = p.z ?? 0
++    if (z === 0) return []
++    const out: Entity[] = []
++    const reach = 4
++    for (let dy = -reach; dy <= reach; dy++)
++      for (let dx = -reach; dx <= reach; dx++)
++        for (const s of this.entitiesAt(p.map, p.x + dx, p.y + dy, z - 1)) {
++          const r = this.num(s, 'supports', -1)
++          if (r >= 0 && Math.max(Math.abs(dx), Math.abs(dy)) <= r) out.push(s)
++        }
++    return out
++  }
++
++  /**
++   * Where a thing set on a cell comes to rest (building is moving it there, world-model.md §6.6):
++   * the lowest storey from `from` where the spaces it takes are free, and it is held — by a floor
++   * there, or, being a floor itself, by what supports it. Undefined: no room.
++   */
++  settleZ(e: Entity, map: string, x: number, y: number, from = 0): number | undefined {
++    const top = this.onto.data.params?.storeys ?? 4
++    const mine = this.spacesOf(e)
++    for (let z = from; z <= top; z++) {
++      const here = this.entitiesAt(map, x, y, z).filter((o) => o.id !== e.id)
++      if (mine.some((s) => here.some((o) => this.spacesOf(o).includes(s)))) continue
++      if (mine.includes('floor')) {
++        if (z === 0 || this.supportersOf({ ...e, place: { on: 'tile', map, x, y, z } }).length) return z
++        continue
++      }
++      if (here.some((o) => this.spacesOf(o).includes('floor'))) return z
++    }
++    return undefined
++  }
++
+   /** The ground height of a column, in half levels (0 off the map or where the map says none). */
+   heightAt(map: string, x: number, y: number): number {
+     const m = this.state.maps[map]
+@@ -499,15 +545,15 @@ export class World {
+   }
+ 
+   /** A body standing on the tile: an agent that does not fly over it. */
+-  actorAt(map: string, x: number, y: number, ignore?: Id): Entity | undefined {
+-    return this.entitiesAt(map, x, y).find((e) => e.id !== ignore && this.isAgent(e) && !this.hasTag(e, 'airborne'))
++  actorAt(map: string, x: number, y: number, ignore?: Id, z = 0): Entity | undefined {
++    return this.entitiesAt(map, x, y, z).find((e) => e.id !== ignore && this.isAgent(e) && !this.hasTag(e, 'airborne'))
+   }
+ 
+   /** Map position of an entity, following holders (an item in a hand is where the hand is). Residents have none. */
+   posOf(e: Entity | undefined, depth = 0): Pos | undefined {
+     if (!e || depth > 8) return undefined
+     const p = e.place
+-    if (p.on === 'tile') return { map: p.map, x: p.x, y: p.y }
++    if (p.on === 'tile') return p.z ? { map: p.map, x: p.x, y: p.y, z: p.z } : { map: p.map, x: p.x, y: p.y }
+     if (p.on === 'inside' || p.on === 'hand') return this.posOf(this.get(p.holder), depth + 1)
+     return undefined
+   }
+@@ -568,11 +614,11 @@ export class World {
+   }
+ 
+   /** The solid thing whose base covers this tile, if any: one standing on it, or a bigger one in front or beside. */
+-  solidAt(map: string, x: number, y: number, ignore?: Id): Entity | undefined {
++  solidAt(map: string, x: number, y: number, ignore?: Id, z = 0): Entity | undefined {
+     const [mw, md] = this.onto.maxFootprint
+     for (let dy = 0; dy < md; dy++)
+       for (let dx = -Math.floor(mw / 2); dx <= Math.floor(mw / 2); dx++)
+-        for (const e of this.entitiesAt(map, x + dx, y + dy)) {
++        for (const e of this.entitiesAt(map, x + dx, y + dy, z)) {
+           if (e.id === ignore) continue
+           const r = this.onto.resolve(e.type)
+           if (r.solid && !this.isAgent(e) && this.covers(e, map, x, y)) return e
+@@ -581,8 +627,8 @@ export class World {
+   }
+ 
+   /** Blocked whoever moves: no floor, or the base of a solid thing (a tree, rock, water, a wall, a cart). */
+-  blocked(map: string, x: number, y: number, ignore?: Id): boolean {
+-    return !this.occupant(map, x, y, 'floor') || !!this.solidAt(map, x, y, ignore)
++  blocked(map: string, x: number, y: number, ignore?: Id, z = 0): boolean {
++    return !this.occupant(map, x, y, 'floor', z) || !!this.solidAt(map, x, y, ignore, z)
+   }
+ 
+   /** Static passability for path planning: terrain and solid things, ignoring actors. */
+@@ -594,10 +640,10 @@ export class World {
+    * Can an actor step onto this tile? With `ghostNpcs`, townsfolk pass through each other
+    * (crowds never deadlock); the player and creatures still block.
+    */
+-  walkable(map: string, x: number, y: number, ignore?: Id, ghostNpcs = false): boolean {
++  walkable(map: string, x: number, y: number, ignore?: Id, ghostNpcs = false, z = 0): boolean {
+     if (!this.inBounds(map, x, y)) return false
+-    if (this.blocked(map, x, y, ignore)) return false
+-    for (const e of this.entitiesAt(map, x, y)) {
++    if (this.blocked(map, x, y, ignore, z)) return false
++    for (const e of this.entitiesAt(map, x, y, z)) {
+       if (e.id === ignore || !this.isAgent(e)) continue
+       if (ghostNpcs && e.npc) continue
+       // a bird over the path is no wall
+@@ -635,12 +681,14 @@ export class World {
+     const out: string[] = []
+     const mine = this.spacesOf(e)
+     if (!mine.includes('floor')) {
+-      const floor = this.occupant(p.map, p.x, p.y, 'floor')
++      const floor = this.occupant(p.map, p.x, p.y, 'floor', p.z)
+       if (floor && this.reachOf(floor).includes(st)) out.push(`on|${floor.id}#${floor.type}`)
+       // what has a reach of its own is ground for others, not something that lies on them
+       if (!this.reachOf(e).length)
+-        for (const f of this.entitiesAt(p.map, p.x, p.y)) if (f !== floor && f.id !== e.id && this.reachOf(f).includes(st)) out.push(`on|${f.id}`)
++        for (const f of this.entitiesAt(p.map, p.x, p.y, p.z)) if (f !== floor && f.id !== e.id && this.reachOf(f).includes(st)) out.push(`on|${f.id}`)
+     }
++    // held up: by what holds it within its reach on the storey below (a floor laid over walls)
++    for (const s of this.supportersOf(e)) out.push(`support|${s.id}`)
+     for (const r of this.regionsAt(p.map, p.x, p.y)) out.push(`in-region|${r.id}`)
+     return out
+   }

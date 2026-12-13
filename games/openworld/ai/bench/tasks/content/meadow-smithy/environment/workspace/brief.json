@@ -1,0 +1,59 @@
+{
+ "map": "meadow.smithy",
+ "name": "The Smithy",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   16,
+   28
+  ],
+  "height": [
+   14,
+   24
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/crate",
+   "name": "crate",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/craft/anvil",
+   "name": "anvil",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/craft/forge",
+   "name": "forge",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 47
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 23
+  }
+ ]
+}

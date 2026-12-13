@@ -1,0 +1,32 @@
+{
+ "map": {
+  "id": "emberfall.herbalist",
+  "name": {"en":"Wren's Hut","zh":"雷恩的小屋"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 10,
+  "height": 8,
+  "portals": [],
+  "zone": "combat",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "XXXXXXXXXX",
+   "XffffffffX",
+   "XffffffffX",
+   "XffffffffX",
+   "XffffffffX",
+   "XffffffffX",
+   "XffffffffX",
+   "XXXXXDXXXX"
+  ]
+ },
+ "entities": [
+  {"id":"emberfall.herbalist~1","type":"fixture/container/bookshelf","name":{"en":"Books on dragons","zh":"关于龙的书"},"place":{"on":"tile","map":"emberfall.herbalist","x":1,"y":1}},
+  {"id":"emberfall.herbalist~2","type":"fixture/container/shelf","name":{"en":"Jars of herbs","zh":"一排草药罐"},"place":{"on":"tile","map":"emberfall.herbalist","x":2,"y":1}},
+  {"id":"emberfall.herbalist~3","type":"fixture/craft/cauldron","place":{"on":"tile","map":"emberfall.herbalist","x":5,"y":2}},
+  {"id":"emberfall.herbalist~4","type":"fixture/furniture/table","place":{"on":"tile","map":"emberfall.herbalist","x":7,"y":3}},
+  {"id":"emberfall.herbalist~5","type":"fixture/furniture/bed","place":{"on":"tile","map":"emberfall.herbalist","x":8,"y":1}},
+  {"id":"emberfall.herbalist~6","type":"fixture/container/pot","place":{"on":"tile","map":"emberfall.herbalist","x":1,"y":5}}
+ ]
+}

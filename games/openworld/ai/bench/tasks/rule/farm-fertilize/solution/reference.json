@@ -1,0 +1,114 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Fertilize {target}",
+    "zh": "给{target}施肥"
+  },
+  "doc": "Ash (or fertilizer) on a growing crop: one more of the crop at harvest.",
+  "host": {
+    "type": "fixture",
+    "tags": [
+      "crop",
+      "growing"
+    ]
+  },
+  "on": "impulse/coat",
+  "tree": {
+    "if": {
+      "all": [
+        {
+          "any": [
+            {
+              "param": {
+                "key": "substance",
+                "cmp": "ash"
+              }
+            },
+            {
+              "param": {
+                "key": "substance",
+                "cmp": "fertilizer"
+              }
+            }
+          ]
+        },
+        {
+          "not": {
+            "has": {
+              "role": "host",
+              "status": "fertilized"
+            }
+          }
+        }
+      ]
+    },
+    "then": {
+      "if": {
+        "param": {
+          "key": "substance",
+          "cmp": "ash"
+        }
+      },
+      "then": {
+        "do": [
+          {
+            "op": "addStatus",
+            "status": "fertilized"
+          },
+          {
+            "op": "addProp",
+            "key": "yield",
+            "delta": {
+              "prop": "fertilize",
+              "of": "actor",
+              "add": 1
+            }
+          },
+          {
+            "op": "vfx",
+            "fx": "sparkle"
+          },
+          {
+            "op": "log",
+            "text": {
+              "en": "You work ash into the soil.",
+              "zh": "你把灰烬翻进了土里。"
+            }
+          }
+        ]
+      },
+      "else": {
+        "do": [
+          {
+            "op": "addStatus",
+            "status": "fertilized"
+          },
+          {
+            "op": "addProp",
+            "key": "yield",
+            "delta": {
+              "prop": "fertilize",
+              "of": "actor",
+              "add": 1
+            }
+          },
+          {
+            "op": "vfx",
+            "fx": "sparkle"
+          },
+          {
+            "op": "log",
+            "text": {
+              "en": "You work fertilizer into the soil.",
+              "zh": "你把肥料翻进了土里。"
+            }
+          }
+        ]
+      }
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

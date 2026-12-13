@@ -1,0 +1,369 @@
+{
+ "heldOut": "forage/pick/flowers",
+ "cases": [
+  {
+   "id": "1",
+   "said": "wildflowers is sent handle from you",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "host",
+      "type": "fixture/nature/flowers",
+      "x": 3,
+      "y": 3
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/handle",
+     "params": {},
+     "actor": "actor",
+     "source": "actor",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: is gone (was fixture/nature/flowers)",
+    "now | new: 1 x item/material/flower",
+    "later | host: is gone (was fixture/nature/flowers)",
+    "later | new: 1 x item/material/flower"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "wildflowers is sent handle from Fishing Rod",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/fishing_rod",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "fixture/nature/flowers",
+      "x": 3,
+      "y": 3
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/handle",
+     "params": {},
+     "actor": "actor",
+     "instrument": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: is gone (was fixture/nature/flowers)",
+    "now | new: 1 x item/material/flower",
+    "later | host: is gone (was fixture/nature/flowers)",
+    "later | new: 1 x item/material/flower"
+   ]
+  },
+  {
+   "id": "3",
+   "said": "wildflowers is sent handle from Lockpick",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/lockpick",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "fixture/nature/flowers",
+      "x": 3,
+      "y": 3
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/handle",
+     "params": {},
+     "actor": "actor",
+     "instrument": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: is gone (was fixture/nature/flowers)",
+    "now | new: 1 x item/material/flower",
+    "later | host: is gone (was fixture/nature/flowers)",
+    "later | new: 1 x item/material/flower"
+   ]
+  }
+ ]
+}

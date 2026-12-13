@@ -1,0 +1,390 @@
+{
+ "heldOut": "use/hammer",
+ "cases": [
+  {
+   "id": "1",
+   "said": "you use Smith Hammer on chest",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/smith_hammer",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     },
+     {
+      "key": "target",
+      "type": "fixture/container/chest",
+      "x": 3,
+      "y": 2
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 5
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "target",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | new: 1 x item/misc/bundle/loose",
+    "now | target: moves from tile to inside:e1",
+    "later | new: 1 x item/misc/bundle/loose",
+    "later | target: moves from tile to inside:e1"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "you use Smith Hammer on chest",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/smith_hammer",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     },
+     {
+      "key": "target",
+      "type": "fixture/container/chest",
+      "x": 3,
+      "y": 2,
+      "statuses": [
+       "open"
+      ]
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 5
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "target",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | new: 1 x item/misc/bundle/loose",
+    "now | target: moves from tile to inside:e1",
+    "later | new: 1 x item/misc/bundle/loose",
+    "later | target: moves from tile to inside:e1"
+   ]
+  },
+  {
+   "id": "3",
+   "said": "you use Smith Hammer on chest",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/smith_hammer",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     },
+     {
+      "key": "target",
+      "type": "fixture/container/chest",
+      "x": 3,
+      "y": 2,
+      "tags": [
+       "locked"
+      ]
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 5
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "target",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | target: hp = 5",
+    "later | target: hp = 5"
+   ]
+  }
+ ]
+}

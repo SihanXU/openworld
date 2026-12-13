@@ -1,0 +1,1090 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index a66dbad1..6eddb37b 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -1,9 +1,10 @@
+ // Boot: Phaser (render) + engine Worker (simulation) + DOM UI, wired by messages. The input
+-// follows Stardew Valley (design.md §5.2): two keys, Action (X / right click) and Use
+-// (C / left click), aimed at the mouse's neighbour tile or the tile in front.
++// (design.md §5.2): four inputs, one verb each — E hands, F take, left click use, right click
++// put — aimed at the mouse's own or neighbour tile, else the tile in front; Esc menu, I
++// inventory, J journal, M map.
+ 
+ import Phaser from 'phaser'
+-import type { Dir, ItemInfo, LibraryData, SaveData } from '@lsw/engine'
++import type { Dir, Frame, ItemInfo, Key, LibraryData, SaveData, Text } from '@lsw/engine'
+ import { CATALOG } from './assets/catalog.ts'
+ import type { FromWorker, Tile, ToWorker } from './protocol.ts'
+ import { WorldScene } from './render/scene.ts'
+@@ -51,6 +52,7 @@ const menu = new Menu({
+   },
+   toggleSound: () => hud.toggleSound(),
+   devConsole: () => dev.toggle(true),
++  keyOnItem: (key, item) => send({ t: 'keyOnItem', key, item }),
+ })
+ 
+ const hud = new Hud(
+@@ -68,8 +70,13 @@ menu.muted = hud.muted
+ menu.currentMap = () => scene.currentMap()
+ hud.threadDoc = (rule) => menu.library?.patches.find((r) => r.id === rule)?.doc
+ 
++/** The latest frame (for aiming the chooser), and the chooser's handler (set below). */
++let lastFrame: Frame | undefined
++let onChoices: ((key: Key, tile: Tile | undefined, list: { layer: number; name: Text; label?: Text; unknown?: boolean }[]) => void) | undefined
++
+ scene.hooks = {
+   onFrame: (f) => {
++    lastFrame = f
+     hud.onFrame(f)
+     menu.onFrame(f)
+     dev.onFrame(f)
+@@ -190,6 +197,9 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       break
+     case 'loading':
+       break
++    case 'choices':
++      onChoices?.(m.key, m.tile, m.list)
++      break
+     case 'error':
+       console.error(m.message)
+       if (import.meta.env.DEV) hud.message(m.message.split('\n')[0], 'warn')
+@@ -208,7 +218,7 @@ void boot()
+ 
+ let pausedNow = false
+ function syncPause(): void {
+-  const on = menu.anyOpen || hud.dialogOpen || dev.open || !document.getElementById('intro')!.classList.contains('hidden')
++  const on = menu.anyOpen || hud.dialogOpen || hud.chooserOpen || dev.open || !document.getElementById('intro')!.classList.contains('hidden')
+   if (on !== pausedNow) {
+     pausedNow = on
+     send({ t: 'pause', on })
+@@ -249,6 +259,38 @@ const typing = () => {
+   return !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')
+ }
+ 
++// The four inputs (design.md §5.2): E hands, F take, left click use, right click put. A short
++// press acts on the default layer of the aimed tile; a long press opens the chooser of every
++// layer there (people, things, items, the ground, oneself), so every event is reachable.
++const LONG_MS = 380
++const KEY_OF: Record<string, Key> = { KeyE: 'hands', KeyF: 'take' }
++const KEY_NAME: Record<Key, string> = { hands: 'E', take: 'F', use: 'L', put: 'R' }
++let pressing: { key: Key; tile?: Tile; timer: ReturnType<typeof setTimeout>; long: boolean } | undefined
++
++function press(key: Key, tile: Tile | undefined): void {
++  if (pressing) return
++  const p = { key, tile, long: false, timer: setTimeout(() => ((p.long = true), send({ t: 'choices', key, tile })), LONG_MS) }
++  pressing = p
++}
++function release(key: Key): void {
++  const p = pressing
++  if (!p || p.key !== key) return
++  clearTimeout(p.timer)
++  pressing = undefined
++  if (!p.long) send({ t: 'key', key, tile: p.tile })
++}
++/** The chooser's list arrived (after a long press): pick a layer, then the input acts on it. */
++onChoices = (key, tile, list) =>
++  hud.showChooser(KEY_NAME[key] === 'L' ? t('lmb') : KEY_NAME[key] === 'R' ? t('rmb') : KEY_NAME[key], tile ?? aimFront(), list, (layer) => send({ t: 'key', key, tile, layer }))
++
++/** The tile in front of the player (for placing the chooser when the keyboard aims). */
++function aimFront(): Tile {
++  const f = lastFrame
++  if (!f) return { x: 0, y: 0 }
++  const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[f.player.facing] as [number, number]
++  return { x: f.player.x + dx, y: f.player.y + dy }
++}
++
+ window.addEventListener('keydown', (e) => {
+   if (typing()) {
+     if (e.key === 'Escape') (document.activeElement as HTMLElement).blur()
+@@ -256,33 +298,39 @@ window.addEventListener('keydown', (e) => {
+   }
+   if (!document.getElementById('intro')!.classList.contains('hidden')) return
+   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') shift = true
+-  // a yes/no question: arrows choose, Action / Enter confirm, Esc says no
++  // the layer chooser: a number picks, Esc closes
++  if (hud.chooserOpen) {
++    e.preventDefault()
++    if (e.code === 'Escape') return hud.closeChooser()
++    const n = Number(e.key)
++    if (n >= 1 && n <= 9) return hud.chooseNth(n)
++    return
++  }
++  // a yes/no question: arrows choose, E confirms, Esc says no
+   if (hud.questionShown) {
+     e.preventDefault()
+     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) return hud.moveChoice()
+-    if (['KeyX', 'Enter', 'Space', 'KeyC'].includes(e.code)) return hud.confirmChoice()
+-    if (e.code === 'KeyY') return hud.answer(true)
+-    if (e.code === 'KeyN' || e.code === 'Escape') return hud.answer(false)
++    if (e.code === 'KeyE' || e.code === 'KeyF') return hud.confirmChoice()
++    if (e.code === 'Escape') return hud.answer(false)
+     return
+   }
+-  // an open dialogue: Action, Use, Enter, Space or Esc moves it on
+-  if (hud.dialogOpen && ['KeyX', 'KeyC', 'Enter', 'Space', 'Escape', 'KeyE'].includes(e.code)) {
++  // an open dialogue: E (or Esc) moves it on
++  if (hud.dialogOpen && (e.code === 'KeyE' || e.code === 'Escape')) {
+     e.preventDefault()
+     return hud.advanceDialog()
+   }
+   if (e.code === 'Backquote') return dev.toggle()
+-  // menus: Esc / E close what is open, or open the menu
+-  if (e.code === 'Escape' || e.code === 'KeyE') {
++  // Esc closes what is open, else opens the menu; I the inventory, J the journal, M the map
++  if (e.code === 'Escape') {
+     e.preventDefault()
+     if (dev.open) return dev.toggle(false)
+     if (menu.anyOpen) return menu.close()
+-    return menu.open('inventory')
+-  }
+-  if (menu.anyOpen || dev.open) {
+-    if (e.code === 'KeyF' && menu.journalOpen) return menu.close()
+-    if (e.code === 'KeyM' && menu.menuOpen) return menu.toggle('map')
+-    return
++    return menu.open('options')
+   }
++  if (e.code === 'KeyI') return menu.toggle('inventory')
++  if (e.code === 'KeyJ') return menu.journalOpen ? menu.close() : (menu.openJournal(), hud.seenJournal())
++  if (e.code === 'KeyM') return menu.toggle('map')
++  if (menu.anyOpen || dev.open) return
+   const dir = KEY_DIR[e.code]
+   if (dir) {
+     if (!held.includes(dir)) held.push(dir)
+@@ -290,28 +338,15 @@ window.addEventListener('keydown', (e) => {
+     e.preventDefault()
+     return
+   }
+-  if (e.repeat && !['KeyC', 'Space'].includes(e.code)) return
+-  switch (e.code) {
+-    case 'KeyX':
+-    case 'Enter':
+-      e.preventDefault()
+-      return send({ t: 'action', tile: mouseTile })
+-    case 'KeyC':
+-    case 'Space':
+-      e.preventDefault()
+-      return send({ t: 'use', tile: mouseTile })
+-    case 'Tab':
+-      e.preventDefault()
+-      return send({ t: 'row' })
+-    case 'KeyF':
+-      return (menu.openJournal(), hud.seenJournal())
+-    case 'KeyM':
+-      return menu.open('map')
+-  }
++  if (e.repeat) return
++  const key = KEY_OF[e.code]
++  if (key) return press(key, mouseTile)
+   const slot = SLOT_CODES.indexOf(e.code)
+   if (slot >= 0) send({ t: 'select', slot })
+ })
+ window.addEventListener('keyup', (e) => {
++  const key = KEY_OF[e.code]
++  if (key) return release(key)
+   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+     shift = false
+     sentDir = null
+@@ -328,7 +363,7 @@ document.addEventListener('visibilitychange', () => {
+   if (document.visibilityState === 'hidden') send({ t: 'save' })
+ })
+ 
+-// ------------------------------------------------------------------ mouse: aim at a neighbour tile, left = Use, right = Action
++// ------------------------------------------------------------------ mouse: aim at the own or a neighbour tile; left = use, right = put
+ 
+ let mouseTile: Tile | undefined
+ const gameEl = document.getElementById('game')!
+@@ -343,12 +378,17 @@ window.addEventListener('mousemove', (e) => {
+ })
+ gameEl.addEventListener('contextmenu', (e) => e.preventDefault())
+ gameEl.addEventListener('mousedown', (e) => {
++  if (hud.chooserOpen) return hud.closeChooser()
+   if (hud.questionShown) return
+   if (hud.dialogOpen) return hud.advanceDialog()
+   if (menu.anyOpen || dev.open) return
+   const tile = scene.tileAtScreen(e.clientX, e.clientY)
+-  if (e.button === 0) send({ t: 'use', tile })
+-  if (e.button === 2) send({ t: 'action', tile })
++  if (e.button === 0) press('use', tile)
++  if (e.button === 2) press('put', tile)
++})
++window.addEventListener('mouseup', (e) => {
++  if (e.button === 0) release('use')
++  if (e.button === 2) release('put')
+ })
+ window.addEventListener(
+   'wheel',
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index a7d40dde..e226c2d4 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -1,6 +1,6 @@
+ // Messages between the main thread (render + UI) and the engine Worker.
+ 
+-import type { Dir, Frame, LibraryData, MapData, ModSpec, Patch, Rule, SaveData, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
++import type { Dir, Frame, Key, LibraryData, MapData, ModSpec, Patch, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
+ 
+ /** A tile the mouse points at (the keys aim there when it is next to the player). */
+ export type Tile = { x: number; y: number }
+@@ -9,9 +9,12 @@ export type ToWorker =
+   | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string }
+   /** Hold a direction (null: stop); `walk`: Shift, slower than the default run. */
+   | { t: 'move'; dir: Dir | null; walk?: boolean }
+-  /** The two keys (design.md §5.2), aimed at a tile next to the player or the one in front. */
+-  | { t: 'action'; tile?: Tile }
+-  | { t: 'use'; tile?: Tile }
++  /** One of the four inputs (design.md §5.2): E hands, F take, left click use, right click put; on a chosen layer of the tile. */
++  | { t: 'key'; key: Key; tile?: Tile; layer?: number }
++  /** The same on an item in the bag or in the open chest (the inventory's context menu). */
++  | { t: 'keyOnItem'; key: Key; item: string }
++  /** The layer chooser (a long press): what each layer of the tile would give. */
++  | { t: 'choices'; key: Key; tile?: Tile }
+   /** Where the mouse points (for the key labels). */
+   | { t: 'aim'; tile?: Tile }
+   | { t: 'answer'; yes: boolean }
+@@ -68,5 +71,7 @@ export type FromWorker =
+   /** The library changed (a patch was accepted or removed): keep it at once, not at the next save. */
+   | { t: 'library'; library: LibraryData }
+   | { t: 'loading'; what: string }
++  /** The layer chooser's list for a key at a tile. */
++  | { t: 'choices'; key: Key; tile?: Tile; list: { layer: number; name: Text; label?: Text; unknown?: boolean }[] }
+   | { t: 'modder'; online: boolean; url?: string; model?: string | null }
+   | { t: 'error'; message: string }
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index aec73e70..d4c82a46 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -309,14 +309,15 @@ export class WorldScene extends Phaser.Scene {
+     for (const fx of f.fx) this.hooks.onFx(fx, f)
+   }
+ 
+-  /** Outline the tile the two keys aim at (Stardew's tool hit location): the mouse's neighbour tile, or the one in front. */
++  /** Outline the tile the inputs aim at: the mouse's own or neighbour tile, or the one in front. */
+   private drawFocus(f: Frame): void {
+-    const k = f.keys?.action ?? f.keys?.use
++    const k = f.keys?.hands ?? f.keys?.take ?? f.keys?.use ?? f.keys?.put
+     const [dx, dy] = STEP[f.player.facing]
+     const tx = k ? k.x : f.player.x + dx
+     const ty = k ? k.y : f.player.y + dy
+     this.focus ??= this.add.graphics().setDepth(1e5)
+-    const unknown = !!f.keys?.use?.unknown && !f.keys?.action
++    const ks = f.keys ? Object.values(f.keys).filter(Boolean) : []
++    const unknown = ks.length > 0 && ks.every((v) => v!.unknown)
+     this.focus.clear()
+     if (f.scene || !f.keys) return
+     this.focus.lineStyle(1, unknown ? 0xf0b85a : 0xffffff, 0.6).strokeRoundedRect(tx * T + 0.5, ty * T + 0.5, T - 1, T - 1, 2)
+diff --git a/packages/client/src/ui/common.ts b/packages/client/src/ui/common.ts
+index ef550711..f5e4fd81 100644
+--- a/packages/client/src/ui/common.ts
++++ b/packages/client/src/ui/common.ts
+@@ -75,6 +75,13 @@ const STRINGS: Record<string, [string, string]> = {
+   objective: ['Objective', '目标'],
+   done: ['Done', '已完成'],
+   youAreHere: ['you are here', '你在这里'],
++  lmb: ['L-click', '左键'],
++  rmb: ['R-click', '右键'],
++  chooseTarget: ['on which?', '对哪一个？'],
++  useOn: ['Use {held} on it', '用{held}作用于它'],
++  putIn: ['Put {held} into / onto it', '把{held}放进 / 放到它上'],
++  handsOn: ['Handle it', '空手摆弄它'],
++  moveOne: ['Move one', '移一个'],
+   confirmNew: ['Start a new game? (the threads the valley learned are kept)', '开始新游戏？（山谷学会的线会保留）'],
+ }
+ 
+@@ -96,12 +103,13 @@ export function controlsTable(dev: boolean): string {
+   const zh = locale.value === 'zh'
+   const rows: [string, string, string][] = [
+     ['WASD · ↑↓←→', 'move (Shift: walk)', '移动（Shift：慢走）'],
+-    ['X · Enter · right click', 'Action: talk, give, open, take, place, eat', '行动：交谈、送礼、打开、拿取、放下、吃'],
+-    ['C · Space · left click', 'Use the held thing: tools, weapons, and trying things', '使用手上的东西：工具、武器、各种尝试'],
++    ['E', 'hands: talk, open, read, sleep, push', '空手：说话、打开、阅读、睡觉、推'],
++    ['F', 'take: pick up, pick, take down', '拿：捡起、采摘、取下'],
++    ['left click', 'use the held thing on it (click yourself: eat, drink); weapons strike', '用手上的东西作用于它（点自己：吃、喝）；武器就是攻击'],
++    ['right click', 'put the held thing there: place, store, sow, give', '把手上的东西放过去：放下、放进、播种、送礼'],
++    ['hold any of these', 'choose which thing on the tile', '长按以上任一：选这一格里的哪一样'],
+     ['1–0 · - · = · wheel', 'choose from the toolbar', '选择快捷栏'],
+-    ['Tab', 'next row of the bag', '换下一排背包'],
+-    ['E · Esc', 'menu', '菜单'],
+-    ['F · M', 'journal · map', '日志 · 地图'],
++    ['Esc · I · J · M', 'menu · inventory · journal · map', '菜单 · 背包 · 日志 · 地图'],
+   ]
+   if (dev) rows.push(['`', 'Mod Console (dev)', '模组控制台（开发）'])
+   return `<table>${rows.map(([k, en, z]) => `<tr><td><kbd>${k}</kbd></td><td>${zh ? z : en}</td></tr>`).join('')}</table>`
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index ee96e6d5..6edcd1d8 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -65,6 +65,7 @@ export class Hud {
+       <div class="msgs" id="msgs"></div>
+       <div class="mapname" id="mapname"></div>
+       <div class="keys" id="keys"></div>
++      <div class="chooser hidden" id="chooser"></div>
+       <div class="dialog hidden" id="dialog"><div class="face" id="dFace"></div><div class="dtext"><div class="dname" id="dName"></div><div class="dline" id="dLine"></div><div class="dchoices hidden" id="dChoices"></div></div><div class="dmore" id="dMore">▼</div></div>
+       <div class="fade hidden" id="fade"><div id="fadeText"></div></div>`
+     $('#jbtn').onclick = () => this.send.openJournal()
+@@ -218,9 +219,11 @@ export class Hud {
+       this.keySig = sig
+       const line = (key: string, v?: KeyView) =>
+         v ? `<div class="kl${v.unknown ? ' unknown' : ''}"><kbd>${key}</kbd> ${esc(tx(v.label))}${v.unknown ? ` <span class="q">?</span>` : ''}</div>` : ''
+-      $('#keys').innerHTML = k ? line('X', k.action) + line('C', k.use) : ''
++      // every input's label is shown (foreseeable); a bare-handed left click is the same event as E, so they share a line
++      const same = !!k?.hands && !!k?.use && JSON.stringify(k.hands.label) === JSON.stringify(k.use.label)
++      $('#keys').innerHTML = k ? line(same ? `E · ${t('lmb')}` : 'E', k.hands) + line('F', k.take) + (same ? '' : line(t('lmb'), k.use)) + line(t('rmb'), k.put) : ''
+     }
+-    const at = k?.action ?? k?.use
++    const at = k?.hands ?? k?.take ?? k?.use ?? k?.put
+     const el = $('#keys')
+     el.classList.toggle('hidden', !at)
+     if (at) {
+@@ -229,6 +232,51 @@ export class Hud {
+     }
+   }
+ 
++  // ---------------------------------------------------------------- the layer chooser (a long press)
++
++  private pick?: (layer: number) => void
++  private pickLayers: number[] = []
++
++  get chooserOpen(): boolean {
++    return !$('#chooser').classList.contains('hidden')
++  }
++
++  /** Everything at the tile, with what the input would do to each: click one (or press its number). */
++  showChooser(key: string, tile: { x: number; y: number }, list: { layer: number; name: Text; label?: Text; unknown?: boolean }[], pick: (layer: number) => void): void {
++    const el = $('#chooser')
++    this.pick = pick
++    this.pickLayers = list.map((c) => c.layer)
++    el.innerHTML =
++      `<div class="ch-head"><kbd>${esc(key)}</kbd> ${t('chooseTarget')}</div>` +
++      list
++        .map(
++          (c, i) =>
++            `<div class="ch-row${c.unknown ? ' unknown' : ''}" data-layer="${c.layer}"><kbd>${i + 1}</kbd> <b>${esc(tx(c.name))}</b>${c.label ? ` · ${esc(tx(c.label))}` : ''}${c.unknown ? ' <span class="q">?</span>' : ''}</div>`,
++        )
++        .join('')
++    el.querySelectorAll<HTMLElement>('[data-layer]').forEach((row) => (row.onclick = () => this.choose(Number(row.dataset.layer))))
++    const s = this.screenOfTile(tile.x, tile.y)
++    el.style.transform = `translate(${s.x}px, ${s.y + 14}px) translate(-50%, 0)`
++    el.classList.remove('hidden')
++  }
++
++  /** The n-th row (1-based), from a number key. */
++  chooseNth(n: number): void {
++    const layer = this.pickLayers[n - 1]
++    if (layer !== undefined) this.choose(layer)
++  }
++
++  choose(layer: number): void {
++    const pick = this.pick
++    this.closeChooser()
++    pick?.(layer)
++  }
++
++  closeChooser(): void {
++    $('#chooser').classList.add('hidden')
++    this.pick = undefined
++  }
++
+   // ---------------------------------------------------------------- dialogue and questions
+ 
+   private typer?: ReturnType<typeof setInterval>
+@@ -277,7 +325,7 @@ export class Hud {
+     }, 22)
+   }
+ 
+-  /** Action on an open dialog: the first press finishes the typing, the next moves on (Stardew). */
++  /** E (or a click) on an open dialog: the first press finishes the typing, the next moves on. */
+   advanceDialog(): void {
+     if (this.questionOpen) return
+     if (!this.typedAll) {
+@@ -343,7 +391,7 @@ export class Hud {
+     ch.querySelectorAll<HTMLButtonElement>('[data-yes]').forEach((b) => (b.onclick = () => this.answer(b.dataset.yes === '1')))
+   }
+ 
+-  /** ↑↓ / ←→ move between yes and no; Action confirms; Esc says no. */
++  /** Arrows move between yes and no; E confirms; Esc says no. */
+   moveChoice(): void {
+     this.qChoice = 1 - this.qChoice
+     this.renderChoices()
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index 33e2094f..ecb1545c 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -2,7 +2,7 @@
+ // Stardew Valley: one menu with tabs (Inventory, Social, Map, Threadbook, Letters, Options);
+ // the chest's grid above the bag's grid, a click moving a stack to the other side.
+ 
+-import type { Frame, ItemInfo, MapData, Rule } from '@lsw/engine'
++import type { Frame, ItemInfo, Key, MapData, Rule } from '@lsw/engine'
+ import { FORM_BY_ID, OBJECTIVES, TERRAINS } from '@lsw/content'
+ import type { LibraryView } from '../protocol.ts'
+ import { $, SEASON_ZH, SLOT_KEYS, TASTE_ZH, cap, controlsTable, esc, locale, t, tx } from './common.ts'
+@@ -23,6 +23,8 @@ export interface MenuSend {
+   toggleLocale(): void
+   toggleSound(): void
+   devConsole?(): void
++  /** One of the inputs on an item in the bag or the open chest (the context menu). */
++  keyOnItem(key: Key, item: string): void
+ }
+ 
+ const COLOR: Record<string, string> = Object.fromEntries(TERRAINS.map((x) => [x.id, (x as { color?: string }).color ?? '#000']))
+@@ -153,7 +155,8 @@ export class Menu {
+     return `<div class="inv">${rows}</div>
+       <div class="inv-foot">
+         <button id="bOrganize">⇅ ${t('organize')}</button>
+-        <span class="muted small">${zh ? '点击拿起、再点击放下或交换 · Shift+点击在快捷栏与背包间移动 · 拿着东西点空白处丢下' : 'Click to pick up, click again to place or swap · Shift+click moves between the toolbar and the bag · click outside to drop'}</span>
++        <button id="bDrop" ${this.picked === undefined ? 'disabled' : ''}>⤓ ${t('dropHere')}</button>
++        <span class="muted small">${zh ? '点击拿起、再点击交换 · “丢下”放到面前 · Shift+点击在快捷栏与背包间移动 · 右键：对它用手上的东西、放进去、空手摆弄' : 'Click to pick up, again to swap · Drop sets it down in front · Shift+click: toolbar ↔ bag · right click: use or put the held thing on it, or handle it'}</span>
+       </div>
+       <div class="tip hidden" id="tip"></div>`
+   }
+@@ -162,6 +165,12 @@ export class Menu {
+     if (!f) return
+     const slots = f.player.slots
+     $('#bOrganize').onclick = () => this.send.organize()
++    $('#bDrop').onclick = () => {
++      if (this.picked === undefined) return
++      this.send.drop(this.picked, true)
++      this.picked = undefined
++      this.render()
++    }
+     $('#menuSheet').querySelectorAll<HTMLElement>('.inv [data-i]').forEach((el) => {
+       const i = Number(el.dataset.i)
+       el.onclick = (e) => {
+@@ -190,9 +199,37 @@ export class Menu {
+         tip.style.top = `${r.top - 6}px`
+       }
+       el.onmouseleave = () => $('#tip').classList.add('hidden')
++      // right click: the context menu — this item as the target of the held thing or a bare hand
++      el.oncontextmenu = (e) => {
++        e.preventDefault()
++        const s = slots[i]
++        if (!s) return
++        this.contextMenu(e.clientX, e.clientY, s.item.id, [[t('dropHere'), () => this.send.drop(i, true)]])
++      }
+     })
+   }
+ 
++  /** The context menu on an item: use the held thing on it, put the held thing into it, handle it bare-handed — and extras. */
++  private contextMenu(x: number, y: number, item: string, extra: [string, () => void][] = []): void {
++    document.querySelector('.ctx')?.remove()
++    const held = this.frame?.player.held
++    const heldName = held ? tx(held.name) : ''
++    const rows: [string, () => void][] = []
++    if (held && held.id !== item) {
++      rows.push([t('useOn').replace('{held}', heldName), () => this.send.keyOnItem('use', item)])
++      rows.push([t('putIn').replace('{held}', heldName), () => this.send.keyOnItem('put', item)])
++    }
++    rows.push([t('handsOn'), () => this.send.keyOnItem('hands', item)], ...extra)
++    const el = document.createElement('div')
++    el.className = 'ctx'
++    el.innerHTML = rows.map(([l], k) => `<div class="ctx-row" data-k="${k}">${esc(l)}</div>`).join('')
++    el.style.left = `${x}px`
++    el.style.top = `${y}px`
++    document.body.appendChild(el)
++    el.querySelectorAll<HTMLElement>('[data-k]').forEach((r) => (r.onclick = () => (el.remove(), rows[Number(r.dataset.k)][1]())))
++    setTimeout(() => window.addEventListener('mousedown', (ev) => !el.contains(ev.target as Node) && el.remove(), { once: true }), 0)
++  }
++
+   // ---------------------------------------------------------------- social
+ 
+   private socialHtml(f?: Frame): string {
+@@ -340,18 +377,19 @@ export class Menu {
+     $('#chestSheet').innerHTML = `
+       <div class="jhead"><b>${esc(tx(c.name))}</b><span class="muted small">${c.contents.length} / ${c.capacity ?? '∞'}</span><button class="x" id="cClose">✕</button></div>
+       <div class="inv chest-grid">${chunk(chestCells, 12).map((r) => `<div class="grid-row">${r.join('')}</div>`).join('')}</div>
+-      <div class="inv-foot"><button id="cFill">⇣ ${t('fillStacks')}</button><button id="cOrg">⇅ ${t('organize')}</button><span class="muted small">${zh ? '点击：整堆移到另一边 · 右键：移一个' : 'Click: move the stack across · right click: move one'}</span></div>
++      <div class="inv-foot"><button id="cFill">⇣ ${t('fillStacks')}</button><button id="cOrg">⇅ ${t('organize')}</button><span class="muted small">${zh ? '点击：整堆移到另一边 · Shift+点击：移一个 · 右键：更多' : 'Click: the stack across · Shift+click: one · right click: more'}</span></div>
+       <div class="inv bag-grid">${[0, 1, 2].map((r) => `<div class="grid-row${r === 0 ? ' toolbar-row' : ''}">${bag.slice(r * 12, r * 12 + 12).map((s, j) => (s ? `<div class="slot" data-b="${s.item.id}" data-tip="${esc(tipOf(s.item))}"><div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}</div>` : `<div class="slot" data-i="${r * 12 + j}"></div>`)).join('')}</div>`).join('')}</div>`
+     const sheet = $('#chestSheet')
+     $('#cClose').onclick = () => this.close()
+     const move = (from: 'chest' | 'bag', id: string, all: boolean) => this.send.transfer(from, id, all)
++    // click: the stack across; Shift+click: one; right click: the context menu
+     sheet.querySelectorAll<HTMLElement>('[data-c]').forEach((el) => {
+-      el.onclick = () => move('chest', el.dataset.c!, true)
+-      el.oncontextmenu = (e) => (e.preventDefault(), move('chest', el.dataset.c!, false))
++      el.onclick = (e) => move('chest', el.dataset.c!, !e.shiftKey)
++      el.oncontextmenu = (e) => (e.preventDefault(), this.contextMenu(e.clientX, e.clientY, el.dataset.c!, [[t('moveOne'), () => move('chest', el.dataset.c!, false)]]))
+     })
+     sheet.querySelectorAll<HTMLElement>('[data-b]').forEach((el) => {
+-      el.onclick = () => move('bag', el.dataset.b!, true)
+-      el.oncontextmenu = (e) => (e.preventDefault(), move('bag', el.dataset.b!, false))
++      el.onclick = (e) => move('bag', el.dataset.b!, !e.shiftKey)
++      el.oncontextmenu = (e) => (e.preventDefault(), this.contextMenu(e.clientX, e.clientY, el.dataset.b!, [[t('moveOne'), () => move('bag', el.dataset.b!, false)]]))
+     })
+     $('#cOrg').onclick = () => this.send.organize()
+     $('#cFill').onclick = () => {
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 564a3731..630d4467 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -1,6 +1,7 @@
+ // The engine runs here, off the render thread: 10 ticks per second, streaming snapshots.
+ 
+ import {
++  signatureOf,
+   Game,
+   RuleLibrary,
+   buildRequest,
+@@ -13,6 +14,7 @@ import {
+   type Patch,
+   type PatchLogEntry,
+   type Frame,
++  type Key,
+   type KeyView,
+   type Plan,
+   type ResolveBody,
+@@ -100,8 +102,8 @@ async function resolveRemote(request: ModRequest): Promise<Patch | null> {
+ 
+ function noteProbe(ev: GameEvent | undefined): void {
+   if (!ev) return void (probe = undefined)
+-  const t = ev.roles.target!
+-  const key = `${'e' in t ? t.e : `${t.tile.map}:${t.tile.x},${t.tile.y}`}|${(ev.roles.instrument as { e: string }).e}`
++  // one prefetch per class of interaction (as the Mod port asks), not per tile or item
++  const key = signatureOf(game!.engine, ev)
+   probe = probe?.key === key ? { ...probe, ev } : { key, ev, ticks: 0 }
+ }
+ 
+@@ -176,20 +178,17 @@ async function ensureMaps(): Promise<void> {
+   }
+ }
+ 
+-/** What the two keys would do now (the labels over the target); a Use the world has never seen starts a prefetch. */
++/** What the four inputs would do now (the labels over the target); an experiment with something in hand starts a prefetch. */
+ function keyViews(): Frame['keys'] {
+   const eng = game!.engine
+   const c = eng.controls
+-  const view = (pl: Plan | undefined): KeyView | undefined =>
+-    pl && { label: pl.label, unknown: pl.unknown, confirm: !!pl.confirm, x: pl.at.x, y: pl.at.y }
+-  const action = c.planAction(aimTile)
+-  const use = c.planUse(aimTile)
+-  // prefetch: facing something unknown with a thing in hand (a bare hand is not worth a model call)
++  const view = (pl: Plan | undefined): KeyView | undefined => pl && { label: pl.label, unknown: pl.unknown, confirm: !!pl.confirm, x: pl.at.x, y: pl.at.y }
++  const out: NonNullable<Frame['keys']> = {}
++  for (const k of ['hands', 'take', 'use', 'put'] as Key[]) out[k] = view(c.plan(k, aimTile))
++  const use = c.plan('use', aimTile)
+   const p = eng.world.player
+   noteProbe(use?.unknown && use.instrument && use.verb ? { kind: 'interaction', verb: use.verb, roles: { actor: { e: p.id }, target: use.target, instrument: use.instrument }, strict: true } : undefined)
+-  // the same thing under both keys (a bare hand opening a chest) is shown once
+-  const same = !!action && !!use && use.rule === action.rule && !use.unknown
+-  return { action: view(action), use: view(use?.key === 'use' && !same ? use : undefined) }
++  return out
+ }
+ 
+ function libraryView(): LibraryView {
+@@ -309,16 +308,27 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         walk = !!m.walk
+         if (m.dir && !paused && !panel && !game?.engine.world.state.question) game?.engine.movePlayer(m.dir, walk) // a quick tap still moves one tile
+         break
+-      case 'action':
+-      case 'use': {
++      case 'key': {
+         if (!game || paused || panel || game.engine.world.state.question) break
+         const c = game.engine.controls
+-        const plan = m.t === 'action' ? c.planAction(m.tile) : c.planUse(m.tile)
++        const plan = c.plan(m.key, m.tile, m.layer)
+         if (!plan) break
+         const out = c.run(plan)
+         if (out.panel) panel = out.panel
+         break
+       }
++      case 'keyOnItem': {
++        if (!game || game.engine.world.state.question) break
++        const plan = game.engine.controls.planOnItem(m.key, m.item)
++        if (plan) game.engine.controls.run(plan)
++        break
++      }
++      case 'choices': {
++        if (!game) break
++        const list = game.engine.controls.choices(m.key, m.tile).map((ch) => ({ layer: ch.layer, name: ch.name, label: ch.plan?.label, unknown: ch.plan?.unknown }))
++        post({ t: 'choices', key: m.key, tile: m.tile, list })
++        break
++      }
+       case 'aim':
+         aimTile = m.tile
+         break
+diff --git a/packages/content/src/story.ts b/packages/content/src/story.ts
+index 66986734..61a0fe93 100644
+--- a/packages/content/src/story.ts
++++ b/packages/content/src/story.ts
+@@ -12,15 +12,15 @@ const L = (en: string, zh: string): Text => ({ en, zh })
+ export const OBJECTIVES: Record<number, { title: Text; hint: Text }> = {
+   0: {
+     title: L('Rest in your cottage', '回小屋休息'),
+-    hint: L('The cottage is on the homestead, west of town. Walk up to the bed and press X (or right-click it).', '小屋在镇子西边的老宅里。走到床边按 X（或右键点它）。'),
++    hint: L('The cottage is on the homestead, west of town. Walk up to the bed and press E.', '小屋在镇子西边的老宅里。走到床边按 E。'),
+   },
+   1: {
+     title: L('Meet the people of Hearthvale', '认识炉谷的人们'),
+-    hint: L('Say hello around town (X, or right-click a person) — the square, the inn, the farm, the pond. Clear a little of your land, too.', '在镇上打个招呼（X，或右键点人）——广场、旅店、农场、池塘。也清一清你的地。'),
++    hint: L('Say hello around town (E at a person) — the square, the inn, the farm, the pond. Clear a little of your land, too.', '在镇上打个招呼（对人按 E）——广场、旅店、农场、池塘。也清一清你的地。'),
+   },
+   2: {
+     title: L("Drive the slimes out of Hollis's turnips (0/3)", '把霍利斯萝卜地里的史莱姆赶走（0/3）'),
+-    hint: L('Brann keeps a practice blade at the smithy. Choose it on the toolbar (1–0) and swing with C (or left-click).', '布兰的铁匠铺里有把练习剑。在快捷栏选中它（1–0），按 C（或左键）挥动。'),
++    hint: L('Brann keeps a practice blade at the smithy. Choose it on the toolbar (1–0) and left-click a slime.', '布兰的铁匠铺里有把练习剑。在快捷栏选中它（1–0），左键点史莱姆。'),
+   },
+   3: {
+     title: L('Tamsin wanted a word', '塔姆辛有话想说'),
+@@ -32,7 +32,7 @@ export const OBJECTIVES: Record<number, { title: Text; hint: Text }> = {
+   },
+   5: {
+     title: L('Catch a fish for Tamsin', '给塔姆辛钓条鱼'),
+-    hint: L('Choose the rod, face the water and press C. Then hold the fish and press X at Tamsin.', '选中鱼竿面朝水面按 C。然后拿着鱼对塔姆辛按 X。'),
++    hint: L('Choose the rod and left-click the water. Then hold the fish and right-click Tamsin to give it.', '选中鱼竿左键点水面。然后拿着鱼右键点塔姆辛交给她。'),
+   },
+   6: {
+     title: L('Sera could use a hand', '塞拉需要帮忙'),
+@@ -40,7 +40,7 @@ export const OBJECTIVES: Record<number, { title: Text; hint: Text }> = {
+   },
+   7: {
+     title: L('Bring Sera fireweed from Whisperwood', '从低语森林给塞拉带火草'),
+-    hint: L('Fireweed grows in the burnt clearing, south of the gate. Hold it and press X at Sera.', '火草长在南门外林中被烧过的空地上。拿着它对塞拉按 X。'),
++    hint: L('Fireweed grows in the burnt clearing, south of the gate. Hold it and right-click Sera.', '火草长在南门外林中被烧过的空地上。拿着它右键点塞拉。'),
+   },
+   8: {
+     title: L('Mira asked to see you', '米拉想见你'),
+@@ -56,7 +56,7 @@ export const OBJECTIVES: Record<number, { title: Text; hint: Text }> = {
+   },
+   11: {
+     title: L('Rekindle the Great Hearth', '重燃大炉火'),
+-    hint: L('Four kindlings: of the field, the water, the wood and the stone. Try anything — what the valley has never seen, Mira writes in the Threadbook (the menu, E).', '四份引火之物：田、水、林、石。什么都可以试——山谷从没见过的事，米拉会记进织线簿（菜单，E）。'),
++    hint: L('Four kindlings: of the field, the water, the wood and the stone. Try anything — what the valley has never seen, Mira writes in the Threadbook (Esc, the menu).', '四份引火之物：田、水、林、石。什么都可以试——山谷从没见过的事，米拉会记进织线簿（Esc 菜单）。'),
+   },
+ }
+ 
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 4fe13cf7..ca49914d 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -1,10 +1,12 @@
+-// The player's controls (design.md §5.2–5.3), after Stardew Valley.
+-//
+-// Two keys choose the engine's verb by dry runs through the rule library:
+-// - **Action** does the obvious thing (talk, give, open, take, place, eat, sleep, read) and is
+-//   never undefined;
+-// - **Use** applies the held thing to what is in front (tools, blows, spells, and the player's
+-//   experiments): the world may never have seen it, and then it learns.
++// The player's controls (design.md §5.2–5.3): four inputs, one verb each, so every event the
++// rule library can define is reachable (completeness):
++// - E, **hands**: interact with a bare hand (talk, open, read, sleep, push, shake);
++// - F, **take**: take (pick up, pick a crop, take down, take from a table);
++// - left click, **use**: the held thing on the target (tools, blows, eating when aimed at oneself,
++//   and the player's experiments);
++// - right click, **put**: the held thing onto or into the target (place, store, sow, give).
++// The target is a layer of the aimed tile (people, fixtures, items, the ground, oneself): by
++// default the first the key's verb is defined for, and any layer through the chooser.
+ // Also here: the inventory's slots (row 1 is the toolbar, the selected slot is what is held),
+ // the magnet that pulls dropped items in, and the yes/no question asked before sleeping or
+ // eating (the host stops time while it is open).
+@@ -12,6 +14,9 @@
+ import type { Engine, Resolution } from './engine.ts'
+ import type { Dir, Entity, GameEvent, Id, Plan, Pos, Ref, Text, Verb } from './types.ts'
+ 
++/** The four inputs (design.md §5.2). */
++export type Key = Plan['key']
++
+ /** Slots per row (the toolbar is row 1) and in all. */
+ export const ROW = 12
+ export const SLOT_COUNT = 36
+@@ -70,7 +75,8 @@ const GENERIC: Record<string, Text> = {
+   bare: { en: 'Touch {target}', zh: '摸摸{target}' },
+   put: { en: 'Put {instrument} on {target}', zh: '把{instrument}放到{target}上' },
+   take: { en: 'Take {target}', zh: '拿起{target}' },
+-  attack: { en: 'Swing {instrument}', zh: '挥动{instrument}' },
++  attack: { en: 'Strike {target} with {instrument}', zh: '用{instrument}打{target}' },
++  punch: { en: 'Punch {target}', zh: '一拳打向{target}' },
+   cast: { en: 'Cast {instrument}', zh: '施放{instrument}' },
+ }
+ 
+@@ -86,13 +92,13 @@ export class Controls {
+ 
+   // ---------------------------------------------------------------- aiming
+ 
+-  /** The tile a key aims at: the given tile when it is one of the player's 8 neighbours, else the tile in front. */
++  /** The tile a key aims at: the given tile when it is the player's own or one of their 8 neighbours, else the tile in front. */
+   aim(at?: { x: number; y: number }): Pos | undefined {
+     const w = this.w
+     const p = w.player
+     const pos = w.posOf(p)
+     if (!pos) return undefined
+-    if (at && Math.max(Math.abs(at.x - pos.x), Math.abs(at.y - pos.y)) === 1) return { map: pos.map, x: at.x, y: at.y }
++    if (at && Math.max(Math.abs(at.x - pos.x), Math.abs(at.y - pos.y)) <= 1) return { map: pos.map, x: at.x, y: at.y }
+     return w.front(p)
+   }
+ 
+@@ -109,6 +115,24 @@ export class Controls {
+     p.facing = dir
+   }
+ 
++  // ---------------------------------------------------------------- the layers of a tile
++
++  /**
++   * Everything a key can act on at a tile, top first: people and creatures, fixtures, items
++   * (the top of a pile first), the ground — and the player, when the aim is their own tile.
++   */
++  layers(at: Pos): Ref[] {
++    const w = this.w
++    const p = w.player
++    const es = w.entitiesAt(at.map, at.x, at.y).filter((e) => e.id !== p.id)
++    const of = (k: string) => es.filter((e) => w.kindOf(e) === k)
++    const out: Ref[] = [...of('actor'), ...of('fixture'), ...of('item').reverse()].map((e) => ({ e: e.id }))
++    out.push({ tile: at })
++    const here = w.posOf(p)
++    if (here && here.map === at.map && here.x === at.x && here.y === at.y) out.push({ e: p.id })
++    return out
++  }
++
+   // ---------------------------------------------------------------- planning
+ 
+   private dry(verb: Verb, target: Ref, instrument: Ref | undefined, strict = false): Resolution {
+@@ -116,15 +140,6 @@ export class Controls {
+     return this.eng.resolve(ev)
+   }
+ 
+-  /** What a key acts on at a tile: a person or creature, a fixture, the top item, else the tile (never the player). */
+-  private refAt(t: Pos): Ref {
+-    const w = this.w
+-    const es = w.entitiesAt(t.map, t.x, t.y).filter((e) => e.id !== w.state.player)
+-    const of = (k: string) => es.filter((e) => w.kindOf(e) === k)
+-    const pick = of('actor')[0] ?? of('fixture')[0] ?? of('item').at(-1)
+-    return pick ? { e: pick.id } : { tile: t }
+-  }
+-
+   private firm(r: Resolution): boolean {
+     return r.defined && !r.rule?.fallback
+   }
+@@ -140,9 +155,10 @@ export class Controls {
+ 
+   private isCreature(r: Ref): boolean {
+     const e = this.entity(r)
+-    return !!e && !!e.ai
++    return !!e && e.type.startsWith('actor/creature')
+   }
+ 
++  /** Bare ground or a wall: nothing there unless the player picks it on purpose (the layer chooser). */
+   private isBare(r: Ref): boolean {
+     if (!('tile' in r)) return false
+     const { map, x, y } = r.tile
+@@ -158,123 +174,84 @@ export class Controls {
+   }
+ 
+   private labelFor(rule: string | undefined, fallback: Text, target: Ref, instrument?: Ref): Text {
+-    const hit = rule ? LABELS.find(([k]) => rule === k || (k.endsWith('/') ? rule.startsWith(k) : rule.startsWith(k))) : undefined
++    const hit = rule ? LABELS.find(([k]) => rule === k || rule.startsWith(k)) : undefined
+     return this.label(hit?.[1] ?? fallback, target, instrument)
+   }
+ 
+-  private plan(key: Plan['key'], at: Pos, verb: Verb, target: Ref, instrument: Ref | undefined, r: Resolution, extra: Partial<Plan> = {}): Plan {
+-    const generic = verb === 'interact' ? (instrument ? GENERIC.interact : GENERIC.bare) : GENERIC[verb]
+-    const plan: Plan = { key, at, verb, target, instrument, rule: r.rule?.id, label: this.labelFor(r.rule?.id, generic, target, instrument), ...extra }
+-    if (key === 'action' && r.rule?.confirm) plan.confirm = this.label(r.rule.confirm, target, instrument)
+-    return plan
+-  }
+-
+   /**
+-   * The Action key: the first step the rule library answers (Stardew's pressActionButton,
+-   * NPC.checkAction): a person (a gift when holding an object, else talk), what answers a bare
+-   * hand (open, read, sleep, pick), something to take, something that accepts the held object,
+-   * then placing it, then eating it, then a look. Forgiving: the tiles below and above the aim
+-   * and the player's own tile are tried too. Never undefined.
++   * One key's plan for one layer: the event it makes (the verb is the key's, the instrument the
++   * held thing or none, the target the layer) and what the rule library says of it.
+    */
+-  planAction(aim?: { x: number; y: number }): Plan | undefined {
+-    const w = this.w
+-    const p = w.player
+-    const at = this.aim(aim)
+-    const here = w.posOf(p)
+-    if (!at || !here) return undefined
++  private planOn(key: Key, at: Pos, target: Ref): Plan | undefined {
++    const p = this.w.player
+     const held = p.held ? { e: p.held } : undefined
+     const heldE = this.entity(held)
+-    const object = heldE && !isTool(heldE.type) ? held : undefined
+-    const tiles = [at, { ...at, y: at.y + 1 }, { ...at, y: at.y - 1 }, here].filter((t) => w.inBounds(t.map, t.x, t.y))
+-    for (const t of tiles) {
+-      const ref = this.refAt(t)
+-      if (this.isPerson(ref)) {
+-        if (object) {
+-          const r = this.dry('put', ref, object)
+-          if (this.firm(r)) return this.plan('action', t, 'put', ref, object, r)
+-        }
+-        const r = this.dry('interact', ref, undefined)
+-        if (this.firm(r)) return this.plan('action', t, 'interact', ref, undefined, r, { instrument: undefined })
+-        continue
+-      }
+-      // a bare hand: open, read, sleep, pick a ripe crop …
+-      const bare = this.dry('interact', ref, undefined)
+-      if (this.firm(bare)) {
+-        const e = this.entity(ref)
+-        const panel = e && w.hasTag(e, 'container') && bare.rule?.id === 'core/open-close' ? e.id : undefined
+-        return this.plan('action', t, 'interact', ref, undefined, bare, panel ? { panel } : {})
+-      }
+-      // something to take: a loose item, or one lying on a table
+-      const takeRef = this.eng.targetAt(t, 'take')
+-      const takeE = this.entity(takeRef)
+-      if (takeE && w.kindOf(takeE) === 'item' && takeE.place.on === 'tile') {
+-        const r = this.dry('take', takeRef, held)
+-        if (this.firm(r)) return this.plan('action', t, 'take', takeRef, undefined, r)
+-      }
+-      // something that accepts the held object: a fish on the campfire, a plank on the frame
+-      if (object && !('tile' in ref)) {
+-        const r = this.dry('put', ref, object)
+-        if (this.firm(r)) return this.plan('action', t, 'put', ref, object, r)
+-      }
+-      if (!('tile' in ref) || !this.isBare(ref)) if (t === at) break // something is there: forgiveness stops here
+-    }
+-    const front = this.refAt(at)
+-    if (object && 'tile' in front && !w.blocked(at.map, at.x, at.y)) {
+-      // the held object on open ground: what the ground does with it (sowing), else placing it
+-      const use = this.dry('interact', front, object)
+-      if (this.firm(use)) return this.plan('action', at, 'interact', front, object, use)
+-      if (!w.hasTag(heldE!, 'edible') && !w.hasTag(heldE!, 'drinkable')) {
+-        const put = this.dry('put', front, object)
+-        if (this.firm(put)) return this.plan('action', at, 'put', front, object, put)
+-      }
+-    }
+-    if (held) {
+-      const self = { e: p.id }
+-      const r = this.dry('interact', self, held)
+-      if (this.firm(r) && r.rule?.confirm) return this.plan('action', at, 'interact', self, held, r)
++    if (key === 'hands') return this.make(key, at, 'interact', target, undefined, true)
++    if (key === 'take') return this.make(key, at, 'take', target, held, false)
++    if (key === 'put') return held ? this.make(key, at, 'put', target, held, false) : undefined
++    // use: the held thing — a blow for weapons on creatures (and pure weapons on anything but
++    // people); a bare fist on a creature; otherwise the held thing applied to the target
++    const person = this.isPerson(target)
++    if (heldE) {
++      const pure = isWeapon(heldE.type) && !this.w.hasTag(heldE, 'tool:axe') && !(heldE.tags ?? []).some((g) => g.startsWith('tool:'))
++      const blow = isWeapon(heldE.type) && !person && (pure || this.isCreature(target))
++      if (blow) return this.attackPlan(at, target, held!, heldE)
++      return this.make(key, at, 'interact', target, held, true)
+     }
+-    const look = this.dry('interact', front, undefined)
+-    if (look.defined && !this.isBare(front)) return this.plan('action', at, 'interact', front, undefined, look, { instrument: undefined })
+-    return undefined
++    if (this.isCreature(target)) return { key, at, attack: true, target, label: this.label(GENERIC.punch, target) }
++    return this.make(key, at, 'interact', target, undefined, true)
++  }
++
++  private make(key: Key, at: Pos, verb: Verb, target: Ref, instrument: Ref | undefined, strict: boolean): Plan {
++    const r = this.dry(verb, target, instrument, strict)
++    const firm = this.firm(r)
++    const generic = verb === 'interact' ? (instrument ? GENERIC.interact : GENERIC.bare) : GENERIC[verb]
++    const plan: Plan = { key, at, verb, target, instrument, rule: firm ? r.rule?.id : undefined, label: this.labelFor(firm ? r.rule?.id : undefined, generic, target, instrument), strict: strict || undefined, unknown: !firm || undefined }
++    if (firm && r.rule?.confirm) plan.confirm = this.label(r.rule.confirm, target, instrument)
++    const e = this.entity(target)
++    if (firm && e && this.w.hasTag(e, 'container') && r.rule?.id === 'core/open-close') plan.panel = e.id
++    return plan
++  }
++
++  private attackPlan(at: Pos, target: Ref, held: Ref, heldE: Entity): Plan {
++    const cast = heldE.type.startsWith('item/weapon/magic/')
++    return { key: 'use', at, attack: true, target, instrument: held, label: this.label(cast ? GENERIC.cast : GENERIC.attack, target, held) }
+   }
+ 
+   /**
+-   * The Use key: the held thing on what is in front. A person in front: Action instead (never
+-   * hurt a villager by accident). A creature, or nothing the tool does there: a weapon or wand
+-   * swings or casts. A tool or object on something: the rule library's answer, or — unknown —
+-   * the player's experiment, which goes to the Mod port. An object on open ground: placed. A
+-   * bare hand touches what is there (catch-all descriptions do not count).
++   * A key's plan at the aim: on the chosen layer when the player picked one (the chooser), else
++   * on the first layer where the rule library answers (placing on open ground, tilling it), else
++   * on the first layer it reaches (top down, the ground last) as an experiment: undefined, so it
++   * goes to the Mod port. Every layer is reachable through the chooser, so the default never
++   * hides an event (design.md §5.2, completeness).
+    */
+-  planUse(aim?: { x: number; y: number }): Plan | undefined {
+-    const w = this.w
+-    const p = w.player
++  plan(key: Key, aim?: { x: number; y: number }, layer?: number): Plan | undefined {
+     const at = this.aim(aim)
+     if (!at) return undefined
+-    const ref = this.refAt(at)
+-    if (this.isPerson(ref)) return this.planAction(aim)
+-    const held = p.held ? { e: p.held } : undefined
+-    const heldE = this.entity(held)
+-    if (heldE) {
+-      const weapon = isWeapon(heldE.type)
+-      if (weapon && this.isCreature(ref)) return this.attackPlan(at, ref, held!, heldE)
+-      const r = this.dry('interact', ref, held, true)
+-      if (r.defined) return this.plan('use', at, 'interact', ref, held, r, { strict: true })
+-      if (weapon) return this.attackPlan(at, ref, held!, heldE)
+-      if (!isTool(heldE.type) && this.isBare(ref) && !w.blocked(at.map, at.x, at.y)) {
+-        const put = this.dry('put', ref, held)
+-        if (this.firm(put)) return this.plan('use', at, 'put', ref, held, put)
++    const ls = this.layers(at)
++    if (layer !== undefined) return ls[layer] ? this.planOn(key, at, ls[layer]) : undefined
++    let experiment: Plan | undefined
++    let swing: Plan | undefined
++    for (const ref of ls) {
++      if ('e' in ref && ref.e === this.w.state.player && key !== 'use') continue
++      const pl = this.planOn(key, at, ref)
++      if (!pl) continue
++      if (pl.attack) {
++        if (!this.isBare(ref)) return pl
++        swing ??= pl // a swing at the open air, if nothing else is there
++        continue
+       }
+-      if (this.isBare(ref)) return undefined
+-      return this.plan('use', at, 'interact', ref, held, r, { strict: true, unknown: true })
++      if (!pl.unknown) return pl
++      experiment ??= pl // undefined: the modder decides what it does
+     }
+-    if (this.isBare(ref)) return undefined
+-    const r = this.dry('interact', ref, undefined, true)
+-    return this.plan('use', at, 'interact', ref, undefined, r, { strict: true, unknown: !r.defined, instrument: undefined })
++    return experiment ?? swing
+   }
+ 
+-  private attackPlan(at: Pos, target: Ref, held: Ref, heldE: Entity): Plan {
+-    const cast = heldE.type.startsWith('item/weapon/magic/')
+-    return { key: 'use', at, attack: true, target, instrument: held, label: this.label(cast ? GENERIC.cast : GENERIC.attack, target, held) }
++  /** The chooser's list: every layer at the aim, with what the key would do there. */
++  choices(key: Key, aim?: { x: number; y: number }): { layer: number; name: Text; plan?: Plan }[] {
++    const at = this.aim(aim)
++    if (!at) return []
++    return this.layers(at).map((ref, layer) => ({ layer, name: this.label('{target}', ref), plan: this.planOn(key, at, ref) }))
+   }
+ 
+   // ---------------------------------------------------------------- running
+@@ -291,7 +268,7 @@ export class Controls {
+       return {}
+     }
+     if (plan.attack) {
+-      eng.playerAttack()
++      eng.playerAttack(plan.target)
+       return {}
+     }
+     // a container left open: just show its panel
+@@ -309,6 +286,15 @@ export class Controls {
+     if (yes) this.run(q.plan, true)
+   }
+ 
++  /** The inventory's context menu: a key's event on an item in the bag (or in an open chest). */
++  planOnItem(key: Key, item: Id): Plan | undefined {
++    const w = this.w
++    const pos = w.posOf(w.player)
++    if (!pos || !w.get(item)) return undefined
++    if (key === 'use' && w.player.held === item) return undefined
++    return this.planOn(key, pos, { e: item })
++  }
++
+   // ---------------------------------------------------------------- inventory slots
+ 
+   /** What makes items the same stack: type, name, tags, statuses. */
+@@ -435,15 +421,17 @@ export class Controls {
+     this.sync()
+   }
+ 
+-  /** Drop a slot's stack (or one of it) at the player's feet (dragging out of the menu). */
++  /** Drop a slot's stack (or one of it) in front of the player, or at their feet when that is blocked (the menu's Drop). */
+   drop(i: number, all = true): void {
+     const w = this.w
+     const p = w.player
+     const k = p.slots?.[i]
+     const here = w.posOf(p)
+     if (!k || !here) return
++    const front = w.front(p)
++    const to = front && w.inBounds(front.map, front.x, front.y) && w.passable(front.map, front.x, front.y) ? front : here
+     const items = this.carried().get(k) ?? []
+-    for (const e of all ? items : items.slice(0, 1)) if (!e.frozenBy) w.place(e, { on: 'tile', map: here.map, x: here.x, y: here.y })
++    for (const e of all ? items : items.slice(0, 1)) if (!e.frozenBy) w.place(e, { on: 'tile', map: to.map, x: to.x, y: to.y })
+     this.sync()
+   }
+ 
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index dae94388..8da6bbe7 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -404,16 +404,16 @@ export class Engine {
+ 
+   // ---------------------------------------------------------------- combat
+ 
+-  /** The player attacks with the held item (or bare hands) along the facing direction. */
+-  playerAttack(): void {
++  /** The player attacks with the held item (or bare hands): at a chosen target next to them, or along the facing direction. */
++  playerAttack(target?: Ref): void {
+     const w = this.world
+     const p = w.player
+     if (this.busy(p) || !this.ready('atk:' + p.id)) return
+-    this.attack(p)
++    this.attack(p, target)
+     this.setCooldown('atk:' + p.id, 5)
+   }
+ 
+-  attack(a: Entity): void {
++  attack(a: Entity, chosen?: Ref): void {
+     const w = this.world
+     const weapon = w.get(a.held)
+     const range = weapon ? w.num(weapon, 'range', 1) : 1
+@@ -438,6 +438,11 @@ export class Engine {
+       if (w.blocked(start.map, x, y) && i > 1) break
+     }
+     if (!target && last) target = { tile: last }
++    // a melee blow on the layer the player chose (the well rather than the bucket on it)
++    if (chosen && range <= 1) {
++      const cp = w.refPos(chosen)
++      if (cp && Math.max(Math.abs(cp.x - start.x), Math.abs(cp.y - start.y)) <= 1) target = chosen
++    }
+     if (!target) return
+     if (range > 1 && last) w.fx.push({ t: 'vfx', fx: `bolt:${element ?? 'none'}:${a.facing}:${Math.abs(last.x - start.x) + Math.abs(last.y - start.y)}`, map: start.map, x: start.x, y: start.y })
+     else w.fx.push({ t: 'vfx', fx: `swing:${a.facing}`, map: start.map, x: start.x, y: start.y })
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index daa10437..dc1776c3 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -74,7 +74,7 @@ export interface Frame {
+   /** The people the player knows of: the Social tab. */
+   social: SocialEntry[]
+   /** What the two keys would do right now (filled by the host, not by snapshot()). */
+-  keys?: { action?: KeyView; use?: KeyView }
++  keys?: { hands?: KeyView; take?: KeyView; use?: KeyView; put?: KeyView }
+   /** The open container panel (the host names it): its contents. */
+   container?: {
+     id: Id
+@@ -92,9 +92,9 @@ export interface Frame {
+ 
+ export interface KeyView {
+   label: Text
+-  /** Use: the world has never seen this. */
++  /** The world has never seen this (an experiment). */
+   unknown?: boolean
+-  /** Action: it will ask first. */
++  /** It will ask first. */
+   confirm?: boolean
+   x: number
+   y: number
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index cf93d993..e85c11d0 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -367,7 +367,8 @@ export type Ref = { e: Id } | { tile: Pos }
+  * rule library: the HUD shows its label before the key is pressed, and pressing runs it.
+  */
+ export interface Plan {
+-  key: 'action' | 'use'
++  /** The input: E (hands), F (take), left click (use), right click (put). */
++  key: 'hands' | 'take' | 'use' | 'put'
+   /** The tile aimed at. */
+   at: Pos
+   /** A swing or a cast toward `at` (weapons, wands) instead of an interaction. */
+@@ -378,13 +379,13 @@ export interface Plan {
+   instrument?: Ref
+   label: Text
+   rule?: string
+-  /** Use: no rule answers yet — the world has never seen this. */
++  /** No rule answers yet — the world has never seen this (an experiment). */
+   unknown?: boolean
+-  /** Use: fallback rules (catch-all descriptions) do not count. */
++  /** Fallback rules (catch-all descriptions) do not count (hands and use). */
+   strict?: boolean
+-  /** Action: ask first ("Eat the apple?"). */
++  /** Ask first ("Eat the apple?", "Sleep until morning?"). */
+   confirm?: Text
+-  /** Action on a container: open the transfer panel for it. */
++  /** Hands on a container: open the transfer panel for it. */
+   panel?: Id
+ }
+ 

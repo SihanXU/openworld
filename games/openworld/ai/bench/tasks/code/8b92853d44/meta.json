@@ -1,0 +1,23 @@
+{
+ "id": "8b92853d44",
+ "track": "code",
+ "system": "content",
+ "source": "history",
+ "difficulty": "hard",
+ "commit": "da37d8a0f4d5663555dcd4a0062d1868fd004855",
+ "tags": [
+  "R4",
+  "content",
+  "engine",
+  "modder",
+  "runtime",
+  "81-lines"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network"
+}

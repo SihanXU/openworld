@@ -1,0 +1,70 @@
+{
+ "track": "art",
+ "tasks": [
+  "armor-parrying-dagger",
+  "armor-pauldrons",
+  "armor-quiver",
+  "armor-rosary",
+  "armor-scabbard",
+  "armor-tome",
+  "clothing-belt",
+  "food-chicken-cooked",
+  "food-chicken-raw",
+  "food-cider",
+  "food-egg-boiled",
+  "food-egg-raw",
+  "food-fish-carp",
+  "food-fish-catfish",
+  "food-fish-dawnscale",
+  "food-fish-eel",
+  "food-fish-perch",
+  "food-fish-pike",
+  "food-fish-sunfish",
+  "food-fruit-wine",
+  "food-meat-cooked",
+  "food-meat-raw",
+  "key-granary",
+  "material-ectoplasm",
+  "material-feed",
+  "material-fertilizer",
+  "material-slime-gel",
+  "material-steel-bar",
+  "material-venom-sac",
+  "misc-crate-hen",
+  "misc-ninth-nail",
+  "misc-thornmark",
+  "misc-warm-ember",
+  "relic-crown-of-thorns",
+  "relic-holy-wood",
+  "relic-oath-thorn",
+  "relic-post-chain",
+  "relic-scale-of-hunger",
+  "valuable-blue-scarf",
+  "valuable-earring",
+  "valuable-ferry-coin",
+  "valuable-kite",
+  "valuable-left-banner",
+  "valuable-novice-scourge",
+  "valuable-war-drum",
+  "vessel-bucket-milk",
+  "weapon-blade-katana",
+  "weapon-blunt-cross",
+  "weapon-polearm-spear-holy-lance",
+  "weapon-ranged-bow"
+ ],
+ "funnel": [
+  {
+   "stage": "16x16 icons the catalogue names",
+   "n": 53
+  },
+  {
+   "stage": "that a type of the world uses",
+   "n": 50
+  },
+  {
+   "stage": "that pass the program checks themselves (tasks)",
+   "n": 50
+  }
+ ],
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2"
+}

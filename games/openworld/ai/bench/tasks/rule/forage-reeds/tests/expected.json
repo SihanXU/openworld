@@ -1,0 +1,259 @@
+{
+ "heldOut": "forage/reeds",
+ "cases": [
+  {
+   "id": "1",
+   "said": "reeds is sent strike (cut) from Sickle",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/sickle",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "fixture/nature/reeds",
+      "x": 3,
+      "y": 3
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/strike",
+     "params": {
+      "power": 4,
+      "edge": "cut"
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: gains status picked",
+    "now | new: 2 x item/material/grass",
+    "later | host: gains status picked",
+    "later | new: 2 x item/material/grass"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "reeds is sent strike (cut) from Barley Sickle",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/sickle/tithe_barley_sickle",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "fixture/nature/reeds",
+      "x": 3,
+      "y": 3
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/strike",
+     "params": {
+      "power": 4,
+      "edge": "cut"
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: gains status picked",
+    "now | new: 2 x item/material/grass",
+    "later | host: gains status picked",
+    "later | new: 2 x item/material/grass"
+   ]
+  }
+ ]
+}

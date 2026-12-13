@@ -1,0 +1,2327 @@
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index 33be20ce..7270a307 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -532,11 +532,15 @@ export const CATALOG: Catalog = {
+     'item:cheese': icon('Items/Food/Sushi2.png', 16, 16),
+     'item:fish': icon('Items/Food/Fish.png', 16, 16),
+     'item:fish_cooked': icon('Items/Food/Yakitori.png', 16, 16),
+-    'item:meat': icon('Items/Food/Beaf.png', 16, 16),
+-    'item:meat_cooked': icon('Items/Food/Meat.png', 15, 15),
++    // raw beef, the steak, the egg: the project's own (tools/src/art/food.ts); the pack's read as a sausage and a nut
++    'item:meat': icon('lsw/Items/RawBeef.png', 16, 16),
++    'item:chicken': icon('lsw/Items/RawChicken.png', 16, 16),
++    'item:chicken_cooked': icon('lsw/Items/RoastChicken.png', 16, 16),
++    'item:meat_cooked': icon('lsw/Items/Steak.png', 16, 16),
+     'item:mushroom': t('Actor/Monster/Mushroom/mushroom.png', 0, 0),
+     'item:berries': t(DETAIL, 4, 0),
+-    'item:egg': icon('Items/Food/Nut.png', 15, 15),
++    'item:egg': icon('lsw/Items/Egg.png', 16, 16),
++    'item:egg_boiled': icon('lsw/Items/BoiledEgg.png', 16, 16),
+     'item:pie': t(HOUSE, 14, 17),
+     'item:honey': icon('Items/Food/Honey.png', 16, 16),
+     'item:wine': t(CAMP, 12, 7),
+@@ -549,6 +553,8 @@ export const CATALOG: Catalog = {
+     'item:plank': t(HOUSE, 31, 17),
+     'item:stick': icon('Items/Resource/Branch.png', 16, 16),
+     'item:stone': icon('Items/Resource/Rock.png', 16, 16),
++    // cut grass: one of the meadow's tufts
++    'item:grass': t(NATURE, 4, 10),
+     'item:coal': t(NATURE, 7, 12),
+     'item:ore': t(NATURE, 6, 14),
+     'item:ore_gold': t(NATURE, 4, 14),
+@@ -595,7 +601,8 @@ export const CATALOG: Catalog = {
+   characters,
+ 
+   roles: {
+-    player: ['NinjaGreen', 'NinjaBlue', 'NinjaRed', 'NinjaYellow'],
++    // the player: the dog-masked ninja (first is the default)
++    player: ['NinjaMasked', 'NinjaGreen', 'NinjaBlue', 'NinjaRed', 'NinjaYellow'],
+     person: ['Villager', 'Villager2', 'Villager3', 'Villager4', 'Villager5', 'Woman'],
+     elder: ['OldMan', 'OldMan2', 'OldMan3', 'Master'],
+     villager: ['Villager', 'Villager2', 'Villager3', 'Villager4', 'Villager5', 'Woman'],
+@@ -653,6 +660,9 @@ export const CATALOG: Catalog = {
+     'creature:wisp': mon('Flam2'),
+     'creature:wisp:storm_wisp': mon('Flam2', 'SpriteSheet.png', 0xfff6a0),
+     'creature:crab': mon('Mollusc', 'Mollusc.png'),
++    // the meadow's animals: the project's own art (tools/src/art/animals.ts), not the pack's
++    'creature:cow': { dir: 'lsw/Animal/Cow', sheet: 'SpriteSheet.png', cols: 4, rows: 4 },
++    'creature:chicken': { dir: 'lsw/Animal/Chicken', sheet: 'SpriteSheet.png', cols: 4, rows: 4 },
+     // Boss sheets are single-row strips: cols = animation frames (62x52 each), no directions.
+     'boss:slime': { dir: 'Actor/Boss/GiantSlime', sheet: 'Idle.png', faceset: 'Faceset.png', cols: 5, rows: 1 },
+   },
+@@ -713,6 +723,8 @@ export const CATALOG: Catalog = {
+     // Heart receptacle: 5 frames of 16x16, frame 0 empty -> frame 4 full.
+     heart: ui('Ui/Receptacle/Heart.png', 16, 16, { frames: 5, step: 16 }),
+     iconHeart: ui('Ui/Receptacle/IconHeart.png', 14, 12),
++    // the hunger bar's drumstick (hud.ts)
++    drumstick: ui('Items/Food/Meat.png', 15, 15),
+     lifebarUnder: ui('Ui/Receptacle/LifeBarMiniUnder.png', 18, 4),
+     lifebarProgress: ui('Ui/Receptacle/LifeBarMiniProgress.png', 18, 4),
+     // Emote face bubbles emote1..emote30 (14x13), added below as ui['emote<N>'].
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 14d0d1fc..357b8486 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -7,12 +7,14 @@ import Phaser from 'phaser'
+ import type { Dir, Frame, ItemInfo, Key, LibraryData, SaveData, Text } from '@lsw/engine'
+ import { CATALOG } from './assets/catalog.ts'
+ import type { FromWorker, Tile, ToWorker } from './protocol.ts'
++import { assetUrl } from './render/assets.ts'
+ import { WorldScene } from './render/scene.ts'
+ import { kvGet, kvSet } from './storage.ts'
+-import { locale, t } from './ui/common.ts'
++import { locale, t, tx } from './ui/common.ts'
+ import { ModConsole } from './ui/dev.ts'
+ import { Hud } from './ui/hud.ts'
+ import { Menu, type Tab } from './ui/menu.ts'
++import { Tooltip } from './ui/tooltip.ts'
+ import './styles.css'
+ import './ui/game.css'
+ 
+@@ -38,8 +40,10 @@ const dev = new ModConsole({
+ 
+ const menu = new Menu({
+   swap: (a, b) => send({ t: 'swap', a, b }),
++  quickMove: (slot) => send({ t: 'quickMove', slot }),
+   drop: (slot, all) => send({ t: 'drop', slot, all }),
+   organize: () => send({ t: 'organize' }),
++  craft: (id) => send({ t: 'craft', id }),
+   transfer: (from, item, all) => send({ t: 'transfer', from, item, all }),
+   closePanel: () => send({ t: 'closePanel' }),
+   save: () => send({ t: 'save' }),
+@@ -65,6 +69,17 @@ const hud = new Hud(
+   (x, y) => scene.screenOfTile(x, y),
+ )
+ menu.muted = hud.muted
++
++/** Minecraft's tooltip over any item in the toolbar, the bag, a chest or the crafting panel. */
++const tooltip = new Tooltip(() => ({
++  atk: Number(lastFrame?.player.props.atk ?? 0),
++  nameOf: (id) => {
++    const e = lastFrame?.entities.find((x) => x.id === id)
++    return e ? tx(e.name) : undefined
++  },
++}))
++menu.registerTip = (key, info) => tooltip.register(key, info)
++document.documentElement.style.setProperty('--drum-icon', `url("${assetUrl(CATALOG.ui.drumstick.img)}")`)
+ hud.threadDoc = (rule) => menu.library?.patches.find((r) => r.id === rule)?.doc
+ 
+ /** The latest frame (for aiming the chooser), and the chooser's handler (set below). */
+@@ -76,6 +91,7 @@ scene.hooks = {
+     lastFrame = f
+     hud.onFrame(f)
+     menu.onFrame(f)
++    tooltip.onFrame(f)
+     dev.onFrame(f)
+     if (import.meta.env.DEV) (window as unknown as { lsw: { frame?: unknown } }).lsw.frame = f
+     syncPause()
+@@ -247,9 +263,16 @@ const syncMove = () => {
+     send({ t: 'move', dir: d, walk: shift })
+   }
+ }
++let attacking = false
++const setAttack = (on: boolean) => {
++  if (on === attacking) return
++  attacking = on
++  send({ t: 'attack', on })
++}
+ const stopMoving = () => {
+   held.length = 0
+   syncMove()
++  setAttack(false)
+ }
+ 
+ const typing = () => {
+@@ -326,6 +349,7 @@ window.addEventListener('keydown', (e) => {
+     return menu.open('options')
+   }
+   if (e.code === 'KeyI') return menu.toggle('inventory')
++  if (e.code === 'KeyC') return menu.toggle('craft')
+   if (e.code === 'KeyJ') return menu.journalOpen ? menu.close() : (menu.openJournal(), hud.seenJournal())
+   if (menu.anyOpen || dev.open) return
+   const dir = KEY_DIR[e.code]
+@@ -335,13 +359,18 @@ window.addEventListener('keydown', (e) => {
+     e.preventDefault()
+     return
+   }
++  // Space: the attack key, a blow ahead on the press and again while it is held
++  if (e.code === 'Space') return void (e.preventDefault(), setAttack(true))
+   if (e.repeat) return
++  // Tab: the next row of the bag becomes the toolbar (Shift+Tab: the previous one)
++  if (e.code === 'Tab') return void (e.preventDefault(), send({ t: 'row', dir: e.shiftKey ? -1 : 1 }))
+   const key = KEY_OF[e.code]
+   if (key) return press(key, mouseTile)
+   const slot = SLOT_CODES.indexOf(e.code)
+   if (slot >= 0) send({ t: 'select', slot })
+ })
+ window.addEventListener('keyup', (e) => {
++  if (e.code === 'Space') return setAttack(false)
+   const key = KEY_OF[e.code]
+   if (key) return release(key)
+   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index 2ce7cd27..dc41cc9d 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -9,6 +9,8 @@ export type ToWorker =
+   | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string }
+   /** Hold a direction (null: stop); `walk`: Shift, slower than the default run. */
+   | { t: 'move'; dir: Dir | null; walk?: boolean }
++  /** Space: strike ahead with the held weapon (or a fist), again and again while it is held. */
++  | { t: 'attack'; on: boolean }
+   /** One of the four inputs (design.md §5.2): E hands, F take, left click use, right click put; on a chosen layer of the tile. */
+   | { t: 'key'; key: Key; tile?: Tile; layer?: number }
+   /** The same on an item in the bag or in the open chest (the inventory's context menu). */
+@@ -18,13 +20,16 @@ export type ToWorker =
+   /** Where the mouse points (for the key labels). */
+   | { t: 'aim'; tile?: Tile }
+   | { t: 'answer'; yes: boolean }
+-  /** Slots: select (toolbar), cycle (wheel), next row (Tab), swap (menu), drop (out of the menu), organize. */
++  /** Slots: select (toolbar), cycle (wheel), next row (Tab, Shift+Tab back), swap and quick move (menu), drop (out of the menu), organize. */
+   | { t: 'select'; slot: number }
+   | { t: 'cycle'; dir: 1 | -1 }
+-  | { t: 'row' }
++  | { t: 'row'; dir: 1 | -1 }
+   | { t: 'swap'; a: number; b: number }
++  | { t: 'quickMove'; slot: number }
+   | { t: 'drop'; slot: number; all: boolean }
+   | { t: 'organize' }
++  /** The crafting panel: make a recipe from what is carried. */
++  | { t: 'craft'; id: string }
+   /** The chest panel. */
+   | { t: 'transfer'; from: 'chest' | 'bag'; item: string; all: boolean }
+   | { t: 'closePanel' }
+diff --git a/packages/client/src/render/assets.ts b/packages/client/src/render/assets.ts
+index 34b35400..cd1211e4 100644
+--- a/packages/client/src/render/assets.ts
++++ b/packages/client/src/render/assets.ts
+@@ -4,7 +4,8 @@ import Phaser from 'phaser'
+ import type { ActorDef, Catalog, FxDef, SpriteDef } from '../assets/types.ts'
+ 
+ // encodeURI, not encodeURIComponent: folders like "Hit & Impact" must keep a raw '&' for Vite.
+-export const assetUrl = (path: string) => encodeURI(`${import.meta.env.BASE_URL}assets/na/${path}`)
++/** Pack files live under assets/na/ (copied by tools/copyAssets.ts); the project's own art under assets/lsw/ (paths starting `lsw/`). */
++export const assetUrl = (path: string) => encodeURI(`${import.meta.env.BASE_URL}assets/${path.startsWith('lsw/') ? path : `na/${path}`}`)
+ 
+ /** Every image path the catalogue references (loaded up front; the pack subset is small). */
+ export function imagePaths(c: Catalog): string[] {
+diff --git a/packages/client/src/ui/common.ts b/packages/client/src/ui/common.ts
+index 826ee0aa..396db72a 100644
+--- a/packages/client/src/ui/common.ts
++++ b/packages/client/src/ui/common.ts
+@@ -33,6 +33,13 @@ export const tx = (t: Text | undefined) => textOf(t, locale.value)
+ 
+ const STRINGS: Record<string, [string, string]> = {
+   inventory: ['Inventory', '背包'],
++  craft: ['Craft', '制作'],
++  craftIt: ['Craft', '制作'],
++  needMore: ['Not enough materials', '材料不够'],
++  level: ['Level', '等级'],
++  xp: ['Experience', '经验'],
++  skillPoints: ['Skill points', '技能点'],
++  levelUp: ['Level up! Level {n} · +1 skill point', '升级了！等级 {n} · 技能点 +1'],
+   threads: ['Threadbook', '织线簿'],
+   options: ['Options', '选项'],
+   journal: ['Journal', '日志'],
+@@ -43,6 +50,7 @@ const STRINGS: Record<string, [string, string]> = {
+   yes: ['Yes', '是'],
+   no: ['No', '否'],
+   health: ['Health', '生命'],
++  hunger: ['Hunger', '饱食度'],
+   day: ['Day', '第'],
+   noThreads: ['No threads yet. Try something the world has never seen.', '还没有新的线。试试这个世界从没见过的事。'],
+   learned: ['A new thread is woven', '织入了一根新线'],
+@@ -85,7 +93,7 @@ export function t(k: string): string {
+ 
+ export const MOOD_GLYPH: Record<string, string> = { happy: '♥', sad: '…', angry: '!!', surprised: '!', shy: '♡', neutral: '…' }
+ 
+-/** The bag is the toolbar: ten slots, keys 1–0. */
++/** The toolbar (the bag's first row): ten slots, keys 1–0. */
+ export const SLOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+ 
+ /** The controls, as shown in the intro and the Options tab. */
+@@ -95,11 +103,13 @@ export function controlsTable(dev: boolean): string {
+     ['WASD · ↑↓←→', 'move (Shift: walk)', '移动（Shift：慢走）'],
+     ['E', 'hands: talk, open, read, push', '空手：说话、打开、阅读、推'],
+     ['F', 'take: pick up, take down, take out', '拿：捡起、取下、取出'],
++    ['Space', 'attack: strike ahead (hold to keep striking)', '攻击：朝面前挥击（按住连续攻击）'],
+     ['left click', 'use the held thing on it (click yourself: eat, drink); weapons strike', '用手上的东西作用于它（点自己：吃、喝）；武器就是攻击'],
+     ['right click', 'put the held thing there: place, store, hand it over', '把手上的东西放过去：放下、放进、交给别人'],
+     ['hold any of these', 'choose which of the things drawn there', '长按以上任一：选那个位置叠着的哪一样'],
+     ['1–0 · wheel', 'choose what to hold', '选择拿在手里的东西'],
+-    ['Esc · I · J', 'menu · inventory · Threadbook', '菜单 · 背包 · 织线簿'],
++    ['Tab · Shift+Tab', 'the next (previous) row of the bag becomes the toolbar', '把背包的下一行（上一行）换到快捷栏'],
++    ['Esc · I · C · J', 'menu · inventory · craft · Threadbook', '菜单 · 背包 · 制作 · 织线簿'],
+   ]
+   if (dev) rows.push(['`', 'Mod Console (dev)', '模组控制台（开发）'])
+   return `<table>${rows.map(([k, en, z]) => `<tr><td><kbd>${k}</kbd></td><td>${zh ? z : en}</td></tr>`).join('')}</table>`
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index 6f029b88..43737599 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -1,10 +1,12 @@
+ // The heads-up display (design.md §5.3): the clock box top right with the journal button under
+-// it, the health bar bottom right, the toolbar at the bottom,
++// it, the toolbar at the bottom with health, hunger and experience above it (Minecraft's way),
+ // messages bottom left, the map name as it fades in, the two keys' labels over the target, the
+ // dialogue box and the yes/no question, speech bubbles and floating numbers.
+ 
+-import type { Frame, FxEvent, ItemInfo, KeyView, Text, WorldIndex } from '@lsw/engine'
++import { xpToNext, type Frame, type FxEvent, type ItemInfo, type KeyView, type Text, type WorldIndex } from '@lsw/engine'
+ import { OBJECTIVES } from '@lsw/content'
++import { CATALOG } from '../assets/catalog.ts'
++import { assetUrl } from '../render/assets.ts'
+ import { $, MOOD_GLYPH, SLOT_KEYS, controlsTable, esc, locale, t, tx } from './common.ts'
+ 
+ export interface HudSend {
+@@ -57,10 +59,11 @@ export class Hud {
+         <button class="mbtn" id="mbtn" title="Esc">☰</button>
+       </div>
+       <div class="objective" id="objective"><div class="ob-title" id="obTitle"></div></div>
+-      <div class="bars" id="bars">
+-        <div class="vbar hp hidden" id="hpBar" title=""><div class="fill" id="hpFill"></div><span>HP</span></div>
++      <div class="hotbar" id="hotbar">
++        <div class="vitals"><div class="hearts" id="hearts"></div><div class="food" id="food"></div></div>
++        <div class="xpbar" id="xpBar"><div class="fill" id="xpFill"></div><span class="lv" id="xpLv"></span></div>
++        <div class="toolbar wood" id="toolbar"></div>
+       </div>
+-      <div class="toolbar wood" id="toolbar"></div>
+       <div class="msgs" id="msgs"></div>
+       <div class="mapname" id="mapname"></div>
+       <div class="keys" id="keys"></div>
+@@ -68,6 +71,8 @@ export class Hud {
+       <div class="dialog hidden" id="dialog"><div class="face" id="dFace"></div><div class="dtext"><div class="dname" id="dName"></div><div class="dline" id="dLine"></div><div class="dchoices hidden" id="dChoices"></div></div><div class="dmore" id="dMore">▼</div></div>
+       <div class="fade hidden" id="fade"><div id="fadeText"></div></div>
+       <div class="card hidden" id="card"><div class="card-text" id="cardText"></div><div class="dmore">▼</div></div>`
++    $('#hotbar').style.setProperty('--heart', `url("${assetUrl('Ui/Receptacle/Heart.png')}")`)
++    $('#hotbar').style.setProperty('--drum', `url("${assetUrl(CATALOG.ui.drumstick.img)}")`)
+     $('#jbtn').onclick = () => this.send.openJournal()
+     $('#mbtn').onclick = () => this.send.openMenu()
+     $('#dialog').onclick = (e) => {
+@@ -154,13 +159,39 @@ export class Hud {
+     $<HTMLDivElement>('#dialHand').style.transform = `rotate(${-90 + frac * 180}deg)`
+   }
+ 
++  private statSig = ''
++  /** Minecraft's status above the hotbar: ten hearts on the left, ten drumsticks on the right, the experience bar beneath them. */
+   private renderBars(f: Frame): void {
+     const p = f.player
+-    // health shows only when it is not full, or where it is dangerous
+-    const showHp = p.hp < p.maxHp || f.entities.some((e) => e.hostile)
+-    $('#hpBar').classList.toggle('hidden', !showHp)
+-    $<HTMLDivElement>('#hpFill').style.height = `${Math.max(0, (100 * p.hp) / p.maxHp)}%`
+-    $('#hpBar').title = `${t('health')} ${Math.max(0, Math.round(p.hp))} / ${p.maxHp}`
++    const level = Math.max(1, Number(p.props.level ?? 1))
++    const xp = Number(p.props.xp ?? 0)
++    const need = xpToNext(level)
++    const points = Number(p.props.skillPoints ?? 0)
++    const sig = `${locale.value}|${p.hp}|${p.maxHp}|${p.hunger}|${p.maxHunger}|${level}|${xp}|${points}`
++    if (sig === this.statSig) return
++    this.statSig = sig
++    // health: each heart a tenth of maxHp, drawn in quarters (the pack's heart has five fills), emptying from the right
++    const per = p.maxHp / 10
++    const hp = Math.max(0, p.hp)
++    $('#hearts').innerHTML = Array.from({ length: 10 }, (_, i) => {
++      const q = Math.max(0, Math.min(4, Math.round(((hp - i * per) / per) * 4)))
++      return `<i class="heart" style="background-position:${q * 25}% 0"></i>`
++    }).join('')
++    $('#hearts').title = `${t('health')} ${Math.round(hp)} / ${p.maxHp}`
++    // hunger: each drumstick a tenth of maxHunger, in halves, emptying from the left (the row is mirrored)
++    const hunger = p.maxHunger > 0 ? p.hunger : 0
++    const fper = p.maxHunger / 10
++    $('#food').classList.toggle('hidden', p.maxHunger <= 0)
++    $('#food').innerHTML = Array.from({ length: 10 }, (_, i) => {
++      const fill = Math.max(0, Math.min(1, Math.round(((hunger - i * fper) / fper) * 2) / 2))
++      return `<i class="drum"><b style="width:${fill * 100}%"></b></i>`
++    }).join('')
++    $('#food').title = `${t('hunger')} ${Math.round(hunger)} / ${p.maxHunger}`
++    $('#food').classList.toggle('starving', p.maxHunger > 0 && hunger <= 0)
++    // experience toward the next level, the level on it
++    $<HTMLDivElement>('#xpFill').style.width = `${Math.min(100, (100 * xp) / need)}%`
++    $('#xpLv').textContent = String(level)
++    $('#xpBar').title = `${t('level')} ${level} · ${t('xp')} ${xp} / ${need}${points ? ` · ${t('skillPoints')} ${points}` : ''}`
+   }
+ 
+   private barSig = ''
+@@ -169,14 +200,14 @@ export class Hud {
+     // the toolbar moves to the top when the player walks near the bottom edge
+     const me = this.screenOf(f.player.id)
+     const top = !!me && me.y > window.innerHeight * 0.78
+-    $('#toolbar').classList.toggle('top', top)
++    $('#hotbar').classList.toggle('top', top)
+     const sig = `${f.player.selected}|${row.map((s) => (s ? `${s.item.id}:${s.count}` : '')).join(',')}`
+     if (sig === this.barSig) return
+     this.barSig = sig
+     $('#toolbar').innerHTML = row
+       .map(
+         (s, i) =>
+-          `<div class="slot${i === f.player.selected ? ' sel' : ''}" data-slot="${i}" title="${s ? esc(tx(s.item.name)) : ''}">` +
++          `<div class="slot${i === f.player.selected ? ' sel' : ''}" data-slot="${i}"${s ? ` data-item="${s.item.id}"` : ''}>` +
+           `<span class="key">${SLOT_KEYS[i]}</span>${s ? `<div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}` : ''}</div>`,
+       )
+       .join('')
+@@ -449,6 +480,8 @@ export class Hud {
+         return this.floater(fx.who, fx.amount < 0 ? `+${-fx.amount}` : `-${fx.amount}`, fx.amount < 0 ? 'heal' : fx.element ?? 'hit')
+       case 'pickup':
+         return this.pickup(fx)
++      case 'levelup':
++        return void this.message(`★ ${t('levelUp').replace('{n}', String(fx.level))}`, 'good')
+       case 'undefined':
+         // the clean game: a light cue the first moments the valley works something out (design.md §5.9)
+         if (fx.asked) return void this.message(`✦ ${t('learning')}`, 'ai')
+@@ -471,7 +504,7 @@ export class Hud {
+     el.innerHTML = `<div class="icon" data-icon="${fx.item}"></div>`
+     $('#labels').appendChild(el)
+     this.flyers.push({ el, born: performance.now(), from })
+-    this.paintIcons?.([{ id: fx.item, type: '', sprite: fx.sprite, name: fx.name, tags: [], statuses: [] }])
++    this.paintIcons?.([{ id: fx.item, type: '', sprite: fx.sprite, name: fx.name, tags: [], statuses: [], props: {} }])
+     const name = tx(fx.name)
+     const prev = this.pickupSig.get(name)
+     if (prev && performance.now() - prev.at < 2500) {
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index f945a992..52862c29 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -4,19 +4,22 @@
+ // moving a stack to the other side.
+ 
+ import type { Frame, ItemInfo, Key, Rule } from '@lsw/engine'
+-import { OBJECTIVES } from '@lsw/content'
++import { FORM_BY_ID, OBJECTIVES, RECIPES } from '@lsw/content'
+ import type { LibraryView } from '../protocol.ts'
+ import { $, SLOT_KEYS, controlsTable, esc, locale, t, tx } from './common.ts'
+ 
+-export type Tab = 'inventory' | 'options'
+-const TABS: Tab[] = ['inventory', 'options']
+-const ICONS: Record<Tab, string> = { inventory: '🎒', options: '⚙' }
++export type Tab = 'inventory' | 'craft' | 'options'
++const TABS: Tab[] = ['inventory', 'craft', 'options']
++const ICONS: Record<Tab, string> = { inventory: '🎒', craft: '🔨', options: '⚙' }
+ const ROW = SLOT_KEYS.length
+ 
+ export interface MenuSend {
+   swap(a: number, b: number): void
++  /** Shift+click: a stack between the toolbar and the rest of the bag. */
++  quickMove(slot: number): void
+   drop(slot: number, all: boolean): void
+   organize(): void
++  craft(id: string): void
+   transfer(from: 'chest' | 'bag', item: string, all: boolean): void
+   closePanel(): void
+   save(): void
+@@ -33,6 +36,8 @@ export class Menu {
+   library?: LibraryView
+   muted = false
+   paintIcons?: (items: ItemInfo[]) => void
++  /** Set by main.ts: an item the tooltip should know that is not in the frame (the crafting panel's). */
++  registerTip?: (key: string, info: ItemInfo) => void
+   facesetOf?: (id: string) => HTMLCanvasElement | undefined
+   private frame?: Frame
+   /** The inventory slot picked up by a click (placed by the next click). */
+@@ -98,7 +103,7 @@ export class Menu {
+     if (f.container && !this.chestOpen) ($('#chest').classList.remove('hidden'), (this.chestSig = ''))
+     if (!f.container && this.chestOpen) $('#chest').classList.add('hidden')
+     if (this.chestOpen) this.renderChest(f)
+-    if (this.menuOpen && this.tab === 'inventory') this.renderLive()
++    if (this.menuOpen && (this.tab === 'inventory' || this.tab === 'craft')) this.renderLive()
+     if (this.journalOpen && this.library && this.library.version !== this.journalLib) this.renderJournal()
+   }
+ 
+@@ -119,15 +124,22 @@ export class Menu {
+     const head = `<div class="tabs-row">${TABS.map((k) => `<button class="tab${k === this.tab ? ' on' : ''}" data-tab="${k}" title="${t(k)}">${ICONS[k]} <span>${t(k)}</span></button>`).join('')}<button class="x" id="menuClose">✕</button></div>`
+     let body = ''
+     if (this.tab === 'inventory') body = this.inventoryHtml(f)
++    if (this.tab === 'craft') body = this.craftHtml(f)
+     if (this.tab === 'options') body = this.optionsHtml()
+     $('#menuSheet').innerHTML = head + `<div class="tab-body">${body}</div>`
+     $('#menuSheet').querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => (b.onclick = () => this.open(b.dataset.tab as Tab)))
+     $('#menuClose').onclick = () => this.close()
+     if (this.tab === 'inventory') this.wireInventory(f)
+     if (this.tab === 'options') this.wireOptions()
++    if (this.tab === 'craft') this.wireCraft()
+     if (f) {
+       this.liveSig = this.sigOf(f)
+       if (this.tab === 'inventory') this.paintIcons?.(f.player.slots.filter(Boolean).map((s) => s!.item))
++      if (this.tab === 'craft') {
++        const infos = craftInfos()
++        for (const it of infos) this.registerTip?.(it.id, it)
++        this.paintIcons?.(infos)
++      }
+     }
+   }
+ 
+@@ -139,21 +151,24 @@ export class Menu {
+ 
+   private slotHtml(s: Frame['player']['slots'][number], i: number, extra = ''): string {
+     const key = i < ROW ? `<span class="key">${SLOT_KEYS[i]}</span>` : ''
+-    return `<div class="slot${extra}" data-i="${i}" ${s ? `data-tip="${esc(tipOf(s.item))}"` : ''}>${key}${s ? `<div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}` : ''}</div>`
++    return `<div class="slot${extra}" data-i="${i}" ${s ? `data-item="${s.item.id}"` : ''}>${key}${s ? `<div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}` : ''}</div>`
+   }
+ 
+   private inventoryHtml(f?: Frame): string {
+     if (!f) return ''
+     const slots = f.player.slots
+-    const rows = `<div class="grid-row toolbar-row">${slots.slice(0, ROW).map((s, j) => this.slotHtml(s, j, (j === this.picked ? ' picked' : '') + (j === f.player.selected ? ' sel' : ''))).join('')}</div>`
++    // the toolbar row first (keys 1–0, set apart), then the rest of the bag
++    const rows = chunk(slots.map((s, j) => this.slotHtml(s, j, (j === this.picked ? ' picked' : '') + (j === f.player.selected ? ' sel' : ''))), ROW)
++      .map((r, k) => `<div class="grid-row${k === 0 ? ' toolbar-row' : ''}">${r.join('')}</div>`)
++      .join('')
+     const zh = locale.value === 'zh'
+     return `<div class="inv">${rows}</div>
+       <div class="inv-foot">
+         <button id="bOrganize">⇅ ${t('organize')}</button>
+         <button id="bDrop" ${this.picked === undefined ? 'disabled' : ''}>⤓ ${t('dropHere')}</button>
+-        <span class="muted small">${zh ? '点击拿起、再点击交换 · “丢下”放到面前 · 右键：对它用手上的东西、放进去、空手摆弄' : 'Click to pick up, again to swap · Drop sets it down in front · right click: use or put the held thing on it, or handle it'}</span>
++        <span class="muted small">${zh ? '点击拿起、再点击交换 · Shift+点击：在快捷栏和背包间移动 · Tab：换一行到快捷栏 · “丢下”放到面前 · 右键：对它用手上的东西、放进去、空手摆弄' : 'Click to pick up, again to swap · Shift+click: between the toolbar and the bag · Tab: the next row to the toolbar · Drop sets it down in front · right click: use or put the held thing on it, or handle it'}</span>
+       </div>
+-      <div class="tip hidden" id="tip"></div>`
++`
+   }
+ 
+   private wireInventory(f?: Frame): void {
+@@ -168,7 +183,8 @@ export class Menu {
+     }
+     $('#menuSheet').querySelectorAll<HTMLElement>('.inv [data-i]').forEach((el) => {
+       const i = Number(el.dataset.i)
+-      el.onclick = () => {
++      el.onclick = (e) => {
++        if (e.shiftKey && this.picked === undefined) return void (slots[i] && this.send.quickMove(i))
+         if (this.picked === undefined) {
+           if (slots[i]) this.picked = i
+         } else {
+@@ -177,16 +193,6 @@ export class Menu {
+         }
+         this.render()
+       }
+-      el.onmouseenter = () => {
+-        const tip = $('#tip')
+-        if (!el.dataset.tip) return tip.classList.add('hidden')
+-        tip.textContent = el.dataset.tip
+-        tip.classList.remove('hidden')
+-        const r = el.getBoundingClientRect()
+-        tip.style.left = `${r.left + r.width / 2}px`
+-        tip.style.top = `${r.top - 6}px`
+-      }
+-      el.onmouseleave = () => $('#tip').classList.add('hidden')
+       // right click: the context menu — this item as the target of the held thing or a bare hand
+       el.oncontextmenu = (e) => {
+         e.preventDefault()
+@@ -218,6 +224,34 @@ export class Menu {
+     setTimeout(() => window.addEventListener('mousedown', (ev) => !el.contains(ev.target as Node) && el.remove(), { once: true }), 0)
+   }
+ 
++  // ---------------------------------------------------------------- crafting
++
++  /** Don't Starve's panel: each recipe, what it needs against what is carried, and a button that makes it. */
++  private craftHtml(f?: Frame): string {
++    if (!f) return ''
++    const have = (type: string) => f.player.slots.reduce((n, s) => n + (s && s.item.type === type ? s.count : 0), 0)
++    const rows = RECIPES.map((r) => {
++      const ok = r.needs.every((n) => have(n.type) >= n.count)
++      const needs = r.needs
++        .map((n) => {
++          const h = have(n.type)
++          return `<span class="need${h >= n.count ? '' : ' short'}" data-item="need:${n.type}"><span class="icon" data-icon="need:${n.type}"></span>${h}/${n.count}</span>`
++        })
++        .join('')
++      return `<div class="recipe${ok ? '' : ' off'}">
++        <div class="slot" data-item="recipe:${r.id}"><div class="icon" data-icon="recipe:${r.id}"></div></div>
++        <div class="rname">${esc(tx(r.name))}</div>
++        <div class="needs">${needs}</div>
++        <button data-craft="${r.id}" ${ok ? '' : `disabled title="${esc(t('needMore'))}"`}>${t('craftIt')}</button>
++      </div>`
++    }).join('')
++    return `<div class="recipes">${rows}</div>`
++  }
++
++  private wireCraft(): void {
++    $('#menuSheet').querySelectorAll<HTMLButtonElement>('[data-craft]').forEach((b) => (b.onclick = () => this.send.craft(b.dataset.craft!)))
++  }
++
+   // ---------------------------------------------------------------- options
+ 
+   private optionsHtml(): string {
+@@ -281,15 +315,20 @@ export class Menu {
+     const cap = Math.max(c.capacity ?? 12, stacks.length)
+     const chestCells = Array.from({ length: Math.ceil(cap / ROW) * ROW }, (_, i) => {
+       const s = stacks[i]
+-      return `<div class="slot${i >= cap ? ' off' : ''}" ${s ? `data-c="${s[0].id}" data-tip="${esc(tipOf(s[0]))}"` : ''}>${s ? `<div class="icon" data-icon="${s[0].id}"></div>${s.length > 1 ? `<span class="count">${s.length}</span>` : ''}` : ''}</div>`
++      return `<div class="slot${i >= cap ? ' off' : ''}" ${s ? `data-c="${s[0].id}" data-item="${s[0].id}"` : ''}>${s ? `<div class="icon" data-icon="${s[0].id}"></div>${s.length > 1 ? `<span class="count">${s.length}</span>` : ''}` : ''}</div>`
+     })
+-    const bag = f.player.slots.slice(0, ROW)
++    const bag = f.player.slots
+     const zh = locale.value === 'zh'
+     $('#chestSheet').innerHTML = `
+       <div class="jhead"><b>${esc(tx(c.name))}</b><span class="muted small">${c.contents.length} / ${c.capacity ?? '∞'}</span><button class="x" id="cClose">✕</button></div>
+       <div class="inv chest-grid">${chunk(chestCells, ROW).map((r) => `<div class="grid-row">${r.join('')}</div>`).join('')}</div>
+       <div class="inv-foot"><button id="cFill">⇣ ${t('fillStacks')}</button><button id="cOrg">⇅ ${t('organize')}</button><span class="muted small">${zh ? '点击：整堆移到另一边 · Shift+点击：移一个 · 右键：更多' : 'Click: the stack across · Shift+click: one · right click: more'}</span></div>
+-      <div class="inv bag-grid"><div class="grid-row toolbar-row">${bag.map((s, j) => (s ? `<div class="slot" data-b="${s.item.id}" data-tip="${esc(tipOf(s.item))}"><div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}</div>` : `<div class="slot" data-i="${j}"></div>`)).join('')}</div></div>`
++      <div class="inv bag-grid">${chunk(
++        bag.map((s, j) => (s ? `<div class="slot" data-b="${s.item.id}" data-item="${s.item.id}"><div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}</div>` : `<div class="slot" data-i="${j}"></div>`)),
++        ROW,
++      )
++        .map((r, k) => `<div class="grid-row${k === 0 ? ' toolbar-row' : ''}">${r.join('')}</div>`)
++        .join('')}</div>`
+     const sheet = $('#chestSheet')
+     $('#cClose').onclick = () => this.close()
+     const move = (from: 'chest' | 'bag', id: string, all: boolean) => this.send.transfer(from, id, all)
+@@ -312,6 +351,17 @@ export class Menu {
+   }
+ }
+ 
++/** The crafting panel's items (each recipe's result, each material), keyed `recipe:<id>` / `need:<type>`: for their icons and tooltips. */
++function craftInfos(): ItemInfo[] {
++  const of = (id: string, type: string, extra: { name?: ItemInfo['name']; tags?: string[]; props?: ItemInfo['props'] } = {}): ItemInfo | undefined => {
++    const f = FORM_BY_ID[type]
++    if (!f) return undefined
++    return { id, type, sprite: f.sprite, name: extra.name ?? { en: f.en, zh: f.zh }, tags: [...(f.tags ?? []), ...(extra.tags ?? [])], statuses: [], props: { ...(f.props ?? {}), ...(extra.props ?? {}) } }
++  }
++  const needs = [...new Set(RECIPES.flatMap((r) => r.needs.map((n) => n.type)))]
++  return [...RECIPES.map((r) => of(`recipe:${r.id}`, r.make.type, { name: r.name, tags: r.make.tags, props: r.make.props })), ...needs.map((n) => of(`need:${n}`, n))].filter((x): x is ItemInfo => !!x)
++}
++
+ function keyOf(it: ItemInfo): string {
+   return JSON.stringify([it.type, it.name, [...it.tags].sort(), [...it.statuses].sort()])
+ }
+@@ -328,8 +378,3 @@ function chunk<T>(a: T[], n: number): T[][] {
+   return out
+ }
+ 
+-/** A tooltip: the name and what it is in plain words (its kind and a few telling tags). */
+-function tipOf(it: ItemInfo): string {
+-  const plain = it.tags.filter((g) => !g.includes(':') && !['item', 'portable'].includes(g)).slice(0, 4)
+-  return `${tx(it.name)}${plain.length ? ` · ${plain.join(', ')}` : ''}${it.statuses.length ? ` · ${it.statuses.join(', ')}` : ''}`
+-}
+diff --git a/packages/client/src/ui/tooltip.ts b/packages/client/src/ui/tooltip.ts
+new file mode 100644
+index 00000000..479b1098
+--- /dev/null
++++ b/packages/client/src/ui/tooltip.ts
+@@ -0,0 +1,193 @@
++// Minecraft's item tooltip: hover an item in the toolbar, the bag, a chest or the crafting panel
++// and a dark purple-bordered box follows the cursor. The name in its rarity's colour; what kind
++// of thing it is; "When held:" with its attack in dark green; what a tool does and what food
++// restores in blue and gold; its traits as purple italic lore; statuses and an owner in red.
++
++import type { Frame, ItemInfo } from '@lsw/engine'
++import { MATERIALS, STATUSES } from '@lsw/content'
++import { esc, locale, tx } from './common.ts'
++
++const L = (en: string, zh: string) => (locale.value === 'zh' ? zh : en)
++
++/** Minecraft's rarity colours, by quality. */
++const QUALITY_COLOR: Record<string, string> = { crude: '#aaaaaa', fine: '#ffff55', masterwork: '#55ffff', legendary: '#ff55ff' }
++const ELEMENT: Record<string, [string, string, string]> = {
++  fire: ['Fire', '火', '#ff5555'],
++  water: ['Water', '水', '#5555ff'],
++  ice: ['Ice', '冰', '#55ffff'],
++  lightning: ['Lightning', '雷', '#ffff55'],
++  wind: ['Wind', '风', '#55ff55'],
++  earth: ['Earth', '土', '#ffaa00'],
++}
++/** What kind of thing it is, by the type's family. */
++const KIND: Record<string, [string, string]> = {
++  weapon: ['Weapon', '武器'],
++  tool: ['Tool', '工具'],
++  food: ['Food', '食物'],
++  potion: ['Potion', '药水'],
++  material: ['Material', '材料'],
++  seed: ['Seed', '种子'],
++  armor: ['Armour', '护甲'],
++  clothing: ['Clothing', '衣物'],
++  light: ['Light', '照明'],
++  vessel: ['Vessel', '容器'],
++  valuable: ['Valuable', '贵重品'],
++  book: ['Reading', '读物'],
++  scroll: ['Reading', '读物'],
++}
++/** What a tag lets it do (blue lines, the tool's abilities). */
++const ABILITY: [string, string, string][] = [
++  ['tool:axe', 'Fells trees, splits logs', '砍树、劈木头'],
++  ['tool:pickaxe', 'Breaks rock and boulders', '凿开岩石和巨石'],
++  ['tool:hoe', 'Tills the soil', '耕地'],
++  ['tool:shovel', 'Digs up stumps and plants', '挖出树桩和作物'],
++  ['tool:sickle', 'Harvests crops', '收割作物'],
++  ['tool:fishing', 'Fishes in water', '在水边钓鱼'],
++  ['tool:hammer', 'Finishes what is built', '完成搭建'],
++  ['key', 'Opens what is locked', '打开锁住的东西'],
++  ['fire-source', 'Sets things alight', '能点燃东西'],
++  ['cookable', 'Can be cooked over a fire', '可以用火烤熟'],
++  ['plantable', 'Can be planted', '可以种下'],
++  ['fuel', 'Burns as fuel', '可以当燃料'],
++]
++/** Traits worth knowing (purple italic, Minecraft's lore). */
++const TRAIT: Record<string, [string, string]> = {
++  flammable: ['Flammable', '易燃'],
++  fragile: ['Fragile', '易碎'],
++  heavy: ['Heavy', '沉重'],
++  sharp: ['Sharp', '锋利'],
++  magical: ['Magical', '魔法'],
++  arcane: ['Arcane', '奥术'],
++  conductive: ['Conducts lightning', '导电'],
++  holy: ['Holy', '神圣'],
++  precious: ['Precious', '贵重'],
++  liquid: ['Liquid', '液体'],
++  raw: ['Raw', '生的'],
++  cooked: ['Cooked', '熟的'],
++}
++
++export interface TipContext {
++  /** The holder's own attack, added to a weapon's power (the engine's blow: atk + power). */
++  atk: number
++  /** A person's name by id (an owner). */
++  nameOf: (id: string) => string | undefined
++}
++
++/** The tooltip's lines for an item. */
++export function tooltipHtml(it: ItemInfo, ctx: TipContext): string {
++  const p = it.props
++  const tags = new Set(it.tags)
++  const line = (text: string, color: string, cls = '') => `<div class="tl${cls ? ` ${cls}` : ''}" style="color:${color}">${text}</div>`
++  const out: string[] = []
++  // the name, in its rarity's colour
++  const quality = it.tags.find((g) => g.startsWith('quality:'))?.slice(8)
++  out.push(line(esc(tx(it.name)), QUALITY_COLOR[quality ?? ''] ?? '#ffffff', 'name'))
++  const family = it.type.split('/')[1]
++  if (KIND[family]) out.push(line(L(...KIND[family]), '#aaaaaa'))
++  // when held: the blow it makes (Minecraft's attributes, dark green)
++  const power = typeof p.power === 'number' ? p.power : undefined
++  const range = typeof p.range === 'number' ? p.range : 1
++  const element = typeof p.element === 'string' ? ELEMENT[p.element] : undefined
++  if (power !== undefined || element) {
++    out.push('<div class="gap"></div>', line(L('When held:', '拿在手上时：'), '#aaaaaa'))
++    if (power !== undefined) out.push(line(` ${ctx.atk + power} ${L('Attack Damage', '攻击伤害')}`, '#00aa00'))
++    if (range > 1) out.push(line(` ${range} ${L('Reach', '攻击距离')}`, '#00aa00'))
++    if (element) out.push(line(` ${L('Element', '元素')}: ${L(element[0], element[1])}`, element[2]))
++  }
++  // what it does
++  const abilities = ABILITY.filter(([tag]) => tags.has(tag))
++  // food: what it restores, with the hunger bar's drumsticks (Minecraft's AppleSkin)
++  const food = typeof p.food === 'number' ? p.food : 0
++  // food feeds only; medicine eaten and anything drunk (a potion) also heals (core/eat, core/eat-medicine, core/drink)
++  const heals = tags.has('drinkable') || (tags.has('edible') && tags.has('medicinal'))
++  const heal = heals && typeof p.heal === 'number' ? p.heal + 1 : 0
++  const eats = tags.has('edible') || tags.has('drinkable')
++  if (abilities.length || eats) out.push('<div class="gap"></div>')
++  if (eats && food > 0) out.push(line(`${'<i class="tdrum"></i>'.repeat(Math.ceil(food / 2))} +${food} ${L('Hunger', '饱食度')}`, '#ffaa00'))
++  if (eats && heal > 0) out.push(line(`+${heal} ${L('Health', '生命')}`, '#ff5555'))
++  for (const [, en, zh] of abilities) out.push(line(L(en, zh), '#5555ff'))
++  // traits: the material and what it is like
++  const material = it.tags.find((g) => g.startsWith('material:'))?.slice(9)
++  const traits = [material && MATERIALS[material] ? L(MATERIALS[material].en, MATERIALS[material].zh) : '', ...it.tags.filter((g) => TRAIT[g]).map((g) => L(...TRAIT[g]))].filter(Boolean)
++  if (traits.length) out.push(line(esc([...new Set(traits)].join(' · ')), '#aa00aa', 'lore'))
++  // what has happened to it, and whose it is
++  for (const s of it.statuses) {
++    const def = STATUSES.find((d) => d.id === s)
++    out.push(line(esc(def ? tx(def.name) : s), '#ff5555'))
++  }
++  if (typeof p.owner === 'string' && p.owner) out.push(line(esc(L(`Belongs to ${ctx.nameOf(p.owner) ?? p.owner}`, `属于${ctx.nameOf(p.owner) ?? p.owner}`)), '#ff5555'))
++  return out.join('')
++}
++
++/** The box that follows the cursor over anything marked `data-item` (an item id, or a key `register`ed). */
++export class Tooltip {
++  private el: HTMLDivElement
++  private frame?: Frame
++  private extra = new Map<string, ItemInfo>()
++  private over?: string
++  private sig = ''
++  private at = { x: 0, y: 0 }
++
++  constructor(private ctx: () => TipContext) {
++    this.el = document.createElement('div')
++    this.el.className = 'mctip hidden'
++    document.body.appendChild(this.el)
++    document.addEventListener('mousemove', (e) => this.move(e))
++    document.addEventListener('mousedown', () => this.hide())
++  }
++
++  /** An item that is not in the frame (a recipe's result, a material it needs). */
++  register(key: string, info: ItemInfo): void {
++    this.extra.set(key, info)
++  }
++
++  onFrame(f: Frame): void {
++    this.frame = f
++    // the item under the cursor may have changed (it burned, it was eaten) or gone
++    if (this.over) this.show(this.over)
++  }
++
++  private find(key: string): ItemInfo | undefined {
++    const f = this.frame
++    if (f) {
++      for (const s of f.player.slots) if (s?.item.id === key) return s.item
++      if (f.player.held?.id === key) return f.player.held
++      const c = f.container?.contents.find((i) => i.id === key)
++      if (c) return c
++    }
++    return this.extra.get(key)
++  }
++
++  private move(e: MouseEvent): void {
++    this.at = { x: e.clientX, y: e.clientY }
++    const host = (e.target as HTMLElement | null)?.closest?.('[data-item]') as HTMLElement | null
++    const key = host?.dataset.item
++    if (!key) return this.hide()
++    this.show(key)
++  }
++
++  private show(key: string): void {
++    const it = this.find(key)
++    if (!it) return this.hide()
++    this.over = key
++    const sig = `${key}|${locale.value}|${JSON.stringify(it)}`
++    if (sig !== this.sig) {
++      this.sig = sig
++      this.el.innerHTML = tooltipHtml(it, this.ctx())
++    }
++    this.el.classList.remove('hidden')
++    // Minecraft's place: up and to the right of the cursor, kept on screen
++    const r = this.el.getBoundingClientRect()
++    let x = this.at.x + 14
++    let y = this.at.y - 14
++    if (x + r.width > window.innerWidth - 4) x = this.at.x - 14 - r.width
++    if (y + r.height > window.innerHeight - 4) y = window.innerHeight - 4 - r.height
++    this.el.style.transform = `translate(${Math.max(4, x)}px, ${Math.max(4, y)}px)`
++  }
++
++  hide(): void {
++    if (!this.over) return
++    this.over = undefined
++    this.el.classList.add('hidden')
++  }
++}
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 69a974a1..edbf3caa 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -21,7 +21,7 @@ import {
+   type ResolveReply,
+   type WorldIndex,
+ } from '@lsw/engine'
+-import { BASE_RULES, STORY_RULES, buildOntology, decodeChunk, decodeMap, type RawChunk } from '@lsw/content'
++import { BASE_RULES, RECIPE_BY_ID, STORY_RULES, buildOntology, decodeChunk, decodeMap, type RawChunk } from '@lsw/content'
+ import type { FromWorker, LibraryView, RecordView, Tile, ToWorker } from './protocol.ts'
+ 
+ const TICK_MS = 100
+@@ -32,6 +32,8 @@ let index: WorldIndex
+ let game: Game | undefined
+ let moveDir: Dir | null = null
+ let walk = false
++/** Space is held: the player strikes whenever the last blow's cooldown allows. */
++let attacking = false
+ /** Where the mouse points, the open chest panel, and whether time is stopped (a menu or a dialogue is open). */
+ let aimTile: Tile | undefined
+ let panel: string | undefined
+@@ -228,6 +230,7 @@ function loop(): void {
+   const stopped = paused || !!eng.world.state.question || !!panel
+   if (!stopped) {
+     if (moveDir) eng.movePlayer(moveDir, walk)
++    if (attacking) eng.controls.strike()
+     eng.tick()
+   }
+   if (game.neededMaps().length) void ensureMaps()
+@@ -310,6 +313,11 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         await start({ t: 'init', base, library }, true)
+         break
+       }
++      case 'attack':
++        attacking = m.on
++        // the first blow lands on the press, not on the next tick
++        if (m.on && !paused && !panel && !game?.engine.world.state.question) game?.engine.controls.strike()
++        break
+       case 'move':
+         moveDir = m.dir
+         walk = !!m.walk
+@@ -349,17 +357,25 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         game?.engine.controls.cycle(m.dir)
+         break
+       case 'row':
+-        game?.engine.controls.nextRow()
++        game?.engine.controls.nextRow(m.dir)
+         break
+       case 'swap':
+         game?.engine.controls.swap(m.a, m.b)
+         break
++      case 'quickMove':
++        game?.engine.controls.quickMove(m.slot)
++        break
+       case 'drop':
+         game?.engine.controls.drop(m.slot, m.all)
+         break
+       case 'organize':
+         game?.engine.controls.organize()
+         break
++      case 'craft': {
++        const r = RECIPE_BY_ID[m.id]
++        if (r) game?.engine.controls.craft(r)
++        break
++      }
+       case 'transfer':
+         if (game && panel) game.engine.controls.transfer(panel, m.from, m.item, m.all)
+         break
+diff --git a/packages/content/src/chunk.ts b/packages/content/src/chunk.ts
+index c2ff1d20..a195c7d6 100644
+--- a/packages/content/src/chunk.ts
++++ b/packages/content/src/chunk.ts
+@@ -18,6 +18,7 @@ export interface RawMap {
+   light?: MapData['light']
+   anchors?: MapData['anchors']
+   regions?: MapData['regions']
++  forage?: MapData['forage']
+ }
+ 
+ export interface RawChunk {
+@@ -43,6 +44,7 @@ export function decodeMap(m: RawMap): MapData {
+     light: m.light,
+     anchors: m.anchors,
+     regions: m.regions,
++    forage: m.forage,
+   }
+ }
+ 
+diff --git a/packages/content/src/index.ts b/packages/content/src/index.ts
+index f9a3e5aa..87da6de7 100644
+--- a/packages/content/src/index.ts
++++ b/packages/content/src/index.ts
+@@ -1,5 +1,6 @@
+ export * from './ontology.ts'
+ export * from './items.ts'
++export * from './recipes.ts'
+ export * from './rules.ts'
+ export * from './chunk.ts'
+ export * from './ford.ts'
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index d838c7da..ee816942 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -124,20 +124,22 @@ export const FORMS: Form[] = [
+   W('item/vessel/plate', 'Plate', '盘子', 'item:plate', { materials: ['wood', 'clay', 'silver'], where: { home: 2, inn: 2 } }),
+   W('item/vessel/pot', 'Cooking Pot', '锅', 'item:pot', { tags: ['metal', 'conductive'], where: { home: 1, inn: 1 } }),
+   // food
+-  W('item/food/bread', 'Bread', '面包', 'item:bread', { tags: ['edible', 'flammable'], props: { heal: 5 }, where: { home: 2, inn: 3, shop: 1, npc: 0.5 } }),
+-  W('item/food/apple', 'Apple', '苹果', 'item:apple', { tags: ['edible', 'fruit'], props: { heal: 3 }, where: { home: 2, farm: 2, shop: 1, npc: 0.5 } }),
+-  W('item/food/cheese', 'Cheese', '奶酪', 'item:cheese', { tags: ['edible'], props: { heal: 4 }, where: { home: 1, inn: 2 } }),
+-  W('item/food/fish/raw', 'Raw Fish', '生鱼', 'item:fish', { tags: ['raw', 'cookable'], props: { heal: 2, cookedType: 'item/food/fish/cooked' }, where: { home: 1, inn: 1, shop: 0.5 } }),
+-  W('item/food/fish/cooked', 'Grilled Fish', '烤鱼', 'item:fish_cooked', { tags: ['cooked'], props: { heal: 8 }, where: { inn: 1 } }),
+-  W('item/food/meat/raw', 'Raw Meat', '生肉', 'item:meat', { tags: ['raw', 'cookable'], props: { heal: 2, cookedType: 'item/food/meat/cooked' }, where: { home: 1, inn: 1, farm: 1 } }),
+-  W('item/food/meat/cooked', 'Roast Meat', '烤肉', 'item:meat_cooked', { tags: ['cooked'], props: { heal: 10 }, where: { inn: 1 } }),
+-  W('item/food/mushroom/raw', 'Mushroom', '蘑菇', 'item:mushroom', { tags: ['raw', 'cookable'], props: { heal: 2, cookedType: 'item/food/mushroom/roasted' }, where: { wild: 3, dungeon: 1 } }),
+-  W('item/food/mushroom/roasted', 'Roasted Mushroom', '烤蘑菇', 'item:mushroom', { tags: ['cooked'], props: { heal: 5 }, where: {} }),
+-  W('item/food/berries', 'Berries', '浆果', 'item:berries', { tags: ['edible', 'fruit'], props: { heal: 2 }, where: { wild: 3, farm: 1 } }),
+-  W('item/food/egg/raw', 'Egg', '鸡蛋', 'item:egg', { tags: ['raw', 'fragile', 'cookable'], props: { heal: 1, cookedType: 'item/food/egg/boiled' }, where: { farm: 2, home: 1 } }),
+-  W('item/food/egg/boiled', 'Boiled Egg', '熟鸡蛋', 'item:egg', { tags: ['cooked'], props: { heal: 4 }, where: {} }),
+-  W('item/food/pie', 'Pie', '馅饼', 'item:pie', { tags: ['edible', 'flammable'], props: { heal: 9 }, where: { inn: 1, home: 0.5 } }),
+-  W('item/food/honey', 'Honey Jar', '蜂蜜罐', 'item:honey', { tags: ['edible', 'sticky', 'clay'], props: { heal: 6 }, where: { farm: 0.5, shop: 0.5 } }),
++  W('item/food/bread', 'Bread', '面包', 'item:bread', { tags: ['edible', 'flammable'], props: { heal: 5, food: 5 }, where: { home: 2, inn: 3, shop: 1, npc: 0.5 } }),
++  W('item/food/apple', 'Apple', '苹果', 'item:apple', { tags: ['edible', 'fruit'], props: { heal: 3, food: 4 }, where: { home: 2, farm: 2, shop: 1, npc: 0.5 } }),
++  W('item/food/cheese', 'Cheese', '奶酪', 'item:cheese', { tags: ['edible'], props: { heal: 4, food: 4 }, where: { home: 1, inn: 2 } }),
++  W('item/food/fish/raw', 'Raw Fish', '生鱼', 'item:fish', { tags: ['edible', 'raw', 'cookable'], props: { heal: 2, food: 2, cookedType: 'item/food/fish/cooked' }, where: { home: 1, inn: 1, shop: 0.5 } }),
++  W('item/food/fish/cooked', 'Grilled Fish', '烤鱼', 'item:fish_cooked', { tags: ['edible', 'cooked'], props: { heal: 8, food: 5 }, where: { inn: 1 } }),
++  W('item/food/meat/raw', 'Raw Beef', '生牛肉', 'item:meat', { tags: ['edible', 'raw', 'cookable'], props: { heal: 2, food: 3, cookedType: 'item/food/meat/cooked' }, where: { home: 1, inn: 1, farm: 1 } }),
++  W('item/food/meat/cooked', 'Steak', '牛排', 'item:meat_cooked', { tags: ['edible', 'cooked'], props: { heal: 10, food: 8 }, where: { inn: 1 } }),
++  W('item/food/chicken/raw', 'Raw Chicken', '生鸡肉', 'item:chicken', { tags: ['edible', 'raw', 'cookable'], props: { heal: 1, food: 2, cookedType: 'item/food/chicken/cooked' }, where: { farm: 1 } }),
++  W('item/food/chicken/cooked', 'Roast Chicken', '烤鸡肉', 'item:chicken_cooked', { tags: ['edible', 'cooked'], props: { heal: 7, food: 6 }, where: { inn: 0.5 } }),
++  W('item/food/mushroom/raw', 'Mushroom', '蘑菇', 'item:mushroom', { tags: ['edible', 'raw', 'cookable'], props: { heal: 2, food: 1, cookedType: 'item/food/mushroom/roasted' }, where: { wild: 3, dungeon: 1 } }),
++  W('item/food/mushroom/roasted', 'Roasted Mushroom', '烤蘑菇', 'item:mushroom', { tags: ['edible', 'cooked'], props: { heal: 5, food: 4 }, where: {} }),
++  W('item/food/berries', 'Berries', '浆果', 'item:berries', { tags: ['edible', 'fruit'], props: { heal: 2, food: 2 }, where: { wild: 3, farm: 1 } }),
++  W('item/food/egg/raw', 'Egg', '鸡蛋', 'item:egg', { tags: ['edible', 'raw', 'fragile', 'cookable'], props: { heal: 1, food: 1, cookedType: 'item/food/egg/boiled' }, where: { farm: 2, home: 1 } }),
++  W('item/food/egg/boiled', 'Boiled Egg', '熟鸡蛋', 'item:egg_boiled', { tags: ['edible', 'cooked'], props: { heal: 4, food: 3 }, where: {} }),
++  W('item/food/pie', 'Pie', '馅饼', 'item:pie', { tags: ['edible', 'flammable'], props: { heal: 9, food: 8 }, where: { inn: 1, home: 0.5 } }),
++  W('item/food/honey', 'Honey Jar', '蜂蜜罐', 'item:honey', { tags: ['edible', 'sticky', 'clay'], props: { heal: 6, food: 6 }, where: { farm: 0.5, shop: 0.5 } }),
+   W('item/food/wine', 'Wine Bottle', '葡萄酒', 'item:wine', { tags: ['drinkable', 'glass', 'fragile', 'liquid', 'alcohol'], props: { heal: 3 }, where: { inn: 3, home: 0.5 } }),
+   W('item/food/ale', 'Mug of Ale', '一杯麦酒', 'item:ale', { tags: ['drinkable', 'liquid', 'alcohol'], props: { heal: 2 }, where: { inn: 3 } }),
+   // potions
+@@ -150,10 +152,11 @@ export const FORMS: Form[] = [
+   W('item/material/plank', 'Plank', '木板', 'item:plank', { tags: ['wooden', 'flammable'], where: { smithy: 1, farm: 0.5 } }),
+   W('item/material/stick', 'Stick', '树枝', 'item:stick', { tags: ['wooden', 'flammable', 'fuel'], where: { wild: 3 } }),
+   W('item/material/stone', 'Stone', '石块', 'item:stone', { tags: ['stone', 'heavy'], where: { wild: 3, dungeon: 2 } }),
++  W('item/material/grass', 'Cut Grass', '干草', 'item:grass', { tags: ['plant', 'flammable', 'fuel', 'fiber'], where: { wild: 3, farm: 1 } }),
+   W('item/material/coal', 'Coal', '煤炭', 'item:coal', { tags: ['flammable', 'fuel', 'mineral'], where: { smithy: 2, dungeon: 1 } }),
+   W('item/material/iron_ore', 'Iron Ore', '铁矿石', 'item:ore', { tags: ['mineral', 'metal', 'ore'], where: { dungeon: 2, smithy: 1 } }),
+   W('item/material/gold_ore', 'Gold Ore', '金矿石', 'item:ore_gold', { tags: ['mineral', 'metal', 'ore', 'precious'], where: { dungeon: 0.5 } }),
+-  W('item/material/herb', 'Herb', '草药', 'item:herb', { tags: ['plant', 'flammable', 'medicinal', 'edible'], props: { heal: 3 }, where: { wild: 3, temple: 1, farm: 0.5 } }),
++  W('item/material/herb', 'Herb', '草药', 'item:herb', { tags: ['plant', 'flammable', 'medicinal', 'edible'], props: { heal: 3, food: 1 }, where: { wild: 3, temple: 1, farm: 0.5 } }),
+   W('item/material/fireweed', 'Fireweed', '火焰草', 'item:herb_red', { tags: ['plant', 'flammable', 'fiery', 'reagent'], where: { wild: 1, library: 0.5 } }),
+   W('item/material/frostcap', 'Frostcap', '霜盖菇', 'item:mushroom_blue', { tags: ['fungus', 'icy', 'reagent'], where: { wild: 0.8, dungeon: 0.5 } }),
+   W('item/material/feather', 'Feather', '羽毛', 'item:feather', { tags: ['light', 'flammable'], where: { wild: 1, farm: 1 } }),
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index cc9383ca..c9642935 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -102,6 +102,7 @@ export const STATUSES: StatusDef[] = [
+   { id: 'watered', name: { en: 'watered', zh: '浇过水' }, duration: 1200, overlay: 'wet' },
+   { id: 'fertilized', name: { en: 'fertilized', zh: '施过肥' } },
+   { id: 'rooting', name: { en: 'rooting', zh: '正在扎根' }, duration: 28800 },
++  { id: 'laying', name: { en: 'laying', zh: '快下蛋了' }, duration: 1800 },
+   // ice that magic or a creature made: it thaws back to water
+   { id: 'chilled', name: { en: 'thin ice', zh: '薄冰' }, duration: 1500 },
+   // a mechanism that needs mending (the ferry winch whose rope snapped)
+@@ -173,7 +174,7 @@ const actorTypes: TypeDef[] = [
+     props: { hp: 20, maxHp: 20, atk: 1, def: 0, speed: 2 },
+     sprite: 'person',
+   }),
+-  P('actor/person/player', 'you', '你', { props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2 } }),
++  P('actor/person/player', 'you', '你', { props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2, hunger: 20, maxHunger: 20 } }),
+   ...PERSON_ROLES.map(([id, en, zh]) => P(`actor/person/${id}`, en, zh)),
+   P('actor/creature', 'creature', '怪物', { tags: ['creature', 'living', 'faction:wild'], props: { hp: 10, maxHp: 10, atk: 2, def: 0, speed: 6 } }),
+   P('actor/creature/slime', 'slime', '史莱姆', { tags: ['slime', 'gelatinous'], sprite: 'creature:slime', props: { hp: 9, maxHp: 9, atk: 2, speed: 7 } }),
+@@ -198,6 +199,10 @@ const actorTypes: TypeDef[] = [
+   P('actor/creature/imp/fire_imp', 'fire imp', '火焰小鬼', { props: { hp: 12, maxHp: 12, atk: 3, speed: 5, element: 'fire' } }),
+   P('actor/creature/wisp', 'wisp', '鬼火', { tags: ['spectral', 'charged'], sprite: 'creature:wisp' }),
+   P('actor/creature/wisp/storm_wisp', 'storm wisp', '风暴鬼火', { props: { hp: 9, maxHp: 9, atk: 3, speed: 4, element: 'lightning' } }),
++  // the meadow's animals: passive, they run when struck, and leave food behind (drop × drops)
++  P('actor/creature/animal', 'animal', '动物', { tags: ['animal'] }),
++  P('actor/creature/animal/cow', 'cow', '牛', { tags: ['livestock', 'furry'], sprite: 'creature:cow', props: { hp: 10, maxHp: 10, atk: 0, speed: 7, drop: 'item/food/meat/raw', drops: 2 } }),
++  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', props: { hp: 4, maxHp: 4, atk: 0, speed: 5, drop: 'item/food/chicken/raw', drops: 1 } }),
+   P('actor/creature/crab', 'giant crab', '巨蟹', { tags: ['shelled', 'watery'], sprite: 'creature:crab', props: { hp: 20, maxHp: 20, atk: 4, def: 3, speed: 7 } }),
+ ]
+ 
+@@ -261,7 +266,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/sacred/gravestone', 'gravestone', '墓碑', ['readable']),
+   F('fixture/sacred/seal_stone', 'seal stone', '封印石', ['ancient', 'runic']),
+   F('fixture/nature', 'natural feature', '自然物', [], { solid: true }),
+-  F('fixture/nature/boulder', 'boulder', '巨石', ['stone', 'rock', 'mineable']),
++  F('fixture/nature/boulder', 'boulder', '巨石', ['stone', 'rock', 'mineable'], { props: { cracks: 0 } }),
+   F('fixture/nature/haystack', 'haystack', '干草垛', ['plant', 'flammable', 'dry']),
+   F('fixture/nature/logpile', 'log pile', '柴堆', ['wooden', 'flammable']),
+   F('fixture/nature/logpile/stack', 'firewood', '柴垛', [], { sprite: 'fixture:firewood' }),
+diff --git a/packages/content/src/recipes.ts b/packages/content/src/recipes.ts
+new file mode 100644
+index 00000000..282005ae
+--- /dev/null
++++ b/packages/content/src/recipes.ts
+@@ -0,0 +1,32 @@
++// The crafting panel's recipes (Don't Starve's first tools): what each uses up from what the
++// player carries, and the item it makes. The tools are the catalogue's own forms in stone, so
++// the rules that answer an axe or a pickaxe answer them too.
++
++import { Rng, type Recipe, type Text } from '@lsw/engine'
++import { FORM_BY_ID, makeItem } from './items.ts'
++
++const STICK = 'item/material/stick'
++const STONE = 'item/material/stone'
++const GRASS = 'item/material/grass'
++
++/** A tool of the catalogue made of `material`, common and without an element. */
++function tool(id: string, form: string, material: string, needs: Recipe['needs']): Recipe {
++  const f = FORM_BY_ID[form]
++  const make = makeItem(new Rng(0), f, { material, quality: 'common', element: null })
++  return { id, name: make.name as Text, sprite: f.sprite, needs, make }
++}
++
++export const RECIPES: Recipe[] = [
++  tool('stone-axe', 'item/weapon/blade/axe', 'stone', [
++    { type: STICK, count: 1 },
++    { type: STONE, count: 1 },
++    { type: GRASS, count: 1 },
++  ]),
++  tool('stone-pickaxe', 'item/tool/pickaxe', 'stone', [
++    { type: STICK, count: 2 },
++    { type: STONE, count: 2 },
++    { type: GRASS, count: 1 },
++  ]),
++]
++
++export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]))
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index bf0c6100..dbddb5b3 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -199,9 +199,24 @@ const USING: Rule[] = [
+     id: 'core/eat',
+     confirm: { en: 'Eat {instrument}?', zh: '要吃掉{instrument}吗？' },
+     on: 'interaction',
++    doc: "Food feeds hunger only (Minecraft): health comes back from being well fed, not from the bite.",
+     when: { verb: ['interact'], target: { self: true }, instrument: { tags: ['edible'] } },
++    do: [
++      // hunger restored: the food's own `food` (bread 5, steak 8, of a bar of 20)
++      { op: 'feed', of: 'actor', amount: { prop: 'food', of: 'instrument' } },
++      log('You eat {instrument}.', '你吃掉了{instrument}。'),
++      { op: 'destroy', of: 'instrument' },
++    ],
++  }),
++  base({
++    id: 'core/eat-medicine',
++    confirm: { en: 'Eat {instrument}?', zh: '要吃掉{instrument}吗？' },
++    on: 'interaction',
++    doc: 'Medicine eaten (a healing herb) heals as well as it feeds.',
++    when: { verb: ['interact'], target: { self: true }, instrument: { tags: ['edible', 'medicinal'] } },
+     do: [
+       { op: 'heal', of: 'actor', amount: { prop: 'heal', of: 'instrument', add: 1 } },
++      { op: 'feed', of: 'actor', amount: { prop: 'food', of: 'instrument' } },
+       vfx('heal', 'actor'),
+       log('You eat {instrument}.', '你吃掉了{instrument}。'),
+       { op: 'destroy', of: 'instrument' },
+@@ -337,6 +352,20 @@ const USING: Rule[] = [
+     when: { verb: ['interact'], target: { tags: ['mineable'] }, instrument: { tags: ['tool:pickaxe'] } },
+     do: [{ op: 'spawn', type: 'item/material/stone', at: 'tileOf:actor' }, vfx('dust'), log('Chips of stone fly.', '石屑纷飞。')],
+   }),
++  base({
++    id: 'mine/crack',
++    doc: 'A pickaxe cracks a boulder; it holds for two blows.',
++    on: 'interaction',
++    when: { verb: ['interact'], target: { kind: 'fixture', tags: ['mineable', 'rock'], props: { cracks: { lt: 2 } } }, instrument: { tags: ['tool:pickaxe'] } },
++    do: [{ op: 'addProp', of: 'target', key: 'cracks', delta: 1 }, { op: 'spawn', type: 'item/material/stone', at: 'tileOf:actor' }, vfx('dust'), log('The pickaxe cracks {target}.', '镐子在{target}上凿出了裂缝。')],
++  }),
++  base({
++    id: 'mine/break',
++    doc: 'The third blow breaks the boulder into stones.',
++    on: 'interaction',
++    when: { verb: ['interact'], target: { kind: 'fixture', tags: ['mineable', 'rock'], props: { cracks: { gte: 2 } } }, instrument: { tags: ['tool:pickaxe'] } },
++    do: [{ op: 'spawn', type: 'item/material/stone', at: 'tileOf:target', count: 2 }, { op: 'destroy', of: 'target' }, vfx('dust'), log('{target} breaks apart.', '{target}碎开了。')],
++  }),
+   base({
+     id: 'core/mine-rock',
+     on: 'interaction',
+@@ -1140,8 +1169,36 @@ const DEFEAT: Rule[] = [
+     id: 'combat/defeat',
+     on: 'defeat',
+     when: { target: { kind: 'actor', notTags: ['essential'] } },
+-    do: [{ op: 'dropContents', of: 'target' }, vfx('poof', 'tileOf:target'), log('{target} is defeated.', '{target}被打倒了。'), { op: 'destroy', of: 'target' }],
++    do: [
++      // what it carried and what it leaves behind (a cow's meat: `drops` of its `drop`) lie where it fell, taken with F
++      { op: 'dropContents', of: 'target', still: true },
++      { op: 'spawn', type: '@prop:target.drop', at: 'tileOf:target', count: { prop: 'drops', of: 'target' }, still: true },
++      // whoever struck the last blow learns from it: experience as much as the foe's full health
++      { op: 'gainXp', of: 'actor', amount: { prop: 'maxHp', of: 'target' } },
++      vfx('poof', 'tileOf:target'),
++      log('{target} is defeated.', '{target}被打倒了。'),
++      { op: 'destroy', of: 'target' },
++    ],
++  }),
++]
++
++// ------------------------------------------------------------------ animals
++
++const ANIMALS: Rule[] = [
++  base({
++    id: 'animal/lay-egg',
++    doc: 'A hen lays an egg where she stands, then starts on the next.',
++    on: 'expire',
++    when: { status: ['laying'], target: { kind: 'actor', tags: ['lays-eggs'] } },
++    do: [{ op: 'spawn', type: 'item/food/egg/raw', at: 'tileOf:target', still: true }, { op: 'addStatus', of: 'target', status: 'laying' }],
++  }),
++  base({
++    id: 'animal/graze',
++    doc: 'A grazing animal pays no mind to what it comes up to (grass, flowers, a fence, another beast); it only grazes on.',
++    on: 'meet',
++    when: { actor: { kind: 'actor', tags: ['animal'] } },
++    do: [{ op: 'addProp', of: 'actor', key: 'grazed', delta: 1 }],
+   }),
+ ]
+ 
+-export const BASE_RULES: Rule[] = [...TAKING, ...HANDS, ...USING, ...WOOD, ...BUILD, ...FARM, ...HITS, ...STATUS, ...ENTER, ...WORLD, ...DEFEAT]
++export const BASE_RULES: Rule[] = [...TAKING, ...HANDS, ...USING, ...WOOD, ...BUILD, ...FARM, ...HITS, ...STATUS, ...ENTER, ...WORLD, ...DEFEAT, ...ANIMALS]
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 0170e5f1..c298b012 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -10,19 +10,22 @@
+ // acts on the top one, a long press (the chooser) on any of them. Only the view knows what is
+ // drawn where, so it hands the stack over with the aim; without one (the keyboard, a test), the
+ // stack is what stands on the tile.
++// Besides the four, Space is the attack key: a blow straight ahead with the held weapon (or a
++// fist), on the press and again while held (`strike`). It adds no verb: left click with a
++// weapon makes the same blow, aimed at a spot.
+ // Also here: the inventory's slots (row 1 is the toolbar, the selected slot is what is held),
+ // the magnet that pulls dropped items in, and the yes/no question asked before sleeping or
+ // eating (the host stops time while it is open).
+ 
+ import type { Engine, Resolution } from './engine.ts'
+-import type { Aim, Dir, Entity, GameEvent, Id, Plan, Pos, Ref, Text, Verb } from './types.ts'
++import type { Aim, Dir, Entity, GameEvent, Id, Plan, Pos, Recipe, Ref, Text, Verb } from './types.ts'
+ 
+ /** The four inputs (design.md §5.2). */
+ export type Key = Plan['key']
+ 
+-/** Slots per row (the toolbar is row 1) and in all. */
++/** Slots per row (the toolbar is row 1) and in all: three rows, Stardew's bag. */
+ export const ROW = 10
+-export const SLOT_COUNT = 10
++export const SLOT_COUNT = 30
+ /** Dropped items within this many tiles fly into the bag (Stardew: 128 px, two tiles). */
+ export const MAGNET = 2
+ 
+@@ -46,6 +49,7 @@ const LABELS: [string, Text][] = [
+   ['core/put-on-surface', { en: 'Set {instrument} on {target}', zh: '把{instrument}放在{target}上' }],
+   ['core/put-down', { en: 'Place {instrument}', zh: '放下{instrument}' }],
+   ['core/eat', { en: 'Eat {instrument}', zh: '吃掉{instrument}' }],
++  ['core/eat-medicine', { en: 'Eat {instrument}', zh: '吃掉{instrument}' }],
+   ['core/drink', { en: 'Drink {instrument}', zh: '喝掉{instrument}' }],
+   ['core/fill-water', { en: 'Fill {instrument}', zh: '装满{instrument}' }],
+   ['core/douse', { en: 'Douse {target}', zh: '浇灭{target}' }],
+@@ -242,6 +246,12 @@ export class Controls {
+ 
+   // ---------------------------------------------------------------- running
+ 
++  /** The attack key: a blow in the facing direction (the engine's cooldown paces a held key). */
++  strike(): void {
++    if (this.eng.busy(this.w.player)) return
++    this.eng.playerAttack()
++  }
++
+   /** Run a plan: an attack, or the interaction (unless it must ask first). Returns the container to open, if any. */
+   run(plan: Plan, confirmed = false): { panel?: Id } {
+     const eng = this.eng
+@@ -376,15 +386,25 @@ export class Controls {
+     this.select(i)
+   }
+ 
+-  /** Tab: the next row of the bag becomes the toolbar. */
+-  nextRow(): void {
++  /** Tab: the next row of the bag becomes the toolbar (Shift+Tab: the last row). The selected column stays. */
++  nextRow(dir: 1 | -1 = 1): void {
+     const p = this.w.player
+     const slots = p.slots ?? []
++    if (this.eng.busy(p)) return
+     this.stow()
+-    p.slots = [...slots.slice(ROW), ...slots.slice(0, ROW)]
++    const n = dir === 1 ? ROW : slots.length - ROW
++    p.slots = [...slots.slice(n), ...slots.slice(0, n)]
+     this.sync()
+   }
+ 
++  /** Shift+click in the menu: a stack moves between the toolbar and the rest of the bag, to the first free slot there. */
++  quickMove(i: number): void {
++    const slots = this.w.player.slots
++    if (!slots?.[i]) return
++    const [from, to] = i < ROW ? [ROW, SLOT_COUNT] : [0, ROW]
++    for (let j = from; j < to; j++) if (!slots[j]) return this.swap(i, j)
++  }
++
+   /** Move or swap two slots (the inventory menu). */
+   swap(a: number, b: number): void {
+     const slots = this.w.player.slots
+@@ -438,6 +458,38 @@ export class Controls {
+     this.sync()
+   }
+ 
++  // ---------------------------------------------------------------- crafting
++
++  /** How many of a type the player carries (bag and hand). */
++  count(type: string): number {
++    let n = 0
++    for (const items of this.carried().values()) for (const e of items) if (e.type === type && !e.frozenBy) n++
++    return n
++  }
++
++  canCraft(r: Recipe): boolean {
++    return r.needs.every((n) => this.count(n.type) >= n.count)
++  }
++
++  /** The crafting panel: use up what the recipe needs from what is carried, and the made item goes into the bag. */
++  craft(r: Recipe): boolean {
++    const w = this.w
++    const p = w.player
++    if (this.eng.busy(p) || !this.canCraft(r)) return false
++    this.stow()
++    for (const n of r.needs) {
++      // the bag's first: the hand keeps what it holds while there are others of its kind
++      const pool = [...this.carried().values()].flat().filter((e) => e.type === n.type && !e.frozenBy)
++      pool.sort((a, b) => Number(a.id === p.held) - Number(b.id === p.held))
++      for (const e of pool.slice(0, n.count)) w.destroy(e)
++    }
++    const made = w.create(r.make.type, { on: 'inside', holder: p.id }, structuredClone(r.make))
++    const here = w.posOf(p)
++    if (here) w.fx.push({ t: 'pickup', item: made.id, sprite: r.sprite, name: r.name, map: here.map, x: here.x, y: here.y })
++    this.sync()
++    return true
++  }
++
+   // ---------------------------------------------------------------- the magnet
+ 
+   /** Dropped items within MAGNET tiles fly into the bag while there is room. */
+diff --git a/packages/engine/src/creatures.ts b/packages/engine/src/creatures.ts
+index 16fc3538..aee15546 100644
+--- a/packages/engine/src/creatures.ts
++++ b/packages/engine/src/creatures.ts
+@@ -2,10 +2,12 @@
+ // (Engine.hostileTo: its foes, and the factions its own are hostile to when its temper says so)
+ // that it can see; otherwise it keeps near home — by day its home, after dark where it roams.
+ // Creatures that fear fire never come near a lit or burning thing, nor chase anyone who stands
+-// by one. Attacks are ordinary `hit` events, so every elemental reaction is a rule.
++// by one. Attacks are ordinary `hit` events, so every elemental reaction is a rule. A passive
++// creature (a cow, a hen) never attacks: it runs from whoever struck it (Minecraft's panic).
+ 
+ import { isNight } from './calendar.ts'
+ import type { Engine } from './engine.ts'
++import { astar } from './path.ts'
+ import type { Dir, Entity, Pos } from './types.ts'
+ import { DIRS, FIRE_RADIUS } from './types.ts'
+ 
+@@ -38,6 +40,12 @@ export function stepCreatures(eng: Engine, active: string): void {
+       const d = Math.abs(o.place.x - x) + Math.abs(o.place.y - y)
+       if (d <= ai.sight && d < best && safe(o.place.x, o.place.y)) (target = o), (best = d)
+     }
++    if (target && target.place.on === 'tile' && ai.behaviour === 'passive') {
++      ai.state = 'flee'
++      if (!towards(eng, e, x - target.place.x, y - target.place.y, safe)) wander(eng, e, safe)
++      eng.setCooldown(e.id, Math.max(2, Math.floor(speed / 2)))
++      continue
++    }
+     if (target && target.place.on === 'tile') {
+       ai.state = 'chase'
+       const dx = target.place.x - x
+@@ -53,7 +61,7 @@ export function stepCreatures(eng: Engine, active: string): void {
+         eng.setCooldown(e.id, speed)
+         continue
+       }
+-      if (!towards(eng, e, dx, dy, safe)) wander(eng, e, safe)
++      if (!go(eng, e, target.place.x, target.place.y, safe)) wander(eng, e, safe)
+       eng.setCooldown(e.id, speed)
+       continue
+     }
+@@ -62,7 +70,7 @@ export function stepCreatures(eng: Engine, active: string): void {
+     const hy = home.y - y
+     if (Math.abs(hx) + Math.abs(hy) > 4) {
+       ai.state = 'return'
+-      towards(eng, e, hx, hy, safe)
++      go(eng, e, home.x, home.y, safe)
+     } else {
+       ai.state = 'idle'
+       if (w.rand() < 0.3) wander(eng, e, safe)
+@@ -79,6 +87,42 @@ function wander(eng: Engine, e: Entity, safe: (x: number, y: number) => boolean)
+   return safe(e.place.x + dx, e.place.y + dy) && eng.step(e, d)
+ }
+ 
++/**
++ * One step toward (gx, gy): along a detour it is already following to there; else the greedy
++ * step; and when that is blocked (a clump of trees in the way), a path around (A*, over the
++ * ground as it is) that it then keeps to, so it does not slide back into the same corner. A
++ * fire's reach still stops it.
++ */
++function go(eng: Engine, e: Entity, gx: number, gy: number, safe: (x: number, y: number) => boolean): boolean {
++  const ai = e.ai!
++  if (e.place.on !== 'tile') return false
++  const d = ai.detour
++  if (d && (d.x !== gx || d.y !== gy || !d.path.length)) delete ai.detour
++  if (ai.detour) {
++    if (stepTo(eng, e, ai.detour.path[0], safe)) {
++      ai.detour.path.shift()
++      return true
++    }
++    delete ai.detour
++  }
++  if (towards(eng, e, gx - e.place.x, gy - e.place.y, safe)) return true
++  const w = eng.world
++  const { map, x, y } = e.place
++  const m = w.map(map)
++  const path = m && astar(m.width, m.height, (px, py) => w.passable(map, px, py) || (px === gx && py === gy), x, y, gx, gy, 2000)
++  if (!path?.length || !stepTo(eng, e, path[0], safe)) return false
++  ai.detour = { x: gx, y: gy, path: path.slice(1) }
++  return true
++}
++
++/** One step onto a neighbouring tile, if it is safe. */
++function stepTo(eng: Engine, e: Entity, [nx, ny]: [number, number], safe: (x: number, y: number) => boolean): boolean {
++  if (e.place.on !== 'tile' || !safe(nx, ny)) return false
++  const { x, y } = e.place
++  if (Math.abs(nx - x) + Math.abs(ny - y) !== 1) return false
++  return eng.step(e, nx > x ? 'right' : nx < x ? 'left' : ny > y ? 'down' : 'up')
++}
++
+ /** Greedy step reducing distance along the longer axis first (never into a fire's reach). */
+ function towards(eng: Engine, e: Entity, dx: number, dy: number, safe: (x: number, y: number) => boolean): boolean {
+   if (e.place.on !== 'tile') return false
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index cc252900..80669d1d 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -7,9 +7,11 @@ import type { Amount, Effect, Entity, GameEvent, Place, Pos, Ref, RoleRef, Rule,
+ import { NO_EXPIRY } from './world.ts'
+ import { GIVEN_LINE, chooseLine, raiseTopic } from './people.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
++import { gainXp } from './progression.ts'
++import { setHunger } from './hunger.ts'
+ 
+ export const PRIMITIVES: Record<Effect['op'], string> = {
+-  spawn: 'spawn {type, at, into?: tile|contents|hand, count?: number | {prop, of}} — create new entities; type may be "@prop:<role>.<key>" (a crop\'s yieldType), count may read a prop (the planks in a frame)',
++  spawn: 'spawn {type, at, into?: tile|contents|hand, count?: number | {prop, of}, still?} — create new entities; type may be "@prop:<role>.<key>" (a crop\'s yieldType), count may read a prop (the planks in a frame); items on the ground pop out for the player\'s magnet unless still (then they are taken with F)',
+   destroy: 'destroy {of} — remove an entity (and everything it holds)',
+   transform: 'transform {of, into} — change an entity\'s type in place',
+   moveTo: 'moveTo {of, to, into?: tile|contents|hand} — move an entity to a role\'s tile / contents / hand',
+@@ -21,6 +23,8 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   removeTag: 'removeTag {of, tag}',
+   damage: 'damage {of, amount, element?, mul?, pierce?} — reduce hp (defense applies unless pierce)',
+   heal: 'heal {of, amount}',
++  feed: 'feed {of, amount} — an actor that grows hungry (has maxHunger) is fed: hunger rises by amount, up to maxHunger',
++  gainXp: 'gainXp {of, amount} — an actor gains experience; enough raises its level (props xp, level, skillPoints)',
+   setTerrain: 'setTerrain {of: tile role, terrain}',
+   spread: 'spread {from, status, radius, chance?, filter?, hit?} — propagate a status to nearby tiles/entities',
+   hit: 'hit {of, element?, power, by?} — emit a hit event (elemental reactions resolve it)',
+@@ -29,7 +33,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   say: 'say {who, text} — speech bubble ("@line" = one of the NPC\'s own lines; text fills {target}, {target.planks} …)',
+   log: 'log {text} — message log line ({actor}/{target}/{instrument} = names, {target.key} = that role\'s prop)',
+   open: 'open {of} — toggle a container open/closed',
+-  dropContents: 'dropContents {of} — spill everything inside onto the tile',
++  dropContents: 'dropContents {of, still?} — spill everything inside onto the tile (for the magnet, unless still)',
+   setFact: 'setFact {key, value} — set a world fact (people, schedules and scenes read facts)',
+   addFact: 'addFact {key, delta} — add to a numeric world fact',
+   topic: 'topic {id, days?} — something happened that people will talk about while it is fresh (default 4 days)',
+@@ -133,8 +137,8 @@ export class EffectRunner {
+           const place = this.placeFor(at, into)
+           if (!place) continue
+           const made = w.create(type, place)
+-          // an item a rule drops on the ground pops out for the player's magnet
+-          if (place.on === 'tile' && w.kindOf(made) === 'item') made.dropped = true
++          // an item a rule drops on the ground pops out for the player's magnet (unless it lies still: taken with F)
++          if (place.on === 'tile' && w.kindOf(made) === 'item' && !eff.still) made.dropped = true
+         }
+         return
+       }
+@@ -207,6 +211,29 @@ export class EffectRunner {
+         w.fx.push({ t: 'damage', who: e.id, amount: -this.amount(ev, eff.amount) })
+         return
+       }
++      case 'feed': {
++        const e = this.entity(ev, eff.of)
++        const max = e ? w.num(e, 'maxHunger') : 0
++        if (!e || max <= 0) return
++        setHunger(e, w.num(e, 'hunger', max) + this.amount(ev, eff.amount), max)
++        return
++      }
++      case 'gainXp': {
++        const e = this.entity(ev, eff.of)
++        if (!e || w.kindOf(e) !== 'actor') return
++        const n = Math.round(this.amount(ev, eff.amount))
++        if (n <= 0) return
++        const up = gainXp(w, e, n)
++        if (e.id !== w.state.player) return
++        w.fx.push({ t: 'log', text: { en: `+${n} XP`, zh: `+${n} 经验` }, tone: 'good' })
++        if (up) {
++          const level = w.num(e, 'level', 1)
++          w.fx.push({ t: 'levelup', level })
++          const p = w.posOf(e)
++          if (p) w.fx.push({ t: 'vfx', fx: 'sparkle', map: p.map, x: p.x, y: p.y })
++        }
++        return
++      }
+       case 'setTerrain': {
+         const p = this.pos(ev, eff.of)
+         if (p) this.terrain(p, eff.terrain)
+@@ -309,7 +336,9 @@ export class EffectRunner {
+         if (!e || !p) return
+         for (const id of [...(e.contents ?? [])]) {
+           const c = w.get(id)
+-          if (c) (w.place(c, { on: 'tile', map: p.map, x: p.x, y: p.y }), (c.dropped = true))
++          if (!c) continue
++          w.place(c, { on: 'tile', map: p.map, x: p.x, y: p.y })
++          if (!eff.still) c.dropped = true
+         }
+         return
+       }
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index d7aea59d..234efffa 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -6,6 +6,8 @@ import { EffectRunner } from './effects.ts'
+ import { Controls } from './controls.ts'
+ import { Scenes } from './scenes.ts'
+ import { stepCreatures } from './creatures.ts'
++import { forageTick } from './forage.ts'
++import { hungerTick } from './hunger.ts'
+ import { NpcSim, scheduleAt } from './npc.ts'
+ import { scheduleFor } from './people.ts'
+ import { OntologyIndex } from './ontology.ts'
+@@ -628,6 +630,8 @@ export class Engine {
+     stepCreatures(this, active)
+     this.undefinedSink?.tick()
+     this.controls.magnet()
++    forageTick(this, active)
++    hungerTick(this, active)
+     this.weatherTick(active)
+     this.invariantTick()
+     this.scenes.tick()
+diff --git a/packages/engine/src/forage.ts b/packages/engine/src/forage.ts
+new file mode 100644
+index 00000000..10015f81
+--- /dev/null
++++ b/packages/engine/src/forage.ts
+@@ -0,0 +1,36 @@
++// The map yields by itself (Don't Starve's twigs, flint and grass; Minecraft's cows and
++// chickens): each map names what it grows (MapData.forage), and while the player is on it, now
++// and then one more of each kind appears on a free tile of the right ground, until `max` of that
++// kind are on the map. Items lie there; creatures appear with their behaviour and statuses.
++
++import type { Engine } from './engine.ts'
++
++/** How often (ticks) the ground yields: a quarter game hour, fifteen seconds of play. */
++export const FORAGE_EVERY = 150
++/** Never under the player's feet or right beside them: things appear, they do not pop up in hand. */
++const NEAR = 2
++const TRIES = 24
++
++export function forageTick(eng: Engine, active: string): void {
++  const w = eng.world
++  const map = w.map(active)
++  if (!map?.forage?.length) return
++  const due = map.forage.filter((f) => w.state.tick % (f.every ?? FORAGE_EVERY) === 0)
++  if (!due.length) return
++  const lying = new Map<string, number>()
++  for (const e of w.entitiesOnMap(active)) if (e.place.on === 'tile') lying.set(e.type, (lying.get(e.type) ?? 0) + 1)
++  const p = w.posOf(w.player)
++  for (const f of due) {
++    if ((lying.get(f.type) ?? 0) >= f.max) continue
++    for (let i = 0; i < TRIES; i++) {
++      const x = Math.floor(w.rand() * map.width)
++      const y = Math.floor(w.rand() * map.height)
++      if (!f.on.includes(w.terrainAt(active, x, y))) continue
++      if (p?.map === active && Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= NEAR) continue
++      if (!w.walkable(active, x, y) || w.entitiesAt(active, x, y).length) continue
++      const e = w.create(f.type, { on: 'tile', map: active, x, y }, f.ai ? { facing: 'down', ai: { ...structuredClone(f.ai), home: { map: active, x, y } } } : {})
++      for (const st of f.statuses ?? []) eng.applyStatus({ e: e.id }, st)
++      break
++    }
++  }
++}
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 8f5fcc5a..1abc3498 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -88,6 +88,9 @@ export class Game {
+     const eng = new Engine(save.state, ontology, lib)
+     for (const m of index.maps) eng.graph[m.id] = m.portals
+     loadContent(eng, index)
++    // how the player looks is the world's to say, not the save's (a save from before a new look gets it)
++    const p = eng.world.get(eng.world.state.player)
++    if (p && index.player.look) p.look = index.player.look
+     return new Game(eng)
+   }
+ 
+diff --git a/packages/engine/src/hunger.ts b/packages/engine/src/hunger.ts
+new file mode 100644
+index 00000000..c634bc68
+--- /dev/null
++++ b/packages/engine/src/hunger.ts
+@@ -0,0 +1,40 @@
++// Hunger (Minecraft's food bar): an actor with `maxHunger` grows hungrier over time; food
++// restores it (the `feed` primitive, which the eating rule uses). Well fed (90 % and up), it
++// slowly heals; starving (0), it slowly loses health, but starvation alone never takes the last
++// point (Minecraft's normal difficulty). Any actor carrying `maxHunger` is subject to it.
++
++import type { Engine } from './engine.ts'
++import type { Entity } from './types.ts'
++
++/** One point of hunger every 300 ticks: a full bar (20) lasts ten game hours, ten minutes of play. */
++export const HUNGER_EVERY = 300
++/** Healing when well fed, and harm when starving, every this many ticks. */
++export const HUNGER_EFFECT_EVERY = 80
++
++export function hungerTick(eng: Engine, active: string): void {
++  const w = eng.world
++  const t = w.state.tick
++  const drain = t % HUNGER_EVERY === 0
++  const effect = t % HUNGER_EFFECT_EVERY === 0
++  if (!drain && !effect) return
++  for (const e of w.entitiesOnMap(active)) {
++    if (e.place.on !== 'tile' || w.kindOf(e) !== 'actor') continue
++    const max = w.num(e, 'maxHunger')
++    if (max <= 0 || w.hasStatus({ e: e.id }, 'down')) continue
++    let hunger = w.num(e, 'hunger', max)
++    if (drain) hunger = setHunger(e, hunger - 1, max)
++    if (!effect) continue
++    const hp = w.num(e, 'hp')
++    if (hunger >= max * 0.9 && hp < w.num(e, 'maxHp', 1)) {
++      ;(e.props ??= {}).hp = hp + 1
++      w.fx.push({ t: 'damage', who: e.id, amount: -1 })
++    } else if (hunger <= 0 && hp > 1) eng.damage(e, 1, undefined, true)
++  }
++}
++
++/** Set an actor's hunger within [0, max]; returns the new value. */
++export function setHunger(e: Entity, value: number, max: number): number {
++  const v = Math.max(0, Math.min(max, Math.round(value)))
++  ;(e.props ??= {}).hunger = v
++  return v
++}
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index 0c114f6f..72f4f5ee 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -15,3 +15,6 @@ export * from './game.ts'
+ export * from './people.ts'
+ export * from './scenes.ts'
+ export * from './controls.ts'
++export * from './progression.ts'
++export * from './forage.ts'
++export * from './hunger.ts'
+diff --git a/packages/engine/src/progression.ts b/packages/engine/src/progression.ts
+new file mode 100644
+index 00000000..c9b535f7
+--- /dev/null
++++ b/packages/engine/src/progression.ts
+@@ -0,0 +1,27 @@
++// Experience and levels: an actor that defeats another gains experience (the rules decide how
++// much, through the `gainXp` primitive); enough of it raises the level, and each level brings a
++// skill point. Any actor carries these props, not only the player: `xp` (toward the next
++// level), `level` (from 1) and `skillPoints` (unspent; the skill tree spends them later).
++
++import type { Entity } from './types.ts'
++import type { World } from './world.ts'
++
++/** Experience needed to go from `level` to the next: 20, 40, 60 … */
++export const xpToNext = (level: number): number => 20 * Math.max(1, level)
++
++/** Add experience to an actor; returns how many levels it gained. */
++export function gainXp(w: World, e: Entity, amount: number): number {
++  const props = (e.props ??= {})
++  let level = Math.max(1, Number(props.level ?? 1))
++  let xp = Number(props.xp ?? 0) + Math.max(0, Math.round(amount))
++  let gained = 0
++  while (xp >= xpToNext(level)) {
++    xp -= xpToNext(level)
++    level++
++    gained++
++  }
++  props.xp = xp
++  props.level = level
++  if (gained) props.skillPoints = Number(props.skillPoints ?? 0) + gained
++  return gained
++}
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 62f54265..11fc2baf 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -12,6 +12,8 @@ export interface ItemInfo {
+   name: Text
+   tags: string[]
+   statuses: string[]
++  /** Its props, the type's under the instance's own (power, range, heal, food, element, owner…): what a tooltip tells. */
++  props: Record<string, PropValue>
+ }
+ 
+ export interface EntitySnap {
+@@ -58,6 +60,9 @@ export interface Frame {
+     facing: Dir
+     hp: number
+     maxHp: number
++    /** Hunger, for actors that grow hungry (maxHunger 0: never). */
++    hunger: number
++    maxHunger: number
+     statuses: string[]
+     props: Record<string, PropValue>
+     held?: ItemInfo
+@@ -117,6 +122,7 @@ export function itemInfo(eng: Engine, id: Id): ItemInfo | undefined {
+     name: e.name ?? r.name ?? e.type.split('/').pop()!,
+     tags: [...r.tags, ...(e.tags ?? [])],
+     statuses: Object.keys(e.statuses ?? {}),
++    props: { ...r.props, ...(e.props ?? {}) },
+   }
+ }
+ 
+@@ -193,6 +199,8 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       facing: p.facing ?? 'down',
+       hp: w.num(p, 'hp'),
+       maxHp: w.num(p, 'maxHp', 1),
++      hunger: w.num(p, 'hunger', w.num(p, 'maxHunger')),
++      maxHunger: w.num(p, 'maxHunger'),
+       statuses: Object.keys(p.statuses ?? {}),
+       props: { ...(p.props ?? {}) },
+       held: p.held ? itemInfo(eng, p.held) : undefined,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index b9d4923b..a7bdf250 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -298,7 +298,9 @@ export interface AiData {
+   leash?: number
+   sight: number
+   home: Pos
+-  state?: 'idle' | 'chase' | 'return'
++  state?: 'idle' | 'chase' | 'return' | 'flee'
++  /** The way around an obstacle it is following, to the goal it was planned for. */
++  detour?: { x: number; y: number; path: [number, number][] }
+   cooldown?: number
+   loot?: string[] // item type ids
+   /** Where it roams at night (creatures come out after dark); by day it keeps to `home`. */
+@@ -334,6 +336,29 @@ export interface MapData {
+   anchors?: Record<string, [number, number]>
+   /** Named areas [x, y, w, h] ('far_bank') for scenes and goals. */
+   regions?: Record<string, [number, number, number, number]>
++  /** What the map yields by itself: things of `type` (items, or creatures) appear now and then on free tiles of these terrains, up to `max` on the map. */
++  forage?: Forage[]
++}
++
++export interface Forage {
++  type: string
++  on: string[]
++  max: number
++  /** Ticks between appearances (default FORAGE_EVERY). */
++  every?: number
++  /** A creature's behaviour (its home is where it appears). */
++  ai?: Omit<AiData, 'home'>
++  /** Statuses it appears with, for their default durations (a hen's laying). */
++  statuses?: string[]
++}
++
++/** A recipe for the crafting panel: the carried items it uses up, and the item it makes. */
++export interface Recipe {
++  id: string
++  name: Text
++  sprite: string
++  needs: { type: string; count: number }[]
++  make: Omit<Entity, 'id' | 'place'>
+ }
+ 
+ export interface Portal {
+@@ -527,7 +552,7 @@ export type RoleRef = RoleName | 'tileOf:actor' | 'tileOf:target' | 'tileOf:inst
+ export type Amount = number | 'power' | { prop: string; of: RoleName; mul?: number; add?: number }
+ 
+ export type Effect =
+-  | { op: 'spawn'; type: string; at: RoleRef; into?: 'tile' | 'contents' | 'hand'; count?: Amount }
++  | { op: 'spawn'; type: string; at: RoleRef; into?: 'tile' | 'contents' | 'hand'; count?: Amount; still?: boolean }
+   | { op: 'destroy'; of: RoleRef }
+   | { op: 'transform'; of: RoleRef; into: string }
+   | { op: 'moveTo'; of: RoleRef; to: RoleRef; into?: 'tile' | 'contents' | 'hand' }
+@@ -539,6 +564,8 @@ export type Effect =
+   | { op: 'removeTag'; of: RoleRef; tag: string }
+   | { op: 'damage'; of: RoleRef; amount: Amount; element?: string; mul?: number; pierce?: boolean }
+   | { op: 'heal'; of: RoleRef; amount: Amount }
++  | { op: 'gainXp'; of: RoleRef; amount: Amount }
++  | { op: 'feed'; of: RoleRef; amount: Amount }
+   | { op: 'setTerrain'; of: RoleRef; terrain: string }
+   | {
+       op: 'spread'
+@@ -557,7 +584,7 @@ export type Effect =
+   | { op: 'say'; who: RoleRef; text: Text }
+   | { op: 'log'; text: Text }
+   | { op: 'open'; of: RoleRef } // containers: toggle open/closed
+-  | { op: 'dropContents'; of: RoleRef } // spill contents onto the tile (loot, broken crates)
++  | { op: 'dropContents'; of: RoleRef; still?: boolean } // spill contents onto the tile (loot, broken crates)
+   | { op: 'setFact'; key: string; value: PropValue }
+   | { op: 'addFact'; key: string; delta: number }
+   | { op: 'topic'; id: string; days?: number }
+@@ -671,3 +698,5 @@ export type FxEvent =
+   | { t: 'mapChanged'; map: string }
+   /** The magnet pulled a dropped item into the player's bag (from its tile). */
+   | { t: 'pickup'; item: Id; sprite: string; name: Text; map: string; x: number; y: number }
++  /** An actor the player controls reached a new level. */
++  | { t: 'levelup'; level: number }
+diff --git a/packages/tools/src/art/animals.ts b/packages/tools/src/art/animals.ts
+new file mode 100644
+index 00000000..be6083ef
+--- /dev/null
++++ b/packages/tools/src/art/animals.ts
+@@ -0,0 +1,165 @@
++// The project's own pixel art for what the Ninja Adventure subset lacks: the meadow's cow and
++// chicken (sheets in the pack's layout: 16x16 frames, columns down/up/left/right, rows the walk).
++// Drawn from character grids, written as PNGs to public/assets/lsw/ (the food icons: food.ts).
++//
++//   npx tsx packages/tools/src/art/animals.ts
++
++import { OUT, writePng } from './png.ts'
++
++type RGBA = [number, number, number, number]
++const PAL: Record<string, RGBA> = {
++  '.': [0, 0, 0, 0],
++  k: [34, 28, 26, 255], // outline
++  w: [244, 240, 228, 255], // white
++  g: [200, 194, 182, 255], // shade
++  b: [52, 44, 42, 255], // black patch
++  p: [236, 160, 160, 255], // pink muzzle / raw meat
++  P: [200, 110, 110, 255], // darker pink
++  h: [150, 110, 70, 255], // horn / hoof
++  r: [214, 52, 44, 255], // comb
++  y: [244, 178, 52, 255], // beak / legs
++  e: [20, 20, 20, 255], // eye
++}
++
++/** 16x16 grids; each sheet is 4 directions x 4 frames. */
++function sheet(frames: { down: string[][]; up: string[][]; side: string[][] }): Uint8Array {
++  const W = 64
++  const px = new Uint8Array(W * W * 4)
++  const put = (col: number, row: number, grid: string[], flip: boolean) => {
++    for (let y = 0; y < 16; y++)
++      for (let x = 0; x < 16; x++) {
++        const c = grid[y]?.[flip ? 15 - x : x] ?? '.'
++        const [r, g, b, a] = PAL[c] ?? PAL['.']
++        const i = ((row * 16 + y) * W + col * 16 + x) * 4
++        px.set([r, g, b, a], i)
++      }
++  }
++  for (let f = 0; f < 4; f++) {
++    put(0, f, frames.down[f % frames.down.length], false)
++    put(1, f, frames.up[f % frames.up.length], false)
++    put(2, f, frames.side[f % frames.side.length], false)
++    put(3, f, frames.side[f % frames.side.length], true)
++  }
++  return px
++}
++
++/** A grid with its body lifted by one pixel (the walk's bob). */
++const bob = (g: string[]) => [...g.slice(1), '................']
++
++// ---------------------------------------------------------------- the cow (seen from the left in its side view)
++const COW_SIDE = [
++  '................',
++  '................',
++  '................',
++  '..hk............',
++  '.kwwk...........',
++  'kwewwkkkkkkkkk..',
++  'kwwwwwwbbwwwwwk.',
++  'kppwwwbbbwwbbwwk',
++  'kppkwwwbwwwbbwwk',
++  '.kk.kwwwwwwwwwgk',
++  '....kwwwwwwwwggk',
++  '....kgggggggggk.',
++  '....kwk.kwk.kwk.',
++  '....khk.khk.khk.',
++  '................',
++  '................',
++]
++const COW_SIDE2 = [...COW_SIDE.slice(0, 12), '....kwkkwk..kwk.', '...khk..khk.khk.', '................', '................']
++const COW_DOWN = [
++  '................',
++  '................',
++  '...hk......kh...',
++  '....kkkkkkkk....',
++  '...kwwwwwwwwk...',
++  '...kwewwwwewk...',
++  '...kwwbbwwwwk...',
++  '..kkwwbbwwwwkk..',
++  '..kwkppppppkwk..',
++  '..kwkpPppPpkwk..',
++  '..kwwkppppkwwk..',
++  '..kgwwkkkkwwgk..',
++  '...kggggggggk...',
++  '...kwk....kwk...',
++  '...khk....khk...',
++  '................',
++]
++const COW_UP = [
++  '................',
++  '................',
++  '...hk......kh...',
++  '....kkkkkkkk....',
++  '...kwwwwwwwwk...',
++  '...kwwbbwwwwk...',
++  '..kkwwbbbwwwkk..',
++  '..kwwwwbwwwwwk..',
++  '..kwwwwwwbbwwk..',
++  '..kwwwwwwbbwwk..',
++  '..kwwwwwwwwwwk..',
++  '..kgwwwwwwwwgk..',
++  '...kggggkgggk...',
++  '...kwk..k.kwk...',
++  '...khk....khk...',
++  '................',
++]
++
++// ---------------------------------------------------------------- the chicken
++const HEN_SIDE = [
++  '................',
++  '................',
++  '................',
++  '................',
++  '....kr..........',
++  '...kwrk.........',
++  '..ykewk.........',
++  '...kwwk....kk...',
++  '...kwwwkkkkwwk..',
++  '...kwwwwwwwwwk..',
++  '....kwwwgwwwk...',
++  '....kgwggggk....',
++  '.....kkkkkk.....',
++  '......y..y......',
++  '.....yy.yy......',
++  '................',
++]
++const HEN_SIDE2 = [...HEN_SIDE.slice(0, 13), '......y.y.......', '.....yy.yy......', '................']
++const HEN_DOWN = [
++  '................',
++  '................',
++  '................',
++  '................',
++  '.......rr.......',
++  '......krrk......',
++  '.....kwwwwk.....',
++  '.....kewwek.....',
++  '.....kwyywk.....',
++  '....kwwrrwwk....',
++  '...kwwwwwwwwk...',
++  '...kgwwwwwwgk...',
++  '....kggggggk....',
++  '.....kkkkkk.....',
++  '......y..y......',
++  '................',
++]
++const HEN_UP = [
++  '................',
++  '................',
++  '................',
++  '................',
++  '.......rr.......',
++  '......krrk......',
++  '.....kwwwwk.....',
++  '.....kwwwwk.....',
++  '....kkwwwwkk....',
++  '...kwwwwwwwwk...',
++  '...kwwwggwwwk...',
++  '...kgwwggwwgk...',
++  '....kggggggk....',
++  '.....kkkkkk.....',
++  '......y..y......',
++  '................',
++]
++
++writePng('Animal/Cow/SpriteSheet.png', 64, 64, sheet({ down: [COW_DOWN, bob(COW_DOWN)], up: [COW_UP, bob(COW_UP)], side: [COW_SIDE, COW_SIDE2] }))
++writePng('Animal/Chicken/SpriteSheet.png', 64, 64, sheet({ down: [HEN_DOWN, bob(HEN_DOWN)], up: [HEN_UP, bob(HEN_UP)], side: [HEN_SIDE, HEN_SIDE2] }))
++console.log(`animals → ${OUT}`)
+diff --git a/packages/tools/src/art/food.ts b/packages/tools/src/art/food.ts
+new file mode 100644
+index 00000000..cf88c011
+--- /dev/null
++++ b/packages/tools/src/art/food.ts
+@@ -0,0 +1,99 @@
++// The project's own food icons (16x16, the pack's look: a dark outline, three tones and a
++// highlight): raw beef and the cooked steak, the chicken leg raw and roast, the egg raw and
++// boiled. Written as PNGs to public/assets/lsw/Items/.
++//
++//   npx tsx packages/tools/src/art/food.ts
++
++import { writeIcon } from './png.ts'
++
++// ---------------------------------------------------------------- beef: a steak with its fat rim and marbling
++const STEAK = [
++  '................',
++  '................',
++  '....kkkkkk......',
++  '..kkFFFFFFkkk...',
++  '.kFFRRRLLRRFFk..',
++  '.kFRRLLLRRRRRFk.',
++  'kFRRLLRRFRRRRRFk',
++  'kFRRRRRFRRRRDRFk',
++  'kFRRRRFRRRRDDRFk',
++  'kFRDRRRRRRDDRRFk',
++  '.kFRDDRRRRRRRFk.',
++  '.kFFRDDDRRRRFFk.',
++  '..kkFFFFFFFFkk..',
++  '....kkkkkkkk....',
++  '................',
++  '................',
++]
++const RAW_BEEF = { F: '#f6e7d8', R: '#d8424a', L: '#f2847c', D: '#9c2430', k: '#3c1418' }
++const COOKED_BEEF = { F: '#e2b07a', R: '#9a5630', L: '#c98a52', D: '#5e3018', k: '#2e160c' }
++
++// ---------------------------------------------------------------- chicken: a drumstick, the meat round, the bone's knob below
++const LEG = [
++  '................',
++  '......kkkk......',
++  '....kkLLMMkk....',
++  '...kLLMMMMMMk...',
++  '..kLMMMMMMMMMk..',
++  '..kLMMMMMMMMSk..',
++  '..kMMMMMMMMMSk..',
++  '..kMMMMMMMMSSk..',
++  '...kMMMMMSSSk...',
++  '....kSMMSSSk....',
++  '.....kkSSkk.....',
++  '......kBBk......',
++  '......kBBk......',
++  '.....kBBBBk.....',
++  '.....kBkkBk.....',
++  '......k..k......',
++]
++const RAW_LEG = { L: '#fde2d8', M: '#f4b4a4', S: '#d88474', B: '#f6eedc', k: '#5a2a24' }
++const ROAST_LEG = { L: '#f6c878', M: '#d88a3c', S: '#a2561e', B: '#f6eedc', k: '#3e1e0c' }
++
++// ---------------------------------------------------------------- the egg, whole; and boiled, cut in half
++const EGG = [
++  '................',
++  '......kkkk......',
++  '.....kWWWWk.....',
++  '....kWHWWWWk....',
++  '....kWHWWWWk....',
++  '...kWHWWWWWWk...',
++  '...kWWWWWWWSk...',
++  '...kWWWWWWWSk...',
++  '...kWWWWWWSSk...',
++  '...kWWWWWWSSk...',
++  '...kSWWWWSSSk...',
++  '....kSSSSSSk....',
++  '.....kkkkkk.....',
++  '................',
++  '................',
++  '................',
++]
++const RAW_EGG = { W: '#fbf1dc', H: '#ffffff', S: '#dcc49c', k: '#5e4a32' }
++const HALF_EGG = [
++  '................',
++  '................',
++  '................',
++  '......kkkk......',
++  '....kkWWWWkk....',
++  '...kWWWWWWWWk...',
++  '..kWWWYYYYWWWk..',
++  '..kWWYYHYYYWWk..',
++  '..kWWYYYYYOWWk..',
++  '..kWWWYYYOOWWk..',
++  '..kSWWWWWWWWSk..',
++  '...kSSWWWWSSk...',
++  '....kkSSSSkk....',
++  '......kkkk......',
++  '................',
++  '................',
++]
++const BOILED_EGG = { W: '#fffaf0', S: '#e0d4bc', Y: '#f6c232', O: '#d8952a', H: '#ffe68a', k: '#5e4a32' }
++
++writeIcon('Items/RawBeef.png', STEAK, RAW_BEEF)
++writeIcon('Items/Steak.png', STEAK, COOKED_BEEF)
++writeIcon('Items/RawChicken.png', LEG, RAW_LEG)
++writeIcon('Items/RoastChicken.png', LEG, ROAST_LEG)
++writeIcon('Items/Egg.png', EGG, RAW_EGG)
++writeIcon('Items/BoiledEgg.png', HALF_EGG, BOILED_EGG)
++console.log('food icons written')
+diff --git a/packages/tools/src/art/png.ts b/packages/tools/src/art/png.ts
+new file mode 100644
+index 00000000..16e763c6
+--- /dev/null
++++ b/packages/tools/src/art/png.ts
+@@ -0,0 +1,55 @@
++// A minimal PNG writer for the project's own pixel art (RGBA, no filtering), into public/assets/lsw/.
++
++import { mkdirSync, writeFileSync } from 'node:fs'
++import { dirname, join, resolve } from 'node:path'
++import { fileURLToPath } from 'node:url'
++import { deflateSync } from 'node:zlib'
++
++export const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../client/public/assets/lsw')
++
++function crc32(buf: Uint8Array): number {
++  let c = ~0
++  for (const b of buf) {
++    c ^= b
++    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1))
++  }
++  return ~c >>> 0
++}
++
++function chunk(type: string, data: Uint8Array): Buffer {
++  const len = Buffer.alloc(4)
++  len.writeUInt32BE(data.length)
++  const td = Buffer.concat([Buffer.from(type, 'ascii'), Buffer.from(data)])
++  const crc = Buffer.alloc(4)
++  crc.writeUInt32BE(crc32(td))
++  return Buffer.concat([len, td, crc])
++}
++
++export function png(w: number, h: number, rgba: Uint8Array): Buffer {
++  const raw = Buffer.alloc((w * 4 + 1) * h)
++  for (let y = 0; y < h; y++) Buffer.from(rgba.buffer, rgba.byteOffset + y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1)
++  const ihdr = Buffer.alloc(13)
++  ihdr.writeUInt32BE(w, 0)
++  ihdr.writeUInt32BE(h, 4)
++  ihdr.set([8, 6, 0, 0, 0], 8)
++  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', new Uint8Array())])
++}
++
++/** Write an RGBA image to public/assets/lsw/<path>. */
++export function writePng(path: string, w: number, h: number, rgba: Uint8Array): void {
++  const p = join(OUT, path)
++  mkdirSync(dirname(p), { recursive: true })
++  writeFileSync(p, png(w, h, rgba))
++}
++
++/** A 16x16 icon from a character grid and a palette of '#rrggbb' colours ('.' and unknown: clear). */
++export function writeIcon(path: string, grid: string[], palette: Record<string, string>): void {
++  const px = new Uint8Array(16 * 16 * 4)
++  for (let y = 0; y < 16; y++)
++    for (let x = 0; x < 16; x++) {
++      const hex = palette[grid[y]?.[x] ?? '.']
++      if (!hex) continue
++      px.set([parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16), 255], (y * 16 + x) * 4)
++    }
++  writePng(path, 16, 16, px)
++}
+diff --git a/packages/tools/src/copyAssets.ts b/packages/tools/src/copyAssets.ts
+index d4e78665..ffb437cb 100644
+--- a/packages/tools/src/copyAssets.ts
++++ b/packages/tools/src/copyAssets.ts
+@@ -30,7 +30,8 @@ export function catalogPaths(): string[] {
+   }
+   for (const f of Object.values(c.fx)) paths.add(f.img)
+   for (const p of [...Object.values(c.music), ...Object.values(c.sfx)]) paths.add(p)
+-  return [...paths].sort()
++  // the project's own art (public/assets/lsw/) is not the pack's
++  return [...paths].filter((p) => !p.startsWith('lsw/')).sort()
+ }
+ 
+ function main(): void {
+diff --git a/packages/tools/src/coverage.ts b/packages/tools/src/coverage.ts
+index 98acfa70..47d5f8c7 100644
+--- a/packages/tools/src/coverage.ts
++++ b/packages/tools/src/coverage.ts
+@@ -10,7 +10,7 @@
+ import { writeFileSync } from 'node:fs'
+ import { fileURLToPath } from 'node:url'
+ import { OntologyIndex, RuleLibrary, SANDBOX_MAP, buildSandbox, matchSelector, textOf, type Cond, type Ontology, type Ref, type Rule, type Scenario, type Selector, type Verb } from '@lsw/engine'
+-import { BASE_RULES, FORMS, MATERIALS, TERRAINS, buildOntology } from '@lsw/content'
++import { BASE_RULES, FORMS, MATERIALS, RECIPES, TERRAINS, buildOntology } from '@lsw/content'
+ 
+ // ------------------------------------------------------------------ definitions
+ 
+@@ -218,6 +218,8 @@ function summarize(cells: Cell[], onto: Ontology, rules: Rule[]): Coverage {
+     const view = { ref: { e: f.id }, kind: r.kind, type: f.id, tags: new Set(r.tags), statuses: new Set<string>(), props: r.props, isPlayer: false }
+     if (singled.some((sel) => matchSelector({ ...sel, status: undefined, notStatus: undefined, props: undefined }, view))) usedForms.add(f.id)
+   }
++  // And a form a crafting recipe uses up (grass, for the first tools).
++  for (const r of RECIPES) for (const n of r.needs) usedForms.add(n.type)
+   const fixtures = [...new Set(cells.map((c) => c.target).filter((t) => t.startsWith('fixture/')).map((t) => t.split('#')[0]))]
+   return {
+     cells,
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index 202dd15b..7d67b18c 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -5,13 +5,17 @@
+ // no picture without a thing, and no wall without one: what the map shows and what blocks are
+ // terrain or entities (a big thing blocks its type's footprint, and only while it stands).
+ 
+-import type { AiData, Entity, Portal, PropValue, Text } from '@lsw/engine'
++import type { AiData, Entity, Forage, Portal, PropValue, Text } from '@lsw/engine'
+ import { CHAR_OF, FORM_BY_ID, buildOntology, makeItem, type RawChunk } from '@lsw/content'
+ import { OntologyIndex, Rng, baseCovers } from '@lsw/engine'
+ import type { PrefabDef } from '../../../client/src/assets/types.ts'
+ import { CATALOG } from '../../../client/src/assets/catalog.ts'
+ 
+-export const rng = new Rng(4242)
++/** The builders' randomness. Re-seeded for each map (`reseed`), so a map comes out the same however many were built before it. */
++export let rng = new Rng(4242)
++export function reseed(seed: number): void {
++  rng = new Rng(seed)
++}
+ 
+ const SOLID_TERRAIN = new Set(['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
+ /** The content's types, for what the builder must know of a thing: its footprint, whether it is solid. */
+@@ -33,6 +37,8 @@ export class MapBuilder {
+   anchors: Record<string, [number, number]> = {}
+   /** Named areas [x, y, w, h] (the goal's far bank). */
+   regions: Record<string, [number, number, number, number]> = {}
++  /** What the ground yields by itself (MapData.forage). */
++  forage: Forage[] = []
+ 
+   constructor(
+     public id: string,
+@@ -377,6 +383,7 @@ export class MapBuilder {
+         rooms: this.rooms,
+         anchors: Object.keys(this.anchors).length ? this.anchors : undefined,
+         regions: Object.keys(this.regions).length ? this.regions : undefined,
++        forage: this.forage.length ? this.forage : undefined,
+         music: this.music,
+         light: this.light,
+       },
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 598b205b..0978962f 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -9,10 +9,10 @@
+ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+ import { dirname, join, resolve } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+-import type { Entity, MapMeta, Pos, SceneDef, ScheduleEntry, ScheduleVariant, Text, WorldIndex } from '@lsw/engine'
++import { tickAt, type AiData, type Entity, type Forage, type MapMeta, type Pos, type SceneDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@lsw/engine'
+ import { INVARIANTS, PROTECTED_FACTS, type RawChunk } from '@lsw/content'
+ import { CATALOG } from '../../../client/src/assets/catalog.ts'
+-import { MapBuilder, rng } from './builder.ts'
++import { MapBuilder, linkEdge, reseed, rng } from './builder.ts'
+ import type { PersonDef, Slot } from './person.ts'
+ import { PEOPLE } from './people.ts'
+ 
+@@ -189,6 +189,119 @@ function buildMap(): MapBuilder {
+   m.sprinkle('fixture/nature/pebbles', 0.15, (x, y, t) => grass(t) && by(x, y, water) && y >= 10 && y <= 20)
+   m.sprinkle('fixture/nature/boulder', 0.12, (x, y, t) => grass(t) && y === 3 && x < 22)
+   m.sprinkle('fixture/nature/tuft', 0.05, (_x, _y, t) => grass(t))
++  // ------------------------------------------------------------ what the ground yields (Don't Starve's twigs, flint and grass)
++  // sticks under the western woods, stones on the slope, grass in the meadow: a first tool's worth
++  // lies there from the start, and the ground yields more over time, up to a handful of each
++  lay(m, 'item/material/stick', 3, [3, 11, 6, 9])
++  lay(m, 'item/material/stone', 3, [16, 5, 6, 6])
++  lay(m, 'item/material/grass', 3, [9, 5, 6, 5])
++  m.forage = [...MATERIALS_FORAGE]
++  return m
++}
++
++/** Sticks, stones and grass: every outdoor map's ground yields them, up to a handful of each. */
++const MATERIALS_FORAGE: Forage[] = [
++  { type: 'item/material/stick', on: ['grass'], max: 6 },
++  { type: 'item/material/stone', on: ['grass'], max: 5 },
++  { type: 'item/material/grass', on: ['grass', 'drygrass'], max: 6 },
++]
++
++/** Lay up to n of an item on open grass in a rect, spread on a fixed pattern (no randomness: the map's other draws stay as they were). */
++function lay(m: MapBuilder, type: string, n: number, [x0, y0, w, h]: [number, number, number, number]): void {
++  for (let y = y0, k = 0; y < y0 + h && k < n; y++)
++    for (let x = x0; x < x0 + w && k < n; x++) if ((x * 7 + y * 3) % 5 === 0 && ['grass', 'drygrass'].includes(m.get(x, y)) && m.free(x, y)) (m.item(type, x, y), k++)
++}
++
++// =================================================================== the meadow, west of the Ford
++
++/** The road's gap in the Ford's western woods, and the meadow's eastern one it leads to. */
++export const WEST_GAP = [18, 19, 20]
++/** The gap in the meadow's southern woods (columns), and the forest's northern one below it. */
++export const SOUTH_GAP = [22, 23, 24]
++/** Where the meadow's animals start (the completeness test reads these). */
++export const MEADOW = {
++  cows: [[12, 10], [18, 14], [9, 20]],
++  hens: [[24, 9], [26, 12], [22, 21], [28, 19]],
++} as const satisfies Record<string, readonly (readonly [number, number])[]>
++/** A passive animal: it wanders near where it lives, and runs from whoever strikes it. */
++const GRAZER: Omit<AiData, 'home'> = { behaviour: 'passive', temper: 'wary', sight: 4, leash: 6 }
++
++/** Open grassland in a ring of woods (Minecraft's plains): cows and chickens, and more of them in time. */
++function buildMeadow(): MapBuilder {
++  const m = new MapBuilder('meadow', L('The Meadow', '草原'), 'wild', 40, 30, 'grass', 'Village', 'outdoor', 'frostfang')
++  const open = (y: number) => WEST_GAP.includes(y)
++  // the woods all round, two to four deep, the east side open where the road comes in
++  for (let y = 0; y < m.h; y++)
++    for (let x = 0; x < m.w; x++) {
++      const edge = Math.min(x, y, m.w - 1 - x, m.h - 1 - y)
++      if (x >= m.w - 4 && open(y)) continue
++      if (y >= m.h - 4 && SOUTH_GAP.includes(x)) continue
++      if (edge < 2 || (edge < 4 && rng.chance(0.45 - edge * 0.1))) m.set(x, y, rng.chance(0.25) ? 'pine' : 'tree')
++    }
++  for (const [cx, cy, r, p] of [[4, 4, 3, 0.7], [35, 4, 2.6, 0.7], [4, 26, 3, 0.75], [33, 26, 2.4, 0.7], [20, 2.5, 2, 0.6], [2.5, 15, 2, 0.6]] as const) clump(m, cx, cy, r, p)
++  // the road in from the Ford fades into the grass
++  m.path([[39, 19], [34, 19], [30, 18]], 'path', 2, { edge: 'dirt', edgeP: 0.3 })
++  // and a trail south, into the forest
++  m.path([[27, 21], [23, 25], [23, 29]], 'path', 1, { edge: 'dirt', edgeP: 0.2 })
++  // a pond where the animals drink
++  m.organic(16, 22, 2.6, 1.7, 'water', { only: (t) => t === 'grass' })
++  // small things: flowers and tufts in the open, leaves under the trees
++  const tree = (t: string) => t === 'tree' || t === 'pine'
++  m.sprinkle('fixture/nature/flowers', 0.06, (x, y, t) => t === 'grass' && !m.near(x, y, tree, 2))
++  m.sprinkle('fixture/nature/tuft', 0.08, (x, y, t) => t === 'grass' && !m.near(x, y, tree, 1))
++  m.sprinkle('fixture/nature/leaves', 0.14, (x, y, t) => t === 'grass' && m.near(x, y, tree))
++  // the herd and the hens; hens lay through the day
++  const start = tickAt(1, START_HOUR)
++  for (const [x, y] of MEADOW.cows) m.creature('animal/cow', x, y, { ...GRAZER })
++  MEADOW.hens.forEach(([x, y], i) => (m.creature('animal/chicken', x, y, { ...GRAZER }).statuses = { laying: start + 600 + i * 300 }))
++  // sticks under the woods, stones and grass in the open, as on the Ford
++  lay(m, 'item/material/stick', 3, [5, 5, 8, 6])
++  lay(m, 'item/material/stone', 3, [20, 15, 8, 6])
++  lay(m, 'item/material/grass', 3, [26, 6, 8, 6])
++  // Minecraft's passive mobs are slow to come back: a cow every two minutes, a hen every ninety seconds, while there is room
++  m.forage = [
++    ...MATERIALS_FORAGE,
++    { type: 'actor/creature/animal/cow', on: ['grass'], max: 4, every: 1200, ai: GRAZER, statuses: [] },
++    { type: 'actor/creature/animal/chicken', on: ['grass'], max: 5, every: 900, ai: GRAZER, statuses: ['laying'] },
++  ]
++  return m
++}
++
++// =================================================================== the forest, south of the meadow
++
++/** Dense woods to fell (wood/notch, wood/fell: two swings of an axe; a stump grows back in two days), a trail and clearings through them. */
++function buildForest(): MapBuilder {
++  const m = new MapBuilder('forest', L('The Forest', '森林'), 'wild', 40, 30, 'grass', 'Village', 'outdoor', 'frostfang')
++  const tree = () => (rng.chance(0.3) ? 'pine' : 'tree')
++  // the woods close all round, the north open where the meadow's trail comes in
++  for (let y = 0; y < m.h; y++)
++    for (let x = 0; x < m.w; x++) {
++      const edge = Math.min(x, y, m.w - 1 - x, m.h - 1 - y)
++      if (y < 4 && SOUTH_GAP.includes(x)) continue
++      if (edge < 2 || (edge < 4 && rng.chance(0.5))) m.set(x, y, tree())
++      // inside, trees stand thick: two in five tiles
++      else if (rng.chance(0.4)) m.set(x, y, tree())
++    }
++  // clearings, a trail that winds through them, and side trails off it
++  const wood = (t: string) => t === 'tree' || t === 'pine'
++  for (const [cx, cy, rx, ry] of [[23, 7, 3.2, 2.2], [13, 13, 3.6, 2.6], [27, 17, 3, 2.4], [10, 23, 3.4, 2.2], [31, 25, 2.8, 2]] as const) m.organic(cx, cy, rx, ry, 'grass', { only: wood, rough: 0.2 })
++  m.path([[23, 0], [23, 5], [20, 9], [15, 12], [17, 16], [24, 17], [27, 21], [20, 23], [12, 23]], 'path', 1, { edge: 'dirt', edgeP: 0.25 })
++  m.path([[27, 21], [31, 25]], 'path', 1)
++  m.path([[15, 12], [7, 9], [5, 15]], 'path', 1)
++  // the forest floor: leaves under the trees, ferns and moss in the shade, tufts in the clearings
++  const near = (x: number, y: number) => m.near(x, y, wood)
++  m.sprinkle('fixture/nature/leaves', 0.3, (x, y, t) => t === 'grass' && near(x, y))
++  m.sprinkle('fixture/nature/ferns', 0.12, (x, y, t) => t === 'grass' && near(x, y))
++  m.sprinkle('fixture/nature/moss', 0.05, (x, y, t) => t === 'grass' && near(x, y))
++  m.sprinkle('fixture/nature/tuft', 0.08, (x, y, t) => t === 'grass' && !near(x, y))
++  // what falls in a forest: sticks above all
++  lay(m, 'item/material/stick', 4, [18, 4, 10, 8])
++  lay(m, 'item/material/stone', 2, [10, 10, 8, 6])
++  m.forage = [
++    { type: 'item/material/stick', on: ['grass'], max: 10 },
++    { type: 'item/material/stone', on: ['grass'], max: 3 },
++    { type: 'item/material/grass', on: ['grass'], max: 4 },
++  ]
+   return m
+ }
+ 
+@@ -300,6 +413,8 @@ export interface FordWorld {
+ }
+ 
+ export function buildFord(): FordWorld {
++  // each map from its own seed: the same world on every build, and one map's draws never move another's
++  reseed(4242)
+   const m = buildMap()
+   for (const [name, [x, y]] of Object.entries(m.anchors)) {
+     const t = m.get(x, y)
+@@ -311,24 +426,34 @@ export function buildFord(): FordWorld {
+     return { map: m.id, x: a[0], y: a[1] }
+   }
+   const npcs = PEOPLE.map((p) => person(p, at))
++  // the meadow west of the Ford, through the road's gap in the woods
++  reseed(4243)
++  const meadow = buildMeadow()
++  linkEdge(m, WEST_GAP.map((y) => [0, y]), [1, 0], meadow, WEST_GAP.map((y) => [meadow.w - 1, y]), [-1, 0])
++  // the forest south of the meadow
++  reseed(4244)
++  const forest = buildForest()
++  linkEdge(meadow, SOUTH_GAP.map((x) => [x, meadow.h - 1]), [0, -1], forest, SOUTH_GAP.map((x) => [x, 0]), [0, 1])
+   const chunk = m.chunk()
++  const meadowChunk = meadow.chunk()
++  const forestChunk = forest.chunk()
+   let items = 0
+   let fixtures = 0
+   let creatures = 0
+   const kinds = new Set<string>()
+-  for (const e of chunk.entities) {
++  for (const e of [...chunk.entities, ...meadowChunk.entities, ...forestChunk.entities]) {
+     if (e.type.startsWith('item/')) (items++, kinds.add(`${e.type}|${(e.tags ?? []).join(',')}`))
+     else if (e.type.startsWith('fixture/')) fixtures++
+     else if (e.type.startsWith('actor/creature')) creatures++
+   }
+-  const meta: MapMeta = { id: m.id, name: m.name, kind: m.kind, region: m.region, width: m.w, height: m.h, portals: m.portals, npcs: npcs.length, items }
++  const metaOf = (b: MapBuilder, c: RawChunk): MapMeta => ({ id: b.id, name: b.name, kind: b.kind, region: b.region, width: b.w, height: b.h, portals: b.portals, npcs: b === m ? npcs.length : 0, items: c.entities.filter((e) => e.type.startsWith('item/')).length })
+   const index: WorldIndex = {
+     name: L('The Ford', '渡口'),
+     version: VERSION,
+     seed: 4242,
+     start: { map: m.id, x: AT.spawn[0], y: AT.spawn[1] },
+     startHour: START_HOUR,
+-    maps: [meta],
++    maps: [metaOf(m, chunk), metaOf(meadow, meadowChunk), metaOf(forest, forestChunk)],
+     npcs,
+     player: {
+       id: 'player',
+@@ -336,10 +461,10 @@ export function buildFord(): FordWorld {
+       name: L('You', '你'),
+       place: { on: 'none' },
+       facing: 'up',
+-      look: CATALOG.roles.player?.[0] ?? 'NinjaGreen',
++      look: CATALOG.roles.player?.[0] ?? 'NinjaMasked',
+       props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2, quest: 0 },
+     },
+-    stats: { maps: 1, npcs: npcs.length, creatures, items, itemKinds: kinds.size, fixtures },
++    stats: { maps: 3, npcs: npcs.length, creatures, items, itemKinds: kinds.size, fixtures },
+     scenes,
+     invariants: INVARIANTS,
+     protectedFacts: PROTECTED_FACTS,
+@@ -351,7 +476,7 @@ export function buildFord(): FordWorld {
+       { day: 2, from: 8, to: 24, weather: 'sun' },
+     ],
+   }
+-  return { index, chunks: [chunk] }
++  return { index, chunks: [chunk, meadowChunk, forestChunk] }
+ }
+ 
+ // =================================================================== write
+@@ -364,5 +489,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === resolve(
+   writeFileSync(join(OUT, 'index.json'), JSON.stringify(index))
+   const lines = PEOPLE.reduce((n, p) => n + p.lines.length, 0)
+   const s = index.stats
+-  console.log(`The Ford: ${s.maps} map, ${s.npcs} people (${lines} lines), ${s.creatures} creatures, ${s.items} items (${s.itemKinds} kinds), ${s.fixtures} fixtures → ${OUT}`)
++  console.log(`The Ford: ${s.maps} maps, ${s.npcs} people (${lines} lines), ${s.creatures} creatures, ${s.items} items (${s.itemKinds} kinds), ${s.fixtures} fixtures → ${OUT}`)
+ }

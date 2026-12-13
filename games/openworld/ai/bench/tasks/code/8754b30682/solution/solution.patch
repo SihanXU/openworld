@@ -1,0 +1,330 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 34ce3c83..5f7d4960 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -111,7 +111,14 @@ const tooltip = new Tooltip(() => ({
+ }))
+ menu.registerTip = (key, info) => tooltip.register(key, info)
+ document.documentElement.style.setProperty('--drum-icon', cssAssetUrl(CATALOG.ui.drumstick.img))
+-hud.threadDoc = (rule) => menu.library?.patches.find((r) => r.id === rule)?.doc
++// what a new thread is called in the player's language: its doc is the model's English (the
++// Threadbook's), so in Chinese its label says it, when it names no one ("拔草"), else nothing more
++hud.threadDoc = (rule) => {
++  const r = menu.library?.patches.find((x) => x.id === rule)
++  if (!r || locale.value !== 'zh') return r?.doc
++  const l = r.label && tx(r.label)
++  return l && !l.includes('{') ? l : undefined
++}
+ 
+ /** The latest frame (for aiming the chooser), and the chooser's handler (set below). */
+ let lastFrame: Frame | undefined
+@@ -120,8 +127,6 @@ let onChoices: ((key: Key, tile: Tile | undefined, list: { layer: number; name:
+ scene.hooks = {
+   onFrame: (f) => {
+     lastFrame = f
+-    if (f.player.hp < lastHp) hurtAt = performance.now()
+-    lastHp = f.player.hp
+     const was = death.open
+     // the title or the load panel is over the world (one chose to load a save, or to go back): the
+     // world behind it may still lie fallen, but the death screen is not shown over them
+@@ -227,7 +232,6 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       send({ t: 'save' })
+       break
+     case 'map':
+-      autosave()
+       hud.setMapName(m.map.name)
+       scene.setMap(m.map)
+       minimap.setMap(m.map)
+@@ -236,6 +240,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       menu.worldmap.onAtlas(m.atlas)
+       break
+     case 'frame':
++      hud.setLearning(m.learning)
+       if (building.open) m.frame.keys = undefined
+       scene.applyFrame(m.frame)
+       minimap.onFrame(m.frame)
+@@ -419,6 +424,8 @@ window.addEventListener('keydown', (e) => {
+   if (!document.getElementById('intro')!.classList.contains('hidden')) return
+   // the death screen and the title take no keys: their buttons are what may follow (no journal over them)
+   if (death.open || cover.open) return
++  // the world waits on the player's act: Esc does not wait (the act's default now)
++  if (hud.learning && e.code === 'Escape') return void (e.preventDefault(), send({ t: 'skipLearning' }))
+   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') shift = true
+   // the layer chooser: a number picks, Esc closes
+   if (hud.chooserOpen) {
+@@ -502,22 +509,7 @@ window.addEventListener('blur', () => stopMoving())
+ document.addEventListener('visibilitychange', () => {
+   if (document.visibilityState === 'hidden' && slot && !cover.open) send({ t: 'save' })
+ })
+-// a quiet autosave each minute and on every new map: a closed or crashed tab (or a reload in
+-// development) loses at most a minute, not everything since the last sleep. Only when it is safe:
+-// hurt a moment ago, or with something hostile near, the save to load after a fall would be the
+-// fight one lost (loaded, one would fall again)
+-let hurtAt = -Infinity
+-let lastHp = Infinity
+-const DANGER_MS = 15_000
+-const DANGER_TILES = 8
+-const inDanger = (f: Frame | undefined): boolean =>
+-  !!f && (performance.now() - hurtAt < DANGER_MS || f.entities.some((e) => e.hostile && Math.max(Math.abs(e.x - f.player.x), Math.abs(e.y - f.player.y)) <= DANGER_TILES))
+-const autosave = (): void => {
+-  if (!slot || cover.open || death.open || inDanger(lastFrame)) return
+-  quietSave = true
+-  send({ t: 'save' })
+-}
+-setInterval(autosave, 60_000)
++
+ 
+ // ------------------------------------------------------------------ mouse: aim at the pointed tile (as far as an input reaches); left = use, right = on oneself
+ 
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index acc08043..37a1d494 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -6,6 +6,7 @@ import type { Aim, Difficulty, Dir, Frame, Key, LibraryData, MapData, ModSpec, P
+ export type Tile = Aim
+ 
+ export type ToWorker =
++  | { t: 'skipLearning' }
+   | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string; /** false: no prefetch (?prefetch=0) */ prefetch?: boolean; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string }
+   /** The one at the keys, fallen, rises again: where they fell, or at home (the death screen). */
+   | { t: 'respawn'; home: boolean }
+@@ -88,7 +89,7 @@ export type FromWorker =
+   | { t: 'placement'; preview: PlacementPreview }
+   | { t: 'ready'; stats: WorldIndex['stats']; name: WorldIndex['name']; resumed: boolean }
+   | { t: 'map'; map: MapData }
+-  | { t: 'frame'; frame: Frame; perf: { tickMs: number; entities: number; loaded: number } }
++  | { t: 'frame'; frame: Frame; perf: { tickMs: number; entities: number; loaded: number }; /** the world waits for the outcome of the player's act: for how long so far, and at most */ learning?: { seconds: number; limit: number } }
+   | { t: 'records'; records: RecordView[]; library: LibraryView }
+   | { t: 'spec'; spec: ModSpec }
+   | { t: 'validation'; id?: string; result: ValidationResult }
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index 296530a3..76bd5e82 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -92,6 +92,7 @@ export class Hud {
+       </div>
+       <div class="msgs" id="msgs"></div>
+       <div class="mapname" id="mapname"></div>
++      <div class="learning hidden" id="learning"></div>
+       <div class="keys" id="keys"></div>
+       <div class="chooser hidden" id="chooser"></div>
+       <div class="dialog hidden" id="dialog"><div class="face" id="dFace"></div><div class="dtext"><div class="dname" id="dName"></div><div class="dline" id="dLine"></div><div class="dchoices hidden" id="dChoices"></div></div><div class="dmore" id="dMore">▼</div></div>
+@@ -634,6 +635,19 @@ export class Hud {
+     return el
+   }
+ 
++  /** The world waits on the player's act (the model is working out its outcome): said plainly, mid-screen. */
++  learning = false
++  setLearning(l: { seconds: number; limit: number } | undefined): void {
++    const el = $('#learning')
++    this.learning = !!l
++    el.classList.toggle('hidden', !l)
++    if (!l) return
++    const zh = locale.value === 'zh'
++    el.textContent = zh
++      ? `✦ 世界正在学习这件事…… ${l.seconds} 秒（最多 ${l.limit} 秒）· Esc 不等了`
++      : `✦ The world is working this out… ${l.seconds}s (at most ${l.limit}s) · Esc: don't wait`
++  }
++
+   private mapName?: Text
+   setMapName(name: Text): void {
+     this.mapName = name
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 34c50e44..cdb94cb2 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -329,6 +329,20 @@ function sendRecords(): void {
+   post({ t: 'records', records, library: libraryView() })
+ }
+ 
++let lastHp = Infinity
++let hurtTick = -Infinity
++const DANGER_TICKS = 150
++const DANGER_TILES = 8
++function inDanger(): boolean {
++  if (!game) return false
++  const eng = game.engine
++  const w = eng.world
++  const p = w.player
++  const at = w.posOf(p)
++  if (!at || w.state.tick - hurtTick < DANGER_TICKS) return !!at
++  return w.entitiesOnMap(at.map).some((e) => e.ai && e.place.on === 'tile' && Math.max(Math.abs(e.place.x - at.x), Math.abs(e.place.y - at.y)) <= DANGER_TILES && eng.hostileTo(e, p))
++}
++
+ function doSave(): void {
+   if (!game) return
+   const w = game.engine.world
+@@ -398,14 +412,21 @@ function loop(): void {
+   frame.keys = stopped || eng.busy(w.player) ? undefined : keyViews()
+   maybePrefetch()
+   lastTickMs = performance.now() - t0
+-  post({ t: 'frame', frame, perf: { tickMs: lastTickMs, entities: Object.keys(w.state.entities).length, loaded: w.state.loadedMaps.length } })
++  const learning = asking && asked ? { seconds: Math.floor((t0 - asked.since) / 1000), limit: (asking.deadline === Number.POSITIVE_INFINITY ? MAKE_MS : ASK_MS) / 1000 } : undefined
++  post({ t: 'frame', frame, perf: { tickMs: lastTickMs, entities: Object.keys(w.state.entities).length, loaded: w.state.loadedMaps.length }, learning })
+   if (buildAim) post({ t: 'placement', preview: buildPreview(eng, buildAim.id, { map: frame.map, x: buildAim.tile.x, y: buildAim.tile.y }, buildAim.up) })
+   if (eng.lib.version !== lastRecordsVersion || frame.fx.some((f) => f.t === 'undefined' || f.t === 'patched')) {
+     if (eng.lib.version !== lastRecordsVersion) (post({ t: 'library', library: eng.lib.toJSON() }), sendArts())
+     lastRecordsVersion = eng.lib.version
+     sendRecords()
+   }
+-  if (++saveEvery >= 600) {
++  // the minute's save (and the one on arriving, or as the story moves) waits while one is in danger:
++  // hurt a moment ago, or with something hostile near, the save loaded after a fall would be the
++  // fight one lost (loaded, one would fall again)
++  const hp = w.num(w.player, 'hp')
++  if (hp < lastHp) hurtTick = w.state.tick
++  lastHp = hp
++  if (++saveEvery >= 600 && !inDanger()) {
+     saveEvery = 0
+     doSave()
+   }
+@@ -627,6 +648,12 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+       case 'advance':
+         game?.engine.story.advance()
+         break
++      case 'skipLearning': {
++        // the player will not wait: the act's default now, the question answered later if it comes
++        const a = game?.mods.asking
++        if (a) game!.mods.fallback(a.id, true)
++        break
++      }
+       case 'debug': {
+         if (!game) break
+         const eng = game.engine
+diff --git a/packages/content/src/prologue.ts b/packages/content/src/prologue.ts
+index 7aa814ea..2e3d4c0e 100644
+--- a/packages/content/src/prologue.ts
++++ b/packages/content/src/prologue.ts
+@@ -27,7 +27,7 @@ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
+   3: { title: L('Make a stone axe', '做一把石斧'), hint: L('C opens crafting: a stick, a stone and a tuft of grass.', 'C 打开制作：一根树枝、一块石头、一把草。') },
+   4: { title: L('Fell a tree and split planks', '砍树，劈出木板'), hint: L('Hold the axe and left click a tree: it falls into logs. Left click a log with the axe: planks.', '拿着斧头左键点树，树倒下变成原木；再用斧头左键点原木，劈成木板。') },
+   5: { title: L('Build a campfire and light it', '搭一堆营火并点燃'), hint: L('B opens building: a ring of stones and sticks is a campfire. C makes a torch (a stick and grass); left click the fire with it.', 'B 打开建造：石头和树枝围成营火。C 做一支火把（树枝加草），拿着它左键点营火。') },
+-  6: { title: L('Build a house with a bed', '盖一间有床的屋子'), hint: L('C makes walls, a door, a floor and a bed from planks. G sets them down: walls and a door round you, the bed at your feet. The floor over your head is the ceiling: hold G and choose The ceiling (or in the build palette, B, R turns a floor into a ceiling).', 'C 用木板做墙、门、地板和床。G 放下：墙和门围住自己，床放在脚下。头顶那块是天花板：长按 G 选“天花板”（或在建造模式 B 里按 R 把地板切换成天花板）。') },
++  6: { title: L('Build a house with a bed', '盖一间有床的屋子'), hint: L('C makes walls, a door, a floor and a bed from planks. G sets them down: walls and a door round you, the bed at your feet. The floor over your head is the ceiling, drawn a tile higher: point just above your head, hold G and choose The ceiling (or in the build palette, B, R turns a floor into a ceiling).', 'C 用木板做墙、门、地板和床。G 放下：墙和门围住自己，床放在脚下。头顶那块是天花板，画在高一格的地方：鼠标指向头顶上方一格，长按 G 选“天花板”（或在建造模式 B 里按 R 把地板切换成天花板）。') },
+   7: { title: L('Get through the night', '熬过这一夜'), hint: L('Things walk in the dark. Sleep in your bed (E) — not on an empty stomach, or hunger wakes you in the night. At first light we go.', '天黑以后会有东西出来游荡。在床上睡一觉（E）——别空着肚子睡，不然会半夜饿醒。天一亮我们就出发。') },
+   [TUTORIAL_DONE]: { title: L('Take the path south', '沿小路往南走'), hint: L('The path out of the clearing runs south, down to the foot of the mountain.', '空地南边的小路通往山脚。') },
+   [PROLOGUE_AT_FOOT]: { title: L('Try something the world has never seen', '做一件世界从没见过的事'), hint: L('Use what you hold on the old seal stone, put something on it, strike it — anything. The world learns.', '拿着东西对古老的封印石用一用、放点东西上去、打它一下——什么都行。世界会学习。') },
+@@ -73,7 +73,7 @@ export const PROLOGUE_BEATS: StepDef[] = [
+     id: 'tut_fire',
+     when: at(5, { near: { type: 'fixture/light/campfire', r: 12, status: 'lit' } }),
+     props: { prologue: 6 },
+-    say: L('Warm! Now a roof over your head: walls and a door round you, a bed at your feet and a ceiling over it all. C makes them from planks; G sets them down (hold G for the ceiling).', '暖和了！现在给自己盖个顶：墙和门围住自己，床放在脚下，再在头顶铺上天花板。C 用木板做，G 放下（长按 G 选天花板）。'),
++    say: L('Warm! Now a roof over your head: walls and a door round you, a bed at your feet and a ceiling over it all. C makes them from planks; G sets them down (for the ceiling, point just above your head and hold G).', '暖和了！现在给自己盖个顶：墙和门围住自己，床放在脚下，再在头顶铺上天花板。C 用木板做，G 放下（天花板：鼠标指向头顶上方一格，长按 G）。'),
+   },
+   {
+     id: 'tut_house',
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index e6d58550..ac8af636 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -337,8 +337,18 @@ export class Controls {
+     const me = w.player
+     const pos = w.posOf(me)
+     if (key === 'self' || (key === 'use' && pos && at.x === pos.x && at.y === pos.y)) return pos ? this.planOn(key === 'use' ? 'self' : key, pos, { e: me.id }) : undefined
+-    const ref = this.targets(at, stack, key)[layer]
+-    return ref ? this.planOn(key, at, ref) : undefined
++    const list = this.targets(at, stack, key)
++    const ref = list[layer]
++    const plan = ref ? this.planOn(key, at, ref) : undefined
++    // a flyer over the spot the key has nothing to do with is not in the way: the key goes on to
++    // what is under it (G sets the wall down where the fairy hovers; E still talks to the fairy)
++    const e = ref && this.w.get(ref.e)
++    if (plan || layer !== 0 || !e || !this.w.hasTag(e, 'airborne')) return plan
++    for (const r of list.slice(1)) {
++      const under = this.planOn(key, at, r)
++      if (under) return under
++    }
++    return undefined
+   }
+ 
+   /**
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 3d1fec5f..2e149ce5 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -154,6 +154,8 @@ export interface UndefinedRecord {
+   origin: 'player' | 'world'
+   /** A reply from the provider is still on its way (it may arrive after the default ran). */
+   awaiting?: boolean
++  /** The player would not wait (the default ran at their word): a late answer is learned, never replayed. */
++  declined?: boolean
+   patch?: Patch
+   diagnostics?: string[]
+   rules?: string[]
+@@ -507,10 +509,11 @@ export class ModPort implements UndefinedSink {
+   }
+ 
+   /** Nobody answered in time (or the answer failed): the default runs; a later patch still applies. */
+-  fallback(id: string): void {
++  fallback(id: string, declined = false): void {
+     const r = this.get(id)
+     if (!r || r.status !== 'pending') return
+     r.status = 'fallback'
++    if (declined) r.declined = true
+     this.unfreeze(id)
+     this.eng.run(r.request.hole.default, r.event, r.request.hole.rule)
+     this.syncBag()
+@@ -587,7 +590,9 @@ export class ModPort implements UndefinedSink {
+   /** A record's question is answered: the held let go, and the event replays if it still stands. */
+   private settled(rec: UndefinedRecord, patch: Patch, ruleIds: string[]): void {
+     const eng = this.eng
+-    const wasOpen = rec.status !== 'patched'
++    // a late answer completes the act it was asked for (after a time-out), unless the player
++    // declined to wait: they have moved on, and what they gave up does not happen behind them
++    const wasOpen = rec.status !== 'patched' && !rec.declined
+     rec.patch = patch
+     rec.rules = ruleIds
+     rec.status = 'patched'
+diff --git a/packages/engine/src/npc.ts b/packages/engine/src/npc.ts
+index e00e8f3b..5dc94b2e 100644
+--- a/packages/engine/src/npc.ts
++++ b/packages/engine/src/npc.ts
+@@ -19,6 +19,9 @@ import type { Ref, WorkDef } from './types.ts'
+ import { DIRS, FIRE_RADIUS } from './types.ts'
+ import type { Dir, Entity, Id, Pos, ScheduleEntry } from './types.ts'
+ 
++/** How many of its turns a person holds its round for one who faces it (a few seconds). */
++const ATTEND_TURNS = 12
++
+ interface Runtime {
+   path?: [number, number][]
+   goal?: string // `${map}:${x}:${y}` the path leads to
+@@ -28,6 +31,8 @@ interface Runtime {
+   unreachable?: number
+   /** someone stood in the way: the next path goes around people */
+   around?: boolean
++  /** turns held for one who stands beside them and faces them */
++  attended?: number
+   /** running from a threat (their alarm is shown once per flight) */
+   fleeing?: boolean
+   /** what they are working on, and the act that does it */
+@@ -156,6 +161,21 @@ export class NpcSim {
+     this.rt.clear()
+   }
+ 
++  /**
++   * One who stands beside a person and faces them, with no round of their own to keep (a traveller,
++   * a companion), is attended to: the person holds their round a few turns — a gift handed over, a
++   * word, is not a chase. Never for long, and never for another on a round (two would hold each other).
++   */
++  private attended(e: Entity, rt: Runtime): boolean {
++    const w = this.eng.world
++    const at = w.posOf(e)
++    const facing = at && (Object.entries(DIRS) as [Dir, [number, number]][]).some(([, [dx, dy]]) =>
++      w.entitiesAt(at.map, at.x - dx, at.y - dy, at.z).some((o) => o.id !== e.id && w.isAgent(o) && !o.npc && !o.ai && DIRS[o.facing ?? 'down'][0] === dx && DIRS[o.facing ?? 'down'][1] === dy))
++    if (!facing) return void (rt.attended = 0), false
++    rt.attended = (rt.attended ?? 0) + 1
++    return rt.attended <= ATTEND_TURNS
++  }
++
+   private runtime(e: Entity): Runtime {
+     const rt = this.rt.get(e.id) ?? { wait: 0, blocked: 0 }
+     this.rt.set(e.id, rt)
+@@ -283,6 +303,7 @@ export class NpcSim {
+     const rt = this.runtime(e)
+     const s = scheduleAt(scheduleFor(this.eng, e), w.hour())
+     if (!s) return false
++    if (this.attended(e, rt)) return true
+     const { x, y } = e.place
+     // where to head: the work about the anchor, the anchor here, or the portal toward the anchor's map
+     let gx = s.x

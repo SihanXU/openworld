@@ -1,0 +1,40 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick up {target}",
+    "zh": "捡起{target}"
+  },
+  "doc": "A hand on moss picks it up: herb in the bag, and it is gone from the ground.",
+  "host": {
+    "type": "fixture/nature/moss"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "spawn",
+        "type": "item/material/herb",
+        "at": "actor",
+        "into": "contents",
+        "count": 1
+      },
+      {
+        "op": "destroy"
+      },
+      {
+        "op": "vfx",
+        "fx": "leaves"
+      },
+      {
+        "op": "log",
+        "text": {
+          "en": "You peel up the moss.",
+          "zh": "你揭起了苔藓。"
+        }
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

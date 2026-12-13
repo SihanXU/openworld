@@ -1,0 +1,59 @@
+{
+ "map": "meadow.store",
+ "name": "General Store",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   21,
+   32
+  ],
+  "height": [
+   14,
+   24
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/shelf",
+   "name": "shelf",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/crate",
+   "name": "crate",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/counter",
+   "name": "counter",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/drawers",
+   "name": "chest of drawers",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_wood",
+   "name": "wooden floor",
+   "min": 67
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 30
+  }
+ ]
+}

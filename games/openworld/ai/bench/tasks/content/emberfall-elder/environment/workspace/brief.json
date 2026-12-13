@@ -1,0 +1,59 @@
+{
+ "map": "emberfall.elder",
+ "name": "Mara's Teahouse",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   9,
+   15
+  ],
+  "height": [
+   6,
+   12
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/chair",
+   "name": "chair",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/shelf",
+   "name": "shelf",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/table",
+   "name": "table",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_wood",
+   "name": "wooden floor",
+   "min": 24
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 13
+  }
+ ]
+}

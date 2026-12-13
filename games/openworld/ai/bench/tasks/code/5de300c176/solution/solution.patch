@@ -1,0 +1,142 @@
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index ea81e346..53095713 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -717,7 +717,7 @@ export class WorldScene extends Phaser.Scene {
+     else v.body.clearTint()
+     // a thing an act waits on shimmers; one who is down lies on the ground
+     v.body.setAlpha(e.frozen && !e.tags.includes('agent') ? 0.75 : 1)
+-    v.body.setAngle(!e.boss && (e.statuses.includes('down') || e.statuses.includes('out_cold')) ? 90 : 0)
++    v.body.setAngle(!e.boss && (e.statuses.includes('down') || e.statuses.includes('out_cold') || e.statuses.includes('asleep')) ? 90 : 0)
+     // held item (small, at the hand)
+     if (e.held && e.tags.includes('agent')) {
+       const d = CATALOG.items[e.held]
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index ebe86757..51d6a06c 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -189,6 +189,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'down', name: { en: 'down', zh: '倒地' }, duration: 300, immobilize: true },
+   // out cold (a new game's first moments): lying still a while, then one comes round
+   { id: 'out_cold', name: { en: 'out cold', zh: '昏迷' }, duration: 50, immobilize: true },
++  // asleep in a bed: lying still while the night passes, hungry four times slower (the hunger period's paceBy)
++  { id: 'asleep', name: { en: 'asleep', zh: '睡着' }, immobilize: true },
+   // a wound that bleeds 1 a second (Hemorrhage), and the rush of Adrenaline (the skills)
+   { id: 'bleeding', name: { en: 'bleeding', zh: '流血' }, duration: 40, every: 10 },
+   { id: 'adrenaline', name: { en: 'adrenaline', zh: '肾上腺素' }, duration: 50, every: 10 },
+@@ -471,7 +473,7 @@ export function buildOntology(): Ontology {
+       { role: 'storeroom', needs: { type: 'fixture/container' }, count: 3 },
+     ],
+     periods: [
+-      { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
++      { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', paceBy: { asleep: 4 }, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       // what appears by itself: the ground's yield, creatures that come back, the night's walkers (world-model.md §6.9)
+       { name: 'appear', every: APPEAR_TICK, host: 'world' },
+diff --git a/packages/content/src/prologue.ts b/packages/content/src/prologue.ts
+index 01c113a2..b29c905d 100644
+--- a/packages/content/src/prologue.ts
++++ b/packages/content/src/prologue.ts
+@@ -28,7 +28,7 @@ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
+   4: { title: L('Fell a tree and split planks', '砍树，劈出木板'), hint: L('Hold the axe and left click a tree: it falls into logs. Left click a log with the axe: planks.', '拿着斧头左键点树，树倒下变成原木；再用斧头左键点原木，劈成木板。') },
+   5: { title: L('Build a campfire and light it', '搭一堆营火并点燃'), hint: L('B opens building: a ring of stones and sticks is a campfire. C makes a torch (a stick and grass); left click the fire with it.', 'B 打开建造：石头和树枝围成营火。C 做一支火把（树枝加草），拿着它左键点营火。') },
+   6: { title: L('Build a house with a bed', '盖一间有床的屋子'), hint: L('C makes walls, a door, a floor and a bed from planks. G sets them down: walls and a door round you, the bed at your feet, a floor over your head.', 'C 用木板做墙、门、地板和床。G 放下：墙和门围住自己，床放在脚下，地板盖在头顶。') },
+-  7: { title: L('Get through the night', '熬过这一夜'), hint: L('Things walk in the dark. Eat your fill, then sleep in your bed (E) — a hungry sleeper wakes in the night. At first light we go.', '天黑以后会有东西出来游荡。先吃饱，再上床睡觉（E）——饿着肚子睡会半夜饿醒。天一亮我们就出发。') },
++  7: { title: L('Get through the night', '熬过这一夜'), hint: L('Things walk in the dark. Sleep in your bed (E) — not on an empty stomach, or hunger wakes you in the night. At first light we go.', '天黑以后会有东西出来游荡。在床上睡一觉（E）——别空着肚子睡，不然会半夜饿醒。天一亮我们就出发。') },
+   [TUTORIAL_DONE]: { title: L('Take the path south', '沿小路往南走'), hint: L('The path out of the clearing runs south, down to the foot of the mountain.', '空地南边的小路通往山脚。') },
+   [PROLOGUE_AT_FOOT]: { title: L('Try something the world has never seen', '做一件世界从没见过的事'), hint: L('Use what you hold on the old seal stone, put something on it, strike it — anything. The world learns.', '拿着东西对古老的封印石用一用、放点东西上去、打它一下——什么都行。世界会学习。') },
+   [PROLOGUE_AT_FOOT + 1]: { title: L('Down to the Ford', '下山去渡口'), hint: L('The trail runs south off the mountain. J: the Threadbook keeps what the world has learned.', '小路往南下山。J：织线簿记着世界学会的事。') },
+@@ -79,7 +79,7 @@ export const PROLOGUE_BEATS: StepDef[] = [
+     id: 'tut_house',
+     when: at(6, { room: 'bedroom' }),
+     props: { prologue: 7 },
+-    say: L('A home of your own! Now we only have to get through the night. Eat your fill before you sleep — the berries keep coming. At first light, we go.', '有家了！现在只要熬过今晚。睡前先吃饱——浆果会一直长出来。天一亮，我们就出发。'),
++    say: L('A home of your own! Now we only have to get through the night. Have a bite before you sleep — the berries keep coming. At first light, we go.', '有家了！现在只要熬过今晚。睡前吃点东西——浆果会一直长出来。天一亮，我们就出发。'),
+   },
+   {
+     id: 'tut_morning',
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 10a7dffc..537dec18 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -319,7 +319,9 @@ export class EffectRunner {
+         const missing = w.num(host, 'maxHp', 1) - w.num(host, 'hp', w.num(host, 'maxHp', 1))
+         if (missing > 0) eng.setProp(host, 'hp', w.num(host, 'hp') + Math.ceil(missing * Math.min(1, rest)), ev)
+         w.fx.push({ t: 'log', text: rest >= 1 ? { en: 'You sleep soundly, and wake rested.', zh: '你睡得很沉，醒来精神饱满。' } : { en: 'You sleep, after a fashion.', zh: '你勉强睡了一觉。' } })
+-        if (host.id === w.state.player) eng.sleepUntil(params?.riseHour ?? 6)
++        // the one at the keys sleeps the night through (the clock runs at once), asleep all the while:
++        // lying still, and growing hungry slower (the hunger period's pace, data)
++        if (host.id === w.state.player) w.setStatus({ e: host.id }, 'asleep', w.state.tick + eng.sleepUntil(params?.riseHour ?? 6))
+         return
+       }
+       case 'fall': {
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 83d22a71..9a5b0448 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -898,12 +898,13 @@ export class Engine {
+     return true
+   }
+ 
+-  /** The one at the keys sleeps until the hour comes round (the clock runs at once, as on a long step). */
+-  sleepUntil(hour: number): void {
++  /** The one at the keys sleeps until the hour comes round (the clock runs at once, as on a long step): how long, in ticks. */
++  sleepUntil(hour: number): number {
+     const w = this.world
+     const now = w.hour()
+     const hours = (hour - now + 24) % 24 || 24
+     this.fastForward = Math.round(hours * TICKS_PER_HOUR)
++    return this.fastForward
+   }
+ 
+   /**
+@@ -1215,7 +1216,14 @@ export class Engine {
+       for (let i = 0; i < n; i++) {
+         this.tick()
+         if (w.num(p, 'hp') < hp) {
+-          w.fx.push({ t: 'log', text: { en: 'Hurt, you stop on the way.', zh: '你受了伤，停下了脚步。' } })
++          // asleep, one wakes (hunger, or something at one's bed); on the road, one stops
++          const asleep = w.hasStatus({ e: p.id }, 'asleep')
++          if (asleep) this.write(() => w.clearStatus({ e: p.id }, 'asleep'))
++          const starving = w.num(p, 'hunger', 1) <= 0
++          w.fx.push({
++            t: 'log',
++            text: !asleep ? { en: 'Hurt, you stop on the way.', zh: '你受了伤，停下了脚步。' } : starving ? { en: 'Hunger wakes you.', zh: '你被饿醒了。' } : { en: 'Something hurts you awake.', zh: '你被疼醒了。' },
++          })
+           break
+         }
+       }
+@@ -1273,12 +1281,19 @@ export class Engine {
+           : w
+               .entitiesOnMap(active)
+               .filter((e) => e.place.on === 'tile' && matchSelector(p.host as import('./types.ts').Selector, w.view({ e: e.id })))
+-              .filter((e) => t % Math.max(1, p.everyProp ? w.num(e, p.everyProp, p.every) : p.every) === 0)
++              .filter((e) => t % Math.max(1, (p.everyProp ? w.num(e, p.everyProp, p.every) : p.every) * this.paceOf(p, e)) === 0)
+               .map((e) => ({ e: e.id }))
+       for (const h of hosts) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name }, origin: 'world' })
+     }
+   }
+ 
++  /** How much slower a period comes to a host for the statuses it has (asleep: hunger four times slower). */
++  private paceOf(p: { paceBy?: Record<string, number> }, e: Entity): number {
++    let k = 1
++    for (const [s, f] of Object.entries(p.paceBy ?? {})) if (this.world.hasStatus({ e: e.id }, s)) k = Math.max(k, f)
++    return Math.round(k)
++  }
++
+   /** Contact that lasts: a contact/stay event now and then, for hosts that answer it. */
+   private stayTick(active: string): void {
+     const w = this.world
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index eb353688..37ace002 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -288,6 +288,8 @@ export interface PeriodDef {
+   host: Selector | 'world' | 'story'
+   /** A prop on the host that overrides `every` for it (Iron Stomach's slower hunger: `hungerEvery`). */
+   everyProp?: string
++  /** Statuses that slow it for a host that has them: its interval times this (asleep, hunger comes four times slower). */
++  paceBy?: Record<string, number>
+ }
+ 
+ export interface FactionDef {

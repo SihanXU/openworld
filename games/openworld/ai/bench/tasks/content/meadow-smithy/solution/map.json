@@ -1,0 +1,44 @@
+{
+ "map": {
+  "id": "meadow.smithy",
+  "name": {"en":"The Smithy","zh":"铁匠铺"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 22,
+  "height": 19,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXXVVVVVVV",
+   "VXFFFFFFFFFFFFXVVVVVVV",
+   "VXFFFFFFFFFFFFXVVVVVVV",
+   "VXFFFFFFFFFFFFXXXXXXXV",
+   "VXFFFFFFFFFFFFXFFFFFXV",
+   "VXFFFFFFFFFFFFXFFFFFXV",
+   "VXFFFFFFFFFFFFFFFFFFXV",
+   "VXFFFFFFFFFFFFXFFFFFXV",
+   "VXXXFFFFFFFFXFXFFFFFXV",
+   "VXFFFFFFFFFFFFXFFFFFXV",
+   "VXXXXXFFFXXXXXXXXXXXXV",
+   "VVVVVXXDXXVVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"smithy.forge","type":"fixture/craft/forge","name":{"en":"Haldor's forge","zh":"哈尔多的熔炉"},"place":{"on":"tile","map":"meadow.smithy","x":3,"y":8}},
+  {"id":"smithy.anvil","type":"fixture/craft/anvil","name":{"en":"Haldor's anvil","zh":"哈尔多的铁砧"},"place":{"on":"tile","map":"meadow.smithy","x":6,"y":9}},
+  {"id":"meadow.smithy~1","type":"fixture/container/barrel","name":{"en":"Quench barrel","zh":"淬火桶"},"place":{"on":"tile","map":"meadow.smithy","x":2,"y":12}},
+  {"id":"meadow.smithy~2","type":"fixture/container/crate","name":{"en":"Coal crate","zh":"煤箱"},"place":{"on":"tile","map":"meadow.smithy","x":12,"y":13}},
+  {"id":"meadow.smithy~3","type":"fixture/furniture/rack/arms","name":{"en":"Haldor's finished blades","zh":"哈尔多打好的兵器"},"place":{"on":"tile","map":"meadow.smithy","x":11,"y":8}},
+  {"id":"meadow.smithy~4","type":"fixture/furniture/bed","place":{"on":"tile","map":"meadow.smithy","x":19,"y":12}},
+  {"id":"meadow.smithy~5","type":"fixture/container/chest","place":{"on":"tile","map":"meadow.smithy","x":19,"y":15}}
+ ]
+}

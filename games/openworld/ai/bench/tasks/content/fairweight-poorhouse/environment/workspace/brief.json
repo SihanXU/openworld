@@ -1,0 +1,59 @@
+{
+ "map": "fairweight.poorhouse",
+ "name": "The Poorhouse",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   18,
+   30
+  ],
+  "height": [
+   15,
+   25
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 6
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/sack",
+   "name": "sack",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/shelf",
+   "name": "shelf",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/craft/cauldron",
+   "name": "cauldron",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/table",
+   "name": "table",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_wood",
+   "name": "wooden floor",
+   "min": 64
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 23
+  }
+ ]
+}

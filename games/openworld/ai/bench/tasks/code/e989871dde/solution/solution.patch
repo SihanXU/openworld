@@ -1,0 +1,338 @@
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 3a567133..8b7f1ba3 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -29,7 +29,7 @@ import {
+   type ResolveReply,
+   type WorldIndex,
+ } from '@lsw/engine'
+-import { BASE_RULES, BOSS_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, RECIPE_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateFirstlight, wildChunkFor, type RawChunk } from '@lsw/content'
++import { BASE_RULES, BOSS_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, PROLOGUE_DONE, RECIPE_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateFirstlight, wildChunkFor, type RawChunk } from '@lsw/content'
+ import type { Atlas, AtlasMap, FromWorker, LibraryView, RecordView, SaveSummary, Tile, ToWorker } from './protocol.ts'
+ 
+ const TICK_MS = 100
+@@ -327,7 +327,7 @@ function doSave(): void {
+     hour: Math.floor(cal.hour),
+     minute: cal.minute,
+     level: Math.max(1, w.num(p, 'level', 1)),
+-    prologue: w.num(p, 'prologue', 10),
++    prologue: w.num(p, 'prologue', PROLOGUE_DONE),
+     quest: w.num(p, 'quest'),
+     difficulty,
+     ...(fallen && { ended: true }),
+diff --git a/packages/content/src/prologue.ts b/packages/content/src/prologue.ts
+index bc8cf348..e3a3c8a7 100644
+--- a/packages/content/src/prologue.ts
++++ b/packages/content/src/prologue.ts
+@@ -1,7 +1,8 @@
+-// The prologue (docs/prologue.md): down from the plateau to the Ford. Its stage is the player's
+-// `prologue` prop (1 … 9 on the mountain, 10 once on the Ford); the beats move it on and let
+-// Pip, the bird, say one line each; the objectives are what the HUD shows meanwhile. Every beat
+-// waits for a state, never for a path: whatever gets the player there counts.
++// The prologue (docs/prologue.md): the tutorial (stages 1 … 8), then the foot of the mountain and
++// down to the Ford. Its stage is the player's `prologue` prop (PROLOGUE_AT_FOOT at the foot, the
++// stage a game that skips the tutorial begins at; PROLOGUE_DONE once on the Ford); the beats move
++// it on and let Pip, the bird, say one line each; the objectives are what the HUD shows meanwhile.
++// Every beat waits for a state, never for a path: whatever gets the player there counts.
+ 
+ import type { StepCond, StepDef, Text } from '@lsw/engine'
+ import type { Objective } from './ford.ts'
+@@ -9,21 +10,14 @@ import type { Objective } from './ford.ts'
+ const L = (en: string, zh: string): Text => ({ en, zh })
+ 
+ /** The stage at which the prologue is over (the player has reached the Ford). */
+-export const PROLOGUE_DONE = 10
++export const PROLOGUE_DONE = 11
+ 
+ /** The stage a game that skips the tutorial begins at: at the foot of the mountain, before the seal stone. */
+-export const PROLOGUE_AT_FOOT = 8
++export const PROLOGUE_AT_FOOT = 9
+ 
+ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
+-  1: { title: L('Follow Pip', '跟着小啾'), hint: L('WASD or the arrows move you (Shift walks). Out of the shelter.', 'WASD 或方向键移动（按住 Shift 慢走）。先走出小屋。') },
+-  2: { title: L('Find something to eat', '找点吃的'), hint: L('F picks up what lies in front of you. Hold it (1–0) and left click yourself to eat.', 'F 捡起面前的东西。用 1–0 拿在手上，左键点自己就能吃。') },
+-  3: { title: L('Wake the waypoint statue', '唤醒传送雕像'), hint: L('E with empty hands touches what you point at. A woken statue is a place the map (M) can take you back to.', '空手按 E 摆弄鼠标指着的东西。唤醒过的雕像，以后能从地图（M）传送回来。') },
+-  4: { title: L('Make a stone axe', '做一把石斧'), hint: L('C opens crafting: a stick, a stone and a tuft of grass. The ground keeps yielding them.', 'C 打开制作：一根树枝、一块石头、一把草。地上会不断长出这些材料。') },
+-  5: { title: L('Clear the way down', '打通下山的路'), hint: L('Hold the axe and left click the pine in the cut: two swings fell it. (Any other way through counts too.)', '拿着斧头，左键点缺口里的松树：砍两下就倒。（别的办法过去也算。）') },
+-  6: { title: L('Fight your way down the slope', '一路打下山坡'), hint: L('Space strikes ahead; left click strikes what you point at. A felled foe gives experience.', '空格向前攻击，左键攻击鼠标指着的目标。打倒敌人能获得经验。') },
+-  7: { title: L('Learn a skill', '学一个技能'), hint: L('Each level brings a skill point. K opens the skill tree.', '每升一级获得 1 技能点。按 K 打开技能树。') },
+-  8: { title: L('Try something the world has never seen', '做一件世界从没见过的事'), hint: L('Use what you hold on the old seal stone, put something on it, strike it — anything. The world learns.', '拿着东西对古老的封印石用一用、放点东西上去、打它一下——什么都行。世界会学习。') },
+-  9: { title: L('Down to the Ford', '下山去渡口'), hint: L('The trail runs south off the mountain. J: the Threadbook keeps what the world has learned.', '小路往南下山。J：织线簿记着世界学会的事。') },
++  [PROLOGUE_AT_FOOT]: { title: L('Try something the world has never seen', '做一件世界从没见过的事'), hint: L('Use what you hold on the old seal stone, put something on it, strike it — anything. The world learns.', '拿着东西对古老的封印石用一用、放点东西上去、打它一下——什么都行。世界会学习。') },
++  [PROLOGUE_AT_FOOT + 1]: { title: L('Down to the Ford', '下山去渡口'), hint: L('The trail runs south off the mountain. J: the Threadbook keeps what the world has learned.', '小路往南下山。J：织线簿记着世界学会的事。') },
+ }
+ 
+ /** Every prologue beat waits for its stage too: once past it, it never fires (nor pulls the stage back). */
+@@ -36,54 +30,6 @@ export const PROLOGUE_BEATS: StepDef[] = [
+     when: { near: { type: 'fixture/sacred/waypoint', r: 6 }, props: { prologue: { gte: 1 } } },
+     say: L('Look — a waypoint statue! Walk up and press E to wake it; then the map (M) can take you back to it from anywhere.', '看——是传送雕像！走过去按 E 唤醒它，以后在地图（M）上就能从任何地方传送回来。'),
+   },
+-  {
+-    id: 'wake',
+-    when: { map: 'summit', props: { prologue: { lt: 1 } } },
+-    props: { prologue: 1 },
+-    say: L('Chirp! You are awake at last! I am Pip. Come on — out of here, there is food outside!', '啾！你终于醒啦！我是小啾。来——先出去，外面有吃的！'),
+-  },
+-  {
+-    id: 'outside',
+-    when: at(1, { region: 'yard' }),
+-    props: { prologue: 2 },
+-    say: L('Hungry? Berries on the ground! F picks them up; then left click yourself to eat.', '饿了吧？地上有浆果！按 F 捡起来，再左键点自己就能吃。'),
+-  },
+-  {
+-    id: 'ate',
+-    when: at(2, { facts: { 'prologue.meals': { gte: 1 } } }),
+-    props: { prologue: 3 },
+-    say: L('Better! Now look around — there is an old statue up here that hums.', '好多了吧！四处看看——这山顶上有座会嗡嗡响的老雕像。'),
+-  },
+-  {
+-    id: 'attuned',
+-    when: at(3, { facts: { 'waypoints.attuned': { gte: 1 } } }),
+-    props: { prologue: 4 },
+-    say: L('It remembers you now — M shows the map, and the statue can bring you back. A pine has grown across the way down. Make an axe: C!', '它记住你了——按 M 看地图，以后能传送回来。下山的路被一棵松树挡住了。做把斧头吧：按 C！'),
+-  },
+-  {
+-    id: 'axe',
+-    when: at(4, { carrying: 'item/weapon/blade/axe' }),
+-    props: { prologue: 5 },
+-    say: L('An axe! Hold it (its number key), then left click the pine. Two swings.', '斧头！按它的数字键拿在手上，然后左键点那棵松树。砍两下。'),
+-  },
+-  {
+-    id: 'cut',
+-    when: at(5, { region: 'below_cut' }),
+-    props: { prologue: 6 },
+-    say: L('The way is open! Slimes on the slope — Space strikes, or left click them.', '路通了！山坡上有史莱姆——按空格攻击，或者左键点它们。'),
+-  },
+-  {
+-    id: 'level',
+-    when: at(6, { props: { level: { gte: 2 } } }),
+-    props: { prologue: 7 },
+-    say: L('You grew stronger! A skill point — K opens the skill tree.', '你变强了！有技能点了——按 K 打开技能树。'),
+-  },
+-  {
+-    id: 'skill',
+-    when: at(7, { skill: true }),
+-    props: { prologue: 8 },
+-    say: L('Good! Down at the foot of the mountain lies an old seal stone, cut with runes nobody can read. Nobody knows what it does — not even the world.', '很好！山脚下有块刻着符文的古老封印石，谁也看不懂。谁也不知道它能做什么——连这个世界都不知道。'),
+-  },
+   {
+     id: 'relic',
+     when: at(PROLOGUE_AT_FOOT, { map: 'foot', region: 'relic' }),
+@@ -92,7 +38,7 @@ export const PROLOGUE_BEATS: StepDef[] = [
+   {
+     id: 'tried',
+     when: at(PROLOGUE_AT_FOOT, { facts: { 'world.experiments': { gte: 1 } } }),
+-    props: { prologue: 9 },
++    props: { prologue: PROLOGUE_AT_FOOT + 1 },
+     say: L('Did you see? The world answers what it has never seen. What it learns is kept in the Threadbook — J. Now, down to the Ford!', '看到了吗？世界会回应它从没见过的事。它学会的都记在织线簿里——按 J。走吧，下山去渡口！'),
+   },
+   {
+diff --git a/packages/tools/src/demo/overworld.ts b/packages/tools/src/demo/overworld.ts
+index d2fe0acb..407a2266 100644
+--- a/packages/tools/src/demo/overworld.ts
++++ b/packages/tools/src/demo/overworld.ts
+@@ -32,8 +32,6 @@ const GROUND: Record<string, string> = {
+   mine: 'ow_hills',
+   pass: 'ow_hills',
+   lair: 'ow_hills',
+-  summit: 'ow_snow',
+-  slope: 'ow_hills',
+   foot: 'ow_hills',
+ }
+ 
+diff --git a/packages/tools/src/demo/prologue.ts b/packages/tools/src/demo/prologue.ts
+index 0044b6d7..3dd2715f 100644
+--- a/packages/tools/src/demo/prologue.ts
++++ b/packages/tools/src/demo/prologue.ts
+@@ -1,38 +1,27 @@
+-// The prologue's maps (docs/prologue.md), north of the Ford and stacked down the mountain:
+-// Cloudtop (the summit plateau), Pinewind Slope, and the Mountain Foot, whose trail comes out
+-// at the top of the Ford's cliff. Each teaches by its shape first: the shelter opens onto
+-// berries, the only way off the plateau is a cut with a pine grown across it, slimes sit on the
+-// switchbacks, an old seal stone nobody can read stands where the trail levels out.
++// The prologue's map (docs/prologue.md): the Mountain Foot, north of the Ford, where the game
++// proper begins — whether one comes down from the tutorial or skips it. The trail comes down off
++// the high ground by a ramp, levels out where an old seal stone nobody can read stands in a ring
++// of flowers, and runs out of the map's south edge at the top of the Ford's cliff.
+ 
+-import type { AiData, AppearDef } from '@lsw/engine'
+ import { MapBuilder, rng } from './builder.ts'
+-import { L, GROUND_YIELD, appears, lay } from './kit.ts'
++import { L, GROUND_YIELD } from './kit.ts'
+ 
+-/** Edge openings: each map's way in from above and out below (columns), and the Ford's cliff stair. */
++/** Edge openings: the foot's way in from the north (the tutorial's road comes out there), its way out below, the Ford's cliff stair. */
+ export const PROLOGUE = {
+-  summitSouth: [19, 20, 21],
+-  slopeNorth: [19, 20, 21],
+-  slopeSouth: [19, 20, 21],
+   footNorth: [19, 20, 21],
+   footSouth: [17, 18],
+   fordNorth: [17, 18],
+ } as const
+ 
+-/** Where things are on the mountain (the prologue test reads these). */
++/** Where things are at the foot (the tests read these). */
+ export const PAT = {
+-  spawn: [10, 5],
+-  summitStone: [25, 7],
+-  /** the pine grown across the cut, the plateau's only way down */
+-  pine: [20, 20],
+-  slopeStone: [27, 13],
+-  slopeFire: [30, 13],
+-  /** the rune-cut seal stone at the foot: nothing in the world defines it */
++  /** the rune-cut seal stone: nothing in the world defines it */
+   relic: [20, 12],
+   footStone: [24, 20],
++  /** the ramp down off the high ground (two columns wide), from its top */
++  ramp: [20, 3],
+ } as const satisfies Record<string, readonly [number, number]>
+ 
+-const SLIME: Omit<AiData, 'home'> = { behaviour: 'melee', temper: 'aggressive', sight: 4, leash: 6 }
+-
+ /** Pines and rock round a map's edge, open where `open(x, y)` says. */
+ function rim(m: MapBuilder, open: (x: number, y: number) => boolean, t: () => string): void {
+   for (let y = 0; y < m.h; y++)
+@@ -45,76 +34,26 @@ function rim(m: MapBuilder, open: (x: number, y: number) => boolean, t: () => st
+ 
+ const gap = (cols: readonly number[], x: number) => cols.includes(x)
+ 
+-// =================================================================== Cloudtop: the summit
+-
+-export function buildSummit(): MapBuilder {
+-  const m = new MapBuilder('summit', L('Cloudtop', '云顶台地'), 'wild', 40, 30, 'grass', 'Village', 'outdoor', 'frostfang')
+-  // the plateau's rim: bare rock, the south edge open only where the cut comes out
+-  rim(m, (x, y) => y >= m.h - 3 && gap(PROLOGUE.summitSouth, x), () => 'rock')
+-  // the high ground is snow, with rock standing out of it and a few pines
+-  m.organic(20, 4.5, 17, 4, 'snow', { only: (t) => t === 'grass', rough: 0.3 })
+-  m.organic(31, 9, 5, 3, 'snow', { only: (t) => t === 'grass', rough: 0.3 })
+-  for (const [x, y] of [[4, 3], [17, 3], [30, 3], [34, 6], [33, 12], [5, 16], [35, 17]] as const) m.set(x, y, 'rock')
+-  for (const [x, y] of [[15, 6], [28, 4], [36, 9], [3, 11], [31, 15], [8, 18], [26, 17]] as const) m.set(x, y, 'pine')
+-  // the ruined watch shelter you wake in: its walls stand, its door faces the berries
+-  m.rect(6, 3, 9, 6, 'woodwall')
+-  m.rect(7, 4, 7, 4, 'floor_wood')
+-  m.set(10, 8, 'floor_wood')
+-  m.regions.shelter = [7, 4, 7, 4]
+-  // the yard before the door: berries, and what an axe is made of
+-  m.regions.yard = [5, 9, 13, 6]
+-  for (const [x, y] of [[8, 11], [12, 12], [14, 10]] as const) m.item('item/food/berries', x, y)
+-  for (const [x, y] of [[6, 13], [16, 12]] as const) m.item('item/material/stick', x, y)
+-  for (const [x, y] of [[12, 14], [18, 13]] as const) m.item('item/material/stone', x, y)
+-  for (const [x, y] of [[9, 14], [15, 14]] as const) m.item('item/material/grass', x, y)
+-  // the waypoint statue on the snow
+-  m.fixture('fixture/sacred/waypoint', ...PAT.summitStone, { id: 'wp.summit', name: L('Cloudtop', '云顶台地') })
+-  // the cut: a wall of rock across the plateau, one gap, and a pine grown into it
+-  for (let x = 2; x < m.w - 2; x++) for (const y of [20, 21]) m.set(x, y, x === PAT.pine[0] ? 'grass' : 'rock')
+-  m.set(...PAT.pine, 'pine')
+-  m.regions.below_cut = [2, 22, m.w - 4, 6]
+-  // the plateau stands two levels above the land below the cut, the cut its cliff: a ramp runs
+-  // down through the gap (each column half a level lower), and a drop anywhere else hurts
+-  m.raise(0, 0, m.w, 22, 4)
+-  for (const [y, h] of [[20, 3], [21, 2], [22, 1]] as const) m.raise(PAT.pine[0], y, 1, 1, h)
+-  m.path([[10, 9], [13, 13], [18, 16], [20, 19]], 'path', 1)
+-  m.path([[20, 22], [20, 25], [20, 29]], 'path', 2)
+-  m.anchor('spawn', ...PAT.spawn)
+-  m.appear = GROUND_YIELD
+-  return m
+-}
+-
+-// =================================================================== Pinewind Slope
+-
+-export function buildSlope(): MapBuilder {
+-  const m = new MapBuilder('slope', L('Pinewind Slope', '松风坡'), 'wild', 40, 30, 'grass', 'Village', 'outdoor', 'frostfang')
+-  rim(m, (x, y) => (y < 3 && gap(PROLOGUE.slopeNorth, x)) || (y >= m.h - 3 && gap(PROLOGUE.slopeSouth, x)), () => (rng.chance(0.7) ? 'pine' : 'rock'))
+-  // switchbacks: ledges of rock across the slope, each open at one end
+-  for (let x = 2; x < 31; x++) m.set(x, 8, 'rock')
+-  for (let x = 10; x < m.w - 2; x++) m.set(x, 16, 'rock')
+-  for (let x = 2; x < 31; x++) m.set(x, 23, 'rock')
+-  m.path([[20, 0], [20, 5], [34, 6], [34, 11], [6, 12], [6, 19], [34, 20], [34, 25], [20, 26], [20, 29]], 'path', 1, { edge: 'dirt', edgeP: 0.2 })
+-  // the slimes on the switchbacks (and more come: the slope breeds them)
+-  for (const [x, y] of [[16, 11], [25, 13], [28, 19], [13, 20]] as const) m.creature('slime/green_slime', x, y, { ...SLIME })
+-  // half way down: a fire someone keeps, and a waypoint statue beside it
+-  m.fixture('fixture/light/campfire', ...PAT.slopeFire, { statuses: { lit: -1 } })
+-  m.fixture('fixture/sacred/waypoint', ...PAT.slopeStone, { id: 'wp.slope', name: L('Pinewind Slope', '松风坡') })
+-  lay(m, 'item/food/berries', 2, [8, 17, 10, 4])
+-  const slimes: AppearDef = appears('actor/creature/slime/green_slime', ['grass'], 4, 1200, { ai: { ...SLIME } })
+-  m.appear = [...GROUND_YIELD, slimes]
+-  return m
+-}
+-
+ // =================================================================== the Mountain Foot
+ 
+ export function buildFoot(): MapBuilder {
+   const m = new MapBuilder('foot', L('Mountain Foot', '山脚'), 'wild', 40, 30, 'grass', 'Village', 'outdoor', 'frostfang')
+   rim(m, (x, y) => (y < 3 && gap(PROLOGUE.footNorth, x)) || (y >= m.h - 3 && gap(PROLOGUE.footSouth, x)), () => (rng.chance(0.6) ? 'tree' : 'pine'))
++  // the high ground the trail comes down from stands two levels above the rest, its edge a face of
++  // rock: a ramp runs down where the trail does (each row half a level lower), a drop anywhere else hurts
++  const [rx, ry] = PAT.ramp
++  m.raise(0, 0, m.w, ry + 3, 4)
++  for (let x = 2; x < m.w - 2; x++) if (x !== rx && x !== rx + 1) m.set(x, ry + 2, 'rock')
++  for (const [dy, h] of [[1, 3], [2, 2], [3, 1]] as const) m.raise(rx, ry + dy, 2, 1, h)
+   // where the trail levels out: a ring of flowers round an old seal stone nobody can read
+   m.organic(20, 12, 6, 4, 'flowers', { only: (t) => t === 'grass', rough: 0.25 })
+   m.fixture('fixture/sacred/seal_stone', ...PAT.relic)
+   m.regions.relic = [14, 7, 13, 10]
+   m.fixture('fixture/sacred/waypoint', ...PAT.footStone, { id: 'wp.foot', name: L('Mountain Foot', '山脚') })
++  // a hunter's hut, long left: wooden walls on a wooden floor, its door gone
++  m.rect(4, 12, 6, 5, 'woodwall')
++  m.rect(5, 13, 4, 3, 'floor_wood')
++  m.set(6, 16, 'floor_wood')
+   m.path([[20, 0], [20, 7], [24, 12], [21, 17], [18, 22], [17, 29]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
+   m.fixture('fixture/sign', 19, 25, { props: { text: 'The Ford ↓' } })
+   m.appear = GROUND_YIELD
+@@ -128,7 +67,7 @@ export const TUTORIAL = {
+   size: [20, 14],
+   spawn: [10, 7],
+   /** where a game that skips the tutorial begins: the trail coming down onto the foot */
+-  skip: [20, 3],
++  skip: [20, 1],
+ } as const
+ 
+ /**
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index dcb2d9fe..3d199898 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -17,14 +17,14 @@ import { GROUND_YIELD, appears, clump, lay } from './kit.ts'
+ import { plantGarden } from './garden.ts'
+ import { EAST_ROAD, EMBERFALL, LAIR, MINE, PASS, buildEastRoad, buildEmberfall, buildLair, buildMine, buildPass } from './quest/maps.ts'
+ import { QUEST_SCENES } from './quest/scenes.ts'
+-import { PROLOGUE, TUTORIAL, buildFoot, buildSlope, buildSummit, buildTutorial } from './prologue.ts'
++import { PROLOGUE, TUTORIAL, buildFoot, buildTutorial } from './prologue.ts'
+ import { BARROW, HOLLOW, buildBarrow, buildHollow } from './hollow.ts'
+ import type { PersonDef, Slot } from './person.ts'
+ import { buildOverworld, placeCells, siteOf } from './overworld.ts'
+ import { PEOPLE } from './people.ts'
+ 
+ const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../../client/public/world')
+-export const VERSION = 'ford-3'
++export const VERSION = 'ford-4'
+ export const START_HOUR = 13
+ const L = (en: string, zh: string): Text => ({ en, zh })
+ const SOLID = new Set(['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'burnt_wall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
+@@ -542,22 +542,16 @@ export function buildFord(): FordWorld {
+   linkEdge(ember, row(ember, 0, EMBERFALL.north), [0, 1], mine, row(mine, mine.h - 1, MINE.south), [0, -1])
+   linkEdge(ember, col(ember, ember.w - 1, EMBERFALL.east), [-1, 0], pass, col(pass, 0, PASS.west), [1, 0])
+   linkEdge(pass, row(pass, 0, PASS.north), [0, 1], lair, row(lair, lair.h - 1, LAIR.south), [0, -1])
+-  // the prologue north of the Ford (docs/prologue.md): the summit, the slope, the foot, the cliff stair
+-  reseed(4250)
+-  const summit = buildSummit()
+-  reseed(4251)
+-  const slope = buildSlope()
++  // the prologue north of the Ford (docs/prologue.md): the foot of the mountain, the cliff stair
+   reseed(4252)
+   const foot = buildFoot()
+   foot.anchors.skip = [TUTORIAL.skip[0], TUTORIAL.skip[1]]
+   // the tutorial: a plot of its own, linked to nothing
+   const tutorial = buildTutorial()
+-  linkEdge(summit, row(summit, summit.h - 1, PROLOGUE.summitSouth), [0, -1], slope, row(slope, 0, PROLOGUE.slopeNorth), [0, 1])
+-  linkEdge(slope, row(slope, slope.h - 1, PROLOGUE.slopeSouth), [0, -1], foot, row(foot, 0, PROLOGUE.footNorth), [0, 1])
+   linkEdge(foot, row(foot, foot.h - 1, PROLOGUE.footSouth), [0, -1], m, row(m, 0, PROLOGUE.fordNorth), [0, 1])
+   // towns and camps are peaceful: nothing comes out of the dark there (nightspawn.ts); everywhere else is a combat zone
+-  for (const b of [m, meadow, ember, summit]) b.zone = 'peaceful'
+-  const builders = [m, meadow, pasture, forest, hollow, barrow, road, ember, mine, pass, lair, summit, slope, foot, tutorial]
++  for (const b of [m, meadow, ember]) b.zone = 'peaceful'
++  const builders = [m, meadow, pasture, forest, hollow, barrow, road, ember, mine, pass, lair, foot, tutorial]
+   const at = placeMaps(builders, m)
+   for (const b of builders)
+     for (const [name, [x, y]] of Object.entries(b.anchors)) {

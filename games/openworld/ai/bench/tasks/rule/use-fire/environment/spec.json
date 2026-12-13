@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/tool/flint",
+   "target": "fixture/container/chest",
+   "verb": "use",
+   "rule": "use/fire",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/flint",
+   "target": "fixture/container/chest#open",
+   "verb": "use",
+   "rule": "use/fire",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "use/fire"
+}

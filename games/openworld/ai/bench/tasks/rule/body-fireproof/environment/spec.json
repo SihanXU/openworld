@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/potion/fire_resist",
+   "target": "person",
+   "verb": "use",
+   "rule": "body/fireproof",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/potion/fire_resist/redmarch_ember_ward_draught",
+   "target": "person",
+   "verb": "use",
+   "rule": "body/fireproof",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "body/fireproof"
+}

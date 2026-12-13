@@ -1,0 +1,48 @@
+{
+ "map": {
+  "id": "charcoal.hut",
+  "name": {"en":"Orrin's Hut","zh":"奥林的小屋"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 20,
+  "height": 17,
+  "portals": [],
+  "zone": "combat",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXXXXXXV",
+   "VXfffffffXXXfffXffXV",
+   "VXfffffffffXffffffXV",
+   "VXffffcccffXffffffXV",
+   "VXffffcccfffffffffXV",
+   "VXfffffffffXffffffXV",
+   "VXfffffffffXffffffXV",
+   "VXfffffffffXffffffXV",
+   "VXXXXfffXXXXXXXXXXXV",
+   "VVVVXXDXXVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"charcoal.hut~1","type":"fixture/furniture/bed","place":{"on":"tile","map":"charcoal.hut","x":2,"y":9}},
+  {"id":"charcoal.hut~2","type":"fixture/container/drawers","place":{"on":"tile","map":"charcoal.hut","x":4,"y":8}},
+  {"id":"charcoal.hut~3","type":"fixture/light/fireplace","place":{"on":"tile","map":"charcoal.hut","x":7,"y":8}},
+  {"id":"charcoal.hut~4","type":"fixture/furniture/table","place":{"on":"tile","map":"charcoal.hut","x":7,"y":10}},
+  {"id":"charcoal.hut~5","type":"fixture/furniture/chair","place":{"on":"tile","map":"charcoal.hut","x":6,"y":10}},
+  {"id":"charcoal.hut~6","type":"fixture/container/chest","place":{"on":"tile","map":"charcoal.hut","x":2,"y":13}},
+  {"id":"charcoal.hut~7","type":"fixture/container/barrel","place":{"on":"tile","map":"charcoal.hut","x":10,"y":13}},
+  {"id":"charcoal.hut~8","type":"fixture/container/sack","name":{"en":"A sack of charcoal","zh":"一袋木炭"},"place":{"on":"tile","map":"charcoal.hut","x":12,"y":8}},
+  {"id":"charcoal.hut~b","type":"fixture/container/sack","name":{"en":"A sack of charcoal","zh":"一袋木炭"},"place":{"on":"tile","map":"charcoal.hut","x":13,"y":8}},
+  {"id":"charcoal.hut~c","type":"fixture/container/crate","place":{"on":"tile","map":"charcoal.hut","x":17,"y":8}},
+  {"id":"charcoal.hut~d","type":"fixture/container/crate","place":{"on":"tile","map":"charcoal.hut","x":17,"y":9}},
+  {"id":"charcoal.hut~e","type":"fixture/nature/logpile/stack","place":{"on":"tile","map":"charcoal.hut","x":13,"y":13}},
+  {"id":"charcoal.hut~f","type":"fixture/container/barrel","place":{"on":"tile","map":"charcoal.hut","x":17,"y":13}}
+ ]
+}

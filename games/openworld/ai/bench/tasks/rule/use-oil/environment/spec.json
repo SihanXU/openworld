@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "item/vessel/bucket/oil",
+   "target": "fixture/container/chest",
+   "verb": "use",
+   "rule": "use/oil",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/vessel/bucket/oil",
+   "target": "fixture/container/chest#open",
+   "verb": "use",
+   "rule": "use/oil",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/vessel/bucket/oil",
+   "target": "fixture/container/chest#locked",
+   "verb": "use",
+   "rule": "use/oil",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "use/oil"
+}

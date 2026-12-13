@@ -1,0 +1,616 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index ec304881..df829b17 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -12,6 +12,7 @@ import { WorldScene } from './render/scene.ts'
+ import { kvGet, kvSet } from './storage.ts'
+ import { writeSlot, type Slot } from './saves.ts'
+ import { Cover } from './ui/cover.ts'
++import { DeathScreen } from './ui/death.ts'
+ import { locale, t, tx } from './ui/common.ts'
+ import { ModConsole } from './ui/dev.ts'
+ import { Hud } from './ui/hud.ts'
+@@ -114,6 +115,10 @@ let onChoices: ((key: Key, tile: Tile | undefined, list: { layer: number; name:
+ scene.hooks = {
+   onFrame: (f) => {
+     lastFrame = f
++    const was = death.open
++    death.onFrame(f)
++    // a hardcore game's one life is spent: its slot keeps the end
++    if (!was && death.open && f.fallen?.difficulty === 'hardcore') send({ t: 'save' })
+     hud.onFrame(f)
+     menu.onFrame(f)
+     tooltip.onFrame(f)
+@@ -277,13 +282,13 @@ let startingFrom: SaveData | undefined
+ let quietSave = false
+ 
+ const cover = new Cover(WORLD, {
+-  start: async (s, data) => {
++  start: async (s, data, difficulty) => {
+     slot = s
+     startingFrom = data?.save
+     quietSave = true
+     const library = await kvGet<LibraryData>('library')
+     const base = new URL(`${import.meta.env.BASE_URL}${WORLD}/`, location.href).href
+-    send({ t: 'init', base, save: data?.save, library, modder: MODDER })
++    send({ t: 'init', base, save: data?.save, library, modder: MODDER, difficulty })
+   },
+   toggleLocale: () => {
+     locale.set(locale.value === 'en' ? 'zh' : 'en')
+@@ -292,11 +297,18 @@ const cover = new Cover(WORLD, {
+ })
+ void cover.show()
+ 
++// the death screen: the world stops; rise again, load a save, or back to the title
++const death = new DeathScreen({
++  rise: (home) => send({ t: 'respawn', home }),
++  load: () => void cover.show('load'),
++  title: () => void cover.show(),
++})
++
+ // ------------------------------------------------------------------ time stops while something is open
+ 
+ let pausedNow = false
+ function syncPause(): void {
+-  const on = menu.anyOpen || hud.dialogOpen || hud.chooserOpen || dev.open || !document.getElementById('intro')!.classList.contains('hidden')
++  const on = menu.anyOpen || hud.dialogOpen || hud.chooserOpen || dev.open || death.open || !document.getElementById('intro')!.classList.contains('hidden')
+   if (on && building.open) building.toggle(false)
+   if (on !== pausedNow) {
+     pausedNow = on
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index 352209fd..13452c20 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -1,12 +1,14 @@
+ // Messages between the main thread (render + UI) and the engine Worker.
+ 
+-import type { Aim, Dir, Frame, Key, LibraryData, MapData, ModSpec, Patch, PixelArt, PlacementPreview, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
++import type { Aim, Difficulty, Dir, Frame, Key, LibraryData, MapData, ModSpec, Patch, PixelArt, PlacementPreview, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
+ 
+ /** Where the mouse points: its tile, and what is drawn at the point, top first (the keys act there when it is next to the player). */
+ export type Tile = Aim
+ 
+ export type ToWorker =
+-  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string }
++  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string; /** a new game's difficulty */ difficulty?: Difficulty }
++  /** The one at the keys, fallen, rises again: where they fell, or at home (the death screen). */
++  | { t: 'respawn'; home: boolean }
+   /** Hold a direction (null: stop); `walk`: Shift, slower than the default run. */
+   | { t: 'move'; dir: Dir | null; walk?: boolean }
+   /** Q: dash (the skill), the way the player faces. */
+@@ -57,6 +59,8 @@ export type ToWorker =
+   | { t: 'debug'; op: 'teleport'; map?: string; x: number; y: number }
+   | { t: 'debug'; op: 'give'; type: string; tags?: string[] }
+   | { t: 'debug'; op: 'hour'; hour: number }
++  /** Harm the one at the keys (as a blow nobody struck): to try a fall and the death screen. */
++  | { t: 'debug'; op: 'hurt'; amount: number }
+ 
+ export interface RecordView {
+   id: string
+@@ -126,4 +130,7 @@ export interface SaveSummary {
+   /** The story's stages (the objective is looked up from them). */
+   prologue: number
+   quest: number
++  difficulty?: Difficulty
++  /** A hardcore game whose one life is spent: kept as it ended, never played on. */
++  ended?: boolean
+ }
+diff --git a/packages/client/src/ui/cover.ts b/packages/client/src/ui/cover.ts
+index a6130c44..b7d74af7 100644
+--- a/packages/client/src/ui/cover.ts
++++ b/packages/client/src/ui/cover.ts
+@@ -4,6 +4,7 @@
+ // three slots' summary, and writes a slot out to a file or reads one back (saves.ts).
+ 
+ import { OBJECTIVES, PROLOGUE_DONE, PROLOGUE_OBJECTIVES } from '@lsw/content'
++import type { Difficulty } from '@lsw/engine'
+ import type { SaveSummary } from '../protocol.ts'
+ import { SLOTS, deleteSlot, exportSlot, listSlots, pickSaveFile, writeSlot, type Slot, type SlotData } from '../saves.ts'
+ import { $, controlsTable, esc, locale, t, tx } from './common.ts'
+@@ -46,14 +47,16 @@ function pines(): string {
+ }
+ 
+ export interface CoverHandlers {
+-  /** Start a slot: from its save, or a new game in it (any save there is overwritten). */
+-  start(slot: Slot, data: SlotData | undefined): void
++  /** Start a slot: from its save, or a new game in it at a difficulty (any save there is overwritten). */
++  start(slot: Slot, data: SlotData | undefined, difficulty?: Difficulty): void
+   toggleLocale(): void
+ }
+ 
+ export class Cover {
+   private slots: (SlotData | undefined)[] = []
+   private panel: 'new' | 'load' | 'help' | undefined
++  /** The difficulty a new game starts at (Minecraft's choice): normal unless chosen. */
++  private difficulty: Difficulty = 'normal'
+ 
+   constructor(
+     private world: string,
+@@ -64,9 +67,9 @@ export class Cover {
+     return !$('#intro').classList.contains('hidden')
+   }
+ 
+-  async show(): Promise<void> {
++  async show(panel?: 'load'): Promise<void> {
+     this.slots = await listSlots(this.world)
+-    this.panel = undefined
++    this.panel = panel
+     document.getElementById('loading')?.remove()
+     $('#intro').classList.remove('hidden')
+     this.render()
+@@ -86,7 +89,8 @@ export class Cover {
+     let best: Slot | undefined
+     for (const s of SLOTS) {
+       const d = this.slots[s - 1]
+-      if (d && (!best || d.savedAt > this.slots[best - 1]!.savedAt)) best = s
++      // a hardcore game that ended is not played on
++      if (d && !d.summary?.ended && (!best || d.savedAt > this.slots[best - 1]!.savedAt)) best = s
+     }
+     return best
+   }
+@@ -129,6 +133,7 @@ export class Cover {
+   /** "Cloudtop · Day 1 13:00 · Lv 2 · Make a stone axe" */
+   private line(s: SaveSummary | undefined): string {
+     if (!s) return t('cvOldSave')
++    if (s.ended) return locale.value === 'zh' ? `极限 · 已终结 · ${tx(s.map)} · 第 ${s.day} 天` : `Hardcore · ended · ${tx(s.map)} · day ${s.day}`
+     const o = s.prologue < PROLOGUE_DONE ? PROLOGUE_OBJECTIVES[s.prologue] : OBJECTIVES[s.quest]
+     const time = `${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')}`
+     return [tx(s.map), `${t('cvDay').replace('{n}', String(s.day))} ${time}`, `Lv ${s.level}`, o && tx(o.title)].filter(Boolean).join(' · ')
+@@ -140,7 +145,7 @@ export class Cover {
+     const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'zh' ? 'zh-CN' : 'en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+     const cards = SLOTS.map((s) => {
+       const d = this.slots[s - 1]
+-      const main = this.panel === 'new' ? `<button class="cv-btn primary" data-act="new" data-slot="${s}">${d ? t('cvOverwrite') : t('cvStartHere')}</button>` : d ? `<button class="cv-btn primary" data-act="load" data-slot="${s}">${t('cvLoadThis')}</button>` : ''
++      const main = this.panel === 'new' ? `<button class="cv-btn primary" data-act="new" data-slot="${s}">${d ? t('cvOverwrite') : t('cvStartHere')}</button>` : d && !d.summary?.ended ? `<button class="cv-btn primary" data-act="load" data-slot="${s}">${t('cvLoadThis')}</button>` : ''
+       return `<div class="cv-slot${d ? '' : ' empty'}">
+         <div class="cv-sname">${t('cvSlot').replace('{n}', String(s))}</div>
+         <div class="cv-sinfo">${d ? `<div>${esc(this.line(d.summary))}</div><div class="muted">${t('cvSavedAt')} ${when(d.savedAt)}</div>` : `<div class="muted">${t('cvEmpty')}</div>`}</div>
+@@ -151,23 +156,32 @@ export class Cover {
+         </div>
+       </div>`
+     }).join('')
+-    return head + `<div class="cv-slots">${cards}</div><div class="cv-note muted">${t('cvNote')}</div>`
++    // a new game's difficulty (Minecraft's): what a fall costs
++    const zh = locale.value === 'zh'
++    const levels: [Difficulty, string, string][] = [
++      ['easy', zh ? '简单' : 'Easy', zh ? '倒下后原地起身，东西都在' : 'get up where you fell, with everything'],
++      ['normal', zh ? '普通' : 'Normal', zh ? '在落脚处复活，身上的东西留在倒下的地方' : 'respawn at home; what you carried stays where you fell'],
++      ['hardcore', zh ? '极限' : 'Hardcore', zh ? '只有一条命' : 'one life'],
++    ]
++    const pick = this.panel === 'new' ? `<div class="cv-diff">${levels.map(([id, name, note]) => `<button class="cv-btn small${this.difficulty === id ? ' primary' : ''}" data-diff="${id}">${name}<small>${note}</small></button>`).join('')}</div>` : ''
++    return head + pick + `<div class="cv-slots">${cards}</div><div class="cv-note muted">${t('cvNote')}</div>`
+   }
+ 
+   private wirePanel(): void {
+     $('#cvClose').onclick = () => ((this.panel = undefined), this.render())
++    document.querySelectorAll<HTMLButtonElement>('#intro [data-diff]').forEach((b) => (b.onclick = () => ((this.difficulty = b.dataset.diff as Difficulty), this.render())))
+     document.querySelectorAll<HTMLButtonElement>('#intro [data-act]').forEach((b) => {
+       const slot = Number(b.dataset.slot) as Slot
+       const d = this.slots[slot - 1]
+       b.onclick = async () => {
+         switch (b.dataset.act) {
+           case 'load':
+-            if (d) (this.busy(), this.on.start(slot, d))
++            if (d && !d.summary?.ended) (this.busy(), this.on.start(slot, d))
+             return
+           case 'new':
+             if (d && !confirm(t('cvConfirmOverwrite').replace('{n}', String(slot)))) return
+             this.busy()
+-            return this.on.start(slot, undefined)
++            return this.on.start(slot, undefined, this.difficulty)
+           case 'export':
+             if (d) exportSlot(this.world, slot, d)
+             return
+diff --git a/packages/client/src/ui/death.ts b/packages/client/src/ui/death.ts
+new file mode 100644
+index 00000000..865d416a
+--- /dev/null
++++ b/packages/client/src/ui/death.ts
+@@ -0,0 +1,88 @@
++// The death screen (after Minecraft's): when the one at the keys falls, the world stops and says so —
++// who felled them, and what may follow, by the game's difficulty:
++// - easy: get up where one fell, keeping what one carried;
++// - normal: rise again at home (the bed last slept in, the waypoint last woken), what one carried
++//   left where one fell to go back for;
++// - hardcore: one life — the world has ended; its slot is kept as it ended and cannot be played on.
++// On easy and normal one may instead load a save (the slot is not saved while one lies fallen, so
++// its save is from before the fall) or go back to the title.
++
++import type { Frame } from '@lsw/engine'
++import { esc, locale, tx } from './common.ts'
++
++export interface DeathHandlers {
++  /** Rise again: where one fell (easy), or at home (normal). */
++  rise(home: boolean): void
++  /** Load a save (the cover's load panel). */
++  load(): void
++  /** Back to the title. */
++  title(): void
++}
++
++export class DeathScreen {
++  private el: HTMLDivElement
++  private shownFor?: string
++
++  constructor(private on: DeathHandlers) {
++    this.el = document.createElement('div')
++    this.el.id = 'death'
++    this.el.className = 'death hidden'
++    document.getElementById('app')!.appendChild(this.el)
++  }
++
++  get open(): boolean {
++    return !this.el.classList.contains('hidden')
++  }
++
++  /** Shown while the frame says the one at the keys has fallen; gone when they stand again. */
++  onFrame(f: Frame): void {
++    const fallen = f.fallen
++    if (!fallen) {
++      if (this.open) this.hide()
++      return
++    }
++    const sig = `${fallen.difficulty}|${tx(fallen.by ?? '')}|${locale.value}`
++    if (this.open && sig === this.shownFor) return
++    this.shownFor = sig
++    this.render(fallen)
++    this.el.classList.remove('hidden')
++  }
++
++  hide(): void {
++    this.el.classList.add('hidden')
++    this.shownFor = undefined
++  }
++
++  private render(fallen: NonNullable<Frame['fallen']>): void {
++    const zh = locale.value === 'zh'
++    const by = fallen.by && tx(fallen.by)
++    const cause = by ? (zh ? `被${by}打倒了` : `Felled by ${by}`) : zh ? '你倒下了' : 'You fell'
++    const hard = fallen.difficulty === 'hardcore'
++    const rise =
++      fallen.difficulty === 'easy'
++        ? `<button class="cv-btn primary" data-act="here">${zh ? '原地起身' : 'Get up'}<small>${zh ? '带着身上的东西' : 'with what you carry'}</small></button>`
++        : fallen.difficulty === 'normal'
++          ? `<button class="cv-btn primary" data-act="home">${zh ? '复活' : 'Respawn'}<small>${zh ? '在你的落脚处（床、唤醒的雕像）；身上的东西留在倒下的地方' : 'at home (a bed, a woken statue); what you carried stays where you fell'}</small></button>`
++          : ''
++    this.el.innerHTML = `
++      <div class="death-box">
++        <h1 class="death-title">${zh ? '你死了！' : 'You died!'}</h1>
++        <div class="death-cause">${esc(cause)}</div>
++        ${hard ? `<div class="death-note">${zh ? '极限模式只有一条命：这个世界到此结束了。' : 'Hardcore has one life: this world has ended.'}</div>` : ''}
++        <div class="death-acts">
++          ${rise}
++          ${hard ? '' : `<button class="cv-btn" data-act="load">${zh ? '读档' : 'Load a save'}<small>${zh ? '回到倒下之前' : 'from before the fall'}</small></button>`}
++          <button class="cv-btn" data-act="title">${zh ? '回到标题' : 'Title screen'}</button>
++        </div>
++      </div>`
++    this.el.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => {
++      b.onclick = () => {
++        const act = b.dataset.act
++        if (act === 'here') this.on.rise(false)
++        else if (act === 'home') this.on.rise(true)
++        else if (act === 'load') (this.hide(), this.on.load())
++        else (this.hide(), this.on.title())
++      }
++    })
++  }
++}
+diff --git a/packages/client/src/ui/dev.ts b/packages/client/src/ui/dev.ts
+index dcefcf07..63b4b39e 100644
+--- a/packages/client/src/ui/dev.ts
++++ b/packages/client/src/ui/dev.ts
+@@ -12,7 +12,7 @@ export { template }
+ export interface DevSend {
+   patch(id: string | undefined, patch: Patch): void
+   /** Development only: give the player a thing, move them, set the hour (to stage an act by hand). */
+-  debug(op: { op: 'give'; type: string } | { op: 'teleport'; map?: string; x: number; y: number } | { op: 'hour'; hour: number }): void
++  debug(op: { op: 'give'; type: string } | { op: 'teleport'; map?: string; x: number; y: number } | { op: 'hour'; hour: number } | { op: 'hurt'; amount: number }): void
+   dismiss(id: string): void
+   removeRule(id: string): void
+   spec(): void
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index b93d487b..d12dca14 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -2,6 +2,7 @@
+ 
+ import {
+   signatureOf,
++  difficultyOf,
+   Game,
+   RuleLibrary,
+   buildRequest,
+@@ -311,9 +312,13 @@ function sendRecords(): void {
+ 
+ function doSave(): void {
+   if (!game) return
+-  const save = game.save()
+   const w = game.engine.world
+   const p = w.player
++  // one lying fallen is not saved (a save to load is from before the fall) — but a hardcore game's end is
++  const fallen = w.hasStatus({ e: p.id }, 'down')
++  const difficulty = difficultyOf(game.engine)
++  if (fallen && difficulty !== 'hardcore') return
++  const save = game.save()
+   const cal = w.calendar()
+   const here = w.posOf(p)?.map
+   const summary: SaveSummary = {
+@@ -324,6 +329,8 @@ function doSave(): void {
+     level: Math.max(1, w.num(p, 'level', 1)),
+     prologue: w.num(p, 'prologue', 10),
+     quest: w.num(p, 'quest'),
++    difficulty,
++    ...(fallen && { ended: true }),
+   }
+   post({ t: 'saved', save, library: game.engine.lib.toJSON(), summary })
+ }
+@@ -403,7 +410,7 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+     game = Game.create(index, ontology, lib)
+     // a new game is already the world as it is now: no migration is due (the author's, on creating it)
+     const w = game.engine.world
+-    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true)))
++    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact('game.difficulty', init.difficulty ?? 'normal')))
+   }
+   game.worldVersion = index.version
+   game.mods.onChange = () => sendRecords()
+@@ -563,6 +570,9 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+       case 'save':
+         doSave()
+         break
++      case 'respawn':
++        game?.engine.respawn(m.home)
++        break
+       case 'advance':
+         game?.engine.story.advance()
+         break
+@@ -574,6 +584,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         // into the bag, and onto a slot of it (the bag shows its slots)
+         if (m.op === 'give') eng.author(() => (w.create(m.type, { on: 'inside', holder: w.state.player }, m.tags ? { tags: m.tags } : {}), eng.controls.sync()))
+         if (m.op === 'hour') w.state.tick = tickAt(w.calendar().day, m.hour)
++        if (m.op === 'hurt') eng.author(() => eng.hurt(w.player, m.amount, undefined, true))
+         break
+       }
+     }
+diff --git a/packages/content/src/ford.ts b/packages/content/src/ford.ts
+index e7f34cd3..06fa86cb 100644
+--- a/packages/content/src/ford.ts
++++ b/packages/content/src/ford.ts
+@@ -41,7 +41,7 @@ export const OBJECTIVES: Record<number, Objective> = {
+ }
+ 
+ /** Fact prefixes only the story's rules and scenes may change. */
+-export const PROTECTED_FACTS = ['ford.', 'mq.', 'seen.', 'sins.']
++export const PROTECTED_FACTS = ['ford.', 'mq.', 'seen.', 'sins.', 'game.']
+ 
+ const story = (r: Omit<Rule, 'source'>): Rule => ({ ...r, source: { origin: 'base', note: 'story' } })
+ const log = (en: string, zh: string): Effect => ({ op: 'log', text: { en, zh } })
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 05ba1e21..e1b8ed8f 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -12,7 +12,7 @@ const L = (en: string, zh: string) => ({ en, zh })
+ const log = (en: string, zh: string): Effect => ({ op: 'log', text: L(en, zh) })
+ const say = (en: string, zh: string, who?: RoleName): Effect => ({ op: 'say', text: L(en, zh), ...(who && { who }) })
+ const vfx = (fx: string, at?: RoleRef): Effect => ({ op: 'vfx', fx, ...(at && { at }) })
+-const emit = (impulse: Impulse, to: EmitTo, params?: Record<string, PropValue | Amount | { typeOf: RoleName }>, extra: Partial<Extract<Effect, { op: 'emit' }>> = {}): Effect => ({ op: 'emit', impulse, to, ...(params && { params }), ...extra })
++const emit = (impulse: Impulse, to: EmitTo, params?: Record<string, PropValue | Amount | { typeOf: RoleName } | { idOf: RoleName }>, extra: Partial<Extract<Effect, { op: 'emit' }>> = {}): Effect => ({ op: 'emit', impulse, to, ...(params && { params }), ...extra })
+ const add = (status: string, duration?: number): Effect => ({ op: 'addStatus', status, ...(duration && { duration }) })
+ const remove = (status: string): Effect => ({ op: 'removeStatus', status })
+ const DO = (...effects: Effect[]): Tree => ({ do: effects })
+@@ -230,6 +230,21 @@ const ACTOR: Selector = { type: 'actor' }
+ const ESSENTIAL: Selector = { type: 'actor', tags: ['essential'] }
+ 
+ const BODIES: Rule[] = [
++  rule({
++    id: 'body/rise',
++    doc: 'One who has fallen, told by the story to rise (the death screen\'s choice): one gets up, whole — leaving what one carried where one fell, when one rises at home. Told of a home (a bed slept in, a waypoint woken), one keeps it.',
++    host: ESSENTIAL,
++    on: 'impulse/notify',
++    tree: IF(
++      param('what', 'respawn'),
++      IF(
++        param('drop', true),
++        DO({ op: 'dropContents', still: true }, remove('down'), { op: 'setProp', key: 'hp', value: 1 }, { op: 'heal', amount: { prop: 'maxHp', of: 'host' } }, log('You rise again. What you carried lies where you fell.', '你重新站了起来。身上的东西留在了倒下的地方。')),
++        DO(remove('down'), { op: 'setProp', key: 'hp', value: 1 }, { op: 'heal', amount: { prop: 'maxHp', of: 'host' } }, log('You get up again.', '你重新站了起来。')),
++      ),
++      IF(param('what', 'home'), DO({ op: 'setProp', key: 'home', value: { param: 'value' } }), 'inherit'),
++    ),
++  }),
+   rule({
+     id: 'body/wear',
+     doc: 'Something one wears, used on one (one\'s own, or another\'s held out): one puts it on (what was in its slot comes off), or takes it off if it is on (world-model.md §6.8).',
+@@ -1296,7 +1311,7 @@ const JOURNEY: Rule[] = [
+     tree: IF(
+       has('host', 'attuned'),
+       AS(L('Listen to {target}', '倾听{target}'), DO(log('The statue hums. Open the map (M) to travel to another one.', '雕像嗡嗡作响。打开地图（M）就能传送到别的传送雕像。'))),
+-      AS(L('Wake {target}', '唤醒{target}'), DO(add('attuned'), emit('notify', 'story', { what: 'waypoint' }), vfx('heal'), log('The statue wakes under your hand. (M: the map — travel to any statue you have woken.)', '雕像在你手下亮了起来。（M：地图——可以传送到任何唤醒过的传送雕像。）'))),
++      AS(L('Wake {target}', '唤醒{target}'), DO(add('attuned'), emit('notify', 'story', { what: 'waypoint' }), emit('notify', 'actor', { what: 'home', value: { idOf: 'host' } }), vfx('heal'), log('The statue wakes under your hand. (M: the map — travel to any statue you have woken.)', '雕像在你手下亮了起来。（M：地图——可以传送到任何唤醒过的传送雕像。）'))),
+     ),
+   }),
+   rule({
+@@ -1351,7 +1366,8 @@ const BUILDING: Rule[] = [
+     doc: 'A bed, taken hold of: one lies down and sleeps until it is time to rise (a bed in a bedroom gives a full night\'s rest).',
+     host: { type: 'fixture/furniture/bed' },
+     on: 'impulse/handle',
+-    tree: DO(log('You lie down.', '你躺了下来。'), emit('restore', 'actor', { which: 'sleep' })),
++    // the bed one sleeps in is one's home: one rises there again after a fall
++    tree: DO(log('You lie down.', '你躺了下来。'), emit('notify', 'actor', { what: 'home', value: { idOf: 'host' } }), emit('restore', 'actor', { which: 'sleep' })),
+   }),
+   rule({
+     id: 'build/stack',
+diff --git a/packages/engine/src/combat.ts b/packages/engine/src/combat.ts
+index 080e82c0..2344f8c5 100644
+--- a/packages/engine/src/combat.ts
++++ b/packages/engine/src/combat.ts
+@@ -208,6 +208,8 @@ export function combatDamage(eng: Engine, e: Entity, damage: number, attacker: E
+     return 0
+   }
+   state.lastHurtTick = w.state.tick
++  state.lastHurtBy = attacker.id
++  state.lastHurtByType = attacker.type
+   if (skill(w, e, 'evasive-step') && recentlyMoved(w, e)) damage *= 0.75
+   if (skill(w, e, 'defiance') && w.num(e, 'hp') <= w.num(e, 'maxHp', 1) * 0.3) damage *= 0.75
+   if (warrior(w, e, 'bulwark')) damage *= warrior(w, e, 'warlord') ? 0.7 : 0.85
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index a798b4f1..b59adf7d 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -36,7 +36,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   gainXp: 'gainXp {amount} — the host gains experience; enough raises its level (props xp, level, skillPoints)',
+   foe: 'foe {} — whoever started the chain (the one who struck) becomes the host\'s foe, attacked on sight',
+   open: 'open {} — the host opens or closes (toggles the `open` status)',
+-  dropContents: 'dropContents {still?} — the host spills what it holds onto its tile',
++  dropContents: 'dropContents {still?} — the host spills what it holds (its bag and its hand) onto its tile',
+   goto: 'goto {anchor, hours, activity?} — the host (a person) leaves its schedule for a named anchor of its map for some hours',
+   topic: "topic {id, days?} — the story's only: something happened that people will talk about (default 4 days); it keeps topic.<id> (the day) and topic.<id>.days as its own props. Others notify the story",
+   scene: 'scene {id} — the story\'s only: play a scripted scene',
+@@ -45,7 +45,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   lightning: 'lightning {power} — the world\'s: a bolt seeks what stands tall near the player and emits element lightning to it',
+   ashore: 'ashore {} — the host gets out of where it cannot be, to the nearest free tile',
+   fallback: 'fallback {} — the story\'s: run the broken invariant\'s authored fallback',
+-  emit: 'emit {impulse, to, params?, item?, other?, chance?, filter?} — send an impulse (strike, element, coat, restore, push, taken, receive, offered, handle, notify) to a role, "story", "world", {named: id}, {area: {at?, radius}}, {line: {from?, away, length, over?}} or {map: true}; params are values, Amounts or {typeOf: role} (what kind of thing a role is, kept even after it is gone); filter and chance pick who receives it; the receiver answers for itself',
++  emit: 'emit {impulse, to, params?, item?, other?, chance?, filter?} — send an impulse (strike, element, coat, restore, push, taken, receive, offered, handle, notify) to a role, "story", "world", {named: id}, {area: {at?, radius}}, {line: {from?, away, length, over?}} or {map: true}; params are values, Amounts, {typeOf: role} (what kind of thing a role is, kept even after it is gone) or {idOf: role} (which thing it is); filter and chance pick who receives it; the receiver answers for itself',
+   vfx: 'vfx {at?, fx} — play a visual effect (at the host unless at names a role)',
+   say: 'say {text, who?} — the host says a line ("@line": one of its own lines for the moment; "@given": its line for the item it was given); text fills {host} {actor} {target} {instrument} {other} {item} and {role.key}',
+   log: 'log {text} — a message line ({role} = names, {role.key} = that role\'s prop, {param.key} = an event param)',
+@@ -410,7 +410,8 @@ export class EffectRunner {
+       case 'dropContents': {
+         const p = w.posOf(host)
+         if (!host || !p) return
+-        for (const id of [...(host.contents ?? [])]) {
++        // what it holds: its bag, and its hand
++        for (const id of [...(host.contents ?? []), ...(host.held ? [host.held] : [])]) {
+           const c = w.get(id)
+           if (!c) continue
+           eng.touch({ e: c.id })
+@@ -603,9 +604,11 @@ export class EffectRunner {
+   }
+ 
+   /** An emitted param: a value, an Amount, a param passed on as it is (`{param}` alone: a string goes through), or what kind of thing a role is. */
+-  param(ev: GameEvent, v: PropValue | Amount | { typeOf: RoleName }): PropValue | undefined {
++  param(ev: GameEvent, v: PropValue | Amount | { typeOf: RoleName } | { idOf: RoleName }): PropValue | undefined {
+     if (typeof v !== 'object' || v === null) return v
+     if ('typeOf' in v) return this.eng.world.view(this.roleRef(ev, v.typeOf))?.type
++    // which thing a role is (a bed: the place one sleeps is one's home)
++    if ('idOf' in v) return this.roleRef(ev, v.idOf)?.e
+     if ('param' in v && v.mul === undefined && v.add === undefined) return ev.params?.[v.param]
+     // a role's prop passed on as it is (a word too: a site's map)
+     if ('prop' in v && v.mul === undefined && v.add === undefined) return this.eng.world.view(this.roleRef(ev, v.of))?.props[v.prop]
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 1015a711..e5b6d2d6 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -293,6 +293,33 @@ export class Engine {
+     this.run(effects, { kind: 'time/period', host: { e: STORY }, roles, params: {}, origin: 'world' }, label)
+   }
+ 
++  /**
++   * The one at the keys, fallen, rises again (the death screen's choice, after Minecraft): the
++   * story tells them to get up, and they do themselves (their own rule) — where they fell, or
++   * (`home`) at the place they made theirs (the bed they last slept in, the waypoint they last
++   * woke; else where the world began), leaving what they carried where they fell.
++   */
++  respawn(home: boolean): void {
++    const w = this.world
++    const p = w.player
++    if (!w.hasStatus({ e: p.id }, 'down')) return
++    const effects: Effect[] = [{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'respawn', drop: home } }]
++    if (home) {
++      const at = this.homeOf(p)
++      effects.push({ op: 'emit', impulse: 'push', to: 'target', params: { map: at.map, x: at.x, y: at.y } })
++    }
++    this.script(effects, { target: { e: p.id } }, 'respawn')
++  }
++
++  /** Where one rises again: beside the thing one made one's home (its `home` prop), else where the world began. */
++  homeOf(e: Entity): Pos {
++    const w = this.world
++    const home = w.get(typeof e.props?.home === 'string' ? e.props.home : undefined)
++    const at = home && w.posOf(home)
++    if (!at) return w.state.spawn
++    return (w.walkable(at.map, at.x, at.y, e.id) ? at : this.nearestFree(at)) ?? at
++  }
++
+   /** Re-run an event whose outcome was undefined and is now defined (a late patch). */
+   replay(ev: GameEvent): void {
+     this.queue({ ...ev, depth: 0 })
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 1dec95e0..0889a4aa 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -98,6 +98,11 @@ export interface Frame {
+   question?: { text: Text }
+   /** The world's facts (the story's counts: what the smith has been given…), for the HUD's objective. */
+   facts: Record<string, PropValue>
++  /**
++   * The one at the keys has fallen (down): who felled them, and the game's difficulty, which says
++   * what may follow (the death screen: get up where one fell, rise at home, or the end).
++   */
++  fallen?: { by?: Text; difficulty: Difficulty }
+   /** What the two keys would do right now (filled by the host, not by snapshot()). */
+   keys?: { hands?: KeyView; take?: KeyView; put?: KeyView; use?: KeyView; self?: KeyView }
+   /** The open container panel (the host names it): its contents. */
+@@ -117,6 +122,32 @@ export interface Frame {
+   quests: { marks: Record<Id, '!' | '?'>; log: QuestView[] }
+ }
+ 
++/** How forgiving a game is of a fall (chosen at a new game): get up where one fell, rise at home leaving what one carried, or one life. */
++export type Difficulty = 'easy' | 'normal' | 'hardcore'
++
++/** The game's difficulty (the story keeps it; a game from before it was chosen is normal). */
++export function difficultyOf(eng: Engine): Difficulty {
++  const d = eng.world.fact('game.difficulty')
++  return d === 'easy' || d === 'hardcore' ? d : 'normal'
++}
++
++/** The one at the keys lies fallen: by whom (the last who struck them, or what they were), and what may follow. */
++function fallen(eng: Engine): Frame['fallen'] {
++  const w = eng.world
++  const p = w.player
++  if (!w.hasStatus({ e: p.id }, 'down')) return undefined
++  const c = p.combat
++  const by = c?.lastHurtBy && w.get(c.lastHurtBy) ? eng.nameOf({ e: c.lastHurtBy }, 'en') : undefined
++  const name = (l: 'en' | 'zh') => (c?.lastHurtBy && w.get(c.lastHurtBy) ? eng.nameOf({ e: c.lastHurtBy }, l) : c?.lastHurtByType ? typeName(eng, c.lastHurtByType, l) : undefined)
++  return { ...(by || c?.lastHurtByType ? { by: { en: name('en') ?? '', zh: name('zh') ?? '' } } : {}), difficulty: difficultyOf(eng) }
++}
++
++/** A type's name in a language. */
++function typeName(eng: Engine, type: string, l: 'en' | 'zh'): string {
++  const n = eng.world.onto.resolve(type).name
++  return typeof n === 'string' ? n : n ? ((l === 'zh' ? n.zh : undefined) ?? n.en) : type.split('/').pop()!
++}
++
+ export interface KeyView {
+   label: Text
+   /** The world has never seen this (an experiment). */
+@@ -262,6 +293,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+     },
+     question: w.state.question ? { text: w.state.question.text } : undefined,
+     quests: questsOf(eng, entities),
++    ...(fallen(eng) && { fallen: fallen(eng) }),
+     facts: { ...(w.story?.props ?? {}) },
+     container: box && {
+       id: box.id,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index f88592e2..6060e72b 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -405,6 +405,9 @@ export interface CombatState {
+   lastMoveTick?: number
+   lastAttackTick?: number
+   lastHurtTick?: number
++  /** Who struck it last, and what they were (kept when they are gone): who felled it, when it falls. */
++  lastHurtBy?: Id
++  lastHurtByType?: string
+   steps?: number
+   comboTarget?: Id
+   comboHits?: number
+@@ -1048,7 +1051,7 @@ export type Effect =
+   | { op: 'craft' }
+   | { op: 'lightning'; power: number }
+   /** Send an impulse: `item` names the thing it carries (given, put, taken), `other` the role it names as the other side. */
+-  | { op: 'emit'; impulse: Impulse; to: EmitTo; params?: Record<string, PropValue | Amount | { typeOf: RoleName }>; item?: RoleName; other?: RoleName; chance?: number; filter?: Selector }
++  | { op: 'emit'; impulse: Impulse; to: EmitTo; params?: Record<string, PropValue | Amount | { typeOf: RoleName } | { idOf: RoleName }>; item?: RoleName; other?: RoleName; chance?: number; filter?: Selector }
+   /** Get out of where one cannot be (water closing over the ice): to the nearest free tile. */
+   | { op: 'ashore' }
+   /** The story's: an invariant's authored fallback (the default of a `broken` outcome). */

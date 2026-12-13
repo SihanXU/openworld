@@ -1,0 +1,68 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Sow {instrument}",
+    "zh": "播下{instrument}"
+  },
+  "doc": "A seed put on bare farmland takes root as its crop.",
+  "host": {
+    "tags": [
+      "plantable"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "all": [
+        {
+          "is": {
+            "role": "target",
+            "sel": {
+              "type": "tile/farmland"
+            }
+          }
+        },
+        {
+          "count": {
+            "role": "target",
+            "in": "tile",
+            "match": {
+              "tags": [
+                "crop"
+              ]
+            },
+            "cmp": {
+              "eq": 0
+            }
+          }
+        }
+      ]
+    },
+    "then": {
+      "do": [
+        {
+          "op": "log",
+          "text": {
+            "en": "You sow {host}.",
+            "zh": "你播下了{host}。"
+          }
+        },
+        {
+          "op": "move",
+          "to": "target"
+        },
+        {
+          "op": "transform",
+          "into": "@prop:cropType"
+        },
+        {
+          "op": "vfx",
+          "fx": "dust"
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

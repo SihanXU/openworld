@@ -1,0 +1,955 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 5bbb2eaa..ec304881 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -345,12 +345,13 @@ const typing = () => {
+   return !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')
+ }
+ 
+-// The four inputs (design.md §5.2): E hands, F take, left click use, right click put. A short
+-// press acts on the top of what is drawn where the pointer is; a long press opens the chooser
+-// of all of it (people, things, items, the ground, oneself), so every event is reachable.
++// The five inputs (design.md §5.2): E hands, F take, G put, left click use (the held thing, or a
++// bare blow), right click use on oneself. A short press acts on the top of what is drawn where the
++// pointer is; a long press opens the chooser of all of it the input reaches (people, things, items,
++// the ground), so every event is reachable.
+ const LONG_MS = 380
+-const KEY_OF: Record<string, Key> = { KeyE: 'hands', KeyF: 'take' }
+-const KEY_NAME: Record<Key, string> = { hands: 'E', take: 'F', use: 'L', put: 'R' }
++const KEY_OF: Record<string, Key> = { KeyE: 'hands', KeyF: 'take', KeyG: 'put' }
++const KEY_NAME: Record<Key, string> = { hands: 'E', take: 'F', put: 'G', use: 'L', self: 'R' }
+ let pressing: { key: Key; tile?: Tile; timer: ReturnType<typeof setTimeout>; long: boolean } | undefined
+ 
+ function press(key: Key, tile: Tile | undefined): void {
+@@ -432,7 +433,7 @@ window.addEventListener('keydown', (e) => {
+   }
+   if (building.open) {
+     if (e.code === 'KeyE' && !e.repeat) building.place()
+-    if (['KeyE', 'KeyF', 'Space', 'Tab'].includes(e.code)) e.preventDefault()
++    if (['KeyE', 'KeyF', 'KeyG', 'Space', 'Tab'].includes(e.code)) e.preventDefault()
+     return
+   }
+   // Space: the attack key, a blow ahead on the press and again while it is held
+@@ -465,7 +466,7 @@ document.addEventListener('visibilitychange', () => {
+   if (document.visibilityState === 'hidden' && slot && !cover.open) send({ t: 'save' })
+ })
+ 
+-// ------------------------------------------------------------------ mouse: aim at the pointed tile within two rings; left = use, right = put
++// ------------------------------------------------------------------ mouse: aim at the pointed tile (as far as an input reaches); left = use, right = on oneself
+ 
+ let mouseTile: Tile | undefined
+ /** The pointer's screen point while it is over the world. */
+@@ -499,11 +500,11 @@ gameEl.addEventListener('mousedown', (e) => {
+     return
+   }
+   if (e.button === 0) press('use', tile)
+-  if (e.button === 2) press('put', tile)
++  if (e.button === 2) press('self', tile)
+ })
+ window.addEventListener('mouseup', (e) => {
+   if (e.button === 0) release('use')
+-  if (e.button === 2) release('put')
++  if (e.button === 2) release('self')
+ })
+ window.addEventListener(
+   'wheel',
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index f13ca583..87099809 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -382,7 +382,7 @@ export class WorldScene extends Phaser.Scene {
+ 
+   /** Outline the tile the inputs aim at: the mouse's own or neighbour tile, or the one in front. */
+   private drawFocus(f: Frame): void {
+-    const k = f.keys?.hands ?? f.keys?.take ?? f.keys?.use ?? f.keys?.put
++    const k = f.keys?.hands ?? f.keys?.take ?? f.keys?.put ?? f.keys?.use ?? f.keys?.self
+     const [dx, dy] = STEP[f.player.facing]
+     const tx = k ? k.x : f.player.x + dx
+     const ty = k ? k.y : f.player.y + dy
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index ad6733f0..caa65f8d 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -325,12 +325,13 @@ export class Hud {
+       this.keySig = sig
+       const line = (key: string, v?: KeyView) =>
+         v ? `<div class="kl${v.unknown ? ' unknown' : ''}"><kbd>${key}</kbd> ${esc(tx(v.label))}${v.unknown ? ` <span class="q">?</span>` : ''}</div>` : ''
+-      // every input's label is shown (foreseeable); a bare-handed left click is the same event as E, so they share a line
+-      const same = !!k?.hands && !!k?.use && JSON.stringify(k.hands.label) === JSON.stringify(k.use.label)
+-      $('#keys').innerHTML = k ? line(same ? `E · ${t('lmb')}` : 'E', k.hands) + line('F', k.take) + (same ? '' : line(t('lmb'), k.use)) + line(t('rmb'), k.put) : ''
++      // what each input that reaches the spot would do (foreseeable): E, F, G, the left click there, the right click on oneself
++      // (a left click on one's own place is the right click's act: one line for both)
++      const same = !!k?.use && !!k?.self && JSON.stringify(k.use.label) === JSON.stringify(k.self.label) && k.use.x === k.self.x && k.use.y === k.self.y
++      $('#keys').innerHTML = k ? line('E', k.hands) + line('F', k.take) + line('G', k.put) + line(same ? `${t('lmb')} · ${t('rmb')}` : t('lmb'), k.use) + (same ? '' : line(t('rmb'), k.self)) : ''
+     }
+     // over the target: what each key would do, where it would be done (the tile is outlined in the scene)
+-    const at = k?.hands ?? k?.take ?? k?.use ?? k?.put
++    const at = k?.hands ?? k?.take ?? k?.put ?? k?.use ?? k?.self
+     const el = $('#keys')
+     el.classList.toggle('hidden', !at)
+     if (at) {
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 563c7562..fd70d0cb 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -228,15 +228,23 @@ async function ensureMaps(): Promise<void> {
+   }
+ }
+ 
+-/** What the four inputs would do now (the labels over the target); an experiment with something in hand starts a prefetch. */
++/**
++ * What the inputs that reach the aimed spot would do now (the labels over the target): E, F, G and the
++ * left click there; the right click (on oneself) when something is held and it is something to do
++ * there, or the player points at themself. An experiment with something in hand starts a prefetch.
++ */
+ function keyViews(): Frame['keys'] {
+   const eng = game!.engine
+   const c = eng.controls
+   const view = (pl: Plan | undefined): KeyView | undefined => pl && { label: pl.label, unknown: pl.unknown, confirm: !!pl.confirm, x: pl.at.x, y: pl.at.y }
+   const out: NonNullable<Frame['keys']> = {}
+-  for (const k of ['hands', 'take', 'use', 'put'] as Key[]) out[k] = view(c.plan(k, aimTile))
+-  const use = c.plan('use', aimTile)
++  for (const k of ['hands', 'take', 'put', 'use'] as Key[]) out[k] = view(c.plan(k, aimTile))
+   const p = eng.world.player
++  const here = eng.world.posOf(p)
++  const self = c.plan('self')
++  const atSelf = !!aimTile && !!here && aimTile.x === here.x && aimTile.y === here.y
++  if (self && (atSelf || (p.held && !self.unknown))) out.self = view(self)
++  const use = c.plan('use', aimTile)
+   // an experiment with something in hand: where its chain reaches an undefined outcome
+   noteProbe(use?.unknown && use.instrument && use.verb ? eng.preview(eng.actEvent(use.verb, p.id, use.target, use.instrument)).hole : undefined)
+   return out
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index daa00053..19b42ec7 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -64,7 +64,8 @@ export const MATERIALS: Record<string, Material> = {
+ 
+ /** What else things are made of (the world's own: bodies, plants, the ground) — never an item's material. */
+ const NATURAL: MaterialDef[] = [
+-  { id: 'flesh', category: 'flesh', hardness: 0 },
++  // a body: its bare blow breaks what is no harder (plants, wood, slowly) — Minecraft's fist
++  { id: 'flesh', category: 'flesh', hardness: 1 },
+   { id: 'plant', category: 'plant', hardness: 0 },
+   { id: 'gel', category: 'organic', hardness: 0 },
+   { id: 'earth', category: 'soil', hardness: 0 },
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 0607c5df..285f8b60 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -324,7 +324,7 @@ const RESIDENTS: TypeDef[] = [
+   { id: 'region/room', name: { en: 'a room', zh: '房间' } },
+   // a cell of the overworld, standing for its local map (world-model.md §5.1, §5.6): it covers the
+   // cell's block of the overworld; empty hands on it go in (props.map: the map it stands for)
+-  { id: 'site', name: { en: 'a place', zh: '地点' }, sprite: 'site', footprint: [3, 3] },
++  { id: 'site', name: { en: 'a place', zh: '地点' }, sprite: 'site', footprint: [3, 3], props: { handsRange: 0 } },
+   { id: 'site/wild', name: { en: 'the wild', zh: '荒野' }, sprite: 'site:wild' },
+   { id: 'site/place', name: { en: 'a place', zh: '地点' }, sprite: 'site:place' },
+   // what one builds (world-model.md §6.6): a thing one carries and sets down — set in a cell it takes
+@@ -346,14 +346,15 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/container/woodpile', 'wood pile', '柴堆', ['wooden', 'flammable'], { sprite: 'fixture:firewood', solid: true, props: { capacity: 12, material: 'wood', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/log', count: 2 }] }),
+   F('fixture/container/crate', 'crate', '板条箱', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 6, material: 'wood', maxHp: 1, hp: 1 }, makeup: [{ type: 'item/material/plank', count: 2 }] }),
+   F('fixture/container/pot', 'clay pot', '陶罐', ['clay', 'fragile', 'breakable'], { solid: true, props: { capacity: 2, material: 'clay', maxHp: 1, hp: 1 } }),
+-  F('fixture/container/wardrobe', 'wardrobe', '衣柜', ['wooden', 'flammable'], { solid: true, props: { capacity: 12 } }),
+-  F('fixture/container/shelf', 'shelf', '货架', ['wooden', 'flammable'], { solid: true, props: { capacity: 8 } }),
+-  F('fixture/container/bookshelf', 'bookshelf', '书架', ['wooden', 'flammable', 'paper'], { solid: true, props: { capacity: 8 } }),
+-  F('fixture/container/sack', 'sack', '麻袋', ['cloth', 'flammable'], { solid: false, props: { capacity: 4 } }),
++  F('fixture/container/wardrobe', 'wardrobe', '衣柜', ['wooden', 'flammable'], { solid: true, props: { capacity: 12, material: 'wood', maxHp: 10, hp: 10 }, makeup: [{ type: 'item/material/plank', count: 4 }] }),
++  F('fixture/container/shelf', 'shelf', '货架', ['wooden', 'flammable'], { solid: true, props: { capacity: 8, material: 'wood', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/plank', count: 3 }] }),
++  F('fixture/container/bookshelf', 'bookshelf', '书架', ['wooden', 'flammable', 'paper'], { solid: true, props: { capacity: 8, material: 'wood', maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 3 }] }),
++  F('fixture/container/sack', 'sack', '麻袋', ['cloth', 'flammable'], { solid: false, props: { capacity: 4, material: 'cloth', maxHp: 3, hp: 3 }, makeup: [{ type: 'item/material/cloth', count: 1 }] }),
+   F('fixture/furniture', 'furniture', '家具', ['wooden', 'flammable'], { solid: true }),
+   F('fixture/furniture/table', 'table', '桌子', ['surface']),
+   F('fixture/furniture/chair', 'chair', '椅子', [], { solid: false }),
+-  F('fixture/furniture/bed', 'bed', '床', ['cloth'], { solid: false }),
++  // one lies on a bed: a hand on it reaches only from on it
++  F('fixture/furniture/bed', 'bed', '床', ['cloth'], { solid: false, props: { handsRange: 0 } }),
+   F('fixture/furniture/bench', 'bench', '长椅', ['surface'], { solid: false }),
+   F('fixture/furniture/bench/log', 'log bench', '原木长凳', [], { solid: true, footprint: [3, 1], sprite: 'fixture:log_bench' }),
+   F('fixture/furniture/rack', 'cooking rack', '炊架', ['surface']),
+@@ -373,7 +374,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/water/well', 'well', '水井', []),
+   F('fixture/water/fountain', 'fountain', '喷泉', []),
+   F('fixture/water/trough', 'trough', '水槽', ['wooden']),
+-  F('fixture/sign', 'sign', '告示牌', ['wooden', 'flammable', 'readable'], { solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/stick', count: 1 }, { type: 'item/material/plank', count: 1 }] }),
++  // a sign is read from a step or two off
++  F('fixture/sign', 'sign', '告示牌', ['wooden', 'flammable', 'readable'], { solid: true, props: { material: 'wood', maxHp: 4, hp: 4, handsRange: 2 }, makeup: [{ type: 'item/material/stick', count: 1 }, { type: 'item/material/plank', count: 1 }] }),
+   F('fixture/tent', 'tent', '帐篷', ['cloth', 'flammable', 'shelter', 'opaque'], { solid: true, footprint: [3, 3] }),
+   F('fixture/sign/noticeboard', 'notice board', '布告栏', ['paper']),
+   F('fixture/craft', 'workstation', '工作台', [], { solid: true }),
+@@ -452,7 +454,7 @@ export function buildOntology(): Ontology {
+     materials: MATERIAL_DEFS,
+     qualities: QUALITY_DEFS(),
+     efficiency: EFFICIENCY,
+-    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST, storeys: STOREYS, roomSize: ROOM_SIZE, riseHour: 6, rest: 0.5 },
++    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST, storeys: STOREYS, roomSize: ROOM_SIZE, riseHour: 6, rest: 0.5, reach: 1, carry: 1 },
+     // what makes a room what it is: a bed a bedroom (a night there gives everything back), a cooking fire a
+     // kitchen, a workbench or forge a workshop, three chests and more a storeroom (world-model.md §5.4)
+     roomRoles: [
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index ee5b0532..477171a2 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -45,19 +45,23 @@ const TOO_FAR = log('Too far to reach: go in first (E).', '够不着：先进去
+ const ROOTS: Rule[] = [
+   rule({
+     id: 'core/use',
+-    doc: 'Using a thing on something is undefined unless its nature says (the AI answers) — on a place of the overworld it is out of reach; a bare hand strikes what a blow is aimed at (and any creature), and handles anything else.',
++    doc: 'Using a thing on something is undefined unless its nature says (the AI answers) — on a place of the overworld it is out of reach; the bare body used on anything is a blow (Minecraft\'s fist).',
+     on: 'act/use',
+     tree: IF(
+       { none: 'instrument' },
+-      IF(any(param('attack', true), is('target', { type: 'actor/creature' })), DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND })), DO(emit('handle', 'target'))),
++      DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND })),
+       IF(is('target', SITE), DO(TOO_FAR), HOLE(log('Nothing happens.', '什么也没有发生。'))),
+     ),
+   }),
+   rule({
+     id: 'core/put',
+-    doc: 'Putting the host somewhere: an actor is offered it, anything else receives it.',
++    doc: 'Putting the host somewhere (physics: never asked): a person is handed it, anything else that lives does not take what is put on it, anything else receives it.',
+     on: 'act/put',
+-    tree: IF(is('target', { type: 'actor' }), DO(emit('offered', 'target', undefined, { item: 'host' })), DO(emit('receive', 'target', undefined, { item: 'host' }))),
++    tree: IF(
++      is('target', { type: 'actor/person' }),
++      DO(emit('offered', 'target', undefined, { item: 'host' })),
++      IF(is('target', { type: 'actor' }), DO(log('{target} does not take it.', '{target}不收。')), DO(emit('receive', 'target', undefined, { item: 'host' }))),
++    ),
+   }),
+   rule({ id: 'core/take', doc: 'Taking the target with the hands: it is taken (and answers how).', on: 'act/take', tree: DO(emit('taken', 'target', { into: { param: 'into' }, quiet: { param: 'quiet' } }, { other: 'actor' })) }),
+   rule({ id: 'core/hands', doc: 'A bare hand on the target: it is handled (and answers how).', on: 'act/hands', tree: DO(emit('handle', 'target')) }),
+@@ -83,7 +87,7 @@ const ROOTS: Rule[] = [
+   }),
+   rule({
+     id: 'core/taken',
+-    doc: 'A portable thing taken moves into the taker\'s hand (or bag, or onto the ground); anything else is undefined.',
++    doc: 'A portable thing taken moves into the taker\'s hand (or bag, or onto the ground); anything else stays where it is (taking is physics: never asked).',
+     on: 'impulse/taken',
+     tree: IF(
+       is('host', { tags: ['portable'] }),
+@@ -92,11 +96,13 @@ const ROOTS: Rule[] = [
+         DO({ op: 'move', to: 'other', into: 'contents' }),
+         IF(param('into', 'tile'), DO({ op: 'move', to: 'other', into: 'tile' }), IF(param('quiet', true), DO({ op: 'move', to: 'other', into: 'hand' }), DO({ op: 'move', to: 'other', into: 'hand' }, log('You take {host}.', '你拿起了{host}。')))),
+       ),
+-      HOLE(log('That stays where it is.', '这个拿不走。')),
++      DO(log('That stays where it is.', '这个拿不走。')),
+     ),
+   }),
+-  rule({ id: 'core/receive', doc: 'Something put on a thing with no answer of its own: undefined.', on: 'impulse/receive', tree: HOLE(log('There is no room there.', '那里放不下。')) }),
+-  rule({ id: 'core/offered', doc: 'Something offered with no answer of its own: undefined.', on: 'impulse/offered', tree: HOLE() }),
++  // putting is physics (never asked): what has room takes the thing, what has none refuses; using a thing on something is where the AI answers
++  rule({ id: 'core/receive', doc: 'Something put on a thing with no answer of its own: there is no room there.', on: 'impulse/receive', tree: DO(log('There is no room there.', '那里放不下。')) }),
++  // what one makes of a thing held out to one (a rope used on a slime, armour put on someone) is one's own nature: undefined unless it says
++  rule({ id: 'core/offered', doc: 'Something held out to one with no answer of its own: undefined (the AI answers).', on: 'impulse/offered', tree: HOLE() }),
+   rule({
+     id: 'core/restore',
+     doc: 'Health or hunger given back; or a night\'s sleep (until it is time to rise, giving back as the room says).',
+@@ -224,10 +230,10 @@ const ESSENTIAL: Selector = { type: 'actor', tags: ['essential'] }
+ const BODIES: Rule[] = [
+   rule({
+     id: 'body/wear',
+-    doc: 'Something one wears, put on oneself: one puts it on (what was in its slot comes off), or takes it off if it is on (world-model.md §6.8).',
++    doc: 'Something one wears, used on one (one\'s own, or another\'s held out): one puts it on (what was in its slot comes off), or takes it off if it is on (world-model.md §6.8).',
+     host: ACTOR,
+     on: 'impulse/offered',
+-    tree: IF(all({ same: ['host', 'actor'] }, is('item', { tags: ['wearable'] })), DO({ op: 'wear' }), 'inherit'),
++    tree: IF(all(param('wear', true), is('item', { tags: ['wearable'] })), IF({ same: ['host', 'actor'] }, DO({ op: 'wear' }), DO(taken('contents'), { op: 'wear' })), 'inherit'),
+   }),
+   rule({
+     id: 'combat/struck',
+@@ -396,10 +402,10 @@ const PEOPLE: Rule[] = [
+   }),
+   rule({
+     id: 'people/accept',
+-    doc: 'A person handed a thing takes it and says what they make of it.',
++    doc: 'A person handed a thing takes it and says what they make of it (one put on them is theirs to wear).',
+     host: PERSON,
+     on: 'impulse/offered',
+-    tree: IF({ same: ['host', 'actor'] }, 'inherit', DO(taken('contents'), { op: 'say', text: '@given' })),
++    tree: IF(any({ same: ['host', 'actor'] }, param('wear', true)), 'inherit', DO(taken('contents'), { op: 'say', text: '@given' })),
+   }),
+   rule({
+     id: 'seen/owner-take',
+@@ -423,33 +429,49 @@ const USE: Selector[] = []
+ void USE
+ const useOrPut = ['act/use', 'act/put'] as const
+ 
++/** Who gets hungry, and so can be fed. */
++const FEEDS: Selector = { type: 'actor', props: { maxHunger: { gt: 0 } } }
++
+ const INSTRUMENTS: Rule[] = [
++  rule({
++    id: 'use/wear',
++    doc: 'Something one wears, used on someone (oneself, or another): it is put on them (world-model.md §6.8).',
++    host: { tags: ['wearable'] },
++    on: 'act/use',
++    tree: IF(is('target', { type: 'actor' }), DO(emit('offered', 'target', { wear: true }, { item: 'host' })), 'inherit'),
++  }),
+   rule({
+     id: 'use/eat',
+-    confirm: L('Eat {instrument}?', '要吃掉{instrument}吗？'),
+-    doc: 'Food used on oneself feeds hunger (Minecraft): health comes back from being well fed, not from the bite.',
++    doc: 'Food used on oneself is eaten: it feeds hunger (Minecraft: health comes back from being well fed, not from the bite). Used on another who gets hungry, it feeds them; on anything else it is undefined (a wolf offered meat: the AI answers).',
+     host: { tags: ['edible'] },
+     on: 'act/use',
+-    tree: IF({ same: ['actor', 'target'] }, DO(emit('restore', 'actor', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), emit('notify', 'story', { what: 'meal' }), log('You eat {host}.', '你吃掉了{host}。'), { op: 'destroy' })),
++    tree: IF(
++      { same: ['actor', 'target'] },
++      ASK(L('Eat {instrument}?', '要吃掉{instrument}吗？'), emit('restore', 'actor', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), emit('notify', 'story', { what: 'meal' }), log('You eat {host}.', '你吃掉了{host}。'), { op: 'destroy' }),
++      IF(is('target', FEEDS), DO(emit('restore', 'target', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), log('You feed {target} {host}.', '你喂{target}吃了{host}。'), { op: 'destroy' }), 'inherit'),
++    ),
+   }),
+   rule({
+     id: 'use/eat-medicine',
+-    confirm: L('Eat {instrument}?', '要吃掉{instrument}吗？'),
+-    doc: 'Medicine eaten (a healing herb) heals as well as it feeds.',
++    doc: 'Medicine eaten (a healing herb) heals as well as it feeds — oneself, or another it is given to.',
+     host: { tags: ['edible', 'medicinal'] },
+     on: 'act/use',
+     tree: IF(
+       { same: ['actor', 'target'] },
+-      DO(emit('restore', 'actor', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), emit('restore', 'actor', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), vfx('heal', 'actor'), log('You eat {host}.', '你吃掉了{host}。'), { op: 'destroy' }),
++      ASK(L('Eat {instrument}?', '要吃掉{instrument}吗？'), emit('restore', 'actor', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), emit('restore', 'actor', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), vfx('heal', 'actor'), log('You eat {host}.', '你吃掉了{host}。'), { op: 'destroy' }),
++      IF(is('target', FEEDS), DO(emit('restore', 'target', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), emit('restore', 'target', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), vfx('heal', 'target'), log('You give {target} {host}.', '你给{target}吃了{host}。'), { op: 'destroy' }), 'inherit'),
+     ),
+   }),
+   rule({
+     id: 'use/drink',
+-    confirm: L('Drink {instrument}?', '要喝掉{instrument}吗？'),
+-    doc: 'A drink used on oneself heals.',
++    doc: 'A drink used on oneself, or on another living thing, heals them.',
+     host: { tags: ['drinkable'] },
+     on: 'act/use',
+-    tree: IF({ same: ['actor', 'target'] }, DO(emit('restore', 'actor', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), vfx('heal', 'actor'), log('You drink {host}.', '你喝下了{host}。'), { op: 'destroy' })),
++    tree: IF(
++      { same: ['actor', 'target'] },
++      ASK(L('Drink {instrument}?', '要喝掉{instrument}吗？'), emit('restore', 'actor', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), vfx('heal', 'actor'), log('You drink {host}.', '你喝下了{host}。'), { op: 'destroy' }),
++      IF(is('target', { type: 'actor' }), DO(emit('restore', 'target', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), vfx('heal', 'target'), log('You give {target} {host}.', '你给{target}喝下了{host}。'), { op: 'destroy' }), 'inherit'),
++    ),
+   }),
+   rule({
+     id: 'use/water',
+@@ -1171,10 +1193,10 @@ const JOURNEY: Rule[] = [
+   }),
+   rule({
+     id: 'companion/talk',
+-    doc: 'A companion, spoken to (E), says again what it last pointed out.',
++    doc: 'A companion, spoken to (E), tells what the story asks for now and how (else what it last pointed out).',
+     host: COMPANION,
+     on: 'impulse/handle',
+-    tree: DO({ op: 'say', text: '@hint' }),
++    tree: DO({ op: 'say', text: '@guide' }),
+   }),
+   rule({
+     id: 'companion/witness',
+@@ -1197,19 +1219,12 @@ const JOURNEY: Rule[] = [
+     on: 'impulse/notify',
+     tree: IF(param('what', 'quest'), DO({ op: 'quests' }), IF(param('what', 'defeat'), DO({ op: 'quests' }), 'inherit')),
+   }),
+-  rule({
+-    id: 'companion/guide',
+-    doc: 'Take hold of a companion (F): it stays where it is and tells what the story asks for now, and how.',
+-    host: COMPANION,
+-    on: 'impulse/taken',
+-    tree: DO({ op: 'say', text: '@objective' }),
+-  }),
+   rule({
+     id: 'creature/not-taken',
+-    doc: 'People and creatures are not picked up: undefined (the AI may say otherwise), and with no answer the hand comes away empty.',
++    doc: 'People and creatures are not picked up (taking is physics: never asked).',
+     host: ACTOR,
+     on: 'impulse/taken',
+-    tree: HOLE(log('It cannot be picked up.', '这个拿不起来。')),
++    tree: DO(log('It cannot be picked up.', '这个拿不起来。')),
+   }),
+   rule({
+     id: 'waypoint/attune',
+@@ -1235,10 +1250,10 @@ const JOURNEY: Rule[] = [
+   }),
+   rule({
+     id: 'fixture/receive',
+-    doc: 'Something put on a thing nothing else defines (a grass tuft, a boulder, a statue): undefined — the AI may answer — and with no answer it is set down on that thing\'s tile.',
++    doc: 'Something put on a thing nothing else defines (a grass tuft, a boulder, a statue) is set down on that thing\'s tile (putting is physics: never asked).',
+     host: { type: 'fixture' },
+     on: 'impulse/receive',
+-    tree: IF({ none: 'item' }, 'inherit', HOLE(taken('tile'), log('You set {item} down by {host}.', '你把{item}放在了{host}旁。'))),
++    tree: IF({ none: 'item' }, 'inherit', DO(taken('tile'), log('You set {item} down by {host}.', '你把{item}放在了{host}旁。'))),
+   }),
+   rule({
+     id: 'body/fireproof',
+@@ -1249,11 +1264,14 @@ const JOURNEY: Rule[] = [
+   }),
+   rule({
+     id: 'use/drink-fireproof',
+-    confirm: L('Drink {instrument}?', '要喝掉{instrument}吗？'),
+-    doc: 'The fireproof draught, drunk.',
++    doc: 'The fireproof draught, drunk — by oneself, or by another it is given to.',
+     host: { type: 'item/potion/fire_resist' },
+     on: 'act/use',
+-    tree: IF({ same: ['actor', 'target'] }, DO(emit('coat', 'actor', { substance: 'fireproof' }), { op: 'destroy' }), 'inherit'),
++    tree: IF(
++      { same: ['actor', 'target'] },
++      ASK(L('Drink {instrument}?', '要喝掉{instrument}吗？'), emit('coat', 'actor', { substance: 'fireproof' }), { op: 'destroy' }),
++      IF(is('target', { type: 'actor' }), DO(emit('coat', 'target', { substance: 'fireproof' }), log('You give {target} {host}.', '你给{target}喝下了{host}。'), { op: 'destroy' }), 'inherit'),
++    ),
+   }),
+ ]
+ 
+diff --git a/packages/engine/src/bosses.ts b/packages/engine/src/bosses.ts
+index b96f10f0..7e68977c 100644
+--- a/packages/engine/src/bosses.ts
++++ b/packages/engine/src/bosses.ts
+@@ -64,7 +64,10 @@ function release(eng: Engine, e: Entity, skill: BossSkill): void {
+   const w = eng.world, b = e.boss!, p = b.pending!
+   // its body on the aimed cell: on what makes up the cell there
+   const aimed = w.cellTop(p.aim.map, p.aim.x, p.aim.y)
+-  if (aimed) eng.act('use', e.id, { e: aimed.id }, { instrument: null, params: { skill: p.skill, ox: p.origin.x, oy: p.origin.y, ax: p.aim.x, ay: p.aim.y, enraged: (b.phase ?? 1) > 1 } })
++  // the skill's pattern reaches where it was aimed, however far that lies
++  const pos = w.posOf(e)
++  const reach = pos && aimed ? w.distance(pos, aimed) : undefined
++  if (aimed) eng.act('use', e.id, { e: aimed.id }, { instrument: null, params: { skill: p.skill, ox: p.origin.x, oy: p.origin.y, ax: p.aim.x, ay: p.aim.y, enraged: (b.phase ?? 1) > 1 }, reach })
+   b.actionTick = w.state.tick
+   b.actionEnd = w.state.tick + Math.max(6, Math.round(skill.recovery * ((b.phase ?? 1) > 1 ? 0.65 : 1)))
+   b.nextAt = b.actionEnd
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index e854c2f9..f0f5a9fa 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -1,19 +1,24 @@
+-// The player's controls (design.md §5.2–5.3): four inputs, one verb each, so every act the
+-// rule library can answer is reachable (completeness):
+-// - E, **hands**: a bare hand on the target (talk, open, read, push, shake);
+-// - F, **take**: take (pick up, pick a crop, take down, take from a table);
+-// - left click, **use**: the held thing on the target (tools, blows, eating when aimed at oneself,
+-//   and the player's experiments);
+-// - right click, **put**: the held thing onto or into the target (place, store, sow, give).
++// The player's controls (design.md §5.2–5.3): five inputs, one act each, so every act the rule
++// library can answer is reachable (completeness):
++// - E, **hands**: a hand on the target (talk, open, read, wake, sleep) — as far as the target lets
++//   a hand reach it (its `handsRange`: 0, standing on it, a bed; 1, beside it, by default);
++// - F, **take** and G, **put**: take a thing, put the held thing down, in or on a thing, or hand it
++//   to someone — within the world's `carry` (the cells round); they are the world's physics, never
++//   asked, and offered only where they would change something;
++// - left click, **use**: the held thing on the target — as far as it carries (its `range`); with
++//   nothing held, the bare body: a blow (Minecraft's fist), on anything;
++// - right click, **self**: the held thing used on oneself (as a left click on one's own place).
++// E, F and G never take oneself for their target: on one's own place they meet what is there.
+ // An input points at a spot on the map. Whatever is drawn there is a layer of it, top first (a
+ // person, a thing on a table, the table, the canopy of a tree behind them, the ground): a press
+-// acts on the top one, a long press (the chooser) on any of them. Only the view knows what is
+-// drawn where, so it hands the stack over with the aim; without one (the keyboard, a test), the
+-// stack is what stands on the tile. Each input makes an act (design.md §5.7); its label is a dry
+-// run of the chain the act starts, marked unknown where that chain reaches an undefined outcome.
+-// Also here: the inventory's slots (row 1 is the toolbar, the selected slot is what is held),
+-// the magnet that pulls dropped items in, crafting, and the yes/no question asked before sleeping
+-// or eating (the host stops time while it is open).
++// acts on the top one, a long press (the chooser) on any of them. A spot is within reach when any
++// input can act there; where none can, the keys act on the place in front (the keyboard alone
++// plays). Only the view knows what is drawn where, so it hands the stack over with the aim. Each
++// input makes an act (design.md §5.7) the engine itself holds to its reach, for anyone; its label
++// is a dry run of the chain the act starts, marked unknown where that chain reaches an undefined
++// outcome. Also here: the inventory's slots (row 1 is the toolbar, the selected slot is what is
++// held), the magnet that pulls dropped items in, crafting, and the yes/no question asked before
++// sleeping or eating (the host stops time while it is open).
+ 
+ import { isRoot } from './rules.ts'
+ import { parseCellId } from './cells.ts'
+@@ -23,7 +28,7 @@ import type { Aim, Dir, Entity, Id, Place, Plan, Pos, PropValue, Recipe, Ref, Sk
+ import { cannotLearn, skillsOf } from './progression.ts'
+ import { PROFESSION_LEVEL, cannotChoose, type ProfessionDef, type ProfessionRefusal } from './profession.ts'
+ 
+-/** The four inputs (design.md §5.2). */
++/** The five inputs (design.md §5.2). */
+ export type Key = Plan['key']
+ 
+ /** Slots per row (the toolbar is row 1) and in all: three rows, Stardew's bag. */
+@@ -31,8 +36,6 @@ export const ROW = 10
+ export const SLOT_COUNT = 30
+ /** Dropped items within this many tiles fly into the bag (Stardew: 128 px, two tiles). */
+ export const MAGNET = 2
+-/** How far the pointer reaches: the tiles within this many steps of the player (two rings). */
+-export const REACH = 2
+ 
+ /** Stardew's line between tools and objects: tools are used, objects are given, placed or eaten. */
+ const TOOL_PREFIXES = ['item/weapon/', 'item/tool/', 'item/light/', 'item/vessel/bucket/', 'item/vessel/flask/', 'item/vessel/waterskin/']
+@@ -84,8 +87,8 @@ const LABELS: [string, Text][] = [
+ ]
+ const GENERIC: Record<string, Text> = {
+   use: { en: 'Use {instrument} on {target}', zh: '把{instrument}用在{target}上' },
+-  bare: { en: 'Touch {target}', zh: '摸摸{target}' },
+-  hands: { en: 'Touch {target}', zh: '摸摸{target}' },
++  self: { en: 'Use {instrument} on yourself', zh: '对自己用{instrument}' },
++  hands: { en: 'Interact with {target}', zh: '与{target}互动' },
+   put: { en: 'Put {instrument} on {target}', zh: '把{instrument}放到{target}上' },
+   take: { en: 'Take {target}', zh: '拿起{target}' },
+   attack: { en: 'Strike {target} with {instrument}', zh: '用{instrument}打{target}' },
+@@ -110,21 +113,33 @@ export class Controls {
+   // ---------------------------------------------------------------- aiming
+ 
+   /**
+-   * Where a key acts: exactly the pointed tile when it lies within REACH of the player (two
+-   * rings round them), with what is drawn there. Out of reach, the mouse's own inputs (use,
+-   * put) do nothing; the keys (E, F) act on the tile in front, so the keyboard alone still plays.
+-   */
++  * Where a key acts: the pointed spot when some input can act there (the farthest of them is how
++  * far the pointer reaches); else, for E, F and G (and any input without a pointer), the place in front — the keyboard alone plays.
++  * The right click is always on oneself.
++  */
+   aim(at?: Aim, key?: Key): { at: Pos; stack?: Ref[] } | undefined {
+     const w = this.w
+     const p = w.player
+     const pos = w.posOf(p)
+     if (!pos) return undefined
+-    if (at && Math.max(Math.abs(at.x - pos.x), Math.abs(at.y - pos.y)) <= REACH) return { at: { map: pos.map, x: at.x, y: at.y }, stack: at.stack }
+-    if (at && (key === 'use' || key === 'put')) return undefined
++    if (key === 'self') return { at: pos }
++    if (at && this.reachable(at)) return { at: { map: pos.map, x: at.x, y: at.y }, stack: at.stack }
++    // a pointed spot no input reaches: the mouse's own input does nothing there
++    if (at && key === 'use') return undefined
+     const front = w.front(p)
+     return front && { at: front }
+   }
+ 
++  /** Can any input act on the spot (on its top, as a press would)? Oneself's own place always can. */
++  reachable(at: Aim): boolean {
++    const w = this.w
++    const pos = w.posOf(w.player)
++    if (!pos) return false
++    if (at.x === pos.x && at.y === pos.y) return true
++    const here: Pos = { map: pos.map, x: at.x, y: at.y }
++    return (['hands', 'take', 'put', 'use'] as Key[]).some((k) => this.planAt(k, here, at.stack, 0))
++  }
++
+   /** Turn the player toward a tile (the general direction). */
+   face(at: Pos): void {
+     const w = this.w
+@@ -215,33 +230,55 @@ export class Controls {
+     return this.label(fallback, target, instrument)
+   }
+ 
++  /** The layers an input meets at a spot: oneself is never one (one's own place is what is there). */
++  private targets(at: Pos, stack?: Ref[]): Ref[] {
++    const me = this.w.state.player
++    return this.layers(at, stack).filter((r) => r.e !== me)
++  }
++
++  /** Is the target within the reach of the act (the engine holds every act to it, for anyone)? */
++  private reaches(verb: Verb, target: Ref, instrument?: Ref): boolean {
++    return this.eng.inReach(verb, this.w.player, target, instrument)
++  }
++
+   /**
+    * One key's plan for one layer: the act it makes (the verb is the key's, the instrument the
+-   * held thing or none, the target the layer) and what the chain it starts would come to.
++   * held thing or none, the target the layer) and what the chain it starts would come to; none
++   * where the act does not reach, or where taking and putting would change nothing.
+    */
+   private planOn(key: Key, at: Pos, target: Ref): Plan | undefined {
+-    const p = this.w.player
++    const w = this.w
++    const p = w.player
+     const held = p.held ? { e: p.held } : undefined
+     const heldE = this.entity(held)
+-    if (key === 'hands') return this.make(key, at, 'hands', target, undefined)
+-    if (key === 'take') return this.make(key, at, 'take', target, undefined)
+-    if (key === 'put') return held ? this.make(key, at, 'put', target, held) : undefined
+-    // use: the held thing — a blow for weapons on creatures (and pure weapons on anything but
+-    // people); a bare fist on a creature; otherwise the held thing used on the target
+-    const person = this.isPerson(target)
++    if (key === 'hands') return this.reaches('hands', target) ? this.make(key, at, 'hands', target, undefined) : undefined
++    if (key === 'take' || key === 'put') {
++      if (key === 'put' && !held) return undefined
++      if (!this.reaches(key, target, held)) return undefined
++      const plan = this.make(key, at, key, target, key === 'put' ? held : undefined)
++      return plan.changes ? plan : undefined
++    }
++    // use (and self: use on oneself): the held thing — a blow for weapons on creatures (and pure
++    // weapons on anything but people); with nothing held, the bare body: a blow on anything
++    const reach = this.eng.reachOf('use', p, this.entity(target), heldE) ?? 1
++    const here = w.posOf(p)
++    const there = w.posOf(this.entity(target))
++    // a blow from afar flies along a row or a column (a bolt, an arrow)
++    const aligned = !here || !there || here.x === there.x || here.y === there.y
++    if (!this.reaches('use', target, held)) return undefined
+     if (heldE) {
+-      const pure = isWeapon(heldE.type) && !this.w.hasTag(heldE, 'tool:axe') && !(heldE.tags ?? []).some((g) => g.startsWith('tool:'))
+-      const blow = isWeapon(heldE.type) && !person && (pure || this.isCreature(target))
++      const pure = isWeapon(heldE.type) && !w.hasTag(heldE, 'tool:axe') && !(heldE.tags ?? []).some((g) => g.startsWith('tool:'))
++      const blow = isWeapon(heldE.type) && !this.isPerson(target) && (pure || this.isCreature(target))
++      if (blow && reach > 1 && !aligned) return undefined
+       const plan = this.make(key, at, 'use', target, held, blow)
+       if (blow) plan.label = this.label(heldE.type.startsWith('item/weapon/magic/') ? GENERIC.cast : GENERIC.attack, target, held)
++      else if (key === 'self' && !plan.rule?.includes('/')) plan.label = this.label(GENERIC.self, target, held)
+       return plan
+     }
+-    if (this.isCreature(target)) {
+-      const plan = this.make(key, at, 'use', target, undefined, true)
+-      plan.label = this.label(GENERIC.punch, target)
+-      return plan
+-    }
+-    return this.make(key, at, 'hands', target, undefined)
++    if (reach > 1 && !aligned) return undefined
++    const plan = this.make(key, at, 'use', target, undefined, true)
++    plan.label = this.label(GENERIC.punch, target)
++    return plan
+   }
+ 
+   /** The rule that answers: the deepest one of the chain that belongs to a host (the receiver's answer, not the root that passed it on). */
+@@ -251,8 +288,8 @@ export class Controls {
+ 
+   private make(key: Key, at: Pos, verb: Verb, target: Ref, instrument: Ref | undefined, attack = false): Plan {
+     const r = this.dry(verb, target, instrument, attack ? { attack: true } : {})
+-    const generic = verb === 'use' ? (instrument ? GENERIC.use : GENERIC.bare) : GENERIC[verb] ?? GENERIC.bare
+-    const plan: Plan = { key, at, verb, target, instrument, rule: this.telling(r.rules), label: this.labelFor(r.rules, generic, target, instrument), unknown: r.unknown || undefined }
++    const generic = key === 'self' ? GENERIC.self : GENERIC[verb] ?? GENERIC.use
++    const plan: Plan = { key, at, verb, target, instrument, rule: this.telling(r.rules), label: this.labelFor(r.rules, generic, target, instrument), unknown: r.unknown || undefined, changes: r.changes || r.unknown || undefined }
+     if (attack) plan.attack = true
+     if (r.confirm && !r.unknown) plan.confirm = this.label(r.confirm, target, instrument)
+     const e = this.entity(target)
+@@ -260,6 +297,16 @@ export class Controls {
+     return plan
+   }
+ 
++  /** A key's plan on a spot: on the layer given (a left click on one's own place is on oneself). */
++  private planAt(key: Key, at: Pos, stack: Ref[] | undefined, layer: number): Plan | undefined {
++    const w = this.w
++    const me = w.player
++    const pos = w.posOf(me)
++    if (key === 'self' || (key === 'use' && pos && at.x === pos.x && at.y === pos.y)) return pos ? this.planOn(key === 'use' ? 'self' : key, pos, { e: me.id }) : undefined
++    const ref = this.targets(at, stack)[layer]
++    return ref ? this.planOn(key, at, ref) : undefined
++  }
++
+   /**
+    * A key's plan at the aim: on the top layer, or on the one the player picked (the chooser).
+    * What the rule library does not define there is an experiment: its outcome is the AI's to say.
+@@ -267,16 +314,17 @@ export class Controls {
+    */
+   plan(key: Key, aim?: Aim, layer = 0): Plan | undefined {
+     const a = this.aim(aim, key)
+-    if (!a) return undefined
+-    const ref = this.layers(a.at, a.stack)[layer]
+-    return ref ? this.planOn(key, a.at, ref) : undefined
++    return a && this.planAt(key, a.at, a.stack, layer)
+   }
+ 
+-  /** The chooser's list: every layer at the aim, with what the key would do there. */
++  /** The chooser's list: every layer at the aim the key reaches, with what it would do there. */
+   choices(key: Key, aim?: Aim): { layer: number; name: Text; plan?: Plan }[] {
+     const a = this.aim(aim, key)
+     if (!a) return []
+-    return this.layers(a.at, a.stack).map((ref, layer) => ({ layer, name: this.label('{target}', ref), plan: this.planOn(key, a.at, ref) }))
++    if (key === 'self') return [{ layer: 0, name: this.label('{target}', { e: this.w.state.player }), plan: this.planAt(key, a.at, a.stack, 0) }]
++    return this.targets(a.at, a.stack)
++      .map((ref, layer) => ({ layer, name: this.label('{target}', ref), plan: this.planOn(key, a.at, ref) }))
++      .filter((c) => c.plan)
+   }
+ 
+   // ---------------------------------------------------------------- running
+@@ -606,7 +654,7 @@ export class Controls {
+           }
+           const r = w.onto.resolve(e.type)
+           w.fx.push({ t: 'pickup', item: e.id, sprite: r.sprite ?? e.type, name: e.name ?? r.name ?? { en: e.type }, map: here.map, x: here.x + dx, y: here.y + dy })
+-          this.eng.act('take', p.id, { e: e.id }, { instrument: null, params: { quiet: true, into: 'contents' } })
++          this.eng.act('take', p.id, { e: e.id }, { instrument: null, params: { quiet: true, into: 'contents' }, reach })
+           took = true
+         }
+     if (took) this.sync()
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index ba96c5a4..a798b4f1 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -103,6 +103,8 @@ export class EffectRunner {
+     if (t === '@hint') return this.eng.story.hint() ?? { en: '…', zh: '……' }
+     // what the story asks for now (the companion's guide)
+     if (t === '@objective') return this.eng.story.objective() ?? { en: 'Nothing presses now. Go where you like!', zh: '现在没什么急事。想去哪就去哪吧！' }
++    // a guide: what the story asks for now, else the latest beat's line
++    if (t === '@guide') return this.eng.story.objective() ?? this.eng.story.hint() ?? { en: 'Nothing presses now. Go where you like!', zh: '现在没什么急事。想去哪就去哪吧！' }
+     if (t === '@line') {
+       const lines = who?.npc?.lines
+       if (lines?.length) return lines[Math.floor(this.eng.world.rand() * lines.length)]
+@@ -294,9 +296,11 @@ export class EffectRunner {
+         return
+       }
+       case 'wear': {
+-        // one's own thing, put on oneself: worn in its slot (what was there comes off), or taken off when it is on
++        // one's own thing put on, or one held out to one (it comes to one as one takes it): worn in its slot
++        // (what was there comes off), or taken off when it is on
+         const item = ev.roles.item && 'e' in ev.roles.item ? w.get(ev.roles.item.e) : undefined
+-        if (!host || !item || (item.place.on !== 'inside' && item.place.on !== 'hand') || item.place.holder !== host.id) return
++        const own = !!item && (item.place.on === 'inside' || item.place.on === 'hand') && item.place.holder === host?.id
++        if (!host || !item || (!own && ev.kind !== 'impulse/offered')) return
+         const slot = w.prop(item, 'slot')
+         if (typeof slot !== 'string') return
+         const key = `wear:${slot}`
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index fa942e2f..f9e19fa2 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -50,6 +50,8 @@ const EVENT_BUDGET = 600
+ /** How deep a chain runs within one tick before the rest is deferred to the next (design.md §5.10). */
+ const MAX_DEPTH = 12
+ const INVARIANT_EVERY = 30
++/** What only says and shows (a refusal, a look): an outcome of only these changes nothing. */
++const SAID = new Set<string>(['log', 'say', 'vfx', 'emote'])
+ /** The resident hosts (design.md §5.5). */
+ export const STORY = 'story'
+ 
+@@ -301,12 +303,19 @@ export class Engine {
+    * outcomes of the impulses it would send to single roles, a few levels deep. `unknown` when any
+    * of them is undefined.
+    */
+-  preview(ev: GameEvent, depth = 3): { defined: boolean; unknown: boolean; rules: string[]; confirm?: Text; hole?: { ev: GameEvent; res: Resolution } } {
++  /**
++   * A dry run of an event's chain: its rules, whether it reaches an undefined outcome, and whether it
++   * changes anything (beyond what is said and shown: a refusal, a look, changes nothing).
++   */
++  preview(ev: GameEvent, depth = 3): { defined: boolean; unknown: boolean; changes: boolean; rules: string[]; confirm?: Text; hole?: { ev: GameEvent; res: Resolution } } {
+     const res = this.resolveEvent(ev)
+     const rules = res.rule ? [res.rule.id] : []
+     const confirm = res.defined ? ((res.leaf && isDo(res.leaf) && res.leaf.confirm) || res.rule?.confirm) : undefined
+-    if (!res.defined || !res.leaf || !isDo(res.leaf)) return { defined: false, unknown: true, rules, confirm, hole: res.hole ? { ev, res } : undefined }
++    if (!res.defined || !res.leaf || !isDo(res.leaf)) return { defined: false, unknown: true, changes: false, rules, confirm, hole: res.hole ? { ev, res } : undefined }
+     let unknown = false
++    // what an emit changes is what its receiver does (followed below), unless it cannot be followed (to the story, an area)
++    const followed = (e: Effect) => e.op === 'emit' && typeof e.to === 'string' && e.to !== 'story' && e.to !== 'world' && !e.to.startsWith('tileOf:')
++    let changes = res.leaf.do.some((e) => !SAID.has(e.op) && !followed(e))
+     let hole: { ev: GameEvent; res: Resolution } | undefined
+     if (depth > 0)
+       for (const eff of res.leaf.do) {
+@@ -328,9 +337,10 @@ export class Engine {
+         const p = this.preview(child, depth - 1)
+         rules.push(...p.rules)
+         if (p.unknown) unknown = true
++        if (p.changes) changes = true
+         hole ??= p.hole
+       }
+-    return { defined: true, unknown, rules, confirm, hole }
++    return { defined: true, unknown, changes, rules, confirm, hole }
+   }
+ 
+   // ---------------------------------------------------------------- acts (design.md §5.7)
+@@ -373,12 +383,14 @@ export class Engine {
+    * An actor acts: the event is resolved now, and then everyone who can see it sees it. Returns
+    * the act's resolution (its outcome may be undefined, or its chain may reach one).
+    */
+-  act(verb: Verb, actorId: Id, target: Ref, opts: { instrument?: Ref | null; params?: Record<string, PropValue> } = {}): Resolution {
++  act(verb: Verb, actorId: Id, target: Ref, opts: { instrument?: Ref | null; params?: Record<string, PropValue>; reach?: number } = {}): Resolution {
+     const w = this.world
+     const actor = w.get(actorId)
+     if (!actor || this.busy(actor)) return { defined: false }
+     // the held item, unless the caller names another (an item from the bag) or none (talking while holding a tool)
+     const instrument = opts.instrument === undefined ? (actor.held ? { e: actor.held } : undefined) : (opts.instrument ?? undefined)
++    // nothing is done out of reach, by anyone (a system that pulls from farther says how far: the magnet, a skill)
++    if (!this.inReach(verb, actor, target, instrument, opts.reach)) return { defined: false }
+     const frozen = [target, instrument].some((r) => r && 'e' in r && w.get(r.e)?.frozenBy)
+     if (frozen) {
+       w.fx.push({ t: 'say', who: actorId, text: '…' })
+@@ -404,6 +416,34 @@ export class Engine {
+     return res
+   }
+ 
++  /**
++   * How far an act reaches (the inputs, world-model.md §5.2): a hand as far as what it handles lets
++   * it (`handsRange`: 0, standing on it — a bed; 1, beside it), a thing used as far as it carries
++   * (`range`: a bow's, a wand's; the bare body's own, a dragon's breath), taking and putting as far
++   * as the world's `carry`; the rest (moving, making, learning) is the actor's own. Undefined: no limit.
++   */
++  reachOf(verb: Verb, actor: Entity, target: Entity | undefined, instrument: Entity | undefined): number | undefined {
++    const w = this.world
++    const p = w.onto.data.params
++    const reach = p?.reach ?? 1
++    if (verb === 'hands') return target ? w.num(target, 'handsRange', reach) : reach
++    if (verb === 'take' || verb === 'put') return p?.carry ?? 1
++    if (verb === 'use') return (instrument ? w.num(instrument, 'range', reach) : w.num(actor, 'range', reach)) + rangeBonus(w, actor, instrument)
++    return undefined
++  }
++
++  /** Is the target within the act's reach of the actor (oneself and what one carries always are)? */
++  inReach(verb: Verb, actor: Entity, target: Ref, instrument: Ref | undefined, reach?: number): boolean {
++    const w = this.world
++    const t = w.get(target.e)
++    if (!t || t.id === actor.id) return true
++    const r = reach ?? this.reachOf(verb, actor, t, instrument && w.get(instrument.e))
++    if (r === undefined) return true
++    const at = w.posOf(actor)
++    const d = at && w.distance(at, t)
++    return d !== undefined && d <= r
++  }
++
+   /** The verbs of the earlier model (take / put / interact), for tests and tools: interact is use, or hands when nothing is held. */
+   interact(verb: 'take' | 'put' | 'interact', actorId: Id, target: Ref, opts: { instrument?: Ref | null; params?: Record<string, PropValue> } = {}): Resolution {
+     if (verb !== 'interact') return this.act(verb, actorId, target, opts)
+@@ -1014,7 +1054,7 @@ export class Engine {
+     const w = this.world
+     const weapon = w.get(a.held)
+     // a weapon's reach; without one, the actor's own (a dragon's breath carries); a profession may lengthen it
+-    const range = (weapon ? w.num(weapon, 'range', 1) : w.num(a, 'range', 1)) + rangeBonus(w, a, weapon)
++    const range = this.reachOf('use', a, undefined, weapon) ?? 1
+     const element = (weapon && (w.prop(weapon, 'element') as string | undefined)) || (w.prop(a, 'element') as string | undefined)
+     const start = w.posOf(a)
+     if (!start) return
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index 76a8aeba..d183c0ae 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -166,7 +166,8 @@ export function replay(sc: Scenario, ontology: Ontology, lib: RuleLibrary): Repl
+   const resolution = eng.resolveEvent(ev)
+   try {
+     const a = ev.kind.startsWith('act/') && ev.roles.actor && 'e' in ev.roles.actor ? ev.roles.actor.e : undefined
+-    if (a) eng.act(ev.kind.slice(4) as Verb, a, ev.roles.target!, { instrument: ev.roles.instrument ?? null, params: ev.params })
++    // a replay of an act the world already took: it reaches as far as it did
++    if (a) eng.act(ev.kind.slice(4) as Verb, a, ev.roles.target!, { instrument: ev.roles.instrument ?? null, params: ev.params, reach: Infinity })
+     else eng.queue(ev)
+     for (let i = 0; i < (sc.ticks ?? 0); i++) eng.tick()
+   } catch (err) {
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index b061dcc6..f5380709 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -99,7 +99,7 @@ export interface Frame {
+   /** The world's facts (the story's counts: what the smith has been given…), for the HUD's objective. */
+   facts: Record<string, PropValue>
+   /** What the two keys would do right now (filled by the host, not by snapshot()). */
+-  keys?: { hands?: KeyView; take?: KeyView; use?: KeyView; put?: KeyView }
++  keys?: { hands?: KeyView; take?: KeyView; put?: KeyView; use?: KeyView; self?: KeyView }
+   /** The open container panel (the host names it): its contents. */
+   container?: {
+     id: Id
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 4ebab262..5f176128 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -131,6 +131,10 @@ export interface WorldParams {
+   /** The hour one rises; and how much of what is missing a night's sleep gives back outside a room that says more. */
+   riseHour?: number
+   rest?: number
++  /** How far a hand or a thing used reaches when the thing does not say (`handsRange` on what is handled, `range` on what is used): cells round, the actor's own included. */
++  reach?: number
++  /** How far one takes and puts things (F, G): cells round, the actor's own included. */
++  carry?: number
+ }
+ 
+ /** The spaces of a cell (world-model.md §5.2): what one stands on, what fills it, what roots in it, a body. */
+@@ -803,8 +807,8 @@ export interface WorldState {
+  * library: the HUD shows its label before the input is pressed, and pressing runs it.
+  */
+ export interface Plan {
+-  /** The input: E (hands), F (take), left click (use), right click (put). */
+-  key: 'hands' | 'take' | 'use' | 'put'
++  /** The input: E (hands), F (take), G (put), left click (use), right click (self: the held thing used on oneself). */
++  key: 'hands' | 'take' | 'put' | 'use' | 'self'
+   /** The tile aimed at. */
+   at: Pos
+   /** A blow or a cast toward `at` (weapons, wands): the act is aimed along the facing. */
+@@ -817,6 +821,8 @@ export interface Plan {
+   rule?: string
+   /** The chain it starts reaches an undefined outcome — the world has never seen this. */
+   unknown?: boolean
++  /** It would change something (taking and putting are offered only then: a refusal is no option). */
++  changes?: boolean
+   /** Ask first ("Eat the apple?", "Sleep until morning?"). */
+   confirm?: Text
+   /** Hands on a container: open the transfer panel for it. */
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 5ae02bc1..de3f5991 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -652,6 +652,21 @@ export class World {
+     return undefined
+   }
+ 
++  /**
++   * How many cells from a place to a thing (Chebyshev: the eight round are 1): to the nearest cell
++   * its base covers (a tent, a place of the overworld); 0 for what one carries. Off the map: none.
++   */
++  distance(from: Pos, e: Entity): number | undefined {
++    const p = this.posOf(e)
++    if (!p || p.map !== from.map) return undefined
++    if (e.place.on !== 'tile') return Math.max(Math.abs(p.x - from.x), Math.abs(p.y - from.y))
++    const [fw, fd] = this.onto.resolve(e.type).footprint
++    let best = Infinity
++    for (let x = p.x - Math.floor((fw - 1) / 2); x <= p.x + Math.floor(fw / 2); x++)
++      for (let y = p.y - fd + 1; y <= p.y; y++) best = Math.min(best, Math.max(Math.abs(x - from.x), Math.abs(y - from.y)))
++    return best
++  }
++
+   refPos(ref: Ref | undefined): Pos | undefined {
+     return ref && this.posOf(this.get(ref.e))
+   }
+diff --git a/packages/modder/fixtures/offline.json b/packages/modder/fixtures/offline.json
+index f56aa95c..15a203c3 100644
+--- a/packages/modder/fixtures/offline.json
++++ b/packages/modder/fixtures/offline.json
+@@ -85,10 +85,11 @@
+            }
+           ],
+           "event": {
+-           "kind": "act/put",
++           "kind": "impulse/offered",
++           "host": "w",
+            "actor": "actor",
+-           "target": "w",
+-           "instrument": "r"
++           "item": "r",
++           "source": "r"
+           }
+          },
+          "expect": [
+diff --git a/packages/tools/src/ford-live.ts b/packages/tools/src/ford-live.ts
+index 3f0edcb2..551f776b 100644
+--- a/packages/tools/src/ford-live.ts
++++ b/packages/tools/src/ford-live.ts
+@@ -1,11 +1,12 @@
+ // The AI interface on the Ford with a real model (the live profile; review, reflection and
+ // escalation off). Each scenario reaches one kind of hole through the game's own path — an
+-// undefined act, receive, strike, handle, taken, offered, a person stuck, content broken — and
++// undefined use, a blow on what cannot break, a hand on what does not say, a rope used on a
++// creature, a person stuck, content broken (taking and putting are physics: never asked) — and
+ // the modder answers in-process, with a fresh library and self-state. The record, the episode
+ // and what the game did with the patch are printed and written to var/live-smoke/. Costs model
+ // calls (~$0.05 a scenario with Kimi K3).
+ //
+-//   npm run ford-live                 # all eight
++//   npm run ford-live                 # all six
+ //   npm run ford-live -- "stump"      # the scenarios whose name contains it ("-stump": all but)
+ 
+ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+@@ -82,14 +83,6 @@ const SCENARIOS: { name: string; act: (f: Ford) => void }[] = [
+       run(f, 'use', ...AT.winch)
+     },
+   },
+-  {
+-    name: 'the axe put on the dead tree (receive)',
+-    act: (f) => {
+-      hold(f, ofType(f, 'item/weapon/blade/axe'))
+-      stand(f, ...STAND.tree, 'right')
+-      run(f, 'put', ...AT.deadTree, 0)
+-    },
+-  },
+   {
+     name: 'the axe on the chopping stump (strike)',
+     act: (f) => {
+@@ -108,20 +101,13 @@ const SCENARIOS: { name: string; act: (f: Ford) => void }[] = [
+     },
+   },
+   {
+-    name: 'taking the winch (taken)',
+-    act: (f) => {
+-      stand(f, ...STAND.winch)
+-      run(f, 'take', ...AT.winch)
+-    },
+-  },
+-  {
+-    name: 'the rope given to a fire slime (offered)',
++    name: 'a rope used on a fire slime (use)',
+     act: (f) => {
+       const slime = W(f).get('ford.fire_slime')!
+       stand(f, ...STAND.road, 'right')
+       f.eng.author(() => W(f).place(slime, { on: 'tile', map: 'ford', x: STAND.road[0] + 1, y: STAND.road[1] }))
+       hold(f, ofType(f, 'item/tool/rope'))
+-      run(f, 'put', STAND.road[0] + 1, STAND.road[1])
++      run(f, 'use', STAND.road[0] + 1, STAND.road[1])
+     },
+   },
+   {

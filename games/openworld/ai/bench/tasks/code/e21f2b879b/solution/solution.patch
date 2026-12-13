@@ -1,0 +1,1255 @@
+diff --git a/packages/client/src/boss-challenge.ts b/packages/client/src/boss-challenge.ts
+index 7cdb641f..2e77e2d2 100644
+--- a/packages/client/src/boss-challenge.ts
++++ b/packages/client/src/boss-challenge.ts
+@@ -21,7 +21,7 @@ export function createBossChallenge(index: WorldIndex, raw: RawChunk, profession
+   const chunk = decodeChunk(structuredClone(raw))
+   chunk.entities = chunk.entities.filter((e) => !e.type.startsWith('actor/'))
+   chunk.entities.push(createBoss(bossId, FIRST_BOSS, FIRST_BOSS.id))
+-  chunk.map.forage = []
++  chunk.map.appear = []
+   chunk.map.portals = [] // a trial cannot accidentally stream into the campaign
+   chunk.map.zone = 'peaceful' // suppress unrelated nighttime spawns, not the authored boss
+   game.loadChunk(chunk)
+diff --git a/packages/client/src/boss-gallery.ts b/packages/client/src/boss-gallery.ts
+index 6cff8d76..1890bb98 100644
+--- a/packages/client/src/boss-gallery.ts
++++ b/packages/client/src/boss-gallery.ts
+@@ -75,7 +75,7 @@ function reset(): void {
+   // Real East Road terrain and scenery, one isolated boss for readable review.
+   chunk.entities = chunk.entities.filter((e) => !e.type.startsWith('actor/creature'))
+   chunk.entities.push(createBoss(select.value, FIRST_BOSS, FIRST_BOSS.id))
+-  chunk.map.forage = []
++  chunk.map.appear = []
+   if (!challenge) game.loadChunk(chunk)
+   scene.setMap(game.engine.world.map(FIRST_BOSS.map)!)
+   finished = false; startedAt = game.engine.world.state.tick
+diff --git a/packages/content/src/chunk.ts b/packages/content/src/chunk.ts
+index 64ae0db1..a33db154 100644
+--- a/packages/content/src/chunk.ts
++++ b/packages/content/src/chunk.ts
+@@ -1,6 +1,6 @@
+ // On-disk map chunk format: terrain as one char per tile (see TERRAIN_CHARS).
+ 
+-import type { Entity, MapChunk, MapData, Portal, Text } from '@lsw/engine'
++import { appearFromForage, type Entity, type MapChunk, type MapData, type Portal, type Text } from '@lsw/engine'
+ import { TERRAIN_CHARS } from './ontology.ts'
+ 
+ export interface RawMap {
+@@ -20,6 +20,8 @@ export interface RawMap {
+   light?: MapData['light']
+   anchors?: MapData['anchors']
+   regions?: MapData['regions']
++  appear?: MapData['appear']
++  /** An older chunk's `appear` (one type each). */
+   forage?: MapData['forage']
+   zone?: MapData['zone']
+   scale?: MapData['scale']
+@@ -50,7 +52,7 @@ export function decodeMap(m: RawMap): MapData {
+     light: m.light,
+     anchors: m.anchors,
+     regions: m.regions,
+-    forage: m.forage,
++    appear: m.appear ?? appearFromForage(m as unknown as MapData),
+     zone: m.zone,
+     scale: m.scale,
+     site: m.site,
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 09854d3a..2b136d97 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -1,7 +1,7 @@
+ // Base ontology: terrains, statuses, elements, visual effects and the type tree
+ // for actors and fixtures. Item types come from the catalogue in items.ts.
+ 
+-import { FORAGE_EVERY, HUNGER_EFFECT_EVERY, HUNGER_EVERY, NIGHT_EVERY, type Ontology, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
++import { APPEAR_TICK, HUNGER_EFFECT_EVERY, HUNGER_EVERY, type Cond, type Ontology, type StageDef, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
+ import { ELEMENT_NAMES, MATERIALS, MATERIAL_DEFS, QUALITIES, QUALITY_DEFS, itemTypes } from './items.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ import { BOSSES, BOSS_STATUSES, BOSS_TYPES } from './bosses.ts'
+@@ -72,6 +72,22 @@ export const FALL_DAMAGE = 6
+ export const RAIN_COST = 1.5
+ /** How many storeys may stand above the ground (world-model.md §5.2). */
+ export const STOREYS = 4
++
++// ------------------------------------------------------------------ stages (world-model.md §6.5)
++
++/** Out under the sky (a plant needs light, after Elin's GrowSystem). */
++const LIGHT: Cond = { outdoors: true }
++/** Nobody standing on it (a tree does not grow up through someone). */
++const CLEAR: Cond = { count: { role: 'host', in: 'tile', match: { type: 'actor' }, cmp: { eq: 0 } } }
++/** Two game days for a felled tree's stump, or a sapling, to grow into a tree; an hour more while something stops it. */
++export const TREE_GROWS = 28800
++const GROWS_INTO_TREE: StageDef = { into: 'tile/tree', lasts: TREE_GROWS, needs: { all: [LIGHT, CLEAR] }, wait: 600, fx: 'leaves' }
++/** A hen lays an egg every three game hours. */
++export const LAYS_EVERY = 1800
++
++/** How many night-born walk a map at once, and how often (ticks) another may come (world-model.md §6.9). */
++export const NIGHT_CAP = 4
++export const NIGHT_EVERY = 60
+ /** The largest a room may be, in cells (larger is out of doors). */
+ export const ROOM_SIZE = 256
+ 
+@@ -103,7 +119,8 @@ export const TERRAINS: TerrainDef[] = [
+   T('cobble', '石板路', 'cobblestones', ['ground', 'road', 'stone'], { color: '#9ea3a8' }),
+   T('sand', '沙地', 'sand', ['ground', 'diggable'], { color: '#e3cf8f' }),
+   T('snow', '雪地', 'snow', ['ground', 'cold', 'diggable'], { color: '#eef3f6' }),
+-  T('ice', '冰面', 'ice', ['ground', 'cold', 'frozen-water', 'slippery'], { color: '#bfe6f5' }),
++  // ice that froze from water (thin: `chilled`) thaws back to water when that runs out; the ice a map is made with does not
++  T('ice', '冰面', 'ice', ['ground', 'cold', 'frozen-water', 'slippery'], { stage: { into: 'tile/water', clock: 'chilled', fx: 'splash' }, color: '#bfe6f5' }),
+   T('water', '浅水', 'water', ['water', 'water-source', 'conductive'], { solid: true, liquid: true, color: '#3d7fd6' }),
+   T('deepwater', '深水', 'deep water', ['water', 'water-source', 'conductive', 'deep'], { solid: true, liquid: true, color: '#2c5fae' }),
+   // what fills a cell can be broken (world-model.md §6.3): its durability, what it is made of
+@@ -126,7 +143,7 @@ export const TERRAINS: TerrainDef[] = [
+   T('lava', '熔岩', 'lava', ['fire-source', 'hot', 'molten'], { solid: true, liquid: true, color: '#e2541b' }),
+   T('ash', '灰烬', 'ash', ['ground', 'burnt'], { color: '#5b5550' }),
+   T('charred_tree', '焦木', 'charred tree', ['burnt', 'tree'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/coal', count: 2 }], color: '#3a2e28' }),
+-  T('stump', '树桩', 'stump', ['wooden', 'flammable'], { space: 'soil', props: { material: 'wood', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/log', count: 2 }], color: '#7a5a3a' }),
++  T('stump', '树桩', 'stump', ['wooden', 'flammable'], { space: 'soil', props: { material: 'wood', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/log', count: 2 }], stage: GROWS_INTO_TREE, color: '#7a5a3a' }),
+   T('gravel', '碎石', 'gravel', ['ground', 'stone'], { color: '#8b8680' }),
+   T('bridge', '木桥', 'wooden bridge', ['wooden', 'flammable', 'road'], { color: '#a07a4a' }),
+   T('farmland', '农田', 'farmland', ['ground', 'diggable', 'soil'], { color: '#7a5634' }),
+@@ -158,11 +175,10 @@ export const STATUSES: StatusDef[] = [
+   /** A waypoint stone touched: it glows, and the world map can take you to it (docs/prologue.md). */
+   { id: 'attuned', name: { en: 'attuned', zh: '已共鸣' } },
+   { id: 'notched', name: { en: 'notched', zh: '砍了一斧' }, duration: 100 },
+-  { id: 'regrowing', name: { en: 'regrowing', zh: '正在长回' }, duration: 28800 },
+   { id: 'watered', name: { en: 'watered', zh: '浇过水' }, duration: 1200, overlay: 'wet' },
+   { id: 'fertilized', name: { en: 'fertilized', zh: '施过肥' } },
+-  { id: 'rooting', name: { en: 'rooting', zh: '正在扎根' }, duration: 28800 },
+-  { id: 'laying', name: { en: 'laying', zh: '快下蛋了' }, duration: 1800 },
++  // a stage's clock (world-model.md §6.5): when it runs out, the thing becomes what its stage says next
++  { id: 'stage', name: { en: 'growing', zh: '生长中' } },
+   { id: 'fireproof', name: { en: 'fireproof', zh: '防火' }, duration: 3000, clears: ['burning'], wards: ['burning'] },
+   // ice that magic or a creature made: it thaws back to water
+   { id: 'chilled', name: { en: 'thin ice', zh: '薄冰' }, duration: 1500 },
+@@ -275,7 +291,7 @@ const actorTypes: TypeDef[] = [
+   // the meadow's animals: passive, they run when struck, and leave food behind (drop × drops)
+   P('actor/creature/animal', 'animal', '动物', { tags: ['animal'] }),
+   P('actor/creature/animal/cow', 'cow', '牛', { tags: ['livestock', 'furry'], sprite: 'creature:cow', props: { hp: 10, maxHp: 10, atk: 0, speed: 7, drop: 'item/food/meat/raw', drops: 2 } }),
+-  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', props: { hp: 4, maxHp: 4, atk: 0, speed: 5, drop: 'item/food/chicken/raw', drops: 1 } }),
++  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', stage: { lasts: LAYS_EVERY, yields: [{ type: 'item/food/egg/raw' }] }, props: { hp: 4, maxHp: 4, atk: 0, speed: 5, drop: 'item/food/chicken/raw', drops: 1 } }),
+   // the main quest's monsters (docs/main-quest.md)
+   P('actor/creature/spider', 'cave spider', '洞穴蜘蛛', { tags: ['spider', 'venomous'], sprite: 'creature:spider', props: { hp: 8, maxHp: 8, atk: 3, speed: 4 } }),
+   P('actor/creature/cyclops', 'cyclops', '独眼巨人', { tags: ['boss', 'large'], sprite: 'boss:cyclops', props: { hp: 60, maxHp: 60, atk: 6, def: 2, speed: 9, drop: 'item/material/iron_ore', drops: 2 } }),
+@@ -289,8 +305,9 @@ function crop(id: string, en: string, zh: string, yieldType: string, young: [str
+   const base = `fixture/crop/${id}`
+   return [
+     F(base, en, zh, tags, { props: { yieldType, seedType: `item/seed/${id}`, ...(tags.includes('perennial') && { regrowType: `${base}/young` }) } }),
+-    F(`${base}/sprout`, `${en} sprout`, `${zh}嫩芽`, ['growing'], { sprite: `fixture:${id}_sprout`, props: { nextType: `${base}/young` } }),
+-    F(`${base}/young`, young[0], young[1], ['growing'], { sprite: `fixture:${id}_young`, props: { nextType: `${base}/ripe` } }),
++    // a stage a watering moves on when it has soaked in (two game hours), out under the sky
++    F(`${base}/sprout`, `${en} sprout`, `${zh}嫩芽`, ['growing'], { sprite: `fixture:${id}_sprout`, stage: { into: `${base}/young`, clock: 'watered', needs: LIGHT, wait: 600, fx: 'leaves' } }),
++    F(`${base}/young`, young[0], young[1], ['growing'], { sprite: `fixture:${id}_young`, stage: { into: `${base}/ripe`, clock: 'watered', needs: LIGHT, wait: 600, fx: 'leaves' } }),
+     F(`${base}/ripe`, ripe[0], ripe[1], ['ripe', ...ripeTags], { sprite: `fixture:${id}_ripe` }),
+   ]
+ }
+@@ -403,7 +420,7 @@ const fixtureTypes: TypeDef[] = [
+     [`young ${c.en.toLowerCase()}`, `${c.zh}幼株`], [`ripe ${c.en.toLowerCase()}`, `成熟的${c.zh}`],
+     [], c.perennial ? ['perennial'] : [])),
+   F('fixture/crop/oak', 'oak', '橡树', [], { props: { seedType: 'item/seed/acorn' } }),
+-  F('fixture/crop/oak/sapling', 'oak sapling', '橡树苗', ['sapling'], { sprite: 'fixture:oak_sapling' }),
++  F('fixture/crop/oak/sapling', 'oak sapling', '橡树苗', ['sapling'], { sprite: 'fixture:oak_sapling', stage: GROWS_INTO_TREE }),
+   F('fixture/build', 'unfinished work', '半成品', ['unfinished'], { solid: true }),
+   F('fixture/build/frame', 'wooden frame', '木框架', ['wooden', 'flammable']),
+   F('fixture/build/stakes', 'stakes', '木桩', ['wooden', 'flammable']),
+@@ -444,13 +461,27 @@ export function buildOntology(): Ontology {
+     periods: [
+       { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+-      { name: 'forage', every: FORAGE_EVERY, host: 'world' },
++      // what appears by itself: the ground's yield, creatures that come back, the night's walkers (world-model.md §6.9)
++      { name: 'appear', every: APPEAR_TICK, host: 'world' },
+       { name: 'weather', every: 60, host: 'world' },
+       { name: 'storm', every: 300, host: 'world' },
+-      // the night's walkers come (the world's), and crumble at dawn (their own)
+-      { name: 'night', every: NIGHT_EVERY, host: 'world' },
++      // the night's walkers crumble at dawn (their own)
+       { name: 'dawn', every: 5, host: { type: 'actor', tags: ['nightborn'] } },
+     ],
++    // what appears on any map its `where` fits, besides each map's own: after dark, out in the wild,
++    // the dead and the bats, a few at a time, six to ten cells off (out of sight where they come)
++    appear: [
++      {
++        types: { 'actor/creature/undead/zombie': 0.6, 'actor/creature/beast/bat': 0.4 },
++        where: { zone: 'combat', light: 'outdoor' },
++        hours: [21, 5],
++        ring: [6, 10],
++        max: NIGHT_CAP,
++        every: NIGHT_EVERY,
++        tag: 'nightborn',
++        ai: { behaviour: 'melee', temper: 'aggressive', sight: 8, leash: 14 },
++      },
++    ],
+     elements: ELEMENTS,
+     vfx: [...VFX, ...BOSSES.flatMap((b) => b.skills.map((s) => s.fx))],
+     instanceTags: [
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index f81cfffd..7b76e642 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -5,7 +5,7 @@
+ // contact, time and sight are no change, elements follow physics. Anything these rules leave
+ // undefined is the Mod port's.
+ 
+-import { NIGHT_CAP, type Amount, type Cond, type Effect, type EmitTo, type Impulse, type PropValue, type RoleName, type RoleRef, type Rule, type Selector, type Tree } from '@lsw/engine'
++import { type Amount, type Cond, type Effect, type EmitTo, type Impulse, type PropValue, type RoleName, type RoleRef, type Rule, type Selector, type Tree } from '@lsw/engine'
+ 
+ const rule = (r: Omit<Rule, 'source'>): Rule => ({ ...r, source: { origin: 'base' } })
+ const L = (en: string, zh: string) => ({ en, zh })
+@@ -183,6 +183,12 @@ const ROOTS: Rule[] = [
+   }),
+   rule({ id: 'core/bump', doc: 'Bumping is no change unless the host says.', on: 'bump', tree: NOTHING }),
+   rule({ id: 'core/time', doc: 'Time passing is no change unless the host says.', on: 'time', tree: NOTHING }),
++  rule({
++    id: 'core/stage',
++    doc: 'A clock running out: a thing in a stage whose clock it is becomes what its stage says next (a stump a tree, a sprout a young plant, thin ice water; a hen lays) — world-model.md §6.5; for anything else, no change.',
++    on: 'time/timer',
++    tree: DO({ op: 'grow' }),
++  }),
+   rule({ id: 'core/threshold', doc: 'Gaining or losing a status, crossing a line: no change unless the host says.', on: 'threshold', tree: NOTHING }),
+   rule({
+     id: 'core/fall',
+@@ -648,8 +654,7 @@ const PLACING: Rule[] = [
+ 
+ const LIVING_TREE: Selector = { type: 'tile', tags: ['tree', 'flammable'] }
+ const STUMP: Selector = { type: 'tile/stump' }
+-const NOBODY_HERE: Cond = { count: { role: 'host', in: 'tile', match: { type: 'actor' }, cmp: { eq: 0 } } }
+-const FELL: Effect[] = [remove('notched'), { op: 'transform', into: 'tile/stump' }, add('regrowing'), { op: 'spawn', type: 'item/material/log', at: 'host', count: 2 }, { op: 'spawn', type: 'item/material/stick', at: 'host' }, vfx('leaves'), log('Timber!', '树倒了！')]
++const FELL: Effect[] = [remove('notched'), { op: 'transform', into: 'tile/stump' }, { op: 'spawn', type: 'item/material/log', at: 'host', count: 2 }, { op: 'spawn', type: 'item/material/stick', at: 'host' }, vfx('leaves'), log('Timber!', '树倒了！')]
+ 
+ const GROUND: Rule[] = [
+   rule({
+@@ -682,13 +687,6 @@ const GROUND: Rule[] = [
+       'inherit',
+     ),
+   }),
+-  rule({
+-    id: 'wood/regrow',
+-    doc: 'A stump left alone grows back into a tree (someone standing on it: it waits an hour).',
+-    host: STUMP,
+-    on: 'time/timer',
+-    tree: IF(param('status', 'regrowing'), IF(NOBODY_HERE, DO({ op: 'transform', into: 'tile/tree' }, vfx('leaves')), DO(add('regrowing', 600)))),
+-  }),
+   rule({
+     id: 'wood/uproot',
+     doc: 'A shovel digs a stump out for good.',
+@@ -745,13 +743,6 @@ const GROUND: Rule[] = [
+     on: 'impulse/element',
+     tree: IF(param('element', 'fire'), DO({ op: 'transform', into: 'tile/water' }, vfx('steam')), 'inherit'),
+   }),
+-  rule({
+-    id: 'frost/thaw',
+-    doc: 'Ice that magic made thaws back to water.',
+-    host: { type: 'tile/ice' },
+-    on: 'time/timer',
+-    tree: IF(param('status', 'chilled'), DO({ op: 'transform', into: 'tile/water' }, vfx('splash'))),
+-  }),
+   rule({
+     id: 'water/ashore',
+     doc: 'Whoever finds water closing over them (the ice gave way) is put ashore.',
+@@ -1077,7 +1068,7 @@ const FARM: Rule[] = [
+       doc: 'An acorn takes root in any diggable ground and becomes a tree in two game days.',
+       host: { tags: ['acorn'] },
+       on,
+-      tree: IF(all(is('target', { type: 'tile', tags: ['diggable'] }), NOTHING_GROWS), DO(log('You plant an acorn.', '你种下了一颗橡子。'), { op: 'move', to: 'target' }, { op: 'transform', into: '@prop:cropType' }, add('rooting'), vfx('dust'))),
++      tree: IF(all(is('target', { type: 'tile', tags: ['diggable'] }), NOTHING_GROWS), DO(log('You plant an acorn.', '你种下了一颗橡子。'), { op: 'move', to: 'target' }, { op: 'transform', into: '@prop:cropType' }, vfx('dust'))),
+     }),
+   ),
+   rule({
+@@ -1087,7 +1078,6 @@ const FARM: Rule[] = [
+     on: 'impulse/element',
+     tree: IF(all(param('element', 'water'), not(has('host', 'watered'))), DO(add('watered'), vfx('splash'), log('You water {host}.', '你给{host}浇了水。')), 'inherit'),
+   }),
+-  rule({ id: 'farm/grow', doc: 'Two game hours after watering, a crop grows one stage.', host: GROWING, on: 'time/timer', tree: IF(param('status', 'watered'), DO({ op: 'transform', into: '@prop:nextType' }, vfx('leaves'))) }),
+   ...useOrPut.map((on) =>
+     rule({
+       id: `farm/ash${on === 'act/put' ? '-put' : ''}`,
+@@ -1125,33 +1115,19 @@ const FARM: Rule[] = [
+     on: 'impulse/strike',
+     tree: IF(tag('instrument', 'tool:shovel'), DO(log('You dig up {host}.', '你挖出了{host}。'), { op: 'transform', into: '@prop:seedType' }, vfx('dust'))),
+   }),
+-  rule({
+-    id: 'farm/root',
+-    doc: 'A rooted sapling becomes a tree (someone standing on it: an hour later).',
+-    host: { type: 'fixture/crop/oak/sapling' },
+-    on: 'time/timer',
+-    tree: IF(param('status', 'rooting'), IF(NOBODY_HERE, DO({ op: 'transform', into: 'tile/tree' }, vfx('leaves')), DO(add('rooting', 600)))),
+-  }),
+ ]
+ 
+ // ------------------------------------------------------------------ animals and the world's clocks
+ 
+ const WORLD_RULES: Rule[] = [
+-  rule({
+-    id: 'animal/lay-egg',
+-    doc: 'A hen lays an egg where she stands, then starts on the next.',
+-    host: { type: 'actor', tags: ['lays-eggs'] },
+-    on: 'time/timer',
+-    tree: IF(param('status', 'laying'), DO({ op: 'spawn', type: 'item/food/egg/raw', at: 'tileOf:host', still: true }, add('laying'))),
+-  }),
+   rule({
+     id: 'world/clocks',
+-    doc: 'The world\'s clocks: the ground yields; rain wets the people and creatures out under it and douses fires; a storm\'s lightning seeks what stands tall.',
++    doc: 'The world\'s clocks: what appears by itself appears (the ground\'s yield, creatures that come back, the night\'s walkers); rain wets the people and creatures out under it and douses fires; a storm\'s lightning seeks what stands tall.',
+     host: { type: 'resident/world' },
+     on: 'time/period',
+     tree: IF(
+-      param('name', 'forage'),
+-      DO({ op: 'forage' }),
++      param('name', 'appear'),
++      DO({ op: 'appear' }),
+       IF(
+         all(param('name', 'weather'), { weather: ['rain', 'storm'] }, { outdoors: true }),
+         // rain is water without force: it wets and douses, it does not wound (a fire slime steams in it)
+@@ -1160,12 +1136,7 @@ const WORLD_RULES: Rule[] = [
+         IF(
+           all(param('name', 'storm'), { weather: ['storm'] }, { outdoors: true }),
+           DO({ op: 'lightning', power: 4 }),
+-          // after dark, out in the wild, the dead and the bats come, a few at a time (nightspawn.ts)
+-          IF(
+-            all(param('name', 'night'), { hour: { from: 21, to: 5 } }, { outdoors: true }),
+-            DO({ op: 'appear', types: { 'actor/creature/undead/zombie': 0.6, 'actor/creature/beast/bat': 0.4 }, ring: [6, 10], cap: NIGHT_CAP, tag: 'nightborn' }),
+-            NOTHING,
+-          ),
++          NOTHING,
+         ),
+       ),
+     ),
+diff --git a/packages/content/src/wild.ts b/packages/content/src/wild.ts
+index 4959c514..4d012677 100644
+--- a/packages/content/src/wild.ts
++++ b/packages/content/src/wild.ts
+@@ -3,7 +3,7 @@
+ // give the same map, so only what changed there is kept (D20). Its edges are open: whichever way
+ // one walks out, one is back on the overworld (§5.1).
+ 
+-import { Rng, type AiData, type Entity, type MapChunk, type MapData, type Text, type World } from '@lsw/engine'
++import { APPEAR_EVERY, Rng, type AiData, type Entity, type MapChunk, type MapData, type Text, type World } from '@lsw/engine'
+ 
+ export const WILD_W = 40
+ export const WILD_H = 30
+@@ -164,10 +164,10 @@ export function wildChunk(seed: number, cx: number, cy: number, ground: string,
+     light: 'outdoor',
+     zone: 'combat',
+     site,
+-    forage: [
+-      { type: 'item/material/stick', on: ['grass', 'snow'], max: 4 },
+-      { type: 'item/material/stone', on: ['grass', 'snow'], max: 3 },
+-      { type: 'item/material/grass', on: ['grass', 'drygrass'], max: 4 },
++    appear: [
++      { types: { 'item/material/stick': 1 }, on: ['grass', 'snow'], max: 4, every: APPEAR_EVERY },
++      { types: { 'item/material/stone': 1 }, on: ['grass', 'snow'], max: 3, every: APPEAR_EVERY },
++      { types: { 'item/material/grass': 1 }, on: ['grass', 'drygrass'], max: 4, every: APPEAR_EVERY },
+     ],
+   }
+   return { map, entities }
+diff --git a/packages/engine/src/appear.ts b/packages/engine/src/appear.ts
+new file mode 100644
+index 00000000..63b151ec
+--- /dev/null
++++ b/packages/engine/src/appear.ts
+@@ -0,0 +1,95 @@
++// What appears by itself (world-model.md §6.9): the ground's yield (Don't Starve's twigs, flint and
++// grass), creatures that come back to a map (Minecraft's cows and chickens, a dell's slimes), and
++// the night's walkers. All of it is one primitive over data (types.ts `AppearDef`): each map names
++// its own (MapData.appear) and the world names what appears on any map its `where` fits
++// (Ontology.appear). The world's `appear` period runs the primitive on the active map (dormant maps
++// are frozen, design.md §5.12): an appearance whose time has come, at its hours and weather, adds
++// one more of its weighted types on a free cell of its ground, at its distance from the one at the
++// keys, until `max` are on the map. A creature comes with its behaviour, at home where it appears.
++
++import type { Engine } from './engine.ts'
++import type { AppearDef, MapData } from './types.ts'
++
++/** How often (ticks) the world looks at what appears: every appearance's `every` is a multiple of it. */
++export const APPEAR_TICK = 30
++/** The ground's yield, by default: a quarter game hour, fifteen seconds of play. */
++export const APPEAR_EVERY = 150
++/** Never under the feet of the one at the keys or right beside them: things appear, they do not pop up in hand. */
++const NEAR = 2
++const TRIES = 24
++
++/** The appearances of a map: its own, and the world's whose `where` fits it. */
++export function appearancesOf(eng: Engine, map: MapData): AppearDef[] {
++  const world = (eng.world.onto.data.appear ?? []).filter(
++    (a) => (!a.where?.zone || (map.zone ?? 'combat') === a.where.zone) && (!a.where?.light || (map.light ?? 'outdoor') === a.where.light),
++  )
++  return [...(map.appear ?? []), ...world]
++}
++
++/** What appears on the active map now: each appearance whose time, hours and weather have come (or only the one given). */
++export function appear(eng: Engine, what?: AppearDef): void {
++  const w = eng.world
++  const active = eng.activeMap
++  const map = w.map(active)
++  if (!map) return
++  const due = what ? [what] : appearancesOf(eng, map).filter((a) => w.state.tick % (a.every || APPEAR_EVERY) === 0)
++  for (const a of due) if (now(eng, a)) one(eng, active, a)
++}
++
++/** Is it the hour and the weather for it? */
++function now(eng: Engine, a: AppearDef): boolean {
++  const w = eng.world
++  if (a.weather && !a.weather.includes(w.calendar().weather)) return false
++  if (!a.hours) return true
++  const h = w.hour() % 24
++  const [from, to] = a.hours
++  return from <= to ? h >= from && h < to : h >= from || h < to
++}
++
++/** One more of an appearance on a map, unless `max` are there already. */
++function one(eng: Engine, active: string, a: AppearDef): void {
++  const w = eng.world
++  const map = w.map(active)!
++  const kinds = Object.entries(a.types).filter(([t]) => w.onto.hasType(t))
++  if (!kinds.length) return
++  let there = 0
++  for (const e of w.entitiesOnMap(active)) if (e.place.on === 'tile' && (a.tag ? w.hasTag(e, a.tag) : kinds.some(([k]) => k === e.type))) there++
++  if (there >= a.max) return
++  const total = kinds.reduce((s, [, share]) => s + share, 0)
++  let roll = w.rand() * total
++  const type = kinds.find(([, share]) => (roll -= share) < 0)?.[0] ?? kinds[0][0]
++  const p = w.posOf(w.player)
++  const here = p?.map === active ? p : undefined
++  // a ring around the one at the keys needs them here
++  if (a.ring && !here) return
++  for (let i = 0; i < TRIES; i++) {
++    let x: number
++    let y: number
++    if (a.ring && here) {
++      const [near, far] = a.ring
++      const ang = w.rand() * Math.PI * 2
++      const r = near + w.rand() * (far - near)
++      x = Math.round(here.x + Math.cos(ang) * r)
++      y = Math.round(here.y + Math.sin(ang) * r)
++    } else {
++      x = Math.floor(w.rand() * map.width)
++      y = Math.floor(w.rand() * map.height)
++      if (here && Math.max(Math.abs(here.x - x), Math.abs(here.y - y)) <= NEAR) continue
++    }
++    if (!w.inBounds(active, x, y)) continue
++    if (a.on && !a.on.includes(w.terrainAt(active, x, y))) continue
++    if (!w.walkable(active, x, y) || w.placedAt(active, x, y).length) continue
++    const made = w.create(type, { on: 'tile', map: active, x, y }, {
++      ...(a.ai && { facing: 'down' as const, ai: { ...structuredClone(a.ai), home: { map: active, x, y } } }),
++      ...(a.tag && { tags: [a.tag] }),
++    })
++    eng.touch({ e: made.id })
++    for (const st of a.statuses ?? []) eng.applyStatus({ e: made.id }, st)
++    return
++  }
++}
++
++/** An older chunk's yield (MapData.forage, one type each) as appearances. */
++export function appearFromForage(map: MapData): AppearDef[] | undefined {
++  return map.forage?.map((f) => ({ types: { [f.type]: 1 }, on: f.on, max: f.max, every: f.every ?? APPEAR_EVERY, ...(f.ai && { ai: f.ai }), ...(f.statuses && { statuses: f.statuses }) }))
++}
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 836a5861..493c4812 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -3,14 +3,13 @@
+ // themselves. New behaviour is data (rules); only a new primitive is an engine change.
+ 
+ import type { Engine } from './engine.ts'
+-import { matchSelector } from './rules.ts'
++import { evalCond, matchSelector, rolesOf } from './rules.ts'
+ import type { AiData, Amount, Effect, EmitTo, Entity, GameEvent, Impulse, Place, Pos, PropValue, Ref, RoleName, RoleRef, Text } from './types.ts'
+ import { GIVEN_LINE, chooseLine, raiseTopic } from './people.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
+ import { gainXp, learnSkill } from './progression.ts'
+ import { cannotChoose, chooseProfession } from './profession.ts'
+-import { forageMap } from './forage.ts'
+-import { appear } from './nightspawn.ts'
++import { appear } from './appear.ts'
+ import { releaseSkill } from './bosses.ts'
+ import { WriteError } from './world.ts'
+ import { madeOf, qualityFor } from './recipes.ts'
+@@ -41,7 +40,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   topic: "topic {id, days?} — the story's only: something happened that people will talk about (default 4 days); it keeps topic.<id> (the day) and topic.<id>.days as its own props. Others notify the story",
+   scene: 'scene {id} — the story\'s only: play a scripted scene',
+   craft: 'craft {} — the host uses up what the act\'s recipe needs from what it carries and gets what it makes',
+-  forage: 'forage {} — the world\'s: what the active map yields by itself appears on its ground',
++  grow: 'grow — the host\'s stage clock ran out (param status): it becomes what its stage says next and leaves what the stage yields; a condition the stage needs, unmet, makes it wait (world-model.md §6.5; the root of time/timer)',
+   lightning: 'lightning {power} — the world\'s: a bolt seeks what stands tall near the player and emits element lightning to it',
+   ashore: 'ashore {} — the host gets out of where it cannot be, to the nearest free tile',
+   fallback: 'fallback {} — the story\'s: run the broken invariant\'s authored fallback',
+@@ -53,13 +52,13 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   quest: 'quest {} — the host (a person) is spoken to about quests: business with the speaker (a quest to hand in, to take on, a talk goal) is told to the story; else the host says how a quest goes, or its line (quests.ts)',
+   quests: "quests {} — the story's: a quest's business it is told of is settled (notify what = quest: between the source, a giver, and the actor; what = defeat: the actor felled a thing of param type) — its facts change, the giver takes what was brought, the taker is told its reward",
+   learn: 'learn {} — the host learns what its act names: param skill (spending its skill points) or param profession (at a trainer; a change gives back the profession branch)',
+-  appear: "appear {types, ring, cap, tag} — the world's: one creature of a weighted type appears on a free tile ring[0]–ring[1] tiles from the player, under the open sky of a map that is not peaceful, unless cap of those tagged tag already walk it",
++  appear: "appear {what?} — the world's: what appears by itself on the active map now (the map's own appearances and the world's that fit it, each at its pace, hours and weather, up to its max), or only the appearance given (world-model.md §6.9)",
+   release: "release {} — the host's encounter skill lands on the cells its act telegraphed (params skill, ox, oy, ax, ay): a strike to each foe there, a push or pull and a coat as the skill says; the host heals or blinks itself",
+   panel: "panel {panel} — the host (a trainer) opens one of the player's panels when the player spoke to it: 'profession'",
+ }
+ 
+ /** Primitives only the story's and the world's rules may use. */
+-export const RESIDENT_ONLY = new Set<Effect['op']>(['topic', 'scene', 'forage', 'lightning', 'fallback', 'quests', 'appear'])
++export const RESIDENT_ONLY = new Set<Effect['op']>(['topic', 'scene', 'lightning', 'fallback', 'quests', 'appear'])
+ 
+ export class EffectRunner {
+   constructor(private eng: Engine) {}
+@@ -442,7 +441,7 @@ export class EffectRunner {
+         return
+       }
+       case 'appear':
+-        appear(eng, eff)
++        appear(eng, eff.what)
+         return
+       case 'release':
+         if (host) releaseSkill(eng, host, ev)
+@@ -496,9 +495,24 @@ export class EffectRunner {
+         if (p) w.fx.push({ t: 'pickup', item: made.id, sprite: r.sprite, name: r.name, map: p.map, x: p.x, y: p.y })
+         return
+       }
+-      case 'forage':
+-        forageMap(eng, eng.activeMap)
++      case 'grow': {
++        // a stage's clock ran out (world-model.md §6.5): it becomes the next, leaving what the stage yields
++        if (!host) return
++        const st = w.onto.resolve(host.type).stage
++        const clock = st?.clock ?? 'stage'
++        if (!st || ev.params?.status !== clock) return
++        if (st.needs && !evalCond(st.needs, rolesOf(ev, w), w, ev)) {
++          // not yet (no light, someone standing on it): it waits, and looks again
++          w.setStatus({ e: host.id }, clock, w.state.tick + (st.wait ?? st.lasts ?? TICKS_PER_HOUR))
++          return
++        }
++        for (const y of st.yields ?? []) this.apply({ op: 'spawn', type: y.type, at: 'tileOf:host', count: y.count ?? 1, still: true }, ev)
++        if (st.fx) this.apply({ op: 'vfx', fx: st.fx, at: 'tileOf:host' }, ev)
++        if (st.into) this.apply({ op: 'transform', into: st.into }, ev)
++        // a stage with nothing next begins again (a hen lays, and lays again)
++        else if (st.lasts) w.setStatus({ e: host.id }, clock, w.state.tick + st.lasts)
+         return
++      }
+       case 'lightning':
+         eng.lightning(eff.power, ev)
+         return
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 11723091..18120a47 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -18,6 +18,7 @@ import { stepBosses } from './bosses.ts'
+ import { NpcSim, scheduleAt } from './npc.ts'
+ import { scheduleFor } from './people.ts'
+ import { OntologyIndex } from './ontology.ts'
++import { appearFromForage } from './appear.ts'
+ import { RuleLibrary, evalCond, isDo, matchSelector, rolesOf, type Resolution } from './rules.ts'
+ import type { BossDef, Dir, Effect, Entity, EventKind, GameEvent, Id, Invariant, MapData, Ontology, Pos, PropValue, Recipe, Ref, SkillDef, Text, Verb, WorldState } from './types.ts'
+ import type { ProfessionDef } from './profession.ts'
+@@ -170,11 +171,16 @@ export class Engine {
+    */
+   mapArrived(map: string): void {
+     const w = this.world
++    // an older chunk named what appears by itself `forage`
++    const data = w.map(map)
++    if (data?.forage && !data.appear) (data.appear = appearFromForage(data)), delete data.forage
+     const named = Object.entries(w.map(map)?.regions ?? {}).filter(([name]) => !w.get(regionId(map, name)))
+     const old = this.legacyTiles.get(map) ?? []
+     this.legacyTiles.delete(map)
+     this.write(() => {
+       for (const [name, r] of named) w.add({ id: regionId(map, name), type: 'region', place: { on: 'area', map, rects: [r] } })
++      // what is in a stage in the map's data starts its clock (a stump grows back)
++      w.startStages(map)
+       for (const t of old) {
+         if (t.terrain) w.setTerrain(map, t.x, t.y, t.terrain)
+         const top = w.cellTop(map, t.x, t.y)
+diff --git a/packages/engine/src/forage.ts b/packages/engine/src/forage.ts
+deleted file mode 100644
+index 89cc2024..00000000
+--- a/packages/engine/src/forage.ts
++++ /dev/null
+@@ -1,39 +0,0 @@
+-// The map yields by itself (Don't Starve's twigs, flint and grass; Minecraft's cows and
+-// chickens): each map names what it grows (MapData.forage). The world's `forage` period runs the
+-// `forage` primitive on the active map (design.md §5.12: dormant maps are frozen), and now and
+-// then one more of each kind appears on a free tile of the right ground, until `max` of that kind
+-// are on the map. Items lie there; creatures appear with their behaviour and statuses.
+-
+-import type { Engine } from './engine.ts'
+-
+-/** How often (ticks) the ground yields: a quarter game hour, fifteen seconds of play. */
+-export const FORAGE_EVERY = 150
+-/** Never under the player's feet or right beside them: things appear, they do not pop up in hand. */
+-const NEAR = 2
+-const TRIES = 24
+-
+-/** What a map yields now: each kind whose time has come appears once, below its cap. */
+-export function forageMap(eng: Engine, active: string): void {
+-  const w = eng.world
+-  const map = w.map(active)
+-  if (!map?.forage?.length) return
+-  const due = map.forage.filter((f) => w.state.tick % (f.every ?? FORAGE_EVERY) === 0)
+-  if (!due.length) return
+-  const lying = new Map<string, number>()
+-  for (const e of w.entitiesOnMap(active)) if (e.place.on === 'tile') lying.set(e.type, (lying.get(e.type) ?? 0) + 1)
+-  const p = w.posOf(w.player)
+-  for (const f of due) {
+-    if ((lying.get(f.type) ?? 0) >= f.max) continue
+-    for (let i = 0; i < TRIES; i++) {
+-      const x = Math.floor(w.rand() * map.width)
+-      const y = Math.floor(w.rand() * map.height)
+-      if (!f.on.includes(w.terrainAt(active, x, y))) continue
+-      if (p?.map === active && Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= NEAR) continue
+-      if (!w.walkable(active, x, y) || w.placedAt(active, x, y).length) continue
+-      const e = w.create(f.type, { on: 'tile', map: active, x, y }, f.ai ? { facing: 'down', ai: { ...structuredClone(f.ai), home: { map: active, x, y } } } : {})
+-      eng.touch({ e: e.id })
+-      for (const st of f.statuses ?? []) eng.applyStatus({ e: e.id }, st)
+-      break
+-    }
+-  }
+-}
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 79ae403e..5940e4f6 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -201,6 +201,12 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+     eng.legacyTiles.set(map, list)
+   }
+   delete s.tiles
++  // a stage's clock was a status of each kind of thing's own (world-model.md §6.5): it is the stage's now
++  const clock = (bag?: Record<string, number>) => {
++    for (const k of ['regrowing', 'rooting', 'laying']) if (bag && k in bag) (bag.stage = bag[k]), delete bag[k]
++  }
++  for (const e of Object.values(s.entities)) clock(e.statuses)
++  for (const t of eng.legacyTiles.values()) for (const c of t) clock(c.statuses)
+   if (Object.values(s.relations ?? {}).some((ks) => ks.some((k) => k.includes('|t|')))) {
+     delete s.relations
+     for (const m of s.loadedMaps) eng.reseed.add(m)
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index 296845ca..038c2e19 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -18,7 +18,7 @@ export * from './people.ts'
+ export * from './scenes.ts'
+ export * from './controls.ts'
+ export * from './progression.ts'
+-export * from './forage.ts'
++export * from './appear.ts'
+ export * from './hunger.ts'
+ export * from './combat.ts'
+ export * from './bosses.ts'
+@@ -27,4 +27,3 @@ export * from './companion.ts'
+ export * from './waypoints.ts'
+ export * from './profession.ts'
+ export * from './quests.ts'
+-export * from './nightspawn.ts'
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 0afc9ed8..a1348dce 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -197,7 +197,7 @@ const EVENTS: Record<string, string> = {
+   'impulse/*': 'something was done to the host by another (source = the emitter; actor = whose act started it; instrument; item). See `impulses` for each kind and its params.',
+   'contact/begin|stay|end': 'the host and other start, keep, or stop touching. Param how, from the host\'s side: on (I stand on other), under (other stands on me), in (I am inside other), contains (other is inside me), held (I am in other\'s hand), holds (other is in my hand), in-region (I stand in the region other: a named area of a map, type region, or a room, region/room, found where cells are walled round and covered), encloses (other stands in me, a region). Only where a stance (ground, air, water) meets a reach: a flyer never touches lava.',
+   bump: 'the host and other collided: a step into something solid (param dir).',
+-  'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status, or at the pace the status sets; actor: who gave it) or name (a declared period: hunger, vitals, forage, weather, storm, night, dawn).',
++  'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status, or at the pace the status sets; actor: who gave it) or name (a declared period: hunger, vitals, appear, weather, storm, dawn).',
+   'time/timer': 'a status ran out on the host (param status; actor: who gave it).',
+   'threshold/gain|lose': 'the host gained or lost a status (param status).',
+   'threshold/cross': 'a prop of the host came to a declared line (param name: broken at hp 0 — for every thing with durability: a person goes down, a tree falls, a rock breaks into its makeup — starving at hunger 0; param prop).',
+diff --git a/packages/engine/src/nightspawn.ts b/packages/engine/src/nightspawn.ts
+deleted file mode 100644
+index e785c1a4..00000000
+--- a/packages/engine/src/nightspawn.ts
++++ /dev/null
+@@ -1,48 +0,0 @@
+-// The night (docs/quests.md): in a combat zone (MapData.zone, the default) under the open sky,
+-// zombies and bats come out after dark around the player — a few at a time, never in sight of
+-// where they appear (6 to 10 tiles off) — and at dawn they crumble away. Peaceful zones (towns,
+-// camps) stay quiet.
+-//
+-// It is the world's (design.md §5.13, A2): a clock of its own (the `night` period, content) whose
+-// rule makes them `appear`; the night-born carry the `nightborn` tag, and their own rule on the
+-// `dawn` period crumbles them in daylight.
+-
+-import type { Engine } from './engine.ts'
+-import type { Effect } from './types.ts'
+-
+-/** How many night-born walk a map at once, and how often (ticks) another may come. */
+-export const NIGHT_CAP = 4
+-export const NIGHT_EVERY = 60
+-
+-/**
+- * The world's `appear` primitive: one creature of a weighted type on a free tile `ring` tiles
+- * from the player, on the active map when it lies under the open sky and is not peaceful, unless
+- * `cap` of those tagged `tag` already walk it. It comes with its behaviour, at home where it
+- * appears.
+- */
+-export function appear(eng: Engine, eff: Extract<Effect, { op: 'appear' }>): void {
+-  const w = eng.world
+-  const active = eng.activeMap
+-  const map = w.map(active)
+-  if (!map || (map.zone ?? 'combat') !== 'combat' || (map.light && map.light !== 'outdoor')) return
+-  const p = w.posOf(w.player)
+-  if (!p || p.map !== active) return
+-  const born = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && w.hasTag(e, eff.tag))
+-  if (born.length >= eff.cap) return
+-  const kinds = Object.entries(eff.types)
+-  const total = kinds.reduce((a, [, share]) => a + share, 0)
+-  let roll = w.rand() * total
+-  const type = kinds.find(([, share]) => (roll -= share) < 0)?.[0] ?? kinds[0]?.[0]
+-  if (!type || !w.onto.hasType(type)) return
+-  const [near, far] = eff.ring
+-  for (let i = 0; i < 20; i++) {
+-    const a = w.rand() * Math.PI * 2
+-    const r = near + w.rand() * (far - near)
+-    const x = Math.round(p.x + Math.cos(a) * r)
+-    const y = Math.round(p.y + Math.sin(a) * r)
+-    if (!w.walkable(active, x, y) || w.placedAt(active, x, y).length) continue
+-    const made = w.create(type, { on: 'tile', map: active, x, y }, { facing: 'down', tags: [eff.tag], ai: { behaviour: 'melee', temper: 'aggressive', sight: 8, leash: 14, home: { map: active, x, y } } })
+-    eng.touch({ e: made.id })
+-    return
+-  }
+-}
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index 3de28478..cfb38267 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -1,7 +1,7 @@
+ // The is-a hierarchy. Type ids are slash paths, so `a isA b` is a prefix test; the
+ // registry merges tags/props/sprite down the chain and caches the result per type.
+ 
+-import type { MakeupPart, Ontology, PropValue, Space, StatusDef, TerrainDef, TypeDef } from './types.ts'
++import type { MakeupPart, Ontology, PropValue, Space, StageDef, StatusDef, TerrainDef, TypeDef } from './types.ts'
+ 
+ export interface ResolvedType {
+   id: string
+@@ -19,6 +19,8 @@ export interface ResolvedType {
+   terrain?: string
+   /** What it is made of (TypeDef.makeup). */
+   makeup?: MakeupPart[]
++  /** How long it stays what it is (TypeDef.stage). */
++  stage?: StageDef
+   name?: TypeDef['name']
+   /** Ancestor chain from root to self (only registered ids). */
+   chain: string[]
+@@ -39,7 +41,7 @@ export function withTerrainTypes(data: Ontology): Ontology {
+ /** The type of the cell things made of a terrain: its space, what stands on it (a floor: the ground by default), whether it blocks. */
+ export function terrainType(t: TerrainDef): TypeDef {
+   const space = t.space ?? 'floor'
+-  return { id: `tile/${t.id}`, name: t.name, tags: t.tags, props: t.props, makeup: t.makeup, solid: t.solid, occupies: [space], terrain: t.id, reach: t.reach ?? (space === 'floor' ? ['ground'] : []) }
++  return { id: `tile/${t.id}`, name: t.name, tags: t.tags, props: t.props, makeup: t.makeup, stage: t.stage, solid: t.solid, occupies: [space], terrain: t.id, reach: t.reach ?? (space === 'floor' ? ['ground'] : []) }
+ }
+ 
+ export function typeDepth(type: string): number {
+@@ -110,6 +112,7 @@ export class OntologyIndex {
+     let occupies: Space[] | undefined
+     let terrain: string | undefined
+     let makeup: MakeupPart[] | undefined
++    let stage: StageDef | undefined
+     let name: TypeDef['name']
+     for (let i = 1; i <= parts.length; i++) {
+       const p = parts.slice(0, i).join('/')
+@@ -125,9 +128,10 @@ export class OntologyIndex {
+       if (def.occupies) occupies = def.occupies
+       if (def.terrain) terrain = def.terrain
+       if (def.makeup) makeup = def.makeup
++      if (def.stage) stage = def.stage
+       if (def.name) name = def.name
+     }
+-    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, makeup, name, chain, depth: parts.length }
++    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, makeup, stage, name, chain, depth: parts.length }
+     this.cache.set(id, r)
+     return r
+   }
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index eff9016e..5752c93b 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -255,7 +255,8 @@ export function factsOnTheStory(rule: Rule): Rule {
+  * of things, so `setTerrain {terrain}` — the host becomes that terrain — is the host transforming
+  * into `tile/<terrain>` (which gives way when that space of its cell is taken). Applied in place.
+  * And a thing at no health was `defeated`; every thing with durability is `broken` (world-model.md
+- * D30): a condition on the old name reads the new one.
++ * D30): a condition on the old name reads the new one. The ground's `forage` and the night's `appear {types, ring, cap, tag}`
++ * are one `appear` over data.
+  */
+ export function cellsAsThings(rule: Rule): Rule {
+   const cond = (c: unknown): void => {
+@@ -271,6 +272,10 @@ export function cellsAsThings(rule: Rule): Rule {
+     list.forEach((e, i) => {
+       const x = e as { op?: string; terrain?: string }
+       if (x?.op === 'setTerrain') list[i] = { op: 'transform', into: `tile/${x.terrain}` }
++      // what appears by itself is one primitive over data (world-model.md §6.9)
++      if (x?.op === 'forage') list[i] = { op: 'appear' }
++      const old = x as { op?: string; types?: Record<string, number>; ring?: [number, number]; cap?: number; tag?: string }
++      if (old?.op === 'appear' && old.types) list[i] = { op: 'appear', what: { types: old.types, ring: old.ring, max: old.cap ?? 1, every: 0, tag: old.tag, ai: { behaviour: 'melee', temper: 'aggressive', sight: 8, leash: 14 } } }
+     })
+   }
+   const tree = (t: unknown): void => {
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 92c73be1..3acc3b8b 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -61,6 +61,8 @@ export interface TypeDef {
+    * part's count is scaled by the world's recovery rate, in the thing's own material.
+    */
+   makeup?: MakeupPart[]
++  /** How long it stays what it is, and what it becomes (world-model.md §6.5). */
++  stage?: StageDef
+   /** Where it is made from its makeup (world-model.md §6.4): `hands` (anywhere), or a station a thing within reach is (its `station:<x>` tag). */
+   station?: string
+   /** The level its recipe asks (default 1): a maker above it makes it finer. */
+@@ -164,6 +166,8 @@ export interface TerrainDef {
+   props?: Record<string, PropValue>
+   /** What it is made of (TypeDef.makeup). */
+   makeup?: MakeupPart[]
++  /** How long it stays what it is, and what it becomes (TypeDef.stage). */
++  stage?: StageDef
+   color?: string // fallback render color
+ }
+ 
+@@ -199,6 +203,59 @@ export interface Ontology {
+   roomRoles?: { role: string; needs: Selector; count?: number; props?: Record<string, PropValue> }[]
+   /** Clocks that make `time/period` events for the hosts they name. */
+   periods?: PeriodDef[]
++  /** What appears by itself on any map its `where` fits (the night's walkers), besides each map's own (MapData.appear). */
++  appear?: AppearDef[]
++}
++
++/**
++ * A stage (world-model.md §6.5, after Elin's GrowSystem, generalised): a thing stays what it is
++ * until its clock runs out, then becomes the next (a stump a tree, thin ice water) and leaves what
++ * the stage yields (a hen's egg). One mechanism for every such change; it runs on timers, so a
++ * dormant map catches up when it is entered.
++ */
++export interface StageDef {
++  /** What it becomes at the end; none: it stays what it is and the stage begins again (a hen lays, and lays again). */
++  into?: string
++  /** Ticks the stage lasts, its clock (the status `stage`) started when the thing comes to be what it is. */
++  lasts?: number
++  /** Another status as its clock, started by whatever gives it (a crop moves on when its watering runs out): then nothing starts it by itself. */
++  clock?: string
++  /** A condition on the thing (the host) the end waits for (light, nobody standing on it); not met, it waits `wait` ticks and looks again. */
++  needs?: Cond
++  wait?: number
++  /** What is seen at the end (a vfx: leaves, a splash). */
++  fx?: string
++  /** What the end leaves where it is (an egg laid). */
++  yields?: { type: string; count?: number }[]
++}
++
++/**
++ * What appears by itself (world-model.md §6.9; Don't Starve's twigs and flint, Minecraft's
++ * mobs, the night's walkers): data only. Now and then one more of the weighted types appears on
++ * a free cell of the right ground, at the right distance from the one at the keys, at the right
++ * hours and weather, until `max` of them are on the map.
++ */
++export interface AppearDef {
++  /** What appears: types, weighted. */
++  types: Record<string, number>
++  /** The grounds it appears on (terrain ids); any ground one can stand on when absent. */
++  on?: string[]
++  /** At most this many on the map: those tagged `tag` if it is given, else those of its types. */
++  max: number
++  /** Ticks between appearances (a multiple of the `appear` period). */
++  every: number
++  /** How far from the one at the keys, [near, far] cells (default: anywhere, not within two). */
++  ring?: [number, number]
++  /** When: hours [from, to) (past midnight when from > to), and weathers. */
++  hours?: [number, number]
++  weather?: string[]
++  /** Which maps (for the world's own): by the map's zone and light. */
++  where?: { zone?: 'peaceful' | 'combat'; light?: 'outdoor' | 'indoor' | 'dark' }
++  /** A tag what appears carries (counted by `max`). */
++  tag?: string
++  /** A creature's behaviour (its home is where it appears), and statuses it appears with. */
++  ai?: Omit<AiData, 'home'>
++  statuses?: string[]
+ }
+ 
+ export interface ThresholdDef {
+@@ -584,12 +641,15 @@ export interface MapData {
+   anchors?: Record<string, [number, number]>
+   /** Named areas [x, y, w, h] ('far_bank') for scenes and goals. */
+   regions?: Record<string, [number, number, number, number]>
+-  /** What the map yields by itself: things of `type` (items, or creatures) appear now and then on free tiles of these terrains, up to `max` on the map. */
++  /** What appears on the map by itself (world-model.md §6.9): the ground's yield, creatures that come back. */
++  appear?: AppearDef[]
++  /** Older chunks' name for `appear`, one type each (read when a chunk is decoded). */
+   forage?: Forage[]
+   /** Peaceful (towns, camps: nothing comes out at night) or combat (default: zombies and bats come out after dark, nightspawn.ts). */
+   zone?: 'peaceful' | 'combat'
+ }
+ 
++/** An older chunk's appearance (MapData.forage): one type. */
+ export interface Forage {
+   type: string
+   on: string[]
+@@ -908,8 +968,10 @@ export type Effect =
+   | { op: 'quest' }
+   /** The story's: a quest's business (a word with its giver, a defeat) is settled (quests.ts). */
+   | { op: 'quests' }
+-  /** The world's: a creature of a weighted type appears out of sight around the player (nightfall). */
+-  | { op: 'appear'; types: Record<string, number>; ring: [number, number]; cap: number; tag: string }
++  /** The world's: what appears by itself on the active map now (its own and the world's appearances), or the one given. */
++  | { op: 'appear'; what?: AppearDef }
++  /** The host's stage clock ran out (param status): it becomes what its stage says next (world-model.md §6.5). */
++  | { op: 'grow' }
+   /** The host learns: the skill (param skill) or the profession (param profession) its act names. */
+   | { op: 'learn' }
+   /** The host's encounter skill lands on the cells its act telegraphed (bosses.ts). */
+@@ -918,7 +980,6 @@ export type Effect =
+   | { op: 'panel'; panel: string }
+   | { op: 'scene'; id: string }
+   | { op: 'craft' }
+-  | { op: 'forage' }
+   | { op: 'lightning'; power: number }
+   /** Send an impulse: `item` names the thing it carries (given, put, taken), `other` the role it names as the other side. */
+   | { op: 'emit'; impulse: Impulse; to: EmitTo; params?: Record<string, PropValue | Amount | { typeOf: RoleName }>; item?: RoleName; other?: RoleName; chance?: number; filter?: Selector }
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 84a41bbd..003987c8 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -848,9 +848,35 @@ export class World {
+     this.indexAdd(e)
+     if (e.place.on === 'inside' || e.place.on === 'hand') this.attach(e)
+     if (e.statuses && Object.keys(e.statuses).length) this.statusful.add(e.id)
++    this.startStage(e)
+     return e
+   }
+ 
++  /**
++   * A thing that comes to be what it is starts its stage's clock (world-model.md §6.5), unless it
++   * is already running (a thing loaded) or the stage's clock is another status, given by what gives it.
++   */
++  private startStage(e: Entity): void {
++    const st = this.onto.resolve(e.type).stage
++    if (!st?.lasts || st.clock || e.statuses?.stage !== undefined) return
++    this.setStatus({ e: e.id }, 'stage', this.state.tick + st.lasts)
++  }
++
++  /** A map's cells whose static things are in a stage start their clocks (kept from then on): a map's stumps grow back too. */
++  startStages(map: string): void {
++    const layers = this.layersOf(map)
++    const m = this.state.maps[map]
++    if (!layers || !m) return
++    for (const space of CELL_SPACES)
++      layers[space].forEach((t, i) => {
++        if (t === undefined) return
++        const st = this.onto.resolve(`tile/${t}`).stage
++        if (!st?.lasts || st.clock) return
++        const e = this.staticThing(map, i % m.width, Math.floor(i / m.width), space)
++        if (e) this.startStage(e)
++      })
++  }
++
+   create(type: string, place: Place, extra: Partial<Entity> = {}): Entity {
+     const e: Entity = { id: this.newId(), type, place: { on: 'none' }, ...extra }
+     e.place = place
+@@ -904,6 +930,9 @@ export class World {
+     this.indexRemove(e)
+     e.type = type
+     this.indexAdd(e)
++    // what it was, it no longer is: a stage begins again from the start (or none)
++    if (e.statuses?.stage !== undefined) this.clearStatus({ e: e.id }, 'stage')
++    this.startStage(e)
+   }
+ 
+   destroy(e: Entity): void {
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index d6bd30e1..4113ef7a 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -5,7 +5,7 @@
+ // no picture without a thing, and no wall without one: what the map shows and what blocks are
+ // terrain or entities (a big thing blocks its type's footprint, and only while it stands).
+ 
+-import type { AiData, Entity, Forage, MapData, Portal, PropValue, Text } from '@lsw/engine'
++import type { AiData, Entity, AppearDef, MapData, Portal, PropValue, Text } from '@lsw/engine'
+ import { CHAR_OF, FORM_BY_ID, buildOntology, makeItem, type RawChunk } from '@lsw/content'
+ import { OntologyIndex, Rng, baseCovers, splitLayers } from '@lsw/engine'
+ import type { PrefabDef } from '../../../client/src/assets/types.ts'
+@@ -37,8 +37,8 @@ export class MapBuilder {
+   anchors: Record<string, [number, number]> = {}
+   /** Named areas [x, y, w, h] (the goal's far bank). */
+   regions: Record<string, [number, number, number, number]> = {}
+-  /** What the ground yields by itself (MapData.forage). */
+-  forage: Forage[] = []
++  /** What appears on the map by itself: the ground's yield, creatures that come back (MapData.appear). */
++  appear: AppearDef[] = []
+   /** Peaceful (towns, camps) or combat (night brings monsters): MapData.zone. */
+   zone: 'peaceful' | 'combat' = 'combat'
+   /** Where the map lies on the overworld (MapData.site): its open edges lead there. */
+@@ -414,7 +414,7 @@ export class MapBuilder {
+         rooms: this.rooms,
+         anchors: Object.keys(this.anchors).length ? this.anchors : undefined,
+         regions: Object.keys(this.regions).length ? this.regions : undefined,
+-        forage: this.forage.length ? this.forage : undefined,
++        appear: this.appear.length ? this.appear : undefined,
+         music: this.music,
+         light: this.light,
+         zone: this.zone,
+diff --git a/packages/tools/src/demo/hollow.ts b/packages/tools/src/demo/hollow.ts
+index eb865ba6..addc0b92 100644
+--- a/packages/tools/src/demo/hollow.ts
++++ b/packages/tools/src/demo/hollow.ts
+@@ -2,9 +2,9 @@
+ // dell full of small things to fight, and under it the Old Barrow, where the storm-lost foragers
+ // of Firstlight Village are held by the dead. Both are combat zones; the barrow is dark.
+ 
+-import type { AiData, Forage } from '@lsw/engine'
++import type { AiData, AppearDef } from '@lsw/engine'
+ import { MapBuilder, rng } from './builder.ts'
+-import { L, MATERIALS_FORAGE, lay } from './kit.ts'
++import { L, GROUND_YIELD, appears, lay } from './kit.ts'
+ 
+ /** The forest's new southern gap (columns), the hollow's way in from it, and the hollow's way down to the barrow. */
+ export const HOLLOW = { forestSouth: [12, 13, 14], north: [12, 13, 14], south: [26, 27, 28] } as const
+@@ -19,7 +19,7 @@ export const HAT = {
+ } as const satisfies Record<string, readonly [number, number]>
+ 
+ const HUNT = (sight = 5): Omit<AiData, 'home'> => ({ behaviour: 'melee', temper: 'aggressive', sight, leash: 7 })
+-const hunters = (type: string, max: number, every: number, on: string[]): Forage => ({ type, on, max, every, ai: HUNT() })
++const hunters = (type: string, max: number, every: number, on: string[]): AppearDef => appears(type, on, max, every, { ai: HUNT() })
+ 
+ // =================================================================== Thornwood Hollow
+ 
+@@ -47,8 +47,8 @@ export function buildHollow(): MapBuilder {
+   for (const [x, y] of [[8, 9], [31, 11], [21, 19]] as const) m.creature('spider', x, y, HUNT(4))
+   for (const [x, y] of [[33, 20], [6, 22]] as const) m.creature('beast/wolf', x, y, HUNT(5))
+   lay(m, 'item/material/stick', 2, [15, 3, 8, 5])
+-  m.forage = [
+-    ...MATERIALS_FORAGE,
++  m.appear = [
++    ...GROUND_YIELD,
+     hunters('actor/creature/slime/green_slime', 3, 900, ['grass', 'drygrass']),
+     hunters('actor/creature/spider', 3, 1200, ['grass', 'drygrass']),
+   ]
+@@ -73,6 +73,6 @@ export function buildBarrow(): MapBuilder {
+   m.creature('undead/warden', ...HAT.warden, { id: 'barrow.warden', ...HUNT(5), leash: 5 })
+   m.anchor('cell.lina', ...HAT.lina)
+   m.anchor('cell.oskar', ...HAT.oskar)
+-  m.forage = [hunters('actor/creature/undead/skeleton', 2, 2400, ['floor_stone'])]
++  m.appear = [hunters('actor/creature/undead/skeleton', 2, 2400, ['floor_stone'])]
+   return m
+ }
+diff --git a/packages/tools/src/demo/kit.ts b/packages/tools/src/demo/kit.ts
+index eaa32f01..a846c9e2 100644
+--- a/packages/tools/src/demo/kit.ts
++++ b/packages/tools/src/demo/kit.ts
+@@ -1,16 +1,19 @@
+ // Shared tools of map composition for the demo's maps (the Ford, the meadow, the forest, and
+ // the main quest's maps under quest/).
+ 
+-import type { Forage, Text } from '@lsw/engine'
++import { APPEAR_EVERY, type AppearDef, type Text } from '@lsw/engine'
+ import { MapBuilder, rng } from './builder.ts'
+ 
+ export const L = (en: string, zh: string): Text => ({ en, zh })
+ 
++/** One type that appears on a map by itself, now and then, up to `max` (MapData.appear, world-model.md §6.9). */
++export const appears = (type: string, on: string[], max: number, every = APPEAR_EVERY, more: Partial<AppearDef> = {}): AppearDef => ({ types: { [type]: 1 }, on, max, every, ...more })
++
+ /** Sticks, stones and grass: every outdoor map's ground yields them, up to a handful of each. */
+-export const MATERIALS_FORAGE: Forage[] = [
+-  { type: 'item/material/stick', on: ['grass'], max: 6 },
+-  { type: 'item/material/stone', on: ['grass'], max: 5 },
+-  { type: 'item/material/grass', on: ['grass', 'drygrass'], max: 6 },
++export const GROUND_YIELD: AppearDef[] = [
++  appears('item/material/stick', ['grass'], 6),
++  appears('item/material/stone', ['grass'], 5),
++  appears('item/material/grass', ['grass', 'drygrass'], 6),
+ ]
+ 
+ /** Lay up to n of an item on open grass in a rect, spread on a fixed pattern (no randomness: the map's other draws stay as they were). */
+diff --git a/packages/tools/src/demo/prologue.ts b/packages/tools/src/demo/prologue.ts
+index bdc47948..683c1acf 100644
+--- a/packages/tools/src/demo/prologue.ts
++++ b/packages/tools/src/demo/prologue.ts
+@@ -4,9 +4,9 @@
+ // berries, the only way off the plateau is a cut with a pine grown across it, slimes sit on the
+ // switchbacks, an old seal stone nobody can read stands where the trail levels out.
+ 
+-import type { AiData, Forage } from '@lsw/engine'
++import type { AiData, AppearDef } from '@lsw/engine'
+ import { MapBuilder, rng } from './builder.ts'
+-import { L, MATERIALS_FORAGE, lay } from './kit.ts'
++import { L, GROUND_YIELD, appears, lay } from './kit.ts'
+ 
+ /** Edge openings: each map's way in from above and out below (columns), and the Ford's cliff stair. */
+ export const PROLOGUE = {
+@@ -80,7 +80,7 @@ export function buildSummit(): MapBuilder {
+   m.path([[10, 9], [13, 13], [18, 16], [20, 19]], 'path', 1)
+   m.path([[20, 22], [20, 25], [20, 29]], 'path', 2)
+   m.anchor('spawn', ...PAT.spawn)
+-  m.forage = MATERIALS_FORAGE
++  m.appear = GROUND_YIELD
+   return m
+ }
+ 
+@@ -100,8 +100,8 @@ export function buildSlope(): MapBuilder {
+   m.fixture('fixture/light/campfire', ...PAT.slopeFire, { statuses: { lit: -1 } })
+   m.fixture('fixture/sacred/waypoint', ...PAT.slopeStone, { id: 'wp.slope', name: L('Pinewind Slope', '松风坡') })
+   lay(m, 'item/food/berries', 2, [8, 17, 10, 4])
+-  const slimes: Forage = { type: 'actor/creature/slime/green_slime', on: ['grass'], max: 4, every: 1200, ai: { ...SLIME } }
+-  m.forage = [...MATERIALS_FORAGE, slimes]
++  const slimes: AppearDef = appears('actor/creature/slime/green_slime', ['grass'], 4, 1200, { ai: { ...SLIME } })
++  m.appear = [...GROUND_YIELD, slimes]
+   return m
+ }
+ 
+@@ -117,6 +117,6 @@ export function buildFoot(): MapBuilder {
+   m.fixture('fixture/sacred/waypoint', ...PAT.footStone, { id: 'wp.foot', name: L('Mountain Foot', '山脚') })
+   m.path([[20, 0], [20, 7], [24, 12], [21, 17], [18, 22], [17, 29]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
+   m.fixture('fixture/sign', 19, 25, { props: { text: 'The Ford ↓' } })
+-  m.forage = MATERIALS_FORAGE
++  m.appear = GROUND_YIELD
+   return m
+ }
+diff --git a/packages/tools/src/demo/quest/maps.ts b/packages/tools/src/demo/quest/maps.ts
+index 8dd34fda..fa118edb 100644
+--- a/packages/tools/src/demo/quest/maps.ts
++++ b/packages/tools/src/demo/quest/maps.ts
+@@ -3,10 +3,10 @@
+ // Each is built from its own seed (world.ts), linked edge to edge, and every placed thing
+ // witnesses a requirement in tools/test/demo.test.ts.
+ 
+-import type { AiData, Forage } from '@lsw/engine'
++import type { AiData, AppearDef } from '@lsw/engine'
+ import { FIRST_BOSS, createBoss } from '@lsw/content'
+ import { MapBuilder, rng } from '../builder.ts'
+-import { L, MATERIALS_FORAGE, clump, lay } from '../kit.ts'
++import { L, GROUND_YIELD, appears, clump, lay } from '../kit.ts'
+ 
+ const tree = () => (rng.chance(0.3) ? 'pine' : 'tree')
+ const grassy = (t: string) => t === 'grass'
+@@ -21,14 +21,9 @@ function woods(m: MapBuilder, open: (x: number, y: number) => boolean): void {
+     }
+ }
+ 
+-/** Monsters that come back on a map now and then (MapData.forage with a behaviour). */
+-const hunters = (type: string, max: number, every: number, on: string[], ai: Partial<Omit<AiData, 'home'>> = {}): Forage => ({
+-  type,
+-  on,
+-  max,
+-  every,
+-  ai: { behaviour: 'melee', temper: 'aggressive', sight: 5, ...ai },
+-})
++/** Monsters that come back on a map now and then (MapData.appear with a behaviour). */
++const hunters = (type: string, max: number, every: number, on: string[], ai: Partial<Omit<AiData, 'home'>> = {}): AppearDef =>
++  appears(type, on, max, every, { ai: { behaviour: 'melee', temper: 'aggressive', sight: 5, ...ai } })
+ 
+ // =================================================================== the East Road (chapter 2)
+ 
+@@ -53,7 +48,7 @@ export function buildEastRoad(): MapBuilder {
+   m.creature('beast/boar', 12, 16, { temper: 'wary', sight: 4 })
+   lay(m, 'item/material/stick', 2, [6, 14, 8, 5])
+   lay(m, 'item/material/stone', 2, [36, 5, 8, 4])
+-  m.forage = [...MATERIALS_FORAGE, hunters('actor/creature/beast/wolf', 2, 2400, ['grass'])]
++  m.appear = [...GROUND_YIELD, hunters('actor/creature/beast/wolf', 2, 2400, ['grass'])]
+   // The first sin guards the road after the Ford, with room to circle its broad body.
+   m.organic(FIRST_BOSS.x, FIRST_BOSS.y, 7, 4, 'dirt', { only: (t) => t === 'grass', rough: 0.12 })
+   m.entities.push(createBoss('greed', FIRST_BOSS, FIRST_BOSS.id))
+@@ -96,7 +91,7 @@ export function buildEmberfall(): MapBuilder {
+   m.fixture('fixture/craft/cauldron', 12, 16, { id: 'emberfall.cauldron', statuses: { lit: -1 } })
+   m.fixture('fixture/container/crate', 8, 16)
+   // a few things of a village: hens about, flowers by the doors, a scorched patch where the dragon breathed
+-  for (const [x, y] of [[14, 9], [25, 17]] as const) m.creature('animal/chicken', x, y, { behaviour: 'passive', temper: 'wary', sight: 4, leash: 5 }).statuses = { laying: -1 }
++  for (const [x, y] of [[14, 9], [25, 17]] as const) m.creature('animal/chicken', x, y, { behaviour: 'passive', temper: 'wary', sight: 4, leash: 5 })
+   m.organic(33, 16, 2.4, 1.6, 'ash', { only: grassy })
+   m.sprinkle('fixture/nature/flowers', 0.08, (x, y, t) => t === 'grass' && m.near(x, y, (u) => u === 'cobble' || u === 'path', 2))
+   m.sprinkle('fixture/nature/tuft', 0.05, (_x, _y, t) => t === 'grass')
+@@ -108,7 +103,7 @@ export function buildEmberfall(): MapBuilder {
+   m.anchor('herb.cauldron', 12, 17)
+   m.anchor('herb.home', 10, 15)
+   m.regions = { gate: [0, 12, 6, 7] }
+-  m.forage = [...MATERIALS_FORAGE]
++  m.appear = [...GROUND_YIELD]
+   return m
+ }
+ 
+@@ -140,9 +135,9 @@ export function buildMine(): MapBuilder {
+   m.creature('cyclops', DEEP.x, DEEP.y, { id: 'mine.cyclops', sight: 5, leash: 6 })
+   m.regions = { deep: [14, 1, 13, 7] }
+   // the mine gives back slowly: veins in the galleries, and what hunts there
+-  m.forage = [
+-    { type: 'fixture/nature/vein/iron', on: ['cave_floor'], max: 4, every: 1800 },
+-    { type: 'fixture/nature/vein/coal', on: ['cave_floor'], max: 4, every: 1800 },
++  m.appear = [
++    appears('fixture/nature/vein/iron', ['cave_floor'], 4, 1800),
++    appears('fixture/nature/vein/coal', ['cave_floor'], 4, 1800),
+     hunters('actor/creature/spider', 3, 1500, ['cave_floor']),
+     hunters('actor/creature/beast/bat', 2, 1800, ['cave_floor']),
+   ]
+@@ -176,7 +171,7 @@ export function buildPass(): MapBuilder {
+   m.creature('imp/fire_imp', 20, 9, { sight: 6 })
+   m.creature('golem/stone_golem', 14, 4, { sight: 4, leash: 5 })
+   lay(m, 'item/material/stone', 2, [10, 28, 10, 6])
+-  m.forage = [hunters('actor/creature/imp/fire_imp', 2, 2400, ['ash'], { behaviour: 'ranged', sight: 6 })]
++  m.appear = [hunters('actor/creature/imp/fire_imp', 2, 2400, ['ash'], { behaviour: 'ranged', sight: 6 })]
+   return m
+ }
+ 
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index d3ccbae7..9e459920 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -13,7 +13,7 @@ import { tickAt, type AiData, type Entity, type MapMeta, type Pos, type SceneDef
+ import { BOSSES, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, type RawChunk } from '@lsw/content'
+ import { CATALOG } from '../../../client/src/assets/catalog.ts'
+ import { MapBuilder, linkEdge, reseed, rng } from './builder.ts'
+-import { MATERIALS_FORAGE, clump, lay } from './kit.ts'
++import { GROUND_YIELD, appears, clump, lay } from './kit.ts'
+ import { plantGarden } from './garden.ts'
+ import { EAST_ROAD, EMBERFALL, LAIR, MINE, PASS, buildEastRoad, buildEmberfall, buildLair, buildMine, buildPass } from './quest/maps.ts'
+ import { QUEST_SCENES } from './quest/scenes.ts'
+@@ -202,7 +202,7 @@ function buildMap(): MapBuilder {
+   lay(m, 'item/material/stick', 3, [3, 11, 6, 9])
+   lay(m, 'item/material/stone', 3, [16, 5, 6, 6])
+   lay(m, 'item/material/grass', 3, [9, 5, 6, 5])
+-  m.forage = [...MATERIALS_FORAGE]
++  m.appear = [...GROUND_YIELD]
+   // ------------------------------------------------------------ the footbridge (chapter 1): a trail down from the landing to it, its ends standing, three planks gone
+   m.path([[25, 18], [25, 20], [26, 20], [26, 22], [27, 22]], 'path', 1)
+   for (const x of FOOTBRIDGE.piers) m.set(x, FOOTBRIDGE.y, 'bridge')
+@@ -298,7 +298,7 @@ function buildMeadow(): MapBuilder {
+   lay(m, 'item/material/grass', 3, [26, 6, 8, 6])
+   // fireweed in the open grass, for the herbalist of Emberfall (main quest)
+   lay(m, 'item/material/fireweed', 3, [10, 8, 10, 6])
+-  m.forage = [...MATERIALS_FORAGE, { type: 'item/material/fireweed', on: ['grass'], max: 3, every: 900 }]
++  m.appear = [...GROUND_YIELD, appears('item/material/fireweed', ['grass'], 3, 900)]
+   plantGarden(m)
+   return m
+ }
+@@ -330,16 +330,16 @@ function buildPasture(): MapBuilder {
+   // the herd and the hens; hens lay through the day
+   const start = tickAt(1, START_HOUR)
+   for (const [x, y] of MEADOW.cows) m.creature('animal/cow', x, y, { ...GRAZER })
+-  MEADOW.hens.forEach(([x, y], i) => (m.creature('animal/chicken', x, y, { ...GRAZER }).statuses = { laying: start + 600 + i * 300 }))
++  MEADOW.hens.forEach(([x, y], i) => (m.creature('animal/chicken', x, y, { ...GRAZER }).statuses = { stage: start + 600 + i * 300 }))
+   // sticks, stones and grass lie about from the start, as everywhere outdoors
+   lay(m, 'item/material/stick', 3, [4, 4, 10, 8])
+   lay(m, 'item/material/stone', 3, [26, 12, 8, 6])
+   lay(m, 'item/material/grass', 3, [16, 6, 8, 6])
+   // Minecraft's passive mobs are slow to come back: a cow every two minutes, a hen every ninety seconds, while there is room
+-  m.forage = [
+-    ...MATERIALS_FORAGE,
+-    { type: 'actor/creature/animal/cow', on: ['grass'], max: 4, every: 1200, ai: GRAZER, statuses: [] },
+-    { type: 'actor/creature/animal/chicken', on: ['grass'], max: 5, every: 900, ai: GRAZER, statuses: ['laying'] },
++  m.appear = [
++    ...GROUND_YIELD,
++    appears('actor/creature/animal/cow', ['grass'], 4, 1200, { ai: GRAZER }),
++    appears('actor/creature/animal/chicken', ['grass'], 5, 900, { ai: GRAZER }),
+   ]
+   return m
+ }
+@@ -376,11 +376,11 @@ function buildForest(): MapBuilder {
+   lay(m, 'item/material/stone', 2, [10, 10, 8, 6])
+   // frostcap in the shade, for the herbalist of Emberfall (main quest)
+   lay(m, 'item/material/frostcap', 3, [8, 12, 10, 8])
+-  m.forage = [
+-    { type: 'item/material/frostcap', on: ['grass'], max: 3, every: 900 },
+-    { type: 'item/material/stick', on: ['grass'], max: 10 },
+-    { type: 'item/material/stone', on: ['grass'], max: 3 },
+-    { type: 'item/material/grass', on: ['grass'], max: 4 },
++  m.appear = [
++    appears('item/material/frostcap', ['grass'], 3, 900),
++    appears('item/material/stick', ['grass'], 10),
++    appears('item/material/stone', ['grass'], 3),
++    appears('item/material/grass', ['grass'], 4),
+   ]
+   // the way on south, to Thornwood Hollow (docs/quests.md): opened last, so every draw above stays as it was
+   for (let y = m.h - 4; y < m.h; y++) for (const x of HOLLOW.forestSouth) m.set(x, y, 'grass')

@@ -1,0 +1,59 @@
+{
+ "map": "meadow.elder",
+ "name": "The Elder's House",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   16,
+   28
+  ],
+  "height": [
+   13,
+   23
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/bookshelf",
+   "name": "bookshelf",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/plant",
+   "name": "potted plant",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/drawers",
+   "name": "chest of drawers",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "parquet",
+   "name": "parquet",
+   "min": 38
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 21
+  }
+ ]
+}

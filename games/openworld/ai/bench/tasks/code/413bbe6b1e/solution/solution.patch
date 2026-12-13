@@ -1,0 +1,373 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 0d66136c..89a191e5 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -512,7 +512,7 @@ gameEl.addEventListener('mousedown', (e) => {
+   if (menu.anyOpen || dev.open) return
+   const tile = scene.aimAtScreen(e.clientX, e.clientY)
+   if (building.open) {
+-    if (e.button === 0 && tile) building.place(tile)
++    if (e.button === 0 && tile) building.press(tile)
+     if (e.button === 2) building.toggle(false)
+     return
+   }
+@@ -520,6 +520,7 @@ gameEl.addEventListener('mousedown', (e) => {
+   if (e.button === 2) press('self', tile)
+ })
+ window.addEventListener('mouseup', (e) => {
++  if (e.button === 0) building.release()
+   if (e.button === 0) release('use')
+   if (e.button === 2) release('self')
+ })
+diff --git a/packages/client/src/ui/building.ts b/packages/client/src/ui/building.ts
+index 30253e36..2ffd7380 100644
+--- a/packages/client/src/ui/building.ts
++++ b/packages/client/src/ui/building.ts
+@@ -1,21 +1,61 @@
+-import type { Frame, PlacementPreview, PlacementRecipe } from '@lsw/engine'
+-import { BUILDINGS, PLACEMENTS } from '@lsw/content'
++import type { Frame, PlacementPreview, PlacementRecipe, Text } from '@lsw/engine'
++import { BUILDINGS, FORM_BY_ID, PLACEMENTS, RECIPES } from '@lsw/content'
+ import type { Tile, ToWorker } from '../protocol.ts'
+ import { esc, locale, tx } from './common.ts'
+ 
+-/** A live-world palette: unlike menus it never pauses the simulation. */
++/** What the palette offers: a placement recipe (a campfire, a chest, sowing), or setting a built thing down (`put:<type>`). */
++interface Entry {
++  id: string
++  category: PlacementRecipe['category']
++  name: Text
++  description: Text
++  sprite: string
++  /** For a recipe: what it takes. For a thing set down: what makes one (when none is carried). */
++  needs: { name: Text; count: number; type?: string; match?: PlacementRecipe['needs'][number]['match']; consume?: boolean }[]
++  /** The type a `put:` entry sets down. */
++  put?: string
++}
++
++/** A built thing or a fixture, set in a cell as part of a place (the engine's Controls.placeable). */
++const placeable = (type: string) => type.startsWith('structure/') || type.startsWith('fixture/')
++const PUT_HELP: Text = { en: 'Set down one you carry (as G does); with none, one is made from what you carry first.', zh: '放下身上带着的一个（和 G 一样）；身上没有时，先用身上的材料现做一个。' }
++
++const fromRecipe = (r: PlacementRecipe): Entry => ({ id: r.id, category: r.category, name: r.name, description: r.description, sprite: r.sprite, needs: r.needs.map((n) => ({ name: n.name, count: n.count, match: n.match, consume: n.consume })) })
++
++/** The things one makes and sets down (walls, floors, doors, beds, a workbench): from the recipes that make them. */
++const MADE: Entry[] = RECIPES.filter((r) => placeable(r.make.type)).map((r) => ({
++  id: `put:${r.make.type}`,
++  category: 'building',
++  name: r.name,
++  description: PUT_HELP,
++  sprite: r.sprite,
++  put: r.make.type,
++  needs: r.needs.map((n) => ({ name: FORM_BY_ID[n.type] ? { en: FORM_BY_ID[n.type].en, zh: FORM_BY_ID[n.type].zh } : { en: n.type.split('/').pop()!, zh: n.type.split('/').pop()! }, count: n.count, type: n.type, consume: true })),
++}))
++
++/**
++ * The build palette (B): everything one can set in a place — the things one makes and carries
++ * (set down as G does, one made first from what is carried when none is), then the placement
++ * recipes (a campfire built from stones and sticks, a chest from planks, sowing). A live-world
++ * palette: unlike menus it never pauses the simulation. Hold the left button and drag to set a
++ * row of them down.
++ */
+ export class BuildingMode {
+   open = false
+-  selected = BUILDINGS[0]
++  selected: Entry = MADE[0] ?? fromRecipe(BUILDINGS[0])
+   category: PlacementRecipe['category'] = 'building'
+   frame?: Frame
+   preview?: PlacementPreview
+   aim?: Tile
+   paint?: (sprite: string) => HTMLCanvasElement | undefined
++  /** The left button is down: each new cell the pointer enters gets one too. */
++  dragging = false
++  private lastPlaced = ''
+   private panel = document.createElement('section')
+   private ghost = document.createElement('div')
+   private signature = ''
+   private detailSignature = ''
++  private listSignature = ''
+   constructor(private send: (m: ToWorker) => void, private screen: (x: number, y: number) => { x: number; y: number; scale: number }) {
+     this.panel.id = 'buildingMode'
+     this.panel.className = 'build-panel wood hidden'
+@@ -28,10 +68,10 @@ export class BuildingMode {
+       if (button.dataset.close) return this.toggle(false)
+       if (button.dataset.category) {
+         this.category = button.dataset.category as PlacementRecipe['category']
+-        this.selected = PLACEMENTS.find((r) => r.category === this.category)!
++        this.selected = this.entries()[0]
+         this.render()
+       } else if (button.dataset.recipe) {
+-        this.selected = PLACEMENTS.find((r) => r.id === button.dataset.recipe)!
++        this.selected = this.entries().find((r) => r.id === button.dataset.recipe) ?? this.selected
+         this.preview = undefined
+         this.render()
+       }
+@@ -39,8 +79,20 @@ export class BuildingMode {
+     })
+     this.panel.addEventListener('contextmenu', (e) => { e.preventDefault(); this.toggle(false) })
+   }
++
++  /** The palette's entries in the open category: what is made and set down first, then the placement recipes. */
++  private entries(): Entry[] {
++    if (this.category !== 'building') return PLACEMENTS.filter((r) => r.category === this.category).map(fromRecipe)
++    // anything else carried that is set in a place (a found chest, a crate) is offered too
++    const carried = [...(this.frame?.player.inventory ?? []), ...(this.frame?.player.held ? [this.frame.player.held] : [])]
++    const extra = [...new Map(carried.filter((it) => placeable(it.type) && !MADE.some((m) => m.put === it.type)).map((it) => [it.type, it])).values()]
++      .map((it): Entry => ({ id: `put:${it.type}`, category: 'building', name: it.name, description: PUT_HELP, sprite: it.sprite, put: it.type, needs: [] }))
++    return [...MADE, ...extra, ...BUILDINGS.map(fromRecipe)]
++  }
++
+   toggle(on = !this.open): void {
+     this.open = on
++    this.dragging = false
+     this.panel.classList.toggle('hidden', !on)
+     this.ghost.classList.toggle('hidden', !on)
+     document.getElementById('buildBtn')?.classList.toggle('active', on)
+@@ -51,10 +103,19 @@ export class BuildingMode {
+     this.frame = f
+     if (!this.open) return
+     if (f.scene || f.question || f.container) return this.toggle(false)
++    // what is carried changes what is offered (a found crate)
++    const list = this.entries().map((e) => e.id).join('|')
++    if (list !== this.listSignature) this.render()
+     this.refreshAim()
+     this.details()
+   }
+-  setAim(tile?: Tile): void { this.aim = tile; if (this.open) this.refreshAim() }
++  setAim(tile?: Tile): void {
++    this.aim = tile
++    if (!this.open) return
++    this.refreshAim()
++    // dragging: each new cell gets one too
++    if (this.dragging && tile && `${tile.x},${tile.y}` !== this.lastPlaced) this.place(tile)
++  }
+   onPreview(p: PlacementPreview): void {
+     const a = this.target()
+     if (!this.open || p.id !== this.selected.id || p.at.map !== this.frame?.map || p.at.x !== a?.x || p.at.y !== a?.y) return
+@@ -83,7 +144,18 @@ export class BuildingMode {
+   place(tile?: Tile): void {
+     if (!this.open) return
+     const at = tile ?? this.target()
+-    if (at) this.send({ t: 'build', id: this.selected.id, tile: at })
++    if (!at) return
++    this.lastPlaced = `${at.x},${at.y}`
++    this.send({ t: 'build', id: this.selected.id, tile: at })
++  }
++  /** The left button: one set down here, and (held) one in each cell it is dragged over. */
++  press(tile?: Tile): void {
++    this.dragging = true
++    this.place(tile)
++  }
++  release(): void {
++    this.dragging = false
++    this.lastPlaced = ''
+   }
+   tick(): void {
+     const at = this.target()
+@@ -104,10 +176,13 @@ export class BuildingMode {
+   }
+   private render(): void {
+     const zh = locale.value === 'zh'
+-    this.panel.innerHTML = `<header><strong>${zh ? '营地 · 建筑模式' : 'CAMP · BUILD MODE'}</strong><button data-close="1" title="B / Esc">×</button></header>
++    const entries = this.entries()
++    this.listSignature = entries.map((e) => e.id).join('|')
++    if (!entries.some((e) => e.id === this.selected.id)) this.selected = entries[0]
++    this.panel.innerHTML = `<header><strong>${zh ? '建筑模式' : 'BUILD MODE'}</strong><button data-close="1" title="B / Esc">×</button></header>
+       <nav><button data-category="building" class="${this.category === 'building' ? 'chosen' : ''}">${zh ? '建筑' : 'Structures'}</button><button data-category="farming" class="${this.category === 'farming' ? 'chosen' : ''}">${zh ? '种植' : 'Farming'}</button></nav>
+-      <div class="build-recipes">${PLACEMENTS.filter((r) => r.category === this.category).map((r) => `<button data-recipe="${r.id}" class="${r.id === this.selected.id ? 'chosen' : ''}"><span class="build-art" data-sprite="${r.sprite}"></span><span>${esc(tx(r.name))}</span></button>`).join('')}</div>
+-      <div class="build-details"></div><footer>${zh ? '左键 / E 放置 · B / Esc / 右键退出<br>WASD 移动 · 世界时间继续' : 'Left click / E place · B / Esc / RMB exit<br>WASD move · Time keeps moving'}</footer>`
++      <div class="build-recipes">${entries.map((r) => `<button data-recipe="${r.id}" class="${r.id === this.selected.id ? 'chosen' : ''}"><span class="build-art" data-sprite="${r.sprite}"></span><span>${esc(tx(r.name))}</span></button>`).join('')}</div>
++      <div class="build-details"></div><footer>${zh ? '左键 / E 放置 · 按住左键拖动连续放置 · B / Esc / 右键退出<br>WASD 移动 · 世界时间继续' : 'Left click / E place · hold and drag to place a row · B / Esc / RMB exit<br>WASD move · Time keeps moving'}</footer>`
+     this.panel.querySelectorAll<HTMLElement>('[data-sprite]').forEach((el) => {
+       const c = this.paint?.(el.dataset.sprite!)
+       if (c) el.append(c)
+@@ -122,9 +197,16 @@ export class BuildingMode {
+     if (!this.open) return
+     const zh = locale.value === 'zh'
+     const carried = [...(this.frame?.player.inventory ?? []), ...(this.frame?.player.held ? [this.frame.player.held] : [])]
+-    const counts = this.preview?.have ?? this.selected.needs.map((n) => carried.filter((it) =>
+-      (!n.match.type || it.type === n.match.type || it.type.startsWith(n.match.type + '/')) && (n.match.tags ?? []).every((tag) => it.tags.includes(tag))).length)
+-    const html = `<h3>${esc(tx(this.selected.name))}</h3><p>${esc(tx(this.selected.description))}</p><div class="build-cost">${this.selected.needs.map((n, i) => `<span class="${counts[i] < n.count ? 'missing' : 'enough'}">${esc(tx(n.name))} ${counts[i]}/${n.count}${!n.consume ? (zh ? '（工具）' : ' (tool)') : ''}</span>`).join('')}</div><p class="build-status ${this.preview?.ok ? 'enough' : 'missing'}">${esc(tx(this.preview?.reason) || (zh ? '选择邻近的一格' : 'Choose a nearby tile'))}</p>`
++    const s = this.selected
++    const countOf = (n: Entry['needs'][number]) =>
++      carried.filter((it) => (n.type ? it.type === n.type : (!n.match?.type || it.type === n.match.type || it.type.startsWith(n.match.type + '/')) && (n.match?.tags ?? []).every((tag) => it.tags.includes(tag)))).length
++    // a thing set down: how many are carried; what makes one (when none is)
++    const have = s.put ? carried.filter((it) => it.type === s.put).length : 0
++    const counts = !s.put && this.preview?.have ? this.preview.have : s.needs.map(countOf)
++    const nameOf = (n: Entry['needs'][number]) => (n.type ? (carried.find((it) => it.type === n.type)?.name ?? n.name) : n.name)
++    const carriedLine = s.put ? `<p class="${have ? 'enough' : 'missing'}">${zh ? `身上有 ${have} 个` : `${have} carried`}${!have && s.needs.length ? (zh ? ' · 将用材料现做：' : ' · one will be made from:') : ''}</p>` : ''
++    const cost = !s.put || !have ? `<div class="build-cost">${s.needs.map((n, i) => `<span class="${counts[i] < n.count ? 'missing' : 'enough'}">${esc(tx(nameOf(n)))} ${counts[i]}/${n.count}${n.consume === false ? (zh ? '（工具）' : ' (tool)') : ''}</span>`).join('')}</div>` : ''
++    const html = `<h3>${esc(tx(s.name))}</h3><p>${esc(tx(s.description))}</p>${carriedLine}${cost}<p class="build-status ${this.preview?.ok ? 'enough' : 'missing'}">${esc(tx(this.preview?.reason) || (zh ? '选择邻近的一格' : 'Choose a nearby tile'))}</p>`
+     if (html === this.detailSignature) return
+     this.detailSignature = html
+     this.panel.querySelector('.build-details')!.innerHTML = html
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 6329689d..71be9596 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -28,6 +28,8 @@ import {
+   type ResolveBody,
+   type ResolveReply,
+   type WorldIndex,
++  type Engine,
++  type PlacementPreview,
+ } from '@lsw/engine'
+ import { BASE_RULES, BOSS_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, PROLOGUE_DONE, RECIPE_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateFirstlight, wildChunkFor, type RawChunk } from '@lsw/content'
+ import type { Atlas, AtlasMap, FromWorker, LibraryView, RecordView, SaveSummary, Tile, ToWorker } from './protocol.ts'
+@@ -57,6 +59,16 @@ let lastQuest: unknown
+ 
+ const ontology = buildOntology()
+ 
++/** The build palette's entries that set a thing down (`put:<type>`), beside the placement recipes. */
++const PUT = 'put:'
++
++/** What the build palette would do at a cell: a placement recipe's plan, or setting a thing down. */
++function buildPreview(eng: Engine, id: string, at: { map: string; x: number; y: number }): PlacementPreview {
++  if (!id.startsWith(PUT)) return previewPlacement(eng, eng.world.state.player, PLACEMENT_BY_ID[id], at)
++  const pv = eng.controls.previewPlace(id.slice(PUT.length), { x: at.x, y: at.y })
++  return { id, at, ok: pv.ok, reason: pv.reason, have: [pv.carried] }
++}
++
+ // ------------------------------------------------------------------ the modder service
+ 
+ const MODDER_TIMEOUT_TICKS = 150 // with a modder online, an interaction waits up to 15 s; a later patch still teaches the world
+@@ -370,7 +382,7 @@ function loop(): void {
+   maybePrefetch()
+   lastTickMs = performance.now() - t0
+   post({ t: 'frame', frame, perf: { tickMs: lastTickMs, entities: Object.keys(w.state.entities).length, loaded: w.state.loadedMaps.length } })
+-  if (buildAim && PLACEMENT_BY_ID[buildAim.id]) post({ t: 'placement', preview: previewPlacement(eng, w.state.player, PLACEMENT_BY_ID[buildAim.id], { map: frame.map, x: buildAim.tile.x, y: buildAim.tile.y }) })
++  if (buildAim) post({ t: 'placement', preview: buildPreview(eng, buildAim.id, { map: frame.map, x: buildAim.tile.x, y: buildAim.tile.y }) })
+   if (eng.lib.version !== lastRecordsVersion || frame.fx.some((f) => f.t === 'undefined' || f.t === 'patched')) {
+     if (eng.lib.version !== lastRecordsVersion) (post({ t: 'library', library: eng.lib.toJSON() }), sendArts())
+     lastRecordsVersion = eng.lib.version
+@@ -467,14 +479,22 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         break
+       }
+       case 'buildAim':
+-        buildAim = m.id && m.tile && PLACEMENT_BY_ID[m.id] ? { id: m.id, tile: m.tile } : undefined
++        buildAim = m.id && m.tile && (PLACEMENT_BY_ID[m.id] || m.id.startsWith(PUT)) ? { id: m.id, tile: m.tile } : undefined
+         break
+       case 'build': {
+-        if (!game || paused || panel || game.engine.world.state.question || !PLACEMENT_BY_ID[m.id]) break
++        if (!game || paused || panel || game.engine.world.state.question || !(PLACEMENT_BY_ID[m.id] || m.id.startsWith(PUT))) break
+         const eng = game.engine
+         const at = eng.world.posOf(eng.world.player)
+         if (!at) break
+-        const result = performPlacement(eng, eng.world.state.player, PLACEMENT_BY_ID[m.id], { map: at.map, x: m.tile.x, y: m.tile.y })
++        const to = { map: at.map, x: m.tile.x, y: m.tile.y }
++        // a thing set down (one carried, or made from what is carried first): G's own act
++        if (m.id.startsWith(PUT)) {
++          const before = buildPreview(eng, m.id, to)
++          if (!eng.controls.place(m.id.slice(PUT.length), m.tile)) eng.world.fx.push({ t: 'log', text: before.reason, tone: 'warn' })
++          post({ t: 'placement', preview: buildPreview(eng, m.id, to) })
++          break
++        }
++        const result = performPlacement(eng, eng.world.state.player, PLACEMENT_BY_ID[m.id], to)
+         if (!result.ok) eng.world.fx.push({ t: 'log', text: result.reason, tone: 'warn' })
+         post({ t: 'placement', preview: result })
+         break
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 51d6a06c..2e6c34d3 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -393,7 +393,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/craft/cauldron', 'cauldron', '坩埚', ['metal', 'conductive', 'cookware']),
+   F('fixture/craft/loom', 'loom', '织布机', ['wooden', 'flammable']),
+   // a station (world-model.md §6.4): what is made at a workbench is made beside one
+-  F('fixture/craft/workbench', 'workbench', '工作台', ['wooden', 'flammable', 'surface', 'station:workbench']),
++  // made by hand from planks, carried, and set down where one works (as a bed is)
++  F('fixture/craft/workbench', 'workbench', '工作台', ['wooden', 'flammable', 'surface', 'station:workbench', 'portable'], { makeup: [{ type: 'item/material/plank', count: 4 }], station: 'hands' }),
+   F('fixture/sacred', 'sacred place', '圣所', ['stone'], { solid: true }),
+   F('fixture/sacred/altar', 'altar', '祭坛', ['holy', 'surface']),
+   F('fixture/sacred/statue', 'statue', '雕像', []),
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index c56ada5c..00d03266 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -225,7 +225,8 @@ export class Controls {
+   private planOn(key: Key, at: Pos, target: Ref): Plan | undefined {
+     const w = this.w
+     const p = w.player
+-    const held = p.held ? { e: p.held } : undefined
++    // the thing in hand — or the one the build palette sets down from the bag
++    const held = this.using ? { e: this.using } : p.held ? { e: p.held } : undefined
+     const heldE = this.entity(held)
+     if (key === 'hands') return this.reaches('hands', target) ? this.make(key, at, 'hands', target, undefined) : undefined
+     if (key === 'take' || key === 'put') {
+@@ -612,6 +613,76 @@ export class Controls {
+     return true
+   }
+ 
++  // ---------------------------------------------------------------- setting built things down (the build palette)
++
++  /** A carried thing the build palette sets down instead of what is in hand (only while it plans). */
++  private using?: Id
++
++  /** What one sets down in a cell as part of a place: a built thing or a fixture (a wall, a door, a bed, a workbench). */
++  static placeable(type: string): boolean {
++    return type.startsWith('structure/') || type.startsWith('fixture/')
++  }
++
++  /** A carried thing of a type (the hand's last, so what is held stays in hand while there are others). */
++  private carriedOf(type: string): Entity | undefined {
++    const p = this.w.player
++    const all = [...(p.contents ?? []), ...(p.held ? [p.held] : [])].map((id) => this.w.get(id)).filter((e): e is Entity => !!e && e.type === type && !e.frozenBy)
++    return all[0]
++  }
++
++  /** The recipe that makes a type (by hand or at a station), if any. */
++  private recipeFor(type: string): Recipe | undefined {
++    return [...this.eng.recipes.values()].find((r) => r.make.type === type)
++  }
++
++  /** G with this thing held, at the aim: the put it would be. */
++  private planPut(thing: Id, aim: Aim): Plan | undefined {
++    this.using = thing
++    try {
++      return this.plan('put', aim)
++    } finally {
++      this.using = undefined
++    }
++  }
++
++  /**
++   * The build palette's preview of setting a type down at the aim: one carried is set down (G's own
++   * act); with none, one is made from what is carried first, if it can be. Never asked: putting is physics.
++   */
++  previewPlace(type: string, aim: Aim): { ok: boolean; reason: Text; carried: number } {
++    const carried = this.count(type)
++    const thing = this.carriedOf(type)
++    if (thing) {
++      // the palette sets it down where it is aimed, or not at all (a pointer beyond reach is not moved nearer)
++      const plan = this.planPut(thing.id, aim)
++      return plan && plan.at.x === aim.x && plan.at.y === aim.y ? { ok: true, reason: plan.label, carried } : { ok: false, reason: { en: 'It cannot go there.', zh: '这里放不下。' }, carried }
++    }
++    const r = this.recipeFor(type)
++    if (!r) return { ok: false, reason: { en: 'You carry none.', zh: '身上没有。' }, carried }
++    if (!this.canCraft(r)) return { ok: false, reason: { en: 'You carry none, nor what makes one.', zh: '身上没有，材料也不够做一个。' }, carried }
++    // what one made would go where any thing set down goes: within reach, on a cell nothing solid fills
++    const w = this.w
++    const pos = w.posOf(w.player)
++    const reach = w.onto.data.params?.carry ?? 1
++    const near = !!pos && Math.max(Math.abs(aim.x - pos.x), Math.abs(aim.y - pos.y)) <= reach && !(aim.x === pos.x && aim.y === pos.y && w.onto.resolve(type).solid)
++    const open = !!pos && w.inBounds(pos.map, aim.x, aim.y) && !w.solidAt(pos.map, aim.x, aim.y)
++    return near && open ? { ok: true, reason: { en: 'Made from what you carry, then set down', zh: '用身上的材料现做一个，再放下' }, carried } : { ok: false, reason: { en: 'It cannot go there.', zh: '这里放不下。' }, carried }
++  }
++
++  /** Set a type down at the aim (the build palette): one carried, or one made from what is carried first. */
++  place(type: string, aim: Aim): boolean {
++    if (this.eng.busy(this.w.player) || !this.previewPlace(type, aim).ok) return false
++    if (!this.carriedOf(type)) {
++      const r = this.recipeFor(type)
++      if (!r || !this.craft(r)) return false
++    }
++    const thing = this.carriedOf(type)
++    const plan = thing && this.planPut(thing.id, aim)
++    if (!plan || plan.at.x !== aim.x || plan.at.y !== aim.y) return false
++    this.run(plan)
++    return true
++  }
++
+   /** Make it again and again while what it needs is carried (the crafting panel's "all"): how many times. */
+   craftAll(r: Recipe, most = 99): number {
+     let n = 0

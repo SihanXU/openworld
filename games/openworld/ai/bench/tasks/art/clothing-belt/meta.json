@@ -1,0 +1,21 @@
+{
+ "id": "clothing-belt",
+ "track": "art",
+ "system": "clothing",
+ "source": "heldout",
+ "difficulty": "medium",
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2",
+ "tags": [
+  "icon",
+  "16x16",
+  "clothing",
+  "belt"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}

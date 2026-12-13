@@ -1,0 +1,20 @@
+{
+ "id": "farm-fertilize",
+ "track": "rule",
+ "system": "farm",
+ "source": "heldout",
+ "difficulty": "medium",
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2",
+ "tags": [
+  "impulse/coat",
+  "fixture/crop"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

@@ -1,0 +1,463 @@
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index 1bdc2555..a5cee82d 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -308,7 +308,7 @@ export class Menu {
+         .join('')
+       return `<div class="recipe${ok ? '' : ' off'}">
+         <div class="slot" data-item="recipe:${r.id}"><div class="icon" data-icon="recipe:${r.id}"></div></div>
+-        <div class="rname">${esc(tx(r.name))}</div>
++        <div class="rname">${esc(tx(r.name))}${r.station && r.station !== 'hands' ? ` <span class="station">${esc(tx({ en: 'at a ' + r.station, zh: r.station === 'workbench' ? '需在工作台旁' : r.station }))}</span>` : ''}</div>
+         <div class="needs">${needs}</div>
+         <button data-craft="${r.id}" ${ok ? '' : `disabled title="${esc(t('needMore'))}"`}>${t('craftIt')}</button>
+       </div>`
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index e0f8e595..c6cc82e7 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -2,7 +2,7 @@
+ // material × quality × element, carried as tags and props, so type-level rules address
+ // whole classes while the world still holds tens of thousands of distinct items.
+ 
+-import type { Entity, MaterialDef, PropValue, Rng, TypeDef } from '@lsw/engine'
++import type { Entity, MaterialDef, PropValue, QualityDef, Rng, TypeDef } from '@lsw/engine'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ 
+ export interface Form {
+@@ -18,6 +18,10 @@ export interface Form {
+   elemental?: boolean
+   /** Relative spawn weight per context. */
+   where?: Partial<Record<Context, number>>
++  /** What it is made of (its main ingredient first, whose material it takes), and where (world-model.md §6.4). */
++  makeup?: TypeDef['makeup']
++  station?: string
++  craftLevel?: number
+ }
+ 
+ export type Context = 'home' | 'shop' | 'smithy' | 'inn' | 'temple' | 'library' | 'wild' | 'dungeon' | 'farm' | 'npc'
+@@ -68,10 +72,15 @@ const NATURAL: MaterialDef[] = [
+ 
+ /** Every material, as the world reads it (world-model.md §4.5): its category and hardness. */
+ export const MATERIAL_DEFS: Record<string, MaterialDef> = Object.fromEntries([
+-  ...Object.values(MATERIALS).map((m) => ({ id: m.id, category: m.category, hardness: m.hardness })),
++  ...Object.values(MATERIALS).map((m) => ({ id: m.id, category: m.category, hardness: m.hardness, name: { en: m.en, zh: m.zh }, tags: m.tags, power: m.power })),
+   ...NATURAL,
+ ].map((m) => [m.id, m]))
+ 
++/** The qualities as the world reads them: a maker reaches each by how far above the recipe's level they are (legendary: never by making). */
++export const QUALITY_DEFS = (): QualityDef[] =>
++  QUALITIES.map((q) => ({ id: q.id, tag: q.id === 'common' ? undefined : `quality:${q.id}`, name: q.en ? { en: q.en, zh: q.zh } : undefined, power: q.power, from: QUALITY_FROM[q.id] }))
++const QUALITY_FROM: Record<string, number | undefined> = { crude: -99, common: 0, fine: 3, masterwork: 6 }
++
+ export const QUALITIES = [
+   { id: 'crude', en: 'Crude', zh: '粗制', power: -1, value: 0.5, w: 3 },
+   { id: 'common', en: '', zh: '', power: 0, value: 1, w: 8 },
+@@ -97,33 +106,33 @@ export const FORMS: Form[] = [
+   // weapons
+   W('item/weapon/blade/sword', 'Sword', '剑', 'item:sword', { props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 5, dungeon: 3, shop: 1 } }),
+   W('item/weapon/blade/dagger', 'Dagger', '匕首', 'item:dagger', { props: { power: 2 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 3, dungeon: 2, home: 0.5, npc: 1 } }),
+-  W('item/weapon/blade/axe', 'Axe', '斧', 'item:axe', { tags: ['tool:axe'], props: { power: 4 }, materials: TOOL_METALS, elemental: true, where: { smithy: 3, farm: 2, wild: 0.5 } }),
++  W('item/weapon/blade/axe', 'Axe', '斧', 'item:axe', { tags: ['tool:axe'], props: { power: 4 }, materials: TOOL_METALS, elemental: true, where: { smithy: 3, farm: 2, wild: 0.5 }, makeup: [{ type: 'item/material/stone', count: 1 }, { type: 'item/material/stick', count: 1 }, { type: 'item/material/grass', count: 1 }], station: 'hands' }),
+   // the smith of Emberfall's blade, forged for the dragon (the main quest)
+   W('item/weapon/blade/dragonsbane', 'Dragonsbane', '屠龙剑', 'item:sword', { tags: ['dragonsbane', 'quality:legendary'], props: { power: 12 }, where: {} }),
+   W('item/weapon/blade/scimitar', 'Scimitar', '弯刀', 'item:sword', { props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: { dungeon: 1, smithy: 1 } }),
+-  W('item/weapon/blunt/club', 'Club', '棍棒', 'item:club', { props: { power: 2 }, materials: ['wood', 'bone'], where: { wild: 1, npc: 1, dungeon: 1 } }),
++  W('item/weapon/blunt/club', 'Club', '棍棒', 'item:club', { props: { power: 2 }, materials: ['wood', 'bone'], where: { wild: 1, npc: 1, dungeon: 1 }, makeup: [{ type: 'item/material/log', count: 1 }], station: 'workbench' }),
+   W('item/weapon/blunt/mace', 'Mace', '钉锤', 'item:mace', { props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 2, dungeon: 2 } }),
+   W('item/weapon/blunt/warhammer', 'Warhammer', '战锤', 'item:hammer', { props: { power: 5 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 1, dungeon: 1 } }),
+   W('item/weapon/polearm/spear', 'Spear', '长矛', 'item:spear', { props: { power: 4, range: 2 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 2, dungeon: 1, npc: 0.5 } }),
+   W('item/weapon/polearm/halberd', 'Halberd', '戟', 'item:spear', { props: { power: 5, range: 2 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 1, dungeon: 1 } }),
+-  W('item/weapon/ranged/bow', 'Bow', '弓', 'item:bow', { props: { power: 3, range: 6 }, materials: ['wood', 'bone'], elemental: true, where: { smithy: 1, wild: 0.3, dungeon: 1 } }),
++  W('item/weapon/ranged/bow', 'Bow', '弓', 'item:bow', { props: { power: 3, range: 6 }, materials: ['wood', 'bone'], elemental: true, where: { smithy: 1, wild: 0.3, dungeon: 1 }, makeup: [{ type: 'item/material/stick', count: 2 }, { type: 'item/material/grass', count: 3 }], station: 'workbench', craftLevel: 2 }),
+   W('item/weapon/magic/wand', 'Wand', '魔杖', 'item:wand', { tags: ['arcane'], props: { power: 3, range: 5 }, materials: ['wood', 'crystal', 'bone', 'silver'], elemental: true, where: { library: 3, temple: 1, dungeon: 2, shop: 0.5 } }),
+   W('item/weapon/magic/staff', 'Staff', '法杖', 'item:staff', { tags: ['arcane'], props: { power: 5, range: 4 }, materials: ['wood', 'crystal', 'bone', 'mithril'], elemental: true, where: { library: 1, dungeon: 1 } }),
+   // armour & clothing (inert for now; rules may use them)
+   W('item/armor/helmet', 'Helmet', '头盔', 'item:helmet', { props: { armor: 1 }, materials: ['iron', 'steel', 'bronze', 'leather', 'bone'], where: { smithy: 2, dungeon: 1 } }),
+-  W('item/armor/shield', 'Shield', '盾牌', 'item:shield', { props: { armor: 2 }, materials: ['wood', 'iron', 'steel', 'bronze'], where: { smithy: 2, dungeon: 1 } }),
++  W('item/armor/shield', 'Shield', '盾牌', 'item:shield', { props: { armor: 2 }, materials: ['wood', 'iron', 'steel', 'bronze'], where: { smithy: 2, dungeon: 1 }, makeup: [{ type: 'item/material/plank', count: 3 }, { type: 'item/material/stick', count: 1 }], station: 'workbench' }),
+   W('item/armor/breastplate', 'Breastplate', '胸甲', 'item:armor', { props: { armor: 3 }, materials: ['iron', 'steel', 'leather', 'mithril'], where: { smithy: 1, dungeon: 0.5 } }),
+   W('item/clothing/cloak', 'Cloak', '斗篷', 'item:cloak', { materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1 } }),
+   W('item/clothing/hat', 'Hat', '帽子', 'item:hat', { materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1, npc: 0.3 } }),
+   W('item/clothing/boots', 'Boots', '靴子', 'item:boots', { materials: ['leather', 'cloth'], where: { home: 2, shop: 1 } }),
+   W('item/clothing/gloves', 'Gloves', '手套', 'item:gloves', { materials: ['leather', 'cloth', 'silk'], where: { home: 1, shop: 1, smithy: 1 } }),
+   // tools
+-  W('item/tool/pickaxe', 'Pickaxe', '镐', 'item:pickaxe', { tags: ['tool:pickaxe'], props: { power: 3 }, materials: TOOL_METALS, where: { smithy: 2, dungeon: 1, farm: 0.5 } }),
++  W('item/tool/pickaxe', 'Pickaxe', '镐', 'item:pickaxe', { tags: ['tool:pickaxe'], props: { power: 3 }, materials: TOOL_METALS, where: { smithy: 2, dungeon: 1, farm: 0.5 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 2 }, { type: 'item/material/grass', count: 1 }], station: 'hands' }),
+   W('item/tool/shovel', 'Shovel', '铲子', 'item:shovel', { tags: ['tool:shovel'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 2, smithy: 1, home: 0.5 } }),
+-  W('item/tool/hoe', 'Hoe', '锄头', 'item:hoe', { tags: ['tool:hoe'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 3 } }),
+-  W('item/tool/sickle', 'Sickle', '镰刀', 'item:sickle', { tags: ['tool:sickle', 'sharp'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 2 } }),
++  W('item/tool/hoe', 'Hoe', '锄头', 'item:hoe', { tags: ['tool:hoe'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 3 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 2 }, { type: 'item/material/grass', count: 1 }], station: 'hands' }),
++  W('item/tool/sickle', 'Sickle', '镰刀', 'item:sickle', { tags: ['tool:sickle', 'sharp'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 2 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 1 }, { type: 'item/material/grass', count: 1 }], station: 'hands' }),
+   W('item/tool/fishing_rod', 'Fishing Rod', '鱼竿', 'item:rod', { tags: ['tool:fishing', 'wooden', 'flammable'], where: { home: 0.5, shop: 0.5, npc: 0.3 } }),
+-  W('item/tool/smith_hammer', 'Smith Hammer', '锻锤', 'item:hammer', { tags: ['tool:hammer'], props: { power: 3 }, materials: TOOL_METALS, where: { smithy: 3, farm: 1, home: 0.5 } }),
++  W('item/tool/smith_hammer', 'Smith Hammer', '锻锤', 'item:hammer', { tags: ['tool:hammer'], props: { power: 3 }, materials: TOOL_METALS, where: { smithy: 3, farm: 1, home: 0.5 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 1 }], station: 'hands' }),
+   W('item/tool/knife', 'Knife', '小刀', 'item:dagger', { tags: ['tool:knife', 'sharp'], materials: TOOL_METALS, where: { home: 2, inn: 2, farm: 1 } }),
+   W('item/tool/rope', 'Rope', '绳索', 'item:rope', { tags: ['flammable', 'fiber'], where: { home: 1, shop: 2, farm: 1, dungeon: 0.5 } }),
+   W('item/tool/flint', 'Flint and Steel', '火镰', 'item:flint', { tags: ['fire-source', 'metal'], where: { home: 1, shop: 1, inn: 0.5, npc: 0.3 } }),
+@@ -134,7 +143,7 @@ export const FORMS: Form[] = [
+   W('item/light/candle', 'Candle', '蜡烛', 'item:candle', { tags: ['fire-source', 'wax', 'flammable', 'light'], where: { home: 2, temple: 3, library: 2 } }),
+   W('item/light/lantern', 'Lantern', '提灯', 'item:lantern', { tags: ['fire-source', 'metal', 'light', 'conductive'], where: { shop: 1, home: 0.5, inn: 1 } }),
+   // vessels (explicit empty/filled types so rules can transform between them)
+-  W('item/vessel/bucket/empty', 'Bucket', '木桶', 'item:bucket', { tags: ['empty-vessel'], props: { waterType: 'item/vessel/bucket/water', oilType: 'item/vessel/bucket/oil' }, where: { home: 1, farm: 2, inn: 1 } }),
++  W('item/vessel/bucket/empty', 'Bucket', '木桶', 'item:bucket', { tags: ['empty-vessel'], props: { waterType: 'item/vessel/bucket/water', oilType: 'item/vessel/bucket/oil' }, where: { home: 1, farm: 2, inn: 1 }, makeup: [{ type: 'item/material/plank', count: 3 }, { type: 'item/material/grass', count: 1 }], station: 'hands' }),
+   W('item/vessel/bucket/water', 'Water Bucket', '一桶水', 'item:bucket_water', { tags: ['liquid:water', 'liquid'], props: { emptyType: 'item/vessel/bucket/empty' }, where: { farm: 0.5, inn: 0.3 } }),
+   W('item/vessel/bucket/oil', 'Oil Bucket', '一桶油', 'item:bucket_oil', { tags: ['liquid:oil', 'liquid', 'flammable'], props: { emptyType: 'item/vessel/bucket/empty' }, where: {} }),
+   W('item/vessel/flask/empty', 'Empty Flask', '空瓶', 'item:flask', { tags: ['empty-vessel'], props: { waterType: 'item/vessel/flask/water', oilType: 'item/vessel/flask/oil' }, where: { home: 1, shop: 1, library: 1, temple: 0.5 } }),
+@@ -174,11 +183,11 @@ export const FORMS: Form[] = [
+   W('item/potion/fire_resist', 'Fireproof Draught', '抗火药剂', 'item:potion_orange', { tags: ['drinkable', 'glass', 'fragile', 'magical'], props: { heal: 2 }, where: { library: 0.5, shop: 0.3 } }),
+   W('item/potion/mystery', 'Murky Potion', '浑浊药水', 'item:potion_purple', { tags: ['drinkable', 'glass', 'fragile', 'magical', 'unknown'], where: { dungeon: 1, library: 0.5 } }),
+   // materials
+-  W('item/material/log', 'Log', '木头', 'item:log', { tags: ['wooden', 'flammable', 'fuel'], where: { wild: 1, farm: 1, home: 0.5 } }),
+-  W('item/material/plank', 'Plank', '木板', 'item:plank', { tags: ['wooden', 'flammable'], where: { smithy: 1, farm: 0.5 } }),
+-  W('item/material/stick', 'Stick', '树枝', 'item:stick', { tags: ['wooden', 'flammable', 'fuel'], where: { wild: 3 } }),
+-  W('item/material/stone', 'Stone', '石块', 'item:stone', { tags: ['stone', 'heavy'], where: { wild: 3, dungeon: 2 } }),
+-  W('item/material/grass', 'Cut Grass', '干草', 'item:grass', { tags: ['plant', 'flammable', 'fuel', 'fiber'], where: { wild: 3, farm: 1 } }),
++  W('item/material/log', 'Log', '木头', 'item:log', { tags: ['wooden', 'flammable', 'fuel'], props: { material: 'wood' }, where: { wild: 1, farm: 1, home: 0.5 } }),
++  W('item/material/plank', 'Plank', '木板', 'item:plank', { tags: ['wooden', 'flammable'], props: { material: 'wood' }, where: { smithy: 1, farm: 0.5 } }),
++  W('item/material/stick', 'Stick', '树枝', 'item:stick', { tags: ['wooden', 'flammable', 'fuel'], props: { material: 'wood' }, where: { wild: 3 } }),
++  W('item/material/stone', 'Stone', '石块', 'item:stone', { tags: ['stone', 'heavy'], props: { material: 'stone' }, where: { wild: 3, dungeon: 2 } }),
++  W('item/material/grass', 'Cut Grass', '干草', 'item:grass', { tags: ['plant', 'flammable', 'fuel', 'fiber'], props: { material: 'plant' }, where: { wild: 3, farm: 1 } }),
+   W('item/material/coal', 'Coal', '煤炭', 'item:coal', { tags: ['flammable', 'fuel', 'mineral'], where: { smithy: 2, dungeon: 1 } }),
+   W('item/material/iron_ore', 'Iron Ore', '铁矿石', 'item:ore', { tags: ['mineral', 'metal', 'ore'], where: { dungeon: 2, smithy: 1 } }),
+   W('item/material/gold_ore', 'Gold Ore', '金矿石', 'item:ore_gold', { tags: ['mineral', 'metal', 'ore', 'precious'], where: { dungeon: 0.5 } }),
+@@ -264,13 +273,13 @@ export function itemTypes(): TypeDef[] {
+   ]
+   return [
+     ...roots,
+-    ...FORMS.map((f) => ({
++    ...FORMS.map((f): TypeDef => ({
+       id: f.id,
+-      type: 'item' as const,
+       name: { en: f.en, zh: f.zh },
+       sprite: f.sprite,
+       tags: f.tags ?? [],
+       props: f.props,
++      ...(f.makeup && { makeup: f.makeup, station: f.station, craftLevel: f.craftLevel }),
+     })),
+   ]
+ }
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 42c4bf38..519dfeba 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -2,7 +2,7 @@
+ // for actors and fixtures. Item types come from the catalogue in items.ts.
+ 
+ import { FORAGE_EVERY, HUNGER_EFFECT_EVERY, HUNGER_EVERY, NIGHT_EVERY, type Ontology, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
+-import { ELEMENT_NAMES, MATERIALS, MATERIAL_DEFS, QUALITIES, itemTypes } from './items.ts'
++import { ELEMENT_NAMES, MATERIALS, MATERIAL_DEFS, QUALITIES, QUALITY_DEFS, itemTypes } from './items.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ import { BOSSES, BOSS_STATUSES, BOSS_TYPES } from './bosses.ts'
+ 
+@@ -309,7 +309,7 @@ const fixtureTypes: TypeDef[] = [
+   // what stands in a cell can be stood or set on, by what walks (its reach)
+   F('fixture', 'thing', '物件', [], { reach: ['ground'] }),
+   F('fixture/container', 'container', '容器', ['container'], { solid: true }),
+-  F('fixture/container/chest', 'chest', '箱子', ['wooden', 'flammable'], { solid: true, props: { capacity: 12 } }),
++  F('fixture/container/chest', 'chest', '箱子', ['wooden', 'flammable'], { solid: true, props: { capacity: 12, material: 'wood', maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 4 }] }),
+   F('fixture/container/barrel', 'barrel', '木桶', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 4, material: 'wood', maxHp: 1, hp: 1 }, makeup: [{ type: 'item/material/plank', count: 2 }] }),
+   F('fixture/container/crate', 'crate', '板条箱', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 6, material: 'wood', maxHp: 1, hp: 1 }, makeup: [{ type: 'item/material/plank', count: 2 }] }),
+   F('fixture/container/pot', 'clay pot', '陶罐', ['clay', 'fragile', 'breakable'], { solid: true, props: { capacity: 2, material: 'clay', maxHp: 1, hp: 1 } }),
+@@ -330,7 +330,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/furniture/cart', 'handcart', '手推车', ['surface']),
+   F('fixture/furniture/cart/flowers', 'flower cart', '花车', ['plant', 'flower'], { sprite: 'fixture:flower_cart' }),
+   F('fixture/light', 'light', '灯', []),
+-  F('fixture/light/campfire', 'campfire', '篝火', ['lightable', 'cookware'], { solid: true }),
++  F('fixture/light/campfire', 'campfire', '篝火', ['lightable', 'cookware'], { solid: true, props: { material: 'stone', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 2 }] }),
+   F('fixture/light/brazier', 'brazier', '火盆', ['lightable', 'metal', 'conductive'], { solid: true }),
+   F('fixture/light/lamppost', 'lamp post', '路灯', ['lightable', 'metal', 'conductive'], { solid: true }),
+   F('fixture/light/candles', 'candles', '烛台', ['lightable'], { solid: true }),
+@@ -340,7 +340,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/water/well', 'well', '水井', []),
+   F('fixture/water/fountain', 'fountain', '喷泉', []),
+   F('fixture/water/trough', 'trough', '水槽', ['wooden']),
+-  F('fixture/sign', 'sign', '告示牌', ['wooden', 'flammable', 'readable'], { solid: true }),
++  F('fixture/sign', 'sign', '告示牌', ['wooden', 'flammable', 'readable'], { solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/stick', count: 1 }, { type: 'item/material/plank', count: 1 }] }),
+   F('fixture/tent', 'tent', '帐篷', ['cloth', 'flammable', 'shelter', 'opaque'], { solid: true, footprint: [3, 3] }),
+   F('fixture/sign/noticeboard', 'notice board', '布告栏', ['paper']),
+   F('fixture/craft', 'workstation', '工作台', [], { solid: true }),
+@@ -348,7 +348,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/craft/forge', 'forge', '熔炉', ['stone', 'lightable', 'cookware']),
+   F('fixture/craft/cauldron', 'cauldron', '坩埚', ['metal', 'conductive', 'cookware']),
+   F('fixture/craft/loom', 'loom', '织布机', ['wooden', 'flammable']),
+-  F('fixture/craft/workbench', 'workbench', '工作台', ['wooden', 'flammable', 'surface']),
++  // a station (world-model.md §6.4): what is made at a workbench is made beside one
++  F('fixture/craft/workbench', 'workbench', '工作台', ['wooden', 'flammable', 'surface', 'station:workbench']),
+   F('fixture/sacred', 'sacred place', '圣所', ['stone'], { solid: true }),
+   F('fixture/sacred/altar', 'altar', '祭坛', ['holy', 'surface']),
+   F('fixture/sacred/statue', 'statue', '雕像', []),
+@@ -380,7 +381,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/ferry', 'ferry', '渡船', ['wooden', 'flammable'], { solid: true }),
+   F('fixture/ferry/winch', 'ferry winch', '渡口绞盘', ['mechanism']),
+   F('fixture/ferry/raft', 'ferry raft', '渡筏', ['surface']),
+-  F('fixture/fence', 'fence', '栅栏', ['wooden', 'flammable'], { solid: true }),
++  F('fixture/fence', 'fence', '栅栏', ['wooden', 'flammable'], { solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/stick', count: 2 }] }),
+   F('fixture/crop', 'crop', '作物', ['crop', 'plant'], { solid: false, props: { yield: 2 } }),
+   ...crop('wheat', 'wheat', '麦子', 'item/material/wheat', ['young wheat', '青麦'], ['ripe wheat', '熟麦'], ['dry', 'flammable']),
+   ...crop('herb', 'herb', '草药', 'item/material/herb', ['herb plant', '草药苗'], ['ripe herbs', '成熟的草药']),
+@@ -416,6 +417,7 @@ export function buildOntology(): Ontology {
+     thresholds: [{ name: 'broken', prop: 'hp', lte: 0 }],
+     // what things are made of, and how well each instrument works on each (world-model.md §4.5, §6.1)
+     materials: MATERIAL_DEFS,
++    qualities: QUALITY_DEFS(),
+     efficiency: EFFICIENCY,
+     params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST },
+     periods: [
+diff --git a/packages/content/src/recipes.ts b/packages/content/src/recipes.ts
+index 10088743..fab30db1 100644
+--- a/packages/content/src/recipes.ts
++++ b/packages/content/src/recipes.ts
+@@ -1,36 +1,11 @@
+-// The crafting panel's recipes (Don't Starve's first tools): what each uses up from what the
+-// player carries, and the item it makes. The tools are the catalogue's own forms in stone, so
+-// the rules that answer an axe or a pickaxe answer them too.
++// What can be made (world-model.md §6.4): derived from the types, never listed — every type with
++// a station and a makeup (the first tools from sticks, stones and grass, at hand; a shield, a club,
++// a bow at a workbench). The crafting panel shows them; the engine derives the same from its own
++// types (a patch's new type included).
+ 
+-import { Rng, type Recipe, type Text } from '@lsw/engine'
+-import { FORM_BY_ID, makeItem } from './items.ts'
++import { OntologyIndex, deriveRecipes, type Recipe } from '@lsw/engine'
++import { buildOntology } from './ontology.ts'
+ 
+-const STICK = 'item/material/stick'
+-const STONE = 'item/material/stone'
+-const GRASS = 'item/material/grass'
+-
+-/** A tool of the catalogue made of `material`, common and without an element. */
+-function tool(id: string, form: string, material: string, needs: Recipe['needs']): Recipe {
+-  const f = FORM_BY_ID[form]
+-  const make = makeItem(new Rng(0), f, { material, quality: 'common', element: null })
+-  return { id, name: make.name as Text, sprite: f.sprite, needs, make }
+-}
+-
+-export const RECIPES: Recipe[] = [
+-  tool('stone-hoe', 'item/tool/hoe', 'stone', [{ type: STICK, count: 2 }, { type: STONE, count: 2 }, { type: GRASS, count: 1 }]),
+-  tool('stone-sickle', 'item/tool/sickle', 'stone', [{ type: STICK, count: 1 }, { type: STONE, count: 2 }, { type: GRASS, count: 1 }]),
+-  tool('stone-hammer', 'item/tool/smith_hammer', 'stone', [{ type: STICK, count: 1 }, { type: STONE, count: 2 }]),
+-  tool('wooden-bucket', 'item/vessel/bucket/empty', 'wood', [{ type: 'item/material/plank', count: 3 }, { type: GRASS, count: 1 }]),
+-  tool('stone-axe', 'item/weapon/blade/axe', 'stone', [
+-    { type: STICK, count: 1 },
+-    { type: STONE, count: 1 },
+-    { type: GRASS, count: 1 },
+-  ]),
+-  tool('stone-pickaxe', 'item/tool/pickaxe', 'stone', [
+-    { type: STICK, count: 2 },
+-    { type: STONE, count: 2 },
+-    { type: GRASS, count: 1 },
+-  ]),
+-]
++export const RECIPES: Recipe[] = deriveRecipes(new OntologyIndex(buildOntology()))
+ 
+ export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]))
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 6b186ea0..3764a800 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -13,6 +13,7 @@ import { forageMap } from './forage.ts'
+ import { appear } from './nightspawn.ts'
+ import { releaseSkill } from './bosses.ts'
+ import { WriteError } from './world.ts'
++import { madeOf, qualityFor } from './recipes.ts'
+ 
+ export const PRIMITIVES: Record<Effect['op'], string> = {
+   spawn: 'spawn {type, at: role ref, into?: tile|contents|hand, count?, still?} — create new things at a role\'s place (its tile, contents or hand); type may be "@prop:<role>.<key>" (a crop\'s yieldType); count may read a prop or a param; items on the ground pop out for the magnet unless still (then they are taken with F)',
+@@ -437,15 +438,31 @@ export class EffectRunner {
+         if (!host || !r) return
+         const carried = [...(host.contents ?? []), ...(host.held ? [host.held] : [])].map((id) => w.get(id)!).filter(Boolean)
+         if (!r.needs.every((n) => carried.filter((e) => e.type === n.type && !e.frozenBy).length >= n.count)) return
+-        for (const n of r.needs) {
++        // a station's recipe is made beside one (a workbench within reach); the hands' anywhere
++        if (r.station && r.station !== 'hands') {
++          const p = w.posOf(host)
++          let near = false
++          for (let dy = -1; dy <= 1 && p && !near; dy++)
++            for (let dx = -1; dx <= 1 && !near; dx++) near = [...w.entitiesAt(p.map, p.x + dx, p.y + dy), ...w.coveringAt(p.map, p.x + dx, p.y + dy)].some((e) => w.hasTag(e, `station:${r.station}`))
++          if (!near) {
++            w.fx.push({ t: 'log', text: { en: `That is made at a ${r.station}.`, zh: `这要在${r.station === 'workbench' ? '工作台' : r.station}旁边做。` } })
++            return
++          }
++        }
++        // the main ingredient (the first) gives what is made its material
++        let material: string | undefined
++        for (const [i, n] of r.needs.entries()) {
+           // the bag's first: the hand keeps what it holds while there are others of its kind
+           const pool = carried.filter((e) => e.type === n.type && !e.frozenBy).sort((a, b) => Number(a.id === host.held) - Number(b.id === host.held))
+           for (const e of pool.slice(0, n.count)) {
++            if (i === 0) material ??= w.materialOf(e)?.id
+             eng.touch({ e: e.id }, true)
+             w.destroy(e)
+           }
+         }
+-        const made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(r.make))
++        const quality = qualityFor(w.onto.data, w.num(host, 'level', 1), r.level ?? 1)
++        const look = r.make.tags || r.make.name ? r.make : madeOf(w.onto.data, w.onto, r.make.type, material, quality)
++        const made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(look))
+         eng.touch({ e: made.id })
+         const p = w.posOf(host)
+         if (p) w.fx.push({ t: 'pickup', item: made.id, sprite: r.sprite, name: r.name, map: p.map, x: p.x, y: p.y })
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 48ed7656..3c01f690 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -9,6 +9,7 @@ import { TICKS_PER_MINUTE, isNight } from './calendar.ts'
+ import { EffectRunner } from './effects.ts'
+ import { Controls } from './controls.ts'
+ import { Scenes } from './scenes.ts'
++import { deriveRecipes } from './recipes.ts'
+ import { stepCreatures } from './creatures.ts'
+ import { combatDamage, combatDelay, combatStrike, finishCombatStrike, rangeBonus, recordCombatStep } from './combat.ts'
+ import { Companions } from './companion.ts'
+@@ -123,6 +124,8 @@ export class Engine {
+     this.companions = new Companions(this)
+     this.quests = new Quests(this)
+     this.controls = new Controls(this, this.write)
++    // what can be made: every type with a station and a makeup (world-model.md §6.4)
++    for (const r of deriveRecipes(onto)) this.recipes.set(r.id, r)
+   }
+ 
+   /**
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index 4e31278d..296845ca 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -4,6 +4,7 @@ export * from './ontology.ts'
+ export * from './rng.ts'
+ export * from './world.ts'
+ export * from './cells.ts'
++export * from './recipes.ts'
+ export * from './rules.ts'
+ export * from './effects.ts'
+ export * from './engine.ts'
+diff --git a/packages/engine/src/recipes.ts b/packages/engine/src/recipes.ts
+new file mode 100644
+index 00000000..ecf3a363
+--- /dev/null
++++ b/packages/engine/src/recipes.ts
+@@ -0,0 +1,55 @@
++// Recipes, derived (world-model.md §6.4, Elin's RecipeManager.BuildList): a thing whose type
++// names a station and a makeup can be made there from what it is made of. Nothing else lists
++// recipes: a new type (a patch's) with both is craftable from birth. What is made takes its main
++// ingredient's material (the first part of its makeup), a quality from its maker's level against
++// the recipe's, and its power from its form, material and quality.
++
++import type { OntologyIndex } from './ontology.ts'
++import type { Entity, Ontology, PropValue, Recipe, Text } from './types.ts'
++
++/** Every recipe the types give: those with a station and a makeup. */
++export function deriveRecipes(onto: OntologyIndex): Recipe[] {
++  const out: Recipe[] = []
++  for (const [id, def] of Object.entries(onto.data.types)) {
++    if (!def.station || !def.makeup?.length) continue
++    const r = onto.resolve(id)
++    const main = onto.resolve(def.makeup[0].type).props.material
++    out.push({
++      id,
++      name: madeOf(onto.data, onto, id, typeof main === 'string' ? main : undefined).name ?? r.name ?? { en: id, zh: id },
++      sprite: r.sprite ?? id,
++      needs: def.makeup.map((m) => ({ type: m.type, count: m.count })),
++      make: { type: id },
++      station: def.station,
++      level: def.craftLevel ?? 1,
++    })
++  }
++  return out
++}
++
++/** The quality a maker reaches: by how far their level is above the recipe's. */
++export function qualityFor(onto: Ontology, makerLevel: number, recipeLevel: number): string | undefined {
++  const diff = makerLevel - recipeLevel
++  let best: { id: string; from: number } | undefined
++  for (const q of onto.qualities ?? []) if (q.from !== undefined && diff >= q.from && (!best || q.from > best.from)) best = { id: q.id, from: q.from }
++  return best?.id
++}
++
++/**
++ * A made thing's look as data: its type, its material's tags (and `material:<id>`), its quality's
++ * tag, its name (quality, material, form) and its power (form + material + quality).
++ */
++export function madeOf(data: Ontology, onto: OntologyIndex, type: string, material?: string, quality?: string): Omit<Entity, 'id' | 'place'> {
++  const r = onto.resolve(type)
++  const m = material ? data.materials?.[material] : undefined
++  const q = quality ? data.qualities?.find((x) => x.id === quality) : undefined
++  const tags = [...(m ? [`material:${m.id}`, ...(m.tags ?? [])] : []), ...(q?.tag ? [q.tag] : [])]
++  const props: Record<string, PropValue> = {}
++  if (typeof r.props.power === 'number') props.power = Math.max(1, r.props.power + (m?.power ?? 0) + (q?.power ?? 0))
++  const base = r.name ?? { en: type.split('/').pop()!, zh: type.split('/').pop()! }
++  const say = (x: Text | undefined, l: 'en' | 'zh') => (x === undefined ? '' : typeof x === 'string' ? x : (x[l] ?? x.en))
++  const en = [say(q?.name, 'en'), say(m?.name, 'en'), say(base, 'en')].filter(Boolean).join(' ')
++  const zh = [say(q?.name, 'zh'), say(m?.name, 'zh'), say(base, 'zh')].filter(Boolean).join('')
++  const named = !!(m?.name || say(q?.name, 'en'))
++  return { type, ...(named && { name: { en, zh } as Text }), ...(tags.length && { tags }), ...(Object.keys(props).length && { props }) }
++}
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 0708aa0d..ecd8d29e 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -61,6 +61,10 @@ export interface TypeDef {
+    * part's count is scaled by the world's recovery rate, in the thing's own material.
+    */
+   makeup?: MakeupPart[]
++  /** Where it is made from its makeup (world-model.md §6.4): `hands` (anywhere), or a station a thing within reach is (its `station:<x>` tag). */
++  station?: string
++  /** The level its recipe asks (default 1): a maker above it makes it finer. */
++  craftLevel?: number
+   /**
+    * Things bigger than a tile: the base they stand on, [width, depth] in tiles — centred on
+    * their own tile, reaching back (north) from it. A solid thing blocks all of it, and only
+@@ -89,6 +93,19 @@ export interface MaterialDef {
+   id: string
+   category: string
+   hardness: number
++  /** How a thing of it is named ("Stone" Axe, 石斧), what tags it gives, how much power it adds (a weapon, a tool). */
++  name?: Text
++  tags?: string[]
++  power?: number
++}
++
++/** A quality a made thing can have (world-model.md §6.4): its tag, name and power, and from how far above a recipe's level its maker reaches it (none: not by making). */
++export interface QualityDef {
++  id: string
++  tag?: string
++  name?: Text
++  power: number
++  from?: number
+ }
+ 
+ /** Numbers the world is made with (world-model.md §11): data, never literals in the engine. */
+@@ -157,6 +174,8 @@ export interface Ontology {
+   thresholds?: ThresholdDef[]
+   /** The materials things are made of, by id. */
+   materials?: Record<string, MaterialDef>
++  /** The qualities made things have. */
++  qualities?: QualityDef[]
+   /**
+    * How well an instrument works on a material category (world-model.md §6.1): rows are its
+    * capabilities (`tool:axe` …) and its edge (`edge:cut` …); an instrument takes its best row.
+@@ -599,8 +618,12 @@ export interface Recipe {
+   id: string
+   name: Text
+   sprite: string
++  /** What it uses up: its makeup (the first part is the main ingredient, whose material it takes). */
+   needs: { type: string; count: number }[]
+   make: Omit<Entity, 'id' | 'place'>
++  /** Where it is made: `hands`, or a station within reach. */
++  station?: string
++  level?: number
+ }
+ 
+ export interface Portal {
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index c6b49e73..d3ccbae7 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -254,6 +254,8 @@ function buildMeadow(): MapBuilder {
+   m.fixture('fixture/water/well', ...FIRSTLIGHT.well, { id: 'village.well' })
+   m.fixture('fixture/light/campfire', ...FIRSTLIGHT.fire, { id: 'village.campfire', statuses: { lit: -1 } })
+   m.fixture('fixture/furniture/bench/log', 20, 19, { id: 'village.bench' })
++  // the woodworker's bench by the wood pile: what is made at a workbench is made here (world-model.md §6.4)
++  m.fixture('fixture/craft/workbench', 11, 18, { id: 'village.workbench' })
+   m.fixture('fixture/sign/noticeboard', 17, 14, { id: 'village.notice', props: { text: 'FIRSTLIGHT VILLAGE — Every journey begins with a first step. East: The Ford. South: The Forest.' } })
+   for (const [x, y] of [[25, 13], [12, 16]] as const) m.fixture('fixture/light/lamppost', x, y, { id: `village.lamp.${x}`, statuses: { lit: -1 } })
+   // Tobin and his stock move together. Stable IDs keep saved trades and inventories intact.

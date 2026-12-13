@@ -1,0 +1,1115 @@
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 984d0e2b..0607c5df 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -342,6 +342,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/container', 'container', '容器', ['container'], { solid: true }),
+   F('fixture/container/chest', 'chest', '箱子', ['wooden', 'flammable'], { solid: true, props: { capacity: 12, material: 'wood', maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 4 }] }),
+   F('fixture/container/barrel', 'barrel', '木桶', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 4, material: 'wood', maxHp: 1, hp: 1 }, makeup: [{ type: 'item/material/plank', count: 2 }] }),
++  // the village's wood pile: the woodcutter stacks his logs on it, anyone may take them (world-model.md §6.10)
++  F('fixture/container/woodpile', 'wood pile', '柴堆', ['wooden', 'flammable'], { sprite: 'fixture:firewood', solid: true, props: { capacity: 12, material: 'wood', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/log', count: 2 }] }),
+   F('fixture/container/crate', 'crate', '板条箱', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 6, material: 'wood', maxHp: 1, hp: 1 }, makeup: [{ type: 'item/material/plank', count: 2 }] }),
+   F('fixture/container/pot', 'clay pot', '陶罐', ['clay', 'fragile', 'breakable'], { solid: true, props: { capacity: 2, material: 'clay', maxHp: 1, hp: 1 } }),
+   F('fixture/container/wardrobe', 'wardrobe', '衣柜', ['wooden', 'flammable'], { solid: true, props: { capacity: 12 } }),
+diff --git a/packages/engine/src/behaviour.ts b/packages/engine/src/behaviour.ts
+new file mode 100644
+index 00000000..e3c2a6a3
+--- /dev/null
++++ b/packages/engine/src/behaviour.ts
+@@ -0,0 +1,78 @@
++// Behaviour (world-model.md §6.10, D15; Elin gives every character one goal system, `AIAct`): one
++// system for every actor but the one at the keys. Each actor's goals are tried in its order — its
++// type's `goals`, else the world's, else this default — and the first that applies takes its turn:
++// - encounter: a sin's locked telegraphs (bosses.ts);
++// - threat: fight the nearest it is hostile to in sight, or, passive, run from it (creatures.ts);
++//   a person runs from what would attack them (npc.ts);
++// - follow: a companion keeps beside its leader, from map to map (companion.ts);
++// - schedule: where a person's day takes them, the work there, between maps (npc.ts);
++// - home: back toward where it lives (after dark, where it roams);
++// - idle: a step now and then.
++// Every goal acts with the acts and moves the player has; one that cannot go on reports `stuck`.
++// Behaviour is the game's own logic, not the AI interface (design.md §5.4): its acts' outcomes are.
++
++import { encounter } from './bosses.ts'
++import { fight, home, idle, sceneOf, type Scene } from './creatures.ts'
++import type { Engine } from './engine.ts'
++import type { Entity } from './types.ts'
++
++export type GoalId = 'encounter' | 'threat' | 'follow' | 'schedule' | 'home' | 'idle'
++
++/** The order goals are tried in when neither the type nor the world says (Elin's AIAct priorities). */
++export const GOALS: GoalId[] = ['encounter', 'threat', 'follow', 'schedule', 'home', 'idle']
++
++/** Goals that wait for the actor's own pace (its step's cooldown) and for it to be free; the others keep theirs. */
++const PACED = new Set<GoalId>(['threat', 'schedule', 'home', 'idle'])
++
++export class Behaviour {
++  constructor(private eng: Engine) {}
++
++  /** The goals of a thing, in its order. */
++  goalsOf(e: Entity): GoalId[] {
++    const w = this.eng.world
++    return (w.onto.resolve(e.type).goals ?? w.onto.data.goals ?? GOALS) as GoalId[]
++  }
++
++  /** One tick of everyone's behaviour on the active map (and of companions wherever their leader went). */
++  tick(active: string): void {
++    const eng = this.eng
++    const w = eng.world
++    eng.npcs.begin(active)
++    const sc = sceneOf(eng, active)
++    const movers = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && e.id !== w.state.player && (e.npc || e.ai || e.boss || e.props?.companion !== undefined))
++    for (const e of Object.values(w.state.entities))
++      if (typeof e.props?.companion === 'string' && !(e.place.on === 'tile' && e.place.map === active)) movers.push(e)
++    for (const e of movers) this.turn(e, sc)
++  }
++
++  /** The first of its goals that applies takes the actor's turn. */
++  private turn(e: Entity, sc: Scene): void {
++    const eng = this.eng
++    const w = eng.world
++    const ready = eng.ready(e.id) && !eng.busy(e)
++    // during a scene the people on stage are the script's
++    const scripted = !!w.scene && !!e.npc
++    for (const g of this.goalsOf(e)) {
++      if (PACED.has(g) && (!ready || scripted)) continue
++      if (this.run(g, e, sc)) return
++    }
++  }
++
++  private run(g: GoalId, e: Entity, sc: Scene): boolean {
++    const eng = this.eng
++    switch (g) {
++      case 'encounter':
++        return encounter(eng, e, sc.active)
++      case 'threat':
++        return e.ai && !e.boss ? fight(eng, e, sc) : eng.npcs.flee(e, sc.active)
++      case 'follow':
++        return eng.companions.follow(e)
++      case 'schedule':
++        return eng.npcs.schedule(e, sc.active)
++      case 'home':
++        return !e.boss && home(eng, e, sc)
++      case 'idle':
++        return !e.boss && idle(eng, e, sc)
++    }
++  }
++}
+diff --git a/packages/engine/src/bosses.ts b/packages/engine/src/bosses.ts
+index 5026bdb0..b96f10f0 100644
+--- a/packages/engine/src/bosses.ts
++++ b/packages/engine/src/bosses.ts
+@@ -130,55 +130,58 @@ export function releaseSkill(eng: Engine, e: Entity, ev: GameEvent): void {
+   for (const c of centers) w.fx.push({ t: 'vfx', fx: skill.fx, ...c })
+ }
+ 
+-export function stepBosses(eng: Engine, active: string): void {
++/**
++ * The encounter goal (world-model.md §6.10): a sin's locked telegraphs — it walks to its foe, winds
++ * up a skill on the cells it will strike, and releases it; it keeps to its arena.
++ */
++export function encounter(eng: Engine, e: Entity, active: string): boolean {
+   const w = eng.world, now = w.state.tick
+-  for (const e of w.entitiesOnMap(active)) {
+-    if (!e.boss || !e.ai || e.place.on !== 'tile') continue
+-    const b = e.boss, kit = eng.bossKits[b.kit]
+-    if (!kit) continue
+-    if (w.num(e, 'hp') <= 0) {
+-      if (b.action !== 'death') { b.action = 'death'; b.actionTick = now }
+-      delete b.pending
+-      continue
+-    }
+-    if (eng.busy(e)) { delete b.pending; b.action = 'hurt'; continue }
+-    const pos = w.posOf(e)!, home = e.ai?.home ?? pos
+-    b.phase = w.num(e, 'hp') <= w.num(e, 'maxHp') * kit.enrageAt ? 2 : 1
+-    const candidates = w.entitiesOnMap(active).filter((o) => o.place.on === 'tile' && eng.hostileTo(e, o) && w.num(o, 'hp') > 0 && !o.statuses?.down)
+-    candidates.sort((a, c) => { const x = w.posOf(a)!, y = w.posOf(c)!; return Math.abs(x.x-pos.x)+Math.abs(x.y-pos.y)-Math.abs(y.x-pos.x)-Math.abs(y.y-pos.y) })
+-    const target = candidates[0], at = w.posOf(target)
+-    const inLeash = Math.max(Math.abs(pos.x-home.x), Math.abs(pos.y-home.y)) <= kit.leash
+-    if (b.pending) {
+-      if (!at || !inLeash || Math.max(Math.abs(at.x-home.x), Math.abs(at.y-home.y)) > kit.leash + 3) { delete b.pending; b.action = 'idle'; b.nextAt = now + 10; continue }
+-      if (now >= b.pending.releaseAt) release(eng, e, kit.skills[b.pending.skill])
+-      continue
+-    }
+-    if (now < (b.nextAt ?? 0)) continue
+-    if (!target || !at || !inLeash || Math.max(Math.abs(at.x-pos.x), Math.abs(at.y-pos.y)) > kit.sight) {
+-      b.action = 'idle'
+-      if (e.ai) e.ai.state = 'idle'
+-      // Return to the encounter instead of camping the map exit or chasing into a town.
+-      if (Math.abs(pos.x-home.x)+Math.abs(pos.y-home.y)>1 && eng.ready(e.id)) {
+-        if (moveToward(eng, e, home)) b.action = 'walk'
+-        eng.setCooldown(e.id, combatDelay(w, e, w.num(e, 'speed', 8), 'move'))
+-      }
+-      continue
++  if (!e.boss || !e.ai || e.place.on !== 'tile') return false
++  const b = e.boss, kit = eng.bossKits[b.kit]
++  if (!kit) return false
++  if (w.num(e, 'hp') <= 0) {
++    if (b.action !== 'death') { b.action = 'death'; b.actionTick = now }
++    delete b.pending
++    return true
++  }
++  if (eng.busy(e)) { delete b.pending; b.action = 'hurt'; return true }
++  const pos = w.posOf(e)!, home = e.ai?.home ?? pos
++  b.phase = w.num(e, 'hp') <= w.num(e, 'maxHp') * kit.enrageAt ? 2 : 1
++  const candidates = w.entitiesOnMap(active).filter((o) => o.place.on === 'tile' && eng.hostileTo(e, o) && w.num(o, 'hp') > 0 && !o.statuses?.down)
++  candidates.sort((a, c) => { const x = w.posOf(a)!, y = w.posOf(c)!; return Math.abs(x.x-pos.x)+Math.abs(x.y-pos.y)-Math.abs(y.x-pos.x)-Math.abs(y.y-pos.y) })
++  const target = candidates[0], at = w.posOf(target)
++  const inLeash = Math.max(Math.abs(pos.x-home.x), Math.abs(pos.y-home.y)) <= kit.leash
++  if (b.pending) {
++    if (!at || !inLeash || Math.max(Math.abs(at.x-home.x), Math.abs(at.y-home.y)) > kit.leash + 3) { delete b.pending; b.action = 'idle'; b.nextAt = now + 10; return true }
++    if (now >= b.pending.releaseAt) release(eng, e, kit.skills[b.pending.skill])
++    return true
++  }
++  if (now < (b.nextAt ?? 0)) return true
++  if (!target || !at || !inLeash || Math.max(Math.abs(at.x-pos.x), Math.abs(at.y-pos.y)) > kit.sight) {
++    b.action = 'idle'
++    if (e.ai) e.ai.state = 'idle'
++    // Return to the encounter instead of camping the map exit or chasing into a town.
++    if (Math.abs(pos.x-home.x)+Math.abs(pos.y-home.y)>1 && eng.ready(e.id)) {
++      if (moveToward(eng, e, home)) b.action = 'walk'
++      eng.setCooldown(e.id, combatDelay(w, e, w.num(e, 'speed', 8), 'move'))
+     }
+-    faceToward(e, pos, at)
+-    if (e.ai) e.ai.state = 'chase'
+-    const skillIndex = b.nextSkill ?? 0, skill = kit.skills[skillIndex]
+-    const reach = skill.aim === 'self' ? skill.radius : kit.sight
+-    if (Math.max(Math.abs(at.x-pos.x), Math.abs(at.y-pos.y)) > reach) {
+-      if (eng.ready(e.id)) {
+-        if (moveToward(eng, e, at)) b.action = 'walk'
+-        else b.action = 'idle'
+-        eng.setCooldown(e.id, combatDelay(w, e, w.num(e, 'speed', 8), 'move'))
+-      }
+-      continue
++    return true
++  }
++  faceToward(e, pos, at)
++  if (e.ai) e.ai.state = 'chase'
++  const skillIndex = b.nextSkill ?? 0, skill = kit.skills[skillIndex]
++  const reach = skill.aim === 'self' ? skill.radius : kit.sight
++  if (Math.max(Math.abs(at.x-pos.x), Math.abs(at.y-pos.y)) > reach) {
++    if (eng.ready(e.id)) {
++      if (moveToward(eng, e, at)) b.action = 'walk'
++      else b.action = 'idle'
++      eng.setCooldown(e.id, combatDelay(w, e, w.num(e, 'speed', 8), 'move'))
+     }
+-    const windup = Math.max(8, Math.round(skill.windup * ((b.phase ?? 1) > 1 ? 0.8 : 1)))
+-    b.action = skill.action; b.actionTick = now; b.actionEnd = now + windup + skill.recovery
+-    b.pending = { skill: skillIndex, target: target.id, origin: { ...pos }, aim: { ...at }, tiles: bossPattern(skill, pos, at).filter(([x, y]) => w.inBounds(active, x, y)), releaseAt: now + windup }
+-    w.fx.push({ t: 'say', who: e.id, text: skill.name })
++    return true
+   }
++  const windup = Math.max(8, Math.round(skill.windup * ((b.phase ?? 1) > 1 ? 0.8 : 1)))
++  b.action = skill.action; b.actionTick = now; b.actionEnd = now + windup + skill.recovery
++  b.pending = { skill: skillIndex, target: target.id, origin: { ...pos }, aim: { ...at }, tiles: bossPattern(skill, pos, at).filter(([x, y]) => w.inBounds(active, x, y)), releaseAt: now + windup }
++  w.fx.push({ t: 'say', who: e.id, text: skill.name })
++  return true
+ }
+diff --git a/packages/engine/src/companion.ts b/packages/engine/src/companion.ts
+index 56a3db43..012e9781 100644
+--- a/packages/engine/src/companion.ts
++++ b/packages/engine/src/companion.ts
+@@ -112,21 +112,29 @@ export class Companions {
+     return Object.values(this.eng.world.state.entities).filter((e) => e.props?.companion === leader && e.place.on === 'tile')
+   }
+ 
++  /** The beats, checked now and then (following is the companions' goal, behaviour.ts). */
+   tick(): void {
+     const w = this.eng.world
+-    // a companion hops every tick: it flies faster than anyone runs, so it never falls behind
+-    for (const e of Object.values(w.state.entities)) {
+-      const lead = typeof e.props?.companion === 'string' ? w.get(e.props.companion) : undefined
+-      if (lead) this.follow(e, lead)
+-    }
+     if (w.state.tick % EVERY === 0 && !w.scene) this.checkBeats()
+   }
+ 
++  /**
++   * Follow (world-model.md §6.10): an actor with a leader keeps beside them. A companion hops every
++   * tick: it flies faster than anyone runs, so it never falls behind.
++   */
++  follow(e: Entity): boolean {
++    const w = this.eng.world
++    const lead = typeof e.props?.companion === 'string' ? w.get(e.props.companion) : undefined
++    if (!lead) return false
++    this.keepUp(e, lead)
++    return true
++  }
++
+   /**
+    * Keep near the leader, behind them (never where they face and act): across maps at once,
+    * else a hop toward its perch when they draw away. It flies over whatever stands between.
+    */
+-  private follow(e: Entity, lead: Entity): void {
++  private keepUp(e: Entity, lead: Entity): void {
+     const w = this.eng.world
+     const to = w.posOf(lead)
+     const at = w.posOf(e)
+diff --git a/packages/engine/src/creatures.ts b/packages/engine/src/creatures.ts
+index cef4d724..b4a9bcb3 100644
+--- a/packages/engine/src/creatures.ts
++++ b/packages/engine/src/creatures.ts
+@@ -1,9 +1,11 @@
+-// Creature controllers (active map only). A creature attacks the nearest actor it is hostile to
++// The goals of things with a behaviour of their own (world-model.md §6.10; behaviour.ts runs them
++// in each actor's order). Threat: an actor attacks the nearest actor it is hostile to
+ // (Engine.hostileTo: its foes, and the factions its own are hostile to when its temper says so)
+-// that it can see; otherwise it keeps near home — by day its home, after dark where it roams.
+-// Creatures that fear fire never come near a lit or burning thing, nor chase anyone who stands
+-// by one. Attacks are ordinary `hit` events, so every elemental reaction is a rule. A passive
+-// creature (a cow, a hen) never attacks: it runs from whoever struck it (Minecraft's panic).
++// that it can see; a passive one (a cow, a hen) never attacks: it runs from whoever struck it
++// (Minecraft's panic). Home: otherwise it keeps near home — by day its home, after dark where it
++// roams. Idle: near home, it wanders now and then. What fears fire never comes near a lit or
++// burning thing, nor chases anyone who stands by one. Attacks are ordinary acts, so every
++// elemental reaction is a rule.
+ 
+ import { isNight } from './calendar.ts'
+ import type { Engine } from './engine.ts'
+@@ -15,69 +17,99 @@ import { DIRS, FIRE_RADIUS } from './types.ts'
+ const DIR_LIST: Dir[] = ['up', 'down', 'left', 'right']
+ /** How far a creature chases from where it lives, unless it says otherwise. */
+ const LEASH = 8
++/** Beyond this many tiles from home, it heads back. */
++const HOME_NEAR = 4
+ 
+-export function stepCreatures(eng: Engine, active: string): void {
++/** What a tick's goals share on the active map: who is about, the fires, the hour. */
++export interface Scene {
++  active: string
++  actors: Entity[]
++  night: boolean
++  fires?: Pos[]
++}
++
++export function sceneOf(eng: Engine, active: string): Scene {
+   const w = eng.world
+-  const night = isNight(w.hour())
+-  const actors = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && w.isAgent(e))
+-  let fires: Pos[] | undefined
+-  for (const e of actors) {
+-    if (!e.ai || e.boss || e.place.on !== 'tile' || eng.busy(e)) continue
+-    if (!eng.ready(e.id)) continue
+-    const ai = e.ai
+-    const { x, y } = e.place
+-    const speed = combatDelay(w, e, w.num(e, 'speed', 6), 'move')
+-    const afraid = eng.fearsFire(e)
+-    if (afraid) fires ??= eng.fires(active)
+-    const safe = (px: number, py: number) => !afraid || !fires!.some((f) => Math.max(Math.abs(f.x - px), Math.abs(f.y - py)) <= FIRE_RADIUS)
+-    // where it lives now (after dark, the place it roams); it chases no farther than its leash from there
+-    const home = night && ai.night ? ai.night : ai.home
+-    const leashed = Math.abs(home.x - x) + Math.abs(home.y - y) > (ai.leash ?? LEASH)
+-    // the nearest one it would attack, in sight and not under a fire's protection
+-    let target: Entity | undefined
+-    let best = Infinity
+-    for (const o of leashed ? [] : actors) {
+-      if (o.place.on !== 'tile' || !eng.hostileTo(e, o)) continue
+-      const d = Math.abs(o.place.x - x) + Math.abs(o.place.y - y)
+-      if (d <= ai.sight && d < best && safe(o.place.x, o.place.y)) (target = o), (best = d)
+-    }
+-    if (target && target.place.on === 'tile' && ai.behaviour === 'passive') {
+-      ai.state = 'flee'
+-      if (!towards(eng, e, x - target.place.x, y - target.place.y, safe)) wander(eng, e, safe)
+-      eng.setCooldown(e.id, Math.max(2, Math.floor(speed / 2)))
+-      continue
+-    }
+-    if (target && target.place.on === 'tile') {
+-      ai.state = 'chase'
+-      const dx = target.place.x - x
+-      const dy = target.place.y - y
+-      const face: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
+-      const aligned = dx === 0 || dy === 0
+-      if (best === 1 || (ai.behaviour === 'ranged' && aligned && best <= 5)) {
+-        e.facing = face
+-        if (eng.ready('atk:' + e.id)) {
+-          eng.attack(e, { e: target.id })
+-          eng.setCooldown('atk:' + e.id, combatDelay(w, e, ai.behaviour === 'ranged' ? 22 : 14, 'attack'))
+-        }
+-        eng.setCooldown(e.id, speed)
+-        continue
+-      }
+-      if (!go(eng, e, target.place.x, target.place.y, safe)) wander(eng, e, safe)
+-      eng.setCooldown(e.id, speed)
+-      continue
+-    }
+-    // idle / return home (after dark, the place it roams)
+-    const hx = home.x - x
+-    const hy = home.y - y
+-    if (Math.abs(hx) + Math.abs(hy) > 4) {
+-      ai.state = 'return'
+-      go(eng, e, home.x, home.y, safe)
+-    } else {
+-      ai.state = 'idle'
+-      if (w.rand() < 0.3) wander(eng, e, safe)
++  return { active, actors: w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && w.isAgent(e)), night: isNight(w.hour()) }
++}
++
++/** Where a thing that fears fire may not go (a fire's reach). */
++function safety(eng: Engine, e: Entity, sc: Scene): (x: number, y: number) => boolean {
++  if (!eng.fearsFire(e)) return () => true
++  const fires = (sc.fires ??= eng.fires(sc.active))
++  return (px, py) => !fires.some((f) => Math.max(Math.abs(f.x - px), Math.abs(f.y - py)) <= FIRE_RADIUS)
++}
++
++/** Where it lives now: after dark, the place it roams. */
++function homeOf(e: Entity, sc: Scene): Pos {
++  const ai = e.ai!
++  return sc.night && ai.night ? ai.night : ai.home
++}
++
++/** Threat, for a thing with a behaviour: the nearest it would attack in sight, fought (or, passive, fled). */
++export function fight(eng: Engine, e: Entity, sc: Scene): boolean {
++  const w = eng.world
++  const ai = e.ai
++  if (!ai || e.place.on !== 'tile') return false
++  const { x, y } = e.place
++  const speed = combatDelay(w, e, w.num(e, 'speed', 6), 'move')
++  const safe = safety(eng, e, sc)
++  // it chases no farther than its leash from where it lives
++  const home = homeOf(e, sc)
++  if (Math.abs(home.x - x) + Math.abs(home.y - y) > (ai.leash ?? LEASH)) return false
++  let target: Entity | undefined
++  let best = Infinity
++  for (const o of sc.actors) {
++    if (o.place.on !== 'tile' || !eng.hostileTo(e, o)) continue
++    const d = Math.abs(o.place.x - x) + Math.abs(o.place.y - y)
++    if (d <= ai.sight && d < best && safe(o.place.x, o.place.y)) (target = o), (best = d)
++  }
++  if (!target || target.place.on !== 'tile') return false
++  if (ai.behaviour === 'passive') {
++    ai.state = 'flee'
++    if (!towards(eng, e, x - target.place.x, y - target.place.y, safe)) wander(eng, e, safe)
++    eng.setCooldown(e.id, Math.max(2, Math.floor(speed / 2)))
++    return true
++  }
++  ai.state = 'chase'
++  const dx = target.place.x - x
++  const dy = target.place.y - y
++  const face: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
++  const aligned = dx === 0 || dy === 0
++  if (best === 1 || (ai.behaviour === 'ranged' && aligned && best <= 5)) {
++    e.facing = face
++    if (eng.ready('atk:' + e.id)) {
++      eng.attack(e, { e: target.id })
++      eng.setCooldown('atk:' + e.id, combatDelay(w, e, ai.behaviour === 'ranged' ? 22 : 14, 'attack'))
+     }
+-    eng.setCooldown(e.id, speed * 2)
++    eng.setCooldown(e.id, speed)
++    return true
+   }
++  if (!go(eng, e, target.place.x, target.place.y, safe)) wander(eng, e, safe)
++  eng.setCooldown(e.id, speed)
++  return true
++}
++
++/** Home: far from where it lives (after dark, where it roams), it heads back. */
++export function home(eng: Engine, e: Entity, sc: Scene): boolean {
++  const w = eng.world
++  if (!e.ai || e.place.on !== 'tile') return false
++  const h = homeOf(e, sc)
++  if (Math.abs(h.x - e.place.x) + Math.abs(h.y - e.place.y) <= HOME_NEAR) return false
++  e.ai.state = 'return'
++  go(eng, e, h.x, h.y, safety(eng, e, sc))
++  eng.setCooldown(e.id, combatDelay(w, e, w.num(e, 'speed', 6), 'move') * 2)
++  return true
++}
++
++/** Idle: near home, a step now and then. */
++export function idle(eng: Engine, e: Entity, sc: Scene): boolean {
++  const w = eng.world
++  if (!e.ai || e.place.on !== 'tile') return false
++  e.ai.state = 'idle'
++  if (w.rand() < 0.3) wander(eng, e, safety(eng, e, sc))
++  eng.setCooldown(e.id, combatDelay(w, e, w.num(e, 'speed', 6), 'move') * 2)
++  return true
+ }
+ 
+ /** One step in a random direction, if it is safe. */
+@@ -95,11 +127,11 @@ function wander(eng: Engine, e: Entity, safe: (x: number, y: number) => boolean)
+  * fire's reach still stops it.
+  */
+ function go(eng: Engine, e: Entity, gx: number, gy: number, safe: (x: number, y: number) => boolean): boolean {
+-  const ai = e.ai!
++  const ai = e.ai
+   if (e.place.on !== 'tile') return false
+-  const d = ai.detour
+-  if (d && (d.x !== gx || d.y !== gy || !d.path.length)) delete ai.detour
+-  if (ai.detour) {
++  const d = ai?.detour
++  if (ai && d && (d.x !== gx || d.y !== gy || !d.path.length)) delete ai.detour
++  if (ai?.detour) {
+     if (stepTo(eng, e, ai.detour.path[0], safe)) {
+       ai.detour.path.shift()
+       return true
+@@ -112,7 +144,7 @@ function go(eng: Engine, e: Entity, gx: number, gy: number, safe: (x: number, y:
+   const m = w.map(map)
+   const path = m && astar(m.width, m.height, (px, py) => w.passable(map, px, py) || (px === gx && py === gy), x, y, gx, gy, 2000, (ax, ay, bx, by) => w.safeStep(e, map, ax, ay, bx, by))
+   if (!path?.length || !stepTo(eng, e, path[0], safe)) return false
+-  ai.detour = { x: gx, y: gy, path: path.slice(1) }
++  if (ai) ai.detour = { x: gx, y: gy, path: path.slice(1) }
+   return true
+ }
+ 
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 7560066a..c0a57eda 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -10,11 +10,10 @@ import { EffectRunner } from './effects.ts'
+ import { Controls } from './controls.ts'
+ import { Scenes } from './scenes.ts'
+ import { deriveRecipes } from './recipes.ts'
+-import { stepCreatures } from './creatures.ts'
++import { Behaviour } from './behaviour.ts'
+ import { combatDamage, combatDelay, combatStrike, finishCombatStrike, rangeBonus, recordCombatStep } from './combat.ts'
+ import { Companions } from './companion.ts'
+ import { Quests } from './quests.ts'
+-import { stepBosses } from './bosses.ts'
+ import { NpcSim, scheduleAt } from './npc.ts'
+ import { scheduleFor } from './people.ts'
+ import { OntologyIndex } from './ontology.ts'
+@@ -75,6 +74,8 @@ export class Engine {
+   private readonly write: Writer
+   effects: EffectRunner
+   npcs: NpcSim
++  /** Everyone's goals (behaviour.ts). */
++  behaviour: Behaviour
+   scenes: Scenes
+   /** The player's inputs, slots and magnet (design.md §5.2–5.3). */
+   controls: Controls
+@@ -121,6 +122,7 @@ export class Engine {
+     this.lib = lib
+     this.effects = new EffectRunner(this)
+     this.npcs = new NpcSim(this)
++    this.behaviour = new Behaviour(this)
+     this.scenes = new Scenes(this)
+     this.companions = new Companions(this)
+     this.quests = new Quests(this)
+@@ -1107,11 +1109,9 @@ export class Engine {
+     this.statusTick(active)
+     this.periodTick(active)
+     this.stayTick(active)
+-    this.npcs.tick(active)
+-    stepCreatures(this, active)
+-    // the encounters' own behaviour (bosses.ts): telegraphs, approaches; their blows are acts
+-    stepBosses(this, active)
+-    // the companions' behaviour: they fly after their leader (their moves are acts)
++    // everyone's behaviour, one goal system (world-model.md §6.10): their moves and blows are acts
++    this.behaviour.tick(active)
++    // the tutorial's beats (the story's script)
+     this.companions.tick()
+     this.undefinedSink?.tick()
+     this.controls.magnet()
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index 038c2e19..97382363 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -10,6 +10,7 @@ export * from './effects.ts'
+ export * from './engine.ts'
+ export * from './path.ts'
+ export * from './npc.ts'
++export * from './behaviour.ts'
+ export * from './sandbox.ts'
+ export * from './mod.ts'
+ export * from './snapshot.ts'
+diff --git a/packages/engine/src/npc.ts b/packages/engine/src/npc.ts
+index b96a70cd..e00e8f3b 100644
+--- a/packages/engine/src/npc.ts
++++ b/packages/engine/src/npc.ts
+@@ -1,18 +1,21 @@
+-// NPC behaviour (design.md §5.4: the game's own logic, as in any game), on the active map only:
+-// tile-level pathfinding toward the current schedule anchor, submitting the same acts as the
+-// player (steps, moving through portals). Dormant maps are frozen (design.md §5.12): their people
+-// stay put; entering a map places its people by their schedules, and a person whose schedule
+-// leads to the active map walks in through the portal on the hour. A person whose day cannot go
+-// on — the thing their activity needs is gone or not as it must be, or the anchor cannot be
+-// reached — is `stuck`, an event whose outcome may change their script.
+-// A person who sees something about to attack them runs from it, toward a fire if one is near.
++// The people's goals (world-model.md §6.10; behaviour.ts runs them in each actor's order), on the
++// active map only, with the same acts as the player (steps, moving through portals, work).
++// Threat: a person who sees something about to attack them runs from it, toward a fire if one is
++// near. Schedule: they head for their schedule's anchor (tile-level paths), across maps through
++// the portal toward it; there, the activity's work is done with real acts (a woodcutter's axe on
++// the trees about, the logs gathered), else they mill about. Dormant maps are frozen (design.md
++// §5.12): their people stay put; entering a map places its people by their schedules, and a person
++// whose schedule leads to the active map walks in on the hour, from the edge or portal they would
++// come by (D21). A person whose day cannot go on — the thing their activity needs is gone or not as
++// it must be, or the anchor cannot be reached — is `stuck`, an event whose outcome may change
++// their script.
+ 
+ import type { Engine } from './engine.ts'
+ import { astar } from './path.ts'
+ import { scheduleFor } from './people.ts'
+-import { matchSelector } from './rules.ts'
++import { evalCond, matchSelector } from './rules.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
+-import type { Ref } from './types.ts'
++import type { Ref, WorkDef } from './types.ts'
+ import { DIRS, FIRE_RADIUS } from './types.ts'
+ import type { Dir, Entity, Id, Pos, ScheduleEntry } from './types.ts'
+ 
+@@ -27,6 +30,8 @@ interface Runtime {
+   around?: boolean
+   /** running from a threat (their alarm is shown once per flight) */
+   fleeing?: boolean
++  /** what they are working on, and the act that does it */
++  work?: { target: Id; def: WorkDef }
+ }
+ 
+ /** A person runs from what would attack them within this many tiles. */
+@@ -37,6 +42,8 @@ const BLOCKED_EVERY = TICKS_PER_HOUR
+ 
+ const PATH_BUDGET_PER_TICK = 10
+ const NPC_STEP_TICKS = 4
++/** Ticks between two acts of work (a swing of the axe). */
++const WORK_TICKS = 10
+ 
+ export function scheduleAt(s: ScheduleEntry[], hour: number): ScheduleEntry | undefined {
+   for (const e of s) {
+@@ -52,6 +59,8 @@ export class NpcSim {
+   private blockedUntil = new Map<string, number>()
+   /** All NPC ids (the global roster); maintained lazily. */
+   private roster?: Id[]
++  /** Path searches left this tick. */
++  private budget = PATH_BUDGET_PER_TICK
+ 
+   constructor(private eng: Engine) {}
+ 
+@@ -81,20 +90,14 @@ export class NpcSim {
+     return (g[from] ?? []).find((p) => p.to === m)
+   }
+ 
+-  tick(active: string): void {
+-    const w = this.eng.world
+-    const hour = Math.floor(w.hour())
++  /** A tick begins: path searches are budgeted afresh; on the hour, people bound for the active map come. */
++  begin(active: string): void {
++    this.budget = PATH_BUDGET_PER_TICK
++    const hour = Math.floor(this.eng.world.hour())
+     if (hour !== this.lastHour) {
+       this.lastHour = hour
+       this.coarse(active)
+     }
+-    // during a scene the people on stage are the script's
+-    if (w.scene) return
+-    let budget = PATH_BUDGET_PER_TICK
+-    for (const e of w.entitiesOnMap(active)) {
+-      if (!e.npc || e.id === w.state.player) continue
+-      budget = this.fine(e, active, budget)
+-    }
+   }
+ 
+   /** On the hour: a person on a dormant map whose schedule leads here walks in (the rest stay put: their maps are frozen). */
+@@ -109,17 +112,33 @@ export class NpcSim {
+     }
+   }
+ 
+-  /** An NPC whose anchor is on the active map enters through the portal from its current map. */
++  /**
++   * A person whose anchor is on the active map comes in where a traveller from their map would
++   * (D21): by the edge or portal of the last map on the way, walking on from there.
++   */
+   private arrive(e: Entity, s: ScheduleEntry, active: string): void {
+     const w = this.eng.world
+     const cur = e.place.on === 'tile' ? e.place.map : ''
+-    // enter where a traveller from `cur` would arrive: the target of cur's portal into here
+-    const back = this.eng.graph[cur]?.find((p) => p.to === active)
++    const last = this.lastOnTheWay(cur, active)
++    const back = last !== undefined ? this.eng.graph[last]?.find((p) => p.to === active) : undefined
+     const at: Pos = back ? { map: active, x: back.tx, y: back.ty } : { map: active, x: s.x, y: s.y }
+     const free = w.walkable(at.map, at.x, at.y, e.id) ? at : this.eng.nearestFree(at)
+     if (free) this.eng.relocate(e, free)
+   }
+ 
++  /** The map one comes from into `to` on the way from `from` (BFS over the portal graph). */
++  private lastOnTheWay(from: string, to: string): string | undefined {
++    const g = this.eng.graph
++    const prev = new Map<string, string>([[from, '']])
++    const q = [from]
++    while (q.length) {
++      const m = q.shift()!
++      if (m === to) break
++      for (const p of g[m] ?? []) if (!prev.has(p.to)) (prev.set(p.to, m), q.push(p.to))
++    }
++    return prev.has(to) && to !== from ? prev.get(to) : undefined
++  }
++
+   /** When the player enters a map, reconcile NPCs whose anchors are here. */
+   onEnterMap(map: string, _from?: string): void {
+     const w = this.eng.world
+@@ -137,14 +156,21 @@ export class NpcSim {
+     this.rt.clear()
+   }
+ 
++  private runtime(e: Entity): Runtime {
++    const rt = this.rt.get(e.id) ?? { wait: 0, blocked: 0 }
++    this.rt.set(e.id, rt)
++    return rt
++  }
++
+   /**
+-   * Run from the nearest one that would attack: the step that leaves it farthest, and a fire's
+-   * reach (where creatures that fear fire do not come) counts as far.
++   * Threat, for a person: run from the nearest one that would attack, the step that leaves it
++   * farthest — a fire's reach (where what fears fire does not come) counts as far.
+    */
+-  private flee(e: Entity, active: string, rt: Runtime): boolean {
++  flee(e: Entity, active: string): boolean {
+     const eng = this.eng
+     const w = eng.world
+-    if (e.place.on !== 'tile') return false
++    if (!e.npc || e.place.on !== 'tile') return false
++    const rt = this.runtime(e)
+     const { x, y } = e.place
+     let threat: Entity | undefined
+     let near = Infinity
+@@ -196,24 +222,78 @@ export class NpcSim {
+     this.eng.queue({ kind: 'stuck', host: { e: e.id }, roles: { target }, params: { activity }, origin: 'world' })
+   }
+ 
+-  private fine(e: Entity, active: string, budget: number): number {
++  /** What they carry that fits (a tool for the work). */
++  private carried(e: Entity, sel: WorkDef['holding']): Entity | undefined {
++    const w = this.eng.world
++    for (const id of [...(e.held ? [e.held] : []), ...(e.contents ?? [])]) {
++      const c = w.get(id)
++      if (c && matchSelector(sel, w.view({ e: c.id }))) return c
++    }
++    return undefined
++  }
++
++  /**
++   * The work to do now (world-model.md §6.10): the first piece whose tool they carry and that has
++   * something to work on within its radius of the anchor — the nearest such thing. Kept while it
++   * still fits.
++   */
++  private workFor(e: Entity, s: ScheduleEntry, active: string, rt: Runtime): Runtime['work'] {
++    const w = this.eng.world
++    const still = rt.work && w.get(rt.work.target)
++    const def = rt.work?.def
++    if (still && def && still.place.on === 'tile' && still.place.map === active && matchSelector(def.target, w.view({ e: still.id })) && (!def.when || evalCond(def.when, { host: w.view({ e: e.id }) }, w)) && (!def.holding || this.carried(e, def.holding))) return rt.work
++    rt.work = undefined
++    const p = w.posOf(e)!
++    for (const def of s.work ?? []) {
++      if (def.holding && !this.carried(e, def.holding)) continue
++      if (def.when && !evalCond(def.when, { host: w.view({ e: e.id }) }, w)) continue
++      let best: Entity | undefined
++      let bd = Infinity
++      for (let y = s.y - def.radius; y <= s.y + def.radius; y++)
++        for (let x = s.x - def.radius; x <= s.x + def.radius; x++) {
++          if (!w.inBounds(active, x, y)) continue
++          for (const o of w.entitiesAt(active, x, y)) {
++            if (o.id === e.id || !matchSelector(def.target, w.view({ e: o.id }))) continue
++            const d = Math.abs(x - p.x) + Math.abs(y - p.y)
++            if (d < bd) (best = o), (bd = d)
++          }
++        }
++      if (best) return (rt.work = { target: best.id, def })
++    }
++    return undefined
++  }
++
++  /** One act of work on what is beside them: facing it, with the tool, as the player would. */
++  private labour(e: Entity, job: NonNullable<Runtime['work']>): void {
+     const eng = this.eng
+     const w = eng.world
+-    if (!eng.ready(e.id) || eng.busy(e) || e.place.on !== 'tile') return budget
+-    const rt = this.rt.get(e.id) ?? { wait: 0, blocked: 0 }
+-    this.rt.set(e.id, rt)
+-    if (this.flee(e, active, rt)) return budget
++    const at = w.posOf(e)!
++    const t = w.posOf(w.get(job.target))!
++    if (t.x !== at.x || t.y !== at.y) e.facing = t.x > at.x ? 'right' : t.x < at.x ? 'left' : t.y > at.y ? 'down' : 'up'
++    const tool = job.def.holding && this.carried(e, job.def.holding)
++    eng.act(job.def.verb, e.id, { e: job.target }, { instrument: tool ? { e: tool.id } : null })
++    eng.setCooldown(e.id, WORK_TICKS)
++  }
++
++  /** Schedule: toward the anchor (or the work about it), and there the activity. */
++  schedule(e: Entity, active: string): boolean {
++    const eng = this.eng
++    const w = eng.world
++    if (!e.npc || e.place.on !== 'tile') return false
++    const rt = this.runtime(e)
+     const s = scheduleAt(scheduleFor(this.eng, e), w.hour())
+-    if (!s) return budget
++    if (!s) return false
+     const { x, y } = e.place
+-    // where to head: the anchor here, or the portal toward the anchor's map
++    // where to head: the work about the anchor, the anchor here, or the portal toward the anchor's map
+     let gx = s.x
+     let gy = s.y
+     let leaving: { to: string; tx: number; ty: number } | undefined
+-    if (s.map !== active) {
++    const job = s.map === active ? this.workFor(e, s, active, rt) : undefined
++    if (job) ({ x: gx, y: gy } = w.posOf(w.get(job.target))!)
++    else if (s.map !== active) {
+       const hop = this.nextHop(active, s.map)
+       const portal = hop && w.map(active)?.portals.find((p) => p.x === hop.x && p.y === hop.y)
+-      if (!portal) return budget
++      if (!portal) return true
+       gx = portal.x
+       gy = portal.y
+       leaving = portal
+@@ -223,9 +303,13 @@ export class NpcSim {
+       // walk "through" the portal from the tile beside it
+       this.eng.relocate(e, { map: leaving.to, x: leaving.tx, y: leaving.ty })
+       this.rt.delete(e.id)
+-      return budget
++      return true
+     }
+-    if (dist <= 1 && !leaving) {
++    if (dist <= 1 && job) {
++      this.labour(e, job)
++      return true
++    }
++    if (dist <= 1) {
+       rt.unreachable = 0
+       if (s.uses) this.checkNeed(e, s)
+       // at the anchor: idle, occasionally mill about
+@@ -235,27 +319,36 @@ export class NpcSim {
+         eng.step(e, d)
+         eng.setCooldown(e.id, NPC_STEP_TICKS * 3)
+       }
+-      return budget
++      return true
+     }
+     const goal = `${active}:${gx}:${gy}`
+     if (!rt.path || rt.goal !== goal || !rt.path.length) {
+-      if (budget <= 0) return budget
+-      budget--
++      if (this.budget <= 0) return true
++      this.budget--
+       const m = w.map(active)!
+-      const free = (px: number, py: number) => w.passable(active, px, py) && !(rt.around && (px !== gx || py !== gy) && w.actorAt(active, px, py))
++      // what they work on stands in the way of walking (a tree): the path leads beside it
++      const free = (px: number, py: number) => (w.passable(active, px, py) || (!!job && px === gx && py === gy)) && !(rt.around && (px !== gx || py !== gy) && w.actorAt(active, px, py))
+       rt.path = astar(m.width, m.height, free, x, y, gx, gy, undefined, (ax, ay, bx, by) => w.safeStep(e, active, ax, ay, bx, by)) ?? []
+       rt.around = false
+       rt.goal = goal
+       if (!rt.path.length) {
+         eng.setCooldown(e.id, 30) // unreachable for now; try later
+-        if ((rt.unreachable = (rt.unreachable ?? 0) + 1) >= 3) {
++        // work that cannot be reached is let go; an anchor that cannot be reached is a day that cannot go on
++        if (job) rt.work = undefined
++        else if ((rt.unreachable = (rt.unreachable ?? 0) + 1) >= 3) {
+           const spot = eng.world.cellTop(active, gx, gy)
+           if (spot) this.block(e, s.activity, { e: spot.id })
+         }
+-        return budget
++        return true
+       }
+     }
+     const [nx, ny] = rt.path[0]
++    if (job && nx === gx && ny === gy) {
++      // beside it now
++      rt.path = undefined
++      this.labour(e, job)
++      return true
++    }
+     const dir: Dir = nx > x ? 'right' : nx < x ? 'left' : ny > y ? 'down' : 'up'
+     if (eng.step(e, dir)) {
+       rt.path.shift()
+@@ -266,6 +359,6 @@ export class NpcSim {
+       rt.around = true
+     }
+     eng.setCooldown(e.id, NPC_STEP_TICKS)
+-    return budget
++    return true
+   }
+ }
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index cfb38267..7d03c62b 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -21,6 +21,8 @@ export interface ResolvedType {
+   makeup?: MakeupPart[]
+   /** How long it stays what it is (TypeDef.stage). */
+   stage?: StageDef
++  /** The order its goals are tried in (TypeDef.goals). */
++  goals?: string[]
+   name?: TypeDef['name']
+   /** Ancestor chain from root to self (only registered ids). */
+   chain: string[]
+@@ -113,6 +115,7 @@ export class OntologyIndex {
+     let terrain: string | undefined
+     let makeup: MakeupPart[] | undefined
+     let stage: StageDef | undefined
++    let goals: string[] | undefined
+     let name: TypeDef['name']
+     for (let i = 1; i <= parts.length; i++) {
+       const p = parts.slice(0, i).join('/')
+@@ -129,9 +132,10 @@ export class OntologyIndex {
+       if (def.terrain) terrain = def.terrain
+       if (def.makeup) makeup = def.makeup
+       if (def.stage) stage = def.stage
++      if (def.goals) goals = def.goals
+       if (def.name) name = def.name
+     }
+-    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, makeup, stage, name, chain, depth: parts.length }
++    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, makeup, stage, goals, name, chain, depth: parts.length }
+     this.cache.set(id, r)
+     return r
+   }
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index f68c48cc..10549375 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -63,6 +63,8 @@ export interface TypeDef {
+   makeup?: MakeupPart[]
+   /** How long it stays what it is, and what it becomes (world-model.md §6.5). */
+   stage?: StageDef
++  /** The order its goals are tried in (world-model.md §6.10): encounter, threat, follow, schedule, home, idle. */
++  goals?: string[]
+   /** Where it is made from its makeup (world-model.md §6.4): `hands` (anywhere), or a station a thing within reach is (its `station:<x>` tag). */
+   station?: string
+   /** The level its recipe asks (default 1): a maker above it makes it finer. */
+@@ -211,6 +213,8 @@ export interface Ontology {
+   periods?: PeriodDef[]
+   /** What appears by itself on any map its `where` fits (the night's walkers), besides each map's own (MapData.appear). */
+   appear?: AppearDef[]
++  /** The order goals are tried in for a thing whose type does not say (world-model.md §6.10). */
++  goals?: string[]
+ }
+ 
+ /**
+@@ -441,6 +445,22 @@ export interface ScheduleEntry {
+   uses?: Id
+   /** What `uses` must be for the activity to go on (the fire lit); else the person is blocked. */
+   need?: Selector
++  /** The work the activity is (world-model.md §6.10): real acts on what is about, tried in order. */
++  work?: WorkDef[]
++}
++
++/**
++ * A piece of work (world-model.md §6.10, D26): the act a person does, with the player's own acts,
++ * on the nearest thing that fits within `radius` of their anchor (a woodcutter's axe on a tree),
++ * with what they carry that fits `holding`.
++ */
++export interface WorkDef {
++  verb: Verb
++  target: Selector
++  holding?: Selector
++  radius: number
++  /** A condition on the worker (the host) the work waits for: carrying fewer than six logs. */
++  when?: Cond
+ }
+ 
+ export interface NpcData {
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index 4113ef7a..77b8bf4d 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -25,6 +25,18 @@ export type Cell = [number, number]
+ 
+ export type ItemSpec = string | { form: string; material?: string; quality?: string; element?: string | null; name?: Text; tags?: string[]; props?: Record<string, PropValue> }
+ 
++/** An item as a spec says: its form, material, quality, element, name, tags and props. */
++export function itemOf(spec: ItemSpec): Omit<Entity, 'id' | 'place'> {
++  const s = typeof spec === 'string' ? { form: spec } : spec
++  const form = FORM_BY_ID[s.form]
++  if (!form) throw new Error(`unknown item form ${s.form}`)
++  const it = makeItem(rng, form, { material: s.material, quality: s.quality ?? 'common', element: s.element === undefined ? null : s.element })
++  if (s.name) it.name = s.name
++  if (s.tags) it.tags = [...(it.tags ?? []), ...s.tags]
++  if (s.props) it.props = { ...(it.props ?? {}), ...s.props }
++  return it
++}
++
+ export class MapBuilder {
+   cells: string[][]
+   portals: Portal[] = []
+@@ -323,14 +335,7 @@ export class MapBuilder {
+   }
+ 
+   makeItem(spec: ItemSpec): Omit<Entity, 'id' | 'place'> {
+-    const s = typeof spec === 'string' ? { form: spec } : spec
+-    const form = FORM_BY_ID[s.form]
+-    if (!form) throw new Error(`unknown item form ${s.form}`)
+-    const it = makeItem(rng, form, { material: s.material, quality: s.quality ?? 'common', element: s.element === undefined ? null : s.element })
+-    if (s.name) it.name = s.name
+-    if (s.tags) it.tags = [...(it.tags ?? []), ...s.tags]
+-    if (s.props) it.props = { ...(it.props ?? {}), ...s.props }
+-    return it
++    return itemOf(spec)
+   }
+ 
+   item(spec: ItemSpec, x: number, y: number): Entity {
+diff --git a/packages/tools/src/demo/check.ts b/packages/tools/src/demo/check.ts
+index 3fb945b6..5a3f8bfc 100644
+--- a/packages/tools/src/demo/check.ts
++++ b/packages/tools/src/demo/check.ts
+@@ -1,5 +1,6 @@
+ // A headless playtest of the Ford: two game days with nobody at the keys. Checks that the people
+-// keep their days (within a few tiles of where their schedule says), prints what the world did by
++// keep their days (within a few tiles of where their schedule says) — those on the active map or bound
++// for it; a dormant map is frozen, its people placed by their schedules when it is entered (D21) — prints what the world did by
+ // itself (the storm, the night, the requests it would have asked), and a few lines to read.
+ //
+ //   npx tsx packages/tools/src/demo/check.ts
+@@ -13,8 +14,13 @@ const game = Game.create(index, buildOntology(), new RuleLibrary([...BASE_RULES,
+ for (const c of chunks) game.loadChunk(decodeChunk(c))
+ const eng = game.engine
+ const w = eng.world
++// nobody at the keys, standing in Firstlight Village, where most people live: theirs is the active map
++eng.author(() => eng.teleport(w.player, { map: 'meadow', x: 20, y: 14 }))
+ let off = 0
+ let total = 0
++/** Everyone, the dormant maps' frozen people too (the measure before W9). */
++let offAll = 0
++let totalAll = 0
+ const report: Record<string, number> = {}
+ const kinds: Record<string, number> = {}
+ const dispatch = eng.dispatch.bind(eng)
+@@ -31,12 +37,16 @@ for (let t = 0; t < TICKS_PER_HOUR * 48; t++) {
+       // an hour with a threat at hand (or flat on the ground) is not the schedule's to keep
+       const threatened = w.entitiesOnMap(p?.map ?? '').some((o) => o.place.on === 'tile' && p && eng.hostileTo(o, e) && Math.abs(o.place.x - p.x) + Math.abs(o.place.y - p.y) <= 6)
+       if (threatened || w.hasStatus({ e: e.id }, 'down')) continue
++      const away = !s || !p || p.map !== s.map || Math.abs(p.x - s.x) + Math.abs(p.y - s.y) > 3
++      totalAll++
++      if (away) offAll++
++      if (p?.map !== eng.activeMap && s?.map !== eng.activeMap) continue
+       total++
+-      if (!s || !p || p.map !== s.map || Math.abs(p.x - s.x) + Math.abs(p.y - s.y) > 3) (off++, (report[n.id] = (report[n.id] ?? 0) + 1), process.env.CHECK_VERBOSE && console.log(n.id, Math.floor(w.hour()), s?.activity, s && [s.x, s.y], p && [p.x, p.y], w.calendar().weather))
++      if (away) (off++, (report[n.id] = (report[n.id] ?? 0) + 1), process.env.CHECK_VERBOSE && console.log(n.id, Math.floor(w.hour()), s?.activity, s && [s.x, s.y], p && [p.x, p.y], w.calendar().weather))
+     }
+   }
+ }
+-console.log(`day ${w.calendar().day} ${Math.floor(w.hour())}h · off-schedule ${off}/${total}`, report)
++console.log(`day ${w.calendar().day} ${Math.floor(w.hour())}h · off-schedule ${off}/${total} (on or bound for the active map; everyone: ${offAll}/${totalAll})`, report)
+ console.log('events', kinds)
+ console.log('the world would have asked:', game.mods.records.map((r) => `${r.origin}: ${r.request.summary}`))
+ for (const id of ['npc.hesper', 'npc.tobin']) {
+diff --git a/packages/tools/src/demo/people/gus.ts b/packages/tools/src/demo/people/gus.ts
+index 73bd3052..3c6dcc03 100644
+--- a/packages/tools/src/demo/people/gus.ts
++++ b/packages/tools/src/demo/people/gus.ts
+@@ -1,7 +1,21 @@
+-// Gus splits the village's wood. His back is not what it was, and the fire wants feeding every day.
++// Gus, the village's woodcutter. Mornings he fells trees in the forest with his axe and gathers the
++// logs; afternoons he carries them home and stacks them on the wood pile, for anyone who needs
++// them. His back is not what it was, and the fire wants feeding every day. His day is real work
++// (world-model.md §6.10): his own acts, the rules answering them, the stumps growing back.
+ 
++import type { WorkDef } from '@lsw/engine'
+ import { line, type PersonDef } from '../person.ts'
+ 
++const LOG = { type: 'item/material/log' }
++/** He carries no more than six logs at a time. */
++const ROOM = { count: { role: 'host' as const, in: 'contents' as const, match: LOG, cmp: { lt: 6 } } }
++const FELL: WorkDef[] = [
++  // what lies about is gathered first, then another tree is felled
++  { verb: 'take', target: LOG, radius: 6, when: ROOM },
++  { verb: 'use', target: { type: 'tile/tree' }, holding: { tags: ['tool:axe'] }, radius: 5, when: ROOM },
++]
++const STACK: WorkDef[] = [{ verb: 'put', target: { type: 'fixture/container/woodpile', status: ['open'] }, holding: LOG, radius: 2 }]
++
+ export const gus: PersonDef = {
+   id: 'npc.gus',
+   role: 'farmer',
+@@ -10,10 +24,13 @@ export const gus: PersonDef = {
+   age: 51,
+   temperament: { personality: 'gruff', manner: 'rough', social: 'reserved', outlook: 'hopeful' },
+   ties: {},
++  tags: ['skill:woodcutter'],
++  items: [{ form: 'item/weapon/blade/axe', material: 'iron', quality: 'common', element: null }],
+   schedules: {
+     default: [
+       [21, 6, 'meadow:wood.home', 'sleep'],
+-      [6, 21, 'meadow:wood.pile', 'split wood'],
++      [6, 12, 'forest:woods.clearing', 'fell trees', { work: FELL }],
++      [12, 21, 'meadow:wood.pile', 'stack the wood', { work: STACK }],
+     ],
+   },
+   lines: [
+diff --git a/packages/tools/src/demo/person.ts b/packages/tools/src/demo/person.ts
+index 2d71227d..ef9e2882 100644
+--- a/packages/tools/src/demo/person.ts
++++ b/packages/tools/src/demo/person.ts
+@@ -2,14 +2,16 @@
+ // world.ts resolves anchors to map positions and turns each record into an NPC entity with
+ // `npc.person` (PersonData) for the engine.
+ 
+-import type { LineDef, Mood, Selector, Text } from '@lsw/engine'
++import type { LineDef, Mood, Selector, Text, WorkDef } from '@lsw/engine'
++import type { ItemSpec } from './builder.ts'
+ 
+ /**
+  * [fromHour, toHour, anchor, activity, needs?]: hours 0..24, may wrap past midnight (21 → 5).
+  * `needs` names the thing the activity uses (an entity id) and what it must be (a selector):
+- * the fire she tends must be lit; if not, she is blocked.
++ * the fire she tends must be lit; if not, she is blocked. `work` is the work the activity is: real
++ * acts on what is about (world-model.md §6.10).
+  */
+-export type Slot = [number, number, string, string, { uses: string; need?: Selector }?]
++export type Slot = [number, number, string, string, { uses?: string; need?: Selector; work?: WorkDef[] }?]
+ 
+ export interface PersonDef {
+   id: string
+@@ -24,8 +26,10 @@ export interface PersonDef {
+   /** Schedule variants by key (most specific wins): 'fact:<key>', 'storm', 'rain', 'default'. Each covers the whole 24 hours. */
+   schedules: Record<string, Slot[]>
+   lines: LineDef[]
+-  /** Item forms the person carries. */
+-  items?: string[]
++  /** What the person carries (a woodcutter's axe). */
++  items?: ItemSpec[]
++  /** What the person is, beyond their role (the woodcutter's skill). */
++  tags?: string[]
+ }
+ 
+ /** A line: key, English, Chinese, and options (mood, once). */
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 9e459920..8c8c379a 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
+ import { tickAt, type AiData, type Entity, type MapMeta, type Pos, type SceneDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@lsw/engine'
+ import { BOSSES, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, type RawChunk } from '@lsw/content'
+ import { CATALOG } from '../../../client/src/assets/catalog.ts'
+-import { MapBuilder, linkEdge, reseed, rng } from './builder.ts'
++import { MapBuilder, itemOf, linkEdge, reseed, rng } from './builder.ts'
+ import { GROUND_YIELD, appears, clump, lay } from './kit.ts'
+ import { plantGarden } from './garden.ts'
+ import { EAST_ROAD, EMBERFALL, LAIR, MINE, PASS, buildEastRoad, buildEmberfall, buildLair, buildMine, buildPass } from './quest/maps.ts'
+@@ -279,6 +279,8 @@ function buildMeadow(): MapBuilder {
+   m.anchor('guard.post', 25, 25)
+   m.anchor('guard.home', 29, 9)
+   m.anchor('wood.pile', 9, 18)
++  // the wood pile Gus stacks his logs on (world-model.md §6.10: work is real)
++  m.fixture('fixture/container/woodpile', 9, 19, { id: 'village.woodpile', statuses: { open: -1 } })
+   m.anchor('wood.home', 8, 16)
+   m.anchor('lina.garden', 13, 18)
+   m.anchor('lina.home', 9, 9)
+@@ -359,11 +361,12 @@ function buildForest(): MapBuilder {
+       // inside, trees stand thick: two in five tiles
+       else if (rng.chance(0.4)) m.set(x, y, tree())
+     }
+-  // clearings, a trail that winds through them, and side trails off it
++  // clearings, a trail that winds through them, and side trails off it (the first is where the woodcutter works)
+   const wood = (t: string) => t === 'tree' || t === 'pine'
+   for (const [cx, cy, rx, ry] of [[23, 7, 3.2, 2.2], [13, 13, 3.6, 2.6], [27, 17, 3, 2.4], [10, 23, 3.4, 2.2], [31, 25, 2.8, 2]] as const) m.organic(cx, cy, rx, ry, 'grass', { only: wood, rough: 0.2 })
+   m.path([[23, 0], [23, 5], [20, 9], [15, 12], [17, 16], [24, 17], [27, 21], [20, 23], [12, 23]], 'path', 1, { edge: 'dirt', edgeP: 0.25 })
+   m.path([[27, 21], [31, 25]], 'path', 1)
++  m.anchor('woods.clearing', 23, 7)
+   m.path([[15, 12], [7, 9], [5, 15]], 'path', 1)
+   // the forest floor: leaves under the trees, ferns and moss in the shade, tufts in the clearings
+   const near = (x: number, y: number) => m.near(x, y, wood)
+@@ -401,7 +404,7 @@ function slots(p: PersonDef, key: string, list: Slot[], at: (name: string) => Po
+   }
+   const gap = covered.indexOf(false)
+   if (gap >= 0) throw new Error(`${p.id} schedule ${key} leaves hour ${gap} uncovered`)
+-  return list.map(([from, to, anchor, activity, needs]) => ({ from, to, ...at(anchor), activity, ...(needs && { uses: needs.uses, need: needs.need }) }))
++  return list.map(([from, to, anchor, activity, needs]) => ({ from, to, ...at(anchor), activity, ...(needs?.uses && { uses: needs.uses, need: needs.need }), ...(needs?.work && { work: needs.work }) }))
+ }
+ 
+ function person(p: PersonDef, at: (name: string) => Pos): Entity {
+@@ -416,6 +419,9 @@ function person(p: PersonDef, at: (name: string) => Pos): Entity {
+     place: { on: 'tile', map: first.map, x: first.x, y: first.y },
+     facing: 'down',
+     props: { age: p.age },
++    ...(p.tags && { tags: p.tags }),
++    // what they carry (addTree puts it in their bag)
++    ...(p.items && { _items: p.items.map((spec, i) => ({ id: `${p.id}.item${i}`, ...itemOf(spec), place: { on: 'inside' as const, holder: p.id } })) }),
+     npc: {
+       role: p.role,
+       schedule,

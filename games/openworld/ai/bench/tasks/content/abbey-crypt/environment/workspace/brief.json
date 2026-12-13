@@ -1,0 +1,53 @@
+{
+ "map": "abbey.crypt",
+ "name": "The Abbey Crypt",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   21,
+   32
+  ],
+  "height": [
+   18,
+   32
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/brazier",
+   "name": "brazier",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/fog",
+   "name": "wall of fog",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/undead",
+   "name": "undead",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 60
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 28
+  }
+ ]
+}

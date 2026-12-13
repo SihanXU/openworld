@@ -1,0 +1,1002 @@
+diff --git a/packages/agent/src/model.ts b/packages/agent/src/model.ts
+index a92c743f..050e6fad 100644
+--- a/packages/agent/src/model.ts
++++ b/packages/agent/src/model.ts
+@@ -409,7 +409,11 @@ function toolProtocol(tools: ToolSpec[]): string {
+ }
+ 
+ function toolCallsOf(text: string): ToolCall[] {
+-  const j = parseJson(text) as { tool_calls?: { name?: unknown; args?: unknown }[] } | undefined
++  let j = parseJson(text) as { tool_calls?: { name?: unknown; args?: unknown }[] } | undefined
++  // the protocol asks for the object alone, but a model may say a sentence first, braces and all:
++  // the call is the object that begins at "tool_calls"
++  const at = text.search(/\{\s*"tool_calls"\s*:/)
++  if (!Array.isArray(j?.tool_calls) && at > 0) j = parseJson(text.slice(at)) as typeof j
+   if (!j || !Array.isArray(j.tool_calls)) return []
+   return j.tool_calls
+     .filter((c) => typeof c?.name === 'string')
+diff --git a/packages/client/src/afterSave.ts b/packages/client/src/afterSave.ts
+new file mode 100644
+index 00000000..cb4d61a5
+--- /dev/null
++++ b/packages/client/src/afterSave.ts
+@@ -0,0 +1,26 @@
++// What waits for the game's save to be written: back to the title, whose slots are read from storage.
++// Opened at once, the title read the slot before the save arrived, and Continue loaded the minutes before.
++
++export class AfterSave {
++  private next?: { run: () => void; timer: ReturnType<typeof setTimeout> }
++
++  /** Run `fn` once the coming save is written, or after `ms` if none comes (nothing was saved: a fall). */
++  then(fn: () => void, ms = 2000): void {
++    this.cancel()
++    this.next = { run: fn, timer: setTimeout(() => this.written(), ms) }
++  }
++
++  /** A save is written: what waited for it runs, once. */
++  written(): void {
++    const n = this.next
++    if (!n) return
++    clearTimeout(n.timer)
++    this.next = undefined
++    n.run()
++  }
++
++  cancel(): void {
++    if (this.next) clearTimeout(this.next.timer)
++    this.next = undefined
++  }
++}
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index c1a362b0..3608830f 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -22,6 +22,7 @@ import { Menu } from './ui/menu.ts'
+ import { SkillBar } from './ui/skillbar.ts'
+ import { Tooltip } from './ui/tooltip.ts'
+ import { Minimap } from './ui/worldmap.ts'
++import { AfterSave } from './afterSave.ts'
+ import './styles.css'
+ import './ui/game.css'
+ 
+@@ -63,10 +64,10 @@ const menu = new Menu({
+   transfer: (from, item, all) => send({ t: 'transfer', from, item, all }),
+   closePanel: () => send({ t: 'closePanel' }),
+   save: () => send({ t: 'save' }),
+-  // back to the cover: the game is saved to its slot first
++  // back to the cover: the game is saved to its slot first, and the cover reads the slot once it is written
+   newGame: () => {
++    afterSave.then(() => void cover.show())
+     send({ t: 'save' })
+-    void cover.show()
+   },
+   toggleLocale: () => {
+     locale.set(locale.value === 'en' ? 'zh' : 'en')
+@@ -309,14 +310,19 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       dev.showValidation(m.id, m.result)
+       break
+     case 'saved':
+-      if (slot) void writeSlot(WORLD, slot, { save: m.save, summary: m.summary, savedAt: m.save.savedAt })
+-      void kvSet('library', m.library)
++      void (slot ? writeSlot(WORLD, slot, { save: m.save, summary: m.summary, savedAt: m.save.savedAt }) : Promise.resolve()).then(() => afterSave.written())
++      void kvSet('library', m.library).then(storeSeq)
+       // the tutorial on its own keeps no save; an automatic save says nothing
+       if (!cover.open && !quietSave && !m.auto) hud.message(slot ? t('savedSlot').replace('{n}', String(slot)) : locale.value === 'zh' ? '教程不保存进度。' : 'The tutorial keeps no save.', slot ? 'good' : undefined)
+       quietSave = false
+       break
+     case 'library':
+-      void kvSet('library', m.library)
++      void kvSet('library', m.library).then(storeSeq)
++      break
++    case 'synced':
++      // a position is only worth the library it was reached with: stored after it, if it changed
++      syncedTo = { url: m.url, seq: m.seq }
++      if (!m.changed) void storeSeq()
+       break
+     case 'modder':
+       dev.setModder(m)
+@@ -346,6 +352,19 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+ 
+ /** The slot being played (autosaves and the menu's Save write to it). */
+ let slot: Slot | undefined
++/** What waits for the save being written (back to the title). */
++const afterSave = new AfterSave()
++/** How far the stored library has synced this modder's shared log (another service's position is no use). */
++let syncedTo: { url: string; seq: number } | undefined
++async function storeSeq(): Promise<void> {
++  const s = syncedTo
++  syncedTo = undefined
++  if (s) await kvSet('librarySeq', s)
++}
++async function librarySeq(): Promise<number | undefined> {
++  const s = await kvGet<{ url: string; seq: number }>('librarySeq')
++  return s && MODDER && s.url === MODDER.replace(/\/+$/, '') ? s.seq : undefined
++}
+ /** The save the slot started from (undefined: a new game). */
+ let startingFrom: SaveData | undefined
+ /** The save right after loading is not announced. */
+@@ -363,7 +382,7 @@ const cover = new Cover(WORLD, {
+     quietSave = true
+     const library = await kvGet<LibraryData>('library')
+     const base = new URL(`${import.meta.env.BASE_URL}${WORLD}/`, location.href).href
+-    send({ t: 'init', base, save: data?.save, library, modder: MODDER, prefetch: PARAMS.get('prefetch') === '1', difficulty: game?.difficulty, start: game?.start })
++    send({ t: 'init', base, save: data?.save, library, librarySeq: await librarySeq(), modder: MODDER, prefetch: PARAMS.get('prefetch') === '1', difficulty: game?.difficulty, start: game?.start })
+   },
+   tutorial: async () => {
+     // its own run: nothing is saved, and the story's main line is not reached from it
+@@ -373,7 +392,7 @@ const cover = new Cover(WORLD, {
+     quietSave = true
+     const library = await kvGet<LibraryData>('library')
+     const base = new URL(`${import.meta.env.BASE_URL}${WORLD}/`, location.href).href
+-    send({ t: 'init', base, library, modder: MODDER, start: 'tutorial' })
++    send({ t: 'init', base, library, librarySeq: await librarySeq(), modder: MODDER, start: 'tutorial' })
+   },
+   toggleLocale: () => {
+     locale.set(locale.value === 'en' ? 'zh' : 'en')
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index 06c5b8aa..66e184c8 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -7,7 +7,7 @@ export type Tile = Aim
+ 
+ export type ToWorker =
+   | { t: 'skipLearning' }
+-  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string; /** true: prefetch undefined acts the pointer rests on (?prefetch=1; off by default) */ prefetch?: boolean; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string }
++  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** how far `library` has synced the modder's shared log (the same service's) */ librarySeq?: number; /** the modder service, if any */ modder?: string; /** true: prefetch undefined acts the pointer rests on (?prefetch=1; off by default) */ prefetch?: boolean; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string }
+   /** The one at the keys, fallen, rises again: where they fell, or at home (the death screen). */
+   | { t: 'respawn'; home: boolean }
+   /** Hold a direction (null: stop); `walk`: Shift, slower than the default run. */
+@@ -99,6 +99,8 @@ export interface LibraryView {
+ }
+ 
+ export type FromWorker =
++  /** The shared log synced this far from this service: the next load goes on from here. */
++  | { t: 'synced'; url: string; seq: number; /** the library changed: the position is stored with it, not before it */ changed: boolean }
+   | { t: 'placement'; preview: PlacementPreview }
+   | { t: 'ready'; stats: WorldIndex['stats']; name: WorldIndex['name']; resumed: boolean }
+   | { t: 'map'; map: MapData }
+diff --git a/packages/client/src/ui/common.ts b/packages/client/src/ui/common.ts
+index cdfe73ab..9b2182e5 100644
+--- a/packages/client/src/ui/common.ts
++++ b/packages/client/src/ui/common.ts
+@@ -94,6 +94,8 @@ const STRINGS: Record<string, [string, string]> = {
+   qReady: ['Ready to hand in', '可以交付'],
+   qNone: ['None', '暂无'],
+   qEmpty: ['No quests taken on. Look for a yellow "!" over someone\'s head, and press E.', '还没有接任务。找头顶有黄色"！"的人，按 E 接受。'],
++  qIdle: ['Nothing under way. Look for a yellow "!" over someone\'s head for more.', '没有进行中的任务。头顶有黄色"！"的人还有事相托。'],
++  qDone: ['Done', '已完成'],
+   zonePeaceful: ['Peaceful zone', '和平区域'],
+   zoneCombat: ['Combat zone · monsters at night', '战斗区域 · 夜间有怪物'],
+   worldMap: ['World map', '世界地图'],
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index 9257da83..11376cf1 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -255,7 +255,7 @@ export class Menu {
+     if (f.container && !this.chestOpen) ($('#chest').classList.remove('hidden'), (this.chestSig = ''))
+     if (!f.container && this.chestOpen) $('#chest').classList.add('hidden')
+     if (this.chestOpen) this.renderChest(f)
+-    if (this.menuOpen && (this.tab === 'inventory' || this.tab === 'craft')) this.renderLive()
++    if (this.menuOpen && (this.tab === 'inventory' || this.tab === 'craft' || this.tab === 'shop')) this.renderLive()
+     if (this.journalOpen && this.library && this.library.version !== this.journalLib) this.renderJournal()
+     if (this.skillsOpen) this.skills.render(f)
+     if (this.profession.open) this.profession.render(f)
+@@ -333,7 +333,7 @@ export class Menu {
+   }
+ 
+   private sigOf(f: Frame): string {
+-    return `${this.tab}|${locale.value}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${f.player.offhand?.id}:${f.player.offhand?.works}|${Object.entries(f.player.worn ?? {}).map(([k, v]) => k + v.id).join()}|${this.picked}`
++    return `${this.tab}|${locale.value}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${f.player.offhand?.id}:${f.player.offhand?.works}|${Object.entries(f.player.worn ?? {}).map(([k, v]) => k + v.id).join()}|${f.player.stations.join()}|${this.picked}`
+   }
+ 
+   // ---------------------------------------------------------------- inventory
+diff --git a/packages/client/src/ui/questlog.ts b/packages/client/src/ui/questlog.ts
+index 3a0af9b3..603598db 100644
+--- a/packages/client/src/ui/questlog.ts
++++ b/packages/client/src/ui/questlog.ts
+@@ -1,5 +1,5 @@
+ // The quest log (L, or its button bottom right): the quests taken on, grouped main / side /
+-// repeat, each with what it is about and how far each goal is; "ready" when it can be handed in.
++// repeat, each with what it is about and how far each goal is; "ready" when it can be handed in; then what is done.
+ 
+ import type { Frame, QuestView } from '@lsw/engine'
+ import { $, esc, t, tx } from './common.ts'
+@@ -26,7 +26,8 @@ export class QuestLog {
+ 
+   render(f: Frame): void {
+     const log = f.quests?.log ?? []
+-    const sig = JSON.stringify(log) + t('qTitle')
++    const done = f.quests?.done ?? []
++    const sig = JSON.stringify(log) + JSON.stringify(done) + t('qTitle')
+     if (sig === this.sig) return
+     this.sig = sig
+     const card = (q: QuestView) => `<div class="ql-quest ${q.kind}${q.status === 'ready' ? ' ready' : ''}">
+@@ -38,9 +39,11 @@ export class QuestLog {
+       const qs = log.filter((q) => q.kind === k)
+       return `<section class="ql-group ${k}"><h4><span class="ql-tag ${k}">${t(`q_${k}`)}</span></h4>${qs.length ? qs.map(card).join('') : `<div class="ql-none">${t('qNone')}</div>`}</section>`
+     }).join('')
++    // what is done stays in the log, by title, last (at the finale the log is not empty)
++    const finished = done.length ? `<section class="ql-group done"><h4><span class="ql-tag done">${t('qDone')}</span></h4><ul class="ql-done">${done.map((q) => `<li class="${q.kind}">✓ ${esc(tx(q.title))}</li>`).join('')}</ul></section>` : ''
+     this.host.innerHTML = `<div class="sheet wood ql-sheet">
+       <div class="tabs-row"><span class="sk-title">${t('qTitle')}</span><button class="x" id="qlClose">✕</button></div>
+-      <div class="tab-body">${log.length ? '' : `<div class="ql-empty">${t('qEmpty')}</div>`}${groups}</div></div>`
++      <div class="tab-body">${log.length ? '' : `<div class="ql-empty">${t(done.length ? 'qIdle' : 'qEmpty')}</div>`}${groups}${finished}</div></div>`
+     $('#qlClose').onclick = () => this.close()
+   }
+ }
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 837acfd2..7af86a27 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -33,6 +33,7 @@ import {
+   type PlacementPreview,
+   restoreLibrary,
+   CEILING,
++  TICKS_PER_HOUR,
+ } from '@lsw/engine'
+ import { BASE_RULES, BOSS_LAYOUT, createBoss, COMPANION_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, PROLOGUE_DONE, RECIPE_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateCompanion, migrateFirstlight, wildChunkFor, type RawChunk } from '@lsw/content'
+ import type { Atlas, AtlasMap, FromWorker, LibraryView, RecordView, SaveSummary, Tile, ToWorker } from './protocol.ts'
+@@ -98,10 +99,11 @@ const prefetched = new Set<string>()
+ let prefetching = false
+ 
+ /** Probe the service; if it answers, undefined interactions go to it and the shared library syncs from it. */
+-async function connectModder(url: string): Promise<void> {
++async function connectModder(url: string, since = 0): Promise<void> {
+   if (syncTimer) clearInterval(syncTimer)
+   modderUrl = url.replace(/\/+$/, '')
+-  modderSeq = 0
++  // the library restored has the log up to `since` in it already: only what came after is new
++  modderSeq = since
+   if (!modderUrl || !game) return
+   try {
+     const health = (await (await fetch(`${modderUrl}/health`, { signal: AbortSignal.timeout(2500) })).json()) as { model?: string | null }
+@@ -200,13 +202,19 @@ async function syncLibrary(): Promise<void> {
+   if (!game || !modderUrl) return
+   try {
+     const log = (await (await fetch(`${modderUrl}/patches?since=${modderSeq}`, { signal: AbortSignal.timeout(5000) })).json()) as { seq: number; entries: PatchLogEntry[] }
++    // a log shorter than where we were is another log (the service started anew): sync it from the start
++    if (log.seq < modderSeq) {
++      modderSeq = 0
++      return syncLibrary()
++    }
+     const lib = game.engine.lib
+     const before = lib.version
+     for (const e of log.entries) {
+       if ('remove' in e) {
+         if (lib.rules.get(e.remove)?.source?.origin === 'patch') lib.remove(e.remove)
+-      } else game.mods.submit(undefined, e.patch, e.scenario)
++      } else game.mods.submit(undefined, e.patch, e.scenario, e.request)
+     }
++    if (log.seq !== modderSeq) post({ t: 'synced', url: modderUrl, seq: log.seq, changed: lib.version !== before })
+     modderSeq = log.seq
+     if (lib.version !== before) sendRecords()
+   } catch {
+@@ -312,6 +320,9 @@ async function atlas(): Promise<Atlas | undefined> {
+   const named = new Map((index.waypoints ?? []).map((x) => [x.id, x.name]))
+   const stones = waypoints(game.engine).map(({ e, attuned }) => ({ id: e.id, map: (e.place as { map: string }).map, x: (e.place as { x: number }).x, y: (e.place as { y: number }).y, name: named.get(e.id) ?? e.name ?? { en: 'Waypoint', zh: '传送雕像' }, attuned }))
+   const pos = w.posOf(w.player)!
++  // a place off the world's layout (the tutorial's clearing) with nothing else seen yet: it is the map, alone
++  const here = index.maps.find((m) => m.id === pos.map)
++  if (!maps.length && here && w.state.maps[here.id]) maps.push({ id: here.id, name: here.name, at: { x: 0, y: 0 }, width: here.width, height: here.height, terrain: w.state.maps[here.id]!.terrain })
+   return { maps, waypoints: stones, here: { map: pos.map, x: pos.x, y: pos.y } }
+ }
+ 
+@@ -497,6 +508,8 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+     game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact('game.difficulty', init.difficulty ?? 'normal')))
+   }
+   game.worldVersion = index.version
++  // a night's sleep (a long step) passes a game hour a tick: the screen keeps up, and one lies asleep all the while
++  game.engine.fastForwardChunk = TICKS_PER_HOUR
+   // every skill the tree has, so a skill set in the bar can be cast from a loaded game (actives.ts)
+   for (const s of SKILLS) game.engine.skills.set(s.id, s)
+   game.mods.onChange = () => sendRecords()
+@@ -506,7 +519,7 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+   artSent.clear()
+   sendArts()
+   sendRecords()
+-  void connectModder(init.modder ?? modderUrl)
++  void connectModder(init.modder ?? modderUrl, init.library ? init.librarySeq : 0)
+   if (timer) clearInterval(timer)
+   timer = setInterval(() => {
+     try {
+@@ -711,7 +724,12 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         if (m.op === 'teleport') eng.author(() => eng.travel(w.player, { map: m.map ?? w.posOf(w.player)!.map, x: m.x, y: m.y }))
+         // into the bag, and onto a slot of it (the bag shows its slots)
+         if (m.op === 'give') eng.author(() => (w.create(m.type, { on: 'inside', holder: w.state.player }, m.tags ? { tags: m.tags } : {}), eng.controls.sync()))
+-        if (m.op === 'hour') w.state.tick = tickAt(w.calendar().day, m.hour)
++        // the hour only goes forward (the next time it comes round): cooldowns and timers are ticks, and a clock
++        // put back left them in the future (one could not move, nor strike, until it caught up)
++        if (m.op === 'hour') {
++          const today = tickAt(w.calendar().day, m.hour)
++          w.state.tick = today >= w.state.tick ? today : tickAt(w.calendar().day + 1, m.hour)
++        }
+         if (m.op === 'hurt') eng.author(() => eng.hurt(w.player, m.amount, undefined, true))
+         // a boss again (the dev's hand): to its map first; it is set down once that map is loaded (`loop`)
+         if (m.op === 'summon') {
+diff --git a/packages/content/src/construction.ts b/packages/content/src/construction.ts
+index 6e5f3f02..3d4fb559 100644
+--- a/packages/content/src/construction.ts
++++ b/packages/content/src/construction.ts
+@@ -22,11 +22,11 @@ export const BUILDINGS: PlacementRecipe[] = [
+     [put(0, SET_DOWN, 'tile'), put(0, 'build/'), put(1, 'build/'), put(1, 'build/')]),
+   building('crate', 'Crate', '板条箱', 'Compact storage. Leave build mode and press E to open.', '小型储物空间。退出建筑模式后按 E 打开。', 'fixture/container/crate',
+     [material('plank', 'Plank', '木板', 2), hammer], [put(0, SET_DOWN, 'tile'), put(0, 'build/'), hit(1, 'build/')]),
+-  building('chest', 'Wooden Chest', '木箱', 'Larger storage for a growing camp.', '更大的储物空间，适合营地物资。', 'fixture/container/chest',
++  building('chest', 'Wooden Chest', '箱子', 'Larger storage for a growing camp.', '更大的储物空间，适合营地物资。', 'fixture/container/chest',
+     [material('plank', 'Plank', '木板', 4), hammer], [put(0, SET_DOWN, 'tile'), put(0, 'build/'), put(0, 'build/'), put(0, 'build/'), hit(1, 'build/')]),
+   building('fence', 'Fence', '栅栏', 'Blocks passage. Place several to mark a garden.', '阻挡通行，可连续放置围出菜圃。', 'fixture/fence',
+     [material('stick', 'Stick', '树枝', 2), hammer], [put(0, SET_DOWN, 'tile'), put(0, 'build/'), hit(1, 'build/')]),
+-  building('sign', 'Sign', '路牌', 'A blank sign; write on it with a quill and ink.', '空白路牌，携带墨水后可用羽毛笔题字。', 'fixture/sign',
++  building('sign', 'Sign', '告示牌', 'A blank sign; write on it with a quill and ink.', '空白告示牌，携带墨水后可用羽毛笔题字。', 'fixture/sign',
+     [material('stick', 'Stick', '树枝', 1), material('plank', 'Plank', '木板', 1), hammer], [put(0, SET_DOWN, 'tile'), put(1, 'build/'), hit(2, 'build/')]),
+ ]
+ 
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index a5d7081c..da3a4014 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -89,6 +89,9 @@ const GROWS_INTO_TREE: StageDef = { into: 'tile/tree', lasts: TREE_GROWS, needs:
+ const GROWS_UP = 2 * TICKS_PER_DAY
+ /** A hen lays an egg every three game hours. */
+ export const LAYS_EVERY = 1800
++/** A hen does not lay while this many eggs lie about her map: uncollected, they would pile up without end. */
++export const EGGS_LIE = 12
++const LAYS: StageDef = { lasts: LAYS_EVERY, yields: [{ type: 'item/food/egg/raw' }], needs: { count: { role: 'host', in: 'map', match: { type: 'item/food/egg' }, cmp: { lt: EGGS_LIE } } } }
+ 
+ /** How many night-born walk a map at once, and how often (ticks) another may come (world-model.md §6.9). */
+ export const NIGHT_CAP = 4
+@@ -323,7 +326,7 @@ const actorTypes: TypeDef[] = [
+   // the meadow's animals: passive, they run when struck, and leave food behind (drop × drops)
+   P('actor/creature/animal', 'animal', '动物', { tags: ['animal'], props: { behaviour: 'passive', temper: 'wary', sight: 4 } }),
+   P('actor/creature/animal/cow', 'cow', '牛', { tags: ['livestock', 'furry'], sprite: 'creature:cow', props: { hp: 10, maxHp: 10, atk: 0, speed: 7, babyType: 'actor/creature/animal/calf' }, makeup: [{ type: 'item/food/meat/raw', count: 4 }] }),
+-  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', stage: { lasts: LAYS_EVERY, yields: [{ type: 'item/food/egg/raw' }] }, props: { hp: 4, maxHp: 4, atk: 0, speed: 5, babyType: 'actor/creature/animal/chick' }, makeup: [{ type: 'item/food/chicken/raw', count: 2 }] }),
++  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', stage: LAYS, props: { hp: 4, maxHp: 4, atk: 0, speed: 5, babyType: 'actor/creature/animal/chick' }, makeup: [{ type: 'item/food/chicken/raw', count: 2 }] }),
+   // the young of a pair fed together (homestead.ts, Minecraft's breeding): they grow up in two days
+   P('actor/creature/animal/calf', 'calf', '小牛', { tags: ['livestock', 'furry', 'young'], sprite: 'creature:calf', stage: { lasts: GROWS_UP, into: 'actor/creature/animal/cow' }, props: { hp: 5, maxHp: 5, atk: 0, speed: 6 }, makeup: [{ type: 'item/food/meat/raw', count: 1 }] }),
+   P('actor/creature/animal/chick', 'chick', '小鸡', { tags: ['bird', 'feathered', 'young'], sprite: 'creature:chick', stage: { lasts: GROWS_UP, into: 'actor/creature/animal/chicken' }, props: { hp: 2, maxHp: 2, atk: 0, speed: 4 }, makeup: [{ type: 'item/material/feather', count: 1 }] }),
+@@ -407,7 +410,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/furniture/cart', 'handcart', '手推车', ['surface']),
+   F('fixture/furniture/cart/flowers', 'flower cart', '花车', ['plant', 'flower'], { sprite: 'fixture:flower_cart' }),
+   F('fixture/light', 'light', '灯', []),
+-  F('fixture/light/campfire', 'campfire', '篝火', ['lightable', 'cookware'], { solid: true, props: { material: 'stone', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 2 }] }),
++  F('fixture/light/campfire', 'campfire', '营火', ['lightable', 'cookware'], { solid: true, props: { material: 'stone', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 2 }] }),
+   F('fixture/light/brazier', 'brazier', '火盆', ['lightable', 'metal', 'conductive', 'cookware'], { solid: true }),
+   F('fixture/light/lamppost', 'lamp post', '路灯', ['lightable', 'metal', 'conductive'], { solid: true }),
+   F('fixture/light/candles', 'candles', '烛台', ['lightable'], { solid: true }),
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 846e7ebe..37aa27bc 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -563,7 +563,12 @@ const INSTRUMENTS: Rule[] = [
+     // (a blow is never a dressing: a helmet swung at a slime is a blow, as anything swung is)
+     tree: IF(param('attack', true), 'inherit', IF(
+       { same: ['actor', 'target'] },
+-      AS(L('Put on {instrument}', '穿上{instrument}'), DO(emit('offered', 'target', { wear: true }, { item: 'host' }))),
++      // on oneself: put on, or taken off when it is on (a weapon taken up, or put away)
++      IF(
++        { worn: 'host' },
++        IF(tag('host', 'weapon'), AS(L('Put away {instrument}', '收起{instrument}'), DO(emit('offered', 'target', { wear: true }, { item: 'host' }))), AS(L('Take off {instrument}', '脱下{instrument}'), DO(emit('offered', 'target', { wear: true }, { item: 'host' })))),
++        IF(tag('host', 'weapon'), AS(L('Wield {instrument}', '装备{instrument}'), DO(emit('offered', 'target', { wear: true }, { item: 'host' }))), AS(L('Put on {instrument}', '穿上{instrument}'), DO(emit('offered', 'target', { wear: true }, { item: 'host' })))),
++      ),
+       // (a weapon is not put on another: used on them, it is what it is — a blow, or what its own rules say)
+       IF(all(is('target', { type: 'actor' }), not(tag('host', 'weapon'))), AS(L('Put {instrument} on {target}', '给{target}穿上{instrument}'), DO(emit('offered', 'target', { wear: true }, { item: 'host' }))), 'inherit'),
+     )),
+@@ -939,10 +944,19 @@ const GROUND: Rule[] = [
+   rule({
+     id: 'element/freeze-water',
+     label: L('Freeze {target}', '冻住{target}'),
+-    doc: 'Ice turns water into walkable ice, spreading a little; that ice thaws in time.',
++    doc: 'Ice turns water into walkable ice, spreading a little (the cast\'s own cell spreads to those beside it, and no further); that ice thaws in time.',
+     host: { type: 'tile/water' },
+     on: 'impulse/element',
+-    tree: IF(param('element', 'ice'), DO({ op: 'transform', into: 'tile/ice' }, add('chilled'), emit('element', { area: { radius: 1 } }, { element: 'ice', power: 1 }, { chance: 0.7, filter: { type: 'tile/water' } }), vfx('frost')), 'inherit'),
++    // only a strong frost (a cast, power 2 and up) spreads, and what it spreads is weak: one cast is a few cells, not a river
++    tree: IF(
++      param('element', 'ice'),
++      IF(
++        { param: { key: 'power', cmp: { gte: 2 } } },
++        DO({ op: 'transform', into: 'tile/ice' }, add('chilled'), emit('element', { area: { radius: 1 } }, { element: 'ice', power: 1 }, { chance: 0.7, filter: { type: 'tile/water' } }), vfx('frost')),
++        DO({ op: 'transform', into: 'tile/ice' }, add('chilled'), vfx('frost')),
++      ),
++      'inherit',
++    ),
+   }),
+   rule({
+     id: 'element/thaw-ice',
+@@ -1247,7 +1261,7 @@ const BUILD: Rule[] = [
+     on: 'impulse/receive',
+     tree: IF(
+       param('what', 'stick'),
+-      IF({ prop: { role: 'host', key: 'sticks', cmp: 0 } }, DO({ op: 'setProp', key: 'sticks', value: 1 }, log('One more stick.', '再加一根树枝。')), DO({ op: 'transform', into: 'fixture/light/campfire' }, vfx('dust'), log('A campfire, ready to light.', '篝火搭好了，可以点了。'))),
++      IF({ prop: { role: 'host', key: 'sticks', cmp: 0 } }, DO({ op: 'setProp', key: 'sticks', value: 1 }, log('One more stick.', '再加一根树枝。')), DO({ op: 'transform', into: 'fixture/light/campfire' }, vfx('dust'), log('A campfire, ready to light.', '营火搭好了，可以点了。'))),
+       'inherit',
+     ),
+   }),
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 7dab65c7..a448294f 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -5,7 +5,7 @@
+ import type { Engine } from './engine.ts'
+ import { evalCond, matchSelector, rolesOf } from './rules.ts'
+ import type { AiData, Amount, Effect, EmitTo, Entity, GameEvent, Impulse, Place, Pos, PropValue, Ref, RoleName, RoleRef, Text } from './types.ts'
+-import { GIVEN_LINE, chooseLine, raiseTopic } from './people.ts'
++import { GIVEN_LINE, chooseLine, memoryOf, raiseTopic } from './people.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
+ import { cannotRead, gainXp, learnSkill, readSkill } from './progression.ts'
+ import { BOON_PREFIX, activeBoon, boonsOf, leaderOf, nearAttunedWaypoint } from './boons.ts'
+@@ -250,7 +250,13 @@ export class EffectRunner {
+         // it faced, as one set down does (its front toward them); one that turned already keeps its way
+         const maker = ev.cause ? w.get(ev.cause) : undefined
+         if (p && !host.facing && w.hasTag(host, 'turns') && maker?.facing) host.facing = maker.facing
+-        delete host.name
++        // its name was its old form's: what it is made of and how well stay in the new one's (a master
++        // bucket filled is a master bucket of water); a name that said neither goes
++        const quality = (w.onto.data.qualities ?? []).find((q) => q.tag && w.hasTag(host, q.tag))
++        const material = (host.tags ?? []).find((t) => t.startsWith('material:'))?.slice('material:'.length)
++        const renamed = madeOf(w.onto.data, w.onto, into, material, quality?.id).name
++        if (renamed) host.name = renamed
++        else delete host.name
+         // a thing become another is whole as what it is now (a felled tree's stump, a regrown tree)
+         if (host.props?.hp !== undefined && w.onto.resolve(into).props.maxHp !== undefined) w.setProp(host, 'hp', undefined)
+         eng.touch({ e: host.id })
+@@ -358,7 +364,10 @@ export class EffectRunner {
+         }
+         if (on) w.setProp(host, key, undefined)
+         else eng.setProp(host, key, item.id, ev)
+-        w.fx.push({ t: 'log', text: on ? { en: `You take off ${eng.nameOf({ e: item.id }, 'en')}.`, zh: `你脱下了${eng.nameOf({ e: item.id }, 'zh')}。` } : { en: `You put on ${eng.nameOf({ e: item.id }, 'en')}.`, zh: `你穿上了${eng.nameOf({ e: item.id }, 'zh')}。` } })
++        // a weapon is taken up and put away, not put on
++        const weapon = w.hasTag(item, 'weapon')
++        const nm = (l: 'en' | 'zh') => eng.nameOf({ e: item.id }, l)
++        w.fx.push({ t: 'log', text: on ? (weapon ? { en: `You put ${nm('en')} away.`, zh: `你收起了${nm('zh')}。` } : { en: `You take off ${nm('en')}.`, zh: `你脱下了${nm('zh')}。` }) : weapon ? { en: `You take up ${nm('en')}.`, zh: `你装备了${nm('zh')}。` } : { en: `You put on ${nm('en')}.`, zh: `你穿上了${nm('zh')}。` } })
+         return
+       }
+       case 'sleep': {
+@@ -398,13 +407,17 @@ export class EffectRunner {
+         const at = w.posOf(host)
+         const rate = w.onto.data.params?.recovery ?? 1
+         const material = [...(host.tags ?? []), ...w.onto.resolve(host.type).tags].find((t) => t.startsWith('material:'))
++        // what it leaves keeps its storey only where a floor other than itself is there to hold it (a
++        // floor that broke leaves nothing to lie on): else it lands on the first floor below
++        let z = at?.z ?? 0
++        while (at && z > 0 && !w.entitiesAt(at.map, at.x, at.y, z).some((o) => o.id !== host.id && w.spacesOf(o).includes('floor'))) z--
+         if (at)
+           for (const [i, part] of (w.onto.resolve(host.type).makeup ?? []).entries()) {
+             // the expected count: whole parts, and the fraction by chance
+             const expect = (part.count * (part.chance ?? 1) * rate) / Math.max(1, w.onto.resolve(host.type).yields ?? 1)
+             const n = this.most(Math.floor(expect) + (w.chance(eff, expect - Math.floor(expect), i) ? 1 : 0), 'a breakdown')
+             for (let i = 0; i < n; i++) {
+-              const made = w.create(part.type, { on: 'tile', map: at.map, x: at.x, y: at.y, ...(at.z && { z: at.z }) }, material && w.onto.resolve(part.type).tags.includes('portable') ? { tags: [material] } : {})
++              const made = w.create(part.type, { on: 'tile', map: at.map, x: at.x, y: at.y, ...(z && { z }) }, material && w.onto.resolve(part.type).tags.includes('portable') ? { tags: [material] } : {})
+               eng.touch({ e: made.id })
+               // it pops out for the magnet, as anything a rule drops (what a body leaves lies still: taken with F)
+               if (w.isPortable(made) && !eff.still) made.dropped = true
+@@ -414,7 +427,7 @@ export class EffectRunner {
+         for (const id of [...(host.contents ?? []), ...(host.held ? [host.held] : [])]) {
+           const c = w.get(id)
+           if (!c || !at) continue
+-          w.place(c, { on: 'tile', map: at.map, x: at.x, y: at.y, ...(at.z && { z: at.z }) })
++          w.place(c, { on: 'tile', map: at.map, x: at.x, y: at.y, ...(z && { z }) })
+           eng.touch({ e: c.id })
+           if (!eff.still) c.dropped = true
+         }
+@@ -515,6 +528,8 @@ export class EffectRunner {
+         if (business === 'story')
+           eng.queue({ kind: 'impulse/notify', host: { e: 'story' }, roles: { actor: a, source: ev.host }, params: { what: 'quest' }, cause: ev.cause, origin: ev.origin, depth: (ev.depth ?? 0) + 1 })
+         else this.apply({ op: 'say', text: business ?? '@line' }, ev)
++        // business talked over is a meeting too: their first-meeting line is not kept for after it
++        if (business && host?.npc) { const mem = memoryOf(host); mem.talked ??= w.calendar().day }
+         return
+       }
+       case 'quests':
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 67140b01..54fa8bf4 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -116,6 +116,11 @@ export class Engine {
+   pendingTransition?: { map: string; x: number; y: number; entry?: Entry }
+   /** Ticks to run at once at the end of this tick: a long step (the overworld) passing (world-model.md §6.11). */
+   private fastForward = 0
++  /**
++   * At most this many ticks of a long step pass in one tick (the worker sets it: the screen keeps up,
++   * the clock is seen to run and one lies asleep all the while); unset, they pass at once.
++   */
++  fastForwardChunk?: number
+   /** Resolution trace of the last dispatched events (for tests and the dev panel). */
+   trace: { ev: GameEvent; rule?: string; defined: boolean }[] = []
+   /** How many entries the trace has ever taken (it keeps only the last 300): what came after a mark is the last `traced - mark`. */
+@@ -1395,13 +1400,16 @@ export class Engine {
+     this.controls.keep()
+     // a long step's time passes now, all at once; harm stops it (world-model.md §6.11)
+     if (this.fastForward > 0) {
+-      const n = this.fastForward
++      const total = this.fastForward
++      const n = Math.min(total, this.fastForwardChunk ?? total)
+       this.fastForward = 0
+       const p = this.world.player
+       const hp = w.num(p, 'hp')
++      let stopped = false
+       for (let i = 0; i < n; i++) {
+         this.tick()
+         if (w.num(p, 'hp') < hp) {
++          stopped = true
+           // asleep, one wakes (hunger, or something at one's bed); on the road, one stops
+           const asleep = w.hasStatus({ e: p.id }, 'asleep')
+           if (asleep) this.write(() => w.clearStatus({ e: p.id }, 'asleep'))
+@@ -1413,6 +1421,8 @@ export class Engine {
+           break
+         }
+       }
++      // what is left passes in the next ticks, unless harm stopped it (or another long step began)
++      if (!stopped && this.fastForward === 0) this.fastForward = total - n
+     }
+   }
+ 
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 5b5a5b01..82de2397 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -273,12 +273,13 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+       '{chance:p}',
+       '{hour:{from,to}}',
+       "{night: true|false} — it is night (or day), as long as the story's night has grown (it lengthens as the seals fall)",
+-      "{count:{role, in: contents|tile, match?: Selector, cmp: Bounds}} — how many things are in a role's contents (or on its tile besides itself)",
++      "{count:{role, in: contents|tile|map, match?: Selector, cmp: Bounds}} — how many things are in a role's contents (or on its tile besides itself, or lie anywhere on its map besides itself)",
+       '{topic:id} — something that happened is still fresh',
+       '{weather:[sun|cloud|rain|storm|fog]} — the weather now',
+       '{exists: Selector} — something matching it exists anywhere in the world',
+       '{outdoors:true} — the host is out under the sky',
+       "{makeup: role} — the role's type says what it is made of (its makeup: what it leaves when it breaks)",
++      "{worn: role} — the role's thing is worn (or wielded) by the one who carries it",
+       "{rel: {role, how}} — the role has that relation now: on (stands on something), support (something holds it up), in-region …",
+       '{fighting: role} — the role is fighting: it struck at an actor, was struck by one, or a hostile one came after it, in the last five seconds',
+     ],
+@@ -535,9 +536,11 @@ export class ModPort implements UndefinedSink {
+   /** Validate and apply a patch for a request (or, with id undefined, a free-standing patch). */
+   /**
+    * Validate a patch and take it. A patch for a request of this port is checked in that request's
+-   * scene; one from elsewhere (the shared library, a prefetch) in the scene it came with.
++   * scene; one from elsewhere (the shared library, a prefetch) in the scene it came with. `answers`:
++   * the request a shared patch was made for; one of this port's own (a revision of its answer) is
++   * credited to it.
+    */
+-  submit(id: string | undefined, patch: Patch, scenario?: Scenario): ValidationResult {
++  submit(id: string | undefined, patch: Patch, scenario?: Scenario, answers?: string): ValidationResult {
+     const eng = this.eng
+     const w = eng.world
+     const rec = id ? this.get(id) : undefined
+@@ -590,7 +593,9 @@ export class ModPort implements UndefinedSink {
+     const trigger = rec?.origin ?? patch.trigger ?? a0trigger(patch)
+     for (const a of patch.artifacts) {
+       if (a.kind !== 'rule') continue
+-      const rule: Rule = { ...a.rule, source: { origin: 'patch', request: id, author: patch.author ?? 'manual', at: now, note: patch.note, trigger } }
++      // a shared patch that answers a request of this game's (a revision of one's own) is credited to it
++      const request = id ?? (answers && this.get(answers) ? answers : undefined)
++      const rule: Rule = { ...a.rule, source: { origin: 'patch', request, author: patch.author ?? 'manual', at: now, note: patch.note, trigger } }
+       eng.lib.add(rule, now)
+       ruleIds.push(rule.id)
+     }
+@@ -1014,6 +1019,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     }
+     if ('none' in c) return role(c.none, `${where}.none`)
+     if ('makeup' in c) return role(c.makeup, `${where}.makeup`)
++    if ('worn' in c) return role(c.worn, `${where}.worn`)
+     if ('rel' in c) return role(c.rel.role, `${where}.rel.role`)
+     if ('fighting' in c) return role(c.fighting, `${where}.fighting`)
+     if ('same' in c) return c.same.forEach((r, i) => role(r, `${where}.same[${i}]`))
+@@ -1030,7 +1036,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if ('count' in c) {
+       const k = c.count
+       role(k.role, `${where}.count.role`)
+-      if (k.in !== 'contents' && k.in !== 'tile') errors.push(`${where}.count.in must be contents|tile`)
++      if (k.in !== 'contents' && k.in !== 'tile' && k.in !== 'map') errors.push(`${where}.count.in must be contents|tile|map`)
+       checkSel(k.match, `${where}.count.match`)
+       if (!Object.keys(k.cmp ?? {}).length) errors.push(`${where}.count.cmp needs a bound`)
+       for (const b of Object.keys(k.cmp ?? {})) if (!BOUNDS.has(b)) errors.push(`${where}.count.cmp.${b}: a bound is eq|gt|gte|lt|lte`)
+diff --git a/packages/engine/src/quests.ts b/packages/engine/src/quests.ts
+index c175c128..13388a2a 100644
+--- a/packages/engine/src/quests.ts
++++ b/packages/engine/src/quests.ts
+@@ -152,6 +152,11 @@ export class Quests {
+       .map(({ q, status }) => ({ id: q.id, kind: q.kind, title: q.title, summary: q.summary, status, giver: q.giver, goals: q.goals.map((g) => ({ label: g.label, ...this.progress(q, g) })) }))
+   }
+ 
++  /** The quests the player has finished, by title (the log's last part: what one has done, at the finale too). */
++  done(): Pick<QuestView, 'id' | 'kind' | 'title'>[] {
++    return this.defs.filter((q) => this.w.fact(`q.${q.id}`) === 'done').map((q) => ({ id: q.id, kind: q.kind, title: q.title }))
++  }
++
+   /**
+    * What a person spoken to has with the speaker: something to hand in, to take on, a talk goal
+    * (the story settles these), or only a word on how it goes. Read only: the person's own rule.
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 3298807b..f0e2d530 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -101,6 +101,12 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     const e = roles[c.rel.role]?.entity
+     return !!e && world.relationsOf(e).some((k) => k.startsWith(`${c.rel.how}|`))
+   }
++  if ('worn' in c) {
++    const e = roles[c.worn]?.entity
++    const holder = e && (e.place.on === 'inside' || e.place.on === 'hand') ? world.get(e.place.holder) : undefined
++    const slot = e && world.prop(e, 'slot')
++    return !!e && !!holder && typeof slot === 'string' && world.wearKeys(slot).some((k) => world.prop(holder, k) === e.id)
++  }
+   if ('makeup' in c) {
+     const v = roles[c.makeup]
+     return !!v && !!world.onto.resolve(v.type).makeup?.length
+@@ -124,12 +130,13 @@ export function sameRef(a: View, b: View): boolean {
+ }
+ 
+ /** Things in a role's contents, or lying on its tile besides the role itself (not the ground there), that match a selector. */
+-export function countAt(v: View, where: 'contents' | 'tile', match: Selector | undefined, world: World): number {
++export function countAt(v: View, where: 'contents' | 'tile' | 'map', match: Selector | undefined, world: World): number {
+   let ids: Iterable<string>
+   if (where === 'contents') ids = v.entity?.contents ?? []
+   else {
+     const p = world.refPos(v.ref)
+-    ids = p ? world.placedAt(p.map, p.x, p.y).map((e) => e.id) : []
++    // its cell, or everything lying on its map (in the open: not what is carried or held)
++    ids = !p ? [] : where === 'map' ? world.entitiesOnMap(p.map).filter((e) => e.place.on === 'tile').map((e) => e.id) : world.placedAt(p.map, p.x, p.y).map((e) => e.id)
+   }
+   let n = 0
+   for (const id of ids) if (id !== v.id && matchSelector(match, world.view({ e: id }))) n++
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index 4eba4108..273f15f9 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -20,6 +20,9 @@ export interface ReplayResult {
+ }
+ 
+ export function buildSandbox(sc: Scenario, ontology: Ontology, lib: RuleLibrary): Engine {
++  // a scenario written by hand (a rule's test) that is not one is said so, with what one is, not met with a crash deep inside
++  const why = scenarioShape(sc)
++  if (why) throw new Error(why)
+   const rows = sc.terrain ?? Array.from({ length: 5 }, () => Array(5).fill('grass'))
+   const height = rows.length
+   const width = rows[0].length
+@@ -309,6 +312,18 @@ export function chainLoop(eng: Engine, ev: GameEvent): string | undefined {
+   return undefined
+ }
+ 
++/** What is wrong with the shape of a scenario, if anything (a test's `given` must be one, written out). */
++export function scenarioShape(sc: unknown): string | undefined {
++  const want = 'a scenario is {terrain?: string[][] (rows of terrain ids), entities: [{key, type, x, y, …}], event: {kind, host, …}}, written out in full'
++  if (!sc || typeof sc !== 'object') return `not a scenario: ${JSON.stringify(sc)?.slice(0, 60)}; ${want}`
++  const s = sc as Partial<Scenario> & Record<string, unknown>
++  if (!Array.isArray(s.entities)) return `not a scenario (no entities list; keys: ${Object.keys(s).join(', ') || 'none'}); ${want}`
++  if (s.terrain !== undefined && !(Array.isArray(s.terrain) && s.terrain.length && s.terrain.every((r) => Array.isArray(r) && r.length === s.terrain![0].length)))
++    return `terrain must be equal rows of terrain ids; ${want}`
++  for (const e of s.entities) if (!e || typeof e !== 'object' || typeof e.key !== 'string' || typeof e.type !== 'string') return `every entity needs a key and a type: ${JSON.stringify(e)?.slice(0, 80)}; ${want}`
++  return undefined
++}
++
+ /** Replay a scenario's event once (and optional ticks); report effect errors. */
+ export function replay(sc: Scenario, ontology: Ontology, lib: RuleLibrary): ReplayResult {
+   const errors: string[] = []
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 08cc5b15..f4d88243 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -144,7 +144,7 @@ export interface Frame {
+   /** What the player's E / F keys would do right now (filled by the host, not by snapshot()). */
+   prompt?: Prompt
+   /** Quests: the marks over the people on this map ('!' to give, '?' to take back), and the player's log. */
+-  quests: { marks: Record<Id, '!' | '?'>; log: QuestView[] }
++  quests: { marks: Record<Id, '!' | '?'>; log: QuestView[]; done?: Pick<QuestView, 'id' | 'kind' | 'title'>[] }
+   /** The lesson at hand (docs/prologue.md, the drills): what to spotlight, the key to draw, what the keys may do. */
+   lesson?: LessonView
+ }
+@@ -438,5 +438,5 @@ function questsOf(eng: Engine, entities: EntitySnap[]): Frame['quests'] {
+       const m = eng.quests.mark(e.id)
+       if (m) marks[e.id] = m
+     }
+-  return { marks, log: eng.quests.log() }
++  return { marks, log: eng.quests.log(), done: eng.quests.done() }
+ }
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index c3e41c7d..3208a672 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -1138,7 +1138,7 @@ export type Cond =
+   /** It is night (true) or day (false), however long the story's night has grown (World.isNight). */
+   | { night: boolean }
+   /** How many entities (matching `match`) are in a role's contents, or on its tile besides itself. */
+-  | { count: { role: RoleName; in: 'contents' | 'tile'; match?: Selector; cmp: Bounds } }
++  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map'; match?: Selector; cmp: Bounds } }
+   /** Something that happened is still fresh. */
+   | { topic: string }
+   /** The weather now. */
+@@ -1149,6 +1149,8 @@ export type Cond =
+   | { outdoors: true }
+   /** A role's type says what it is made of (it has a makeup). */
+   | { makeup: RoleName }
++  /** The role's thing is worn by the one who carries it (in one of its slot's keys). */
++  | { worn: RoleName }
+   /** A role has a relation now (world-model.md §7): `on`, `support`, `in-region` … */
+   | { rel: { role: RoleName; how: string } }
+   /** A role is fighting: it struck at an actor, was struck by one, or was chased by a hostile one, in the last FIGHT_TICKS. */
+diff --git a/packages/modder/src/audit.ts b/packages/modder/src/audit.ts
+index 7922961a..a74e8299 100644
+--- a/packages/modder/src/audit.ts
++++ b/packages/modder/src/audit.ts
+@@ -58,6 +58,8 @@ export interface AuditResult {
+   confirmed: Confirmed[]
+   /** Findings the sandbox did not bear out (kept for the record, never acted on). */
+   unconfirmed: { finding: Finding; why: string }[]
++  /** Set when the auditor itself failed (a time-out, a bad reply): nothing was looked at, which is not "nothing found". */
++  error?: string
+ }
+ 
+ const VERBS = new Set<Verb>(['use', 'put', 'take', 'hands', 'move', 'craft', 'learn'])
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 235c93ac..bdc60af0 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -272,7 +272,9 @@ export class Modder {
+   /** A design in its lane, then in a slot (live first); one that waited is answered by what was committed meanwhile, if it can be. */
+   private async episode(req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, eo: EpisodeOptions): Promise<ResolveReply> {
+     if (!this.progress.has(sig.key)) this.progress.set(sig.key, { stage: 'queued' })
+-    const leave = await this.enterLane(laneOf(req))
++    // a revision is background work on a patch already shipped: it takes no lane, so a player's request
++    // never waits behind it (its commit is validated against the library as it is then, like any other)
++    const leave = eo.revise ? () => {} : await this.enterLane(laneOf(req))
+     const release = await this.design.acquire(eo.profile === 'live' ? 0 : 1)
+     try {
+       if (!eo.revise) {
+@@ -598,7 +600,7 @@ export class Modder {
+       this.later(`audit ${ep.id}`, async () => {
+         const model = new Meter(this.backend!)
+         const found = await this.audit(model, req, ep.patch!, ctx, h)
+-        this.opts.state.note('audit', { episode: ep.id, rules: ep.rules, confirmed: found.confirmed.map(({ evidence: _, ...f }) => f), unconfirmed: found.unconfirmed.map((u) => `${u.finding.title}: ${u.why}`), usage: { calls: model.calls, input: model.input, output: model.output, cost: model.cost } })
++        this.opts.state.note('audit', { episode: ep.id, rules: ep.rules, confirmed: found.confirmed.map(({ evidence: _, ...f }) => f), unconfirmed: found.unconfirmed.map((u) => `${u.finding.title}: ${u.why}`), ...(found.error && { error: found.error }), usage: { calls: model.calls, input: model.input, output: model.output, cost: model.cost } })
+         if (!found.confirmed.length) return
+         for (const id of ep.rules) this.opts.library.remove(id, this.now())
+         this.log(`${ep.id} audit: ${found.confirmed.map((f) => `${f.kind}: ${f.title}`).join('; ')} → removed ${ep.rules.join(', ')}`)
+@@ -708,7 +710,7 @@ export class Modder {
+       // out is no audit: that is the caller's to handle (not shipped unaudited before shipping)
+       if (this.down()) throw err
+       this.log(`audit failed: ${(err as Error).message}`)
+-      return { confirmed: [], unconfirmed: [] }
++      return { confirmed: [], unconfirmed: [], error: (err as Error).message }
+     }
+   }
+ 
+diff --git a/packages/tools/src/demo/people/bram.ts b/packages/tools/src/demo/people/bram.ts
+index 5d75a92d..3ec375bc 100644
+--- a/packages/tools/src/demo/people/bram.ts
++++ b/packages/tools/src/demo/people/bram.ts
+@@ -20,7 +20,8 @@ export const bram: PersonDef = {
+   },
+   tags: ['stationary'],
+   lines: [
+-    line('greeting:first', 'Off the mountain, are you. Come back when you have a few fights in you — level five — and I will set you on a road: dagger, sword and shield, bow or staff.', '从山上下来的？等你打过几场像样的仗——五级——再来找我，我给你指条路：匕首、剑盾、弓，还是法杖。', { once: true }),
++    // said once, at whatever level one first comes by: the road opens at level five
++    line('greeting:first', 'Off the mountain, are you. Once you have a few fights in you — level five — I set people on a road: dagger, sword and shield, bow or staff. Pick when you are ready.', '从山上下来的？打过几场像样的仗、到了五级，我就给人指条路：匕首、剑盾、弓，还是法杖。准备好了就选。', { once: true }),
+     line('default', 'Pick a road and walk it. Change your mind if you must — but you start that road again from the first step.', '选一条路，就走下去。真要改也行——只是新路得从头走起。'),
+     line('default', 'A dagger from behind. A sword and a shield from the front. An arrow from afar. A spell from wherever you stand. Which are you?', '匕首从背后，剑盾从正面，箭从远处，法术从你站着的地方。你是哪一种？'),
+     line('default', 'Tobin talks through every drill. I have stopped telling him.', '托宾每次操练都在旁边说个不停。我已经懒得说他了。'),
+diff --git a/packages/tools/src/demo/people/edda.ts b/packages/tools/src/demo/people/edda.ts
+index 1da52960..3ef0dd44 100644
+--- a/packages/tools/src/demo/people/edda.ts
++++ b/packages/tools/src/demo/people/edda.ts
+@@ -22,6 +22,8 @@ export const edda: PersonDef = {
+     ],
+   },
+   lines: [
++    // the news the story spreads (its topics), said once while fresh
++    line('topic:crown', "The crown is in the village now. I went to look at it. Only thorns. I thought it would look like more.", "荆棘冠现在在村里了。我去看过。就是一圈荆棘。我还以为它会更像样些。"),
+     line('greeting:first', 'Stay back! ...You\'re not one of them. Sorry. I don\'t see many living faces out here any more.', '别过来！……你不是那些东西。抱歉。这一带我很久没见过活人的脸了。'),
+     line('default', 'The days got too short for the wheat. Then the night things came for what was left. The house is all I kept.', '白天短得麦子都长不成。后来夜里的东西把剩下的也夺走了。我只保住了这栋房子。'),
+     line('default', 'There\'s a knight up the road, in white. He took my husband\'s ring off the gatepost. Took everything that shone.', '路那头有个白衣骑士。他从门柱上取走了我丈夫的戒指。凡是会发光的东西他都拿走了。'),
+diff --git a/packages/tools/src/demo/people/gus.ts b/packages/tools/src/demo/people/gus.ts
+index 3c6dcc03..4575fce4 100644
+--- a/packages/tools/src/demo/people/gus.ts
++++ b/packages/tools/src/demo/people/gus.ts
+@@ -34,6 +34,8 @@ export const gus: PersonDef = {
+     ],
+   },
+   lines: [
++    // the news the story spreads (its topics), said once while fresh
++    line('topic:flame_stolen', "The fire is out at the shrine. Mine is not. I will keep it so.", "神龛那边的火灭了。我这儿的没灭。我会让它一直烧着。"),
+     line('default', 'Every day the fire eats. Every day I feed it. My back has opinions about this.', '火天天都要吃，我天天都得喂。我的腰对此很有意见。'),
+   ],
+ }
+diff --git a/packages/tools/src/demo/people/ilse.ts b/packages/tools/src/demo/people/ilse.ts
+index 976645bf..82dd9e4a 100644
+--- a/packages/tools/src/demo/people/ilse.ts
++++ b/packages/tools/src/demo/people/ilse.ts
+@@ -22,6 +22,8 @@ export const ilse: PersonDef = {
+     ],
+   },
+   lines: [
++    // the news the story spreads (its topics), said once while fresh
++    line('topic:crown', "We set the crown under the altar. Nessa says it hums at night. I tell her it is the wind.", "我们把荆棘冠放在祭坛底下了。奈莎说它夜里会嗡嗡响。我告诉她那是风。"),
+     line('greeting:first', 'Welcome to Firstlight, traveller. The flame you see was lit from the first dawn after the First Night. We keep it company.', '欢迎来到初原村，旅人。你看到的这团火，取自初夜之后的第一道晨光。我们陪着它。'),
+     line('default', 'Suffering is not God\'s abandonment. It is the proof the debt is being paid. That is what the Five teach.', '苦难并非神的遗弃。苦难，是灾厄得以被偿还的证明。五苦是这样教导的。'),
+     line('default', 'The flame is older than the houses. The houses were built to keep it company.', '火比房子还老。房子是为了陪它才盖起来的。'),
+diff --git a/packages/tools/src/demo/people/joss.ts b/packages/tools/src/demo/people/joss.ts
+index 65262b95..0243fe04 100644
+--- a/packages/tools/src/demo/people/joss.ts
++++ b/packages/tools/src/demo/people/joss.ts
+@@ -18,6 +18,8 @@ export const joss: PersonDef = {
+     ],
+   },
+   lines: [
++    // the news the story spreads (its topics), said once while fresh
++    line('topic:dragon_slain', "Dragon is dead, I hear. I hope it fell on something I did not build.", "听说龙死了。但愿它没砸在我造的东西上。"),
+     line('greeting:first', 'Joss. I build things that stay built. Mostly.', '乔斯。我造的东西都结实。大部分是。'),
+     line('default', 'An axe fells a tree, an axe on a log gives planks. Three planks and the footbridge is whole. That is the whole secret.', '斧头砍树，斧头劈木头出木板。三块木板，小桥就完整了。秘诀就这么多。'),
+     line('default', 'Nails pulled straight and laid in a row. No storm pulls nails. Someone wanted that bridge gone, and wanted us to know it.', '钉子拔得笔直，摆成一排。哪场风暴会拔钉子？有人就是想让那座桥没了，还想让我们知道。'),
+diff --git a/packages/tools/src/demo/people/marta.ts b/packages/tools/src/demo/people/marta.ts
+index 611e1a4b..03d6828a 100644
+--- a/packages/tools/src/demo/people/marta.ts
++++ b/packages/tools/src/demo/people/marta.ts
+@@ -18,6 +18,10 @@ export const marta: PersonDef = {
+     ],
+   },
+   lines: [
++    // the news the story spreads (its topics), said once while fresh
++    line('topic:dragon_slain', "A dragon! And you still come back for my stew. Sit. You have earned a second bowl.", "一条龙！你倒还记得回来喝我的汤。坐吧，你配得上第二碗。"),
++    line('topic:crossed', "Across the river already? Eat first. The far bank has no kitchens.", "已经过河了？先吃饭。对岸可没有厨房。"),
++    line('topic:flame_stolen', "The Firstlight is gone and the hearths still burn. Somehow that is worse.", "初火没了，家家的灶火却还在烧。不知怎的，这更叫人难受。"),
+     line('default', 'A pot with nothing in it is just a hat for the fire.', '锅里没东西，就只是给火戴的帽子。'),
+     line('hour:evening', "Sit, eat. It isn't much, but it's hot.", '坐下吃吧。东西不多，但是热乎。'),
+     line('default', 'Pell and his grey man. Stories, stories. He got that from his father, who went east and did not write.', '佩尔和他的灰衣人。故事，全是故事。他这毛病是跟他爹学的——他爹往东去了，再没来过信。'),
+diff --git a/packages/tools/src/demo/people/rowan.ts b/packages/tools/src/demo/people/rowan.ts
+index 04ff313b..92066eee 100644
+--- a/packages/tools/src/demo/people/rowan.ts
++++ b/packages/tools/src/demo/people/rowan.ts
+@@ -18,6 +18,8 @@ export const rowan: PersonDef = {
+     ],
+   },
+   lines: [
++    // the news the story spreads (its topics), said once while fresh
++    line('topic:dragon_slain', "Word came up the east road: the dragon of Emberfall is dead, and you were the one. The Five teach us to endure. Today we may also be glad.", "东边的路上传来消息：余烬镇的龙死了，杀它的是你。五苦教我们忍耐。今天，我们也可以高兴一回。"),
+     line('default', 'A rider took the bridge and the storm took the rest. Two of ours went into the barrow and the dead keep them there — the dead do not lie down any more.', '骑手拆了桥，风暴带走了其余的。我们有两个人躲进了古墓，被那里的亡灵困住了——死人如今都不肯安息了。'),
+     line('fact:ch1.flame_stolen', 'The Firstlight has burned since before the houses. A heretic walked in and carried it off, and we let him. We let him.', '初火比这些房子烧得还久。一个异端走进来就把它拿走了，而我们就让他拿走了。就让他拿走了。', { mood: 'angry' }),
+     line('fact:ch1.letter', 'The Church has called you. Go with our blessing — and if you see that grey thief on the road, remember what he took.', '教会召唤了你。带着我们的祝福去吧——要是在路上遇见那个灰衣贼，别忘了他拿走了什么。'),
+diff --git a/packages/tools/src/demo/people/tobin.ts b/packages/tools/src/demo/people/tobin.ts
+index 5a86f9ea..d7c54f91 100644
+--- a/packages/tools/src/demo/people/tobin.ts
++++ b/packages/tools/src/demo/people/tobin.ts
+@@ -30,6 +30,9 @@ export const tobin: PersonDef = {
+     ],
+   },
+   lines: [
++    // the news the story spreads (its topics), said once while fresh
++    line('topic:dragon_slain', "Emberfall is open again, they say, now the dragon is down. Good roads, good trade. I will drink to you, when someone else pays.", "听说龙一倒，余烬镇又通了。路好走，买卖就好做。我敬你一杯——等有人请客的时候。"),
++    line('topic:crossed', "You crossed the Ford! Then the road east is yours to try. Bring me back something strange.", "你过了渡口！那东边的路就归你闯了。回来时给我带点稀奇东西。"),
+     line('greeting:first', "Welcome to Firstlight Village! Tobin, of the eastern road. Charms, oils, oddments — the ferry is still broken, so I brought the cart here. You wouldn't have anything to eat?", '欢迎来初原村！我叫托宾，跑东边那条路的。护符、灯油、杂货——渡船还没修好，我就把货车搬来了。你身上没带点吃的吧？', { mood: 'surprised', once: true }),
+     line('default', "I'd trade the whole cart for a hot meal. Well — not the whole cart. Most of it.", '为了一顿热饭，我愿意拿整车货来换。嗯——也不是整车。大半车吧。'),
+     line('default', 'That blue wand? Frost from the tip. Freezes a puddle solid. A river, I would not know — never tried.', '那根蓝魔杖？杖尖冒寒气，能把水洼冻得结结实实。河嘛，我不知道——没试过。'),
+diff --git a/packages/tools/src/demo/prologue.ts b/packages/tools/src/demo/prologue.ts
+index 72189a02..30a8a96d 100644
+--- a/packages/tools/src/demo/prologue.ts
++++ b/packages/tools/src/demo/prologue.ts
+@@ -62,7 +62,7 @@ export function buildSummit(): MapBuilder {
+   for (const [x, y] of [[6, 13], [16, 12]] as const) m.item('item/material/stick', x, y)
+   for (const [x, y] of [[12, 14], [18, 13]] as const) m.item('item/material/stone', x, y)
+   for (const [x, y] of [[9, 14], [15, 14]] as const) m.item('item/material/grass', x, y)
+-  m.fixture('fixture/sacred/waypoint', ...PAT.summitStone, { id: 'wp.summit', name: L('Cloudtop', '云顶台地') })
++  m.fixture('fixture/sacred/waypoint', ...PAT.summitStone, { id: 'wp.summit', name: L('Cloudtop statue', '云顶台地传送雕像') })
+   // the cut: a wall of rock across the plateau, one gap where the trail goes down; the plateau
+   // stands two levels above the land below it, a ramp through the gap (each row half a level lower)
+   const [cx, cy] = PAT.cut
+diff --git a/packages/tools/src/demo/quest/chapter1.ts b/packages/tools/src/demo/quest/chapter1.ts
+index 0ea13574..3637fd21 100644
+--- a/packages/tools/src/demo/quest/chapter1.ts
++++ b/packages/tools/src/demo/quest/chapter1.ts
+@@ -55,7 +55,8 @@ function drawing(m: MapBuilder, which: string, x: number, y: number, en: string,
+ }
+ 
+ /** A waypoint statue: the map remembers it, and beside it the fairy's power is chosen. */
+-const statue = (m: MapBuilder, id: string, x: number, y: number, en: string, zh: string) => m.fixture('fixture/sacred/waypoint', ...spot(m, x, y), { id, name: L(en, zh) })
++/** A waypoint statue, named as one (the Mountain Foot's is): "the Ford statue", not "the Ford", in what the keys say. */
++const statue = (m: MapBuilder, id: string, x: number, y: number, en: string, zh: string) => m.fixture('fixture/sacred/waypoint', ...spot(m, x, y), { id, name: L(`${en} statue`, `${zh}传送雕像`) })
+ 
+ /** Firstlight: the flame beside Astra's altar, a waypoint statue on the square, the people's places. */
+ export function chapter1Village(m: MapBuilder): void {
+diff --git a/packages/tools/src/demo/quest/vigil.ts b/packages/tools/src/demo/quest/vigil.ts
+index ef892dd6..39b8eaba 100644
+--- a/packages/tools/src/demo/quest/vigil.ts
++++ b/packages/tools/src/demo/quest/vigil.ts
+@@ -82,7 +82,7 @@ export function buildDawnHill(): MapBuilder {
+   // the stone where the first dawn was seen, and dawnbloom where it fell
+   m.fixture('fixture/sacred/seal_stone', ...VIGIL.stone, { name: L('The Dawnstone', '晨光石'), tags: ['readable'], props: { text: 'Cut deep, and old: HERE THE SUN ROSE AGAIN. Below, newer: five small wounds, and a flame.', text_zh: '刻得很深，也很古老：太阳在此重新升起。下面是较新的刻痕：五道小伤痕，和一团火。' } })
+   for (const [x, y] of VIGIL.bloom) m.item({ form: 'item/material/herb', name: L('Dawnbloom', '晨光花') }, x, y)
+-  m.fixture('fixture/sacred/waypoint', 17, 9, { id: 'wp.dawnhill', name: L('Dawn Hill', '晨光丘') })
++  m.fixture('fixture/sacred/waypoint', 17, 9, { id: 'wp.dawnhill', name: L('Dawn Hill statue', '晨光丘传送雕像') })
+   for (const [x, y] of [[8, 20], [32, 18]] as const) m.creature('beast/wolf', x, y, HUNT(5))
+   m.appear = [...GROUND_YIELD, appears('item/material/herb', ['flowers', 'grass'], 3, 1200)]
+   return m
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index a616d37a..35d32600 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -267,12 +267,13 @@ function buildMeadow(): MapBuilder {
+   m.item({ form: 'item/vessel/flask/oil', props: { owner: 'npc.tobin' } }, ...FIRSTLIGHT.cart).id = 'tobin.oil'
+   m.anchor('cart', 30, 16)
+   m.anchor('cart.bed', 31, 16)
++  // each household its own cell (people of one home share it; two homes on one cell crowded a lawn at night)
+   m.anchor('market.shelter', 29, 9)
+   m.anchor('square.well', 20, 14)
+   m.anchor('square.warm', 23, 17)
+   // the drill yard by the north-east cottage: Bram, the profession trainer (docs/skill-tree.md)
+   m.anchor('drill.yard', 33, 11)
+-  m.anchor('drill.bed', 29, 9)
++  m.anchor('drill.bed', 33, 10)
+   // the villagers who give quests (docs/quests.md), and where the rescued foragers live
+   m.anchor('elder.porch', 20, 9)
+   m.anchor('elder.home', 20, 8)
+@@ -280,15 +281,15 @@ function buildMeadow(): MapBuilder {
+   m.anchor('cook.home', 9, 9)
+   m.anchor('pond.edge', 19, 21)
+   m.anchor('guard.post', 25, 25)
+-  m.anchor('guard.home', 29, 9)
++  m.anchor('guard.home', 27, 9)
+   m.anchor('wood.pile', 9, 18)
+   // the wood pile Gus stacks his logs on (world-model.md §6.10: work is real)
+   m.fixture('fixture/container/woodpile', 9, 19, { id: 'village.woodpile', statuses: { open: -1 } })
+   m.anchor('wood.home', 8, 16)
+   m.anchor('lina.garden', 13, 18)
+-  m.anchor('lina.home', 9, 9)
++  m.anchor('lina.home', 12, 9)
+   m.anchor('oskar.bench', 17, 19)
+-  m.anchor('oskar.home', 29, 9)
++  m.anchor('oskar.home', 31, 9)
+   // a pond where the animals drink
+   m.organic(16, 22, 2.6, 1.7, 'water', { only: (t) => t === 'grass' })
+   // the warm spring west of it (its pool drawn over grass): sit in it and it mends you
+@@ -502,8 +503,9 @@ const scenes: StepDef[] = [
+   {
+     // The goal is a state: however you got here, the far bank ends the first chapter.
+     id: 'far_bank',
+-    // once the pilgrimage is called (stage 0.7: the letter); across before that, `far_bank_early`
+-    when: { map: 'ford', region: 'far_bank', props: { quest: { gte: 0.7 } } },
++    // once the pilgrimage is called (stage 0.7: the letter); across before that, `far_bank_early`; and only
++    // while it is still chapter one's hook (past stage 2 the road is long taken: `far_bank_late`)
++    when: { map: 'ford', region: 'far_bank', props: { quest: { gte: 0.7, lt: 2 } } },
+     script: [
+       { fact: 'ford.crossed', value: 1 },
+       { prop: 'quest', value: 2 },
+@@ -513,6 +515,12 @@ const scenes: StepDef[] = [
+       { topic: 'crossed', days: 30 },
+     ],
+   },
++  {
++    // across for the first time when the story is long past its first chapter: the river is crossed, said nothing of
++    id: 'far_bank_late',
++    when: { map: 'ford', region: 'far_bank', props: { quest: { gte: 2 } } },
++    facts: { 'ford.crossed': 1 },
++  },
+ ]
+ 
+ // =================================================================== the world
+diff --git a/packages/tools/src/ford-live.ts b/packages/tools/src/ford-live.ts
+index b4488927..ae652b9a 100644
+--- a/packages/tools/src/ford-live.ts
++++ b/packages/tools/src/ford-live.ts
+@@ -193,7 +193,7 @@ const journal = join(state.dir, 'journal.jsonl')
+ const audits = existsSync(journal) ? readFileSync(journal, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((j) => j.kind === 'audit') : []
+ console.log(`\n## the auditor (${audits.length} audit(s))`)
+ for (const a of audits) {
+-  console.log(`  ${a.episode} ${a.rules.join(', ')}: ${a.skipped ? `skipped (${a.skipped})` : a.confirmed.length ? `BROKEN — ${a.confirmed.map((f: { kind: string; title: string }) => `${f.kind}: ${f.title}`).join('; ')} → removed` : 'nothing confirmed'}; ${a.usage.calls} call(s), $${(a.usage.cost ?? 0).toFixed(4)}`)
++  console.log(`  ${a.episode} ${a.rules.join(', ')}: ${a.skipped ? `skipped (${a.skipped})` : a.error ? `FAILED (${a.error}): not audited` : a.confirmed.length ? `BROKEN — ${a.confirmed.map((f: { kind: string; title: string }) => `${f.kind}: ${f.title}`).join('; ')} → removed` : 'nothing confirmed'}; ${a.usage.calls} call(s), $${(a.usage.cost ?? 0).toFixed(4)}`)
+   for (const u of a.unconfirmed) console.log(`    not shown: ${u}`)
+   cost += a.usage.cost ?? 0
+ }
+diff --git a/packages/wiki/src/templates.ts b/packages/wiki/src/templates.ts
+index ecb19ecf..6f3a7cdd 100644
+--- a/packages/wiki/src/templates.ts
++++ b/packages/wiki/src/templates.ts
+@@ -720,7 +720,7 @@ function lists(ctx: Ctx, name: string, args: string[]): string | undefined {
+       const rz: Record<string, string> = { 'tool:axe': '斧', 'tool:pickaxe': '镐', 'tool:shovel': '铲', 'tool:hammer': '锤', 'edge:cut': '刃（砍）', 'edge:blunt': '钝（砸）', 'edge:pierce': '尖（刺）', 'edge:dig': '挖', 'edge:magic': '法术' }
+       return table(['器具', ...cats.map((c) => cz[c])], Object.entries(EFFICIENCY).map(([k, row]) => [esc(rz[k] ?? k), ...cats.map((c) => String(row[c] ?? '—'))]))
+     }
+-    case '房间用途表': return table(['用途', '条件', '效果'], (g.ontology.roomRoles ?? []).map((r: any) => [esc(T(ctx, '房间用途', r.role)), r.needs.type ? `里面有${typeLink(ctx, r.needs.type)}` + (r.count ? ` ×${r.count}` : '') : `里面有带「${r.needs.tags?.join('、')}」的东西（如${ctx.link('篝火')}、${ctx.link('壁炉')}）`, r.props?.rest ? `在这里睡觉恢复损失生命的 ${r.props.rest * 100}%` : '目前只是标签']))
++    case '房间用途表': return table(['用途', '条件', '效果'], (g.ontology.roomRoles ?? []).map((r: any) => [esc(T(ctx, '房间用途', r.role)), r.needs.type ? `里面有${typeLink(ctx, r.needs.type)}` + (r.count ? ` ×${r.count}` : '') : `里面有带「${r.needs.tags?.join('、')}」的东西（如${ctx.link('营火')}、${ctx.link('壁炉')}）`, r.props?.rest ? `在这里睡觉恢复损失生命的 ${r.props.rest * 100}%` : '目前只是标签']))
+     case '夜行生物表': return table(['生物', '权重', '上限', '间隔', '在哪里'], (g.ontology.appear ?? []).flatMap((a: any) => Object.entries(a.types).map(([t, w]) => [typeLink(ctx, t), `${Math.round(Number(w) * 100)}%`, String(a.max), secs(a.every), `${a.where?.zone === 'combat' ? '战斗区域' : '所有区域'}、${a.where?.light === 'outdoor' ? '室外地图' : '所有地图'}，入夜后`])))
+     case '传说武器表': return table(['职业', '传说武器', '圣痕之力'], Object.entries(LEGENDARY_ARMS).flatMap(([prof, arms]) => arms.map((t) => { const e = g.byId.get(t) as ItemEnt | undefined; return [ctx.link(g.professions.find((p) => p.id === prof)?.name.zh ?? prof), entLink(ctx, e) || esc(t), e?.relic ? `<b>${esc(e.relic.zh)}</b>：${esc(e.relic.text)}` : '—'] })))
+     case '圣痕之力表': return table(['圣痕之力', '效果', '持有它的'], Object.entries(RELICS).map(([id, r]) => [`<b>${esc(r.zh)}</b>`, esc(r.text.zh), join(g.items.filter((e) => e.props.relic === id).map((e) => entLink(ctx, e)))]))

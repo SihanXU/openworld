@@ -1,0 +1,63 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pour oil on {target}",
+    "zh": "往{target}上倒油"
+  },
+  "doc": "Oil poured on something coats it; the vessel is empty.",
+  "host": {
+    "tags": [
+      "liquid:oil"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "any": [
+        {
+          "same": [
+            "actor",
+            "target"
+          ]
+        },
+        {
+          "is": {
+            "role": "target",
+            "sel": {
+              "tags": [
+                "water"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "then": "inherit",
+    "else": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "coat",
+          "to": "target",
+          "params": {
+            "substance": "oil"
+          }
+        },
+        {
+          "op": "transform",
+          "into": "@prop:emptyType"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "Slick oil coats {target}.",
+            "zh": "{target}被泼上了一层滑腻的油。"
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

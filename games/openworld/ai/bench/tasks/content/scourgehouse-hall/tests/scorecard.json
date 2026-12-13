@@ -1,0 +1,83 @@
+{
+ "map": "scourgehouse.hall",
+ "name": "Chapel of the Pillar",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   22,
+   32
+  ],
+  "height": [
+   21,
+   32
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bench",
+   "name": "bench",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candelabrum",
+   "name": "candelabrum",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bookstand",
+   "name": "bookstand",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 74
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 29
+  }
+ ],
+ "brief": "A map of \"Chapel of the Pillar\" (kind interior, lit indoor, a peaceful zone, in the region The Scarred March) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 22 to 32 cells wide and 21 to 32 high and to hold at least: 3 x bench (objects), 1 x candelabrum (objects), 1 x chest (objects), 1 x bookstand (objects), 1 x candles (objects), 74 x stone floor (cells), 29 x stone wall (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"Chapel of the Pillar\" (kind interior, lit indoor, a peaceful zone, in the region The Scarred March)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

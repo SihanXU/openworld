@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/furniture/bench/log",
+   "verb": "hands",
+   "rule": "furniture/sit-bench",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/furniture/bench/log",
+   "verb": "use",
+   "rule": "furniture/sit-bench",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/furniture/bench/log",
+   "verb": "use",
+   "rule": "furniture/sit-bench",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "furniture/sit-bench"
+}

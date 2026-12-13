@@ -1,0 +1,65 @@
+{
+ "map": "millcellar",
+ "name": "The Mill Cellar",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   12,
+   20
+  ],
+  "height": [
+   9,
+   15
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/shelf",
+   "name": "shelf",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/moss",
+   "name": "moss",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/crate",
+   "name": "crate",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/sack",
+   "name": "sack",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 43
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 18
+  },
+  {
+   "kind": "terrain",
+   "id": "cave_floor",
+   "name": "cave floor",
+   "min": 4
+  }
+ ]
+}

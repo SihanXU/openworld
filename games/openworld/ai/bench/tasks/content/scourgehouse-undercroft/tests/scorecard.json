@@ -1,0 +1,77 @@
+{
+ "map": "scourgehouse.undercroft",
+ "name": "The Undercroft",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   19,
+   32
+  ],
+  "height": [
+   17,
+   29
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/red_channel",
+   "name": "red channel",
+   "min": 16
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/altar",
+   "name": "altar",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 75
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 26
+  }
+ ],
+ "brief": "A map of \"The Undercroft\" (kind interior, lit dark, a peaceful zone, in the region The Scarred March) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 19 to 32 cells wide and 17 to 29 high and to hold at least: 16 x red channel (objects), 1 x candles (objects), 1 x bones (objects), 1 x altar (objects), 75 x stone floor (cells), 26 x stone wall (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"The Undercroft\" (kind interior, lit dark, a peaceful zone, in the region The Scarred March)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

@@ -1,0 +1,270 @@
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 8c0a0bd4..9648494a 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -206,7 +206,7 @@ async function syncLibrary(): Promise<void> {
+     for (const e of log.entries) {
+       if ('remove' in e) {
+         if (lib.rules.get(e.remove)?.source?.origin === 'patch') lib.remove(e.remove)
+-      } else game.mods.submit(undefined, e.patch, e.scenario)
++      } else game.mods.submit(undefined, e.patch, e.scenario, e.replaces)
+     }
+     modderSeq = log.seq
+     if (lib.version !== before) sendRecords()
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index b57455be..82e41dbb 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -1659,11 +1659,11 @@ const CREATURE: Selector = { type: 'actor/creature' }
+ const GENERAL: Rule[] = [
+   rule({
+     id: 'creature/offered',
+-    doc: 'A creature held out a thing: something fibrous lashes it down (the rope goes onto it); something edible it snaps up; anything else is its own kind\'s to answer (undefined at the root).',
++    doc: 'A creature held out a thing: something fibrous lashes it down (the rope goes onto it); something edible it snaps up; anything else, and anything offered a boss, is its own kind\'s to answer (undefined at the root).',
+     host: CREATURE,
+     on: 'impulse/offered',
+     tree: IF(
+-      { same: ['host', 'actor'] },
++      any({ same: ['host', 'actor'] }, tag('host', 'boss')),
+       'inherit',
+       IF(
+         all(tag('item', 'fiber'), not(has('host', 'frozen'))),
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 293d8168..d35c50e0 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -289,6 +289,8 @@ export class Engine {
+     const set = (this.world.state.quarantine ??= {})
+     if ((severe || n >= FAULTS) && !set[rule.id]) {
+       set[rule.id] = { tick: this.world.state.tick, reason }
++      // it leaves the library: its leaf is open again, for the validator's replays as for the game
++      this.lib.remove(rule.id)
+       this.world.fx.push({ t: 'log', text: `learned rule ${rule.id} is set aside: ${reason}`, tone: 'dev' })
+     }
+     return true
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 1e67e9df..6000bdbb 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -144,7 +144,7 @@ export interface ModProgress {
+ 
+ /** One entry of the shared library's append-only patch log (GET /patches?since=seq). */
+ export type PatchLogEntry =
+-  | { seq: number; at: string; patch: Patch; rules: string[]; request?: string; /** the triggering event (kept server-side as regression) */ scenario?: Scenario }
++  | { seq: number; at: string; patch: Patch; rules: string[]; request?: string; /** the scene that asked (clients replay it before taking the patch) */ scenario?: Scenario; /** a revision: the learned rules it took the place of (removed just before it) */ replaces?: string[] }
+   | { seq: number; at: string; remove: string }
+ 
+ export type RecordStatus = 'pending' | 'patched' | 'fallback' | 'rejected'
+@@ -329,6 +329,11 @@ export function restoreLibrary(base: Rule[], saved: LibraryData | undefined, ont
+     if (res.ok) lib.add(r, r.source.at ?? 'restored')
+     else dropped?.(r.id, res.errors[0])
+   }
++  // what grew below a rule that was not restored has no place either
++  for (const s of lib.stale()) {
++    lib.remove(s.id, 'restored')
++    dropped?.(s.id, s.why)
++  }
+   lib.log = [...(saved.log ?? [])]
+   lib.version = Math.max(lib.version, saved.version ?? 0)
+   return lib
+@@ -516,7 +521,7 @@ export class ModPort implements UndefinedSink {
+    * Validate a patch and take it. A patch for a request of this port is checked in that request's
+    * scene; one from elsewhere (the shared library, a prefetch) in the scene it came with.
+    */
+-  submit(id: string | undefined, patch: Patch, scenario?: Scenario): ValidationResult {
++  submit(id: string | undefined, patch: Patch, scenario?: Scenario, replaces: string[] = []): ValidationResult {
+     const eng = this.eng
+     const w = eng.world
+     const rec = id ? this.get(id) : undefined
+@@ -530,7 +535,7 @@ export class ModPort implements UndefinedSink {
+     }
+     if (fresh.length !== patch.artifacts.length) patch = { ...patch, artifacts: fresh }
+     // an answer to this port's own question is placed where the question was asked (design.md §5.16)
+-    if (rec) patch = placePatch(patch, rec.request).patch
++    if (rec) patch = placePatch(patch, rec.request, { ontology: w.onto.data, library: eng.lib }).patch
+     const res = validatePatch(patch, {
+       ontology: w.onto.data,
+       library: eng.lib,
+@@ -571,7 +576,7 @@ export class ModPort implements UndefinedSink {
+     for (const a of patch.artifacts) {
+       if (a.kind !== 'rule') continue
+       const rule: Rule = { ...a.rule, source: { origin: 'patch', request: id, author: patch.author ?? 'manual', at: now, note: patch.note, trigger } }
+-      eng.lib.add(rule, now)
++      eng.lib.add(rule, now, replaces.find((old) => !eng.lib.rules.has(old)))
+       ruleIds.push(rule.id)
+     }
+     if (rec) this.settled(rec, patch, ruleIds)
+@@ -616,11 +621,25 @@ export class ModPort implements UndefinedSink {
+  * them on every rule of the draft, and turn an `inherit` leaf (the old way to leave a case open)
+  * into an open leaf. Each change is recorded as a fix.
+  */
+-export function placePatch(patch: Patch, req: ModRequest): { patch: Patch; fixes: string[] } {
++export function placePatch(patch: Patch, req: ModRequest, now?: { ontology: Ontology; library: RuleLibrary }): { patch: Patch; fixes: string[] } {
+   const fixes: string[] = []
+   const type = req.event.host?.type
+-  const hole = holeKey(req.hole.rule, req.hole.path)
+-  const at = req.hole.at ?? []
++  // the place as the library is now, not as it was when the question was asked: another answer may
++  // have grown the tree since (then the open leaf moved), or taken the case (then nothing is placed)
++  let hole = holeKey(req.hole.rule, req.hole.path)
++  let at = req.hole.at ?? []
++  if (now) {
++    try {
++      const res = replay(req.scenario, now.ontology, withArtifacts(now.library, patch, false)).resolution
++      if (!res.defined && res.hole) {
++        const fresh = { hole: holeKey(res.hole.rule.id, res.hole.path), at: res.open?.path ?? [] }
++        if (fresh.hole !== hole || JSON.stringify(fresh.at) !== JSON.stringify(at)) fixes.push(`placed where the event falls undefined now (the tree grew since the question was asked)`)
++        ;({ hole, at } = fresh)
++      }
++    } catch {
++      /* an unbuildable scene: placed as asked, and the validator says why */
++    }
++  }
+   const open = (t: Tree, id: string): Tree => {
+     if (t === 'inherit') {
+       fixes.push(`"${id}": an inherit leaf left open ({"undefined": true}) — a learned rule never inherits`)
+@@ -1148,6 +1167,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     }
+     if ('undefined' in t) {
+       if ((t as { default?: unknown }).default !== undefined) errors.push(`${where}: an open leaf has no default of its own — the hole's default runs there`)
++      if ('do' in t) errors.push(`${where}: a leaf is open ({"undefined": true}) or an answer ({do}), never both`)
+       return
+     }
+     if (!('do' in t) || !Array.isArray(t.do)) return void errors.push(`${where}: a leaf is {do: Effect[]}`)
+@@ -1191,6 +1211,14 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+   // (the rules of this patch take their places one after another: a second at the same leaf is refused)
+   const placing = withArtifacts(ctx.library, patch, false)
+   const fits = (r: Rule, where: string): void => {
++    const [baseId, ...rest] = r.hole!.split('#')
++    const base = ctx.library.rules.get(baseId)
++    const path = rest.length ? rest.join('#').split('&') : []
++    if (!base || base.source?.origin === 'patch') errors.push(`${where}.hole: no base rule "${baseId}"`)
++    else {
++      const leaf = locate(base.tree, path)
++      if (!leaf || !isHole(leaf.leaf)) errors.push(`${where}.hole: "${r.hole}" is not an open leaf of "${baseId}"${leaf ? ' (that leaf is defined)' : ' (no such branch)'}`)
++    }
+     const tree = placing.tree(patchKey(r.host!.type!, r.on, r.hole!))
+     const at = r.at ?? []
+     if (!tree && at.length) errors.push(`${where}.at: ${r.host!.type} has no tree at this hole yet — the first answer has no path`)
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 97dbc708..e86eba41 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -442,6 +442,8 @@ export class RuleLibrary {
+   private byKey = new Map<string, Rule[]>()
+   private trees = new Map<string, Composed>()
+   private order = new Map<string, number>()
++  /** Where removed learned rules stood (a revision takes its predecessor's place, so what grew below it stays). */
++  private retired = new Map<string, { order: number; key: string | undefined }>()
+   private added = 0
+   readonly rules = new Map<string, Rule>()
+   /** Types and statuses introduced by patches (base ontology lives in content). */
+@@ -458,13 +460,14 @@ export class RuleLibrary {
+     }
+   }
+ 
+-  private put(r: Rule): void {
++  private put(r: Rule, inPlaceOf?: string): void {
+     selectByType(r)
+     factsOnTheStory(r)
+     cellsAsThings(r)
+     this.rules.set(r.id, r)
+     this.specs.set(r.id, specOf(r))
+-    this.order.set(r.id, this.added++)
++    const old = inPlaceOf ? this.retired.get(inPlaceOf) : undefined
++    this.order.set(r.id, old && old.key === keyOf(r) ? old.order : this.added++)
+     if (isPatch(r)) this.rebuildTree(keyOf(r))
+     else this.rebuild(r.on.split('/')[0])
+   }
+@@ -492,8 +495,9 @@ export class RuleLibrary {
+     return this.specs.get(id)
+   }
+ 
+-  add(rule: Rule, now = new Date().toISOString()): void {
+-    this.put(rule)
++  /** inPlaceOf: a learned rule this one replaces (a revision): it takes that rule's place in its tree. */
++  add(rule: Rule, now = new Date().toISOString(), inPlaceOf?: string): void {
++    this.put(rule, inPlaceOf)
+     this.version += 1
+     this.log.push({ version: this.version, action: 'add', ruleId: rule.id, rule, at: now })
+   }
+@@ -515,6 +519,7 @@ export class RuleLibrary {
+     if (!r) return false
+     this.rules.delete(id)
+     this.specs.delete(id)
++    this.retired.set(id, { order: this.order.get(id)!, key: keyOf(r) })
+     this.order.delete(id)
+     if (isPatch(r)) this.rebuildTree(keyOf(r))
+     else this.rebuild(r.on.split('/')[0])
+@@ -577,8 +582,9 @@ export class RuleLibrary {
+     const { leaf, path } = walk(composed.tree, roles, world, ev)
+     const id = typeof leaf === 'object' ? composed.owner.get(leaf) : undefined
+     const rule = id ? this.rules.get(id) : undefined
+-    // (a learned answer set aside at runtime answers no more: its leaf is open again)
+-    if (rule && isDo(leaf) && !world.state.quarantine?.[rule.id]) return { defined: true, rule, leaf, hole }
++    // (a leaf that says undefined is open, whatever else it carries; a learned answer set aside at
++    // runtime answers no more: its leaf is open again)
++    if (rule && isDo(leaf) && !isHole(leaf) && !world.state.quarantine?.[rule.id]) return { defined: true, rule, leaf, hole }
+     return { defined: false, rule: base.rule, leaf: base.leaf, hole, open: { key, path } }
+   }
+ 
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index e85c1fde..3c849176 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -234,7 +234,7 @@ export class WorldLibrary {
+     // a revision: the old rules leave the log first, so every client sees remove-then-add
+     for (const id of replaces) if (this.lib.rules.get(id)?.source?.origin === 'patch') this.remove(id, now)
+     const rules = patch.artifacts.flatMap((a) => (a.kind === 'rule' ? [a.rule.id] : []))
+-    const entry: PatchLogEntry = { seq: this.seq + 1, at: now.toISOString(), patch, rules, request: req?.id, scenario: req?.scenario }
++    const entry: PatchLogEntry = { seq: this.seq + 1, at: now.toISOString(), patch, rules, request: req?.id, scenario: req?.scenario, ...(replaces.length && { replaces }) }
+     this.apply(entry)
+     this.persist(entry)
+     return { ok: true, result, rules, seq: entry.seq }
+@@ -324,7 +324,7 @@ export class WorldLibrary {
+     }
+     for (const a of e.patch.artifacts) {
+       if (a.kind !== 'rule') continue
+-      this.lib.add({ ...a.rule, source: { origin: 'patch', request: e.request, author: e.patch.author ?? 'modder', at: e.at, note: e.patch.note, trigger: e.patch.trigger } }, e.at)
++      this.lib.add({ ...a.rule, source: { origin: 'patch', request: e.request, author: e.patch.author ?? 'modder', at: e.at, note: e.patch.note, trigger: e.patch.trigger } }, e.at, (e.replaces ?? []).find((old) => !this.lib.rules.has(old)))
+     }
+     // the scene that asked, kept with the patch's first rule
+     const first = e.rules.find((id) => !!this.lib.rules.get(id)?.host)
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 18445aba..2a869fae 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -409,7 +409,7 @@ export class Modder {
+         const qualified = qualifyTerrains(patch, ctx.ontology)
+         if (qualified.fixes.length) ((patch = qualified.patch), fixes.push(...qualified.fixes))
+         // the rule's place is the request's, never the model's (design.md §5.16)
+-        const put = placePatch(patch, req)
++        const put = placePatch(patch, req, { ontology: ctx.ontology, library: lib })
+         patch = put.patch
+         fixes.push(...put.fixes)
+         let res = validate(patch)
+@@ -526,7 +526,10 @@ export class Modder {
+       ep.profile = eo.profile
+       if (eo.escalatedFrom) ep.escalatedFrom = eo.escalatedFrom
+       if (eo.revise) ep.revises = eo.revise.episode.id
+-      const { patch, problems } = repo.collect()
++      const collected = repo.collect()
++      const problems = collected.problems
++      // the rule's place is the request's, as the library is now (design.md §5.16)
++      const patch = collected.patch ? placePatch(collected.patch, req, { ontology: library.fullOntology(lib), library: lib }).patch : collected.patch
+       ep.patch = undefined
+       // the auditor, before shipping: a patch it breaks in the sandbox is not committed (nor one it
+       // could not audit because the backend went out)
+diff --git a/packages/modder/src/repo.ts b/packages/modder/src/repo.ts
+index ed7665e5..3e3d59a7 100644
+--- a/packages/modder/src/repo.ts
++++ b/packages/modder/src/repo.ts
+@@ -150,7 +150,7 @@ function issueOf(req: ModRequest, revise?: { rules: Rule[]; notes: string[] }):
+     '',
+     revise
+       ? `This outcome is already answered by the rule(s) below, written quickly while the player waited. A reviewer asked for changes:\n${revise.notes.map((n) => `- ${n}`).join('\n')}\n\nReplace them: edit their files under rules/patch/ (or delete them and add new ones). Current rules: ${revise.rules.map((r) => `\`rules/${r.id}.json\``).join(', ')}.`
+-      : 'Define it: add the rule(s) that answer this CLASS of event for this CLASS of host under `rules/patch/` (one JSON rule `{id, host, on, tree, doc}` per file; ids start with `patch/`; new types go in `types/`, new statuses in `statuses/`). A rule writes only its host; it affects others by emitting impulses. Follow `MODSPEC.md` and the conventions of the existing rules.',
++      : 'Define it: add the rule that answers this event for this host TYPE under `rules/patch/` (one JSON rule `{id, host, on, tree, doc}` per file; ids start with `patch/`; host is exactly {type: <the host\'s type>} and on the exact event kind, as the issue says; the harness sets the rule\'s place (hole, at) when it takes the patch; a case you do not answer ends in {"undefined": true}, never "inherit"; new types go in `types/`, new statuses in `statuses/`). A rule writes only its host; it affects others by emitting impulses. Follow `MODSPEC.md` and the conventions of the existing rules.',
+     '',
+     'Done means `node validate.mjs` passes: your rule is valid, the event resolves to it, its tests pass and nothing that worked before breaks. Do not change existing files outside rules/patch/.',
+   ].join('\n')

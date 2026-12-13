@@ -1,0 +1,59 @@
+{
+ "map": "hillmine",
+ "name": "Dawn Hill Mine",
+ "kind": "dungeon",
+ "bounds": {
+  "width": [
+   22,
+   32
+  ],
+  "height": [
+   16,
+   28
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/nature/vein",
+   "name": "ore vein",
+   "min": 4
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/moss",
+   "name": "moss",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/pebbles",
+   "name": "pebbles",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/brazier",
+   "name": "brazier",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/boulder",
+   "name": "boulder",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "cave_wall",
+   "name": "cave wall",
+   "min": 152
+  },
+  {
+   "kind": "terrain",
+   "id": "cave_floor",
+   "name": "cave floor",
+   "min": 68
+  }
+ ]
+}

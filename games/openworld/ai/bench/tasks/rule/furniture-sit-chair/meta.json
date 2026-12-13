@@ -1,0 +1,20 @@
+{
+ "id": "furniture-sit-chair",
+ "track": "rule",
+ "system": "furniture",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2",
+ "tags": [
+  "impulse/handle",
+  "fixture/furniture"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/material/ash",
+   "target": "fixture/crop/wheat/sprout",
+   "verb": "use",
+   "rule": "farm/fertilize",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/material/fertilizer",
+   "target": "fixture/crop/wheat/sprout",
+   "verb": "use",
+   "rule": "farm/fertilize",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "farm/fertilize"
+}

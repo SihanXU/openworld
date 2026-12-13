@@ -1,0 +1,53 @@
+{
+ "map": "waystation.hostel",
+ "name": "The Pilgrims' Hostel",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   17,
+   29
+  ],
+  "height": [
+   13,
+   23
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/table",
+   "name": "table",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/fireplace",
+   "name": "fireplace",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_wood",
+   "name": "wooden floor",
+   "min": 46
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 23
+  }
+ ]
+}

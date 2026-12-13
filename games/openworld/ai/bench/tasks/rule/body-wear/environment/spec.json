@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "item/armor/helmet",
+   "target": "person",
+   "verb": "use",
+   "rule": "body/wear",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/armor/parrying_dagger",
+   "target": "person",
+   "verb": "use",
+   "rule": "body/wear",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/armor/breastplate",
+   "target": "person",
+   "verb": "use",
+   "rule": "body/wear",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "body/wear"
+}

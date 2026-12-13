@@ -1,0 +1,11 @@
+{
+ "tests": [
+  "packages/editor/test/logic.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/editor/test/logic.test.ts::a rule's tree in words says its branches, its leaves and its holes",
+  "packages/editor/test/logic.test.ts::the database writes a type where the project writes it, a new one beside its kind, a library one over the library's"
+ ],
+ "PASS_TO_PASS": []
+}

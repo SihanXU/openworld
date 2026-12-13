@@ -1,0 +1,59 @@
+{
+ "map": "reedbend.cabin",
+ "name": "Hilde's Cabin",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   18,
+   32
+  ],
+  "height": [
+   12,
+   22
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/crate",
+   "name": "crate",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/cupboard",
+   "name": "cupboard",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/drawers",
+   "name": "chest of drawers",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_wood",
+   "name": "wooden floor",
+   "min": 43
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 26
+  }
+ ]
+}

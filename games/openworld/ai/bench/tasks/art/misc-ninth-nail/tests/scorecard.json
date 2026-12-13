@@ -1,0 +1,28 @@
+{
+ "type": "item/misc/ninth_nail",
+ "name": "The Ninth Nail",
+ "brief": "A 16x16 pixel icon of \"The Ninth Nail\" (item > misc) for a 2D role-playing game, in the style of the game's other item icons.",
+ "rubric": [
+  {
+   "id": "recognizable",
+   "basis": "instruction",
+   "ask": "Image 1 is the submitted icon, enlarged. Would a player recognise it as \"The Ninth Nail\"? Image 3 is one accepted drawing of it; the submission need not match it, only be as readable."
+  },
+  {
+   "id": "style",
+   "basis": "art_bible#style",
+   "ask": "Image 2 shows icons of the set this one joins. Does image 1 belong with them: the same pixel scale, the same use of a darker outline and one or two shades per material, colours of the same muted family?"
+  },
+  {
+   "id": "silhouette",
+   "basis": "art_bible#silhouette",
+   "ask": "Is image 1 one object with a clear outer shape on an empty ground, without a frame, a badge, a backdrop or lettering?"
+  },
+  {
+   "id": "craft",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a deliberate drawing: no stray pixels, no noise, no parts that read as an accident?"
+  }
+ ],
+ "pass": 1
+}

@@ -1,0 +1,65 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick mushrooms",
+    "zh": "采蘑菇"
+  },
+  "doc": "A hand on a mushroom ring picks its mushrooms (a forager more); it grows them again in a day.",
+  "host": {
+    "type": "fixture/nature/mushroom_ring"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "host",
+        "status": "picked"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "log",
+          "text": {
+            "en": "Nothing left to pick — they grow back in a day.",
+            "zh": "已经采光了——一天后会再长出来。"
+          }
+        }
+      ]
+    },
+    "else": {
+      "do": [
+        {
+          "op": "spawn",
+          "type": "item/food/mushroom/raw",
+          "at": "actor",
+          "into": "contents",
+          "count": {
+            "prop": "forage",
+            "of": "actor",
+            "add": 1
+          }
+        },
+        {
+          "op": "addStatus",
+          "status": "picked",
+          "duration": 14400
+        },
+        {
+          "op": "vfx",
+          "fx": "leaves"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "You pick the mushrooms.",
+            "zh": "你采下了蘑菇。"
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

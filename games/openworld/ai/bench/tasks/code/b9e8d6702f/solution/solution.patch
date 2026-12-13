@@ -1,0 +1,423 @@
+diff --git a/packages/client/src/assets/figure/pixhead.ts b/packages/client/src/assets/figure/pixhead.ts
+index caead6c9..f26af60c 100644
+--- a/packages/client/src/assets/figure/pixhead.ts
++++ b/packages/client/src/assets/figure/pixhead.ts
+@@ -60,6 +60,20 @@ export const HATS: Record<string, HeadPart> = {
+       side: cover(3, ['....xCCCCx......', '..xCCccccCCx....', '.xCCccccCCCCx...', '.xCCCCCCCCCCCx..', '.xCCCCCCCCCCCCx.', '.xxxxxxxxxxxxxx.', '.xCCCCC.........', '.xCCCCx.........', '..xxxx..........']),
+     },
+   },
++  'hat.circlet': {
++    front: {
++      down: at(5, ['................', '...xCCCcCCCCx...', '....xxxxxxxx....']),
++      up: at(5, ['................', '...xCCCCCCCCx...', '....xxxxxxxx....']),
++      side: at(5, ['................', '....xCCCcCCCx...', '.....xxxxxxx....']),
++    },
++  },
++  'hat.thorns': {
++    front: {
++      down: at(3, ['....x.x..x.x....', '...xCxCxxCxCx...', '...CcCCxCCcCC...', '....xx.xx.xx....']),
++      up: at(3, ['....x.x..x.x....', '...xCxCxxCxCx...', '...CCCCxCCCCC...', '....xx.xx.xx....']),
++      side: at(3, ['.....x.x.x......', '....xCxCxCx.....', '....CcCCxCCC....', '.....xx.xx......']),
++    },
++  },
+   'hat.cap': {
+     front: {
+       down: at(3, ['......CCCC......', '....CCccccCC....', '...CCccCCCCCC...', '..CCCCCCCCCCCC..', '..xxxxxxxxxxxx..', '..yyyyyyyyyyyy..']),
+diff --git a/packages/client/src/assets/figure/pixwear.ts b/packages/client/src/assets/figure/pixwear.ts
+new file mode 100644
+index 00000000..486e5b54
+--- /dev/null
++++ b/packages/client/src/assets/figure/pixwear.ts
+@@ -0,0 +1,35 @@
++// What is worn over the outfit on the map sprite (docs/looks.md §5): a breastplate (armour), a cloak or pauldrons
++// (cloak), each over the figure per facing and walk frame (frames 1 and 3: the body one row lower), painted in the
++// worn thing's material (its colour 1: c C x). Drawn after the outfit, before the head's parts.
++
++import { at, type Grid, type OutfitPix } from './pixgrid.ts'
++
++const lower = (g: Grid): Grid => ['................', ...g.slice(0, -1)]
++const bob = (g: Grid): Grid[] => [g, lower(g), g, lower(g)]
++
++export const WEARS: Record<string, OutfitPix> = {
++  'armour.plate': {
++    regions: {},
++    over: {
++      down: bob(at(17, ['.....xCCCCx.....', '.....CccCCC.....', '.....CcCCCC.....', '.....xCCCCx.....', '......xxxx......'])),
++      up: bob(at(17, ['.....xCCCCx.....', '.....CCCCCC.....', '.....CCCCCC.....', '.....xCCCCx.....', '......xxxx......'])),
++      side: bob(at(17, ['......xCCCx.....', '......CcCCC.....', '......CCCCx.....', '......xCCx......', '.......xx.......'])),
++    },
++  },
++  'cloak.cloak': {
++    regions: {},
++    over: {
++      down: bob(at(17, ['...xCx....xCx...', '..xCCx....xCCx..', '..xCCx....xCCx..', '..xCCx....xCCx..', '..xCCx....xCCx..', '..xCCx....xCCx..', '..xCCx....xCCx..', '...xx......xx...'])),
++      up: bob(at(17, ['...xCCCCCCCCx...', '..xCCCCCCCCCCx..', '..CCCcCCCCCCCC..', '..CCCcCCCCCCCC..', '..CCCCCCCCCCCC..', '..CCCCCCCCCCCC..', '..xCCCCCCCCCCx..', '...xCCCCCCCCx...', '....xxxxxxxx....'])),
++      side: bob(at(17, ['....xCCx........', '...xCCCx........', '...CCCCx........', '...CCCCx........', '...CCCCx........', '...CCCCx........', '...xCCCx........', '....xxx.........'])),
++    },
++  },
++  'cloak.pauldrons': {
++    regions: {},
++    over: {
++      down: bob(at(16, ['..xCCx....xCCx..', '..CccCx..xCccC..', '..xCCx....xCCx..'])),
++      up: bob(at(16, ['..xCCx....xCCx..', '..CCCCx..xCCCC..', '..xCCx....xCCx..'])),
++      side: bob(at(16, ['.....xCCx.......', '.....CccCx......', '.....xCCx.......'])),
++    },
++  },
++}
+diff --git a/packages/client/src/assets/figure/portrait.ts b/packages/client/src/assets/figure/portrait.ts
+index cec58f53..38011fc8 100644
+--- a/packages/client/src/assets/figure/portrait.ts
++++ b/packages/client/src/assets/figure/portrait.ts
+@@ -43,7 +43,7 @@ export interface PortraitManifest {
+ }
+ 
+ /** The stack, back to front. */
+-export const LAYER_Z = ['hairBack', 'body', 'outfit', 'face', 'age', 'mark', 'beard', 'glasses', 'hair', 'hat'] as const
++export const LAYER_Z = ['hairBack', 'body', 'outfit', 'armour', 'cloak', 'face', 'age', 'mark', 'beard', 'glasses', 'hair', 'hat'] as const
+ 
+ /** A decoded layer: the paint and the value map, both RGBA of the layer's box. */
+ export interface LayerPixels {
+diff --git a/packages/client/src/assets/figure/sprite.ts b/packages/client/src/assets/figure/sprite.ts
+index c9bf3ab3..31a82349 100644
+--- a/packages/client/src/assets/figure/sprite.ts
++++ b/packages/client/src/assets/figure/sprite.ts
+@@ -9,7 +9,8 @@
+ 
+ import type { Look } from '@lsw/engine'
+ import { keyRgb, ramp3, type RGB } from './color.ts'
+-import { BEARDS, FACES, GLASSES, HAIRS, HATS, MARKS, OUTFITS, type Facing, type Grid, type HeadPart } from './pixparts.ts'
++import { BEARDS, FACES, GLASSES, HAIRS, HATS, MARKS, OUTFITS, type Facing, type Grid, type HeadPart, type OutfitPix } from './pixparts.ts'
++import { WEARS } from './pixwear.ts'
+ 
+ export const FW = 16
+ export const FH = 32
+@@ -300,19 +301,26 @@ export function composeSprite(look: Look): Uint8Array {
+           if (reg) put(x, y, reg[0] === 'skin' ? tone('skin', reg[1]) : tone(reg[0], reg[1]))
+         }),
+       )
+-      // what the outfit draws over it
+-      const over = outfit.over?.[facing] ?? (facing === 'up' ? outfit.over?.down : undefined)
+-      const og = over && (typeof over[0] === 'string' ? (over as Grid) : (over as Grid[])[row])
+-      og?.forEach((line, y) =>
+-        [...line].forEach((ch, x) => {
+-          if (ch === '.') return
+-          if (ch === '-') return put(x, y, null)
+-          const ink = INK[ch]
+-          if (ink) return put(x, y, ink)
+-          const l = PART_LETTERS[ch] ?? SKIN_REGIONS[ch]
+-          if (l) put(x, y, tone(l[0].startsWith('.') ? 'outfit' + l[0] : l[0], l[1]))
+-        }),
+-      )
++      // what the outfit draws over it, then what is worn over the outfit (a breastplate, a cloak)
++      const overOf = (pix: OutfitPix, slot: string) => {
++        const over = pix.over?.[facing] ?? (facing === 'up' ? pix.over?.down : undefined)
++        const og = over && (typeof over[0] === 'string' ? (over as Grid) : (over as Grid[])[row])
++        og?.forEach((line, y) =>
++          [...line].forEach((ch, x) => {
++            if (ch === '.') return
++            if (ch === '-') return put(x, y, null)
++            const ink = INK[ch]
++            if (ink) return put(x, y, ink)
++            const l = PART_LETTERS[ch] ?? SKIN_REGIONS[ch]
++            if (l) put(x, y, tone(l[0].startsWith('.') ? slot + l[0] : l[0], l[1]))
++          }),
++        )
++      }
++      overOf(outfit, 'outfit')
++      for (const slot of ['armour', 'cloak']) {
++        const w = WEARS[look.parts[slot] ?? '']
++        if (w) overOf(w, slot)
++      }
+       // the head's parts, front
+       if (facing !== 'up') for (const h of heads) if (h.slot === 'face' || h.slot === 'mark') drawHead(h.part.front?.[facing], h.slot)
+       for (const h of heads) if (h.slot !== 'face' && h.slot !== 'mark') drawHead(h.part.front?.[facing], h.slot)
+diff --git a/packages/client/src/ui/creator.ts b/packages/client/src/ui/creator.ts
+index b7cbf335..a0bdc759 100644
+--- a/packages/client/src/ui/creator.ts
++++ b/packages/client/src/ui/creator.ts
+@@ -3,7 +3,7 @@
+ // use for it. The new-game panel makes the player's look with it; the dev page (looks.html) makes anyone's and
+ // copies the record for a person's file.
+ 
+-import { LOOK_BODIES, LOOK_COLORS, LOOK_PARTS, LOOK_SLOTS, describeLook, generateLook } from '@lsw/content'
++import { LOOK_BODIES, LOOK_COLORS, LOOK_PARTS, LOOK_SLOTS, WORN_SLOTS, describeLook, generateLook } from '@lsw/content'
+ import type { Look, Mood } from '@lsw/engine'
+ import { FH, FW, composeSprite } from '../assets/figure/sprite.ts'
+ import { portraitOf, preparePortrait } from '../assets/figure/index.ts'
+@@ -22,7 +22,7 @@ const COLOUR_ROWS: [string, string[], string, string][] = [
+ ]
+ const SLOT_NAMES: Record<string, [string, string]> = {
+   hair: ['Hair', '发型'], face: ['Face', '五官'], beard: ['Beard', '胡子'], age: ['Age', '年纪'], mark: ['Mark', '印记'],
+-  glasses: ['Glasses', '眼镜'], hat: ['Hat', '帽子'], outfit: ['Outfit', '服装'],
++  glasses: ['Glasses', '眼镜'], hat: ['Hat', '帽子'], cloak: ['Cloak', '披挂'], armour: ['Armour', '甲胄'], outfit: ['Outfit', '服装'],
+ }
+ const MOODS: Mood[] = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'shy']
+ 
+@@ -50,7 +50,8 @@ export class Creator {
+ 
+   /** The parts a slot may take for the current body. */
+   private options(slot: string): (string | null)[] {
+-    const ids = Object.entries(LOOK_PARTS).filter(([, p]) => p.slot === slot && (!p.bodies || p.bodies.includes(this.look.body))).map(([id]) => id)
++    // (a part only worn things show — a circlet — is not offered: it comes with the thing)
++    const ids = Object.entries(LOOK_PARTS).filter(([, p]) => p.slot === slot && !p.gen?.worn && (!p.bodies || p.bodies.includes(this.look.body))).map(([id]) => id)
+     return OPTIONAL.has(slot) ? [null, ...ids] : ids
+   }
+ 
+@@ -91,7 +92,8 @@ export class Creator {
+   private render(): void {
+     const zh = this.zh()
+     const words = describeLook(this.look)
+-    const rows = LOOK_SLOTS.filter((s) => s !== 'age')
++    // (what only worn things fill — a breastplate, a cloak — is the things', not the creator's)
++    const rows = LOOK_SLOTS.filter((s) => s !== 'age' && !WORN_SLOTS.has(s))
+       .filter((s) => this.options(s).filter(Boolean).length)
+       .map((slot) => {
+         const id = this.look.parts[slot]
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index 588f0ab0..31634ffd 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -170,16 +170,16 @@ export const FORMS: Form[] = [
+   W('item/weapon/magic/staff/emberheart', 'Emberheart', '烬心法杖', 'item:staff', { tags: ['quality:legendary', 'legend', 'element:fire'], props: { relic: 'emberheart', power: 11, range: 5, element: 'fire' }, where: {} }),
+   W('item/weapon/magic/staff/rimecrown', 'Rimecrown', '霜冠法杖', 'item:staff', { tags: ['quality:legendary', 'legend', 'element:ice', 'crystal'], props: { relic: 'rimecrown', power: 10, range: 6, element: 'ice', critChance: 0.1 }, where: {} }),
+   // armour and clothing: put on oneself, worn in a slot (world-model.md §6.8); armour adds its defence
+-  W('item/armor/helmet', 'Helmet', '头盔', 'item:helmet', { tags: ['wearable'], props: { def: 1, slot: 'head' }, materials: ['iron', 'steel', 'bronze', 'leather', 'bone'], where: { smithy: 2, dungeon: 1 } }),
++  W('item/armor/helmet', 'Helmet', '头盔', 'item:helmet', { tags: ['wearable'], props: { def: 1, slot: 'head', look: 'hat.helm' }, materials: ['iron', 'steel', 'bronze', 'leather', 'bone'], where: { smithy: 2, dungeon: 1 } }),
+   W('item/armor/shield', 'Shield', '盾牌', 'item:shield', { tags: ['wearable', 'profession:warrior'], props: { def: 2, slot: 'arm' }, materials: ['wood', 'iron', 'steel', 'bronze'], where: { smithy: 2, dungeon: 1 }, makeup: [{ type: 'item/material/plank', count: 3 }, { type: 'item/material/stick', count: 1 }], station: 'workbench' }),
+   // the warrior's legendary shield: a block turns a blow aside (combat.ts)
+   W('item/armor/shield/unfallen', 'The Unfallen Wall', '不陷之壁', 'item:shield', { tags: ['quality:legendary', 'legend', 'metal', 'conductive'], props: { relic: 'unfallen', def: 5, block: 0.15 }, where: {} }),
+-  W('item/armor/breastplate', 'Breastplate', '胸甲', 'item:armor', { tags: ['wearable'], props: { def: 3, slot: 'body' }, materials: ['iron', 'steel', 'leather', 'mithril'], where: { smithy: 1, dungeon: 0.5 } }),
++  W('item/armor/breastplate', 'Breastplate', '胸甲', 'item:armor', { tags: ['wearable'], props: { def: 3, slot: 'body', look: 'armour.plate' }, materials: ['iron', 'steel', 'leather', 'mithril'], where: { smithy: 1, dungeon: 0.5 } }),
+   // the body's ten slots (docs/world-model.md §6.8): head, body, feet, hands, waist, shoulders, neck, two rings, ear
+-  W('item/armor/pauldrons', 'Pauldrons', '护肩', 'item:pauldrons', { tags: ['wearable'], props: { def: 1, slot: 'shoulders' }, materials: ['iron', 'steel', 'leather', 'bronze'], where: { smithy: 1, dungeon: 0.5 } }),
+-  W('item/clothing/cloak', 'Cloak', '斗篷', 'item:cloak', { tags: ['wearable'], props: { slot: 'shoulders' }, materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1 } }),
++  W('item/armor/pauldrons', 'Pauldrons', '护肩', 'item:pauldrons', { tags: ['wearable'], props: { def: 1, slot: 'shoulders', look: 'cloak.pauldrons' }, materials: ['iron', 'steel', 'leather', 'bronze'], where: { smithy: 1, dungeon: 0.5 } }),
++  W('item/clothing/cloak', 'Cloak', '斗篷', 'item:cloak', { tags: ['wearable'], props: { slot: 'shoulders', look: 'cloak.cloak' }, materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1 } }),
+   W('item/clothing/belt', 'Belt', '腰带', 'item:belt', { tags: ['wearable'], props: { def: 1, slot: 'waist' }, materials: ['leather', 'cloth'], where: { home: 1, shop: 1, smithy: 0.5 } }),
+-  W('item/clothing/hat', 'Hat', '帽子', 'item:hat', { tags: ['wearable'], props: { slot: 'head' }, materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1, npc: 0.3 } }),
++  W('item/clothing/hat', 'Hat', '帽子', 'item:hat', { tags: ['wearable'], props: { slot: 'head', look: 'hat.cap' }, materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1, npc: 0.3 } }),
+   W('item/clothing/boots', 'Boots', '靴子', 'item:boots', { tags: ['wearable'], props: { slot: 'feet' }, materials: ['leather', 'cloth'], where: { home: 2, shop: 1 } }),
+   W('item/clothing/gloves', 'Gloves', '手套', 'item:gloves', { tags: ['wearable'], props: { slot: 'hands' }, materials: ['leather', 'cloth', 'silk'], where: { home: 1, shop: 1, smithy: 1 } }),
+   // tools
+@@ -293,7 +293,7 @@ export const FORMS: Form[] = [
+   W('item/valuable/amulet', 'Amulet', '护符', 'item:amulet', { tags: ['wearable'], props: { def: 1, slot: 'neck' }, materials: ['silver', 'gold', 'bone', 'crystal'], elemental: true, where: { temple: 1, dungeon: 1 } }),
+   W('item/valuable/earring', 'Earring', '耳环', 'item:earring', { tags: ['wearable'], props: { xpRate: 0.1, slot: 'ear' }, materials: ['silver', 'gold', 'bone', 'crystal'], where: { home: 0.5, shop: 0.5, dungeon: 0.5 } }),
+   W('item/valuable/goblet', 'Goblet', '高脚杯', 'item:goblet', { materials: ['silver', 'gold'], where: { temple: 1, dungeon: 0.5 } }),
+-  W('item/valuable/crown', 'Circlet', '头冠', 'item:crown', { tags: ['wearable'], props: { def: 1, slot: 'head' }, materials: ['silver', 'gold', 'ringsteel'], where: { dungeon: 0.2 } }),
++  W('item/valuable/crown', 'Circlet', '头冠', 'item:crown', { tags: ['wearable'], props: { def: 1, slot: 'head', look: 'hat.circlet' }, materials: ['silver', 'gold', 'ringsteel'], where: { dungeon: 0.2 } }),
+   W('item/valuable/ancient_ring_shard', 'Ring Shard', '环冠碎片', 'item:shard', { tags: ['ancient', 'runic', 'arcane', 'metal'], where: { dungeon: 0.4 } }),
+   // documents
+   W('item/document/book', 'Book', '书', 'item:book', { tags: ['paper', 'flammable', 'readable'], where: { library: 5, home: 1, temple: 1 } }),
+@@ -314,7 +314,7 @@ export const FORMS: Form[] = [
+   }, where: {} }),
+   // the first of the five instruments of the Five Sufferings (docs/lore.md §4): the Crown of Thorns
+   // Stigmatic: worn, it wears the self away as it wore Alberic's (lore.md §4) — strength, and experience slow to come
+-  W('item/relic/crown_of_thorns', 'Crown of Thorns', '荆棘冠', 'item:crown_of_thorns', { tags: ['holy', 'relic', 'sharp', 'thorny', 'wearable', 'quality:legendary', 'wound:crown'], props: { slot: 'head', def: 4, atk: 2, xpRate: -0.5, relic: 'crown' }, where: {} }),
++  W('item/relic/crown_of_thorns', 'Crown of Thorns', '荆棘冠', 'item:crown_of_thorns', { tags: ['holy', 'relic', 'sharp', 'thorny', 'wearable', 'quality:legendary', 'wound:crown'], props: { slot: 'head', look: 'hat.thorns', def: 4, atk: 2, xpRate: -0.5, relic: 'crown' }, where: {} }),
+   // what the grey man gave a child: an ember of a dawn flame, warm at night (its uses left to the world)
+   W('item/misc/warm_ember', 'Warm Ember', '温暖的余烬', 'item:warm_ember', { tags: ['warm', 'light', 'holy'], where: {} }),
+   // the bridge's missing nail, pulled straight; a farmer's wedding band
+diff --git a/packages/content/src/looks.ts b/packages/content/src/looks.ts
+index deeb02a9..43440e99 100644
+--- a/packages/content/src/looks.ts
++++ b/packages/content/src/looks.ts
+@@ -9,11 +9,14 @@
+ 
+ import type { Look, LookBodyDef, LookColorDef, LookPartDef, LookTable, Text } from '@lsw/engine'
+ import { LOOK_TAG, lookColor, lookTags } from '@lsw/engine'
++import { MATERIALS } from './items.ts'
+ 
+ const T = (en: string, zh: string): Text => ({ en, zh })
+ 
+ /** The slots of a look, in the order the words are said. */
+-export const LOOK_SLOTS = ['hair', 'face', 'beard', 'age', 'mark', 'glasses', 'hat', 'outfit'] as const
++export const LOOK_SLOTS = ['hair', 'face', 'beard', 'age', 'mark', 'glasses', 'hat', 'cloak', 'armour', 'outfit'] as const
++/** Slots only what is worn fills (a breastplate, a cloak): the creator and the generator leave them to the things. */
++export const WORN_SLOTS = new Set(['armour', 'cloak'])
+ export type LookSlot = (typeof LOOK_SLOTS)[number]
+ 
+ export const LOOK_BODIES: Record<string, LookBodyDef> = {
+@@ -98,6 +101,8 @@ export interface LookGen {
+   only?: boolean
+   /** The colours its own keys are picked from (`1` → colour ids). */
+   colors?: Record<string, string[]>
++  /** Only a worn thing brings it (an item's `look`: a circlet, a breastplate): never chosen, by chance or by hand. */
++  worn?: boolean
+ }
+ 
+ export interface LookPart extends LookPartDef {
+@@ -152,9 +157,16 @@ export const LOOK_PARTS: Record<string, LookPart> = {
+   'hat.straw': { slot: 'hat', name: T('straw hat', '草帽'), bodies: ADULTS, colors: { 1: 'ochre' }, tags: [LOOK_TAG + 'hatted'], say: T('a straw hat', '一顶草帽'), gen: { roles: ['farmer', 'herder', 'fisher'], only: true, colors: { 1: ['ochre', 'mustard', 'linen'] } } },
+   'hat.kerchief': { slot: 'hat', name: T('headscarf', '头巾'), bodies: ['woman'], colors: { 1: 'russet' }, say: T('a {c} headscarf', '{c}色头巾'), gen: { sex: 'female', ages: [35, 99], roles: ['farmer', 'elder', 'innkeeper', 'ferrykeeper', 'villager'], colors: { 1: CLOTH_PLAIN } } },
+   'hat.hood': { slot: 'hat', name: T('hood', '兜帽'), bodies: ADULTS, colors: { 1: 'charcoal' }, tags: [LOOK_TAG + 'hooded'], say: T('a {c} hood', '{c}色兜帽'), gen: { roles: ['stranger', 'traveler', 'hunter'], only: true, colors: { 1: ['charcoal', 'slate', 'umber', 'forest'] } } },
+-  'hat.helm': { slot: 'hat', name: T('helmet', '头盔'), bodies: ['man'], colors: { 1: 'iron' }, tags: [LOOK_TAG + 'helmeted'], say: T('an {c} helmet', '{c}头盔'), gen: { roles: ['guard', 'soldier'], only: true, colors: { 1: ['iron', 'steel'] } } },
++  'hat.helm': { slot: 'hat', name: T('helmet', '头盔'), bodies: ADULTS, colors: { 1: 'iron' }, tags: [LOOK_TAG + 'helmeted'], say: T('an {c} helmet', '{c}头盔'), gen: { roles: ['guard', 'soldier'], only: true, colors: { 1: ['iron', 'steel'] } } },
+   'hat.cap': { slot: 'hat', name: T('cap', '便帽'), bodies: ADULTS, colors: { 1: 'umber', 2: 'darkleather' }, tags: [LOOK_TAG + 'hatted'], say: T('a {c} cap', '{c}色便帽'), gen: { roles: ['miller', 'peddler', 'sailor', 'villager'], colors: { 1: CLOTH_PLAIN } } },
+ 
++  // what is only worn (an item's `look`, docs/looks.md §5): never drawn by chance
++  'hat.circlet': { slot: 'hat', name: T('circlet', '头冠'), bodies: ADULTS, colors: { 1: 'gold' }, tags: [LOOK_TAG + 'crowned'], say: T('a {c} circlet', '{c}头冠'), gen: { w: 0, worn: true } },
++  'hat.thorns': { slot: 'hat', name: T('crown of thorns', '荆棘冠'), bodies: ADULTS, colors: { 1: 'bronze' }, tags: [LOOK_TAG + 'crowned', LOOK_TAG + 'thorn-crowned'], say: T('a crown of thorns', '一顶荆棘冠'), gen: { w: 0, worn: true } },
++  'armour.plate': { slot: 'armour', name: T('breastplate', '胸甲'), bodies: ADULTS, colors: { 1: 'iron' }, tags: [LOOK_TAG + 'armoured'], say: T('an {c} breastplate', '{c}胸甲'), gen: { w: 0, worn: true } },
++  'cloak.cloak': { slot: 'cloak', name: T('cloak', '斗篷'), bodies: ADULTS, colors: { 1: 'undyed' }, tags: [LOOK_TAG + 'cloaked'], say: T('a {c} cloak', '{c}色斗篷'), gen: { w: 0, worn: true } },
++  'cloak.pauldrons': { slot: 'cloak', name: T('pauldrons', '护肩'), bodies: ADULTS, colors: { 1: 'iron' }, tags: [LOOK_TAG + 'armoured'], say: T('{c} pauldrons', '{c}护肩'), gen: { w: 0, worn: true } },
++
+   // ---------------------------------------------------------------- outfits (1: main cloth, 2: second cloth, 3: leather or metal)
+   'outfit.dress': { slot: 'outfit', name: T('village dress', '村妇长裙'), bodies: ['woman'], colors: { 1: 'woad', 2: 'linen' }, say: T('a {c} dress', '{c}色长裙'), gen: { roles: ['villager', 'elder'], colors: { 1: [...CLOTH_PLAIN, ...CLOTH_DYED], 2: ['linen', 'ivory', 'undyed'] } } },
+   'outfit.workdress': { slot: 'outfit', name: T('work dress and apron', '干活的裙子与围裙'), bodies: ['woman'], colors: { 1: 'moss', 2: 'linen', 3: 'leather' }, say: T('a {c} work dress with an apron', '{c}色干活裙配围裙'), gen: { roles: ['farmer', 'herder', 'innkeeper', 'miller'], only: true, colors: { 1: CLOTH_PLAIN, 2: ['linen', 'ivory', 'undyed'] } } },
+@@ -181,6 +193,8 @@ export const LOOK_TABLE: LookTable = {
+   bodies: LOOK_BODIES,
+   parts: LOOK_PARTS,
+   colors: LOOK_COLORS,
++  // a worn thing shows in its material's own colour
++  materials: Object.fromEntries(Object.values(MATERIALS).map((m) => [m.id, m.color])),
+ }
+ 
+ // ================================================================== the generator
+diff --git a/packages/engine/src/looks.ts b/packages/engine/src/looks.ts
+index fb021209..2ebc07bc 100644
+--- a/packages/engine/src/looks.ts
++++ b/packages/engine/src/looks.ts
+@@ -57,6 +57,26 @@ export function restyled(look: Look, change: { body?: string; parts?: Record<str
+   return { body: change.body ?? look.body, parts, colors, own: true }
+ }
+ 
++/**
++ * A look with what its bearer wears on it (docs/looks.md §5): each worn thing that says the part it is worn as
++ * (its type's `look` prop) takes that part's slot, painted in its material's colour (the table's `materials`) — an
++ * iron helmet is the helm, iron-grey. The bearer's own look is unchanged; this is what is seen.
++ */
++export function wornLook(look: Look, worn: { part: string; material?: string }[], table: LookTable): Look {
++  if (!worn.length) return look
++  const parts = { ...look.parts }
++  const colors = { ...look.colors }
++  for (const w of worn) {
++    const p = table.parts[w.part]
++    if (!p || (p.bodies && !p.bodies.includes(look.body))) continue
++    parts[p.slot] = w.part
++    const c = w.material && table.materials?.[w.material]
++    if (c) colors[`${p.slot}.1`] = c
++    else delete colors[`${p.slot}.1`]
++  }
++  return { ...look, parts, colors }
++}
++
+ /** A short code of a look (the client's key for its pictures): the same look, the same code. */
+ export function lookCode(look: Look): string {
+   const kv = (o: Record<string, string>) => Object.keys(o).sort().map((k) => `${k}=${o[k]}`).join(',')
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 2014b969..30d6b398 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -14,7 +14,7 @@ import { OntologyIndex, isA, withTerrainTypes } from './ontology.ts'
+ import { deriveRecipes } from './recipes.ts'
+ import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf, type LibraryData } from './rules.ts'
+ import { buildSandbox, chainLoop, checkExpectations, replay, scenarioEvent, whyEndless } from './sandbox.ts'
+-import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
++import type { Cmp, Cond, Effect, EmitTo, GameEvent, Look, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
+ import { RECENT_LINES, type View } from './world.ts'
+ 
+ // ---------------------------------------------------------------- contract
+@@ -710,7 +710,7 @@ function info(eng: Engine, role: string, v: View | undefined, origin?: { x: numb
+     props: v.props,
+     material: v.entity && w.materialOf(v.entity),
+     makeup: w.onto.resolve(v.type).makeup,
+-    look: typeof v.entity?.look === 'object' && w.onto.data.looks ? lookWords(v.entity.look, w.onto.data.looks) : undefined,
++    look: v.entity && typeof v.entity.look === 'object' && w.onto.data.looks ? lookWords(w.seenLook(v.entity) as Look, w.onto.data.looks) : undefined,
+     at: p && origin ? [p.x - origin.x, p.y - origin.y] : undefined,
+   }
+ }
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 33fc9ed0..78661eca 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -305,7 +305,8 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       name: e.name ?? r.name ?? e.type.split('/').pop()!,
+       hp: w.prop(e, 'maxHp') !== undefined ? w.num(e, 'hp') : undefined,
+       maxHp: w.prop(e, 'maxHp') !== undefined ? w.num(e, 'maxHp', 1) : undefined,
+-      look: e.look,
++      // as it is seen: its own look with what it wears on it (docs/looks.md)
++      look: w.seenLook(e),
+       // whether it would set on the one at the keys (its factions, temper, foes): not whether it is chasing
+       // this moment (a bat that wheels away is no friend)
+       hostile: e.ai ? eng.hostileTo(e, w.player) : undefined,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index f7af1af6..594238ed 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -784,6 +784,8 @@ export interface LookTable {
+   bodies: Record<string, LookBodyDef>
+   parts: Record<string, LookPartDef>
+   colors: Record<string, LookColorDef>
++  /** The colour a worn thing shows in, by its material (an iron helmet is iron-grey): `#rrggbb` or a colour id. */
++  materials?: Record<string, string>
+ }
+ 
+ export interface AiData {
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index bc822996..f2465aa9 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -1,6 +1,6 @@
+ // World: the mutable state plus derived indices (not serialized) for fast spatial queries.
+ 
+-import { LOOK_TAG, lookProblems, lookTags } from './looks.ts'
++import { LOOK_TAG, lookProblems, lookTags, wornLook } from './looks.ts'
+ import { calendarAt, type Calendar, type WeatherSpan, isNight } from './calendar.ts'
+ import { CELL_SPACES, cellId, parseCellId, splitLayers, type CellSpace, type Layers } from './cells.ts'
+ import { OntologyIndex } from './ontology.ts'
+@@ -986,16 +986,38 @@ export class World {
+     e.look = look
+   }
+ 
+-  private lookTags = new WeakMap<Look, string[]>()
++  private lookTags = new WeakMap<Look, { key: string; tags: string[] }>()
+ 
+-  /** The tags a thing's look gives it (docs/looks.md): derived from the look and the world's table, never kept. */
++  /** What a thing is seen to look like (docs/looks.md): its own look with what it wears on it (`wornLook`). */
++  seenLook(e: Entity): string | Look | undefined {
++    const look = e.look
++    const table = this.onto.data.looks
++    if (!look || typeof look === 'string' || !table) return look
++    const worn = this.wornParts(e)
++    return worn.length ? wornLook(look, worn, table) : look
++  }
++
++  /** What a thing wears that shows on its look: each worn thing's part (its `look` prop) and material. */
++  private wornParts(e: Entity): { part: string; material?: string }[] {
++    if (!e.props || !Object.keys(e.props).some((k) => k.startsWith('wear:'))) return []
++    const out: { part: string; material?: string }[] = []
++    for (const w of this.worn(e)) {
++      const part = this.prop(w, 'look')
++      if (typeof part === 'string') out.push({ part, material: this.materialOf(w)?.id })
++    }
++    return out
++  }
++
++  /** The tags a thing's look gives it (docs/looks.md): derived from the look as seen and the world's table, never kept. */
+   lookTagsOf(e: Entity): string[] {
+     const look = e.look
+     const table = this.onto.data.looks
+     if (!look || typeof look === 'string' || !table) return []
++    const worn = this.wornParts(e)
++    const key = worn.map((w) => `${w.part}:${w.material ?? ''}`).join(',')
+     let t = this.lookTags.get(look)
+-    if (!t) this.lookTags.set(look, (t = lookTags(look, table)))
+-    return t
++    if (!t || t.key !== key) this.lookTags.set(look, (t = { key, tags: lookTags(worn.length ? wornLook(look, worn, table) : look, table) }))
++    return t.tags
+   }
+ 
+   /** A thing's own prop changes (the engine's `setProp` adds the threshold events). */
+diff --git a/packages/wiki/src/templates.ts b/packages/wiki/src/templates.ts
+index 6e253b30..d5d435ac 100644
+--- a/packages/wiki/src/templates.ts
++++ b/packages/wiki/src/templates.ts
+@@ -865,7 +865,7 @@ export function runTemplate(ctx: Ctx, call: TemplateCall): { html: string; block
+     case '相关任务': { const p = need(['person', 'companion']); const qs = p ? idx(ctx.g).personQuests.get(p.id) ?? [] : []; return out(qs.length ? `<ul class="facts">${qs.map((q) => `<li>${entLink(ctx, q, { icon: 0 })}（${({ main: '主线', side: '支线', repeat: '重复' } as Record<string, string>)[q.def.kind]}${q.def.giver === p!.id ? '，委托人' : ''}）</li>`).join('')}</ul>` : `<p class="empty">没有和这个人有关的任务。</p>`) }
+     case '外观部件': {
+       // every part of the look table (docs/looks.md), by slot: a sample portrait and sprite, its words, whom it fits, its tags
+-      const SLOT_ZH: Record<string, string> = { hair: '发型', face: '五官', beard: '胡子', age: '年纪', mark: '印记', glasses: '眼镜', hat: '帽子', outfit: '服装' }
++      const SLOT_ZH: Record<string, string> = { hair: '发型', face: '五官', beard: '胡子', age: '年纪', mark: '印记', glasses: '眼镜', hat: '帽子', cloak: '披挂', armour: '甲胄', outfit: '服装' }
+       const BODY_ZH: Record<string, string> = { woman: '女人', man: '男人', girl: '女孩', boy: '男孩' }
+       const slot = args[0]
+       const parts = ctx.g.lookParts.filter((l) => !slot || l.slot === slot || SLOT_ZH[l.slot] === slot)

@@ -1,0 +1,1184 @@
+diff --git a/packages/content/src/bosses.ts b/packages/content/src/bosses.ts
+index 370c5055..ac41b749 100644
+--- a/packages/content/src/bosses.ts
++++ b/packages/content/src/bosses.ts
+@@ -100,7 +100,7 @@ export const BOSS_RULES: Rule[] = [
+     doc: 'The story keeps which sins have fallen.',
+     host: { type: 'resident/story' },
+     on: 'impulse/notify',
+-    tree: BOSSES.reduceRight<Rule['tree']>((rest, b) => ({ if: { param: { key: 'what', cmp: `sin.${b.id}` } }, then: { do: [{ op: 'setFact', key: `sins.defeated.${b.id}`, value: 1 }] }, else: rest }), 'inherit'),
++    tree: BOSSES.reduceRight<Rule['tree']>((rest, b) => ({ if: { param: { key: 'what', cmp: `sin.${b.id}` } }, then: { do: [{ op: 'setProp', key: `sins.defeated.${b.id}`, value: 1 }] }, else: rest }), 'inherit'),
+   },
+ ]
+ 
+diff --git a/packages/content/src/ford.ts b/packages/content/src/ford.ts
+index 133e6414..76661d7e 100644
+--- a/packages/content/src/ford.ts
++++ b/packages/content/src/ford.ts
+@@ -41,13 +41,13 @@ export const OBJECTIVES: Record<number, Objective> = {
+ }
+ 
+ /** Fact prefixes only the story's rules and scenes may change. */
+-export const PROTECTED_FACTS = ['ford.', 'mq.', 'seen.', 'invalid.', 'sins.']
++export const PROTECTED_FACTS = ['ford.', 'mq.', 'seen.', 'sins.']
+ 
+ const story = (r: Omit<Rule, 'source'>): Rule => ({ ...r, source: { origin: 'base', note: 'story' } })
+ const log = (en: string, zh: string): Effect => ({ op: 'log', text: { en, zh } })
+ const say = (en: string, zh: string): Effect => ({ op: 'say', text: { en, zh } })
+ const notify = (what: string): Effect => ({ op: 'emit', impulse: 'notify', to: 'story', params: { what } })
+-const fact = (key: string, value: number): Cond => ({ fact: { key, cmp: value } })
++const fact = (key: string, value: number): Cond => ({ prop: { role: 'story', key, cmp: value, default: 0 } })
+ const is = (role: RoleName, sel: Selector): Cond => ({ is: { role, sel } })
+ const what = (w: string): Cond => ({ param: { key: 'what', cmp: w } })
+ const ROPE = 'item/tool/rope'
+@@ -151,13 +151,13 @@ const FORD_RULES: Rule[] = [
+     on: 'impulse/notify',
+     tree: {
+       if: what('winch'),
+-      then: { do: [{ op: 'setFact', key: 'ford.winch', value: 1 }, { op: 'topic', id: 'winch_mended', days: 6 }] },
++      then: { do: [{ op: 'setProp', key: 'ford.winch', value: 1 }, { op: 'topic', id: 'winch_mended', days: 6 }] },
+       else: {
+         if: what('tree'),
+-        then: { do: [{ op: 'setFact', key: 'ford.tree', value: 1 }, { op: 'topic', id: 'tree_felled', days: 6 }] },
++        then: { do: [{ op: 'setProp', key: 'ford.tree', value: 1 }, { op: 'topic', id: 'tree_felled', days: 6 }] },
+         else: {
+           if: what('charm'),
+-          then: { do: [{ op: 'setFact', key: 'ford.charm', value: 1 }] },
++          then: { do: [{ op: 'setProp', key: 'ford.charm', value: 1 }] },
+           else: { if: { all: [what('ferry'), fact('ford.crossed', 0)] }, then: { do: [{ op: 'scene', id: 'ferry' }] }, else: 'inherit' },
+         },
+       },
+@@ -199,14 +199,14 @@ export const INVARIANTS: Invariant[] = [
+       'There must always be some way across the river: rope for the ferry, the dead tree to fell, or frost to freeze the water.',
+       '过河总得有条路：修渡船的绳子、能砍倒的枯树，或者能冻住河水的寒气。',
+     ),
+-    when: { fact: { key: 'ford.crossed', cmp: 0 } },
++    when: { prop: { role: 'story', key: 'ford.crossed', cmp: 0, default: 0 } },
+     holds: {
+       any: [
+         { exists: { type: ROPE } },
+         { exists: { type: DEAD_TREE } },
+         { exists: { type: WAND, tags: ['element:ice'] } },
+-        { fact: { key: 'ford.winch', cmp: 1 } },
+-        { fact: { key: 'ford.tree', cmp: 1 } },
++        { prop: { role: 'story', key: 'ford.winch', cmp: 1, default: 0 } },
++        { prop: { role: 'story', key: 'ford.tree', cmp: 1, default: 0 } },
+       ],
+     },
+     fallback: [sayAs('The water is dropping. Come, I will take you over on the raft myself, line or no line.', '水在退了。来，不管有没有渡绳，我亲自撑筏送你过去。'), RIVER_CROSSED],
+diff --git a/packages/content/src/migrateFirstlight.ts b/packages/content/src/migrateFirstlight.ts
+index 073b51b7..7020a7f2 100644
+--- a/packages/content/src/migrateFirstlight.ts
++++ b/packages/content/src/migrateFirstlight.ts
+@@ -55,9 +55,11 @@ export function migrateFirstlight(game: Game, index: WorldIndex, ford: MapChunk,
+   const tobin = w.get('npc.tobin')
+   const person = index.npcs.find((e) => e.id === 'npc.tobin')
+   if (tobin && person?.npc) {
+-    const override = tobin.npc?.override
++    const { override, memory } = tobin.npc ?? {}
+     tobin.npc = structuredClone(person.npc)
+     if (override && override.map !== 'ford') tobin.npc.override = override
++    // what Tobin remembers belongs to Tobin, not to the layout
++    if (memory) tobin.npc.memory = memory
+     const slot = scheduleAt(scheduleFor(eng, tobin), w.hour())
+     if (slot) eng.teleport(tobin, { map: slot.map, x: slot.x, y: slot.y })
+   }
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index abd438ee..9bac0a53 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -244,6 +244,8 @@ const RESIDENTS: TypeDef[] = [
+   { id: 'resident', name: { en: 'the world', zh: '世界' } },
+   { id: 'resident/world', name: { en: 'the world', zh: '世界' } },
+   { id: 'resident/story', name: { en: 'the story', zh: '故事' } },
++  // a map's named area (world-model.md §5.4): entering and leaving it is the relation in-region
++  { id: 'region', name: { en: 'an area', zh: '区域' } },
+ ]
+ 
+ const fixtureTypes: TypeDef[] = [
+diff --git a/packages/content/src/quest.ts b/packages/content/src/quest.ts
+index a3022ecb..b4a551d2 100644
+--- a/packages/content/src/quest.ts
++++ b/packages/content/src/quest.ts
+@@ -51,7 +51,7 @@ const notify = (what: string): Effect => ({ op: 'emit', impulse: 'notify', to: '
+ const DO = (...effects: Effect[]): Tree => ({ do: effects })
+ const IF = (cond: Cond, then: Tree, otherwise: Tree = 'inherit'): Tree => ({ if: cond, then, else: otherwise })
+ const all = (...c: Cond[]): Cond => ({ all: c })
+-const fact = (key: string, cmp: number | { gte?: number; lt?: number }): Cond => ({ fact: { key, cmp } })
++const fact = (key: string, cmp: number | { gte?: number; lt?: number }): Cond => ({ prop: { role: 'story', key, cmp, default: 0 } })
+ const what = (w: string): Cond => ({ param: { key: 'what', cmp: w } })
+ 
+ export const ELDER = 'actor/person/elder'
+@@ -180,26 +180,26 @@ export const QUEST_RULES: Rule[] = [
+     on: 'impulse/notify',
+     tree: IF(
+       what('mq.ore'),
+-      DO({ op: 'addFact', key: 'mq.ore', delta: 1 }),
++      DO({ op: 'addProp', key: 'mq.ore', delta: 1 }),
+       IF(
+         what('mq.coal'),
+-        DO({ op: 'addFact', key: 'mq.coal', delta: 1 }),
++        DO({ op: 'addProp', key: 'mq.coal', delta: 1 }),
+         IF(
+           what('mq.fireweed'),
+-          DO({ op: 'addFact', key: 'mq.fireweed', delta: 1 }),
++          DO({ op: 'addProp', key: 'mq.fireweed', delta: 1 }),
+           IF(
+             what('mq.frostcap'),
+-            DO({ op: 'addFact', key: 'mq.frostcap', delta: 1 }),
++            DO({ op: 'addProp', key: 'mq.frostcap', delta: 1 }),
+             IF(
+               what('blade'),
+-              DO({ op: 'setFact', key: 'mq.blade', value: 1 }),
++              DO({ op: 'setProp', key: 'mq.blade', value: 1 }),
+               IF(
+                 what('draught'),
+-                DO({ op: 'setFact', key: 'mq.draught', value: 1 }),
++                DO({ op: 'setProp', key: 'mq.draught', value: 1 }),
+                 IF(
+                   what('whelps'),
+-                  DO({ op: 'setFact', key: 'mq.whelps', value: 1 }),
+-                  IF(what('dragon'), DO({ op: 'setFact', key: 'mq.dragon', value: 1 }, { op: 'scene', id: 'victory' }), IF(what('council'), DO({ op: 'scene', id: 'council' }))),
++                  DO({ op: 'setProp', key: 'mq.whelps', value: 1 }),
++                  IF(what('dragon'), DO({ op: 'setProp', key: 'mq.dragon', value: 1 }, { op: 'scene', id: 'victory' }), IF(what('council'), DO({ op: 'scene', id: 'council' }))),
+                 ),
+               ),
+             ),
+@@ -216,8 +216,8 @@ export const QUEST_RULES: Rule[] = [
+     on: 'impulse/notify',
+     tree: IF(
+       what('waypoint'),
+-      DO({ op: 'addFact', key: 'waypoints.attuned', delta: 1 }),
+-      IF(what('meal'), DO({ op: 'addFact', key: 'prologue.meals', delta: 1 }), IF(what('experiment'), DO({ op: 'addFact', key: 'world.experiments', delta: 1 }))),
++      DO({ op: 'addProp', key: 'waypoints.attuned', delta: 1 }),
++      IF(what('meal'), DO({ op: 'addProp', key: 'prologue.meals', delta: 1 }), IF(what('experiment'), DO({ op: 'addProp', key: 'world.experiments', delta: 1 }))),
+     ),
+   }),
+ ]
+diff --git a/packages/engine/src/companion.ts b/packages/engine/src/companion.ts
+index daa8f7dc..56a3db43 100644
+--- a/packages/engine/src/companion.ts
++++ b/packages/engine/src/companion.ts
+@@ -15,6 +15,7 @@ import { cmp } from './rules.ts'
+ import type { Cmp, Effect, Entity, Id, PropValue, Text } from './types.ts'
+ import { DIRS } from './types.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
++import { regionId } from './world.ts'
+ 
+ /** What a beat waits for, all on its leader (the actor the companion follows, or the player). */
+ export interface BeatCond {
+@@ -118,7 +119,7 @@ export class Companions {
+       const lead = typeof e.props?.companion === 'string' ? w.get(e.props.companion) : undefined
+       if (lead) this.follow(e, lead)
+     }
+-    if (w.state.tick % EVERY === 0 && !w.state.scene) this.checkBeats()
++    if (w.state.tick % EVERY === 0 && !w.scene) this.checkBeats()
+   }
+ 
+   /**
+@@ -185,10 +186,7 @@ export class Companions {
+     for (const [k, v] of Object.entries(c.facts ?? {})) if (!cmp(w.fact(k) ?? 0, v)) return false
+     for (const [k, v] of Object.entries(c.props ?? {})) if (!cmp(lead.props?.[k] ?? 0, v)) return false
+     if (c.map && pos.map !== c.map) return false
+-    if (c.region) {
+-      const r = w.map(pos.map)?.regions?.[c.region]
+-      if (!r || pos.x < r[0] || pos.y < r[1] || pos.x >= r[0] + r[2] || pos.y >= r[1] + r[3]) return false
+-    }
++    if (c.region && !w.within(lead, regionId(pos.map, c.region))) return false
+     if (c.carrying) {
+       const carried = [lead.held, ...(lead.contents ?? [])].map((id) => w.get(id)).filter((x): x is Entity => !!x)
+       if (!carried.some((x) => x.type.startsWith(c.carrying!))) return false
+@@ -213,9 +211,9 @@ export class Companions {
+       if (w.fact(`beat.${b.id}`) || !this.met(b.when, lead)) continue
+       // a beat is the story's script (the tutorial's step): the story keeps it, and tells the leader their stage
+       const effects: Effect[] = [
+-        { op: 'setFact', key: `beat.${b.id}`, value: w.state.tick },
+-        { op: 'setFact', key: 'beat.last', value: b.id },
+-        ...Object.entries(b.facts ?? {}).map(([key, value]): Effect => ({ op: 'setFact', key, value })),
++        { op: 'setProp', key: `beat.${b.id}`, value: w.state.tick },
++        { op: 'setProp', key: 'beat.last', value: b.id },
++        ...Object.entries(b.facts ?? {}).map(([key, value]): Effect => ({ op: 'setProp', key, value })),
+         ...Object.entries(b.props ?? {}).map(([what, value]): Effect => ({ op: 'emit', impulse: 'notify', to: 'target', params: { what, value } })),
+       ]
+       this.eng.script(effects, { target: { e: lead.id } }, `beat/${b.id}`)
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 3575ad90..fe30ee8d 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -35,9 +35,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   open: 'open {} — the host opens or closes (toggles the `open` status)',
+   dropContents: 'dropContents {still?} — the host spills what it holds onto its tile',
+   goto: 'goto {anchor, hours, activity?} — the host (a person) leaves its schedule for a named anchor of its map for some hours',
+-  setFact: 'setFact {key, value} — the story\'s and the world\'s only: set a world fact (people, schedules and scenes read facts)',
+-  addFact: 'addFact {key, delta} — the story\'s and the world\'s only',
+-  topic: 'topic {id, days?} — the story\'s and the world\'s only: something happened that people will talk about (default 4 days); others notify the story',
++  topic: "topic {id, days?} — the story's only: something happened that people will talk about (default 4 days); it keeps topic.<id> (the day) and topic.<id>.days as its own props. Others notify the story",
+   scene: 'scene {id} — the story\'s only: play a scripted scene',
+   craft: 'craft {} — the host uses up what the act\'s recipe needs from what it carries and gets what it makes',
+   forage: 'forage {} — the world\'s: what the active map yields by itself appears on its ground',
+@@ -58,7 +56,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+ }
+ 
+ /** Primitives only the story's and the world's rules may use. */
+-export const RESIDENT_ONLY = new Set<Effect['op']>(['setFact', 'addFact', 'topic', 'scene', 'forage', 'lightning', 'fallback', 'quests', 'appear'])
++export const RESIDENT_ONLY = new Set<Effect['op']>(['topic', 'scene', 'forage', 'lightning', 'fallback', 'quests', 'appear'])
+ 
+ export class EffectRunner {
+   constructor(private eng: Engine) {}
+@@ -342,15 +340,9 @@ export class EffectRunner {
+         host.npc.override = { map: p.map, x: a[0], y: a[1], until: w.state.tick + Math.round(hours * TICKS_PER_HOUR), activity: eff.activity ?? eff.anchor }
+         return
+       }
+-      case 'setFact':
+-        w.setFact(eff.key, eff.value)
+-        return
+-      case 'addFact':
+-        w.setFact(eff.key, (Number(w.fact(eff.key)) || 0) + eff.delta)
+-        return
+       case 'topic': {
+         const id = this.str(ev, eff.id)
+-        if (id) raiseTopic(eng, id, eff.days ?? (typeof ev.params?.days === 'number' ? ev.params.days : undefined))
++        if (id && host) raiseTopic(eng, host, id, eff.days ?? (typeof ev.params?.days === 'number' ? ev.params.days : undefined))
+         return
+       }
+       case 'quest': {
+@@ -439,12 +431,12 @@ export class EffectRunner {
+         if (!who) return
+         if (eff.text === '@given') {
+           const item = ev.roles.item && 'e' in ev.roles.item ? w.get(ev.roles.item.e) : undefined
+-          const line = who.npc?.person?.lines?.length && item ? chooseLine(eng, who, { given: item }) : undefined
++          const line = who.npc?.person?.lines?.length && item ? chooseLine(eng, who, { given: item, record: who.id === host?.id }) : undefined
+           w.fx.push({ t: 'say', who: who.id, text: line?.text ?? GIVEN_LINE, mood: line?.mood })
+           return
+         }
+         // a person with a line book says the line for this moment (people.ts)
+-        const line = eff.text === '@line' && who.npc?.person?.lines?.length ? chooseLine(eng, who) : undefined
++        const line = eff.text === '@line' && who.npc?.person?.lines?.length ? chooseLine(eng, who, { record: who.id === host?.id }) : undefined
+         if (line) w.fx.push({ t: 'say', who: who.id, text: line.text, mood: line.mood })
+         else w.fx.push({ t: 'say', who: who.id, text: this.text(ev, who, eff.text) })
+         return
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 0b17d7bd..77242596 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -21,7 +21,7 @@ import { RuleLibrary, evalCond, isDo, matchSelector, rolesOf, type Resolution }
+ import type { BossDef, Dir, Effect, Entity, EventKind, GameEvent, Id, Invariant, MapData, Ontology, Pos, PropValue, Recipe, Ref, SkillDef, Text, Verb, WorldState } from './types.ts'
+ import type { ProfessionDef } from './profession.ts'
+ import { DIRS, FIRE_RADIUS } from './types.ts'
+-import { NO_EXPIRY, REVERSE, World, refKey, tileKey, type Writer } from './world.ts'
++import { NO_EXPIRY, REVERSE, World, refKey, regionId, tileKey, type Writer } from './world.ts'
+ 
+ export type { Resolution } from './rules.ts'
+ 
+@@ -142,6 +142,21 @@ export class Engine {
+     })
+   }
+ 
++  /**
++   * A map's authored areas are things (world-model.md §5.4), made when its data first comes and
++   * kept after (they may carry props and host rules). On a map already in play (an older save)
++   * what stands in them is in them from now, as its start, not an event.
++   */
++  ensureRegions(map: string): void {
++    const w = this.world
++    const named = Object.entries(w.map(map)?.regions ?? {}).filter(([name]) => !w.get(regionId(map, name)))
++    if (!named.length) return
++    this.write(() => {
++      for (const [name, r] of named) w.add({ id: regionId(map, name), type: 'region', place: { on: 'area', map, rects: [r] } })
++    })
++    if (w.state.loadedMaps.includes(map)) this.diffMap(map, true)
++  }
++
+   // ---------------------------------------------------------------- events
+ 
+   queue(ev: GameEvent): void {
+@@ -604,6 +619,8 @@ export class Engine {
+     const b = w.keyRef(to)
+     if (w.view(a)) this.offer({ kind, host: a, roles: { other: b }, params: { how } })
+     if (w.view(b)) this.offer({ kind, host: b, roles: { other: a }, params: { how: REVERSE[how] ?? how } })
++    // the story's script hears who enters a region (its triggers are events, not polls)
++    if (how === 'in-region' && kind === 'contact/begin') this.scenes.entered(a)
+   }
+ 
+   /** A map's relations as they stand, as its start (no events): a map loaded, a sandbox built. */
+@@ -624,7 +641,7 @@ export class Engine {
+   busy(e: Entity): boolean {
+     if (e.frozenBy) return true
+     // the player watches a scene
+-    if (e.id === this.world.state.player && this.world.state.scene) return true
++    if (e.id === this.world.state.player && this.world.scene) return true
+     // the player answers a yes/no question
+     if (e.id === this.world.state.player && this.world.state.question) return true
+     for (const s of Object.keys(e.statuses ?? {})) if (this.world.onto.status(s)?.immobilize) return true
+@@ -991,13 +1008,14 @@ export class Engine {
+     const w = this.world
+     if (w.state.tick % INVARIANT_EVERY !== 0 || !w.get(STORY)) return
+     for (const inv of this.invariants) {
+-      if (w.fact(`invalid.${inv.id}`)) continue
++      if (w.state.reported?.includes(inv.id)) continue
+       // content not in play yet: its giver's map is not loaded (the player is still on the mountain)
+       const at = inv.giver ? w.posOf(w.get(inv.giver)) : undefined
+       if (inv.giver && (!at || !w.map(at.map))) continue
+       if (inv.when && !evalCond(inv.when, {}, w)) continue
+       if (evalCond(inv.holds, {}, w)) continue
+-      this.write(() => w.setFact(`invalid.${inv.id}`, true))
++      // the detector's own record (not the story's): reported once
++      ;(w.state.reported ??= []).push(inv.id)
+       const giver: Ref | undefined = inv.giver && w.get(inv.giver) ? { e: inv.giver } : undefined
+       this.queue({ kind: 'broken', host: { e: STORY }, roles: giver ? { target: giver } : {}, params: { invariant: inv.id }, origin: 'world' })
+     }
+@@ -1008,6 +1026,7 @@ export class Engine {
+   loadChunk(chunk: MapChunk): void {
+     const s = this.world.state
+     s.maps[chunk.map.id] = chunk.map
++    this.ensureRegions(chunk.map.id)
+     if (!s.loadedMaps.includes(chunk.map.id)) {
+       s.loadedMaps.push(chunk.map.id)
+       this.write(() => {
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 251efb3e..6641b6fd 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -6,7 +6,8 @@ import { ModPort } from './mod.ts'
+ import { RuleLibrary, type LibraryData } from './rules.ts'
+ import type { Beat, Guide } from './companion.ts'
+ import type { QuestDef } from './quests.ts'
+-import type { BossDef, Entity, Id, Invariant, MapData, Ontology, Pos, Portal, SceneDef, Text, WorldState } from './types.ts'
++import type { BossDef, Entity, Id, Invariant, MapData, NpcMemory, Ontology, Pos, Portal, PropValue, SceneDef, SceneState, Text, WorldState } from './types.ts'
++import { TOPIC_DAYS } from './world.ts'
+ 
+ export interface MapMeta {
+   id: string
+@@ -88,7 +89,6 @@ export class Game {
+       loadedMaps: [],
+       counter: 0,
+       spawn: index.start,
+-      weather: index.weather,
+     }
+     const eng = new Engine(state, ontology, library)
+     for (const m of index.maps) eng.graph[m.id] = m.portals
+@@ -143,13 +143,22 @@ export class Game {
+   /** Base terrain for a revisit after load (entities come from the save). */
+   loadMapData(map: MapData): void {
+     this.engine.world.state.maps[map.id] = map
++    this.engine.ensureRegions(map.id)
+   }
+ }
+ 
+ /** An older save, brought up to the world as it is now (on loading, as its author). */
+ function upgrade(eng: Engine, index: WorldIndex): void {
+   const w = eng.world
+-  const s = w.state as typeof w.state & { lastBeat?: string }
++  // what an older save kept outside the things it belongs to (world-model.md §3)
++  const s = w.state as typeof w.state & {
++    lastBeat?: string
++    facts?: Record<string, PropValue>
++    topics?: { id: string; day: number; days?: number }[]
++    memory?: Record<Id, NpcMemory>
++    scene?: SceneState
++    weather?: unknown
++  }
+   // how the player looks is the world's to say, not the save's (a save from before a new look gets it)
+   const p = w.get(s.player)
+   if (p && index.player.look) p.look = index.player.look
+@@ -164,13 +173,25 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+     // itself is not saved: nobody will answer it, so they are let go (as after a time-out).
+     delete e.frozenBy
+   }
+-  // what was the world's before it was the story's or the traveller's own: the latest beat, the maps seen
++  // what was the world's before it was the story's or the traveller's own: facts, the latest beat,
++  // the maps seen, the reported invariants (the detector's own record), topics, memories, the scene
++  for (const [k, v] of Object.entries(s.facts ?? {})) {
++    if (k.startsWith('visited.')) {
++      if (p && w.prop(p, k) === undefined) w.setProp(p, k, v)
++    } else if (k.startsWith('invalid.')) (s.reported ??= []).push(k.slice(8))
++    else w.setFact(k, v)
++  }
++  delete s.facts
+   if (s.lastBeat) (w.setFact('beat.last', s.lastBeat), delete s.lastBeat)
+-  for (const [k, v] of Object.entries(s.facts ?? {}))
+-    if (k.startsWith('visited.') && p) {
+-      if (w.prop(p, k) === undefined) w.setProp(p, k, v)
+-      delete s.facts![k]
+-    }
++  for (const t of s.topics ?? []) (w.setFact(`topic.${t.id}`, t.day), w.setFact(`topic.${t.id}.days`, t.days ?? TOPIC_DAYS))
++  delete s.topics
++  for (const [id, m] of Object.entries(s.memory ?? {})) {
++    const e = w.get(id)
++    if (e?.npc) e.npc.memory = m
++  }
++  delete s.memory
++  if (s.scene) (w.scene = s.scene), delete s.scene
++  delete s.weather
+ }
+ 
+ /** NPC entities carry their inventory inline as `_items` in the index. */
+@@ -187,5 +208,6 @@ function loadContent(eng: Engine, index: WorldIndex): void {
+   eng.companions.load(index.beats, index.guides)
+   eng.quests.load(index.quests)
+   eng.loadInvariants(index.invariants, index.protectedFacts)
+-  if (index.weather && !Array.isArray(eng.world.state.weather)) eng.world.state.weather = index.weather
++  // the weather the world fixes is content, like the scenes: read on every start, never saved
++  eng.world.weather = index.weather
+ }
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index aa3ebf27..b84c6dd4 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -190,7 +190,7 @@ const EVENTS: Record<string, string> = {
+   'act/craft': 'an actor crafts the recipe of param recipe from what it carries.',
+   'act/learn': 'an actor learns what it names: param skill (spending skill points) or param profession (at a trainer).',
+   'impulse/*': 'something was done to the host by another (source = the emitter; actor = whose act started it; instrument; item). See `impulses` for each kind and its params.',
+-  'contact/begin|stay|end': 'the host and other start, keep, or stop touching. Param how, from the host\'s side: on (I stand on other), under (other stands on me), in (I am inside other), contains (other is inside me), held (I am in other\'s hand), holds (other is in my hand). Only where a stance (ground, air, water) meets a reach: a flyer never touches lava.',
++  'contact/begin|stay|end': 'the host and other start, keep, or stop touching. Param how, from the host\'s side: on (I stand on other), under (other stands on me), in (I am inside other), contains (other is inside me), held (I am in other\'s hand), holds (other is in my hand), in-region (I stand in the region other: a named area of a map, type region), encloses (other stands in me, a region). Only where a stance (ground, air, water) meets a reach: a flyer never touches lava.',
+   bump: 'the host and other collided: a step into something solid (param dir).',
+   'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status, or at the pace the status sets; actor: who gave it) or name (a declared period: hunger, vitals, forage, weather, storm, night, dawn).',
+   'time/timer': 'a status ran out on the host (param status; actor: who gave it).',
+@@ -258,12 +258,11 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+       '{none: role} — a role is empty (an empty hand)',
+       '{same:[roleA, roleB]} — the same thing (food used on oneself: same [actor, target])',
+       '{has:{role, status?, tag?}}',
+-      '{prop:{role, key, cmp?, bounds?}} — bounds: {eq|gt|gte|lt|lte: number | {prop, of: role, mul?} | {param, mul?}}',
++      "{prop:{role, key, cmp?, bounds?, default?}} — role may also be story or world (anyone may read them; the story's facts are its props: {prop:{role:'story', key:'mq.ore', cmp:{gte:5}, default:0}}); default is read when the prop is missing. bounds: {eq|gt|gte|lt|lte: number | {prop, of: role, mul?} | {param, mul?}}",
+       '{param:{key, cmp}} — an event parameter (element, how, edge, verb, status, name, …)',
+       '{chance:p}',
+       '{hour:{from,to}}',
+       "{count:{role, in: contents|tile, match?: Selector, cmp: Bounds}} — how many things are in a role's contents (or on its tile besides itself)",
+-      '{fact:{key, cmp}} — a world fact (missing = 0)',
+       '{topic:id} — something that happened is still fresh',
+       '{weather:[sun|cloud|rain|storm|fog]} — the weather now',
+       '{exists: Selector} — something matching it exists anywhere in the world',
+@@ -882,7 +881,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     }
+     if ('prop' in c) {
+       for (const b of Object.keys(c.prop.bounds ?? {})) if (!BOUNDS.has(b)) errors.push(`${where}.prop.bounds.${b}: a bound is eq|gt|gte|lt|lte`)
+-      return role(c.prop.role, `${where}.prop.role`)
++      return c.prop.role === 'story' || c.prop.role === 'world' ? undefined : role(c.prop.role, `${where}.prop.role`)
+     }
+     if ('count' in c) {
+       const k = c.count
+@@ -893,7 +892,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       for (const b of Object.keys(k.cmp ?? {})) if (!BOUNDS.has(b)) errors.push(`${where}.count.cmp.${b}: a bound is eq|gt|gte|lt|lte`)
+       return
+     }
+-    if ('param' in c || 'chance' in c || 'hour' in c || 'fact' in c || 'topic' in c || 'weather' in c || 'outdoors' in c) return
++    if ('param' in c || 'chance' in c || 'hour' in c || 'topic' in c || 'weather' in c || 'outdoors' in c) return
+     if ('exists' in c) return void checkSel(c.exists, `${where}.exists`)
+     errors.push(`${where}: unknown condition`)
+   }
+@@ -939,7 +938,8 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     }
+     // the boundaries of what the world does by itself
+     if (ctx.world) {
+-      const fact = e.op === 'setFact' || e.op === 'addFact' ? e.key : undefined
++      // the story's facts are its props: a world event's patch on the story may not change its protected ones
++      const fact = (e.op === 'setProp' || e.op === 'addProp') && resident ? e.key : undefined
+       if (fact && (ctx.protectedFacts ?? []).some((p) => fact.startsWith(p))) errors.push(`${where}: a world event may not change the story's fact "${fact}"`)
+       if (e.op === 'setProp' && e.key === 'quest') errors.push(`${where}: a world event may not change the story's stage`)
+     }
+diff --git a/packages/engine/src/npc.ts b/packages/engine/src/npc.ts
+index ad6e9137..9ae5f853 100644
+--- a/packages/engine/src/npc.ts
++++ b/packages/engine/src/npc.ts
+@@ -89,7 +89,7 @@ export class NpcSim {
+       this.coarse(active)
+     }
+     // during a scene the people on stage are the script's
+-    if (w.state.scene) return
++    if (w.scene) return
+     let budget = PATH_BUDGET_PER_TICK
+     for (const e of w.entitiesOnMap(active)) {
+       if (!e.npc || e.id === w.state.player) continue
+diff --git a/packages/engine/src/people.ts b/packages/engine/src/people.ts
+index 0d7c3a2d..a57e4707 100644
+--- a/packages/engine/src/people.ts
++++ b/packages/engine/src/people.ts
+@@ -7,12 +7,11 @@ import type { Calendar } from './calendar.ts'
+ import type { Engine } from './engine.ts'
+ import { isA } from './ontology.ts'
+ import type { Entity, LineDef, Mood, NpcMemory, PropValue, ScheduleEntry, Text } from './types.ts'
++import { TOPIC_DAYS } from './world.ts'
+ 
+-const TOPIC_DAYS = 4
+-
+-export function memoryOf(eng: Engine, npc: string): NpcMemory {
+-  const m = (eng.world.state.memory ??= {})
+-  return (m[npc] ??= {})
++/** What a person remembers of talking: their own record (world-model.md §3). */
++export function memoryOf(e: Entity): NpcMemory {
++  return e.npc ? (e.npc.memory ??= {}) : {}
+ }
+ 
+ // ------------------------------------------------------------------ schedules
+@@ -23,9 +22,8 @@ export function scheduleFor(eng: Engine, e: Entity, cal: Calendar = eng.world.ca
+   if (o && o.until > eng.world.state.tick) return [{ from: 0, to: 24, map: o.map, x: o.x, y: o.y, activity: o.activity }]
+   const variants = e.npc?.person?.schedules
+   if (!variants?.length) return e.npc?.schedule ?? []
+-  const facts = eng.world.state.facts ?? {}
+   const rank = (key: string): number => {
+-    if (key.startsWith('fact:') && truthy(facts[key.slice(5)])) return 90
++    if (key.startsWith('fact:') && truthy(eng.world.fact(key.slice(5)))) return 90
+     if (key === cal.weather && (key === 'rain' || key === 'storm')) return 70
+     if (key === 'rain' && cal.weather === 'storm') return 65
+     if (key === 'default') return 1
+@@ -44,16 +42,15 @@ const truthy = (v: PropValue | undefined) => v !== undefined && v !== false && v
+ 
+ // ------------------------------------------------------------------ topics
+ 
+-export function raiseTopic(eng: Engine, id: string, days = TOPIC_DAYS): void {
+-  const s = eng.world.state
+-  const day = eng.world.calendar().day
+-  s.topics = (s.topics ?? []).filter((t) => t.id !== id)
+-  s.topics.push({ id, day, days })
++/** The story raises a topic (in its own outcome): it keeps the day it was raised and for how long. */
++export function raiseTopic(eng: Engine, story: Entity, id: string, days = TOPIC_DAYS): void {
++  const w = eng.world
++  w.setProp(story, `topic.${id}`, w.calendar().day)
++  w.setProp(story, `topic.${id}.days`, days)
+ }
+ 
+ export function topicFresh(eng: Engine, id: string): boolean {
+-  const day = eng.world.calendar().day
+-  return (eng.world.state.topics ?? []).some((t) => t.id === id && day < t.day + (t.days ?? TOPIC_DAYS))
++  return eng.world.topicFresh(id)
+ }
+ 
+ // ------------------------------------------------------------------ lines
+@@ -65,6 +62,8 @@ export function hourBand(hour: number): 'morning' | 'day' | 'evening' | 'night'
+ export interface LineContext {
+   /** what the person was just handed */
+   given?: Entity
++  /** false: the line is chosen for another's outcome (the story has them speak); their memory is left as it is */
++  record?: boolean
+ }
+ 
+ export interface ChosenLine {
+@@ -83,9 +82,9 @@ export function chooseLine(eng: Engine, e: Entity, ctx: LineContext = {}): Chose
+   if (!lines?.length) return undefined
+   const w = eng.world
+   const cal = w.calendar()
+-  const mem = memoryOf(eng, e.id)
++  // what they remember is theirs: only their own outcome records it (a line the story has them say is not)
++  const mem = ctx.record === false ? { ...memoryOf(e) } : memoryOf(e)
+   const said = new Set(mem.said ?? [])
+-  const topics = w.state.topics ?? []
+   const rank = (l: LineDef): number => {
+     const k = l.key
+     if (ctx.given) {
+@@ -94,10 +93,7 @@ export function chooseLine(eng: Engine, e: Entity, ctx: LineContext = {}): Chose
+       return -1
+     }
+     if (k.startsWith('given')) return -1
+-    if (k.startsWith('topic:')) {
+-      const t = topics.find((x) => x.id === k.slice(6))
+-      return t && cal.day < t.day + (t.days ?? TOPIC_DAYS) ? 100 : -1
+-    }
++    if (k.startsWith('topic:')) return w.topicFresh(k.slice(6), cal.day) ? 100 : -1
+     if (k.startsWith('fact:')) return truthy(w.fact(k.slice(5))) ? 95 : -1
+     if (k === 'greeting:first') return mem.talked === undefined ? 99 : -1
+     if (k === `weather:${cal.weather}`) return 55
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 971b9492..aff93f05 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -5,12 +5,12 @@
+ // never changes what is defined.
+ 
+ import { isA, typeDepth } from './ontology.ts'
+-import type { Bounds, Cmp, Cond, GameEvent, Leaf, Operand, PropValue, RoleName, Rule, Selector, StatusDef, Tree, TypeDef } from './types.ts'
++import type { Bounds, Cmp, Cond, GameEvent, Leaf, Operand, PropValue, Reader, RoleName, Rule, Selector, StatusDef, Tree, TypeDef } from './types.ts'
+ import type { View, World } from './world.ts'
+ 
+ export const ROLES: RoleName[] = ['host', 'actor', 'target', 'instrument', 'other', 'item', 'source']
+ 
+-export type Roles = Partial<Record<RoleName, View>>
++export type Roles = Partial<Record<Reader, View>>
+ 
+ // ---------------------------------------------------------------- matching
+ 
+@@ -41,7 +41,8 @@ export function matchSelector(sel: Selector | undefined, v: View | undefined): b
+ 
+ /** The views of an event's roles, its host included. */
+ export function rolesOf(ev: GameEvent, world: World): Roles {
+-  const out: Roles = { host: world.view(ev.host) }
++  // read anything: the event's roles, and the stewards (the story's facts are its props)
++  const out: Roles = { host: world.view(ev.host), story: world.view({ e: 'story' }), world: world.view({ e: 'world' }) }
+   for (const [k, r] of Object.entries(ev.roles)) out[k as RoleName] = world.view(r)
+   return out
+ }
+@@ -65,7 +66,7 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     return true
+   }
+   if ('prop' in c) {
+-    const v = roles[c.prop.role]?.props[c.prop.key]
++    const v = roles[c.prop.role]?.props[c.prop.key] ?? c.prop.default
+     if (v === undefined) return false
+     if (c.prop.cmp !== undefined && !cmp(v, c.prop.cmp)) return false
+     if (c.prop.bounds && !(typeof v === 'number' && within(v, c.prop.bounds, roles, ev))) return false
+@@ -84,11 +85,7 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     const v = roles[c.count.role]
+     return !!v && within(countAt(v, c.count.in, c.count.match, world), c.count.cmp, roles, ev)
+   }
+-  if ('fact' in c) return cmp(world.fact(c.fact.key) ?? 0, c.fact.cmp)
+-  if ('topic' in c) {
+-    const day = world.calendar().day
+-    return (world.state.topics ?? []).some((t) => t.id === c.topic && day < t.day + (t.days ?? 4))
+-  }
++  if ('topic' in c) return world.topicFresh(c.topic)
+   if ('weather' in c) return c.weather.includes(world.calendar().weather)
+   if ('exists' in c) {
+     for (const e of Object.values(world.state.entities)) if (e.place.on !== 'none' && matchSelector(c.exists, world.view({ e: e.id }))) return true
+@@ -209,6 +206,42 @@ export function selectByType(rule: Rule): Rule {
+   return rule
+ }
+ 
++/**
++ * Rules written when facts were the world's (world-model.md §3): a fact is a prop of the story,
++ * so `{fact: {key, cmp}}` reads it (`{prop: {role: 'story', key, cmp, default: 0}}`) and
++ * `setFact`/`addFact` are the story's `setProp`/`addProp`. Applied in place, like `selectByType`.
++ */
++export function factsOnTheStory(rule: Rule): Rule {
++  const cond = (c: unknown): unknown => {
++    if (!c || typeof c !== 'object') return c
++    const node = c as Record<string, unknown>
++    if (node.fact && typeof node.fact === 'object') {
++      const f = node.fact as { key: string; cmp: unknown }
++      return { prop: { role: 'story', key: f.key, cmp: f.cmp, default: 0 } }
++    }
++    for (const k of ['all', 'any']) if (Array.isArray(node[k])) node[k] = (node[k] as unknown[]).map(cond)
++    if (node.not) node.not = cond(node.not)
++    return node
++  }
++  const effects = (list: unknown): void => {
++    if (!Array.isArray(list)) return
++    list.forEach((e, i) => {
++      const x = e as { op?: string; key?: string; value?: unknown; delta?: unknown }
++      if (x?.op === 'setFact') list[i] = { op: 'setProp', key: x.key, value: x.value }
++      if (x?.op === 'addFact') list[i] = { op: 'addProp', key: x.key, delta: x.delta }
++    })
++  }
++  const tree = (t: unknown): void => {
++    if (!t || typeof t !== 'object') return
++    const node = t as Record<string, unknown>
++    if ('if' in node) (node.if = cond(node.if)), tree(node.then), tree(node.else)
++    effects(node.do)
++    effects(node.default)
++  }
++  tree(rule.tree)
++  return rule
++}
++
+ /** Lexicographic: (instance-bound, host type depth, host constraints, event kind depth). */
+ export type Spec = [number, number, number, number]
+ 
+@@ -289,6 +322,7 @@ export class RuleLibrary {
+ 
+   private put(r: Rule): void {
+     selectByType(r)
++    factsOnTheStory(r)
+     this.rules.set(r.id, r)
+     this.specs.set(r.id, specOf(r))
+     this.rebuild(r.on.split('/')[0])
+diff --git a/packages/engine/src/scenes.ts b/packages/engine/src/scenes.ts
+index 3d40382d..98ef0d61 100644
+--- a/packages/engine/src/scenes.ts
++++ b/packages/engine/src/scenes.ts
+@@ -10,6 +10,7 @@ import type { Engine } from './engine.ts'
+ import { astar } from './path.ts'
+ import { DIRS } from './types.ts'
+ import { cmp } from './rules.ts'
++import { regionId } from './world.ts'
+ import type { Dir, Effect, Entity, Id, Pos, Ref, SceneCmd, SceneDef } from './types.ts'
+ 
+ const MOVE_STEP_TICKS = 4
+@@ -18,6 +19,8 @@ const CHECK_EVERY = 20
+ 
+ export class Scenes {
+   readonly defs = new Map<string, SceneDef>()
++  /** The player entered a region, or a scene ended: the region scenes are checked on the next tick (an event, not a poll). */
++  private arrived = false
+ 
+   constructor(private eng: Engine) {}
+ 
+@@ -26,15 +29,15 @@ export class Scenes {
+   }
+ 
+   get running(): boolean {
+-    return !!this.eng.world.state.scene
++    return !!this.eng.world.scene
+   }
+ 
+   /** Start a scene now (effects, or a trigger). Returns false if another is playing or it is unknown. */
+   start(id: string): boolean {
+     const w = this.eng.world
+-    if (w.state.scene || !this.defs.has(id)) return false
+-    w.state.scene = { id, step: 0 }
+-    this.story([{ op: 'setFact', key: `seen.${id}`, value: true }])
++    if (w.scene || !this.defs.has(id)) return false
++    w.scene = { id, step: 0 }
++    this.story([{ op: 'setProp', key: `seen.${id}`, value: true }])
+     return true
+   }
+ 
+@@ -48,6 +51,11 @@ export class Scenes {
+     this.eng.script(effects, target ? { target } : {}, 'scene')
+   }
+ 
++  /** Someone entered a region (the engine's contact): if it is the player, the region scenes are checked. */
++  entered(who: Ref): void {
++    if ('e' in who && who.e === this.eng.world.state.player) this.arrived = true
++  }
++
+   /** Is a scene's place and moment now? */
+   eligible(d: SceneDef): boolean {
+     const w = this.eng.world
+@@ -60,17 +68,14 @@ export class Scenes {
+     if (k.hour && !(k.hour.from <= k.hour.to ? cal.hour >= k.hour.from && cal.hour < k.hour.to : cal.hour >= k.hour.from || cal.hour < k.hour.to)) return false
+     if (k.weather && !k.weather.includes(cal.weather)) return false
+     for (const [key, c] of Object.entries(k.facts ?? {})) if (!cmp(w.fact(key) ?? 0, c)) return false
+-    if (k.region) {
+-      const r = w.map(d.map)?.regions?.[k.region]
+-      if (!r || pos.x < r[0] || pos.y < r[1] || pos.x >= r[0] + r[2] || pos.y >= r[1] + r[3]) return false
+-    }
++    if (k.region && !w.within(w.player, regionId(d.map, k.region))) return false
+     if (k.repeat && w.fact(`seen.${d.id}.day`) === cal.day) return false
+     return true
+   }
+ 
+   /** The player has advanced past what was said. */
+   advance(): void {
+-    const s = this.eng.world.state.scene
++    const s = this.eng.world.scene
+     if (s?.waiting === 'advance') {
+       s.waiting = undefined
+       s.line = undefined
+@@ -82,18 +87,22 @@ export class Scenes {
+     const eng = this.eng
+     const w = eng.world
+     const t = w.state.tick
+-    if (!w.state.scene) {
+-      if (t % CHECK_EVERY === 0)
++    if (!w.scene) {
++      // a scene tied to a region begins when the player enters it (or stands in it as another ends);
++      // the rest are checked now and then
++      const arrived = this.arrived
++      this.arrived = false
++      if (arrived || t % CHECK_EVERY === 0)
+         for (const d of this.defs.values())
+-          if (this.eligible(d)) {
++          if (!!d.when?.region === arrived && this.eligible(d)) {
+             this.start(d.id)
+-            if (d.when?.repeat) this.story([{ op: 'setFact', key: `seen.${d.id}.day`, value: w.calendar().day }])
++            if (d.when?.repeat) this.story([{ op: 'setProp', key: `seen.${d.id}.day`, value: w.calendar().day }])
+             break
+           }
+       return
+     }
+     for (let guard = 0; guard < 50; guard++) {
+-      const s = w.state.scene
++      const s = w.scene
+       if (!s) return
+       if (s.until !== undefined) {
+         if (t < s.until) return
+@@ -112,11 +121,12 @@ export class Scenes {
+       const def = this.defs.get(s.id)
+       const cmd = def?.script[s.step]
+       if (!cmd) {
+-        w.state.scene = undefined
++        w.scene = undefined
++        this.arrived = true
+         return
+       }
+       this.run(cmd)
+-      if (!w.state.scene?.waiting && w.state.scene?.until === undefined && w.state.scene) w.state.scene.step++
++      if (!w.scene?.waiting && w.scene?.until === undefined && w.scene) w.scene.step++
+     }
+   }
+ 
+@@ -128,7 +138,7 @@ export class Scenes {
+   private run(c: SceneCmd): void {
+     const eng = this.eng
+     const w = eng.world
+-    const s = w.state.scene!
++    const s = w.scene!
+     if ('card' in c) {
+       w.fx.push({ t: 'card', text: c.card })
+       s.line = { who: w.state.player, text: c.card, card: true }
+@@ -162,7 +172,7 @@ export class Scenes {
+       const e = w.get(c.place)
+       if (e) this.send(e, { map: c.map, x: c.x, y: c.y })
+     } else if ('fact' in c) {
+-      this.story([{ op: 'setFact', key: c.fact, value: c.value }])
++      this.story([{ op: 'setProp', key: c.fact, value: c.value }])
+     } else if ('topic' in c) {
+       this.story([{ op: 'topic', id: c.topic, days: c.days }])
+     } else if ('give' in c) {
+@@ -181,7 +191,7 @@ export class Scenes {
+   /** One step of a scripted walk. True when it has arrived (or given up and been placed). */
+   private moveStep(): boolean {
+     const w = this.eng.world
+-    const s = w.state.scene!
++    const s = w.scene!
+     const m = s.mover
+     if (!m) return true
+     const e = w.get(m.who)
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 54c4537e..ab74fdb3 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -210,7 +210,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+     return first ? { item: first, count: ids!.length } : null
+   })
+   const fx = w.drainFx()
+-  const sc = w.state.scene
++  const sc = w.scene
+   return {
+     tick: w.state.tick,
+     hour: w.hour(),
+@@ -236,7 +236,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+     },
+     question: w.state.question ? { text: w.state.question.text } : undefined,
+     quests: questsOf(eng, entities),
+-    facts: { ...(w.state.facts ?? {}) },
++    facts: { ...(w.story?.props ?? {}) },
+     container: box && {
+       id: box.id,
+       name: box.name ?? w.onto.resolve(box.type).name ?? box.type.split('/').pop()!,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 27abf8f1..15e530c7 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -2,7 +2,6 @@
+ // Everything here is plain JSON-serializable data: state, rules and patches travel
+ // between the engine, the client, saves and (later) the modder service.
+ 
+-import type { WeatherSpan } from './calendar.ts'
+ 
+ export type Id = string
+ export type Text = string | { en: string; zh?: string }
+@@ -146,6 +145,7 @@ export type Place =
+   | { on: 'inside'; holder: Id } // in a container's contents or an actor's inventory
+   | { on: 'hand'; holder: Id } // the actor's single held-item slot
+   | { on: 'resident' } // a host on no map: the world, the story (design.md §5.5)
++  | { on: 'area'; map: string; rects: [number, number, number, number][] } // a region: the cells it spans, as rectangles (world-model.md §5.4)
+   | { on: 'none' }
+ 
+ export interface Entity {
+@@ -176,6 +176,8 @@ export interface Entity {
+    * like a cooldown. Anything others see (health, a bleed) is a prop or a status.
+    */
+   combat?: CombatState
++  /** The story's script: where it stands (the scene playing) — its behaviour memory. */
++  script?: SceneState
+   /** An encounter's behaviour memory (its telegraph, its animation); its blows are acts. */
+   boss?: BossState
+   /** Set while an undefined outcome involving this entity awaits a patch (design.md §5.11). */
+@@ -295,6 +297,8 @@ export interface NpcData {
+   person?: PersonData
+   /** A detour a rule ordered (`goto`): this anchor until the tick, whatever the schedule says. */
+   override?: { map: string; x: number; y: number; until: number; activity: string }
++  /** What the person remembers of talking: the lines said, the last one, the day last talked to (their own record). */
++  memory?: NpcMemory
+ }
+ 
+ // ------------------------------------------------------------------ people (data)
+@@ -358,7 +362,7 @@ export interface SceneDef {
+     hour?: { from: number; to: number }
+     weather?: string[]
+     facts?: Record<string, Cmp>
+-    /** the player stands in this region of the map (MapData.regions) */
++    /** the player stands in this region of the map (its region thing): checked when they enter it, and when a scene ends — never polled */
+     region?: string
+     /** default false: a scene plays once */
+     repeat?: boolean
+@@ -555,16 +559,10 @@ export interface WorldState {
+   counter: number // id allocator
+   /** Where the player respawns. */
+   spawn: Pos
+-  /** World facts (docs/game-design.md §8.1): `hearth.stage`, `bridge.east.fixed` … (the story's: only its rules change them) */
+-  facts?: Record<string, PropValue>
+-  topics?: Topic[]
+-  /** What each person remembers about the player. */
+-  memory?: Record<Id, NpcMemory>
+-  scene?: SceneState
++  /** The engine's record of the broken invariants it has already reported (not world state: the detector's memory). */
++  reported?: string[]
+   /** A yes/no question waiting for the player (Action: "Eat the apple?"); time stops while it is open. */
+   question?: { text: Text; plan: Plan }
+-  /** Spans of time whose weather the world fixes (the evening storm). */
+-  weather?: WeatherSpan[]
+   /** Maps the player is not on: frozen since a tick, with the events addressed to them (design.md §5.12). */
+   dormant?: Record<string, { since: number; inbox: GameEvent[] }>
+   /** Each host's relations (contact and containment) when last computed: `how|ref` keys. */
+@@ -656,6 +654,8 @@ export type Impulse = 'strike' | 'element' | 'coat' | 'restore' | 'push' | 'take
+  * - stuck: `target` (what the activity needs, or the spot); broken: `target` (the giver).
+  */
+ export type RoleName = 'host' | 'actor' | 'target' | 'instrument' | 'other' | 'item' | 'source'
++/** What a condition may read: the event's roles, and the stewards every rule may read (the story, the world). */
++export type Reader = RoleName | 'story' | 'world'
+ 
+ export interface GameEvent {
+   kind: EventKind
+@@ -726,15 +726,14 @@ export type Cond =
+   | { same: [RoleName, RoleName] }
+   | { has: { role: RoleName; status?: string; tag?: string } }
+   /** A role's prop compared to a value, or bounded by other numbers. A missing prop is false. */
+-  | { prop: { role: RoleName; key: string; cmp?: Cmp; bounds?: Bounds } }
++  /** `default` is read when the prop is missing (a fact the story has not set reads 0 with `default: 0`). */
++  | { prop: { role: Reader; key: string; cmp?: Cmp; bounds?: Bounds; default?: PropValue } }
+   /** An event parameter compared to a value (a missing parameter is false). */
+   | { param: { key: string; cmp: Cmp } }
+   | { chance: number }
+   | { hour: { from: number; to: number } }
+   /** How many entities (matching `match`) are in a role's contents, or on its tile besides itself. */
+   | { count: { role: RoleName; in: 'contents' | 'tile'; match?: Selector; cmp: Bounds } }
+-  /** A world fact compared to a value (a missing fact is 0 / false). */
+-  | { fact: { key: string; cmp: Cmp } }
+   /** Something that happened is still fresh. */
+   | { topic: string }
+   /** The weather now. */
+@@ -785,8 +784,6 @@ export type Effect =
+   | { op: 'open' }
+   | { op: 'dropContents'; still?: boolean }
+   | { op: 'goto'; anchor: string; hours: number; activity?: string }
+-  | { op: 'setFact'; key: string; value: PropValue }
+-  | { op: 'addFact'; key: string; delta: number }
+   | { op: 'topic'; id: string; days?: number }
+   /** The host (a person) is spoken to about quests: its business with the speaker goes to the story; else it says its line. */
+   | { op: 'quest' }
+diff --git a/packages/engine/src/waypoints.ts b/packages/engine/src/waypoints.ts
+index 2197a0a7..ab55dc07 100644
+--- a/packages/engine/src/waypoints.ts
++++ b/packages/engine/src/waypoints.ts
+@@ -21,7 +21,7 @@ export function travelToWaypoint(eng: Engine, id: Id): boolean {
+   const p = w.player
+   const stone = w.get(id)
+   if (!stone || stone.type !== WAYPOINT_TYPE || stone.place.on !== 'tile' || !w.hasStatus({ e: id }, 'attuned')) return false
+-  if (eng.busy(p) || w.state.scene || w.state.question) return false
++  if (eng.busy(p) || w.scene || w.state.question) return false
+   const { map, x, y } = stone.place
+   const from = w.posOf(p)!
+   eng.act('move', p.id, { e: p.id }, { instrument: null, params: { map, x, y: y + 1 } })
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 4d2c633e..d0cd0be4 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -1,6 +1,6 @@
+ // World: the mutable state plus derived indices (not serialized) for fast spatial queries.
+ 
+-import { calendarAt, type Calendar } from './calendar.ts'
++import { calendarAt, type Calendar, type WeatherSpan } from './calendar.ts'
+ import { OntologyIndex } from './ontology.ts'
+ import { nextRandom } from './rng.ts'
+ import type {
+@@ -13,6 +13,7 @@ import type {
+   Pos,
+   PropValue,
+   Ref,
++  SceneState,
+   Text,
+   TileState,
+   WorldState,
+@@ -24,7 +25,10 @@ export const NO_EXPIRY = -1
+ /** A ref's key in the statusful set and the relation index: an entity's id, or `t|map:x:y`. */
+ export const refKey = (r: Ref): string => ('e' in r ? r.e : 't|' + tileKey(r.tile.map, r.tile.x, r.tile.y))
+ /** The other side's view of a relation (design.md §5.10). */
+-export const REVERSE: Record<string, string> = { on: 'under', in: 'contains', held: 'holds' }
++export const REVERSE: Record<string, string> = { on: 'under', in: 'contains', held: 'holds', 'in-region': 'encloses' }
++
++/** The id of a map's authored region (world-model.md §5.4): a thing made from the map's named area. */
++export const regionId = (map: string, name: string): string => `region.${map}.${name}`
+ 
+ /** A uniform read-only view of whatever fills an event role. */
+ export interface View {
+@@ -55,9 +59,17 @@ export type Writer = <T>(f: () => T, host?: Ref) => T
+ /** A change of state outside an outcome (A2), or beyond its host (A3): a bug in the code, never a rule's failure. */
+ export class WriteError extends Error {}
+ 
++/** The story's id: a thing like any other, whose props are the facts it keeps (world-model.md §3). */
++const STORY_ID = 'story'
++
++/** How long a topic stays fresh when its raiser does not say (days). */
++export const TOPIC_DAYS = 4
++
+ export class World {
+   state: WorldState
+   onto: OntologyIndex
++  /** The weather the world's content fixes (the evening storm): content, read on every start, never saved. */
++  weather?: WeatherSpan[]
+   /** Output buffer drained by the host each frame. */
+   fx: FxEvent[] = []
+   /** The last lines logged or said, kept past the drain of `fx` (a request's recent context). */
+@@ -122,6 +134,7 @@ export class World {
+ 
+   private onTile = new Map<string, Set<Id>>() // tileKey -> entity ids on that tile
+   private onMap = new Map<string, Set<Id>>() // map -> entity ids on its tiles
++  private areas = new Map<string, Set<Id>>() // map -> its regions' ids
+   /** Subjects that currently carry statuses: entity ids and `t|map:x:y` tile keys. */
+   statusful = new Set<string>()
+ 
+@@ -136,6 +149,7 @@ export class World {
+   reindex(): void {
+     this.onTile.clear()
+     this.onMap.clear()
++    this.areas.clear()
+     this.statusful.clear()
+     for (const e of Object.values(this.state.entities)) {
+       this.indexAdd(e)
+@@ -147,6 +161,11 @@ export class World {
+   }
+ 
+   private indexAdd(e: Entity): void {
++    if (e.place.on === 'area') {
++      let a = this.areas.get(e.place.map)
++      if (!a) this.areas.set(e.place.map, (a = new Set()))
++      a.add(e.id)
++    }
+     if (e.place.on !== 'tile') return
+     for (const [x, y] of this.occupiedCells(e)) {
+       const k = tileKey(e.place.map, x, y)
+@@ -160,6 +179,7 @@ export class World {
+   }
+ 
+   private indexRemove(e: Entity): void {
++    if (e.place.on === 'area') this.areas.get(e.place.map)?.delete(e.id)
+     if (e.place.on !== 'tile') return
+     for (const [x, y] of this.occupiedCells(e)) this.onTile.get(tileKey(e.place.map, x, y))?.delete(e.id)
+     this.onMap.get(e.place.map)?.delete(e.id)
+@@ -209,6 +229,22 @@ export class World {
+     return out
+   }
+ 
++  /** The regions a cell lies in (world-model.md §5.4). */
++  regionsAt(map: string, x: number, y: number): Entity[] {
++    const out: Entity[] = []
++    for (const id of this.areas.get(map) ?? []) {
++      const r = this.state.entities[id]
++      if (r?.place.on === 'area' && r.place.rects.some(([rx, ry, rw, rh]) => x >= rx && y >= ry && x < rx + rw && y < ry + rh)) out.push(r)
++    }
++    return out
++  }
++
++  /** Does a thing stand in a region (by its relation, as the last outcome left it)? */
++  within(e: Entity | undefined, region: Id): boolean {
++    const p = e && this.posOf(e)
++    return !!p && this.regionsAt(p.map, p.x, p.y).some((r) => r.id === region)
++  }
++
+   entitiesOnMap(map: string): Entity[] {
+     const s = this.onMap.get(map)
+     if (!s) return []
+@@ -371,7 +407,8 @@ export class World {
+   /**
+    * A thing's own relations, as `how|key`: on its tile (keyed with its terrain, so ice thawing to
+    * water underfoot is a new contact) and on the things there whose reach includes its stance
+-   * (a flyer touches neither lava nor flowers); in its holder; held in a hand.
++   * (a flyer touches neither lava nor flowers); in the regions its cell lies in; in its holder;
++   * held in a hand.
+    */
+   relationsOf(e: Entity): string[] {
+     const p = e.place
+@@ -384,6 +421,7 @@ export class World {
+     // what has a reach of its own is ground for others, not something that lies on them
+     if (!this.reachOf(e).length)
+       for (const f of this.entitiesAt(p.map, p.x, p.y)) if (f.id !== e.id && this.reachOf(f).includes(st)) out.push(`on|${f.id}`)
++    for (const r of this.regionsAt(p.map, p.x, p.y)) out.push(`in-region|${r.id}`)
+     return out
+   }
+ 
+@@ -623,15 +661,52 @@ export class World {
+   }
+ 
+   calendar(): Calendar {
+-    return calendarAt(this.state.tick, this.state.seed, Array.isArray(this.state.weather) ? this.state.weather : undefined)
++    return calendarAt(this.state.tick, this.state.seed, this.weather)
++  }
++
++  // ---------------------------------------------------------------- the story's own state (world-model.md §3)
++
++  /** The story: its props are the facts it keeps, its topics and where its script stands. */
++  get story(): Entity | undefined {
++    return this.get(STORY_ID)
+   }
+ 
++  /** A fact the story keeps: one of its props. */
+   fact(key: string): PropValue | undefined {
+-    return this.state.facts?.[key]
++    return this.story?.props?.[key]
+   }
+ 
++  /** The story keeps a fact: it sets its own prop (in its own outcome, or as the author). */
+   setFact(key: string, value: PropValue): void {
+-    this.guard('setFact', 'fact')
+-    ;(this.state.facts ??= {})[key] = value
++    const s = this.story
++    if (!s) throw new Error('no story in this world')
++    this.setProp(s, key, value)
++  }
++
++  /** Is a topic fresh (raised `topic.<id>` days ago, for `topic.<id>.days` days)? */
++  topicFresh(id: string, day = this.calendar().day): boolean {
++    const since = this.fact(`topic.${id}`)
++    if (typeof since !== 'number') return false
++    const days = this.fact(`topic.${id}.days`)
++    return day < since + (typeof days === 'number' ? days : TOPIC_DAYS)
++  }
++
++  /** The topics the story has ever raised (fresh or not), by id. */
++  topicIds(): string[] {
++    const out: string[] = []
++    for (const k of Object.keys(this.story?.props ?? {})) if (k.startsWith('topic.') && !k.endsWith('.days')) out.push(k.slice(6))
++    return out
++  }
++
++  /** Where the story's script stands (the scene playing): the story's behaviour memory, like a creature's chase. */
++  get scene(): SceneState | undefined {
++    return this.story?.script
++  }
++
++  set scene(s: SceneState | undefined) {
++    const story = this.story
++    if (!story) throw new Error('no story in this world')
++    if (s) story.script = s
++    else delete story.script
+   }
+ }
+diff --git a/packages/modder/src/tools.ts b/packages/modder/src/tools.ts
+index 76005068..7cde9e73 100644
+--- a/packages/modder/src/tools.ts
++++ b/packages/modder/src/tools.ts
+@@ -229,7 +229,7 @@ export function describeOutcome(sc: Scenario, patch: Patch, ctx: Pick<ToolContex
+     if (f.t === 'damage') out.push(`damage: ${f.who} ${f.amount}${f.element ? ` ${f.element}` : ''}`)
+   }
+   const before = buildSandbox(sc, onto, lib).world
+-  const where = (e: Entity) => (e.place.on === 'tile' ? `tile ${e.place.x},${e.place.y}` : e.place.on === 'none' || e.place.on === 'resident' ? e.place.on : `${e.place.on}:${e.place.holder}`)
++  const where = (e: Entity) => (e.place.on === 'tile' ? `tile ${e.place.x},${e.place.y}` : e.place.on === 'none' || e.place.on === 'resident' || e.place.on === 'area' ? e.place.on : `${e.place.on}:${e.place.holder}`)
+   for (const b of Object.values(before.state.entities)) {
+     if (b.id === '__player') continue
+     const e = w.get(b.id)
+diff --git a/packages/tools/src/demo/check.ts b/packages/tools/src/demo/check.ts
+index 550e0411..3fb945b6 100644
+--- a/packages/tools/src/demo/check.ts
++++ b/packages/tools/src/demo/check.ts
+@@ -20,7 +20,7 @@ const kinds: Record<string, number> = {}
+ const dispatch = eng.dispatch.bind(eng)
+ eng.dispatch = (ev) => ((kinds[ev.kind] = (kinds[ev.kind] ?? 0) + 1), dispatch(ev))
+ for (let t = 0; t < TICKS_PER_HOUR * 48; t++) {
+-  if (w.state.scene) eng.scenes.advance()
++  if (w.scene) eng.scenes.advance()
+   eng.tick()
+   // measured at the end of each hour: people have had the hour to get where their day says
+   if (w.state.tick % TICKS_PER_HOUR === TICKS_PER_HOUR - 1) {
+diff --git a/packages/tools/src/ford-live.ts b/packages/tools/src/ford-live.ts
+index 4aa9e24f..dc1c3d03 100644
+--- a/packages/tools/src/ford-live.ts
++++ b/packages/tools/src/ford-live.ts
+@@ -66,7 +66,7 @@ const run = (f: Ford, key: Key, x: number, y: number, layer?: number) => {
+ }
+ const ticks = (f: Ford, n: number, until?: () => boolean) => {
+   for (let i = 0; i < n; i++) {
+-    if (W(f).state.scene?.waiting === 'advance') f.eng.scenes.advance()
++    if (W(f).scene?.waiting === 'advance') f.eng.scenes.advance()
+     f.eng.tick()
+     if (until?.()) return true
+   }

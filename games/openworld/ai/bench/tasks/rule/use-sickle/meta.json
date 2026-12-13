@@ -1,0 +1,20 @@
+{
+ "id": "use-sickle",
+ "track": "rule",
+ "system": "use",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2",
+ "tags": [
+  "act/use",
+  "item/tool"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

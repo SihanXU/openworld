@@ -1,0 +1,53 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Cook {instrument} over {target}",
+    "zh": "在{target}上烤{instrument}"
+  },
+  "doc": "Raw food held over a lit fire cooks.",
+  "host": {
+    "tags": [
+      "cookable",
+      "raw"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "is": {
+        "role": "target",
+        "sel": {
+          "tags": [
+            "cookware"
+          ],
+          "status": [
+            "lit"
+          ]
+        }
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "transform",
+          "into": "@prop:cookedType"
+        },
+        {
+          "op": "vfx",
+          "fx": "smoke",
+          "at": "target"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "It sizzles and cooks.",
+            "zh": "滋滋作响，熟了。"
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

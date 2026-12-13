@@ -1,0 +1,108 @@
+{
+  "id": "patch/reference",
+  "doc": "A drink used on oneself, or on another living thing, heals them.",
+  "host": {
+    "tags": [
+      "drinkable"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "same": [
+        "actor",
+        "target"
+      ]
+    },
+    "then": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "restore",
+          "to": "actor",
+          "params": {
+            "which": "hp",
+            "amount": {
+              "prop": "heal",
+              "of": "host",
+              "add": 1
+            }
+          }
+        },
+        {
+          "op": "vfx",
+          "fx": "heal",
+          "at": "actor"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "You drink {host}.",
+            "zh": "你喝下了{host}。"
+          }
+        },
+        {
+          "op": "destroy"
+        }
+      ],
+      "confirm": {
+        "en": "Drink {instrument}?",
+        "zh": "要喝掉{instrument}吗？"
+      },
+      "label": {
+        "en": "Drink {instrument}",
+        "zh": "喝掉{instrument}"
+      }
+    },
+    "else": {
+      "if": {
+        "is": {
+          "role": "target",
+          "sel": {
+            "type": "actor"
+          }
+        }
+      },
+      "then": {
+        "do": [
+          {
+            "op": "emit",
+            "impulse": "restore",
+            "to": "target",
+            "params": {
+              "which": "hp",
+              "amount": {
+                "prop": "heal",
+                "of": "host",
+                "add": 1
+              }
+            }
+          },
+          {
+            "op": "vfx",
+            "fx": "heal",
+            "at": "target"
+          },
+          {
+            "op": "log",
+            "text": {
+              "en": "You give {target} {host}.",
+              "zh": "你给{target}喝下了{host}。"
+            }
+          },
+          {
+            "op": "destroy"
+          }
+        ],
+        "label": {
+          "en": "Give {instrument} to {target} to drink",
+          "zh": "给{target}喝{instrument}"
+        }
+      },
+      "else": "inherit"
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

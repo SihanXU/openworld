@@ -1,0 +1,285 @@
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index adb3154d..82dbfda1 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -431,6 +431,9 @@ export const CATALOG: Catalog = {
+     'structure:wall': { base: t(HOUSE, 11, 5) },
+     'structure:floor': { base: t(IFLOOR, 12, 1) },
+     'structure:stairs': { base: t(ELEM, 6, 12) },
++    'structure:door': { base: t(ELEM, 8, 13) },
++    // an open door: the doorway's floor
++    'structure:door_open': { base: t(IFLOOR, 12, 1) },
+     'site:wild': { base: t(DETAIL, 3, 2) },
+     'fixture:noticeboard': { base: t(ELEM, 1, 2) },
+     'fixture:craft': { base: t(HOUSE, 29, 15) },
+@@ -577,6 +580,9 @@ export const CATALOG: Catalog = {
+     'structure:wall': t(HOUSE, 11, 5),
+     'structure:floor': t(IFLOOR, 12, 1),
+     'structure:stairs': t(ELEM, 6, 12),
++    'structure:door': t(ELEM, 8, 13),
++    'structure:door_open': t(ELEM, 8, 13),
++    'fixture:bed': t(BED, 5, 3),
+     'item:stick': icon('Items/Resource/Branch.png', 16, 16),
+     'item:stone': icon('Items/Resource/Rock.png', 16, 16),
+     // cut grass: one of the meadow's tufts
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 7e6fbd35..ea81e346 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -717,7 +717,7 @@ export class WorldScene extends Phaser.Scene {
+     else v.body.clearTint()
+     // a thing an act waits on shimmers; one who is down lies on the ground
+     v.body.setAlpha(e.frozen && !e.tags.includes('agent') ? 0.75 : 1)
+-    v.body.setAngle(!e.boss && e.statuses.includes('down') ? 90 : 0)
++    v.body.setAngle(!e.boss && (e.statuses.includes('down') || e.statuses.includes('out_cold')) ? 90 : 0)
+     // held item (small, at the hand)
+     if (e.held && e.tags.includes('agent')) {
+       const d = CATALOG.items[e.held]
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index 19b42ec7..910dbf1a 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -143,7 +143,7 @@ export const FORMS: Form[] = [
+   W('item/tool/broom', 'Broom', '扫帚', 'item:broom', { tags: ['wooden', 'flammable', 'straw'], where: { home: 1.5, inn: 1 } }),
+   W('item/tool/lockpick', 'Lockpick', '开锁器', 'item:key', { tags: ['metal', 'lockpick'], where: { shop: 0.3, dungeon: 0.5 } }),
+   // light
+-  W('item/light/torch', 'Torch', '火把', 'item:torch', { tags: ['fire-source', 'wooden', 'flammable', 'light'], where: { home: 1, shop: 1, dungeon: 2, inn: 0.5, npc: 0.3 } }),
++  W('item/light/torch', 'Torch', '火把', 'item:torch', { tags: ['fire-source', 'wooden', 'flammable', 'light'], where: { home: 1, shop: 1, dungeon: 2, inn: 0.5, npc: 0.3 }, makeup: [{ type: 'item/material/stick', count: 1 }, { type: 'item/material/grass', count: 1 }], station: 'hands' }),
+   W('item/light/candle', 'Candle', '蜡烛', 'item:candle', { tags: ['fire-source', 'wax', 'flammable', 'light'], where: { home: 2, temple: 3, library: 2 } }),
+   W('item/light/lantern', 'Lantern', '提灯', 'item:lantern', { tags: ['fire-source', 'metal', 'light', 'conductive'], where: { shop: 1, home: 0.5, inn: 1 } }),
+   // vessels (explicit empty/filled types so rules can transform between them)
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 285f8b60..382436aa 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -187,6 +187,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'broken', name: { en: 'broken', zh: '坏了' } },
+   // at no health the essential (people, the player) collapse for a while instead of dying
+   { id: 'down', name: { en: 'down', zh: '倒地' }, duration: 300, immobilize: true },
++  // out cold (a new game's first moments): lying still a while, then one comes round
++  { id: 'out_cold', name: { en: 'out cold', zh: '昏迷' }, duration: 50, immobilize: true },
+   // a wound that bleeds 1 a second (Hemorrhage), and the rush of Adrenaline (the skills)
+   { id: 'bleeding', name: { en: 'bleeding', zh: '流血' }, duration: 40, every: 10 },
+   { id: 'adrenaline', name: { en: 'adrenaline', zh: '肾上腺素' }, duration: 50, every: 10 },
+@@ -334,6 +336,9 @@ const RESIDENTS: TypeDef[] = [
+   { id: 'structure/wall', name: { en: 'Wooden Wall', zh: '木墙' }, sprite: 'structure:wall', occupies: ['volume'], solid: true, tags: ['wall', 'opaque'], props: { maxHp: 12, hp: 12, supports: 2 }, makeup: [{ type: 'item/material/plank', count: 2 }], station: 'hands' },
+   { id: 'structure/floor', name: { en: 'Wooden Floor', zh: '木地板' }, sprite: 'structure:floor', occupies: ['floor'], reach: ['ground'], props: { maxHp: 8, hp: 8, needsSupport: true }, makeup: [{ type: 'item/material/plank', count: 2 }], station: 'hands' },
+   { id: 'structure/stairs', name: { en: 'Wooden Stairs', zh: '木楼梯' }, sprite: 'structure:stairs', tags: ['stairs'], props: { maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 3 }], station: 'hands' },
++  // a door: shut it stops what walks, as a wall does; open, one walks through; either way it is a room's edge
++  { id: 'structure/door', name: { en: 'Wooden Door', zh: '木门' }, sprite: 'structure:door', occupies: ['volume'], solid: true, tags: ['door'], props: { maxHp: 10, hp: 10, supports: 2 }, makeup: [{ type: 'item/material/plank', count: 2 }], station: 'hands' },
++  { id: 'structure/door/open', name: { en: 'Open Door', zh: '开着的门' }, sprite: 'structure:door_open', solid: false },
+ ]
+ 
+ const fixtureTypes: TypeDef[] = [
+@@ -354,7 +359,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/furniture/table', 'table', '桌子', ['surface']),
+   F('fixture/furniture/chair', 'chair', '椅子', [], { solid: false }),
+   // one lies on a bed: a hand on it reaches only from on it
+-  F('fixture/furniture/bed', 'bed', '床', ['cloth'], { solid: false, props: { handsRange: 0 } }),
++  // a bed is made by hand (planks and a mattress of grass), carried, and set down where one sleeps
++  F('fixture/furniture/bed', 'bed', '床', ['cloth', 'portable'], { solid: false, props: { handsRange: 0 }, makeup: [{ type: 'item/material/plank', count: 2 }, { type: 'item/material/grass', count: 2 }], station: 'hands' }),
+   F('fixture/furniture/bench', 'bench', '长椅', ['surface'], { solid: false }),
+   F('fixture/furniture/bench/log', 'log bench', '原木长凳', [], { solid: true, footprint: [3, 1], sprite: 'fixture:log_bench' }),
+   F('fixture/furniture/rack', 'cooking rack', '炊架', ['surface']),
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index e1b8ed8f..51993b25 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -1360,6 +1360,20 @@ const JOURNEY: Rule[] = [
+ // ------------------------------------------------------------------ building (world-model.md §6.6, §6.7)
+ 
+ const BUILDING: Rule[] = [
++  rule({
++    id: 'build/door-open',
++    doc: 'A shut door taken hold of opens: what walks may pass.',
++    host: { type: 'structure/door' },
++    on: 'impulse/handle',
++    tree: AS(L('Open {target}', '打开{target}'), DO({ op: 'transform', into: 'structure/door/open' }, vfx('dust'))),
++  }),
++  rule({
++    id: 'build/door-shut',
++    doc: 'An open door taken hold of shuts.',
++    host: { type: 'structure/door/open' },
++    on: 'impulse/handle',
++    tree: AS(L('Close {target}', '关上{target}'), DO({ op: 'transform', into: 'structure/door' }, vfx('dust'))),
++  }),
+   rule({
+     id: 'bed/sleep',
+     label: L('Sleep', '睡觉'),
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index e5b6d2d6..95a4065a 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -813,7 +813,8 @@ export class Engine {
+     const nx = x + dx
+     const ny = y + dy
+     const isPlayer = e.id === w.state.player
+-    const portalHere = w.map(map)?.portals.find((p) => p.x === nx && p.y === ny)
++    // a way the story has not opened yet is only ground
++    const portalHere = w.map(map)?.portals.find((p) => p.x === nx && p.y === ny && (!p.opensWhen || !!w.fact(p.opensWhen)))
+     // only the player uses portals by stepping on them; NPCs transfer from the tile beside
+     if (portalHere && !isPlayer) return false
+     // off the edge of a map that lies on the overworld: out onto its cell there (world-model.md §5.1)
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 79affdb4..08bfba42 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -27,6 +27,10 @@ export interface MapMeta {
+ export interface StartDef {
+   at: Pos
+   props?: Record<string, PropValue>
++  /** The hour of day 1 the game begins at here (else the world's). */
++  hour?: number
++  /** Statuses the player begins with, for so many ticks (out cold: one wakes). */
++  statuses?: Record<string, number>
+ }
+ 
+ /** The generated world's global index (the per-map chunks are fetched lazily). */
+@@ -36,6 +40,8 @@ export interface WorldIndex {
+   version: string
+   seed: number
+   start: Pos
++  /** How the default start begins (its hour, the statuses one begins with). */
++  begin?: Omit<StartDef, 'at'>
+   /** Other places a new game may begin, by name (a tutorial skipped); `start` is the default. */
+   starts?: Record<string, StartDef>
+   /** The hour of day 1 a new game begins at (default 06:00). */
+@@ -85,11 +91,13 @@ export class Game {
+ 
+   /** A new game, at the world's start or at one of its other starts (`start`, a name in `index.starts`). */
+   static create(index: WorldIndex, ontology: Ontology, library: RuleLibrary, start?: string): Game {
+-    const from = start ? index.starts?.[start] : undefined
+-    if (start && !from) throw new Error(`no start ${start}`)
+-    const at = from?.at ?? index.start
++    const other = start ? index.starts?.[start] : undefined
++    if (start && !other) throw new Error(`no start ${start}`)
++    const from: StartDef = other ?? { at: index.start, ...index.begin }
++    const at = from.at
++    const tick = (((from.hour ?? index.startHour ?? START_HOUR) - START_HOUR + 24) % 24) * TICKS_PER_HOUR
+     const state: WorldState = {
+-      tick: (((index.startHour ?? START_HOUR) - START_HOUR + 24) % 24) * TICKS_PER_HOUR,
++      tick,
+       seed: index.seed,
+       rng: index.seed,
+       player: index.player.id,
+@@ -104,7 +112,8 @@ export class Game {
+     eng.ensureResidents()
+     eng.author(() => {
+       const player = structuredClone(index.player)
+-      if (from?.props) player.props = { ...player.props, ...structuredClone(from.props) }
++      if (from.props) player.props = { ...player.props, ...structuredClone(from.props) }
++      for (const [s, ticks] of Object.entries(from.statuses ?? {})) (player.statuses ??= {})[s] = tick + ticks
+       eng.world.add(player)
+       for (const n of index.npcs) addTree(eng, n)
+       // companions start beside the start, following the player (companion.ts)
+diff --git a/packages/engine/src/story.ts b/packages/engine/src/story.ts
+index a35566f0..588f5133 100644
+--- a/packages/engine/src/story.ts
++++ b/packages/engine/src/story.ts
+@@ -16,6 +16,7 @@ import { astar } from './path.ts'
+ import { DIRS } from './types.ts'
+ import { cmp } from './rules.ts'
+ import { regionId } from './world.ts'
++import { calendarAt, isNight, tickAt } from './calendar.ts'
+ import type { Dir, Effect, Entity, Id, Pos, Ref, SceneCmd, StepCond, StepDef, Text } from './types.ts'
+ 
+ const MOVE_STEP_TICKS = 4
+@@ -119,18 +120,28 @@ export class Story {
+     for (const [k, v] of Object.entries(c.props ?? {})) if (!cmp(lead.props?.[k] ?? 0, v)) return false
+     if (c.carrying) {
+       const carried = [lead.held, ...(lead.contents ?? [])].map((id) => w.get(id)).filter((x): x is Entity => !!x)
+-      if (!carried.some((x) => x.type.startsWith(c.carrying!))) return false
++      for (const type of typeof c.carrying === 'string' ? [c.carrying] : c.carrying) if (!carried.some((x) => x.type.startsWith(type))) return false
+     }
++    for (const [s, want] of Object.entries(c.statuses ?? {})) if (w.hasStatus({ e: lead.id }, s) !== want) return false
+     if (c.skill) {
+       const skills = (lead.tags ?? []).filter((t) => t.startsWith('skill:'))
+       if (c.skill === true ? !skills.length : !skills.includes(`skill:${c.skill}`)) return false
+     }
+     if (c.after && !w.fact(`seen.${c.after}`)) return false
+     if (c.near) {
+-      const { type, r } = c.near
+-      const seen = w.entitiesOnMap(pos.map).some((e) => e.place.on === 'tile' && e.type.startsWith(type) && Math.max(Math.abs(e.place.x - pos.x), Math.abs(e.place.y - pos.y)) <= r)
++      const { type, r, status } = c.near
++      const seen = w.entitiesOnMap(pos.map).some((e) => e.place.on === 'tile' && e.type.startsWith(type) && Math.max(Math.abs(e.place.x - pos.x), Math.abs(e.place.y - pos.y)) <= r && (!status || w.hasStatus({ e: e.id }, status)))
+       if (!seen) return false
+     }
++    if (c.room && !w.roomsOf(pos.map).some((r) => w.hasTag(r, `role:${c.room}`))) return false
++    if (c.morningAfter) {
++      const at = w.fact(`seen.${c.morningAfter}`)
++      if (typeof at !== 'number') return false
++      // the night that ends at the first 05:00 after it: the same day's, if it played in the small hours
++      const then = calendarAt(at, w.state.seed)
++      const dawn = tickAt(isNight(then.hour) && then.hour < 12 ? then.day : then.day + 1, 5)
++      if (w.state.tick < dawn) return false
++    }
+     return true
+   }
+ 
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 6060e72b..14754ba2 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -554,14 +554,20 @@ export interface StepCond {
+   facts?: Record<string, Cmp>
+   /** The leader's props (their stage). */
+   props?: Record<string, Cmp>
+-  /** The leader carries (hand or bag) something of a type starting with this. */
+-  carrying?: string
++  /** The leader carries (hand or bag) something of a type starting with this (each of these, for a list). */
++  carrying?: string | string[]
++  /** The leader has (true) or has not (false) these statuses (out cold, down). */
++  statuses?: Record<string, boolean>
+   /** The leader has learned a skill: any (true) or this one. */
+   skill?: boolean | string
+   /** Another step has played. */
+   after?: string
+-  /** Something of a type starting with this stands within r tiles of the leader (in view). */
+-  near?: { type: string; r: number }
++  /** Something of a type starting with this stands within r tiles of the leader (in view), with this status if one is named (a lit fire). */
++  near?: { type: string; r: number; status?: string }
++  /** A room with this role (bedroom, kitchen …) stands on the leader's map. */
++  room?: string
++  /** The first morning (05:00, when the night ends) after another step played has come. */
++  morningAfter?: string
+ }
+ 
+ /**
+@@ -773,6 +779,8 @@ export interface Portal {
+   tx: number
+   ty: number
+   label?: Text
++  /** A story fact that must hold for the way to be open (until then the tile is only ground): a way out the story opens. */
++  opensWhen?: string
+ }
+ 
+ export interface WorldState {
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index de3f5991..48dac75e 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -388,12 +388,14 @@ export class World {
+     const top = this.onto.data.params?.storeys ?? 4
+     const limit = this.onto.data.params?.roomSize ?? 256
+     const stand = (x: number, y: number, z: number) => this.inBounds(map, x, y) && !!this.occupant(map, x, y, 'floor', z) && !this.solidAt(map, x, y, undefined, z)
++    // a door (shut or open) is the room's edge, as a wall is: one comes and goes and the room stays
++    const door = (x: number, y: number, z: number) => this.entitiesAt(map, x, y, z).some((e) => this.hasTag(e, 'door'))
+     for (let z = 0; z <= top; z++) {
+       const seen = new Set<number>()
+       for (let y0 = 0; y0 < m.height; y0++)
+         for (let x0 = 0; x0 < m.width; x0++) {
+           const i0 = y0 * m.width + x0
+-          if (seen.has(i0) || !stand(x0, y0, z) || !this.covered(map, x0, y0, z)) continue
++          if (seen.has(i0) || !stand(x0, y0, z) || door(x0, y0, z) || !this.covered(map, x0, y0, z)) continue
+           const cells: [number, number][] = []
+           let open = false
+           const queue: [number, number][] = [[x0, y0]]
+@@ -407,7 +409,7 @@ export class World {
+               const ny = y + dy
+               if (!this.inBounds(map, nx, ny)) { open = true; continue }
+               const j = ny * m.width + nx
+-              if (seen.has(j) || !stand(nx, ny, z)) continue
++              if (seen.has(j) || !stand(nx, ny, z) || door(nx, ny, z)) continue
+               if (!this.covered(map, nx, ny, z)) { open = true; continue }
+               seen.add(j)
+               queue.push([nx, ny])

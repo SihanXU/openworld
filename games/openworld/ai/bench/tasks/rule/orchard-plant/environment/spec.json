@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "item/seed/apple",
+   "target": "tile:grass",
+   "verb": "use",
+   "rule": "orchard/plant",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/seed/apple",
+   "target": "tile:dirt",
+   "verb": "use",
+   "rule": "orchard/plant",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/seed/apple",
+   "target": "tile:sand",
+   "verb": "use",
+   "rule": "orchard/plant",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "orchard/plant"
+}

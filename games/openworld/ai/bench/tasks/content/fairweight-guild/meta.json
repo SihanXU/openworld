@@ -1,0 +1,20 @@
+{
+ "id": "fairweight-guild",
+ "track": "content",
+ "system": "interior",
+ "source": "heldout",
+ "difficulty": "hard",
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2",
+ "tags": [
+  "map",
+  "interior",
+  "tithe"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 1800,
+ "verifierTimeout": 600,
+ "judge": true,
+ "network": "no-network"
+}

@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/weapon/magic/staff/emberheart",
+   "target": "fixture/container/chest",
+   "verb": "use",
+   "rule": "use/spell",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/weapon/magic/staff/emberheart",
+   "target": "fixture/container/chest#open",
+   "verb": "use",
+   "rule": "use/spell",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "use/spell"
+}

@@ -1,0 +1,3547 @@
+diff --git a/packages/client/src/assets/figure/color.ts b/packages/client/src/assets/figure/color.ts
+new file mode 100644
+index 00000000..e8acec24
+--- /dev/null
++++ b/packages/client/src/assets/figure/color.ts
+@@ -0,0 +1,97 @@
++// The colours a look paints with (docs/looks.md §3): one colour per key, and from it the two ramps the two
++// pictures need — three tones for the map sprite's pixels, and a gradient for the portrait's shaded layers. Both
++// come from the same colour, so the hair on the map and in the portrait cannot disagree. Pure: Node and browser.
++
++import { LOOK_COLORS } from '@lsw/content'
++import { LOOK_TABLE } from '@lsw/content'
++import { lookColor, type Look } from '@lsw/engine'
++
++export type RGB = [number, number, number]
++
++export const hexRgb = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB
++
++/** A colour of a look by id or `#rrggbb` (an unknown one: a grey, so a missing colour shows as missing). */
++export function rgbOf(c: string | undefined): RGB {
++  if (c && LOOK_COLORS[c]) return hexRgb(LOOK_COLORS[c].hex)
++  if (c && /^#[0-9a-f]{6}$/i.test(c)) return hexRgb(c)
++  return [128, 128, 128]
++}
++
++/** The colour a key of a look has (its own, else its part's default). */
++export const keyRgb = (look: Look, key: string): RGB => rgbOf(lookColor(look, key, LOOK_TABLE))
++
++function toHsl([r, g, b]: RGB): [number, number, number] {
++  r /= 255
++  g /= 255
++  b /= 255
++  const max = Math.max(r, g, b)
++  const min = Math.min(r, g, b)
++  const l = (max + min) / 2
++  if (max === min) return [0, 0, l]
++  const d = max - min
++  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
++  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
++  return [h * 60, s, l]
++}
++
++function fromHsl(h: number, s: number, l: number): RGB {
++  h = ((h % 360) + 360) % 360
++  s = Math.max(0, Math.min(1, s))
++  l = Math.max(0, Math.min(1, l))
++  const c = (1 - Math.abs(2 * l - 1)) * s
++  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
++  const m = l - c / 2
++  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
++  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)]
++}
++
++/** Toward a hue by up to `by` degrees along the short way round. */
++const towards = (h: number, target: number, by: number) => {
++  const d = ((target - h + 540) % 360) - 180
++  return h + Math.sign(d) * Math.min(Math.abs(d), by)
++}
++
++/**
++ * A colour's shade at a lightness step (-2 deepest shadow … 0 the colour … +2 highlight): shadows cooler and
++ * richer, lights warmer — the hue shift painters (and the pack) use, rather than mixing with black and white.
++ */
++export function shade(rgb: RGB, step: number): RGB {
++  const [h, s, l] = toHsl(rgb)
++  if (step === 0) return rgb
++  if (step < 0) {
++    const k = -step
++    return fromHsl(towards(h, 255, 7 * k), s + 0.04 * k * (1 - s), l * (1 - 0.24 * k))
++  }
++  return fromHsl(towards(h, 55, 8 * step), s * (1 - 0.06 * step), l + (1 - l) * 0.3 * step)
++}
++
++/** The map sprite's three tones: light, the colour, shadow. */
++export function ramp3(rgb: RGB): [RGB, RGB, RGB] {
++  return [shade(rgb, 1), rgb, shade(rgb, -1)]
++}
++
++/**
++ * The portrait's gradient (256 steps) for a colour: a shaded layer's value v (0 the darkest line … ~150 the
++ * shadow … 180 the colour … 230 the light … 255 a highlight) becomes a colour. The stops are the art's values
++ * after normalising (portrait/extract.py), so a layer painted in any colour is repainted in this one.
++ */
++export function gradient(rgb: RGB): Uint8Array {
++  const stops: [number, RGB][] = [
++    [0, shade(shade(rgb, -2), -1)],
++    [70, shade(rgb, -2)],
++    [140, shade(rgb, -1)],
++    [180, rgb],
++    [225, shade(rgb, 1)],
++    [255, shade(rgb, 2)],
++  ]
++  const out = new Uint8Array(256 * 3)
++  for (let v = 0; v < 256; v++) {
++    let i = 0
++    while (i < stops.length - 2 && v > stops[i + 1][0]) i++
++    const [v0, c0] = stops[i]
++    const [v1, c1] = stops[i + 1]
++    const t = v1 === v0 ? 0 : Math.max(0, Math.min(1, (v - v0) / (v1 - v0)))
++    for (let k = 0; k < 3; k++) out[v * 3 + k] = Math.round(c0[k] + (c1[k] - c0[k]) * t)
++  }
++  return out
++}
+diff --git a/packages/client/src/assets/figure/ids.ts b/packages/client/src/assets/figure/ids.ts
+new file mode 100644
+index 00000000..5ef6a65f
+--- /dev/null
++++ b/packages/client/src/assets/figure/ids.ts
+@@ -0,0 +1,19 @@
++// A look's names (docs/looks.md): pure, for the game, the wiki and the review sheets alike.
++
++import { generateLook } from '@lsw/content'
++import { lookCode, type Look } from '@lsw/engine'
++
++/** A short name for a look (its textures'): the same look, the same name. */
++export function figureId(look: Look): string {
++  const s = lookCode(look)
++  let h = 2166136261
++  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
++  return (h >>> 0).toString(36)
++}
++
++/** A person no one gave a look (one a rule or the modder brought): a look drawn from their id, as the world draws the crowd's. */
++export function crowdLook(id: string, type: string, age = 30): Look {
++  let h = 0
++  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0
++  return generateLook(id, { sex: h & 1 ? 'female' : 'male', age, role: type.split('/').pop() })
++}
+diff --git a/packages/client/src/assets/figure/index.ts b/packages/client/src/assets/figure/index.ts
+new file mode 100644
+index 00000000..000cee0b
+--- /dev/null
++++ b/packages/client/src/assets/figure/index.ts
+@@ -0,0 +1,101 @@
++// A look in the game (docs/looks.md §3): its map sheet as a texture, its portrait as a canvas. Both are composed
++// on demand and kept by the look's code, so a crowd of thousands costs only the looks on the map now.
++
++import Phaser from 'phaser'
++import type { Look, Mood } from '@lsw/engine'
++import { figureId } from './ids.ts'
++import type { ActorDef } from '../types.ts'
++import { FH, FW, composeSprite } from './sprite.ts'
++import { composePortrait, portraitFiles, type LayerPixels, type PortraitManifest } from './portrait.ts'
++
++export { crowdLook, figureId } from './ids.ts'
++
++/** The map sheet of a look: composed once into a canvas texture (`fig/<id>`), 4 facings by 4 walk frames of 16x32. */
++export function figureDef(scene: Phaser.Scene, look: Look): { key: string; def: ActorDef } {
++  const id = figureId(look)
++  const img = `fig/${id}`
++  if (!scene.textures.exists(img)) {
++    const c = document.createElement('canvas')
++    c.width = FW * 4
++    c.height = FH * 4
++    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(composeSprite(look)), c.width, c.height), 0, 0)
++    scene.textures.addCanvas(img, c)
++  }
++  return { key: `fig:${id}`, def: { dir: 'fig', sheet: id, cols: 4, rows: 4, anchorY: 30 } }
++}
++
++// ---------------------------------------------------------------- portraits
++
++const ROOT = 'assets/lsw/Looks/portrait'
++let manifest: PortraitManifest | undefined
++let manifestLoading: Promise<PortraitManifest | undefined> | undefined
++const layers = new Map<string, LayerPixels>()
++const loading = new Map<string, Promise<void>>()
++const busts = new Map<string, HTMLCanvasElement>()
++
++function loadManifest(): Promise<PortraitManifest | undefined> {
++  manifestLoading ??= fetch(`${ROOT}/manifest.json`)
++    .then((r) => (r.ok ? r.json() : undefined))
++    .then((m) => (manifest = m))
++    .catch(() => undefined)
++  return manifestLoading
++}
++
++function pixelsOf(src: string): Promise<Uint8ClampedArray> {
++  return new Promise((resolve, reject) => {
++    const im = new Image()
++    im.onload = () => {
++      const c = document.createElement('canvas')
++      c.width = im.width
++      c.height = im.height
++      const g = c.getContext('2d', { willReadFrequently: true })!
++      g.drawImage(im, 0, 0)
++      resolve(g.getImageData(0, 0, im.width, im.height).data)
++    }
++    im.onerror = reject
++    im.src = src
++  })
++}
++
++function loadLayer(file: string): Promise<void> {
++  if (layers.has(file)) return Promise.resolve()
++  let p = loading.get(file)
++  if (!p) {
++    p = Promise.all([pixelsOf(`${ROOT}/${file}.png`), pixelsOf(`${ROOT}/${file}.z.png`)])
++      .then(([paint, value]) => void layers.set(file, { paint, value }))
++      .catch(() => undefined)
++    loading.set(file, p)
++  }
++  return p
++}
++
++/** Fetch what a look's portrait needs (when its bearer comes onto the map), so the dialogue box has it ready. */
++export async function preparePortrait(look: Look, mood?: Mood): Promise<boolean> {
++  const m = manifest ?? (await loadManifest())
++  if (!m) return false
++  await Promise.all(portraitFiles(m, look, mood).map(loadLayer))
++  return true
++}
++
++/** The portrait of a look in a mood, if its layers are here (else undefined, and they are fetched for next time). */
++export function portraitOf(look: Look, mood?: Mood): HTMLCanvasElement | undefined {
++  const key = `${figureId(look)}|${mood ?? 'neutral'}`
++  const done = busts.get(key)
++  if (done) return done
++  const m = manifest
++  if (!m) {
++    void loadManifest()
++    return undefined
++  }
++  const files = portraitFiles(m, look, mood)
++  if (files.some((f) => !layers.has(f))) {
++    void preparePortrait(look, mood)
++    return undefined
++  }
++  const c = document.createElement('canvas')
++  c.width = m.size
++  c.height = m.size
++  c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(composePortrait(m, look, mood, (f) => layers.get(f))), m.size, m.size), 0, 0)
++  busts.set(key, c)
++  return c
++}
+diff --git a/packages/client/src/assets/figure/pixgrid.ts b/packages/client/src/assets/figure/pixgrid.ts
+new file mode 100644
+index 00000000..1aed2c99
+--- /dev/null
++++ b/packages/client/src/assets/figure/pixgrid.ts
+@@ -0,0 +1,22 @@
++// The map sprite's grid types and helpers (docs/looks.md §3.2): see pixparts.ts for the letters.
++
++export type Grid = string[]
++export type Facing = 'down' | 'up' | 'side'
++
++export interface HeadPart {
++  /** Drawn over the figure, per facing. */
++  front?: Partial<Record<Facing, Grid>>
++  /** Drawn behind the figure (long hair down the back), per facing. */
++  back?: Partial<Record<Facing, Grid>>
++}
++
++/** How an outfit paints the figure: a colour key and tone (0 light, 1 mid, 2 shade) per region letter. */
++export interface OutfitPix {
++  regions: Record<string, [string, number]>
++  /** Drawn over the figure per facing: one grid for every walk frame, or one per frame. */
++  over?: Partial<Record<Facing, Grid | Grid[]>>
++}
++
++export const pad = (n: number): Grid => Array(n).fill('................')
++/** Rows set `y` rows down the frame. */
++export const at = (y: number, rows: Grid): Grid => [...pad(y), ...rows]
+diff --git a/packages/client/src/assets/figure/pixhair.ts b/packages/client/src/assets/figure/pixhair.ts
+new file mode 100644
+index 00000000..3c90ec90
+--- /dev/null
++++ b/packages/client/src/assets/figure/pixhair.ts
+@@ -0,0 +1,128 @@
++// The map sprite's hair (docs/looks.md §3.2): the caps every style starts from, and the styles beyond the first
++// four (pixparts.ts). Adult heads: rows 4-15; a child's: rows 9-19.
++
++import { at, type Grid, type HeadPart } from './pixgrid.ts'
++
++export const SHORT_UP = at(4, [
++  '.....HHHHHH.....',
++  '...HHhhhhhHHH...',
++  '..HHhhhhhhHHHH..',
++  '.HHhhhhhHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.qHHHHHHHHHHHHq.',
++  '.qqHHHHHHHHHHqq.',
++  '..qqHHHHHHHHqq..',
++])
++export const CAP_DOWN = ['.....HHHHHH.....', '...HHhhhhhHHH...', '..HHhhhhhHHHHH..', '.HHhhhhHHHHHHHH.', '.HHHHHHHHHHHHHH.']
++export const CAP_SIDE = ['....HHHHHH......', '..HHhhhhhHHH....', '.HHhhhhhhHHHH...', '.HHhhhHHHHHHHH..', '.HHHHHHHHHHHHqH.']
++const CAP_UP = ['.....HHHHHH.....', '...HHhhhhhHHH...', '..HHhhhhhhHHHH..', '.HHhhhhhHHHHHHH.']
++export const LONG_UP = at(4, [
++  ...CAP_UP,
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHHHHHHHHHH.',
++  '.HHHHHqHHqHHHHH.',
++  '.HHHHqHHHHqHHHH.',
++  '..HHHqHHHHqHHH..',
++  '..HHHHHHHHHHHH..',
++  '..HHqHHHHHHqHH..',
++  '..qHHHHHHHHHHq..',
++  '...qqHHHHHHqq...',
++  '.....qqqqqq.....',
++])
++const W = '.HHHHHHHHHHHHHH.'
++const CHILD_CAP = ['.....HHHHHH.....', '....HhhhhHHH....', '...HhhhhHHHHH...', '..HHhhHHHHHHHH..']
++const CHILD_CAP_SIDE = ['....HHHHHH......', '...HhhhhHHHH....', '..HhhhhhHHHHH...']
++
++export const MORE_HAIRS: Record<string, HeadPart> = {
++  'hair.messy': {
++    front: {
++      down: at(3, ['.....q..q.q.....', '....HHqHHqHH....', '...HhhhHhhhHHq..', '..HHhhhhhHHHHH..', '.HHhhhhHHHHHHHH.', W, '.qHHqHHHqHHHqHq.', '.q.qq.qqH.qq.qq.', '.q.......q....q.']),
++      up: at(3, ['.....q..q.q.....', '....HHqHHqHH....', '...HhhhHhhhHHq..', '..HHhhhhhHHHHH..', '.HHhhhhHHHHHHHH.', W, W, W, '.qHHHHHHHHHHHHq.', '.qHqHHqHHqHHqHq.', '..q.qq.qq.qq.q..']),
++      side: at(3, ['....q..q.q......', '...HHqHHqHH.....', '..HhhhHhhhHHq...', '.HHhhhhhHHHHHq..', '.HHhhhHHHHHHHHq.', '.HHHHHHHHHHHqHq.', '.HHHHHHHHqHq.q..', '.qHHHHHHq.......', '.qHqHHq.........', '..q.qq..........']),
++    },
++  },
++  'hair.swept': {
++    front: {
++      down: at(4, [...CAP_DOWN, '.qHHhHHHHhHHHHq.', '.q.qqqqqqqqqq.q.', '.q............q.']),
++      up: SHORT_UP,
++      side: at(4, ['....HHHHHH......', '..HHhhhhhhHH....', '.HHhhhhhhhhHH...', '.HHhhhHHHHHHHq..', '.HHHHHHHHHHqq...', '.HHHHHHHq.......', '.qHHHHHq........', '.qHHHHq.........', '..qqqq..........']),
++    },
++  },
++  'hair.cropped': {
++    front: {
++      down: at(5, ['.....hhHHHH.....', '...hhhHHHHHHH...', '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..qHHqHHHHqHHq..', '..q..........q..']),
++      up: at(5, ['.....hhHHHH.....', '...hhhHHHHHHH...', '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..qHHHHHHHHHHq..', '...qqqqqqqqqq...']),
++      side: at(5, ['.....hhHHHH.....', '...hhhHHHHHH....', '..HHHHHHHHHHq...', '..HHHHHHHHHq....', '..HHHHHHq.......', '..qHHHHq........', '..qHHHq.........', '...qqq..........']),
++    },
++  },
++  'hair.thin': {
++    front: {
++      down: at(8, ['..H..........H..', '..HH........HH..', '..qH........Hq..', '..q..........q..']),
++      up: at(8, ['..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..qHHHHHHHHHHq..', '...qqqqqqqqqq...']),
++      side: at(8, ['..HHHHH.........', '..HHHHHH........', '..qHHHHq........', '...qHHq.........', '....qq..........']),
++    },
++  },
++  'hair.tied': {
++    front: {
++      down: at(4, [...CAP_DOWN, '.HHHqHHHHqHHHHH.', '.HHq.qq..qq.qHH.', '.Hq..........qH.', '.q............q.']),
++      up: at(4, [...CAP_UP, W, W, W, '.qHHHHHHHHHHHHq.', '.qqHHHqHHqHHHqq.', '..qqHHHHHHHHqq..', '......qHHq......', '......HHHH......', '......HhHH......', '......HHHq......', '......qHHq......', '.......qq.......']),
++      side: at(4, [...CAP_SIDE, '.HHHHHHHHHqHq.q.', '.HHHHHHHq.......', 'qHHHHHHq........', 'HhHHHHq.........', 'HHqqqq..........', 'HHq.............', 'qHq.............', '.q..............']),
++    },
++  },
++  'hair.wavy': {
++    front: {
++      down: at(4, [...CAP_DOWN, W, '.HHqHqHqqHqHqHH.', '.HHq........qHH.', '..HH........HH..', '.HHq........qHH.', '..HH........HH..', '.HHq........qHH.', '..HHq......qHH..', '.HHHH......HHHH.', '.qHHq......qHHq.', '..qq........qq..']),
++      up: LONG_UP,
++      side: at(4, [...CAP_SIDE, '.HHHHHHHHHHqHqq.', '.HHHHHHHHq......', '..HHHHHHq.......', '.HHHHHHq........', '..HHHHHH........', '.HHHHHq.........']),
++    },
++    back: {
++      down: at(11, [W, '..HHHHHHHHHHHH..', W, '..HHHHHHHHHHHH..', W, '..HHHHHHHHHHHH..', W, '..HHHHHHHHHHHH..', W, '..qHHHHHHHHHHq..', '...qqqqqqqqqq...']),
++      side: at(15, ['.HHHHH..........', '..HHHHH.........', '.HHHHHH.........', '..HHHHHH........', '.qHHHHH.........', '..qHHHHH........', '..qHHHq.........', '...qqq..........']),
++    },
++  },
++  'hair.braid': {
++    front: {
++      down: at(4, [...CAP_DOWN, '.HHHqHHHHqHHHHH.', '.HHq.qq..qq.qHH.', '.HHq.........qH.', '.HqH..........q.', '.qHq............', '.HqH............', '.qHq............', '.HqH............', '.qHq............', '.HqH............', '..q.............', '.qHq............', '..q.............']),
++      up: at(4, [...CAP_UP, W, W, W, '.qHHHHHHHHHHHHq.', '.qqHHHHHHHHHHqq.', '..qqHHHHHHHHqHq.', '............qHq.', '............HqH.', '............qHq.', '............HqH.', '............qHq.', '.............q..']),
++      side: at(4, [...CAP_SIDE, '.HHHHHHHHHqHq.q.', '.HHHHHHHq.......', '.qHHHHHq........', '.qHHHHq.........', '..qqqq..........']),
++    },
++  },
++  'hair.ponytail': {
++    front: {
++      down: at(2, ['............qHq.', '...........qHHq.', ...CAP_DOWN, '.HqHHqHHHqHHqHH.', '.qq.q..qq.q..qq.', '.q............q.']),
++      up: at(2, ['.......qq.......', '......qHHq......', ...CAP_UP.slice(0), W, W, '.HHHHHHqqHHHHHH.', '.qHHHHqHHqHHHHq.', '.qqHHHqHHqHHHqq.', '..qqHHHhHHHHqq..', '......HHHH......', '......HhHq......', '......qHHq......', '.......HH.......', '.......qq.......']),
++      side: at(3, ['qHq.............', 'HHHq............', 'HhH.HHHHHH......', 'HHqHHhhhhHHH....', 'HHHHhhhhhhHHHH..', 'qHHHhhhHHHHHHH..', 'qHHHHHHHHHHHqH..', '.HqHHHHHHHqHq.q.', '.qHHHHHHq.......', '..HHHHHq........', '..qHHHq.........', '...qqq..........']),
++    },
++  },
++  // a child's head: rows 10-19
++  'hair.pigtails': {
++    front: {
++      down: at(9, [...CHILD_CAP, '.qHHHHHHHHHHHHq.', 'qHHHqHHqHHqHHHHq', 'HHq.qq.qq.qq.qHH', 'HHq..........qHH', 'qHH..........HHq', '.qq..........qq.']),
++      up: at(9, [...CHILD_CAP, '.qHHHHHHHHHHHHq.', 'qHHHHHHHHHHHHHHq', 'HHHHHHHHHHHHHHHH', 'HHqHHHHHHHHHHqHH', 'qHHqHHHHHHHHqHHq', '.qq.qqqqqqqq.qq.']),
++      side: at(9, [...CHILD_CAP_SIDE, '.HHhhHHHHHHHqH..', '.HHHHHHHHHqHq.q.', 'qHHHHHHHq.......', 'HHHHHHHq........', 'HHqqqqq.........', 'qHH.............', '.qq.............']),
++    },
++  },
++  'hair.tuft': {
++    front: {
++      down: at(7, ['.......qq.......', '........Hq......', ...CHILD_CAP, '..HqHHqHHqHHqH..', '..q.qq.qq.qq.q..']),
++      up: at(7, ['.......qq.......', '........Hq......', ...CHILD_CAP, '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..qHHHHHHHHHHq..', '...qqqqqqqqqq...']),
++      side: at(7, ['......qq........', '.......Hq.......', ...CHILD_CAP_SIDE, '..HhhHHHHHHqHq..', '..HHHHHHHqHq.q..', '..qHHHHq........', '...qqqq.........']),
++    },
++  },
++  'hair.childbob': {
++    front: {
++      down: at(9, [...CHILD_CAP, '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..Hq.qq..qq.qH..', '..H..........H..', '..Hq........qH..', '..qH........Hq..', '...q........q...']),
++      up: at(9, [...CHILD_CAP, '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..HHHHHHHHHHHH..', '..qHHHHHHHHHHq..', '...qqqqqqqqqq...']),
++      side: at(9, [...CHILD_CAP_SIDE, '..HhhHHHHHHHHq..', '..HHHHHHHHHHHqq.', '..HHHHHHHq.qq...', '..HHHHHHq.......', '..HHHHHq........', '..qHHHHq........', '...qqqq.........']),
++    },
++  },
++}
++
++export type { Grid }
+diff --git a/packages/client/src/assets/figure/pixhead.ts b/packages/client/src/assets/figure/pixhead.ts
+new file mode 100644
+index 00000000..caead6c9
+--- /dev/null
++++ b/packages/client/src/assets/figure/pixhead.ts
+@@ -0,0 +1,70 @@
++// The map sprite's beards, glasses, marks and hats (docs/looks.md §3.2), in the adult head's frame. A hat's own
++// colour is its key 1 (c C x), a cap's brim its key 2 (y).
++
++import { at, type HeadPart } from './pixgrid.ts'
++
++export const BEARDS: Record<string, HeadPart> = {
++  'beard.full': {
++    front: {
++      down: at(11, ['..q..........q..', '..q..........q..', '..Hq..qHHq..qH..', '..HHq.HppH.qHH..', '...HHHHHHHHHH...', '....qHHHHHHq....', '......qHHq......']),
++      side: at(11, ['..q.............', '..q.............', '..Hq......qHH...', '..HHq.....HHpH..', '...HHHHHHHHHH...', '....qHHHHHHq....', '.......qHHq.....']),
++    },
++  },
++  'beard.moustache': { front: { down: at(13, ['......qHHq......']), side: at(13, ['...........qHH..']) } },
++  'beard.stubble': { front: { down: at(13, ['...q.q....q.q...', '....q.q..q.q....']), side: at(13, ['...q.q.....q.q..', '....q.q..q.q....']) } },
++}
++
++export const GLASSES: Record<string, HeadPart> = {
++  'glasses.round': { front: { down: at(11, ['...C..CCCC..C...', '...CC......CC...']), side: at(11, ['.........C..C...', '.........CC.....']) } },
++}
++
++/** Marks on the map: freckles show and a scar is a stroke; age's lines are too small to read at sixteen. */
++export const MARKS: Record<string, HeadPart> = {
++  'mark.freckles': { front: { down: at(13, ['...a.a....a.a...']), side: at(13, ['...........a.a..']) } },
++  'mark.scar': { front: { down: at(11, ['..........S.....', '.........S......']), side: at(11, ['..........S.....', '.........S......']) } },
++}
++
++/** Rows that clear what is above a covering hat (a bun under a headscarf). */
++const CLEAR = (n: number) => Array(n).fill('----------------')
++const cover = (y: number, rows: string[]) => [...CLEAR(y), ...rows]
++
++const BRIM = ['......CCCC......', '.....CcccCC.....', '.....CCCCCC.....', '....xxxxxxxx....', 'xCCCCcccCCCCCCCx', '.xxCCCCCCCCCCxx.', '...xxxxxxxxxx...']
++const HOOD_UP = ['.....CCCCCC.....', '...CCCccccCCC...', '..CCccccccCCCC..', '.CCcccCCCCCCCCC.']
++
++export const HATS: Record<string, HeadPart> = {
++  'hat.straw': {
++    front: {
++      down: at(2, BRIM),
++      up: at(2, BRIM),
++      side: at(2, ['.....CCCC.......', '....CcccCC......', '....CCCCCC......', '...xxxxxxxx.....', 'xCCCCccCCCCCCCx.', '.xxxCCCCCCCCxx..', '....xxxxxxx.....']),
++    },
++  },
++  'hat.kerchief': {
++    front: {
++      down: cover(3, ['.....CCCCCC.....', '...CCcccccCCC...', '..CCcccCCCCCCC..', '.CCCCCCCCCCCCCC.', '.CCCCCCCCCCCCCC.', '.xCCxxxxxxxxCCx.', '.xC..........Cx.', '..x..........x..']),
++      up: cover(3, ['.....CCCCCC.....', '...CCcccccCCC...', '..CCcccCCCCCCC..', '.CCCCCCCCCCCCCC.', '.CCCCCCCCCCCCCC.', '.CCCCCCCCCCCCCC.', '.xCCCCCCCCCCCCx.', '..xxCCCCCCCCxx..', '....xxxCCxxx....', '......CxxC......', '.......xx.......']),
++      side: cover(3, ['....CCCCCC......', '..CCcccccCCC....', '.CCcccCCCCCCC...', '.CCCCCCCCCCCCx..', '.CCCCCCCCCxxx...', '.CCCCCCCx.......', 'CxCCCCCx........', 'xCxxxxx.........', '.x..............']),
++    },
++  },
++  'hat.hood': {
++    front: {
++      down: cover(3, [...HOOD_UP, '.CCCCCCCCCCCCCC.', '.CCCxxxxxxxxCCC.', '.CCx........xCC.', '.CCx........xCC.', '.CCx........xCC.', '.CCx........xCC.', '.CCx........xCC.', '.CCCx......xCCC.', '.xCCCx....xCCCx.', '..xxCCCCCCCCxx..']),
++      up: cover(3, [...HOOD_UP, ...Array(8).fill('.CCCCCCCCCCCCCC.'), '.xCCCCCCCCCCCCx.', '..xxCCCCCCCCxx..', '....xxxxxxxx....']),
++      side: cover(3, ['....CCCCCC......', '..CCCccccCCC....', '.CCccccccCCCC...', 'CCcccCCCCCCCCC..', 'CCCCCCCCCCCxxC..', 'CCCCCCCCCx......', 'CCCCCCCCx.......', 'CCCCCCCCx.......', 'CCCCCCCx........', 'CCCCCCCx........', 'CCCCCCCx........', 'xCCCCCCx........', '.xCCCCCCx.......', '..xxCCCCCx......']),
++    },
++  },
++  'hat.helm': {
++    front: {
++      down: cover(3, ['.....xCCCCx.....', '...xCCccccCCx...', '..xCCccccCCCCx..', '.xCCCCCCCCCCCCx.', '.xCCCCCCCCCCCCx.', '.xxxxxxxxxxxxxx.', '.xC..........Cx.', '.xC..........Cx.', '..x..........x..']),
++      up: cover(3, ['.....xCCCCx.....', '...xCCccccCCx...', '..xCCccccCCCCx..', '.xCCCCCCCCCCCCx.', '.xCCCCCCCCCCCCx.', '.xCCCCCCCCCCCCx.', '.xCCCCCCCCCCCCx.', '.xCCCCCCCCCCCCx.', '.xxxxxxxxxxxxxx.']),
++      side: cover(3, ['....xCCCCx......', '..xCCccccCCx....', '.xCCccccCCCCx...', '.xCCCCCCCCCCCx..', '.xCCCCCCCCCCCCx.', '.xxxxxxxxxxxxxx.', '.xCCCCC.........', '.xCCCCx.........', '..xxxx..........']),
++    },
++  },
++  'hat.cap': {
++    front: {
++      down: at(3, ['......CCCC......', '....CCccccCC....', '...CCccCCCCCC...', '..CCCCCCCCCCCC..', '..xxxxxxxxxxxx..', '..yyyyyyyyyyyy..']),
++      up: at(3, ['......CCCC......', '....CCccccCC....', '...CCccCCCCCC...', '..CCCCCCCCCCCC..', '..CCCCCCCCCCCC..', '..xxxxxxxxxxxx..']),
++      side: at(3, ['.....CCCC.......', '...CCccccCC.....', '..CCccCCCCCC....', '..CCCCCCCCCCC...', '..xxxxxxxxxxyyyy']),
++    },
++  },
++}
+diff --git a/packages/client/src/assets/figure/pixoutfit.ts b/packages/client/src/assets/figure/pixoutfit.ts
+new file mode 100644
+index 00000000..3a6a7a64
+--- /dev/null
++++ b/packages/client/src/assets/figure/pixoutfit.ts
+@@ -0,0 +1,197 @@
++// The map sprite's outfits (docs/looks.md §3.2): how each paints the figure's regions (t u T torso, r R arms,
++// n hands, l L legs, f feet) and what it draws over them per facing and walk frame — skirts, aprons, stoles,
++// tabards. Frames 1 and 3 are the steps, the body one row lower. Colours: c C x key 1, d D y key 2, m M z key 3.
++
++import { at, type Grid, type OutfitPix } from './pixgrid.ts'
++
++type Tones = [string, string, string]
++const K1: Tones = ['c', 'C', 'x']
++const K2: Tones = ['d', 'D', 'y']
++const K3: Tones = ['m', 'M', 'z']
++
++/** Paint a template of `c C x` in other tones. */
++const tone = (g: Grid, t: Tones): Grid => g.map((r) => r.replace(/c/g, t[0]).replace(/C/g, t[1]).replace(/x/g, t[2]))
++
++/** The four walk frames of a front-and-back grid: standing (frames 0, 2) and stepping (1, 3, one row lower). */
++const walk = (stand: Grid, step: Grid): Grid[] => [stand, step, stand, step]
++
++// a skirt to the ankles, the feet showing under it
++const SKIRT_DOWN = walk(
++  at(22, ['....CCCCCCCC....', '...CCCCCCCCCC...', '...CCCCCCCCCC...', '..xCCCCCCCCCCx..', '..xxCCCCCCCCxx..', '...xxxxxxxxxx...']),
++  at(23, ['....CCCCCCCC....', '...CCCCCCCCCC...', '..xCCCCCCCCCCx..', '..xxCCCCCCCCxx..', '...xxxxxxxxxx...']),
++)
++const SKIRT_SIDE = [
++  at(22, ['.....CCCCCC.....', '....CCCCCCCC....', '....CCCCCCCC....', '...xCCCCCCCCx...', '...xxCCCCCCxx...', '....xxxxxxxx....']),
++  at(23, ['....CCCCCCCC....', '...CCCCCCCCCC...', '..xCCCCCCCCCCx..', '..xxCCCCCCCCCxx.', '...xxxxxxxxxxx..']),
++  at(22, ['.....CCCCCC.....', '....CCCCCCCC....', '....CCCCCCCC....', '...xCCCCCCCCx...', '...xxCCCCCCxx...', '....xxxxxxxx....']),
++  at(23, ['....CCCCCCCC....', '...CCCCCCCCCC...', '.xCCCCCCCCCCx...', '.xxCCCCCCCCCxx..', '..xxxxxxxxxxx...']),
++]
++// a coat's skirts to the knee, the legs showing under them
++const HEM_DOWN = walk(at(22, ['....CCCCCCCC....', '...CCCCCCCCCC...', '...xCCCCCCCCx...', '...xxxxxxxxxx...']), at(23, ['....CCCCCCCC....', '...CCCCCCCCCC...', '...xCCCCCCCCx...', '...xxxxxxxxxx...']))
++const HEM_SIDE = [
++  at(22, ['.....CCCCCC.....', '....CCCCCCC.....', '....xCCCCCCx....', '....xxxxxxxx....']),
++  at(23, ['....CCCCCCCC....', '...CCCCCCCCCC...', '...xCCCCCCCCx...', '...xxxxxxxxxx...']),
++  at(22, ['.....CCCCCC.....', '....CCCCCCC.....', '....xCCCCCCx....', '....xxxxxxxx....']),
++  at(23, ['....CCCCCCCC....', '...CCCCCCCCCC...', '...xCCCCCCCCx...', '...xxxxxxxxxx...']),
++]
++// a robe's sleeves widening at the hands
++const SLEEVES_DOWN = walk(at(20, ['..xCC......CCx..', '..xxx......xxx..']), at(21, ['..xCC......CCx..', '..xxx......xxx..']))
++
++/** Rows shifted one lower (a step frame of a grid drawn for standing). */
++const lower = (g: Grid): Grid => ['................', ...g.slice(0, -1)]
++/** A grid for standing, and the same one row lower for the steps. */
++const bob = (g: Grid): Grid[] => [g, lower(g), g, lower(g)]
++/** Several grids laid over each other ('.' lets the one under show). */
++const merge = (...gs: Grid[]): Grid => {
++  const h = Math.max(...gs.map((g) => g.length))
++  return Array.from({ length: h }, (_, y) => {
++    const row = [...'................']
++    for (const g of gs) [...(g[y] ?? '')].forEach((ch, x) => ch !== '.' && (row[x] = ch))
++    return row.join('')
++  })
++}
++const mergeFrames = (...fs: (Grid | Grid[])[]): Grid[] => [0, 1, 2, 3].map((i) => merge(...fs.map((f) => (typeof f[0] === 'string' ? (f as Grid) : (f as Grid[])[i]))))
++
++const CLOTH = (t: Tones, arms: Tones | 'skin', legs: Tones, feet: [string, number]): Record<string, [string, number]> => {
++  const key = (x: Tones) => (x === K1 ? 'outfit.1' : x === K2 ? 'outfit.2' : 'outfit.3')
++  return {
++    t: [key(t), 1], u: [key(t), 0], T: [key(t), 2],
++    r: arms === 'skin' ? ['skin', 1] : [key(arms), 1], R: arms === 'skin' ? ['skin', 2] : [key(arms), 2],
++    l: [key(legs), 1], L: [key(legs), 2], f: feet,
++  }
++}
++const BOOTS: [string, number] = ['outfit.3', 2]
++
++export const OUTFITS: Record<string, OutfitPix> = {
++  'outfit.tunic': {
++    regions: CLOTH(K1, K1, K2, BOOTS),
++    over: { down: bob(at(22, ['....xCCCCCCx....', '....zzzzzzzz....'])), up: bob(at(22, ['....xCCCCCCx....', '....zzzzzzzz....'])), side: bob(at(22, ['.....xCCCCx.....', '.....zzzzzz.....'])) },
++  },
++  'outfit.dress': {
++    regions: { ...CLOTH(K1, K2, K1, ['outfit.1', 2]) },
++    over: { down: mergeFrames(bob(at(17, ['......dddd......'])), SKIRT_DOWN), up: SKIRT_DOWN, side: SKIRT_SIDE },
++  },
++  'outfit.workdress': {
++    regions: { ...CLOTH(K1, K1, K1, ['outfit.3', 2]) },
++    over: {
++      down: mergeFrames(SKIRT_DOWN, bob(at(17, ['.....d....d.....', '.....dddddd.....', '.....dDDDDd.....', '.....dDDDDd.....', '.....dDDDDd.....', '.....dDDDDd.....', '.....dDDDDd.....', '.....dDDDDd.....', '.....yDDDDy.....', '......yyyy......'])), bob(at(19, ['...nn......nn...']))),
++      up: mergeFrames(SKIRT_DOWN, bob(at(22, ['.......yy.......', '......y..y......']))),
++      side: mergeFrames(SKIRT_SIDE, bob(at(17, ['..........d.....', '.........dd.....', '........dDd.....', '........dDd.....', '........dDd.....', '........dDDd....', '........dDDDd...', '........dDDDd...', '........yDDDy...', '.........yyy....']))),
++    },
++  },
++  'outfit.shawl': {
++    regions: { ...CLOTH(K1, K1, K1, ['outfit.1', 2]) },
++    over: {
++      down: mergeFrames(SKIRT_DOWN, bob(at(17, ['...dddddddddd...', '..dDDDDDDDDDDd..', '..yDDDDddDDDDy..', '...yyDDDDDDyy...', '......yDDy......', '.......yy.......']))),
++      up: mergeFrames(SKIRT_DOWN, bob(at(17, ['...dddddddddd...', '..dDDDDDDDDDDd..', '..yDDDDDDDDDDy..', '...yyDDDDDDyy...', '.....yyDDyy.....', '.......yy.......']))),
++      side: mergeFrames(SKIRT_SIDE, bob(at(17, ['....dddddddd....', '...dDDDDDDDDd...', '...yDDDDDDDDDy..', '....yyDDDDDyy...', '......yyyyy.....']))),
++    },
++  },
++  'outfit.oilcloth': {
++    regions: CLOTH(K1, K1, K2, ['outfit.2', 2]),
++    over: { down: mergeFrames(HEM_DOWN, bob(at(17, ['....xxxxxxxx....', '.......xx.......', '.......xx.......', '.......xx.......', '.......xx.......']))), up: HEM_DOWN, side: HEM_SIDE },
++  },
++  'outfit.robe': {
++    regions: CLOTH(K1, K1, K1, ['outfit.3', 2]),
++    over: {
++      down: mergeFrames(SKIRT_DOWN, SLEEVES_DOWN, bob(at(17, ['......dddd......', '.......dd.......', '................', '................', '................', '....mmmmmmmm....', '....zMz.........']))),
++      up: mergeFrames(SKIRT_DOWN, SLEEVES_DOWN, bob(at(22, ['....mmmmmmmm....']))),
++      side: mergeFrames(SKIRT_SIDE, bob(at(17, ['.....dd.........', '................', '................', '................', '................', '.....mmmmmm.....', '........zMz.....']))),
++    },
++  },
++  'outfit.coat': {
++    regions: { ...CLOTH(K1, K1, K1, ['outfit.1', 2]), l: ['outfit.1', 2], L: ['outfit.1', 2] },
++    over: {
++      down: mergeFrames(HEM_DOWN, bob(at(16, ['.....x....x.....', '.....xdddx......', '......dDDd......', '......dmDd......', '......dDDd......', '......dmDd......', '......dDDd......']))),
++      up: mergeFrames(HEM_DOWN, bob(at(16, ['....xxxxxxxx....']))),
++      side: mergeFrames(HEM_SIDE, bob(at(16, ['........x.......', '.........dd.....', '.........dD.....', '.........mD.....', '.........dD.....']))),
++    },
++  },
++  'outfit.vestment': {
++    regions: CLOTH(K1, K1, K1, ['outfit.1', 2]),
++    over: {
++      down: mergeFrames(SKIRT_DOWN, SLEEVES_DOWN, bob(at(17, ['.....mmmmmm.....', '......D..D......', '......D..D......', '......D..D......', '......D..D......', '......D..D......', '......D..D......', '......D..D......', '......D..D......', '......y..y......']))),
++      up: mergeFrames(SKIRT_DOWN, SLEEVES_DOWN, bob(at(17, ['.....mmmmmm.....', '.......DD.......', '.......DD.......', '.......DD.......', '.......yy.......']))),
++      side: mergeFrames(SKIRT_SIDE, bob(at(17, ['.......mmmm.....', '.........D......', '.........D......', '.........D......', '.........D......', '.........D......', '.........D......', '.........D......', '.........y......']))),
++    },
++  },
++  'outfit.workshirt': {
++    regions: CLOTH(K1, K1, K2, BOOTS),
++    over: {
++      down: bob(at(17, ['.....D....D.....', '.....D....D.....', '...nnD....Dnn...', '...nnD....Dnn...', '................', '....zzzzzzzz....'])),
++      up: bob(at(17, ['......D..D......', '.......DD.......', '...nn..DD..nn...', '...nn..DD..nn...', '................', '....zzzzzzzz....'])),
++      side: bob(at(17, ['.......D........', '.......D........', '.......nn.......', '.......nn.......', '................', '.....zzzzzz.....'])),
++    },
++  },
++  'outfit.apron': {
++    regions: { ...CLOTH(K2, 'skin', K3, ['outfit.1', 2]) },
++    over: {
++      down: mergeFrames(bob(at(17, ['.....x....x.....', '.....xCCCCx.....', '.....CCCCCC.....', '.....CccCCC.....', '.....CCCCCC.....', '.....CCCCCC.....', '.....CCCCCC.....', '.....CCCCCC.....', '.....xCCCCx.....', '......xxxx......']))),
++      up: bob(at(17, ['......x..x......', '.......xx.......', '.......xx.......', '.......xx.......', '.......xx.......', '....xxxxxxxx....'])),
++      side: bob(at(17, ['.........x......', '........xC......', '........CCC.....', '........CCCC....', '........CCCC....', '........CCCC....', '........CCCC....', '........CCCx....', '........xxx.....'])),
++    },
++  },
++  'outfit.travel': {
++    regions: CLOTH(K1, K1, K2, BOOTS),
++    over: {
++      down: mergeFrames(HEM_DOWN.map((g) => g.map((r, y) => (y > 24 ? '................' : r))), bob(at(17, ['....m...........', '.....m..........', '......m.........', '.......m........', '........m.......', '.........mz.....', '.........zMz....']))),
++      up: mergeFrames(HEM_DOWN.map((g) => g.map((r, y) => (y > 24 ? '................' : r))), bob(at(17, ['...........m....', '..........m.....', '.........m......', '........m.......', '.......m........', '....zMz.........']))),
++      side: mergeFrames(HEM_SIDE.map((g) => g.map((r, y) => (y > 24 ? '................' : r))), bob(at(17, ['.......m........', '.......m........', '.......m........', '......mm........', '.....zMz........', '.....zzz........']))),
++    },
++  },
++  'outfit.gambeson': {
++    regions: { ...CLOTH(K2, K2, K2, BOOTS), L: ['outfit.2', 2], l: ['outfit.2', 2] },
++    over: {
++      down: bob(at(17, ['.....xCCCCx.....', '......CCCC......', '......CccC......', '......CCCC......', '......CCCC......', '....zzCCCCzz....', '......CCCC......', '......xCCx......'])),
++      up: bob(at(17, ['.....xCCCCx.....', '......CCCC......', '......CCCC......', '......CCCC......', '......CCCC......', '....zzCCCCzz....', '......CCCC......', '......xCCx......'])),
++      side: bob(at(17, ['.......xCC......', '.......CCC......', '.......CcC......', '.......CCC......', '.......CCC......', '.....zzCCCz.....', '.......CCC......', '.......xCx......'])),
++    },
++  },
++  'outfit.plate': {
++    regions: { ...CLOTH(K3, K3, K3, ['outfit.3', 2]) },
++    over: {
++      down: bob(at(17, ['...MM......MM...', '...mMxCCCCxMm...', '.....CCCCCC.....', '.....CdddCC.....', '.....CCddCC.....', '.....CCCCCC.....', '.....CCCCCC.....', '.....dCCCCd.....', '......dddd......'])),
++      up: bob(at(17, ['...MM......MM...', '...mMxCCCCxMm...', '.....CCCCCC.....', '.....CCCCCC.....', '.....CCCCCC.....', '.....CCCCCC.....', '.....CCCCCC.....', '.....dCCCCd.....', '......dddd......'])),
++      side: bob(at(17, ['.....MM.........', '.....MxCCC......', '.......CCCC.....', '.......CdCC.....', '.......CCCC.....', '.......CCCC.....', '.......CCCC.....', '.......dCCd.....', '........dd......'])),
++    },
++  },
++  'outfit.gi': {
++    regions: { ...CLOTH(K1, K1, K1, ['skin', 2]) },
++    over: {
++      down: bob(at(17, ['.....xx..xx.....', '......xxxx......', '.......xx.......', '................', '................', '....DDDDDDDD....', '.....D....D.....'])),
++      up: bob(at(22, ['....DDDDDDDD....'])),
++      side: bob(at(17, ['.........x......', '........xx......', '................', '................', '................', '.....DDDDDD.....', '.....D..........'])),
++    },
++  },
++  'outfit.cloak': {
++    regions: CLOTH(K2, K1, K2, BOOTS),
++    over: {
++      down: mergeFrames(bob(at(17, ['...xCCCCCCCCx...', '..xCCCCCCCCCCx..', '..CCCCcddcCCCC..', '..CCCCcddcCCCC..', '..CCCCcDDcCCCC..', '..CCCCcDDcCCCC..', '..xCCCcDDcCCCx..', '...xCCcDDcCCx...', '....xxc..cxx....']))),
++      up: bob(at(17, ['...xCCCCCCCCx...', '..xCCCCCCCCCCx..', '..CCCCCCCCCCCC..', '..CCCCCCCCCCCC..', '..CCCCCCCCCCCC..', '..CCCCCCCCCCCC..', '..xCCCCCCCCCCx..', '...xCCCCCCCCx...', '....xCCCCCCx....', '.....xxxxxx.....'])),
++      side: bob(at(17, ['....xCCCCCC.....', '...xCCCCCCCC....', '..xCCCCCCCCC....', '..CCCCCCCCcd....', '..CCCCCCCCcd....', '..CCCCCCCCcD....', '..xCCCCCCCcD....', '...xCCCCCCc.....', '....xxxxxx......'])),
++    },
++  },
++  'outfit.adventurer': {
++    regions: CLOTH(K1, K1, K2, BOOTS),
++    over: {
++      down: bob(at(17, ['................', '.....m....m.....', '.....mM..Mm.....', '.....mM..Mm.....', '.....mM..Mm.....', '....zzzMMzzz....'])),
++      up: bob(at(17, ['................', '.....mmmmmm.....', '.....mMMMMm.....', '.....mMMMMm.....', '.....mMMMMm.....', '....zzzzzzzz....'])),
++      side: bob(at(17, ['................', '......mmmm......', '......mMMM......', '......mMMM......', '......mMMM......', '.....zzzMzz.....'])),
++    },
++  },
++  // children: torso rows 21-24, legs 25-26, feet 27
++  'outfit.smock': {
++    regions: { ...CLOTH(K1, K1, K2, ['outfit.2', 2]) },
++    over: { down: bob(at(24, ['....xCCCCCCx....'])), up: bob(at(24, ['....xCCCCCCx....'])), side: bob(at(24, ['.....xCCCCx.....'])) },
++  },
++  'outfit.pinafore': {
++    regions: { ...CLOTH(K2, K2, K2, ['outfit.1', 2]), l: ['skin', 1], L: ['skin', 2] },
++    over: {
++      down: bob(at(21, ['.....C....C.....', '.....CCCCCC.....', '.....CccCCC.....', '....CCCCCCCC....', '...xCCCCCCCCx...', '....xxxxxxxx....'])),
++      up: bob(at(21, ['......C..C......', '.......CC.......', '.....CCCCCC.....', '....CCCCCCCC....', '...xCCCCCCCCx...', '....xxxxxxxx....'])),
++      side: bob(at(21, ['........C.......', '.......CCC......', '......CCCCC.....', '.....CCCCCCC....', '....xCCCCCCCx...', '.....xxxxxxx....'])),
++    },
++  },
++}
++
++export { tone, K1, K2, K3 }
+diff --git a/packages/client/src/assets/figure/pixparts.ts b/packages/client/src/assets/figure/pixparts.ts
+new file mode 100644
+index 00000000..a1b72d02
+--- /dev/null
++++ b/packages/client/src/assets/figure/pixparts.ts
+@@ -0,0 +1,152 @@
++// The map sprite's parts (docs/looks.md §3.2): the grids each look part is drawn with on the map, per facing
++// (side: facing right; left mirrors it). Head parts are in the adult head's frame (rows 4-24 of the 16x32 frame);
++// a child's own parts in the child's. Letters: h H q the hair's light, mid and dark; e the eyes' colour; w white;
++// k ink; p the mouth; b a blush; c C x a part's own colour 1 (light, mid, dark), d D y its colour 2, m M z its
++// colour 3; '-' clears what is under it. The figure's regions an outfit paints: t u T torso, r R arms, n hands,
++// l L legs, f feet.
++
++import { at, type HeadPart } from './pixgrid.ts'
++import { CAP_DOWN, CAP_SIDE, LONG_UP, MORE_HAIRS, SHORT_UP } from './pixhair.ts'
++export { BEARDS, GLASSES, HATS, MARKS } from './pixhead.ts'
++export type { Facing, Grid, HeadPart, OutfitPix } from './pixgrid.ts'
++
++// ---------------------------------------------------------------- faces (eyes, mouth; no moods on the map)
++
++export const FACES: Record<string, HeadPart> = {
++  'face.soft': {
++    front: {
++      down: at(10, ['....kk....kk....', '....ew....ew....', '....ee....ee....', '...b........b...', '.......pp.......']),
++      side: at(10, ['..........kk....', '..........ew....', '..........ee....', '.............b..', '.............p..']),
++    },
++  },
++  'face.bright': {
++    front: {
++      down: at(10, ['...kkk....kkk...', '....we....we....', '....ee....ee....', '................', '.......pp.......']),
++      side: at(10, ['..........kkk...', '..........we....', '..........ee....', '................', '.............p..']),
++    },
++  },
++  'face.keen': {
++    front: {
++      down: at(10, ['................', '...kkk....kkk...', '....ek....ke....', '................', '.......p........']),
++      side: at(10, ['................', '..........kkk...', '..........ek....', '................', '.............p..']),
++    },
++  },
++  'face.stern': {
++    front: {
++      down: at(9, ['...qqq....qqq...', '................', '....kk....kk....', '....ek....ke....', '................', '......pppp......']),
++      side: at(9, ['.........qqqq...', '................', '..........kk....', '..........ek....', '................', '............pp..']),
++    },
++  },
++  'face.weary': {
++    front: {
++      down: at(10, ['................', '....kk....kk....', '....ee....ee....', '................', '.......pp.......']),
++      side: at(10, ['................', '..........kk....', '..........ee....', '................', '.............p..']),
++    },
++  },
++  // a child's head sits lower: rows 10-19
++  'face.child': {
++    front: {
++      down: at(14, ['....kk....kk....', '....ew....ew....', '....ee....ee....', '...b........b...', '.......pp.......']),
++      side: at(14, ['..........kk....', '..........ew....', '..........ee....', '.............b..', '.............p..']),
++    },
++  },
++}
++
++// ---------------------------------------------------------------- hair
++
++export const HAIRS: Record<string, HeadPart> = {
++  'hair.short': {
++    front: {
++      down: at(4, [...CAP_DOWN, '.HqHHqHHHqHHqHH.', '.qq.q..qq.q..qq.', '.q............q.']),
++      up: SHORT_UP,
++      side: at(4, [...CAP_SIDE, '.HHHHHHHHHqHq.q.', '.HHHHHHHq.......', '.qHHHHHq........', '.qHHHHq.........', '..qqqq..........']),
++    },
++  },
++  'hair.long': {
++    front: {
++      down: at(4, [
++        ...CAP_DOWN,
++        '.HHHHHHHHHHHHHH.',
++        '.HHqHqHqqHqHqHH.',
++        '.HHq........qHH.',
++        '.HH..........HH.',
++        '.HH..........HH.',
++        '.HHq........qHH.',
++        '.HHH........HHH.',
++        '.HHH........HHH.',
++        '.qHH........HHq.',
++        '..qq........qq..',
++      ]),
++      up: LONG_UP,
++      side: at(4, [...CAP_SIDE, '.HHHHHHHHHHqHqq.', '.HHHHHHHHq......', '.HHHHHHHq.......', '.HHHHHHq........', '.HHHHHH.........', '.HHHHHq.........']),
++    },
++    back: {
++      down: at(11, Array(10).fill('.HHHHHHHHHHHHHH.').concat(['..qHHHHHHHHHHq..', '...qqqqqqqqqq...'])),
++      side: at(15, ['.HHHHH..........', '.HHHHH..........', '.HHHHHH.........', '.HHHHHH.........', '.qHHHHH.........', '.qHHHHH.........', '..qHHHq.........', '...qqq..........']),
++    },
++  },
++  'hair.bob': {
++    front: {
++      down: at(4, [
++        ...CAP_DOWN,
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHq.qq..qq.qHH.',
++        '.HH..........HH.',
++        '.HH..........HH.',
++        '.HHq........qHH.',
++        '.qHH........HHq.',
++        '..qq........qq..',
++      ]),
++      up: at(4, [
++        '.....HHHHHH.....',
++        '...HHhhhhhHHH...',
++        '..HHhhhhhhHHHH..',
++        '.HHhhhhhHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.qHHHHHHHHHHHHq.',
++        '..qqqqqqqqqqqq..',
++      ]),
++      side: at(4, [...CAP_SIDE, '.HHHHHHHHHHHHqq.', '.HHHHHHHHq.qq...', '.HHHHHHHq.......', '.HHHHHHq........', '.HHHHHHq........', '.qHHHHq.........', '..qqqq..........']),
++    },
++  },
++  ...MORE_HAIRS,
++  'hair.bun': {
++    front: {
++      down: at(1, [
++        '......qHHq......',
++        '.....HhhhHH.....',
++        '.....HHHHHq.....',
++        ...CAP_DOWN,
++        '.HHHhhHHHHhhHHH.',
++        '.qHHq......qHHq.',
++        '.q............q.',
++      ]),
++      up: at(1, [
++        '......qHHq......',
++        '.....HhhhHH.....',
++        '.....HHHHHq.....',
++        '.....HHHHHH.....',
++        '...HHhhhhhHHH...',
++        '..HHhhhhhhHHHH..',
++        '.HHhhhhhHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.HHHHHHHHHHHHHH.',
++        '.qHHHHHHHHHHHHq.',
++        '..qHHHHHHHHHHq..',
++        '...qqqqqqqqqq...',
++      ]),
++      side: at(2, ['.qHHq...........', 'HhhhHq..........', 'HHHHHHHHHH......', ...CAP_SIDE.slice(1), '.HHHHHHHhhHHHqq.', '.HHHHHHHq.......', '.qHHHHHq........', '..qqqq..........']),
++    },
++  },
++}
++
++
++export { OUTFITS } from './pixoutfit.ts'
+diff --git a/packages/client/src/assets/figure/portrait.ts b/packages/client/src/assets/figure/portrait.ts
+new file mode 100644
+index 00000000..cec58f53
+--- /dev/null
++++ b/packages/client/src/assets/figure/portrait.ts
+@@ -0,0 +1,122 @@
++// A look's portrait (docs/looks.md §3.1): the anime bust drawn in the dialogue box, the codex and the wiki,
++// composed from the parts' layers and repainted in the look's colours — the same colours the map sprite is
++// painted in, so the two cannot disagree. Pure: images come in decoded (the client fetches them, the wiki and the
++// review sheets read PNGs), the bust goes out as RGBA.
++//
++// A layer is two images cut by the art pipeline (tools/src/art/looks/portrait): its paint (RGBA, the generated
++// colours) and its value map (R the shading value, G 40 × its zone, A coverage). Zone 0 keeps the paint; zone k
++// is the layer's k-th colour key, repainted through that colour's gradient (color.ts).
++
++import type { Look, Mood } from '@lsw/engine'
++import { gradient, keyRgb } from './color.ts'
++
++/** A layer of a part's portrait: where it sits on the canvas, what it is drawn over and the keys its zones paint. */
++export interface PortraitLayer {
++  /** The image pair's path under the portrait folder (`<file>.png`, `<file>.z.png`). */
++  file: string
++  x: number
++  y: number
++  w: number
++  h: number
++  /** Its place in the stack (LAYER_Z). */
++  z: string
++  /** Zone k (1-based) paints this colour key: `skin`, `hair`, `eyes`, or a part's own `.1` (its slot's). */
++  zones: string[]
++}
++
++/** A part's portrait for a body: its layers, and per mood the layers that replace them (a face's smile). */
++export interface PortraitPart {
++  layers: PortraitLayer[]
++  moods?: Partial<Record<Mood, PortraitLayer[]>>
++}
++
++/** What the art pipeline wrote (public/assets/lsw/Looks/portrait/manifest.json). */
++export interface PortraitManifest {
++  /** The canvas's side in pixels. */
++  size: number
++  /** Each body's own bust. */
++  bodies: Record<string, PortraitPart>
++  /** Each part's portrait per body it is drawn for (`*`: any body with the shared adult head). */
++  parts: Record<string, Record<string, PortraitPart>>
++  /** Which bodies share a head (their head parts are drawn once, for the first). */
++  heads: Record<string, string>
++}
++
++/** The stack, back to front. */
++export const LAYER_Z = ['hairBack', 'body', 'outfit', 'face', 'age', 'mark', 'beard', 'glasses', 'hair', 'hat'] as const
++
++/** A decoded layer: the paint and the value map, both RGBA of the layer's box. */
++export interface LayerPixels {
++  paint: Uint8ClampedArray | Uint8Array
++  value: Uint8ClampedArray | Uint8Array
++}
++
++/** The slots a look's parts are drawn from, in the manifest's terms: the body, then its parts. */
++function partsOf(m: PortraitManifest, look: Look, mood: Mood | undefined): { slot: string; layers: PortraitLayer[] }[] {
++  const out: { slot: string; layers: PortraitLayer[] }[] = []
++  const body = m.bodies[look.body]
++  if (body) out.push({ slot: 'body', layers: body.layers })
++  const head = m.heads[look.body] ?? look.body
++  for (const [slot, id] of Object.entries(look.parts)) {
++    const per = m.parts[id]
++    const p = per?.[look.body] ?? per?.[head] ?? per?.['*']
++    if (!p) continue
++    out.push({ slot, layers: (mood && mood !== 'neutral' && p.moods?.[mood]) || p.layers })
++  }
++  return out
++}
++
++/** Every layer file a look's portrait needs (to fetch them before composing). */
++export function portraitFiles(m: PortraitManifest, look: Look, mood?: Mood): string[] {
++  return partsOf(m, look, mood).flatMap((p) => p.layers.map((l) => l.file))
++}
++
++/** The bust of a look in a mood, `m.size` square, RGBA; layers not loaded yet are left out. */
++export function composePortrait(m: PortraitManifest, look: Look, mood: Mood | undefined, get: (file: string) => LayerPixels | undefined): Uint8ClampedArray {
++  const S = m.size
++  const out = new Uint8ClampedArray(S * S * 4)
++  const grads = new Map<string, Uint8Array>()
++  const grad = (key: string) => {
++    if (!grads.has(key)) grads.set(key, gradient(keyRgb(look, key)))
++    return grads.get(key)!
++  }
++  const stack = partsOf(m, look, mood).flatMap(({ slot, layers }) => layers.map((l) => ({ slot, l })))
++  stack.sort((a, b) => LAYER_Z.indexOf(a.l.z as (typeof LAYER_Z)[number]) - LAYER_Z.indexOf(b.l.z as (typeof LAYER_Z)[number]))
++  for (const { slot, l } of stack) {
++    const px = get(l.file)
++    if (!px) continue
++    const zg = l.zones.map((k) => grad(k.startsWith('.') ? slot + k : k))
++    for (let y = 0; y < l.h; y++) {
++      const oy = l.y + y
++      if (oy < 0 || oy >= S) continue
++      for (let x = 0; x < l.w; x++) {
++        const ox = l.x + x
++        if (ox < 0 || ox >= S) continue
++        const i = (y * l.w + x) * 4
++        const a = px.value[i + 3] / 255
++        if (a <= 0) continue
++        const zone = Math.round(px.value[i + 1] / 40)
++        let r: number, g: number, b: number
++        if (zone > 0 && zg[zone - 1]) {
++          const v = px.value[i] * 3
++          const gr = zg[zone - 1]
++          r = gr[v]
++          g = gr[v + 1]
++          b = gr[v + 2]
++        } else {
++          r = px.paint[i]
++          g = px.paint[i + 1]
++          b = px.paint[i + 2]
++        }
++        const o = (oy * S + ox) * 4
++        const da = out[o + 3] / 255
++        const na = a + da * (1 - a)
++        out[o] = (r * a + out[o] * da * (1 - a)) / na
++        out[o + 1] = (g * a + out[o + 1] * da * (1 - a)) / na
++        out[o + 2] = (b * a + out[o + 2] * da * (1 - a)) / na
++        out[o + 3] = na * 255
++      }
++    }
++  }
++  return out
++}
+diff --git a/packages/client/src/assets/figure/sprite.ts b/packages/client/src/assets/figure/sprite.ts
+new file mode 100644
+index 00000000..c9bf3ab3
+--- /dev/null
++++ b/packages/client/src/assets/figure/sprite.ts
+@@ -0,0 +1,335 @@
++// A look's map sprite (docs/looks.md §3.2): a 16x32 anime chibi in the sheet layout the renderer reads (columns
++// down, up, left, right; rows the walk, row 0 standing), composed from code-drawn grids and painted in the look's
++// colours. Pure: the client turns the pixels into a texture, the wiki and the review sheets into PNGs.
++//
++// A body template draws the bald figure per facing and walk frame with region letters (skin, torso, arms, hands,
++// legs, feet); an outfit says what colour key each region is painted in and draws over it (an apron, a skirt);
++// the head's parts (hair, eyes, beard, hat, glasses) are drawn once per facing and follow the head as it bobs.
++// Left is right mirrored. A dark outline is drawn round the whole figure last, in the pack's manner.
++
++import type { Look } from '@lsw/engine'
++import { keyRgb, ramp3, type RGB } from './color.ts'
++import { BEARDS, FACES, GLASSES, HAIRS, HATS, MARKS, OUTFITS, type Facing, type Grid, type HeadPart } from './pixparts.ts'
++
++export const FW = 16
++export const FH = 32
++
++/** The outline and the fixed inks. */
++const INK: Record<string, RGB> = { k: [26, 22, 30], w: [250, 250, 246], b: [236, 140, 132], p: [150, 62, 70] }
++
++// ---------------------------------------------------------------- body templates
++// s a S: skin (mid, light, shade) · t u T: torso · r R: arms · n: hands · l L: legs · f: feet
++
++/** Rows of a template, a frame per walk step; '.' clear. Frames 1 and 3 step (the body one lower). */
++interface Template {
++  /** Per facing: the four walk frames. */
++  frames: Record<Facing, Grid[]>
++  /** Where the head's parts are drawn (their grid's top-left), per facing at frame 0. */
++  head: Record<Facing, [number, number]>
++  /** How far each walk frame moves the head (the bob). */
++  bob: number[]
++}
++
++const ADULT_HEAD_DOWN = [
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '.....aassss.....',
++  '...aassssssss...',
++  '..asssssssssss..',
++  '..ssssssssssss..',
++  '..ssssssssssss..',
++  '..ssssssssssss..',
++  '..ssssssssssss..',
++  '..ssssssssssss..',
++  '..ssssssssssss..',
++  '...ssssssssss...',
++  '....SssssssS....',
++]
++const ADULT_HEAD_SIDE = [
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '.....aassss.....',
++  '...aassssssss...',
++  '..asssssssssss..',
++  '..sssssssssssss.',
++  '..sssssssssssss.',
++  '..sssssssssssss.',
++  '..ssssssssssssss',
++  '..sssssssssssss.',
++  '..sssssssssssss.',
++  '...sssssssssss..',
++  '....SsssssssS...',
++]
++
++const join = (head: Grid, body: Grid): Grid => [...head, ...body]
++const down = (g: Grid): Grid => ['................', ...g.slice(0, -1)]
++
++const ADULT_DOWN_0 = join(ADULT_HEAD_DOWN, [
++  '......SSSS......',
++  '....rttttttr....',
++  '...rruttttTrr...',
++  '...rRttttttRr...',
++  '...rRttttttRr...',
++  '...nnttttttnn...',
++  '....TttttttT....',
++  '....llllllll....',
++  '....lll..lll....',
++  '....lll..lll....',
++  '....lll..lll....',
++  '....LLL..LLL....',
++  '....fff..fff....',
++  '................',
++  '................',
++  '................',
++])
++// a step: the body one lower, one foot planted and the other lifted
++const ADULT_DOWN_1 = join(down(ADULT_HEAD_DOWN), [
++  '................',
++  '......SSSS......',
++  '....rttttttr....',
++  '...rruttttTrr...',
++  '...rRttttttRr...',
++  '...nnttttttRr...',
++  '....TttttttTnn..',
++  '....llllllll....',
++  '....lll..lll....',
++  '....LLL..lll....',
++  '....fff..LLL....',
++  '.........fff....',
++  '................',
++  '................',
++  '................',
++  '................',
++])
++const ADULT_DOWN_3 = ADULT_DOWN_1.map((r) => [...r].reverse().join('').replace(/n/g, 'n'))
++const ADULT_SIDE_0 = join(ADULT_HEAD_SIDE, [
++  '......SSS.......',
++  '.....uttttt.....',
++  '.....ttrrtt.....',
++  '.....ttrRtt.....',
++  '.....ttrRtt.....',
++  '.....ttnntT.....',
++  '.....TTttTT.....',
++  '.....llllll.....',
++  '.....lllll......',
++  '.....lllll......',
++  '.....lllll......',
++  '.....LLLLL......',
++  '.....ffffff.....',
++  '................',
++  '................',
++  '................',
++])
++const ADULT_SIDE_1 = join(down(ADULT_HEAD_SIDE), [
++  '................',
++  '......SSS.......',
++  '.....uttttt.....',
++  '....rrttttt.....',
++  '....rRttttrr....',
++  '....nnttttRn....',
++  '.....TttttT.....',
++  '....llllllll....',
++  '...llll..lll....',
++  '...LLL....lll...',
++  '..fff......LLL..',
++  '...........ffff.',
++  '................',
++  '................',
++  '................',
++  '................',
++])
++const ADULT_SIDE_3 = join(down(ADULT_HEAD_SIDE), [
++  '................',
++  '......SSS.......',
++  '.....uttttt.....',
++  '.....tttttrr....',
++  '...rrttttRn.....',
++  '...nRttttt......',
++  '....nTttttT.....',
++  '....llllllll....',
++  '....lll..llll...',
++  '...lll....LLL...',
++  '..LLL......fff..',
++  '..ffff..........',
++  '................',
++  '................',
++  '................',
++  '................',
++])
++
++const ADULT: Template = {
++  head: { down: [0, 0], up: [0, 0], side: [0, 0] },
++  bob: [0, 1, 0, 1],
++  frames: { down: [ADULT_DOWN_0, ADULT_DOWN_1, ADULT_DOWN_0, ADULT_DOWN_3], up: [], side: [ADULT_SIDE_0, ADULT_SIDE_1, ADULT_SIDE_0, ADULT_SIDE_3] },
++}
++// the back: the front's silhouette, the head all skin (the hair covers it) and no hands' fronts
++ADULT.frames.up = ADULT.frames.down.map((g, i) => (i === 1 ? ADULT.frames.down[3] : i === 3 ? ADULT.frames.down[1] : g))
++
++const CHILD_HEAD_DOWN = [
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '.....asssss.....',
++  '....aassssss....',
++  '...asssssssss...',
++  '...ssssssssss...',
++  '...ssssssssss...',
++  '...ssssssssss...',
++  '...ssssssssss...',
++  '...ssssssssss...',
++  '....ssssssss....',
++  '.....SssssS.....',
++]
++const CHILD_HEAD_SIDE = [
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '................',
++  '.....asssss.....',
++  '....aassssss....',
++  '...asssssssss...',
++  '...sssssssssss..',
++  '...sssssssssss..',
++  '...ssssssssssss.',
++  '...sssssssssss..',
++  '...sssssssssss..',
++  '....sssssssss...',
++  '.....SssssS.....',
++]
++const CHILD: Template = {
++  head: { down: [0, 0], up: [0, 0], side: [0, 0] },
++  bob: [0, 1, 0, 1],
++  frames: {
++    down: [
++      join(CHILD_HEAD_DOWN, ['......SSSS......', '....rrttttrr....', '....rttttttr....', '....nttttttn....', '.....TttttT.....', '.....ll..ll.....', '.....ll..ll.....', '.....ff..ff.....', '................', '................', '................', '................']),
++      join(['................', ...CHILD_HEAD_DOWN], ['......SSSS......', '....rrttttrr....', '....nttttttr....', '.....TttttTn....', '.....ll..ll.....', '.....ff..ll.....', '.........ff.....', '................', '................', '................', '................']),
++      join(CHILD_HEAD_DOWN, ['......SSSS......', '....rrttttrr....', '....rttttttr....', '....nttttttn....', '.....TttttT.....', '.....ll..ll.....', '.....ll..ll.....', '.....ff..ff.....', '................', '................', '................', '................']),
++      join(['................', ...CHILD_HEAD_DOWN], ['......SSSS......', '....rrttttrr....', '....rttttttn....', '....nTttttT.....', '.....ll..ll.....', '.....ll..ff.....', '.....ff.........', '................', '................', '................', '................']),
++    ],
++    up: [],
++    side: [
++      join(CHILD_HEAD_SIDE, ['......SSS.......', '.....uttttt.....', '.....ttrrtt.....', '.....ttnntT.....', '.....TTttTT.....', '......llll......', '......llll......', '......fffff.....', '................', '................', '................', '................']),
++      join(['................', ...CHILD_HEAD_SIDE], ['......SSS.......', '.....utttttr....', '....rrttttRn....', '....nTttttT.....', '....ll....ll....', '....ff....fff...', '................', '................', '................', '................', '................']),
++      join(CHILD_HEAD_SIDE, ['......SSS.......', '.....uttttt.....', '.....ttrrtt.....', '.....ttnntT.....', '.....TTttTT.....', '......llll......', '......llll......', '......fffff.....', '................', '................', '................', '................']),
++      join(['................', ...CHILD_HEAD_SIDE], ['......SSS.......', '.....uttttt.....', '....nRttttrr....', '.....TttttTn....', '....ll....ll....', '...fff....ff....', '................', '................', '................', '................', '................']),
++    ],
++  },
++}
++CHILD.frames.up = CHILD.frames.down.map((g, i) => (i === 1 ? CHILD.frames.down[3] : i === 3 ? CHILD.frames.down[1] : g))
++
++/** Each body's template. */
++export const TEMPLATES: Record<string, Template> = { woman: ADULT, man: ADULT, girl: CHILD, boy: CHILD }
++
++// ---------------------------------------------------------------- composing
++
++const SKIN_REGIONS: Record<string, [string, number]> = { a: ['skin', 0], s: ['skin', 1], S: ['skin', 2], n: ['skin', 1] }
++const DEFAULT_CLOTHES: Record<string, [string, number]> = {
++  t: ['outfit.1', 1], u: ['outfit.1', 0], T: ['outfit.1', 2], r: ['outfit.1', 1], R: ['outfit.1', 2],
++  l: ['outfit.2', 1], L: ['outfit.2', 2], f: ['outfit.3', 2],
++}
++const PART_LETTERS: Record<string, [string, number]> = {
++  h: ['hair', 0], H: ['hair', 1], q: ['hair', 2], e: ['eyes', 1],
++  c: ['.1', 0], C: ['.1', 1], x: ['.1', 2], d: ['.2', 0], D: ['.2', 1], y: ['.2', 2], m: ['.3', 0], M: ['.3', 1], z: ['.3', 2],
++}
++
++/** The 64x128 sheet of a look: four facings by four walk frames, each 16x32, outlined. */
++export function composeSprite(look: Look): Uint8Array {
++  const tpl = TEMPLATES[look.body] ?? ADULT
++  const out = new Uint8Array(FW * 4 * FH * 4 * 4)
++  const ramps = new Map<string, [RGB, RGB, RGB]>()
++  const tone = (key: string, t: number): RGB => {
++    if (!ramps.has(key)) ramps.set(key, ramp3(keyRgb(look, key)))
++    return ramps.get(key)![t]
++  }
++  const outfit = OUTFITS[look.parts.outfit ?? ''] ?? { regions: {} }
++  const head = (slot: string, table: Record<string, HeadPart>) => {
++    const id = look.parts[slot]
++    return id ? { id, slot, part: table[id] } : undefined
++  }
++  const heads = [head('face', FACES), head('mark', MARKS), head('beard', BEARDS), head('hair', HAIRS), head('hat', HATS), head('glasses', GLASSES)].filter((h) => h?.part) as { id: string; slot: string; part: HeadPart }[]
++  for (let col = 0; col < 4; col++) {
++    const facing: Facing = col === 0 ? 'down' : col === 1 ? 'up' : 'side'
++    const flip = col === 2
++    for (let row = 0; row < 4; row++) {
++      const px: (RGB | null)[] = Array(FW * FH).fill(null)
++      const put = (x: number, y: number, c: RGB | null) => {
++        if (x >= 0 && x < FW && y >= 0 && y < FH) px[y * FW + x] = c
++      }
++      const dy = tpl.bob[row] ?? 0
++      const [hx, hy] = tpl.head[facing]
++      const drawHead = (grid: Grid | undefined, slot: string) => {
++        if (!grid) return
++        grid.forEach((line, y) =>
++          [...line].forEach((ch, x) => {
++            if (ch === '.') return
++            if (ch === '-') return put(hx + x, hy + y + dy, null)
++            const ink = INK[ch]
++            if (ink) return put(hx + x, hy + y + dy, ink)
++            const l = PART_LETTERS[ch] ?? SKIN_REGIONS[ch]
++            if (l) put(hx + x, hy + y + dy, tone(l[0].startsWith('.') ? slot + l[0] : l[0], l[1]))
++          }),
++        )
++      }
++      // what hangs behind: long hair, a cloak's back
++      for (const h of heads) drawHead(h.part.back?.[facing], h.slot)
++      // the figure
++      const grid = tpl.frames[facing][row]
++      grid.forEach((line, y) =>
++        [...line].forEach((ch, x) => {
++          if (ch === '.') return
++          const reg = SKIN_REGIONS[ch] ?? outfit.regions[ch] ?? DEFAULT_CLOTHES[ch]
++          if (reg) put(x, y, reg[0] === 'skin' ? tone('skin', reg[1]) : tone(reg[0], reg[1]))
++        }),
++      )
++      // what the outfit draws over it
++      const over = outfit.over?.[facing] ?? (facing === 'up' ? outfit.over?.down : undefined)
++      const og = over && (typeof over[0] === 'string' ? (over as Grid) : (over as Grid[])[row])
++      og?.forEach((line, y) =>
++        [...line].forEach((ch, x) => {
++          if (ch === '.') return
++          if (ch === '-') return put(x, y, null)
++          const ink = INK[ch]
++          if (ink) return put(x, y, ink)
++          const l = PART_LETTERS[ch] ?? SKIN_REGIONS[ch]
++          if (l) put(x, y, tone(l[0].startsWith('.') ? 'outfit' + l[0] : l[0], l[1]))
++        }),
++      )
++      // the head's parts, front
++      if (facing !== 'up') for (const h of heads) if (h.slot === 'face' || h.slot === 'mark') drawHead(h.part.front?.[facing], h.slot)
++      for (const h of heads) if (h.slot !== 'face' && h.slot !== 'mark') drawHead(h.part.front?.[facing], h.slot)
++      // the outline round the figure
++      const solid = (x: number, y: number) => x >= 0 && x < FW && y >= 0 && y < FH && px[y * FW + x] !== null
++      const lined = px.slice()
++      for (let y = 0; y < FH; y++)
++        for (let x = 0; x < FW; x++)
++          if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) lined[y * FW + x] = INK.k
++      for (let y = 0; y < FH; y++)
++        for (let x = 0; x < FW; x++) {
++          const c = lined[y * FW + (flip ? FW - 1 - x : x)]
++          if (!c) continue
++          const i = ((row * FH + y) * FW * 4 + col * FW + x) * 4
++          out.set([c[0], c[1], c[2], 255], i)
++        }
++    }
++  }
++  return out
++}
+diff --git a/packages/client/src/looks-page.ts b/packages/client/src/looks-page.ts
+new file mode 100644
+index 00000000..f4ec674b
+--- /dev/null
++++ b/packages/client/src/looks-page.ts
+@@ -0,0 +1,45 @@
++// The look maker (looks.html, dev): every person of the world in the character creator — their look as the game
++// draws it, changed by hand, and copied as the pins for their file (tools/src/demo/people/<id>.ts).
++
++import type { Look, WorldIndex } from '@lsw/engine'
++import { PLAYER_LOOK } from '@lsw/content'
++import { Creator } from './ui/creator.ts'
++import { tx } from './ui/common.ts'
++import './styles.css'
++import './ui/game.css'
++
++const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T
++
++/** A look as the pins a person's file holds: every part (an empty slot as null) and every colour. */
++function pins(look: Look): string {
++  const slots = ['hair', 'face', 'beard', 'age', 'mark', 'glasses', 'hat', 'outfit']
++  const parts = slots.map((s) => `${s}: ${look.parts[s] ? `'${look.parts[s]}'` : 'null'}`).join(', ')
++  const colors = Object.entries(look.colors).map(([k, v]) => `${/^\w+$/.test(k) ? k : `'${k}'`}: '${v}'`).join(', ')
++  return `look: { ${look.body === 'woman' || look.body === 'man' ? '' : `body: '${look.body}', `}parts: { ${parts} }, colors: { ${colors} } },`
++}
++
++async function main(): Promise<void> {
++  const index = (await (await fetch('world/index.json')).json()) as WorldIndex
++  const people: { id: string; name: string; look: Look }[] = [
++    { id: 'player', name: 'player', look: PLAYER_LOOK },
++    ...index.npcs.filter((n) => typeof n.look === 'object').map((n) => ({ id: n.id, name: `${tx(n.name ?? n.id)} (${n.id})`, look: n.look as Look })),
++  ]
++  const who = $<HTMLSelectElement>('lkWho')
++  who.innerHTML = people.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')
++  let creator: Creator | undefined
++  const show = (look: Look) => ($('lkCode').textContent = pins(look))
++  const pick = () => {
++    creator?.dispose()
++    const p = people[Number(who.value)]
++    creator = new Creator($('lkCreator'), structuredClone(p.look), show)
++    show(p.look)
++  }
++  who.onchange = pick
++  $('lkCopy').onclick = async () => {
++    await navigator.clipboard.writeText($('lkCode').textContent ?? '')
++    $('lkOut').textContent = 'copied'
++  }
++  pick()
++}
++
++void main()
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index c1a362b0..8fd64a12 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -189,6 +189,18 @@ function crop(img: string, x: number, y: number, w: number, h: number): HTMLCanv
+   return c
+ }
+ const faceset = (id: string, mood?: Mood) => {
++  // a look's portrait, the anime bust (docs/looks.md); while its layers are still coming, the sprite's head
++  const bust = scene.portraitOf(id, mood)
++  if (bust) {
++    const c = document.createElement('canvas')
++    c.width = bust.width
++    c.height = bust.height
++    c.getContext('2d')!.drawImage(bust, 0, 0)
++    c.dataset.bust = '1'
++    return c
++  }
++  const look = scene.lookOf(id)
++  if (look?.img.startsWith('fig/')) return crop(look.img, 0, 4, 16, 16)
+   const f = scene.faceOf(id, mood)
+   if (!f || !scene.textures.exists(f.img)) return undefined
+   const src = scene.textures.get(f.img).getSourceImage() as HTMLImageElement
+@@ -363,7 +375,7 @@ const cover = new Cover(WORLD, {
+     quietSave = true
+     const library = await kvGet<LibraryData>('library')
+     const base = new URL(`${import.meta.env.BASE_URL}${WORLD}/`, location.href).href
+-    send({ t: 'init', base, save: data?.save, library, modder: MODDER, prefetch: PARAMS.get('prefetch') === '1', difficulty: game?.difficulty, start: game?.start })
++    send({ t: 'init', base, save: data?.save, library, modder: MODDER, prefetch: PARAMS.get('prefetch') === '1', difficulty: game?.difficulty, start: game?.start, look: game?.look })
+   },
+   tutorial: async () => {
+     // its own run: nothing is saved, and the story's main line is not reached from it
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index 06c5b8aa..155e25bc 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -1,13 +1,13 @@
+ // Messages between the main thread (render + UI) and the engine Worker.
+ 
+-import type { Aim, CodexView, Difficulty, Dir, Frame, Key, LibraryData, MapData, ModSpec, Patch, PixelArt, PlacementPreview, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
++import type { Aim, CodexView, Difficulty, Dir, Frame, Key, LibraryData, Look, MapData, ModSpec, Patch, PixelArt, PlacementPreview, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
+ 
+ /** Where the mouse points: its tile, and what is drawn at the point, top first (the keys act there when it is next to the player). */
+ export type Tile = Aim
+ 
+ export type ToWorker =
+   | { t: 'skipLearning' }
+-  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string; /** true: prefetch undefined acts the pointer rests on (?prefetch=1; off by default) */ prefetch?: boolean; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string }
++  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string; /** true: prefetch undefined acts the pointer rests on (?prefetch=1; off by default) */ prefetch?: boolean; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string; /** how a new game's traveller looks (docs/looks.md) */ look?: Look }
+   /** The one at the keys, fallen, rises again: where they fell, or at home (the death screen). */
+   | { t: 'respawn'; home: boolean }
+   /** Hold a direction (null: stop); `walk`: Shift, slower than the default run. */
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 55f5b7ca..f68f7508 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -3,9 +3,10 @@
+ // status overlays, VFX and day/night. It only renders engine snapshots.
+ 
+ import Phaser from 'phaser'
+-import { cellId, type Aim, type Dir, type EntitySnap, type Frame, type FxEvent, type MapData, type Mood, type Ref, type Text } from '@lsw/engine'
++import { cellId, type Aim, type Dir, type EntitySnap, type Frame, type FxEvent, type Look, type MapData, type Mood, type Ref, type Text } from '@lsw/engine'
+ import { CATALOG, LSW_FLOOR, LSW_STAIRS, LSW_WALL, faceFrame } from '../assets/catalog.ts'
+ import { personLook } from '../assets/looks.ts'
++import { crowdLook, figureDef, figureId, portraitOf, preparePortrait } from '../assets/figure/index.ts'
+ import { GroundAtlas, T, groundTile, hash2 } from '../assets/ground.ts'
+ import { depthOf, footOf } from './depth.ts'
+ 
+@@ -663,8 +664,21 @@ export class WorldScene extends Phaser.Scene {
+ 
+   // ---------------------------------------------------------------- entities
+ 
++  /** The look record an actor is drawn from: its own, or (a person no one gave one) one drawn from its id. */
++  private lookRecord(e: EntitySnap): Look | undefined {
++    if (e.look && typeof e.look === 'object') return e.look
++    if (!e.look && e.tags.includes('person')) return crowdLook(e.id, e.type)
++    return undefined
++  }
++
+   private actorDef(e: EntitySnap): { key: string; def: (typeof CATALOG.characters)[string] } | undefined {
+-    if (e.appearance || e.look) {
++    const look = this.lookRecord(e)
++    if (look) {
++      // its portrait is fetched as it comes onto the map, ready for the dialogue box
++      void preparePortrait(look)
++      return figureDef(this, look)
++    }
++    if (typeof e.look === 'string') {
+       const key = personLook(e.id, e.type, e.look)
+       return { key: `char:${key}`, def: CATALOG.characters[key] }
+     }
+@@ -1014,7 +1028,7 @@ export class WorldScene extends Phaser.Scene {
+           v.walker = { x: px, y: py, t: v.walker?.t ?? now }
+           v.movingUntil = now + this.stepAvg
+         } else {
+-          const dur = e.tags.includes('companion') ? 110 : e.tags.includes('agent') && (e.look || e.appearance) ? 380 : 330
++          const dur = e.tags.includes('companion') ? 110 : e.tags.includes('agent') && (e.look || e.tags.includes('person')) ? 380 : 330
+           this.tweens.add({ targets: v.root, x: px, y: py, duration: dur, ease: 'Linear' })
+           v.movingUntil = this.time.now + dur
+         }
+@@ -1029,7 +1043,8 @@ export class WorldScene extends Phaser.Scene {
+         v.body.setTexture(t.img, t.frame)
+         v.body.setOrigin(t.ax / v.body.width, t.ay / v.body.height)
+       }
+-    } else if (!v.actor || (prev.type !== e.type && !first)) {
++    } else if (!v.actor || (prev.type !== e.type && !first) || (typeof e.look === 'object' && v.actor.key !== `fig:${figureId(e.look)}`)) {
++      // (a look changed in the world — a restyle — is a new sheet)
+       const t = this.textureFor(e)
+       v.actor = t.actor
+       v.body.setTexture(t.img, t.frame)
+@@ -1218,7 +1233,7 @@ export class WorldScene extends Phaser.Scene {
+         const walkRows = Math.min(4, v.actor.rows)
+         // working something out (an act the world is learning): busy hands in place, a little bob
+         const working = e.frozen && !e.statuses.includes('down')
+-        const row = moving ? Math.floor((time + v.phase) / 130) % walkRows : working ? Math.floor(time / 110) % walkRows : e.look || e.appearance ? 0 : Math.floor((time + v.phase) / 260) % walkRows
++        const row = moving ? Math.floor((time + v.phase) / 130) % walkRows : working ? Math.floor(time / 110) % walkRows : e.look || e.tags.includes('person') ? 0 : Math.floor((time + v.phase) / 260) % walkRows
+         v.body.setFrame(`${v.actor.key}:${col},${row}`)
+         v.body.y = working ? -Math.abs(Math.sin(time / 95)) * 1.5 : 0
+       }
+@@ -1288,6 +1303,13 @@ export class WorldScene extends Phaser.Scene {
+     return { img: v.body.texture.key, frame: `${v.actor.key}:0,0` }
+   }
+ 
++  /** A look's portrait for a mood (docs/looks.md), when the actor is drawn from a look and its layers are here. */
++  portraitOf(id: string, mood?: Mood): HTMLCanvasElement | undefined {
++    const e = this.views.get(id)?.snap
++    const look = e && this.lookRecord(e)
++    return look ? portraitOf(look, mood) : undefined
++  }
++
+   /** An actor's portrait for a mood (the plain faceset when its face has no such mood). */
+   faceOf(id: string, mood?: Mood): ReturnType<typeof faceFrame> {
+     const v = this.views.get(id)
+diff --git a/packages/client/src/ui/cover.ts b/packages/client/src/ui/cover.ts
+index 3e3f1ed4..c492f2ec 100644
+--- a/packages/client/src/ui/cover.ts
++++ b/packages/client/src/ui/cover.ts
+@@ -3,8 +3,9 @@
+ // slot, a new game in a slot, load a slot, controls, language. The slot panel shows each of the
+ // three slots' summary, and writes a slot out to a file or reads one back (saves.ts).
+ 
+-import { OBJECTIVES, PROLOGUE_DONE, PROLOGUE_OBJECTIVES } from '@lsw/content'
+-import type { Difficulty } from '@lsw/engine'
++import { OBJECTIVES, PLAYER_LOOK, PROLOGUE_DONE, PROLOGUE_OBJECTIVES } from '@lsw/content'
++import type { Difficulty, Look } from '@lsw/engine'
++import { Creator } from './creator.ts'
+ import type { SaveSummary } from '../protocol.ts'
+ import { SLOTS, deleteSlot, exportSlot, listSlots, pickSaveFile, writeSlot, type Slot, type SlotData } from '../saves.ts'
+ import { $, controlsTable, esc, locale, t, tx } from './common.ts'
+@@ -50,6 +51,8 @@ function pines(): string {
+ export interface NewGame {
+   difficulty: Difficulty
+   start?: string
++  /** How the player looks (docs/looks.md): made in the new-game panel. */
++  look?: Look
+ }
+ 
+ export interface CoverHandlers {
+@@ -179,12 +182,21 @@ export class Cover {
+       ['normal', zh ? '普通' : 'Normal', zh ? '在落脚处复活，身上的东西留在倒下的地方' : 'respawn at home; what you carried stays where you fell'],
+       ['hardcore', zh ? '极限' : 'Hardcore', zh ? '只有一条命' : 'one life'],
+     ]
++    // a new game's traveller: their look, made here (docs/looks.md)
++    const maker = this.panel === 'new' ? `<div class="cv-sub">${zh ? '你的样子' : 'Your look'}</div><div id="cvCreator"></div>` : ''
+     const pick = this.panel === 'new' ? `<div class="cv-diff">${levels.map(([id, name, note]) => `<button class="cv-btn small${this.difficulty === id ? ' primary' : ''}" data-diff="${id}">${name}<small>${note}</small></button>`).join('')}</div>` : ''
+     // a new game begins on the plateau, at the foot of the mountain: the tutorial is its own, from the title
+-    return head + pick + `<div class="cv-slots">${cards}</div><div class="cv-note muted">${t('cvNote')}</div>`
++    return head + maker + pick + `<div class="cv-slots">${cards}</div><div class="cv-note muted">${t('cvNote')}</div>`
+   }
+ 
++  /** The look a new game's traveller is made with (the new-game panel's creator). */
++  private look: Look = PLAYER_LOOK
++  private creator?: Creator
++
+   private wirePanel(): void {
++    this.creator?.dispose()
++    const maker = document.getElementById('cvCreator')
++    this.creator = maker ? new Creator(maker, this.look, (look) => (this.look = look)) : undefined
+     $('#cvClose').onclick = () => ((this.panel = undefined), this.render())
+     document.querySelectorAll<HTMLButtonElement>('#intro [data-diff]').forEach((b) => (b.onclick = () => ((this.difficulty = b.dataset.diff as Difficulty), this.render())))
+     document.querySelectorAll<HTMLButtonElement>('#intro [data-act]').forEach((b) => {
+@@ -198,7 +210,7 @@ export class Cover {
+           case 'new':
+             if (d && !confirm(t('cvConfirmOverwrite').replace('{n}', String(slot)))) return
+             this.busy()
+-            return this.on.start(slot, undefined, { difficulty: this.difficulty })
++            return this.on.start(slot, undefined, { difficulty: this.difficulty, look: this.look })
+           case 'export':
+             if (d) exportSlot(this.world, slot, d)
+             return
+diff --git a/packages/client/src/ui/creator.ts b/packages/client/src/ui/creator.ts
+new file mode 100644
+index 00000000..b7cbf335
+--- /dev/null
++++ b/packages/client/src/ui/creator.ts
+@@ -0,0 +1,172 @@
++// The character creator (docs/looks.md §5): a look made by hand — the body, a part per slot, the colours — shown
++// as it will be in the game, the anime portrait and the map sprite walking round, with the words the world will
++// use for it. The new-game panel makes the player's look with it; the dev page (looks.html) makes anyone's and
++// copies the record for a person's file.
++
++import { LOOK_BODIES, LOOK_COLORS, LOOK_PARTS, LOOK_SLOTS, describeLook, generateLook } from '@lsw/content'
++import type { Look, Mood } from '@lsw/engine'
++import { FH, FW, composeSprite } from '../assets/figure/sprite.ts'
++import { portraitOf, preparePortrait } from '../assets/figure/index.ts'
++import { esc, locale, tx } from './common.ts'
++
++/** Slots a look may leave empty. */
++const OPTIONAL = new Set(['hat', 'beard', 'mark', 'glasses', 'age'])
++/** The colour rows: a key, the families offered, and its label. */
++const COLOUR_ROWS: [string, string[], string, string][] = [
++  ['hair', ['hair'], 'Hair colour', '发色'],
++  ['eyes', ['eyes'], 'Eyes', '瞳色'],
++  ['skin', ['skin'], 'Skin', '肤色'],
++  ['outfit.1', ['cloth', 'leather'], 'Clothes', '衣服'],
++  ['outfit.2', ['cloth'], 'Second colour', '配色'],
++  ['hat.1', ['cloth', 'leather', 'metal'], 'Hat', '帽子'],
++]
++const SLOT_NAMES: Record<string, [string, string]> = {
++  hair: ['Hair', '发型'], face: ['Face', '五官'], beard: ['Beard', '胡子'], age: ['Age', '年纪'], mark: ['Mark', '印记'],
++  glasses: ['Glasses', '眼镜'], hat: ['Hat', '帽子'], outfit: ['Outfit', '服装'],
++}
++const MOODS: Mood[] = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'shy']
++
++export class Creator {
++  private frame = 0
++  private timer?: ReturnType<typeof setInterval>
++  private mood: Mood = 'neutral'
++
++  constructor(
++    private root: HTMLElement,
++    public look: Look,
++    private onChange?: (look: Look) => void,
++  ) {
++    this.render()
++    this.timer = setInterval(() => this.tick(), 180)
++  }
++
++  dispose(): void {
++    clearInterval(this.timer)
++  }
++
++  private zh(): boolean {
++    return locale.value === 'zh'
++  }
++
++  /** The parts a slot may take for the current body. */
++  private options(slot: string): (string | null)[] {
++    const ids = Object.entries(LOOK_PARTS).filter(([, p]) => p.slot === slot && (!p.bodies || p.bodies.includes(this.look.body))).map(([id]) => id)
++    return OPTIONAL.has(slot) ? [null, ...ids] : ids
++  }
++
++  private set(change: Partial<Look>): void {
++    this.look = { ...this.look, ...change }
++    // a body changed: what does not fit it gives way to what does
++    for (const slot of LOOK_SLOTS) {
++      const id = this.look.parts[slot]
++      if (id && LOOK_PARTS[id]?.bodies && !LOOK_PARTS[id].bodies!.includes(this.look.body)) {
++        const parts = { ...this.look.parts }
++        const opts = this.options(slot).filter(Boolean) as string[]
++        if (OPTIONAL.has(slot) || !opts.length) delete parts[slot]
++        else parts[slot] = opts[0]
++        this.look = { ...this.look, parts }
++      }
++    }
++    this.onChange?.(this.look)
++    this.render()
++  }
++
++  private step(slot: string, by: number): void {
++    const opts = this.options(slot)
++    const i = opts.indexOf(this.look.parts[slot] ?? null)
++    const next = opts[(i + by + opts.length) % opts.length]
++    const parts = { ...this.look.parts }
++    if (next) parts[slot] = next
++    else delete parts[slot]
++    this.set({ parts })
++  }
++
++  private random(): void {
++    const sex = LOOK_BODIES[this.look.body]?.sex ?? 'female'
++    const seed = Math.random().toString(36).slice(2)
++    const age = LOOK_BODIES[this.look.body]?.age === 'child' ? 9 : 18 + Math.floor(Math.random() * 30)
++    this.set(generateLook(seed, { sex, age, role: 'traveler' }, { body: this.look.body }))
++  }
++
++  private render(): void {
++    const zh = this.zh()
++    const words = describeLook(this.look)
++    const rows = LOOK_SLOTS.filter((s) => s !== 'age')
++      .filter((s) => this.options(s).filter(Boolean).length)
++      .map((slot) => {
++        const id = this.look.parts[slot]
++        const name = id ? tx(LOOK_PARTS[id].name) : zh ? '无' : 'none'
++        return `<div class="cr-row"><span class="cr-label">${zh ? SLOT_NAMES[slot][1] : SLOT_NAMES[slot][0]}</span>
++          <button class="cv-btn small" data-step="${slot}" data-by="-1">◀</button><span class="cr-val">${esc(name)}</span><button class="cv-btn small" data-step="${slot}" data-by="1">▶</button></div>`
++      })
++      .join('')
++    const colours = COLOUR_ROWS.filter(([key]) => !key.includes('.') || this.look.parts[key.split('.')[0]])
++      .map(([key, families, en, cn]) => {
++        const sw = Object.entries(LOOK_COLORS)
++          .filter(([, c]) => c.for.some((f) => families.includes(f)))
++          .map(([id, c]) => `<button class="cr-sw${this.colourOf(key) === id ? ' on' : ''}" style="background:${c.hex}" title="${esc(tx(c.name))}" data-key="${key}" data-colour="${id}"></button>`)
++          .join('')
++        return `<div class="cr-row"><span class="cr-label">${zh ? cn : en}</span><span class="cr-sws">${sw}</span></div>`
++      })
++      .join('')
++    const bodies = Object.entries(LOOK_BODIES)
++      .filter(([, b]) => b.age === 'adult')
++      .map(([id, b]) => `<button class="cv-btn small${this.look.body === id ? ' primary' : ''}" data-body="${id}">${esc(tx(b.name))}</button>`)
++      .join('')
++    const moods = MOODS.map((m) => `<button class="cr-mood${this.mood === m ? ' on' : ''}" data-mood="${m}">${{ neutral: '😐', happy: '😊', sad: '😢', angry: '😠', surprised: '😮', shy: '😳' }[m]}</button>`).join('')
++    this.root.innerHTML = `<div class="creator">
++      <div class="cr-preview"><canvas class="cr-bust" width="1" height="1"></canvas><canvas class="cr-sprite" width="${FW}" height="${FH}"></canvas>
++        <div class="cr-moods">${moods}</div><div class="cr-words">${esc(zh ? words.zh : words.en)}</div></div>
++      <div class="cr-controls"><div class="cr-row"><span class="cr-label">${zh ? '身体' : 'Body'}</span>${bodies}<button class="cv-btn small" data-random>🎲 ${zh ? '随机' : 'Random'}</button></div>${rows}${colours}</div>
++    </div>`
++    this.root.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => (b.onclick = () => this.step(b.dataset.step!, Number(b.dataset.by))))
++    this.root.querySelectorAll<HTMLButtonElement>('[data-body]').forEach((b) => (b.onclick = () => this.set({ body: b.dataset.body! })))
++    this.root.querySelectorAll<HTMLButtonElement>('[data-colour]').forEach((b) => (b.onclick = () => this.set({ colors: { ...this.look.colors, [b.dataset.key!]: b.dataset.colour! } })))
++    this.root.querySelectorAll<HTMLButtonElement>('[data-mood]').forEach((b) => (b.onclick = () => ((this.mood = b.dataset.mood as Mood), this.render())))
++    const r = this.root.querySelector<HTMLButtonElement>('[data-random]')
++    if (r) r.onclick = () => this.random()
++    this.paintBust()
++    this.tick()
++  }
++
++  private colourOf(key: string): string | undefined {
++    if (this.look.colors[key]) return this.look.colors[key]
++    const [slot, n] = key.split('.')
++    return n ? LOOK_PARTS[this.look.parts[slot] ?? '']?.colors?.[n] : undefined
++  }
++
++  private paintBust(): void {
++    const look = this.look
++    const mood = this.mood
++    const draw = () => {
++      if (look !== this.look || mood !== this.mood) return
++      const src = portraitOf(look, mood)
++      const c = this.root.querySelector<HTMLCanvasElement>('.cr-bust')
++      if (!src || !c) return
++      c.width = src.width
++      c.height = src.height
++      c.getContext('2d')!.drawImage(src, 0, 0)
++    }
++    if (portraitOf(look, mood)) draw()
++    else void preparePortrait(look, mood).then(draw)
++  }
++
++  /** The sprite walks round: each facing for a few steps. */
++  private sheet?: { code: Look; px: Uint8Array }
++  private tick(): void {
++    // a panel closed under it: stop walking
++    if (!this.root.isConnected) return this.dispose()
++    const c = this.root.querySelector<HTMLCanvasElement>('.cr-sprite')
++    if (!c) return
++    if (this.sheet?.code !== this.look) this.sheet = { code: this.look, px: composeSprite(this.look) }
++    this.frame++
++    const col = [0, 3, 1, 2][Math.floor(this.frame / 12) % 4]
++    const row = this.frame % 4
++    const img = new ImageData(FW, FH)
++    for (let y = 0; y < FH; y++) {
++      const from = ((row * FH + y) * FW * 4 + col * FW) * 4
++      img.data.set(this.sheet.px.subarray(from, from + FW * 4), y * FW * 4)
++    }
++    c.getContext('2d')!.putImageData(img, 0, 0)
++  }
++}
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index b0ec436f..b734960e 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -459,13 +459,18 @@ export class Hud {
+   }
+ 
+   /** The open line's portrait, for its speaker's mood. */
+-  private showFace(who: string, mood?: Mood): void {
++  private showFace(who: string, mood?: Mood, tries = 0): void {
+     this.dialogMood = mood
+     const face = $('#dFace')
+     face.replaceChildren()
+     const c = this.facesetOf?.(who, mood)
+     if (c) face.appendChild(c)
+     face.classList.toggle('hidden', !c)
++    // a look's portrait is a bust beside the box (docs/looks.md); while its layers are still coming, look again
++    const bust = !!c?.dataset.bust
++    face.classList.toggle('bust', bust)
++    $('#dialog').classList.toggle('bust', bust)
++    if (!bust && tries < 8) setTimeout(() => this.dialogWho === who && this.dialogMood === mood && !$('#dialog').classList.contains('hidden') && this.showFace(who, mood, tries + 1), 250)
+   }
+ 
+   private type(text: string): void {
+@@ -601,7 +606,7 @@ export class Hud {
+         const p = frame?.player
+         if (fx.mood && fx.mood !== 'neutral') this.bubble(fx.who, MOOD_GLYPH[fx.mood])
+         if (fx.scene) return this.openDialog(fx.who, who ? tx(who.name) : '', text, true, fx.mood)
+-        const near = who && p && who.id !== p.id && Math.abs(who.x - p.x) + Math.abs(who.y - p.y) <= 2 && (who.look || who.appearance)
++        const near = who && p && who.id !== p.id && Math.abs(who.x - p.x) + Math.abs(who.y - p.y) <= 2 && (who.look || who.tags.includes('person'))
+         if (near) return this.openDialog(fx.who, tx(who.name), text, false, fx.mood)
+         return this.bubble(fx.who, text)
+       }
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index 9257da83..4a700a00 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -3,10 +3,11 @@
+ // every thread the world has learned, and whose act taught it) and the chest panel: the chest's
+ // grid above the bag, a click moving a stack to the other side.
+ 
+-import type { CodexEntry, CodexView, Frame, ItemInfo, Key, Rule, Text, Tree } from '@lsw/engine'
++import type { CodexEntry, CodexView, Frame, ItemInfo, Key, Look, Rule, Text, Tree } from '@lsw/engine'
+ import { COIN, FORM_BY_ID, RECIPES, stationName } from '@lsw/content'
+ import { CATALOG } from '../assets/catalog.ts'
+ import { personLook } from '../assets/looks.ts'
++import { FH, FW, composeSprite } from '../assets/figure/sprite.ts'
+ import { assetUrl } from '../render/assets.ts'
+ import type { LibraryView } from '../protocol.ts'
+ import { SkillTree } from './skilltree.ts'
+@@ -94,6 +95,18 @@ function paintCodex(root: HTMLElement): void {
+     paintCell(el, `${a.dir}/${a.sheet}`, (img) => [0, 0, Math.floor(img.width / a.cols), Math.floor(img.height / a.rows)])
+   }
+   root.querySelectorAll<HTMLElement>('[data-cx-look]').forEach((el) => actor(el, CATALOG.characters[el.dataset.cxLook!]))
++  // a look made of parts (docs/looks.md): its sprite standing, facing down
++  root.querySelectorAll<HTMLElement>('[data-cx-fig]').forEach((el) => {
++    const px = composeSprite(JSON.parse(el.dataset.cxFig!) as Look)
++    const c = document.createElement('canvas')
++    c.width = FW
++    c.height = FH
++    const img = new ImageData(FW, FH)
++    for (let y = 0; y < FH; y++) img.data.set(px.subarray(y * FW * 4 * 4, y * FW * 4 * 4 + FW * 4), y * FW * 4)
++    c.getContext('2d')!.putImageData(img, 0, 0)
++    c.classList.add('fig')
++    el.replaceChildren(c)
++  })
+   root.querySelectorAll<HTMLElement>('[data-cx-actor]').forEach((el) => actor(el, CATALOG.creatures[el.dataset.cxActor!]))
+ }
+ 
+@@ -541,7 +554,7 @@ export class Menu {
+   private codexGrid(list: CodexEntry[]): string {
+     const card = (e: CodexEntry) => {
+       const person = !e.group && !e.stats && !e.sprite?.startsWith('creature:')
+-      const pic = person ? `data-cx-look="${esc(personLook(e.id, e.type ?? '', e.look))}"` : e.group ? `data-cx-item="${esc(e.sprite ?? '')}"` : `data-cx-actor="${esc(actorKey(e))}"`
++      const pic = person && typeof e.look === 'object' ? `data-cx-fig="${esc(JSON.stringify(e.look))}"` : person ? `data-cx-look="${esc(personLook(e.id, e.type ?? '', typeof e.look === 'string' ? e.look : undefined))}"` : e.group ? `data-cx-item="${esc(e.sprite ?? '')}"` : `data-cx-actor="${esc(actorKey(e))}"`
+       const name = e.known ? esc(tx(e.name)) : '???'
+       const extra = !e.known ? '' : e.stats ? `<div class="cx-sub">❤ ${e.stats.hp} · ⚔ ${e.stats.atk} · 🛡 ${e.stats.def}</div>` : e.where ? `<div class="cx-sub">${esc(tx(e.where))}</div>` : ''
+       return `<div class="cx-card${e.known ? '' : ' unknown'}" title="${name}"><div class="cx-pic" ${pic}></div><div class="cx-name">${name}</div>${extra}</div>`
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 837acfd2..8c952c31 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -1,6 +1,7 @@
+ // The engine runs here, off the render thread: 10 ticks per second, streaming snapshots.
+ 
+ import {
++  lookProblems,
+   signatureOf,
+   difficultyOf,
+   Game,
+@@ -495,6 +496,8 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+     // a new game is already the world as it is now: no migration is due (the author's, on creating it)
+     const w = game.engine.world
+     game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact('game.difficulty', init.difficulty ?? 'normal')))
++    // the traveller the player made (docs/looks.md): a look the world's table knows, else the world's own
++    if (init.look && ontology.looks && !lookProblems(init.look, ontology.looks).length) game.engine.author(() => (w.player.look = structuredClone(init.look)))
+   }
+   game.worldVersion = index.version
+   // every skill the tree has, so a skill set in the bar can be cast from a loaded game (actives.ts)
+diff --git a/packages/client/vite.config.ts b/packages/client/vite.config.ts
+index a9f9ed52..6fcc34ea 100644
+--- a/packages/client/vite.config.ts
++++ b/packages/client/vite.config.ts
+@@ -3,6 +3,6 @@ import { defineConfig } from 'vite'
+ export default defineConfig({
+   base: './',
+   worker: { format: 'es' },
+-  build: { target: 'es2022', chunkSizeWarningLimit: 4000, rollupOptions: { input: { game: 'index.html', bosses: 'boss-gallery.html' } } },
++  build: { target: 'es2022', chunkSizeWarningLimit: 4000, rollupOptions: { input: { game: 'index.html', bosses: 'boss-gallery.html', looks: 'looks.html' } } },
+   server: { port: 5173 },
+ })
+diff --git a/packages/content/src/index.ts b/packages/content/src/index.ts
+index a8aa383f..3b635e02 100644
+--- a/packages/content/src/index.ts
++++ b/packages/content/src/index.ts
+@@ -21,3 +21,4 @@ export * from './wild.ts'
+ export * from './codex.ts'
+ export * from './haven.ts'
+ export * from './homestead.ts'
++export * from './looks.ts'
+diff --git a/packages/content/src/looks.ts b/packages/content/src/looks.ts
+new file mode 100644
+index 00000000..deeb02a9
+--- /dev/null
++++ b/packages/content/src/looks.ts
+@@ -0,0 +1,343 @@
++// The looks bodies are drawn from (docs/looks.md): the bodies, the parts and the colours of the world's one
++// character creator. Every person — the hand-written ones, the crowd, the player, one the modder brings — is a
++// look of this table: the map sprite, the portrait and the look's tags and words all come from it.
++//
++// A part says what slot it fills, which bodies it is drawn for, the colour keys it is painted in (its own,
++// `<slot>.<n>`, and the shared skin, hair and eyes), the tags it gives its bearer and the words for it; `gen`
++// is how the generator (`generateLook`) weighs it for a person. Its pictures are the client's
++// (client/src/assets/looks/: the portrait layers, the map sprite's grids).
++
++import type { Look, LookBodyDef, LookColorDef, LookPartDef, LookTable, Text } from '@lsw/engine'
++import { LOOK_TAG, lookColor, lookTags } from '@lsw/engine'
++
++const T = (en: string, zh: string): Text => ({ en, zh })
++
++/** The slots of a look, in the order the words are said. */
++export const LOOK_SLOTS = ['hair', 'face', 'beard', 'age', 'mark', 'glasses', 'hat', 'outfit'] as const
++export type LookSlot = (typeof LOOK_SLOTS)[number]
++
++export const LOOK_BODIES: Record<string, LookBodyDef> = {
++  woman: { name: T('woman', '女人'), sex: 'female', age: 'adult' },
++  man: { name: T('man', '男人'), sex: 'male', age: 'adult' },
++  girl: { name: T('girl', '女孩'), sex: 'female', age: 'child', tags: [LOOK_TAG + 'child'] },
++  boy: { name: T('boy', '男孩'), sex: 'male', age: 'child', tags: [LOOK_TAG + 'child'] },
++}
++
++const grey = { hair: [LOOK_TAG + 'grey-haired'] }
++const red = { hair: [LOOK_TAG + 'red-haired'] }
++const fair = { hair: [LOOK_TAG + 'fair-haired'] }
++const dark = { hair: [LOOK_TAG + 'dark-haired'] }
++
++/** Named colours: hair, skin, eyes, cloth, leather and metal. `#rrggbb` is a colour too (the creator's picker); it is called by the nearest named one. */
++export const LOOK_COLORS: Record<string, LookColorDef> = {
++  // hair
++  black: { hex: '#2a2830', name: T('black', '黑'), for: ['hair', 'cloth'], tags: dark },
++  raven: { hex: '#232842', name: T('blue-black', '鸦青'), for: ['hair'], tags: dark },
++  umber: { hex: '#4a3226', name: T('dark brown', '深棕'), for: ['hair', 'cloth', 'leather'], tags: dark },
++  chestnut: { hex: '#7a4a2e', name: T('chestnut', '栗'), for: ['hair'] },
++  auburn: { hex: '#8c3a28', name: T('auburn', '赤褐'), for: ['hair'], tags: red },
++  copper: { hex: '#b8602e', name: T('copper', '铜'), for: ['hair', 'metal'], tags: red },
++  honey: { hex: '#c79348', name: T('honey', '蜜'), for: ['hair'], tags: fair },
++  gold: { hex: '#e2c070', name: T('golden', '金'), for: ['hair', 'metal'], tags: fair },
++  ash: { hex: '#c4b99c', name: T('ash-blond', '灰金'), for: ['hair'], tags: fair },
++  silver: { hex: '#c8cbd6', name: T('silver', '银'), for: ['hair', 'metal'], tags: grey },
++  snow: { hex: '#ebe8e2', name: T('white', '白'), for: ['hair', 'cloth'], tags: grey },
++  steelgrey: { hex: '#85848b', name: T('grey', '灰'), for: ['hair', 'cloth'], tags: grey },
++  lilac: { hex: '#a28ac4', name: T('lilac', '淡紫'), for: ['hair', 'eyes'] },
++  rose: { hex: '#c97b8c', name: T('rose', '蔷薇'), for: ['hair', 'cloth'] },
++  // skin
++  porcelain: { hex: '#f7e4d8', name: T('pale', '白皙'), for: ['skin'] },
++  fair: { hex: '#f2d3be', name: T('fair', '白净'), for: ['skin'] },
++  light: { hex: '#e8bf9f', name: T('light', '浅'), for: ['skin'] },
++  warm: { hex: '#d9a47f', name: T('warm', '暖'), for: ['skin'] },
++  tan: { hex: '#bf855f', name: T('tanned', '黝'), for: ['skin'] },
++  brown: { hex: '#93603f', name: T('brown', '棕'), for: ['skin'] },
++  deep: { hex: '#6b4430', name: T('dark', '深'), for: ['skin'] },
++  // eyes
++  hazel: { hex: '#7b6a34', name: T('hazel', '榛'), for: ['eyes'] },
++  amber: { hex: '#b9772a', name: T('amber', '琥珀'), for: ['eyes'] },
++  bark: { hex: '#6b4129', name: T('brown', '褐'), for: ['eyes'] },
++  leaf: { hex: '#4f8a4f', name: T('green', '绿'), for: ['eyes', 'cloth'] },
++  sky: { hex: '#4a74b0', name: T('blue', '蓝'), for: ['eyes'] },
++  storm: { hex: '#6f7a88', name: T('grey', '灰'), for: ['eyes'] },
++  violet: { hex: '#7c5aa6', name: T('violet', '紫'), for: ['eyes'] },
++  ember: { hex: '#b03a32', name: T('red', '赤'), for: ['eyes'] },
++  // cloth
++  linen: { hex: '#d9cfb6', name: T('linen', '亚麻'), for: ['cloth'] },
++  undyed: { hex: '#b5a585', name: T('undyed', '本白'), for: ['cloth'] },
++  russet: { hex: '#94492c', name: T('russet', '赭红'), for: ['cloth'] },
++  madder: { hex: '#a23a3a', name: T('red', '茜红'), for: ['cloth'] },
++  ochre: { hex: '#c0993c', name: T('ochre', '赭黄'), for: ['cloth'] },
++  mustard: { hex: '#b3912f', name: T('mustard', '芥黄'), for: ['cloth'] },
++  moss: { hex: '#66784a', name: T('moss', '苔绿'), for: ['cloth'] },
++  forest: { hex: '#3f5a3a', name: T('dark green', '墨绿'), for: ['cloth'] },
++  teal: { hex: '#3d7472', name: T('teal', '青'), for: ['cloth'] },
++  woad: { hex: '#4a6290', name: T('blue', '菘蓝'), for: ['cloth'] },
++  indigo: { hex: '#323f5e', name: T('indigo', '靛'), for: ['cloth'] },
++  plum: { hex: '#6a3f5e', name: T('plum', '梅紫'), for: ['cloth'] },
++  slate: { hex: '#5a6370', name: T('slate', '石板灰'), for: ['cloth'] },
++  charcoal: { hex: '#393940', name: T('charcoal', '炭灰'), for: ['cloth'] },
++  ivory: { hex: '#ece6d6', name: T('white', '象牙白'), for: ['cloth'] },
++  // leather and metal
++  leather: { hex: '#7a5132', name: T('leather', '皮革'), for: ['leather', 'cloth'] },
++  darkleather: { hex: '#47301f', name: T('dark leather', '深色皮革'), for: ['leather'] },
++  iron: { hex: '#878d97', name: T('iron', '铁'), for: ['metal'] },
++  steel: { hex: '#aab1bc', name: T('steel', '钢'), for: ['metal'] },
++  bronze: { hex: '#a6733a', name: T('bronze', '青铜'), for: ['metal'] },
++}
++
++/** How the generator weighs a part for a person: whose it is, at what ages, for which roles, and its colours. */
++export interface LookGen {
++  /** Base weight (default 1; 0: never picked by chance, only given). */
++  w?: number
++  sex?: 'female' | 'male'
++  /** The ages it is picked for: [from, to]. */
++  ages?: [number, number]
++  /** Roles it suits: picked for them eight times as often, and for others only at its base weight if `only` is not set. */
++  roles?: string[]
++  only?: boolean
++  /** The colours its own keys are picked from (`1` → colour ids). */
++  colors?: Record<string, string[]>
++}
++
++export interface LookPart extends LookPartDef {
++  /** The words for it, `{c}` its first colour's name (the hair's for hair and beards, its own `1` for the rest). */
++  say: Text
++  gen?: LookGen
++}
++
++const SKIN_EYES_HAIR = ['eyes', 'hair'] as LookPartDef['uses']
++const ADULTS = ['woman', 'man']
++const CHILDREN = ['girl', 'boy']
++const CLOTH_PLAIN = ['linen', 'undyed', 'russet', 'ochre', 'moss', 'woad', 'slate', 'umber']
++const CLOTH_DYED = ['madder', 'mustard', 'forest', 'teal', 'indigo', 'plum', 'rose', 'ivory']
++
++/** The parts (docs/looks.md §3). */
++export const LOOK_PARTS: Record<string, LookPart> = {
++  // ---------------------------------------------------------------- faces: eyes, brows, mouth (with every mood)
++  'face.soft': { slot: 'face', name: T('soft eyes', '温柔的眼睛'), bodies: ADULTS, uses: SKIN_EYES_HAIR, say: T('soft {c} eyes', '温柔的{c}色眼睛'), gen: { sex: 'female' } },
++  'face.bright': { slot: 'face', name: T('bright eyes', '明亮的眼睛'), bodies: ADULTS, uses: SKIN_EYES_HAIR, say: T('bright {c} eyes', '明亮的{c}色眼睛'), gen: { ages: [14, 40] } },
++  'face.keen': { slot: 'face', name: T('keen eyes', '锐利的眼睛'), bodies: ADULTS, uses: SKIN_EYES_HAIR, say: T('keen {c} eyes', '锐利的{c}色眼睛') },
++  'face.stern': { slot: 'face', name: T('stern brows', '严肃的浓眉'), bodies: ADULTS, uses: SKIN_EYES_HAIR, tags: [LOOK_TAG + 'stern'], say: T('heavy brows over {c} eyes', '浓眉下一双{c}色眼睛'), gen: { sex: 'male', ages: [25, 99] } },
++  'face.weary': { slot: 'face', name: T('heavy-lidded eyes', '倦怠的眼睛'), bodies: ADULTS, uses: SKIN_EYES_HAIR, say: T('heavy-lidded {c} eyes', '眼皮沉沉的{c}色眼睛'), gen: { ages: [40, 99] } },
++  'face.child': { slot: 'face', name: T('wide eyes', '圆圆的眼睛'), bodies: CHILDREN, uses: SKIN_EYES_HAIR, say: T('wide {c} eyes', '圆圆的{c}色眼睛') },
++
++  // ---------------------------------------------------------------- hair (front and back)
++  'hair.short': { slot: 'hair', name: T('short hair', '短发'), bodies: ADULTS, uses: ['hair'], say: T('short {c} hair', '{c}色短发'), gen: { sex: 'male' } },
++  'hair.messy': { slot: 'hair', name: T('tousled hair', '乱发'), bodies: ADULTS, uses: ['hair'], say: T('tousled {c} hair', '乱蓬蓬的{c}发'), gen: { ages: [14, 50] } },
++  'hair.swept': { slot: 'hair', name: T('swept-back hair', '背头'), bodies: ADULTS, uses: ['hair'], say: T('{c} hair swept back', '向后梳的{c}发'), gen: { sex: 'male', ages: [25, 99] } },
++  'hair.cropped': { slot: 'hair', name: T('cropped hair', '寸头'), bodies: ADULTS, uses: ['hair'], say: T('cropped {c} hair', '剃短的{c}发'), gen: { sex: 'male', roles: ['guard', 'soldier', 'trainer', 'smith'] } },
++  'hair.thin': { slot: 'hair', name: T('thinning hair', '稀疏的头发'), bodies: ['man'], uses: ['hair'], tags: [LOOK_TAG + 'balding'], say: T('thinning {c} hair', '稀疏的{c}发'), gen: { sex: 'male', ages: [50, 99] } },
++  'hair.tied': { slot: 'hair', name: T('hair tied back', '束在脑后的长发'), bodies: ADULTS, uses: ['hair'], tags: [LOOK_TAG + 'long-haired'], say: T('long {c} hair tied back', '束在脑后的{c}色长发') },
++  'hair.bob': { slot: 'hair', name: T('bob', '齐耳短发'), bodies: ADULTS, uses: ['hair'], say: T('a {c} bob', '{c}色齐耳短发'), gen: { sex: 'female', ages: [14, 60] } },
++  'hair.long': { slot: 'hair', name: T('long hair', '长发'), bodies: ADULTS, uses: ['hair'], tags: [LOOK_TAG + 'long-haired'], say: T('long {c} hair', '{c}色长发'), gen: { sex: 'female', ages: [14, 50] } },
++  'hair.wavy': { slot: 'hair', name: T('wavy hair', '卷发'), bodies: ADULTS, uses: ['hair'], tags: [LOOK_TAG + 'long-haired'], say: T('wavy {c} hair', '{c}色卷发'), gen: { sex: 'female', ages: [14, 50] } },
++  'hair.braid': { slot: 'hair', name: T('braid', '麻花辫'), bodies: ADULTS, uses: ['hair'], tags: [LOOK_TAG + 'long-haired'], say: T('a {c} braid over the shoulder', '搭在肩上的{c}色麻花辫'), gen: { sex: 'female' } },
++  'hair.bun': { slot: 'hair', name: T('bun', '发髻'), bodies: ADULTS, uses: ['hair'], say: T('{c} hair in a bun', '盘起的{c}发髻'), gen: { sex: 'female', ages: [30, 99] } },
++  'hair.ponytail': { slot: 'hair', name: T('ponytail', '马尾'), bodies: ADULTS, uses: ['hair'], tags: [LOOK_TAG + 'long-haired'], say: T('a {c} ponytail', '{c}色马尾'), gen: { ages: [14, 45] } },
++  'hair.pigtails': { slot: 'hair', name: T('pigtails', '双辫'), bodies: CHILDREN, uses: ['hair'], say: T('{c} pigtails', '{c}色双辫'), gen: { sex: 'female' } },
++  'hair.tuft': { slot: 'hair', name: T('tufty hair', '翘发'), bodies: CHILDREN, uses: ['hair'], say: T('tufty {c} hair', '翘翘的{c}发'), gen: { sex: 'male' } },
++  'hair.childbob': { slot: 'hair', name: T('bowl cut', '锅盖头'), bodies: CHILDREN, uses: ['hair'], say: T('a {c} bowl cut', '{c}色锅盖头') },
++
++  // ---------------------------------------------------------------- beards, age, marks, glasses
++  'beard.full': { slot: 'beard', name: T('full beard', '络腮胡'), bodies: ['man'], uses: ['hair'], tags: [LOOK_TAG + 'bearded'], say: T('a full {c} beard', '一把{c}色络腮胡'), gen: { ages: [30, 99] } },
++  'beard.moustache': { slot: 'beard', name: T('moustache', '八字胡'), bodies: ['man'], uses: ['hair'], tags: [LOOK_TAG + 'bearded'], say: T('a {c} moustache', '{c}色八字胡'), gen: { ages: [25, 99] } },
++  'beard.stubble': { slot: 'beard', name: T('stubble', '胡茬'), bodies: ['man'], uses: ['hair'], say: T('{c} stubble', '{c}色胡茬'), gen: { ages: [20, 70] } },
++  'age.lined': { slot: 'age', name: T('lined face', '皱纹'), bodies: ADULTS, uses: ['skin'], tags: [LOOK_TAG + 'old'], say: T('a lined face', '满脸皱纹'), gen: { ages: [55, 999] } },
++  'mark.scar': { slot: 'mark', name: T('scar', '伤疤'), bodies: ADULTS, uses: ['skin'], tags: [LOOK_TAG + 'scarred'], say: T('a scar across the cheek', '脸颊上一道伤疤'), gen: { w: 0.3, roles: ['guard', 'soldier', 'smith', 'hunter', 'trainer'] } },
++  'mark.freckles': { slot: 'mark', name: T('freckles', '雀斑'), uses: ['skin'], tags: [LOOK_TAG + 'freckled'], say: T('freckles', '一脸雀斑'), gen: { w: 0.5, ages: [5, 35] } },
++  'glasses.round': { slot: 'glasses', name: T('round spectacles', '圆眼镜'), bodies: ADULTS, colors: { 1: 'bronze' }, tags: [LOOK_TAG + 'spectacled'], say: T('round spectacles', '一副圆眼镜'), gen: { w: 0.1, roles: ['scholar'], ages: [16, 99], colors: { 1: ['bronze', 'iron', 'gold'] } } },
++
++  // ---------------------------------------------------------------- hats
++  'hat.straw': { slot: 'hat', name: T('straw hat', '草帽'), bodies: ADULTS, colors: { 1: 'ochre' }, tags: [LOOK_TAG + 'hatted'], say: T('a straw hat', '一顶草帽'), gen: { roles: ['farmer', 'herder', 'fisher'], only: true, colors: { 1: ['ochre', 'mustard', 'linen'] } } },
++  'hat.kerchief': { slot: 'hat', name: T('headscarf', '头巾'), bodies: ['woman'], colors: { 1: 'russet' }, say: T('a {c} headscarf', '{c}色头巾'), gen: { sex: 'female', ages: [35, 99], roles: ['farmer', 'elder', 'innkeeper', 'ferrykeeper', 'villager'], colors: { 1: CLOTH_PLAIN } } },
++  'hat.hood': { slot: 'hat', name: T('hood', '兜帽'), bodies: ADULTS, colors: { 1: 'charcoal' }, tags: [LOOK_TAG + 'hooded'], say: T('a {c} hood', '{c}色兜帽'), gen: { roles: ['stranger', 'traveler', 'hunter'], only: true, colors: { 1: ['charcoal', 'slate', 'umber', 'forest'] } } },
++  'hat.helm': { slot: 'hat', name: T('helmet', '头盔'), bodies: ['man'], colors: { 1: 'iron' }, tags: [LOOK_TAG + 'helmeted'], say: T('an {c} helmet', '{c}头盔'), gen: { roles: ['guard', 'soldier'], only: true, colors: { 1: ['iron', 'steel'] } } },
++  'hat.cap': { slot: 'hat', name: T('cap', '便帽'), bodies: ADULTS, colors: { 1: 'umber', 2: 'darkleather' }, tags: [LOOK_TAG + 'hatted'], say: T('a {c} cap', '{c}色便帽'), gen: { roles: ['miller', 'peddler', 'sailor', 'villager'], colors: { 1: CLOTH_PLAIN } } },
++
++  // ---------------------------------------------------------------- outfits (1: main cloth, 2: second cloth, 3: leather or metal)
++  'outfit.dress': { slot: 'outfit', name: T('village dress', '村妇长裙'), bodies: ['woman'], colors: { 1: 'woad', 2: 'linen' }, say: T('a {c} dress', '{c}色长裙'), gen: { roles: ['villager', 'elder'], colors: { 1: [...CLOTH_PLAIN, ...CLOTH_DYED], 2: ['linen', 'ivory', 'undyed'] } } },
++  'outfit.workdress': { slot: 'outfit', name: T('work dress and apron', '干活的裙子与围裙'), bodies: ['woman'], colors: { 1: 'moss', 2: 'linen', 3: 'leather' }, say: T('a {c} work dress with an apron', '{c}色干活裙配围裙'), gen: { roles: ['farmer', 'herder', 'innkeeper', 'miller'], only: true, colors: { 1: CLOTH_PLAIN, 2: ['linen', 'ivory', 'undyed'] } } },
++  'outfit.shawl': { slot: 'outfit', name: T('long dress and shawl', '长裙与披肩'), bodies: ['woman'], colors: { 1: 'plum', 2: 'undyed' }, say: T('a long {c} dress and a shawl', '{c}色长裙，披着披肩'), gen: { ages: [45, 99], roles: ['elder', 'ferrykeeper', 'villager'], colors: { 1: ['plum', 'indigo', 'umber', 'slate', 'forest'], 2: ['undyed', 'linen', 'steelgrey'] } } },
++  'outfit.oilcloth': { slot: 'outfit', name: T('oilcloth coat', '油布外衣'), bodies: ADULTS, colors: { 1: 'ochre', 2: 'umber' }, say: T('a {c} oilcloth coat', '{c}色油布外衣'), gen: { roles: ['ferrykeeper', 'fisher', 'sailor'], only: true, colors: { 1: ['ochre', 'mustard', 'slate'] } } },
++  'outfit.robe': { slot: 'outfit', name: T("herbalist's robe", '草药师长袍'), bodies: ['woman'], colors: { 1: 'forest', 2: 'linen', 3: 'leather' }, say: T("a {c} herbalist's robe", '{c}色草药师长袍'), gen: { roles: ['herbalist', 'mage'], only: true, colors: { 1: ['forest', 'moss', 'teal', 'plum'] } } },
++  'outfit.coat': { slot: 'outfit', name: T("scholar's coat", '学者长外套'), bodies: ADULTS, colors: { 1: 'indigo', 2: 'ivory', 3: 'bronze' }, say: T('a long {c} coat', '{c}色长外套'), gen: { roles: ['scholar', 'noble', 'steward'], only: true, colors: { 1: ['indigo', 'plum', 'forest', 'charcoal'] } } },
++  'outfit.vestment': { slot: 'outfit', name: T('vestment', '祭衣'), bodies: ADULTS, colors: { 1: 'ivory', 2: 'madder', 3: 'gold' }, tags: [LOOK_TAG + 'robed'], say: T('a {c} vestment with a stole', '{c}色祭衣与圣带'), gen: { roles: ['priest'], only: true, colors: { 1: ['ivory', 'snow', 'charcoal'], 2: ['madder', 'indigo'] } } },
++  'outfit.tunic': { slot: 'outfit', name: T('tunic', '束腰短衣'), bodies: ['man'], colors: { 1: 'moss', 2: 'umber', 3: 'leather' }, say: T('a {c} tunic', '{c}色短衣'), gen: { roles: ['villager', 'herder', 'traveler'], colors: { 1: [...CLOTH_PLAIN, ...CLOTH_DYED] } } },
++  'outfit.workshirt': { slot: 'outfit', name: T('work shirt', '挽袖衬衫'), bodies: ['man'], colors: { 1: 'linen', 2: 'umber', 3: 'leather' }, say: T('a {c} shirt, sleeves rolled', '挽起袖子的{c}色衬衫'), gen: { roles: ['farmer', 'miller', 'villager', 'herder'], colors: { 1: ['linen', 'undyed', 'ochre', 'woad'], 2: ['umber', 'slate', 'moss'] } } },
++  'outfit.apron': { slot: 'outfit', name: T("smith's apron", '铁匠皮围裙'), bodies: ['man'], colors: { 1: 'darkleather', 2: 'linen', 3: 'umber' }, tags: [LOOK_TAG + 'bare-armed'], say: T("a {c} smith's apron, arms bare", '{c}铁匠围裙，光着胳膊'), gen: { roles: ['smith', 'miner'], only: true, colors: { 1: ['darkleather', 'leather'] } } },
++  'outfit.travel': { slot: 'outfit', name: T('travelling coat', '旅行外套'), bodies: ADULTS, colors: { 1: 'russet', 2: 'linen', 3: 'leather' }, say: T('a {c} travelling coat with satchel straps', '{c}色旅行外套，斜挎包带'), gen: { roles: ['peddler', 'traveler', 'merchant', 'bard'], only: true, colors: { 1: ['russet', 'mustard', 'teal', 'madder', 'umber'] } } },
++  'outfit.gambeson': { slot: 'outfit', name: T('gambeson and tabard', '棉甲与罩袍'), bodies: ['man'], colors: { 1: 'madder', 2: 'undyed', 3: 'iron' }, tags: [LOOK_TAG + 'armoured'], say: T("a guard's {c} tabard over a gambeson", '棉甲外罩{c}色卫兵罩袍'), gen: { roles: ['guard', 'soldier'], only: true, colors: { 1: ['madder', 'woad', 'forest'] } } },
++  'outfit.plate': { slot: 'outfit', name: T('plate and surcoat', '板甲与罩衣'), bodies: ['man'], colors: { 1: 'ivory', 2: 'gold', 3: 'steel' }, tags: [LOOK_TAG + 'armoured'], say: T('plate armour under a {c} surcoat', '板甲外罩{c}色罩衣'), gen: { roles: ['guard', 'soldier', 'noble'], only: true, w: 0.3, colors: { 1: ['ivory', 'madder', 'indigo'] } } },
++  'outfit.gi': { slot: 'outfit', name: T("drillmaster's wrap", '武师短褂'), bodies: ['man'], colors: { 1: 'undyed', 2: 'umber' }, say: T("a {c} drillmaster's wrap", '{c}色武师短褂'), gen: { roles: ['trainer'], only: true } },
++  'outfit.cloak': { slot: 'outfit', name: T('long cloak', '长斗篷'), bodies: ADULTS, colors: { 1: 'charcoal', 2: 'slate', 3: 'leather' }, tags: [LOOK_TAG + 'cloaked'], say: T('a long {c} cloak', '{c}色长斗篷'), gen: { roles: ['stranger', 'traveler', 'hunter'], only: true, colors: { 1: ['charcoal', 'slate', 'umber', 'forest'] } } },
++  'outfit.adventurer': { slot: 'outfit', name: T("adventurer's gear", '冒险者装束'), bodies: ADULTS, colors: { 1: 'teal', 2: 'linen', 3: 'leather' }, say: T("{c} adventurer's gear", '{c}色冒险者装束'), gen: { w: 0, colors: { 1: [...CLOTH_PLAIN, ...CLOTH_DYED] } } },
++  'outfit.smock': { slot: 'outfit', name: T("child's smock", '孩子的罩衫'), bodies: CHILDREN, colors: { 1: 'woad', 2: 'linen' }, say: T("a {c} child's smock", '{c}色罩衫'), gen: { colors: { 1: [...CLOTH_PLAIN, ...CLOTH_DYED] } } },
++  'outfit.pinafore': { slot: 'outfit', name: T('pinafore dress', '背带裙'), bodies: ['girl'], colors: { 1: 'rose', 2: 'ivory' }, say: T('a {c} pinafore dress', '{c}色背带裙'), gen: { colors: { 1: ['rose', 'madder', 'woad', 'moss', 'mustard'] } } },
++}
++
++export const LOOK_TABLE: LookTable = {
++  slots: [...LOOK_SLOTS],
++  bodies: LOOK_BODIES,
++  parts: LOOK_PARTS,
++  colors: LOOK_COLORS,
++}
++
++// ================================================================== the generator
++
++/** What an author chooses of a look: the rest the generator draws (a part `null`: that slot left empty). */
++export interface LookPins {
++  body?: string
++  parts?: Record<string, string | null>
++  colors?: Record<string, string>
++}
++
++/** Who a look is for: what the generator weighs parts and colours by. */
++export interface LookFor {
++  sex: 'female' | 'male'
++  age: number
++  role?: string
++}
++
++/** A small seeded random (mulberry32 over a string's hash): the same seed, the same look. */
++function rng(seed: string): () => number {
++  let h = 1779033703 ^ seed.length
++  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 3432918353), (h = (h << 13) | (h >>> 19))
++  let a = h >>> 0
++  return () => {
++    a = (a + 0x6d2b79f5) | 0
++    let t = Math.imul(a ^ (a >>> 15), 1 | a)
++    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
++    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
++  }
++}
++
++function pick<T>(r: () => number, items: [T, number][]): T | undefined {
++  const total = items.reduce((s, [, w]) => s + w, 0)
++  if (total <= 0) return undefined
++  let x = r() * total
++  for (const [it, w] of items) if ((x -= w) < 0) return it
++  return items[items.length - 1][0]
++}
++
++/** The body a person has: a child's under fourteen. */
++export function bodyFor(who: LookFor): string {
++  return who.age < 14 ? (who.sex === 'female' ? 'girl' : 'boy') : who.sex === 'female' ? 'woman' : 'man'
++}
++
++/** How a part weighs for a person (0: not for them). */
++function weightOf(p: LookPart, body: string, who: LookFor): number {
++  const g = p.gen ?? {}
++  if (p.bodies && !p.bodies.includes(body)) return 0
++  if (g.ages && (who.age < g.ages[0] || who.age > g.ages[1])) return 0
++  const suits = !!who.role && !!g.roles?.includes(who.role)
++  if (g.only && !suits) return 0
++  let w = g.w ?? 1
++  if (suits) w = Math.max(w, 1) * 8
++  if (g.sex && g.sex !== who.sex) w *= 0.08
++  return w
++}
++
++const HAIR_YOUNG: [string, number][] = [['black', 3], ['raven', 1], ['umber', 4], ['chestnut', 4], ['auburn', 2], ['copper', 1.5], ['honey', 2], ['gold', 1.5], ['ash', 1.5], ['lilac', 0.3], ['rose', 0.3]]
++const HAIR_GREYING: [string, number][] = [['steelgrey', 4], ['silver', 3], ['umber', 1.5], ['ash', 1], ['black', 1]]
++const HAIR_OLD: [string, number][] = [['silver', 4], ['snow', 3], ['steelgrey', 3]]
++const SKIN: [string, number][] = [['porcelain', 1], ['fair', 3], ['light', 4], ['warm', 3], ['tan', 2], ['brown', 1.2], ['deep', 0.8]]
++const EYES: [string, number][] = [['bark', 4], ['hazel', 3], ['amber', 2], ['leaf', 2], ['sky', 2], ['storm', 2], ['violet', 0.4], ['ember', 0.2]]
++
++/** How likely a slot that may stay empty is filled, for a person. */
++function chanceOf(slot: string, who: LookFor, body: string): number {
++  const child = LOOK_BODIES[body].age === 'child'
++  if (slot === 'beard') return who.sex === 'male' && !child ? (who.age >= 40 ? 0.55 : 0.3) : 0
++  if (slot === 'age') return who.age >= 55 ? 1 : 0
++  if (slot === 'mark') return 0.18
++  if (slot === 'glasses') return who.role === 'scholar' ? 0.7 : 0.04
++  if (slot === 'hat') return ['guard', 'soldier', 'farmer', 'stranger'].includes(who.role ?? '') ? 0.75 : 0.15
++  return 1
++}
++
++/**
++ * A look for a person, from a seed (their id: the same person, the same look): a body by sex and age, a part
++ * per slot by how it suits them, colours by age and part. `given` pins what the author chose; the rest is drawn.
++ */
++export function generateLook(seed: string, who: LookFor, given: LookPins = {}): Look {
++  const r = rng(seed)
++  const body = given.body ?? bodyFor(who)
++  const parts: Record<string, string> = {}
++  for (const slot of LOOK_SLOTS) {
++    const pinned = given.parts?.[slot]
++    if (pinned !== undefined) {
++      if (pinned) parts[slot] = pinned
++      continue
++    }
++    const roll = r()
++    if (roll >= chanceOf(slot, who, body)) continue
++    const id = pick(r, Object.entries(LOOK_PARTS).filter(([, p]) => p.slot === slot).map(([id, p]) => [id, weightOf(p, body, who)] as [string, number]))
++    if (id) parts[slot] = id
++  }
++  const colors: Record<string, string> = {}
++  colors.skin = given.colors?.skin ?? pick(r, SKIN)!
++  colors.hair = given.colors?.hair ?? pick(r, who.age >= 62 ? HAIR_OLD : who.age >= 45 ? HAIR_GREYING : HAIR_YOUNG)!
++  colors.eyes = given.colors?.eyes ?? pick(r, EYES)!
++  for (const [slot, id] of Object.entries(parts))
++    for (const [n, options] of Object.entries(LOOK_PARTS[id].gen?.colors ?? {})) {
++      const key = `${slot}.${n}`
++      if (!given.colors?.[key]) colors[key] = options[Math.floor(r() * options.length)]
++    }
++  for (const [k, v] of Object.entries(given.colors ?? {})) colors[k] = v
++  return { body, parts, colors }
++}
++
++/** The look a new game starts from, before the player makes their own (the new-game panel). */
++export const PLAYER_LOOK: Look = generateLook('player', { sex: 'female', age: 19, role: 'traveler' }, {
++  parts: { hair: 'hair.ponytail', face: 'face.bright', outfit: 'outfit.adventurer', hat: null, mark: null, glasses: null, beard: null },
++  colors: { hair: 'chestnut', eyes: 'amber', skin: 'light', 'outfit.1': 'teal', 'outfit.2': 'linen', 'outfit.3': 'leather' },
++})
++
++// ================================================================== words
++
++/** The name of a colour: a named one's, else the nearest named one's. */
++export function colorName(c: string | undefined): Text | undefined {
++  if (!c) return undefined
++  if (LOOK_COLORS[c]) return LOOK_COLORS[c].name
++  if (!/^#[0-9a-f]{6}$/i.test(c)) return undefined
++  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
++  const [r, g, b] = rgb(c)
++  let best: LookColorDef | undefined
++  let d = Infinity
++  for (const def of Object.values(LOOK_COLORS)) {
++    const [r2, g2, b2] = rgb(def.hex)
++    const dd = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2
++    if (dd < d) (d = dd), (best = def)
++  }
++  return best?.name
++}
++
++const fill = (t: Text, c: Text | undefined): Text => {
++  const o = typeof t === 'string' ? { en: t } : t
++  return { en: o.en.replace('{c}', c ? (typeof c === 'string' ? c : c.en) : ''), zh: (o.zh ?? o.en).replace('{c}', c ? (typeof c === 'string' ? c : (c.zh ?? c.en)) : '') }
++}
++
++/** Who a look shows, in words: the body by age ("an old woman"), then each part ("silver hair in a bun, soft brown eyes, …"). */
++export function describeLook(look: Look, who?: { age?: number }): { en: string; zh: string } {
++  const body = LOOK_BODIES[look.body]
++  const age = who?.age
++  const en: string[] = []
++  const zh: string[] = []
++  const old = age !== undefined && age >= 60
++  const young = age !== undefined && age < 30 && body?.age === 'adult'
++  en.push(body?.age === 'child' ? `a ${body.sex === 'female' ? 'girl' : 'boy'}` : `${old ? 'an old' : young ? 'a young' : 'a'} ${body?.sex === 'female' ? 'woman' : 'man'}`)
++  zh.push(body?.age === 'child' ? (body.sex === 'female' ? '女孩' : '男孩') : `${old ? '老' : young ? '年轻' : ''}${body?.sex === 'female' ? (old ? '妇人' : '女人') : old ? '人' : '男人'}`)
++  const said: { en: string; zh: string }[] = []
++  for (const slot of LOOK_SLOTS) {
++    const id = look.parts[slot]
++    const p = id ? LOOK_PARTS[id] : undefined
++    if (!p) continue
++    const key = p.uses?.includes('hair') && slot !== 'face' ? 'hair' : slot === 'face' ? 'eyes' : `${slot}.1`
++    const t = fill(p.say, colorName(lookColor(look, key, LOOK_TABLE)))
++    said.push({ en: typeof t === 'string' ? t : t.en, zh: typeof t === 'string' ? t : (t.zh ?? t.en) })
++  }
++  return { en: [en.join(' '), ...said.map((s) => s.en)].join(', '), zh: [zh.join(''), ...said.map((s) => s.zh)].join('，') }
++}
++
++/** The tags a look gives, against the world's table. */
++export const tagsOfLook = (look: Look): string[] => lookTags(look, LOOK_TABLE)
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index a5d7081c..1c337796 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -2,6 +2,7 @@
+ // for actors and fixtures. Item types come from the catalogue in items.ts.
+ 
+ import { APPEAR_TICK, TICKS_PER_DAY, HUNGER_EFFECT_EVERY, HUNGER_EVERY, HUNGRY_BELOW, HUNGRY_PACE, type Cond, type Ontology, type StageDef, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
++import { LOOK_TABLE } from './looks.ts'
+ import { ELEMENT_NAMES, MATERIALS, MATERIAL_DEFS, QUALITIES, QUALITY_DEFS, itemTypes } from './items.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ import { BOSSES, BOSS_STATUSES, BOSS_TYPES } from './bosses.ts'
+@@ -505,6 +506,8 @@ export function buildOntology(): Ontology {
+       wild: { name: { en: 'the wild', zh: '野物' }, hostile: ['folk'] },
+     },
+     terrains: Object.fromEntries(TERRAINS.map((t) => [t.id, t])),
++    // the looks bodies are drawn from: bodies, parts, colours (docs/looks.md)
++    looks: LOOK_TABLE,
+     // the professions' names, for "only a warrior can fight with the sword" (engine/src/profession.ts)
+     professions: Object.fromEntries(SKILL_PROFESSIONS.map((p) => [p.id, { name: p.name }])),
+     // the lines whose crossing is an event, and the clocks (design.md §5.7)
+diff --git a/packages/engine/src/codex.ts b/packages/engine/src/codex.ts
+index c48bd606..0f0b5438 100644
+--- a/packages/engine/src/codex.ts
++++ b/packages/engine/src/codex.ts
+@@ -4,7 +4,7 @@
+ // game like the library. Which entries there are is the world's content (`WorldIndex.codex`, the
+ // people of `npcs` and `companions`); the codex only marks the ones met.
+ 
+-import type { Entity, Id, PropValue, Text } from './types.ts'
++import type { Entity, Id, Look, PropValue, Text } from './types.ts'
+ import type { World } from './world.ts'
+ import type { WorldIndex } from './game.ts'
+ 
+@@ -23,8 +23,8 @@ export interface CodexEntry {
+   name: Text
+   /** Render key (an item's or a creature's sprite). */
+   sprite?: string
+-  /** A person's look (their portrait) and type (their role picks a look when they have none). */
+-  look?: string
++  /** A person's look (their sprite and portrait, docs/looks.md) and type. */
++  look?: string | Look
+   type?: string
+   known: boolean
+   /** An item's kind (`weapon`, `food` … the second step of its type). */
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 7dab65c7..34c96d17 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -14,6 +14,7 @@ import { appear } from './appear.ts'
+ import { releaseSkill } from './bosses.ts'
+ import { WriteError } from './world.ts'
+ import { madeOf, qualityFor } from './recipes.ts'
++import { restyled } from './looks.ts'
+ 
+ /** How many things one effect makes at once at most, unless the world says (`params.spawnMax`). */
+ const SPAWN_MAX = 64
+@@ -56,6 +57,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   say: 'say {text, who?} — the host says a line ("@line": one of its own lines for the moment; "@given": its line for the item it was given); text fills {host} {actor} {target} {instrument} {other} {item} and {role.key}',
+   log: 'log {text} — a message line ({role} = names, {role.key} = that role\'s prop, {param.key} = an event param; "@line": what the host has written on it, its text and text_zh)',
+   emote: 'emote {mood: neutral|happy|sad|angry|surprised|shy} — an emote bubble over the host',
++  restyle: 'restyle {parts?, colors?} — the host\'s look changes (docs/looks.md): a part per slot of the world\'s look table (hair: "hair.bob"; null empties the slot), a colour per key (hair, skin, eyes, <slot>.<n>; a colour id or #rrggbb); its map sprite, its portrait and its look:* tags follow, and the change is its own from then on',
+   quest: 'quest {} — the host (a person) is spoken to about quests: business with the speaker (a quest to hand in, to take on, a talk goal) is told to the story; else the host says how a quest goes, or its line (quests.ts)',
+   quests: "quests {} — the story's: a quest's business it is told of is settled (notify what = quest: between the source, a giver, and the actor; what = defeat: the actor felled a thing of param type) — its facts change, the giver takes what was brought, the taker is told its reward; with no notice (the story's own pass), quests it has gone past are done, auto ones taken on, self ones completed",
+   learn: 'learn {book?} — book: from the book it holds (the event\'s item: its param skill), no points and no skills before it, the book used up; else the host learns what its act names: param skill (spending its skill points) or param profession (at a trainer; a change gives back the profession branch)',
+@@ -712,6 +714,9 @@ export class EffectRunner {
+       case 'emote':
+         if (host) w.fx.push({ t: 'emote', who: host.id, mood: eff.mood })
+         return
++      case 'restyle':
++        if (host && typeof host.look === 'object') w.setLook(host, restyled(host.look, { parts: eff.parts, colors: eff.colors }))
++        return
+     }
+   }
+ 
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index f79d2281..64db23e4 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -189,9 +189,10 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+     weather?: unknown
+     tiles?: Record<string, { terrain?: string; statuses?: Record<string, number>; statusBy?: Record<Id, Id> }>
+   }
+-  // how the player looks is the world's to say, not the save's (a save from before a new look gets it)
++  // how the player looks: their own once they have made one (a look record); a save from before looks were made
++  // of parts (a sheet's key) takes the world's
+   const p = w.get(s.player)
+-  if (p && index.player.look) p.look = index.player.look
++  if (p && index.player.look && typeof p.look !== 'object') p.look = structuredClone(index.player.look)
+   // Old saves acquire the world's initial profession; an explicit profession is never replaced.
+   if (p && p.props?.profession === undefined && index.player.props?.profession !== undefined) w.setProp(p, 'profession', index.player.props.profession)
+   for (const e of Object.values(s.entities)) {
+@@ -216,6 +217,10 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+       addTree(eng, n)
+       continue
+     }
++    // how they look is the world's to say, unless the world changed it (a restyle: `own`); a sheet's key kept
++    // from before looks were made of parts is the world's look now
++    delete (e.npc as { look?: unknown } | undefined)?.look
++    if (n.look && (typeof e.look !== 'object' || !e.look.own)) e.look = structuredClone(n.look)
+     if (e.npc && n.npc) {
+       e.npc.schedule = structuredClone(n.npc.schedule)
+       if (e.npc.person && n.npc.person?.schedules) e.npc.person.schedules = structuredClone(n.npc.person.schedules)
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index 787d0b65..05177eb4 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -31,3 +31,4 @@ export * from './profession.ts'
+ export * from './actives.ts'
+ export * from './quests.ts'
+ export * from './codex.ts'
++export * from './looks.ts'
+diff --git a/packages/engine/src/looks.ts b/packages/engine/src/looks.ts
+new file mode 100644
+index 00000000..fb021209
+--- /dev/null
++++ b/packages/engine/src/looks.ts
+@@ -0,0 +1,79 @@
++// Looks (docs/looks.md): what a body is drawn from. A look is a body, a part per slot and a colour per colour
++// key; the world's table (Ontology.looks) says which bodies, parts and colours there are. The engine checks a
++// look against the table and derives the look's tags from it (`look:*` on the bearer), so the tags, the map
++// sprite and the portrait all come from one record and cannot disagree. Pure: no pictures here.
++
++import type { Look, LookTable } from './types.ts'
++
++/** The prefix of the tags a look gives its bearer. */
++export const LOOK_TAG = 'look:'
++
++/** The colour a key of a look has: its own, else the part's default, else none. */
++export function lookColor(look: Look, key: string, table?: LookTable): string | undefined {
++  const own = look.colors[key]
++  if (own) return own
++  const dot = key.indexOf('.')
++  if (dot < 0 || !table) return undefined
++  const part = table.parts[look.parts[key.slice(0, dot)] ?? '']
++  return part?.colors?.[key.slice(dot + 1)]
++}
++
++/** The tags a look gives its bearer: its body's, its parts', and what its colours say of the keys they colour (silver hair: grey-haired). */
++export function lookTags(look: Look, table: LookTable): string[] {
++  const tags = new Set<string>(table.bodies[look.body]?.tags ?? [])
++  for (const id of Object.values(look.parts)) for (const t of table.parts[id]?.tags ?? []) tags.add(t)
++  const keys = new Set([...Object.keys(look.colors), ...Object.entries(look.parts).flatMap(([slot, id]) => Object.keys(table.parts[id]?.colors ?? {}).map((n) => `${slot}.${n}`))])
++  for (const key of keys) {
++    const c = lookColor(look, key, table)
++    for (const t of (c && table.colors[c]?.tags?.[key]) ?? []) tags.add(t)
++  }
++  return [...tags].sort()
++}
++
++/** What is wrong with a look against the table (nothing: an empty list). */
++export function lookProblems(look: Look, table: LookTable): string[] {
++  const out: string[] = []
++  if (!table.bodies[look.body]) out.push(`no body ${look.body}`)
++  for (const [slot, id] of Object.entries(look.parts)) {
++    const p = table.parts[id]
++    if (!p) out.push(`no part ${id}`)
++    else if (p.slot !== slot) out.push(`${id} is a ${p.slot}, not a ${slot}`)
++    else if (p.bodies && !p.bodies.includes(look.body)) out.push(`${id} is not drawn for the body ${look.body}`)
++  }
++  for (const [key, c] of Object.entries(look.colors)) {
++    const [slot] = key.split('.')
++    if (!['skin', 'hair', 'eyes'].includes(key) && !(key.includes('.') && look.parts[slot])) out.push(`colour key ${key} colours nothing`)
++    if (!/^#[0-9a-f]{6}$/i.test(c) && !table.colors[c]) out.push(`no colour ${c}`)
++  }
++  return out
++}
++
++/** A look with some parts and colours changed (`null`: the slot left empty). */
++export function restyled(look: Look, change: { body?: string; parts?: Record<string, string | null>; colors?: Record<string, string | null> }): Look {
++  const parts = { ...look.parts }
++  for (const [k, v] of Object.entries(change.parts ?? {})) v ? (parts[k] = v) : delete parts[k]
++  const colors = { ...look.colors }
++  for (const [k, v] of Object.entries(change.colors ?? {})) v ? (colors[k] = v) : delete colors[k]
++  return { body: change.body ?? look.body, parts, colors, own: true }
++}
++
++/** A short code of a look (the client's key for its pictures): the same look, the same code. */
++export function lookCode(look: Look): string {
++  const kv = (o: Record<string, string>) => Object.keys(o).sort().map((k) => `${k}=${o[k]}`).join(',')
++  return `${look.body}|${kv(look.parts)}|${kv(look.colors)}`
++}
++
++/** A look in plain words for the modder (its body, then each part in its colour): "woman; hair: bun (silver); …". */
++export function lookWords(look: Look, table: LookTable): string {
++  const en = (t: { en?: string } | string | undefined) => (typeof t === 'string' ? t : (t?.en ?? ''))
++  const name = (c: string | undefined) => (c ? (table.colors[c] ? en(table.colors[c].name) : c) : '')
++  const out = [en(table.bodies[look.body]?.name) || look.body]
++  for (const [slot, id] of Object.entries(look.parts)) {
++    const p = table.parts[id]
++    if (!p) continue
++    const key = p.uses?.includes('hair') && slot !== 'face' ? 'hair' : slot === 'face' ? 'eyes' : p.colors?.['1'] ? `${slot}.1` : undefined
++    const c = key && name(lookColor(look, key, table))
++    out.push(`${slot}: ${en(p.name)}${c ? ` (${c})` : ''}`)
++  }
++  return out.join('; ')
++}
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 1452df5c..2014b969 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -5,6 +5,7 @@
+ //   the base outcome is undefined → the held event replays.
+ // The engine is the trust boundary: patches are untrusted data until validated.
+ 
++import { lookWords } from './looks.ts'
+ import { EVENT_KINDS, OVERLAYS } from './types.ts'
+ import { PRIMITIVES, RESIDENT_ONLY } from './effects.ts'
+ import type { Engine, Resolution, UndefinedSink } from './engine.ts'
+@@ -43,6 +44,8 @@ export interface EntityInfo {
+   /** What it is made of (its material's category and hardness), and what it leaves when it breaks (world-model.md §8.1). */
+   material?: { id: string; category: string; hardness: number }
+   makeup?: { type: string; count: number; chance?: number }[]
++  /** How it looks, in words (a person's look, docs/looks.md): its body and each part in its colour. */
++  look?: string
+   /** Offset from the host's tile. */
+   at?: [number, number]
+ }
+@@ -707,6 +710,7 @@ function info(eng: Engine, role: string, v: View | undefined, origin?: { x: numb
+     props: v.props,
+     material: v.entity && w.materialOf(v.entity),
+     makeup: w.onto.resolve(v.type).makeup,
++    look: typeof v.entity?.look === 'object' && w.onto.data.looks ? lookWords(v.entity.look, w.onto.data.looks) : undefined,
+     at: p && origin ? [p.x - origin.x, p.y - origin.y] : undefined,
+   }
+ }
+@@ -1061,6 +1065,17 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (e.op === 'hurt' && e.element && !ctx.ontology.elements.includes(e.element)) errors.push(`${where}: unknown element "${e.element}"`)
+     if (e.op === 'goto' && !(e.hours > 0 && e.hours <= 12)) errors.push(`${where}: goto hours must be in (0, 12]`)
+     if (e.op === 'emote' && !['neutral', 'happy', 'sad', 'angry', 'surprised', 'shy'].includes(e.mood)) errors.push(`${where}: unknown mood "${e.mood}"`)
++    if (e.op === 'restyle') {
++      // a look's parts and colours are the world's look table's (docs/looks.md): a part in its own slot, a known colour
++      const table = ctx.ontology.looks
++      for (const [slot, id] of Object.entries(e.parts ?? {})) {
++        if (id === null) continue
++        const p = table?.parts[id]
++        if (!p) errors.push(`${where}: unknown look part "${id}"`)
++        else if (p.slot !== slot) errors.push(`${where}: ${id} is a ${p.slot}, not a ${slot}`)
++      }
++      for (const [key, c] of Object.entries(e.colors ?? {})) if (c !== null && !/^#[0-9a-f]{6}$/i.test(c) && !table?.colors[c]) errors.push(`${where}: unknown colour "${c}" for ${key}`)
++    }
+     if (e.op === 'emit') {
+       if (!IMPULSE_KINDS.has(e.impulse)) errors.push(`${where}: unknown impulse "${e.impulse}"`)
+       checkTo(e.to, `${where}.to`)
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 08cc5b15..33fc9ed0 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -2,7 +2,7 @@
+ 
+ import { nightHours, type Calendar } from './calendar.ts'
+ import type { Engine } from './engine.ts'
+-import type { Appearance, BossState, Dir, FxEvent, Id, LessonInput, PropValue, SceneState, Text } from './types.ts'
++import type { BossState, Look, Dir, FxEvent, Id, LessonInput, PropValue, SceneState, Text } from './types.ts'
+ import { SLOT_COUNT } from './controls.ts'
+ import { parseCellId } from './cells.ts'
+ import { skillsOf } from './progression.ts'
+@@ -40,8 +40,8 @@ export interface EntitySnap {
+   name: Text
+   hp?: number
+   maxHp?: number
+-  appearance?: Appearance
+-  look?: string
++  /** How it looks (docs/looks.md): a look record its sprite and portrait are drawn from, or a whole drawn sheet's key. */
++  look?: string | Look
+   hostile?: boolean
+   frozen?: boolean
+   element?: string
+@@ -305,8 +305,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       name: e.name ?? r.name ?? e.type.split('/').pop()!,
+       hp: w.prop(e, 'maxHp') !== undefined ? w.num(e, 'hp') : undefined,
+       maxHp: w.prop(e, 'maxHp') !== undefined ? w.num(e, 'maxHp', 1) : undefined,
+-      appearance: e.npc?.appearance ?? (e.id === w.state.player ? PLAYER_LOOK : e.npc ? PLAYER_LOOK : undefined),
+-      look: e.look ?? e.npc?.look,
++      look: e.look,
+       // whether it would set on the one at the keys (its factions, temper, foes): not whether it is chasing
+       // this moment (a bat that wheels away is no friend)
+       hostile: e.ai ? eng.hostileTo(e, w.player) : undefined,
+@@ -427,7 +426,6 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+   }
+ }
+ 
+-export const PLAYER_LOOK: Appearance = { skin: 1, hair: 2, hairStyle: 0, top: 0, bottom: 1 }
+ 
+ /** The marks over the people in view, and the player's quest log. */
+ function questsOf(eng: Engine, entities: EntitySnap[]): Frame['quests'] {
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index c3e41c7d..f7af1af6 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -238,6 +238,8 @@ export interface Ontology {
+   appear?: AppearDef[]
+   /** The order goals are tried in for a thing whose type does not say (world-model.md §6.10). */
+   goals?: string[]
++  /** The looks bodies are drawn from (docs/looks.md): bodies, parts, colours. */
++  looks?: LookTable
+ }
+ 
+ /**
+@@ -360,7 +362,7 @@ export interface Entity {
+   contents?: Id[]
+   /** Actors: the held item. */
+   held?: Id
+-  /** NPCs: schedule + appearance + role. */
++  /** NPCs: schedule + role. */
+   npc?: NpcData
+   /** Creatures: combat behaviour. */
+   ai?: AiData
+@@ -384,8 +386,12 @@ export interface Entity {
+   skillbar?: (string | null)[]
+   /** The player: the selected slot (what is held). */
+   selected?: number
+-  /** Render hint: a character look key from the client's asset catalogue. */
+-  look?: string
++  /**
++   * How an actor looks: a look record (its body, a part per slot and a colour per colour key; the map
++   * sprite, the portrait and the look's tags and words are all drawn from it, docs/looks.md), or the key of
++   * a whole drawn sheet in the client's catalogue (a figure no parts make: a skeleton, a statue).
++   */
++  look?: string | Look
+ }
+ 
+ export interface BossSkill {
+@@ -522,9 +528,6 @@ export interface NpcData {
+   role: string
+   home?: Pos
+   schedule: ScheduleEntry[]
+-  appearance?: Appearance
+-  /** Character look key (asset catalogue); preferred over `appearance` when present. */
+-  look?: string
+   lines?: Text[]
+   faction?: string
+   /** A person's record (docs/game-design.md §5); crowd NPCs may have none. */
+@@ -727,12 +730,60 @@ export interface SceneState {
+   line?: { who: Id; text: Text; mood?: Mood; card?: boolean }
+ }
+ 
+-export interface Appearance {
+-  skin: number // index into palettes; the art layer owns the actual colors
+-  hair: number
+-  hairStyle: number
+-  top: number
+-  bottom: number
++/**
++ * A look (docs/looks.md): what a body is drawn from — the one record its map sprite, its portrait and its
++ * look's tags and words all come from, so they cannot disagree. Parts and colours are the ontology's
++ * (`Ontology.looks`); their pictures are the client's.
++ */
++export interface Look {
++  /** The body (`LookTable.bodies`): its frame on the map and its bust in the portrait. */
++  body: string
++  /** A part per slot (`LookTable.parts`; the slot is the part's own): hair, face, outfit, hat, beard, mark, glasses… */
++  parts: Record<string, string>
++  /**
++   * A colour per colour key: `skin`, `hair`, `eyes`, and a part's own as `<slot>.<n>` (`outfit.1`); a colour of
++   * `LookTable.colors` by id, or `#rrggbb`. A key no colour is given for takes the part's default.
++   */
++  colors: Record<string, string>
++  /** Changed in the world (`restyle`): the world's own design of this person no longer replaces it on load. */
++  own?: boolean
++}
++
++/** A body a look may have: its sex and age as a body shows them, and what it says of its bearer. */
++export interface LookBodyDef {
++  name: Text
++  sex: 'female' | 'male'
++  age: 'child' | 'adult'
++  tags?: string[]
++}
++
++/** A part of a look: the slot it fills, the bodies it fits, the colour keys it is painted in, and its tags. */
++export interface LookPartDef {
++  slot: string
++  name: Text
++  /** The bodies it is drawn for (omitted: every body). */
++  bodies?: string[]
++  /** Its own colour keys' defaults (`1` → a colour id) and the shared keys it uses (`hair`, `skin`, `eyes`). */
++  colors?: Record<string, string>
++  uses?: ('skin' | 'hair' | 'eyes')[]
++  tags?: string[]
++}
++
++/** A named colour: what it is called, and the tags it gives the key it colours (silver hair → `look:grey-haired`). */
++export interface LookColorDef {
++  hex: string
++  name: Text
++  /** Families it is offered for: hair, skin, eyes, cloth, metal. */
++  for: string[]
++  tags?: Record<string, string[]>
++}
++
++/** The looks a world knows (Ontology.looks): bodies, parts and colours; the engine checks a look against it and derives its tags. */
++export interface LookTable {
++  slots: string[]
++  bodies: Record<string, LookBodyDef>
++  parts: Record<string, LookPartDef>
++  colors: Record<string, LookColorDef>
+ }
+ 
+ export interface AiData {
+@@ -1241,6 +1292,7 @@ export type Effect =
+   | { op: 'say'; text: Text; who?: RoleName }
+   | { op: 'log'; text: Text }
+   | { op: 'emote'; mood: Mood }
++  | { op: 'restyle'; parts?: Record<string, string | null>; colors?: Record<string, string | null> }
+ 
+ /**
+  * A rule's outcome: a condition tree whose leaves are effects (an empty list: no change),
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 3245554f..bc822996 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -1,5 +1,6 @@
+ // World: the mutable state plus derived indices (not serialized) for fast spatial queries.
+ 
++import { LOOK_TAG, lookProblems, lookTags } from './looks.ts'
+ import { calendarAt, type Calendar, type WeatherSpan, isNight } from './calendar.ts'
+ import { CELL_SPACES, cellId, parseCellId, splitLayers, type CellSpace, type Layers } from './cells.ts'
+ import { OntologyIndex } from './ontology.ts'
+@@ -9,6 +10,7 @@ import type {
+   Entity,
+   FxEvent,
+   Id,
++  Look,
+   MapData,
+   Place,
+   Pos,
+@@ -908,6 +910,7 @@ export class World {
+     const r = this.onto.resolve(e.type)
+     const tags = new Set(r.tags)
+     for (const t of e.tags ?? []) tags.add(t)
++    for (const t of this.lookTagsOf(e)) tags.add(t)
+     return {
+       ref,
+       type: e.type,
+@@ -971,7 +974,28 @@ export class World {
+   }
+ 
+   hasTag(e: Entity, tag: string): boolean {
+-    return (e.tags?.includes(tag) ?? false) || this.onto.resolve(e.type).tags.includes(tag)
++    return (e.tags?.includes(tag) ?? false) || this.onto.resolve(e.type).tags.includes(tag) || (tag.startsWith(LOOK_TAG) && this.lookTagsOf(e).includes(tag))
++  }
++
++  /** A thing's look changes (the `restyle` primitive): a valid look of the world's table, inside its outcome. */
++  setLook(e: Entity, look: Look): void {
++    this.guard('setLook', e)
++    const table = this.onto.data.looks
++    const wrong = table ? lookProblems(look, table) : []
++    if (wrong.length) throw new Error(`${e.id}: ${wrong.join('; ')}`)
++    e.look = look
++  }
++
++  private lookTags = new WeakMap<Look, string[]>()
++
++  /** The tags a thing's look gives it (docs/looks.md): derived from the look and the world's table, never kept. */
++  lookTagsOf(e: Entity): string[] {
++    const look = e.look
++    const table = this.onto.data.looks
++    if (!look || typeof look === 'string' || !table) return []
++    let t = this.lookTags.get(look)
++    if (!t) this.lookTags.set(look, (t = lookTags(look, table)))
++    return t
+   }
+ 
+   /** A thing's own prop changes (the engine's `setProp` adds the threshold events). */
+diff --git a/packages/tools/src/art/faces.ts b/packages/tools/src/art/faces.ts
+index 6fc93863..c3770682 100644
+--- a/packages/tools/src/art/faces.ts
++++ b/packages/tools/src/art/faces.ts
+@@ -13,7 +13,7 @@
+ //   npm run art:faces -- --sheet <dir>      (also review pages: each face's strip and its features marked)
+ 
+ import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+-import { join, relative, resolve } from 'node:path'
++import { join, relative, resolve, sep } from 'node:path'
+ import type { Mood } from '@lsw/engine'
+ import { OUT, png, readPng, writePng } from './png.ts'
+ 
+@@ -425,7 +425,7 @@ export function facesets(): string[] {
+       const p = join(dir, n)
+       if (statSync(p).isDirectory()) {
+         if (p !== resolve(OUT, 'Faces')) walk(p)
+-      } else if (/^Faceset\d*\.png$/.test(n)) found.push(p.startsWith(NA + '/') ? relative(NA, p) : relative(ASSETS, p))
++      } else if (/^Faceset\d*\.png$/.test(n)) found.push((p.startsWith(NA + sep) || p.startsWith(NA + '/') ? relative(NA, p) : relative(ASSETS, p)).split(sep).join('/'))
+     }
+   }
+   walk(join(NA, 'Actor'))
+diff --git a/packages/tools/src/art/looks/review.ts b/packages/tools/src/art/looks/review.ts
+new file mode 100644
+index 00000000..e267fab1
+--- /dev/null
++++ b/packages/tools/src/art/looks/review.ts
+@@ -0,0 +1,104 @@
++// A review sheet of the people's looks (docs/looks.md §4): each person's portrait and map sprite side by side,
++// composed by the client's own code from the manifest and the layers the pipeline cut — what a reviewer (and the
++// pipeline's next round) looks at.
++//
++//   npx tsx packages/tools/src/art/looks/review.ts <out.png> [mood]
++
++import { existsSync, readFileSync, writeFileSync } from 'node:fs'
++import { join } from 'node:path'
++import type { Look, Mood } from '@lsw/engine'
++import { PLAYER_LOOK, generateLook } from '@lsw/content'
++import { composePortrait, type LayerPixels, type PortraitManifest } from '../../../../client/src/assets/figure/portrait.ts'
++import { FH, FW, composeSprite } from '../../../../client/src/assets/figure/sprite.ts'
++import { PEOPLE } from '../../demo/people.ts'
++import { OUT, png, readPng } from '../png.ts'
++
++const ROOT = join(OUT, 'Looks', 'portrait')
++
++export function loadManifest(): PortraitManifest | undefined {
++  const p = join(ROOT, 'manifest.json')
++  return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as PortraitManifest) : undefined
++}
++
++const cache = new Map<string, LayerPixels>()
++export function layerFromDisk(file: string): LayerPixels | undefined {
++  if (!cache.has(file)) {
++    const a = join(ROOT, file + '.png')
++    const b = join(ROOT, file + '.z.png')
++    if (!existsSync(a) || !existsSync(b)) return undefined
++    cache.set(file, { paint: readPng(a).rgba, value: readPng(b).rgba })
++  }
++  return cache.get(file)
++}
++
++/** The people's looks as the world gives them (and the player's). */
++export function peopleLooks(): { id: string; look: Look }[] {
++  return [{ id: 'player', look: PLAYER_LOOK }, ...PEOPLE.map((p) => ({ id: p.id, look: generateLook(p.id, { sex: p.gender, age: p.age, role: p.role }, p.look) }))]
++}
++
++/** Downscale RGBA by an integer factor (box filter). */
++function shrink(src: Uint8ClampedArray, S: number, k: number): Uint8ClampedArray {
++  const s = S / k
++  const out = new Uint8ClampedArray(s * s * 4)
++  for (let y = 0; y < s; y++)
++    for (let x = 0; x < s; x++) {
++      const acc = [0, 0, 0, 0]
++      for (let dy = 0; dy < k; dy++)
++        for (let dx = 0; dx < k; dx++) {
++          const i = ((y * k + dy) * S + x * k + dx) * 4
++          const a = src[i + 3]
++          acc[0] += src[i] * a
++          acc[1] += src[i + 1] * a
++          acc[2] += src[i + 2] * a
++          acc[3] += a
++        }
++      const o = (y * s + x) * 4
++      out[o] = acc[3] ? acc[0] / acc[3] : 0
++      out[o + 1] = acc[3] ? acc[1] / acc[3] : 0
++      out[o + 2] = acc[3] ? acc[2] / acc[3] : 0
++      out[o + 3] = acc[3] / (k * k)
++    }
++  return out
++}
++
++if (process.argv[1]?.endsWith('review.ts')) {
++  const out = process.argv[2] ?? 'looks-review.png'
++  const mood = process.argv[3] as Mood | undefined
++  const m = loadManifest()
++  if (!m) throw new Error(`no manifest in ${ROOT}: run portrait/build.py first`)
++  const people = peopleLooks()
++  const k = 3
++  const P = m.size / k
++  const SP = 4
++  const cw = P + FW * SP + 16
++  const cols = 5
++  const rows = Math.ceil(people.length / cols)
++  const W = cols * cw
++  const H = rows * (P + 8)
++  const rgba = new Uint8Array(W * H * 4)
++  for (let i = 0; i < W * H; i++) rgba.set([226, 220, 206, 255], i * 4)
++  people.forEach(({ look }, n) => {
++    const ox = (n % cols) * cw
++    const oy = Math.floor(n / cols) * (P + 8)
++    const bust = shrink(composePortrait(m, look, mood, layerFromDisk), m.size, k)
++    const blend = (x: number, y: number, r: number, g: number, b: number, a: number) => {
++      const o = (y * W + x) * 4
++      const t = a / 255
++      rgba[o] = rgba[o] * (1 - t) + r * t
++      rgba[o + 1] = rgba[o + 1] * (1 - t) + g * t
++      rgba[o + 2] = rgba[o + 2] * (1 - t) + b * t
++    }
++    for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
++      const i = (y * P + x) * 4
++      if (bust[i + 3]) blend(ox + x, oy + y, bust[i], bust[i + 1], bust[i + 2], bust[i + 3])
++    }
++    const s = composeSprite(look)
++    for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
++      const i = (y * FW * 4 + x) * 4
++      if (!s[i + 3]) continue
++      for (let dy = 0; dy < SP; dy++) for (let dx = 0; dx < SP; dx++) blend(ox + P + 8 + x * SP + dx, oy + P - FH * SP + y * SP + dy, s[i], s[i + 1], s[i + 2], 255)
++    }
++  })
++  writeFileSync(out, png(W, H, rgba))
++  console.log(out, people.length, 'people')
++}
+diff --git a/packages/tools/src/art/looks/sheet.ts b/packages/tools/src/art/looks/sheet.ts
+new file mode 100644
+index 00000000..772026db
+--- /dev/null
++++ b/packages/tools/src/art/looks/sheet.ts
+@@ -0,0 +1,51 @@
++// A review sheet of looks' map sprites (docs/looks.md §4): every facing and walk frame, enlarged, on the
++// ground's green — what the art pipeline and the reviewer look at.
++//
++//   npx tsx packages/tools/src/art/looks/sheet.ts <out.png> [scale]
++
++import { readFileSync, writeFileSync } from 'node:fs'
++import type { Look } from '@lsw/engine'
++import { FH, FW, composeSprite } from '../../../../client/src/assets/figure/sprite.ts'
++import { png } from '../png.ts'
++
++export function spriteSheet(looks: Look[], scale = 6): { w: number; h: number; rgba: Uint8Array } {
++  const cw = FW * 4 * scale + 12
++  const ch = FH * 4 * scale + 12
++  const w = cw * looks.length + 12
++  const h = ch + 12
++  const rgba = new Uint8Array(w * h * 4)
++  for (let i = 0; i < w * h; i++) rgba.set([86, 120, 76, 255], i * 4)
++  looks.forEach((look, n) => {
++    const s = composeSprite(look)
++    for (let y = 0; y < FH * 4; y++)
++      for (let x = 0; x < FW * 4; x++) {
++        const k = (y * FW * 4 + x) * 4
++        if (!s[k + 3]) continue
++        for (let dy = 0; dy < scale; dy++)
++          for (let dx = 0; dx < scale; dx++) {
++            const X = 12 + n * cw + x * scale + dx
++            const Y = 12 + y * scale + dy
++            rgba.set([s[k], s[k + 1], s[k + 2], 255], (Y * w + X) * 4)
++          }
++      }
++  })
++  return { w, h, rgba }
++}
++
++if (process.argv[1]?.endsWith('sheet.ts')) {
++  const out = process.argv[2] ?? 'looks-sheet.png'
++  const scale = Number(process.argv[3] ?? 6)
++  const L = (body: string, parts: Record<string, string>, colors: Record<string, string>): Look => ({ body, parts, colors })
++  const looks: Look[] = process.argv[4]
++    ? JSON.parse(readFileSync(process.argv[4], 'utf8'))
++    : [
++        L('woman', { hair: 'hair.long', face: 'face.soft', outfit: 'outfit.dress' }, { skin: 'fair', hair: 'copper', eyes: 'leaf', 'outfit.1': 'woad', 'outfit.2': 'linen' }),
++        L('man', { hair: 'hair.short', face: 'face.keen', outfit: 'outfit.tunic' }, { skin: 'warm', hair: 'umber', eyes: 'bark', 'outfit.1': 'moss', 'outfit.2': 'umber', 'outfit.3': 'leather' }),
++        L('woman', { hair: 'hair.bob', face: 'face.bright', outfit: 'outfit.dress' }, { skin: 'light', hair: 'black', eyes: 'amber', 'outfit.1': 'madder', 'outfit.2': 'ivory' }),
++        L('woman', { hair: 'hair.bun', face: 'face.weary', outfit: 'outfit.dress' }, { skin: 'tan', hair: 'silver', eyes: 'storm', 'outfit.1': 'plum', 'outfit.2': 'undyed' }),
++        L('man', { hair: 'hair.short', face: 'face.stern', outfit: 'outfit.tunic' }, { skin: 'brown', hair: 'snow', eyes: 'sky', 'outfit.1': 'russet', 'outfit.2': 'slate', 'outfit.3': 'darkleather' }),
++      ]
++  const s = spriteSheet(looks, scale)
++  writeFileSync(out, png(s.w, s.h, s.rgba))
++  console.log(out, looks.map((l) => JSON.stringify(l)).join('\n'))
++}
+diff --git a/packages/tools/src/art/png.ts b/packages/tools/src/art/png.ts
+index 207d816e..9fefc46f 100644
+--- a/packages/tools/src/art/png.ts
++++ b/packages/tools/src/art/png.ts
+@@ -2,7 +2,7 @@
+ // for what it (or the project's illustrated art) wrote: 8-bit RGBA, not interlaced, any row filter.
+ 
+ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+-import { dirname, join, resolve } from 'node:path'
++import { dirname, isAbsolute, join, resolve } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { deflateSync, inflateSync } from 'node:zlib'
+ 
+@@ -57,7 +57,7 @@ export function writeIcon(path: string, grid: string[], palette: Record<string,
+ 
+ /** Read an 8-bit RGBA PNG (public/assets/lsw/<path>, or an absolute path): its size and pixels. */
+ export function readPng(path: string): { w: number; h: number; rgba: Uint8Array } {
+-  const d = readFileSync(path.startsWith('/') ? path : join(OUT, path))
++  const d = readFileSync(isAbsolute(path) ? path : join(OUT, path))
+   let i = 8
+   let w = 0
+   let h = 0
+diff --git a/packages/tools/src/demo/people/alberic.ts b/packages/tools/src/demo/people/alberic.ts
+index bfba0c36..45afed2f 100644
+--- a/packages/tools/src/demo/people/alberic.ts
++++ b/packages/tools/src/demo/people/alberic.ts
+@@ -8,7 +8,8 @@ export const alberic: PersonDef = {
+   id: 'npc.alberic',
+   role: 'steward',
+   name: { en: 'Alberic', zh: '阿尔贝里克' },
+-  look: 'AlbericHuman',
++  gender: 'male',
++  look: { parts: { hair: 'hair.tied', face: 'face.weary', outfit: 'outfit.coat', mark: 'mark.scar', beard: null, hat: null, age: null }, colors: { hair: 'snow', eyes: 'storm', skin: 'porcelain', 'outfit.1': 'ivory', 'outfit.2': 'slate', 'outfit.3': 'gold' } },
+   age: 341,
+   temperament: { personality: 'steadfast', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
+   ties: { 'npc.fennick': 'squire' },
+diff --git a/packages/tools/src/demo/people/bram.ts b/packages/tools/src/demo/people/bram.ts
+index 5d75a92d..d487cea8 100644
+--- a/packages/tools/src/demo/people/bram.ts
++++ b/packages/tools/src/demo/people/bram.ts
+@@ -10,7 +10,8 @@ export const bram: PersonDef = {
+   id: 'npc.bram',
+   role: 'trainer',
+   name: { en: 'Bram', zh: '布拉姆' },
+-  look: 'Master',
++  gender: 'male',
++  look: { parts: { hair: 'hair.thin', face: 'face.stern', outfit: 'outfit.gi', beard: 'beard.moustache', hat: null }, colors: { hair: 'steelgrey', eyes: 'storm', skin: 'warm', 'outfit.1': 'undyed', 'outfit.2': 'umber' } },
+   age: 61,
+   temperament: { personality: 'stern', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.tobin': 'the peddler who talks through his drills' },
+diff --git a/packages/tools/src/demo/people/brin.ts b/packages/tools/src/demo/people/brin.ts
+index 90447612..33a7e2f6 100644
+--- a/packages/tools/src/demo/people/brin.ts
++++ b/packages/tools/src/demo/people/brin.ts
+@@ -8,7 +8,8 @@ export const brin: PersonDef = {
+   id: 'npc.brin',
+   role: 'herder',
+   name: { en: 'Brin', zh: '布琳' },
+-  look: 'Villager4',
++  gender: 'female',
++  look: { parts: { hair: 'hair.ponytail', face: 'face.bright', outfit: 'outfit.workdress', hat: 'hat.straw', mark: 'mark.freckles' }, colors: { hair: 'honey', eyes: 'leaf', skin: 'light', 'outfit.1': 'ochre' } },
+   age: 24,
+   temperament: { personality: 'steady', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/courier.ts b/packages/tools/src/demo/people/courier.ts
+index 81dc767e..d8213196 100644
+--- a/packages/tools/src/demo/people/courier.ts
++++ b/packages/tools/src/demo/people/courier.ts
+@@ -7,7 +7,8 @@ export const courier: PersonDef = {
+   id: 'npc.courier',
+   role: 'priest',
+   name: { en: 'Church Courier', zh: '圣教信使' },
+-  look: 'Monk',
++  gender: 'male',
++  look: { parts: { hair: 'hair.swept', face: 'face.keen', outfit: 'outfit.vestment', beard: null, hat: null }, colors: { hair: 'honey', eyes: 'sky', skin: 'fair', 'outfit.1': 'ivory', 'outfit.2': 'indigo' } },
+   age: 27,
+   temperament: { personality: 'formal', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/edda.ts b/packages/tools/src/demo/people/edda.ts
+index 1da52960..233f5ebb 100644
+--- a/packages/tools/src/demo/people/edda.ts
++++ b/packages/tools/src/demo/people/edda.ts
+@@ -8,7 +8,8 @@ export const edda: PersonDef = {
+   id: 'npc.edda',
+   role: 'farmer',
+   name: { en: 'Edda', zh: '艾达' },
+-  look: 'Villager5',
++  gender: 'female',
++  look: { parts: { hair: 'hair.ponytail', face: 'face.weary', outfit: 'outfit.workdress', hat: 'hat.kerchief' }, colors: { hair: 'umber', eyes: 'bark', skin: 'tan', 'outfit.1': 'moss', 'hat.1': 'russet' } },
+   age: 44,
+   temperament: { personality: 'stubborn', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/fennick.ts b/packages/tools/src/demo/people/fennick.ts
+index 3f3ad62c..7e38620b 100644
+--- a/packages/tools/src/demo/people/fennick.ts
++++ b/packages/tools/src/demo/people/fennick.ts
+@@ -7,7 +7,8 @@ export const fennick: PersonDef = {
+   id: 'npc.fennick',
+   role: 'guard',
+   name: { en: 'Fennick', zh: '芬尼克' },
+-  look: 'KnightGold',
++  gender: 'male',
++  look: { parts: { hair: 'hair.swept', face: 'face.soft', outfit: 'outfit.plate', beard: 'beard.moustache', hat: null }, colors: { hair: 'snow', eyes: 'sky', skin: 'fair', 'outfit.1': 'ivory', 'outfit.2': 'gold', 'outfit.3': 'steel' } },
+   age: 62,
+   temperament: { personality: 'weary', manner: 'rough', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.severin': 'knew him' },
+diff --git a/packages/tools/src/demo/people/garrick.ts b/packages/tools/src/demo/people/garrick.ts
+index 33dc7eb7..b6dbed0f 100644
+--- a/packages/tools/src/demo/people/garrick.ts
++++ b/packages/tools/src/demo/people/garrick.ts
+@@ -9,7 +9,8 @@ export const garrick: PersonDef = {
+   id: 'npc.garrick',
+   role: 'smith',
+   name: { en: 'Garrick', zh: '加里克' },
+-  look: 'Hunter',
++  gender: 'male',
++  look: { parts: { hair: 'hair.cropped', face: 'face.stern', outfit: 'outfit.apron', beard: 'beard.full', mark: 'mark.scar', hat: null }, colors: { hair: 'black', eyes: 'bark', skin: 'tan' } },
+   age: 46,
+   temperament: { personality: 'gruff', manner: 'rough', social: 'reserved', outlook: 'hopeful' },
+   ties: { 'npc.mara': 'the elder who pays for his coal' },
+diff --git a/packages/tools/src/demo/people/gus.ts b/packages/tools/src/demo/people/gus.ts
+index 3c6dcc03..efd358ff 100644
+--- a/packages/tools/src/demo/people/gus.ts
++++ b/packages/tools/src/demo/people/gus.ts
+@@ -20,7 +20,8 @@ export const gus: PersonDef = {
+   id: 'npc.gus',
+   role: 'farmer',
+   name: { en: 'Gus', zh: '格斯' },
+-  look: 'Villager4',
++  gender: 'male',
++  look: { parts: { hair: 'hair.short', face: 'face.weary', outfit: 'outfit.workshirt', beard: 'beard.stubble', hat: 'hat.straw' }, colors: { hair: 'steelgrey', eyes: 'bark', skin: 'tan', 'outfit.1': 'linen', 'outfit.2': 'umber' } },
+   age: 51,
+   temperament: { personality: 'gruff', manner: 'rough', social: 'reserved', outlook: 'hopeful' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/hesper.ts b/packages/tools/src/demo/people/hesper.ts
+index db829d80..985ac192 100644
+--- a/packages/tools/src/demo/people/hesper.ts
++++ b/packages/tools/src/demo/people/hesper.ts
+@@ -11,7 +11,8 @@ export const hesper: PersonDef = {
+   id: 'npc.hesper',
+   role: 'ferrykeeper',
+   name: { en: 'Hesper', zh: '赫斯珀' },
+-  look: 'OldWoman',
++  gender: 'female',
++  look: { parts: { hair: 'hair.bun', face: 'face.weary', outfit: 'outfit.oilcloth', hat: 'hat.kerchief' }, colors: { hair: 'steelgrey', eyes: 'storm', skin: 'tan', 'outfit.1': 'ochre', 'outfit.2': 'umber', 'hat.1': 'slate' } },
+   age: 64,
+   temperament: { personality: 'stubborn', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.tobin': 'owes her last autumn\'s fare' },
+diff --git a/packages/tools/src/demo/people/holt.ts b/packages/tools/src/demo/people/holt.ts
+index 07339b26..3dcaff5f 100644
+--- a/packages/tools/src/demo/people/holt.ts
++++ b/packages/tools/src/demo/people/holt.ts
+@@ -7,7 +7,8 @@ export const holt: PersonDef = {
+   id: 'npc.holt',
+   role: 'guard',
+   name: { en: 'Holt', zh: '霍尔特' },
+-  look: 'Knight',
++  gender: 'male',
++  look: { parts: { hair: 'hair.short', face: 'face.keen', outfit: 'outfit.gambeson', hat: null, beard: null }, colors: { hair: 'umber', eyes: 'storm', skin: 'light', 'outfit.1': 'madder' } },
+   age: 38,
+   temperament: { personality: 'dutiful', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/ilse.ts b/packages/tools/src/demo/people/ilse.ts
+index 976645bf..bc7035bb 100644
+--- a/packages/tools/src/demo/people/ilse.ts
++++ b/packages/tools/src/demo/people/ilse.ts
+@@ -7,7 +7,8 @@ export const ilse: PersonDef = {
+   id: 'npc.ilse',
+   role: 'priest',
+   name: { en: 'Sister Ilse', zh: '伊尔丝修女' },
+-  look: 'Monk2',
++  gender: 'female',
++  look: { parts: { face: 'face.soft', outfit: 'outfit.vestment', hat: 'hat.hood' }, colors: { hair: 'steelgrey', eyes: 'storm', skin: 'fair', 'outfit.1': 'ivory', 'outfit.2': 'madder', 'hat.1': 'ivory' } },
+   age: 56,
+   temperament: { personality: 'serene', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
+   ties: { 'npc.rowan': 'old friend', 'npc.severin': 'raised him' },
+diff --git a/packages/tools/src/demo/people/joss.ts b/packages/tools/src/demo/people/joss.ts
+index 65262b95..ca65ec59 100644
+--- a/packages/tools/src/demo/people/joss.ts
++++ b/packages/tools/src/demo/people/joss.ts
+@@ -7,7 +7,8 @@ export const joss: PersonDef = {
+   id: 'npc.joss',
+   role: 'villager',
+   name: { en: 'Joss', zh: '乔斯' },
+-  look: 'Villager4',
++  gender: 'male',
++  look: { parts: { hair: 'hair.swept', face: 'face.keen', outfit: 'outfit.workshirt', beard: 'beard.moustache', hat: null }, colors: { hair: 'steelgrey', eyes: 'sky', skin: 'light', 'outfit.1': 'woad', 'outfit.2': 'slate' } },
+   age: 58,
+   temperament: { personality: 'precise', manner: 'rough', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.hesper': 'friend of her husband' },
+diff --git a/packages/tools/src/demo/people/lina.ts b/packages/tools/src/demo/people/lina.ts
+index 047bbcc6..82397aa6 100644
+--- a/packages/tools/src/demo/people/lina.ts
++++ b/packages/tools/src/demo/people/lina.ts
+@@ -7,7 +7,8 @@ export const lina: PersonDef = {
+   id: 'npc.lina',
+   role: 'villager',
+   name: { en: 'Lina', zh: '莉娜' },
+-  look: 'Woman',
++  gender: 'female',
++  look: { parts: { hair: 'hair.braid', face: 'face.soft', outfit: 'outfit.dress', hat: null, mark: null }, colors: { hair: 'chestnut', eyes: 'leaf', skin: 'fair', 'outfit.1': 'moss' } },
+   age: 24,
+   temperament: { personality: 'brave', manner: 'polite', social: 'outgoing', outlook: 'hopeful' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/mara.ts b/packages/tools/src/demo/people/mara.ts
+index 4e75b0f1..0fed6831 100644
+--- a/packages/tools/src/demo/people/mara.ts
++++ b/packages/tools/src/demo/people/mara.ts
+@@ -7,7 +7,8 @@ export const mara: PersonDef = {
+   id: 'npc.mara',
+   role: 'elder',
+   name: { en: 'Mara', zh: '玛拉' },
+-  look: 'Woman',
++  gender: 'female',
++  look: { parts: { hair: 'hair.bun', face: 'face.weary', outfit: 'outfit.shawl', hat: null }, colors: { hair: 'snow', eyes: 'bark', skin: 'light', 'outfit.1': 'plum', 'outfit.2': 'undyed' } },
+   age: 71,
+   temperament: { personality: 'steady', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.garrick': 'the smith she trusts with the village gate', 'npc.wren': 'the herbalist she taught her letters' },
+diff --git a/packages/tools/src/demo/people/marta.ts b/packages/tools/src/demo/people/marta.ts
+index 611e1a4b..f0531fc4 100644
+--- a/packages/tools/src/demo/people/marta.ts
++++ b/packages/tools/src/demo/people/marta.ts
+@@ -7,7 +7,8 @@ export const marta: PersonDef = {
+   id: 'npc.marta',
+   role: 'innkeeper',
+   name: { en: 'Marta', zh: '玛尔塔' },
+-  look: 'Woman',
++  gender: 'female',
++  look: { parts: { hair: 'hair.bun', face: 'face.soft', outfit: 'outfit.workdress', hat: null }, colors: { hair: 'chestnut', eyes: 'hazel', skin: 'warm', 'outfit.1': 'madder', 'outfit.2': 'linen' } },
+   age: 44,
+   temperament: { personality: 'warm', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/mia.ts b/packages/tools/src/demo/people/mia.ts
+index 0ae08ef6..c07a08b4 100644
+--- a/packages/tools/src/demo/people/mia.ts
++++ b/packages/tools/src/demo/people/mia.ts
+@@ -7,7 +7,8 @@ export const mia: PersonDef = {
+   id: 'npc.mia',
+   role: 'villager',
+   name: { en: 'Mia', zh: '米娅' },
+-  look: 'Child',
++  gender: 'female',
++  look: { parts: { hair: 'hair.pigtails', face: 'face.child', outfit: 'outfit.pinafore', mark: 'mark.freckles' }, colors: { hair: 'honey', eyes: 'sky', skin: 'light', 'outfit.1': 'rose' } },
+   age: 9,
+   temperament: { personality: 'bright', manner: 'polite', social: 'outgoing', outlook: 'hopeful' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/nessa.ts b/packages/tools/src/demo/people/nessa.ts
+index de0782cb..a5ae91ed 100644
+--- a/packages/tools/src/demo/people/nessa.ts
++++ b/packages/tools/src/demo/people/nessa.ts
+@@ -7,7 +7,8 @@ export const nessa: PersonDef = {
+   id: 'npc.nessa',
+   role: 'scholar',
+   name: { en: 'Nessa Quill', zh: '奈莎·奎尔' },
+-  look: 'Princess',
++  gender: 'female',
++  look: { parts: { hair: 'hair.bob', face: 'face.keen', outfit: 'outfit.coat', glasses: 'glasses.round', hat: null }, colors: { hair: 'raven', eyes: 'violet', skin: 'porcelain', 'outfit.1': 'indigo' } },
+   age: 31,
+   temperament: { personality: 'restless', manner: 'polite', social: 'outgoing', outlook: 'wary' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/oskar.ts b/packages/tools/src/demo/people/oskar.ts
+index 5847d759..33f68bc1 100644
+--- a/packages/tools/src/demo/people/oskar.ts
++++ b/packages/tools/src/demo/people/oskar.ts
+@@ -7,7 +7,8 @@ export const oskar: PersonDef = {
+   id: 'npc.oskar',
+   role: 'villager',
+   name: { en: 'Oskar', zh: '奥斯卡' },
+-  look: 'OldMan',
++  gender: 'male',
++  look: { parts: { hair: 'hair.thin', face: 'face.weary', outfit: 'outfit.tunic', beard: 'beard.full', hat: null }, colors: { hair: 'snow', eyes: 'hazel', skin: 'warm', 'outfit.1': 'moss', 'outfit.2': 'umber' } },
+   age: 63,
+   temperament: { personality: 'stubborn', manner: 'rough', social: 'reserved', outlook: 'wary' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/pell.ts b/packages/tools/src/demo/people/pell.ts
+index c15b2921..3cc821e8 100644
+--- a/packages/tools/src/demo/people/pell.ts
++++ b/packages/tools/src/demo/people/pell.ts
+@@ -7,7 +7,8 @@ export const pell: PersonDef = {
+   id: 'npc.pell',
+   role: 'child',
+   name: { en: 'Pell', zh: '佩尔' },
+-  look: 'Boy',
++  gender: 'male',
++  look: { parts: { hair: 'hair.tuft', face: 'face.child', outfit: 'outfit.smock', mark: 'mark.freckles' }, colors: { hair: 'umber', eyes: 'bark', skin: 'warm', 'outfit.1': 'woad' } },
+   age: 9,
+   temperament: { personality: 'dreamy', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
+   ties: { 'npc.marta': 'aunt' },
+diff --git a/packages/tools/src/demo/people/rowan.ts b/packages/tools/src/demo/people/rowan.ts
+index 04ff313b..e98fa530 100644
+--- a/packages/tools/src/demo/people/rowan.ts
++++ b/packages/tools/src/demo/people/rowan.ts
+@@ -7,7 +7,8 @@ export const rowan: PersonDef = {
+   id: 'npc.rowan',
+   role: 'villager',
+   name: { en: 'Rowan', zh: '罗万' },
+-  look: 'OldMan2',
++  gender: 'male',
++  look: { parts: { hair: 'hair.swept', face: 'face.weary', outfit: 'outfit.tunic', beard: 'beard.full', hat: null }, colors: { hair: 'silver', eyes: 'hazel', skin: 'light', 'outfit.1': 'umber', 'outfit.2': 'slate' } },
+   age: 67,
+   temperament: { personality: 'grave', manner: 'polite', social: 'reserved', outlook: 'wary' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/severin.ts b/packages/tools/src/demo/people/severin.ts
+index bca84410..152f17f3 100644
+--- a/packages/tools/src/demo/people/severin.ts
++++ b/packages/tools/src/demo/people/severin.ts
+@@ -8,7 +8,8 @@ export const severin: PersonDef = {
+   id: 'npc.severin',
+   role: 'stranger',
+   name: { en: 'The Grey Man', zh: '灰衣人' },
+-  look: 'NinjaGray',
++  gender: 'male',
++  look: { parts: { face: 'face.keen', outfit: 'outfit.cloak', hat: 'hat.hood', beard: 'beard.stubble', hair: 'hair.short' }, colors: { hair: 'steelgrey', eyes: 'storm', skin: 'light', 'outfit.1': 'charcoal', 'outfit.2': 'slate', 'hat.1': 'charcoal' } },
+   age: 40,
+   temperament: { personality: 'grim', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.ilse': 'raised by her' },
+diff --git a/packages/tools/src/demo/people/tam.ts b/packages/tools/src/demo/people/tam.ts
+index 475c9745..740fbb7a 100644
+--- a/packages/tools/src/demo/people/tam.ts
++++ b/packages/tools/src/demo/people/tam.ts
+@@ -7,7 +7,8 @@ export const tam: PersonDef = {
+   id: 'npc.tam',
+   role: 'miller',
+   name: { en: 'Tam', zh: '塔姆' },
+-  look: 'Villager3',
++  gender: 'male',
++  look: { parts: { hair: 'hair.short', face: 'face.weary', outfit: 'outfit.workshirt', beard: 'beard.stubble', hat: 'hat.cap' }, colors: { hair: 'steelgrey', eyes: 'hazel', skin: 'light', 'outfit.1': 'undyed', 'outfit.2': 'slate', 'hat.1': 'linen' } },
+   age: 52,
+   temperament: { personality: 'steady', manner: 'plain', social: 'outgoing', outlook: 'wary' },
+   ties: {},
+diff --git a/packages/tools/src/demo/people/tobin.ts b/packages/tools/src/demo/people/tobin.ts
+index 5a86f9ea..94406203 100644
+--- a/packages/tools/src/demo/people/tobin.ts
++++ b/packages/tools/src/demo/people/tobin.ts
+@@ -12,7 +12,8 @@ export const tobin: PersonDef = {
+   id: 'npc.tobin',
+   role: 'peddler',
+   name: { en: 'Tobin', zh: '托宾' },
+-  look: 'Villager2',
++  gender: 'male',
++  look: { parts: { hair: 'hair.messy', face: 'face.bright', outfit: 'outfit.travel', hat: 'hat.cap', beard: null }, colors: { hair: 'chestnut', eyes: 'amber', skin: 'warm', 'outfit.1': 'russet', 'hat.1': 'mustard' } },
+   age: 34,
+   temperament: { personality: 'chatty', manner: 'polite', social: 'outgoing', outlook: 'hopeful' },
+   ties: { 'npc.hesper': 'the ferrykeeper he owes a fare' },
+diff --git a/packages/tools/src/demo/people/wren.ts b/packages/tools/src/demo/people/wren.ts
+index cea851a3..986fb9bf 100644
+--- a/packages/tools/src/demo/people/wren.ts
++++ b/packages/tools/src/demo/people/wren.ts
+@@ -9,7 +9,8 @@ export const wren: PersonDef = {
+   id: 'npc.wren',
+   role: 'herbalist',
+   name: { en: 'Wren', zh: '雷恩' },
+-  look: 'SorcererOrange',
++  gender: 'female',
++  look: { parts: { hair: 'hair.wavy', face: 'face.bright', outfit: 'outfit.robe', hat: null, glasses: null }, colors: { hair: 'auburn', eyes: 'leaf', skin: 'fair', 'outfit.1': 'forest' } },
+   age: 23,
+   temperament: { personality: 'curious', manner: 'polite', social: 'outgoing', outlook: 'hopeful' },
+   ties: { 'npc.mara': 'the elder who taught her letters' },
+diff --git a/packages/tools/src/demo/person.ts b/packages/tools/src/demo/person.ts
+index ef9e2882..ad820b6a 100644
+--- a/packages/tools/src/demo/person.ts
++++ b/packages/tools/src/demo/person.ts
+@@ -3,6 +3,7 @@
+ // `npc.person` (PersonData) for the engine.
+ 
+ import type { LineDef, Mood, Selector, Text, WorkDef } from '@lsw/engine'
++import type { LookPins } from '@lsw/content'
+ import type { ItemSpec } from './builder.ts'
+ 
+ /**
+@@ -17,8 +18,10 @@ export interface PersonDef {
+   id: string
+   role: string
+   name: Text
+-  /** Character look key (client catalog.characters). */
+-  look: string
++  /** Their sex as their body shows it (docs/looks.md): the looks generator weighs parts by it. */
++  gender: 'female' | 'male'
++  /** What the author chose of their look (docs/looks.md): a body, parts and colours; the rest is drawn from their id. */
++  look?: LookPins
+   age: number
+   temperament: { personality: string; manner: 'polite' | 'plain' | 'rough'; social: 'outgoing' | 'reserved'; outlook: 'hopeful' | 'wary' }
+   /** npc id → relation, from this person's side. */
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index a616d37a..d1e77119 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -10,8 +10,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+ import { dirname, join, resolve } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { tickAt, type AiData, type Entity, type MapMeta, type Pos, type StepDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@lsw/engine'
+-import { BOSSES, CH1_QUESTS, HAVEN_QUESTS, codexEntries, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_AT_FOOT, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, type RawChunk } from '@lsw/content'
+-import { CATALOG } from '../../../client/src/assets/catalog.ts'
++import { BOSSES, CH1_QUESTS, HAVEN_QUESTS, codexEntries, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_AT_FOOT, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, PLAYER_LOOK, generateLook, type RawChunk } from '@lsw/content'
+ import { MapBuilder, itemOf, linkEdge, reseed, rng } from './builder.ts'
+ import { GROUND_YIELD, appears, clump, lay } from './kit.ts'
+ import { plantGarden } from './garden.ts'
+@@ -432,10 +431,11 @@ function person(p: PersonDef, at: (name: string) => Pos): Entity {
+     ...(p.tags && { tags: p.tags }),
+     // what they carry (addTree puts it in their bag)
+     ...(p.items && { _items: p.items.map((spec, i) => ({ id: `${p.id}.item${i}`, ...itemOf(spec), place: { on: 'inside' as const, holder: p.id } })) }),
++    // how they look: what the author chose, the rest drawn from their id (docs/looks.md)
++    look: generateLook(p.id, { sex: p.gender, age: p.age, role: p.role }, p.look),
+     npc: {
+       role: p.role,
+       schedule,
+-      look: p.look,
+       lines: p.lines.filter((l) => l.key === 'default').map((l) => l.text),
+       faction: 'ford',
+       person: { temperament: p.temperament, ties: p.ties, lines: p.lines, schedules },
+@@ -662,7 +662,8 @@ export function buildFord(): FordWorld {
+       name: L('You', '你'),
+       place: { on: 'none' },
+       facing: 'down',
+-      look: CATALOG.roles.player?.[0] ?? 'NinjaMasked',
++      // the look a new game starts from (the new-game panel lets one make one's own)
++      look: PLAYER_LOOK,
+       // a little hungry: the first thing the mountain teaches is to eat
+       props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2, quest: 0, prologue: 0, hunger: 12 },
+     },
+diff --git a/packages/wiki/src/build.ts b/packages/wiki/src/build.ts
+index 3f4cbcc4..c5bb493b 100644
+--- a/packages/wiki/src/build.ts
++++ b/packages/wiki/src/build.ts
+@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { TERRAIN_CHARS } from '@lsw/content'
+ import { decodePng, encodePng, shrink } from './png.ts'
++import { lookPngs, lookUrls } from './looks.ts'
+ import { pageHtml } from './layout.ts'
+ import { renderMap } from './render-map.ts'
+ import { plain } from './markup.ts'
+@@ -57,6 +58,15 @@ export function writeSite(b: Built, out: string): void {
+     try { png = renderMap(b.game, m.id).png } catch (e) { console.warn(`地图 ${m.id} 画不出来，改用地形色：${(e as Error).message}`); png = mapPng(b, m.map) }
+     writeFileSync(join(out, '_', 'maps', `${m.id}.png`), png)
+   }
++  // each person's look as the game draws it (docs/looks.md): the portrait and the sprite
++  mkdirSync(join(out, '_', 'looks'), { recursive: true })
++  for (const p of [...b.game.people.map((p) => ({ look: p.look })), ...b.game.lookParts.map((l) => ({ look: l.sample }))]) {
++    if (typeof p.look !== 'object') continue
++    const urls = lookUrls(p.look)
++    const { face, body } = lookPngs(p.look)
++    if (face) writeFileSync(join(out, urls.face.replace('/wiki/', '')), face)
++    writeFileSync(join(out, urls.body.replace('/wiki/', '')), body)
++  }
+   // the team's images (wiki/images), and the setting's illustrations (assets/concept), scaled for the web
+   const img = join(out, '_', 'img')
+   mkdirSync(img, { recursive: true })
+diff --git a/packages/wiki/src/game.ts b/packages/wiki/src/game.ts
+index 11513c58..f4ff84a9 100644
+--- a/packages/wiki/src/game.ts
++++ b/packages/wiki/src/game.ts
+@@ -5,18 +5,19 @@
+ import {
+   APPEAR_EVERY, BOON_REACH, CODEX_SIGHT, HUNGER_EFFECT_EVERY, HUNGER_EVERY, HUNGRY_BELOW, HUNGRY_PACE, MAGNET, PROFESSION_LEVEL,
+   ROW, SLOT_COUNT, TICKS_PER_HOUR, TICKS_PER_MINUTE, nightHours,
+-  type BossDef, type Entity, type PlacementRecipe, type QuestDef, type Recipe, type SkillDef, type StatusDef, type TerrainDef, type Text, type TypeDef,
++  type BossDef, type Entity, type Look, type PlacementRecipe, type QuestDef, type Recipe, type SkillDef, type StatusDef, type TerrainDef, type Text, type TypeDef,
+ } from '@lsw/engine'
+ import {
+   BOONS, BOSSES, COIN, EFFICIENCY, ELEMENT_NAMES, ELEMENTS, FALL_DAMAGE, FED_FOR, FORMS, LAYS_EVERY, LEGENDARY_ARMS, MATERIALS, NIGHT_CAP, NIGHT_EVERY, PLACEMENTS,
+   QUALITIES, RECIPES, RECOVERY, RELICS, ROOM_SIZE, SAFE_FALL, SKILL_BRANCHES, SKILL_DIRECTIONS, SKILL_PROFESSIONS, SKILLS, STOREYS, TERRAIN_CHARS,
+-  TERRAINS, TREE_GROWS, VOW_TRAITS, buildOntology, type Form,
++  TERRAINS, TREE_GROWS, VOW_TRAITS, buildOntology, type Form, LOOK_BODIES, LOOK_PARTS,
+ } from '@lsw/content'
+ import { buildFord } from '../../tools/src/demo/world.ts'
+ import { PEOPLE } from '../../tools/src/demo/people.ts'
+ import type { PersonDef } from '../../tools/src/demo/person.ts'
+ import { CATALOG } from '../../client/src/assets/catalog.ts'
+ import { pngSize } from './png.ts'
++import { FACE_PX, lookUrls } from './looks.ts'
+ 
+ export const zh = (t?: Text | string): string => (t == null ? '' : typeof t === 'string' ? t : t.zh || t.en)
+ export const enOf = (t?: Text | string): string => (t == null ? '' : typeof t === 'string' ? t : t.en)
+@@ -24,7 +25,7 @@ export const enOf = (t?: Text | string): string => (t == null ? '' : typeof t ==
+ // ------------------------------------------------------------------------------------------ sprites
+ 
+ /** A picture on the page: a rectangle of an image the game itself serves (/assets/…). */
+-export interface Sprite { url: string; x: number; y: number; w: number; h: number; iw: number; ih: number }
++export interface Sprite { url: string; x: number; y: number; w: number; h: number; iw: number; ih: number; /** drawn smooth (a painted portrait), not as pixels */ smooth?: boolean }
+ 
+ const ASSETS = new URL('../../client/public/assets/', import.meta.url)
+ const assetPath = (img: string) => (img.startsWith('lsw/') ? img : `na/${img}`)
+@@ -117,7 +118,8 @@ export interface PersonEnt extends Ent {
+   role: string
+   roleZh: string
+   age?: number
+-  look?: string
++  /** How they look (docs/looks.md): a look record (the game composes both pictures from it), or a drawn sheet's key. */
++  look?: string | Look
+   face?: Sprite
+   body?: Sprite
+   /** Where they are when the world begins. */
+@@ -190,10 +192,39 @@ export interface Game {
+   placed: Map<string, Map<string, number>>
+   /** Where a map's place on the world map is. */
+   mapOf: (id: string) => MapEnt | undefined
++  /** The look parts (docs/looks.md), each with a sample look that wears it and its two pictures. */
++  lookParts: LookPartEnt[]
+   typeName: (type: string) => string
+   entOfType: (type: string) => Ent | undefined
+ }
+ 
++/** A look part on the wiki: what it is, and a sample look that wears it (its portrait and sprite). */
++export interface LookPartEnt {
++  id: string
++  slot: string
++  name: Text
++  say: Text
++  tags: string[]
++  bodies: string[]
++  sample: Look
++  face: Sprite
++  body: Sprite
++}
++
++/** A sample look for a part: the part on a plain body (the first it is drawn for), in plain colours. */
++function sampleLook(id: string): Look {
++  const p = LOOK_PARTS[id]
++  const body = p.bodies?.[0] ?? 'woman'
++  const child = LOOK_BODIES[body]?.age === 'child'
++  const parts: Record<string, string> = {
++    face: child ? 'face.child' : 'face.soft',
++    outfit: { woman: 'outfit.dress', man: 'outfit.tunic', girl: 'outfit.pinafore', boy: 'outfit.smock' }[body] ?? 'outfit.dress',
++  }
++  if (p.slot !== 'hair' && p.slot !== 'hat') parts.hair = child ? 'hair.childbob' : body === 'man' ? 'hair.short' : 'hair.bob'
++  parts[p.slot] = id
++  return { body, parts, colors: { skin: 'light', hair: 'chestnut', eyes: 'hazel' } }
++}
++
+ // item groups: the codex's (the game's own grouping, client ui/menu.ts GROUPS)
+ export const ITEM_GROUPS: Record<string, string> = {
+   weapon: '武器', armor: '护甲', clothing: '衣物', tool: '工具', light: '照明', vessel: '容器', food: '食物', potion: '药水', material: '材料',
+@@ -302,11 +333,15 @@ export function loadGame(): Game {
+   const people: PersonEnt[] = index.npcs.map((e: Entity) => {
+     const def = defOf.get(e.id)
+     const role = String((e as any).npc?.role ?? def?.role ?? e.type.split('/').pop())
+-    const look = def?.look ?? (e as any).look
++    const look = (e as Entity).look
++    // a look record: its portrait and sprite, composed by the game's code when the site is written (build.ts)
++    const urls = typeof look === 'object' ? lookUrls(look) : undefined
++    const face = urls ? { url: urls.face, x: 0, y: 0, w: FACE_PX, h: FACE_PX, iw: FACE_PX, ih: FACE_PX, smooth: true } : faceSprite(look as string | undefined)
++    const body = urls ? { url: urls.body, x: 0, y: 0, w: 16, h: 32, iw: 16, ih: 32 } : bodySprite(look as string | undefined)
+     return {
+       kind: 'person', id: e.id, zh: zh(e.name), en: (enOf(e.name) || e.id), title: zh(e.name), group: e.place.on === 'tile' ? e.place.map : 'offstage',
+       def, entity: e, role, roleZh: roleZh(role), age: def?.age ?? (Number(e.props?.age ?? 0) || undefined), look,
+-      face: faceSprite(look), body: bodySprite(look), sprite: faceSprite(look), home: e.place.on === 'tile' ? e.place.map : undefined,
++      face, body, sprite: face, home: e.place.on === 'tile' ? e.place.map : undefined,
+     } satisfies PersonEnt
+   })
+   for (const c of index.companions ?? []) {
+@@ -452,6 +487,15 @@ export function loadGame(): Game {
+     boons: BOONS, statuses: Object.values(ontology.statuses), terrains: TERRAINS, waypoints: index.waypoints ?? [],
+     byId, byTitle, byName, values, index, chunks, placed,
+     mapOf: (id) => maps.find((m) => m.id === id),
++    lookParts: Object.entries(LOOK_PARTS).map(([id, p]) => {
++      const sample = sampleLook(id)
++      const urls = lookUrls(sample)
++      return {
++        id, slot: p.slot, name: p.name, say: p.say, tags: p.tags ?? [], bodies: p.bodies ?? Object.keys(LOOK_BODIES), sample,
++        face: { url: urls.face, x: 0, y: 0, w: FACE_PX, h: FACE_PX, iw: FACE_PX, ih: FACE_PX, smooth: true },
++        body: { url: urls.body, x: 0, y: 0, w: 16, h: 32, iw: 16, ih: 32 },
++      }
++    }),
+     typeName, entOfType,
+   }
+   return g
+diff --git a/packages/wiki/src/looks.ts b/packages/wiki/src/looks.ts
+new file mode 100644
+index 00000000..b9ec4831
+--- /dev/null
++++ b/packages/wiki/src/looks.ts
+@@ -0,0 +1,30 @@
++// A person's look on the wiki (docs/looks.md): the anime portrait and the map sprite, composed by the game's own
++// code from the same record the game draws them from, written next to the site's pages.
++
++import type { Look } from '@lsw/engine'
++import { composePortrait } from '../../client/src/assets/figure/portrait.ts'
++import { FH, FW, composeSprite } from '../../client/src/assets/figure/sprite.ts'
++import { figureId } from '../../client/src/assets/figure/ids.ts'
++import { layerFromDisk, loadManifest } from '../../tools/src/art/looks/review.ts'
++import { encodePng, shrink } from './png.ts'
++
++/** The portrait's side on the wiki. */
++export const FACE_PX = 192
++
++/** Where a look's pictures are served: the same look, the same files. */
++export const lookUrls = (look: Look) => ({ face: `/wiki/_/looks/${figureId(look)}.png`, body: `/wiki/_/looks/${figureId(look)}-body.png` })
++
++/** A look's two pictures as PNGs: the portrait (if the parts' layers are there) and the sprite standing, facing down. */
++export function lookPngs(look: Look): { face?: Buffer; body: Buffer } {
++  const body = composeSprite(look)
++  const frame = new Uint8Array(FW * FH * 4)
++  for (let y = 0; y < FH; y++) frame.set(body.subarray(y * FW * 4 * 4, y * FW * 4 * 4 + FW * 4), y * FW * 4)
++  const m = loadManifest()
++  let face: Buffer | undefined
++  if (m) {
++    const big = composePortrait(m, look, undefined, layerFromDisk)
++    const im = shrink({ w: m.size, h: m.size, rgba: new Uint8Array(big.buffer, big.byteOffset, big.length) }, FACE_PX)
++    face = encodePng(im.w, im.h, im.rgba)
++  }
++  return { face, body: encodePng(FW, FH, frame) }
++}
+diff --git a/packages/wiki/src/render-map.ts b/packages/wiki/src/render-map.ts
+index 380689a4..9ae0e9e3 100644
+--- a/packages/wiki/src/render-map.ts
++++ b/packages/wiki/src/render-map.ts
+@@ -9,7 +9,7 @@
+ 
+ import { readFileSync } from 'node:fs'
+ import { fileURLToPath } from 'node:url'
+-import { OntologyIndex, type Dir, type Entity } from '@lsw/engine'
++import { OntologyIndex, type Dir, type Entity, type Look } from '@lsw/engine'
+ import { TERRAIN_CHARS } from '@lsw/content'
+ import { CATALOG, LSW_FLOOR, LSW_STAIRS, LSW_WALL } from '../../client/src/assets/catalog.ts'
+ import { T, groundTile, hash2, type GroundAtlas } from '../../client/src/assets/ground.ts'
+@@ -19,6 +19,8 @@ import { bossAnimationFrame } from '../../client/src/render/boss-animation.ts'
+ import { depthOf } from '../../client/src/render/depth.ts'
+ import type { Game } from './game.ts'
+ import { decodePng, encodePng, type Image } from './png.ts'
++import { FH, FW, composeSprite } from '../../client/src/assets/figure/sprite.ts'
++import { crowdLook, figureId } from '../../client/src/assets/figure/ids.ts'
+ 
+ // ------------------------------------------------------------------------------------------ images
+ 
+@@ -246,7 +248,7 @@ interface Snap {
+   statuses: string[]
+   overlays: string[]
+   tags: string[]
+-  look?: string
++  look?: string | Look
+   person: boolean
+   element?: string
+   open: boolean
+@@ -295,7 +297,7 @@ function snapOf(g: Game, model: Model, e: Entity): Snap | undefined {
+     statuses,
+     overlays: statuses.flatMap((s) => g.ontology.statuses[s]?.overlay ?? []),
+     tags,
+-    look: e.look ?? e.npc?.look,
++    look: e.look,
+     person: !!e.npc,
+     element: typeof element === 'string' ? element : undefined,
+     open: !!e.statuses?.open,
+@@ -308,7 +310,7 @@ const fixtureDef = (e: Snap) => CATALOG.fixtures[e.sprite] ?? CATALOG.fixtures[`
+ 
+ /** scene.ts actorDef: a person's character sheet, or a creature's (by its element or kind). */
+ function actorDef(e: Snap): ActorDef | undefined {
+-  if (e.person || e.look) return CATALOG.characters[personLook(e.id, e.type, e.look)]
++  if (typeof e.look === 'string') return CATALOG.characters[personLook(e.id, e.type, e.look)]
+   const variant = e.element ?? e.type.split('/').pop()!
+   const key = CATALOG.creatures[`${e.sprite}:${variant}`] ? `${e.sprite}:${variant}` : CATALOG.creatures[e.sprite] ? e.sprite : 'creature:slime'
+   return CATALOG.creatures[key]
+@@ -327,7 +329,18 @@ interface Body {
+   tint?: number
+ }
+ 
++/** A look's map sheet (docs/looks.md), composed as the game composes it. */
++function figureImage(look: Look): Image {
++  const key = `fig/${figureId(look)}`
++  let img = images.get(key)
++  if (!img) images.set(key, (img = { w: FW * 4, h: FH * 4, rgba: composeSprite(look) }))
++  return img
++}
++
+ function bodyOf(e: Snap): Body | undefined {
++  // a person drawn from a look (their own, or one drawn from their id): the sheet's standing frame facing their way
++  const look = typeof e.look === 'object' ? e.look : !e.look && e.person ? crowdLook(e.id, e.type) : undefined
++  if (e.tags.includes('agent') && look) return { img: figureImage(look), rect: [(DIR_COL[e.facing] ?? 0) * FW, 0, FW, FH], ox: FW / 2, oy: 30 }
+   if (e.tags.includes('agent')) {
+     const a = actorDef(e)
+     const img = a && image(`${a.dir}/${a.sheet}`)
+diff --git a/packages/wiki/src/templates.ts b/packages/wiki/src/templates.ts
+index ecb19ecf..6e253b30 100644
+--- a/packages/wiki/src/templates.ts
++++ b/packages/wiki/src/templates.ts
+@@ -49,7 +49,7 @@ const T = (ctx: Ctx, section: string, key: string): string => {
+ export function spr(s: Sprite | undefined, scale = 2, cls = ''): string {
+   if (!s) return ''
+   const k = scale
+-  return `<span class="spr ${cls}" style="width:${s.w * k}px;height:${s.h * k}px;background-image:url('${s.url}');background-position:-${s.x * k}px -${s.y * k}px;background-size:${s.iw * k}px ${s.ih * k}px"></span>`
++  return `<span class="spr ${cls}${s.smooth ? ' smooth' : ''}" style="width:${s.w * k}px;height:${s.h * k}px;background-image:url('${s.url}');background-position:-${s.x * k}px -${s.y * k}px;background-size:${s.iw * k}px ${s.ih * k}px"></span>`
+ }
+ /** Fit a sprite into a box of `box` pixels (whole multiples where possible). */
+ export function fit(s: Sprite | undefined, box: number, cls = ''): string {
+@@ -863,6 +863,17 @@ export function runTemplate(ctx: Ctx, call: TemplateCall): { html: string; block
+     case '对话': { const p = need(['person', 'companion']); return out(p ? dialogue(ctx, p as PersonEnt) : '') }
+     case '人际关系': { const p = need(['person', 'companion']); return out(p ? ties(ctx, p as PersonEnt) : '') }
+     case '相关任务': { const p = need(['person', 'companion']); const qs = p ? idx(ctx.g).personQuests.get(p.id) ?? [] : []; return out(qs.length ? `<ul class="facts">${qs.map((q) => `<li>${entLink(ctx, q, { icon: 0 })}（${({ main: '主线', side: '支线', repeat: '重复' } as Record<string, string>)[q.def.kind]}${q.def.giver === p!.id ? '，委托人' : ''}）</li>`).join('')}</ul>` : `<p class="empty">没有和这个人有关的任务。</p>`) }
++    case '外观部件': {
++      // every part of the look table (docs/looks.md), by slot: a sample portrait and sprite, its words, whom it fits, its tags
++      const SLOT_ZH: Record<string, string> = { hair: '发型', face: '五官', beard: '胡子', age: '年纪', mark: '印记', glasses: '眼镜', hat: '帽子', outfit: '服装' }
++      const BODY_ZH: Record<string, string> = { woman: '女人', man: '男人', girl: '女孩', boy: '男孩' }
++      const slot = args[0]
++      const parts = ctx.g.lookParts.filter((l) => !slot || l.slot === slot || SLOT_ZH[l.slot] === slot)
++      return out(table(['', '部件', '槽位', '适合', '标签', '说法'], parts.map((l) => [
++        `${fit(l.face, 72, 'face')}${fit(l.body, 48)}`, esc(zh(l.name)), esc(SLOT_ZH[l.slot] ?? l.slot), esc(l.bodies.map((b) => BODY_ZH[b] ?? b).join('、')),
++        l.tags.length ? l.tags.map((t) => `<code>${esc(t)}</code>`).join(' ') : '—', esc(zh(l.say).replace('{c}', '某')),
++      ]), 'wikitable sortable'))
++    }
+     case '肖像': { const p = need(['person', 'companion']) as PersonEnt | undefined; return out(p ? `<div class="portraits">${fit(p.face, 128, 'face')}${fit(p.body, 96)}</div>` : '') }
+     case '来源': { const x = need(['item', 'fixture', 'structure']); return out(x ? sources(ctx, x as ItemEnt) : '') }
+     case '用途': { const x = need(['item', 'fixture', 'structure']); return out(x ? uses(ctx, x as ItemEnt) : '') }

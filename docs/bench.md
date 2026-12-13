@@ -36,13 +36,13 @@ A split is a family of tasks inside a track that shares a construction and a gra
 
 | Track | Split | Source | Grader | Tasks | Status |
 |---|---|---|---|---|---|
-| rule | `spec`: an authored rule taken out, its outcome stated in words | held out | validator, replay, state comparison | RULE_N | built |
+| rule | `spec`: an authored rule taken out, its outcome stated in words | held out | validator, replay, state comparison | 41 | built |
 | rule | `open`: an undefined situation, no outcome given | `rulebench.json` (200), §7.1 (30) | plausibility, by people and a model | 0 | not packaged: no reference solution |
-| code | `history`: a commit of this repository | `ai/tasks/history` | hidden tests, fail-to-pass and pass-to-pass | CODE_N | built |
+| code | `history`: a commit of this repository | `ai/tasks/history` | hidden tests, fail-to-pass and pass-to-pass | 125 | built |
 | code | `engine`: hand-written engine tasks | `ai/tasks/engine` (2) | hidden test | 0 | not converted: no reference solution |
-| content | `map`: an authored map taken out | held out | engine map trial, stated features, judge | CONTENT_N | built |
+| content | `map`: an authored map taken out | held out | engine map trial, stated features, judge | 44 | built |
 | content | `thing`: a new item with its uses, wired into the world | to be authored | engine state, judge | 0 | planned |
-| art | `icon`: an authored 16x16 icon taken out | held out | program checks, judge | ART_N | built |
+| art | `icon`: an authored 16x16 icon taken out | held out | program checks, judge | 50 | built |
 | art | `set`, `animation`: several pictures that must agree | to be authored | cross-picture checks, judge | 0 | planned |
 
 `npm run bench -- stats` prints the tasks by track, source, difficulty and system from the task files.
@@ -94,7 +94,12 @@ each authored rule that answers some situation specifically, the builder takes t
 2. Does the rule change the world there (a status, a number, a thing made or gone), and not only say something?
 3. Laid back in as a patch, does the rule itself pass the verifier?
 
-RULE_FUNNEL
+| Stage | Left |
+|---|---|
+| authored rules that answer a situation specifically | 104 |
+| whose situation is undefined without them | 73 |
+| that change the world there | 48 |
+| that pass the verifier as a patch (tasks) | 41 |
 
 A rule fails step 3 when the authors' rule does something a learned rule may not (it sends the game's own news, or
 leaves a leaf open with a default of its own). Those are dropped: a task whose reference cannot pass is not a task.
@@ -117,7 +122,12 @@ The tasks are the commits that `ai/src/ladder.ts` mined from this repository's h
 kept when its test changes fail before its code changes and pass after, in three runs of each. The issue was
 written by a model from the commit, with a check that it does not leak the change.
 
-CODE_FUNNEL
+| Stage | Left |
+|---|---|
+| commits the ladder validated (fail-to-pass and pass-to-pass stable over 3 runs) | 125 |
+| whose change to the code is a patch (tasks) | 125 |
+
+By the ladder's rungs (the size and spread of the change): 3 at R1, 23 at R2, 46 at R3, 53 at R4. The commits are dated 2026-09-30 to 2026-10-14.
 
 The environment is the repository at the commit's parent. The reference solution is the commit's change to the code.
 The hidden tests are the commit's test files, as whole files: the verifier (`tracks/code-verify.ts`) writes them
@@ -127,13 +137,47 @@ this package, because it runs inside a commit that is older than the benchmark.
 
 ### 4.3 Content (`build/content.ts`)
 
-CONTENT_SECTION
+The world's hand-made maps come from `buildFord()` (`tools/src/demo/world.ts`, what `npm run gen:world` writes). Each
+is reduced to the form the engine's map trial accepts (`trialCreationMap`, `packages/engine/src/creationMaps.ts`):
+the rows of terrain characters and each thing on a tile. State, contents, people, heights and portals are dropped.
+
+| Stage | Left |
+|---|---|
+| authored maps (hand-made: not the overworld, not the backdrop) | 113 |
+| of a usable size (each side 7 to 32 cells, 4 to 64 objects) | 68 |
+| that pass every program check themselves | 64 |
+| that are not nearly the same as one already kept (tasks) | 44 |
+
+The size bounds are the trial's own limits (32 cells a side, 64 objects), which removes every village and outdoor
+map: 34 of the 44 tasks are interiors, 5 dungeons, 5 fields. The last stage removes repeats: the game stamps small
+houses from a few shells, and one of each is kept.
+
+The agent is told what the place is (its name, kind, region, where its ways out lead) and what it must have, in
+exact terms: a size range, and up to eight minimums derived from the authors' map. For objects, the five most
+frequent families (a type id cut to three parts) each with at least half the authors' count. For terrain, the three
+widest that cover more than 5% of the map, each with at least a third of the authors' cells. The workspace holds
+`MAP.md` (the file format, the terrain characters, how the trial walks a map, what a reviewer looks for),
+`objects.tsv` (the types that may be placed), `world.json` (the ontology and terrain table the verifier boots its
+engine from, so the agent can run the same checks), and two other maps as examples.
+
+The verifier (`tracks/content.ts`) holds no game content: it boots an engine from `world.json` alone. It checks that
+the file has the chunk's shape, that every terrain character and object type is known, the size, the engine's
+trial (the map is walked from its entry, and every object must be reached), the stated minimums, and that the map
+is not a copy of an example. A judge then looks at a plan of the map beside the authors' own (§5.2).
+
+The minimums are deliberately loose, so that many maps satisfy them. The cost is that a walled box with the
+required objects in a row passes every program check. Whether a map is a place is the judge's question, which is
+why this track has no result without one.
 
 ### 4.4 Art (`build/art.ts`)
 
 Each 16x16 item icon that the client's catalogue names and a type of the world uses is taken out.
 
-ART_FUNNEL
+| Stage | Left |
+|---|---|
+| 16x16 icons the catalogue names | 53 |
+| that a type of the world uses | 50 |
+| that pass the program checks themselves (tasks) | 50 |
 
 The agent is told what the thing is (its name, its place in the type tree, its tags), reads `ART.md` (the rules a
 program checks, the things a reviewer looks for, the two file formats) and is shown six icons of the set, the
@@ -202,7 +246,18 @@ reference for the paper's headline art and content numbers.
 (`games/openworld/ai/test/bench.test.ts`) build tasks from the current world and run the same three checks, so a
 change to the world that breaks a task fails CI.
 
-VALIDITY_RESULTS
+The build of 2026-12-13 (`reports/validity-<track>.json`):
+
+| Track | Tasks | Reference passes | Nothing fails | Breaks caught |
+|---|---|---|---|---|
+| rule | 41 | 41 | 41 | 164 of 164 |
+| content | 44 | 44 (program checks, judge pending) | 44 | 396 of 396 |
+| art | 50 | 50 (program checks, judge pending) | 50 | 450 of 450 |
+| code | 125 | validated by the ladder when mined (3 runs before and after). Re-run under this harness: 1 task (`161b8f4b44`: passes, nothing fails, 1 of 1), the rest in progress | | |
+
+The checks have already found one bad task family. Two icons (feed and fertilizer) are recolours of each other, so
+each was shown as a style example for the other: the answer was in the workspace, and the reference was refused as
+a copy. The builder now never shows an icon that is 75% or more the same as the one asked for.
 
 ## 7. Contamination
 
@@ -241,7 +296,31 @@ workspace, with only the task's artifacts copied in.
 
 ## 10. Not done yet
 
-STATUS_SECTION
+What a reader should not assume from the numbers above:
+
+1. **No container has run.** The machine the tasks were built on has no Docker. The Dockerfiles and `task.toml`
+   files follow Harbor's documented format and have not been built, linted by `harbor lint`, or run with Harbor's
+   oracle agent. All validity results are from the same grader run without a container.
+2. **No judge has run.** No key for a vision model was available. The `art` and `content` rewards are pending
+   until one is configured. A first candidate is `qwen/qwen3.8-27b` (it takes images on OpenRouter, checked
+   2026-12-13). Before its answers count it has to be measured: on the references, on breaks only a judge can catch
+   (a clean drawing of the wrong thing, a map that is a box), and against people.
+3. **No agent has run.** There is no baseline, and the difficulty labels come from the size of the reference, not
+   from results. A track may turn out saturated or impossible.
+4. **The rule grader inherits the validator's holes.** The audit of 2026-11-10 found that `validatePatch` replays
+   only the rule that fired, that a one-tick status gate hides an unbounded yield from the economy check, and that
+   a status may last without limit. The state comparison bounds this in the stated scenes, and sees nothing of
+   what a rule does in other scenes.
+5. **A rule is compared in at most three scenes**, all of one host type. A rule written only for those scenes
+   passes.
+6. **The code tasks' issues were written by a model and not read by people.** Whether an issue says enough to
+   pass its hidden tests (which name internal functions and exact test titles) is unchecked. SWE-bench Verified
+   needed three annotators per task for this.
+7. **There is no private split** (§7).
+8. **Not built:** the `open` rule split, the two engine tasks (they have no reference solution), the `thing`
+   content split, the `set` and `animation` art splits, rework after feedback, and the human evaluation tooling.
+9. **Size.** The task directories take about 60 MB in a working tree (a copy of `world.json` in each content task,
+   whole test files in each code task). Git stores identical files once.
 
 ## 11. Where the format and the checks come from
 

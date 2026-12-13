@@ -1,0 +1,59 @@
+{
+ "map": "sanctum",
+ "name": "The Warden's Sanctum",
+ "kind": "dungeon",
+ "bounds": {
+  "width": [
+   18,
+   30
+  ],
+  "height": [
+   13,
+   23
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/light/brazier",
+   "name": "brazier",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/undead",
+   "name": "undead",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/fog",
+   "name": "wall of fog",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/altar",
+   "name": "altar",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "cave_wall",
+   "name": "cave wall",
+   "min": 81
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 60
+  }
+ ]
+}

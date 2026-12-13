@@ -1,0 +1,486 @@
+[
+ {
+  "id": "abbey-crypt",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "abbey-hall",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "abbey-tomb",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "barrow",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "blackbalance-counting",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "boneisle-reliquary",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "chapel",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "charcoal-hut",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "deadford",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "emberfall-elder",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "emberfall-herbalist",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "emberfall-smithy",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "fairweight-granary",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "fairweight-guild",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "fairweight-home-1",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "fairweight-poorhouse",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "fairweight-weighhouse",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "foot-hut",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "haven-quarry",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "haven-springs",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "hillmine",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "holiest",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "lair",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "meadow-church",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "meadow-cook",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "meadow-elder",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "meadow-guards",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "meadow-lane",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "meadow-smithy",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "meadow-store",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "meadow-woodhouse",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "millcellar",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "millhouse",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "ossuary",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "redcamp-hospital",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "redcamp-warhall",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "reedbend-cabin",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "sanctum",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "scalefloor",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "scourgehouse-cells",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "scourgehouse-hall",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "scourgehouse-undercroft",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "waystation-chapel",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "waystation-hostel",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 9,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ }
+]

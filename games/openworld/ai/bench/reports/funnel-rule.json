@@ -1,0 +1,65 @@
+{
+ "track": "rule",
+ "tasks": [
+  "core-open-close",
+  "use-spell",
+  "use-pickaxe",
+  "use-shovel",
+  "use-hoe",
+  "use-sickle",
+  "use-hammer",
+  "use-fire",
+  "use-oil",
+  "furniture-sit-chair",
+  "furniture-sit-bench",
+  "use-cook",
+  "ranch-cheese",
+  "forage-pick-flowers",
+  "furniture-pavilion",
+  "forage-pick-reeds",
+  "forage-reeds",
+  "forage-pick-ferns",
+  "forage-pick-tuft",
+  "forage-pick-leaves",
+  "forage-pick-pebbles",
+  "forage-pick-moss",
+  "forage-pick-soot",
+  "forage-mushrooms",
+  "farm-dig-up",
+  "farm-fertilize",
+  "farm-pick",
+  "farm-harvest",
+  "orchard-pick",
+  "build-unframe",
+  "build-unstake",
+  "build-fence",
+  "build-unpost",
+  "build-sign",
+  "build-unring",
+  "farm-plant-acorn",
+  "orchard-plant",
+  "farm-sow",
+  "body-wear",
+  "use-drink",
+  "body-fireproof"
+ ],
+ "funnel": [
+  {
+   "stage": "authored rules that answer a situation specifically",
+   "n": 104
+  },
+  {
+   "stage": "whose situation is a hole without them",
+   "n": 73
+  },
+  {
+   "stage": "that change the world there",
+   "n": 48
+  },
+  {
+   "stage": "that pass the verifier as a patch (tasks)",
+   "n": 41
+  }
+ ],
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2"
+}

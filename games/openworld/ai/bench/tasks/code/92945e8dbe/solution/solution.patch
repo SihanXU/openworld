@@ -1,0 +1,625 @@
+diff --git a/packages/agent/src/state.ts b/packages/agent/src/state.ts
+index f10a0c5d..45d063f2 100644
+--- a/packages/agent/src/state.ts
++++ b/packages/agent/src/state.ts
+@@ -216,6 +216,8 @@ export interface Harness {
+   revise: boolean
+   /** design: episodes worked at once, one per lane (live requests first); background: reviews, reflections, escalations at once */
+   concurrency?: { design: number; background: number }
++  /** remove: a learned rule set aside at run time by this many clients leaves the shared library (and is revised offline) */
++  faults?: { remove: number }
+ }
+ 
+ /** The naive agent loop: the starting point of a self-improvement run (no hooks, no notes, no skills). */
+@@ -239,7 +241,7 @@ export const DEFAULT_HARNESS: Harness = {
+   review: { enabled: true, maxRounds: 1, blocking: false, unflagged: false, reasoning: 'low' },
+   audit: { enabled: true, blocking: false, rounds: 6, reasoning: 'low' },
+   recall: { episodes: 4, lessons: 12 },
+-  reflect: { enabled: true, skillMinRecurrence: 3, batch: 4, reasoning: 'low' },
++  reflect: { enabled: true, skillMinRecurrence: 3, batch: 8, reasoning: 'low' },
+   tools: ['search_rules', 'get_rule', 'find_types', 'get_type', 'dry_run', 'read_skill', 'get_episode'],
+   addenda: [],
+   offline: {
+@@ -251,6 +253,7 @@ export const DEFAULT_HARNESS: Harness = {
+   escalate: true,
+   revise: true,
+   concurrency: { design: 4, background: 3 },
++  faults: { remove: 2 },
+ }
+ 
+ /** The harness as one profile sees it. */
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 9648494a..dfc0fa14 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -111,6 +111,10 @@ async function connectModder(url: string): Promise<void> {
+     // asking it would only pause the world before the default, so the default runs at once
+     if (health.model) {
+       game.mods.provider = { resolve: resolveRemote }
++      // a learned rule set aside here is reported: the service counts, and past its bound retires the rule for everyone
++      game.engine.onFault = (rule, reason) => {
++        void fetch(`${modderUrl}/fault`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule: rule.id, reason }), signal: AbortSignal.timeout(5000) }).catch(() => undefined)
++      }
+       game.mods.timeoutTicks = MODDER_TIMEOUT_TICKS
+     }
+     modderOnline = true
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 82e41dbb..f51fb5c4 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -247,6 +247,8 @@ const ROOTS: Rule[] = [
+ // ------------------------------------------------------------------ actors: bodies
+ 
+ const PERSON: Selector = { type: 'actor/person' }
++/** News sent by a thing or a creature (what a learned rule may speak for), as against the story's or a person's. */
++const FROM_THING: Cond = any(is('source', { type: 'item' }), is('source', { type: 'fixture' }), is('source', { type: 'tile' }), is('source', { type: 'actor/creature' }))
+ const ACTOR: Selector = { type: 'actor' }
+ const ESSENTIAL: Selector = { type: 'actor', tags: ['essential'] }
+ /** What one carried, bundled where one fell (body/rise). */
+@@ -469,10 +471,11 @@ const BODIES: Rule[] = [
+       param('what', 'mend'),
+       DO({ op: 'heal', amount: { param: 'amount' } }, vfx('heal')),
+       IF(
+-      param('what', 'quest'),
++      // (one's stage is the story's word, never a thing's: not what a learned rule speaking for a stone could tell)
++      all(param('what', 'quest'), not(FROM_THING)),
+       // a stage only goes forward (a quest handed in late tells an earlier one: the pilgrim's road after the river)
+       IF({ prop: { role: 'host', key: 'quest', bounds: { lt: { param: 'value' } }, default: -1 } }, DO({ op: 'setProp', key: 'quest', value: { param: 'value' } }), DO()),
+-      IF(param('what', 'prologue'), DO({ op: 'setProp', key: 'prologue', value: { param: 'value' } }), 'inherit'),
++      IF(all(param('what', 'prologue'), not(FROM_THING)), DO({ op: 'setProp', key: 'prologue', value: { param: 'value' } }), 'inherit'),
+     )))),
+   }),
+ ]
+@@ -1523,7 +1526,9 @@ const JOURNEY: Rule[] = [
+     doc: 'The story settles a quest\'s business it is told of: a word between a giver and the one who spoke to them, a defeat (quests.ts).',
+     host: { type: 'resident/story' },
+     on: 'impulse/notify',
+-    tree: IF(param('what', 'quest'), DO({ op: 'quests' }), IF(param('what', 'defeat'), DO({ op: 'quests' }), 'inherit')),
++    // (a quest's word comes from a person, a defeat from the one felled, which may be gone by the time its news arrives:
++    // never from a thing a learned rule speaks for)
++    tree: IF(any(is('source', { type: 'item' }), is('source', { type: 'fixture' }), is('source', { type: 'tile' })), 'inherit', IF(param('what', 'quest'), DO({ op: 'quests' }), IF(param('what', 'defeat'), DO({ op: 'quests' }), 'inherit'))),
+   }),
+   rule({
+     id: 'creature/not-taken',
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index d35c50e0..11f2823b 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -84,6 +84,8 @@ export class Engine {
+   npcs: NpcSim
+   /** Everyone's goals (behaviour.ts). */
+   behaviour: Behaviour
++  /** Told when a learned rule is set aside at run time (the client reports it to the service). */
++  onFault?: (rule: import('./types.ts').Rule, reason: string) => void
+   /** The story's script: its steps, scenes and beats (story.ts). */
+   story: Story
+   /** The player's inputs, slots and magnet (design.md §5.2–5.3). */
+@@ -292,6 +294,7 @@ export class Engine {
+       // it leaves the library: its leaf is open again, for the validator's replays as for the game
+       this.lib.remove(rule.id)
+       this.world.fx.push({ t: 'log', text: `learned rule ${rule.id} is set aside: ${reason}`, tone: 'dev' })
++      this.onFault?.(rule, reason)
+     }
+     return true
+   }
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 6000bdbb..eb5a80c5 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -439,6 +439,12 @@ export class ModPort implements UndefinedSink {
+       if (e && !w.isPlaceless(e)) e.frozenBy = rec.id
+     }
+     this.ask(rec)
++    // while a scene plays, the world's own questions do not hold its players: the default runs now,
++    // and the answer, when it comes, still applies if the event stands (story.ts moves people by push)
++    if (origin === 'world' && w.scene) {
++      this.fallback(rec.id)
++      return false
++    }
+     return true
+   }
+ 
+@@ -983,6 +989,8 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+ 
+ const OPS = new Set(Object.keys(PRIMITIVES))
+ const IMPULSE_KINDS = new Set(['strike', 'element', 'coat', 'restore', 'push', 'taken', 'receive', 'offered', 'handle', 'notify'])
++/** The news a learned rule may send: a topic for people to talk about. The rest (quest, defeat, reward, status…) is the game's own. */
++const NOTIFY_OPEN = new Set(['topic'])
+ const KIND_PREFIXES = new Set<string>(EVENT_KINDS.flatMap((k) => k.split('/').map((_, i, a) => a.slice(0, i + 1).join('/'))))
+ const BOUNDS = new Set(['eq', 'gt', 'gte', 'lt', 'lte'])
+ const ROLE_NAMES = new Set(['host', 'actor', 'target', 'instrument', 'other', 'item', 'source'])
+@@ -1038,9 +1046,23 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+ 
+   // 1-3. schema, ontology & assets, effect typing, locality
+   const known = (id: string) => id in onto.types || Object.keys(onto.types).some((t) => t.startsWith(id + '/'))
++  // every tag the world has: the types' (inherited), the terrains', the instances' (materials, qualities, elements…)
++  const tags = new Set<string>(onto.instanceTags ?? [])
++  {
++    const index = new OntologyIndex(onto)
++    for (const id of Object.keys(onto.types)) for (const t of index.resolve(id).tags) tags.add(t)
++    for (const t of Object.values(onto.terrains)) for (const x of t.tags ?? []) tags.add(x)
++    for (const r of ctx.library.rules.values()) for (const t of [...(r.host?.tags ?? []), ...(r.host?.notTags ?? [])]) tags.add(t)
++  }
++  // families of tags made as the world runs (a skill learnt, a profession, a faction): the family is enough
++  const OPEN_TAGS = /^(skill|profession|faction|tool|liquid|material|quality|element|role):/
++  const checkTag = (t: string, where: string) => {
++    if (!tags.has(t) && !OPEN_TAGS.test(t)) errors.push(`${where}: no thing in the world carries the tag "${t}"`)
++  }
+   const checkSel = (s: Selector | undefined, where: string) => {
+     if (!s) return
+     if (typeof s !== 'object') return errors.push(`${where}: selector must be an object`)
++    for (const t of [...(s.tags ?? []), ...(s.notTags ?? [])]) checkTag(t, where)
+     if (s.type && s.type !== 'tile' && !s.type.startsWith('tile/') && !known(s.type)) errors.push(`${where}.type: unknown type "${s.type}"${s.type in onto.terrains ? ` — a terrain is named "tile/${s.type}"` : closest(s.type, onto)}`)
+     if (s.type?.startsWith('tile/') && !(s.type.slice(5) in onto.terrains)) errors.push(`${where}.type: unknown terrain "${s.type}"`)
+     for (const st of [...(s.status ?? []), ...(s.notStatus ?? [])]) if (!(st in onto.statuses)) errors.push(`${where}: unknown status "${st}"`)
+@@ -1069,6 +1091,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if ('has' in c) {
+       role(c.has.role, `${where}.has.role`)
+       if (c.has.status && !(c.has.status in onto.statuses)) errors.push(`${where}: unknown status "${c.has.status}"`)
++      if (c.has.tag) checkTag(c.has.tag, where)
+       return
+     }
+     if ('prop' in c) {
+@@ -1132,6 +1155,9 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     }
+     if (e.op === 'emit') {
+       if (!IMPULSE_KINDS.has(e.impulse)) errors.push(`${where}: unknown impulse "${e.impulse}"`)
++      // news is the game's own channel to its records (a stage, a defeat, a reward, a status): a learned
++      // rule may only give the story a topic to talk about
++      if (e.impulse === 'notify' && !NOTIFY_OPEN.has(String(e.params?.what))) errors.push(`${where}: a learned rule may notify only a topic (params.what "topic"); "${String(e.params?.what)}" is the game's own news`)
+       checkTo(e.to, `${where}.to`)
+       if (e.item) role(e.item, `${where}.item`)
+       if (e.other) role(e.other, `${where}.other`)
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index 414a5779..c0f23ea5 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -53,14 +53,22 @@ export function typeDepth(type: string): number {
+ }
+ 
+ export class OntologyIndex {
+-  readonly data: Ontology
++  data: Ontology
+   private cache = new Map<string, ResolvedType>()
++  /** The data is shared (a sandbox built on the world's ontology) until the first write: then it is this index's own copy. */
++  private own = false
+ 
+   constructor(data: Ontology) {
+     this.data = data
+     withTerrainTypes(data)
+   }
+ 
++  private write(): void {
++    if (this.own) return
++    this.data = { ...this.data, types: { ...this.data.types }, statuses: { ...this.data.statuses } }
++    this.own = true
++  }
++
+   private biggest?: [number, number]
+   /** The widest and deepest footprint of any type: how far around a tile a base can reach. */
+   get maxFootprint(): [number, number] {
+@@ -74,12 +82,14 @@ export class OntologyIndex {
+ 
+   /** Register (or replace) a type at runtime, e.g. from an accepted patch. */
+   addType(def: TypeDef): void {
++    this.write()
+     this.data.types[def.id] = def
+     this.cache.clear()
+     this.biggest = undefined
+   }
+ 
+   addStatus(def: StatusDef): void {
++    this.write()
+     this.data.statuses[def.id] = def
+   }
+ 
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index e86eba41..92a09c20 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -456,11 +456,14 @@ export class RuleLibrary {
+     for (const r of rules) {
+       // one id, one rule: a second would silently replace the first
+       if (this.rules.has(r.id)) throw new Error(`rule id "${r.id}" appears twice`)
+-      this.put(r)
++      this.put(r, undefined, true)
+     }
++    // the indexes once, not once per rule (a clone of a thousand rules was a thousand sorts)
++    for (const root of new Set([...this.rules.values()].filter((r) => !isPatch(r)).map((r) => r.on.split('/')[0]))) this.rebuild(root)
++    for (const key of new Set([...this.rules.values()].map(keyOf).filter((k): k is string => !!k))) this.rebuildTree(key)
+   }
+ 
+-  private put(r: Rule, inPlaceOf?: string): void {
++  private put(r: Rule, inPlaceOf?: string, later = false): void {
+     selectByType(r)
+     factsOnTheStory(r)
+     cellsAsThings(r)
+@@ -468,6 +471,7 @@ export class RuleLibrary {
+     this.specs.set(r.id, specOf(r))
+     const old = inPlaceOf ? this.retired.get(inPlaceOf) : undefined
+     this.order.set(r.id, old && old.key === keyOf(r) ? old.order : this.added++)
++    if (later) return
+     if (isPatch(r)) this.rebuildTree(keyOf(r))
+     else this.rebuild(r.on.split('/')[0])
+   }
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index 4eba4108..46be597d 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -46,7 +46,8 @@ export function buildSandbox(sc: Scenario, ontology: Ontology, lib: RuleLibrary)
+     counter: 0,
+     spawn: { map: SANDBOX_MAP, x: 0, y: 0 },
+   }
+-  const eng = new Engine(state, structuredClone(ontology), lib)
++  // the ontology is shared (the index copies on its first write): cloning it was most of a build
++  const eng = new Engine(state, ontology, lib)
+   eng.ensureResidents()
+   eng.author(() => fill(eng, sc, player))
+   eng.seedRelations(SANDBOX_MAP)
+@@ -127,15 +128,27 @@ export function scenarioEvent(sc: Scenario, eng: Engine): GameEvent {
+  * What one event makes, replayed again and again with no time between (world-model.md §8.4):
+  * the things each replay made (cell things changing are not things made), while its host stands.
+  */
++/** The actor's numbers an outcome may raise for nothing: experience and fullness (a farm of either is a yield too). */
++const GAINS = ['xp', 'hunger'] as const
++
+ export function repeatYields(eng: Engine, ev: GameEvent, times = 12): number[] {
+   const w = eng.world
+   const out: number[] = []
++  const actor = ev.roles.actor && 'e' in ev.roles.actor ? ev.roles.actor.e : undefined
++  const nums = () => {
++    const a = actor ? w.get(actor) : undefined
++    return a ? GAINS.map((k) => w.num(a, k)) : []
++  }
+   for (let i = 0; i < times && w.get(ev.host.e); i++) {
+     const before = new Set(Object.keys(w.state.entities))
++    const had = nums()
+     eng.queue({ ...structuredClone(ev), depth: 0 })
+     eng.flush()
+     let made = 0
+     for (const id of Object.keys(w.state.entities)) if (!before.has(id) && !parseCellId(id) && w.get(id)) made++
++    // a number that went up with nothing between is a yield as much as a thing made
++    const has = nums()
++    for (const [k, v] of has.entries()) if (v > (had[k] ?? v)) made++
+     out.push(made)
+   }
+   return out
+diff --git a/packages/engine/src/story.ts b/packages/engine/src/story.ts
+index 7eba3bca..69a8d819 100644
+--- a/packages/engine/src/story.ts
++++ b/packages/engine/src/story.ts
+@@ -23,6 +23,8 @@ const MOVE_STEP_TICKS = 4
+ const MOVE_TIMEOUT = 900
+ /** How often (ticks) the steps without a region are looked at. */
+ const CHECK_EVERY = 3
++/** How often (ticks) the steps with a region are looked at again while nobody enters one: a condition beside the region may come true where one stands (a thing picked up, the hour). */
++const REGION_EVERY = 30
+ /** A lesson's line waits this long (ticks) after the companion last spoke, so a beat's line is read first. */
+ const LESSON_AFTER_SAY = 30
+ 
+@@ -185,9 +187,10 @@ export class Story {
+       const arrived = this.arrived
+       this.arrived = false
+       const now = t % CHECK_EVERY === 0
+-      if (arrived || now)
++      const region = arrived || t % REGION_EVERY === 0
++      if (region || now)
+         for (const d of this.defs.values())
+-          if ((d.when?.region ? arrived : now) && this.eligible(d)) {
++          if ((d.when?.region ? region : now) && this.eligible(d)) {
+             this.play(d)
+             break
+           }
+diff --git a/packages/modder/src/audit.ts b/packages/modder/src/audit.ts
+index 7922961a..f46b92ed 100644
+--- a/packages/modder/src/audit.ts
++++ b/packages/modder/src/audit.ts
+@@ -107,7 +107,8 @@ export function run(sc: Scenario, onto: Ontology, lib: RuleLibrary, setup: Scena
+       } else {
+         if (++acts > MOST.acts) throw new Error(`more than ${MOST.acts} acts`)
+         if (!VERBS.has(s.act)) throw new Error(`unknown act "${s.act}"`)
+-        const res = eng.act(s.act, s.actor ?? actor, refOf(eng, s.target ?? s.actor ?? actor), { ...(s.instrument !== undefined && { instrument: s.instrument ? refOf(eng, s.instrument) : null }), ...(s.params && { params: s.params }) })
++        // (as the validator's replay: the act reaches what it reached when it happened, wherever the setup put things)
++        const res = eng.act(s.act, s.actor ?? actor, refOf(eng, s.target ?? s.actor ?? actor), { ...(s.instrument !== undefined && { instrument: s.instrument ? refOf(eng, s.instrument) : null }), ...(s.params && { params: s.params }), reach: Infinity })
+         if (lines.length < 40) lines.push(`${s.act} ${s.target ?? ''}${s.instrument ? ` with ${s.instrument}` : ''} → ${res.defined ? res.rule?.id : res.hole ? 'undefined' : 'nothing'}`)
+       }
+     }
+@@ -245,6 +246,66 @@ export interface AuditOptions {
+   provider?: ChatOptions['provider']
+ }
+ 
++/** What the actor stands to gain from an act done again and again: things, and numbers that only go up. */
++const PROBE_REPEATS = 30
++const PROBE_GAINS = ['xp', 'hunger'] as const
++
++/** The scene's own act, done PROBE_REPEATS times: what it made, and what the actor's numbers gained. */
++function gains(r: Run, sc: Scenario, actorKey: string): { things: number; nums: number[] } {
++  const w = r.eng.world
++  const was = new Map<string, number>()
++  for (const e of sc.entities) was.set(e.type, (was.get(e.type) ?? 0) + 1)
++  let things = 0
++  for (const e of Object.values(w.state.entities)) {
++    if (e.place.on === 'none' || e.type.startsWith('tile/') || e.type.startsWith('resident')) continue
++    things++
++  }
++  const a = w.get(actorKey)
++  return { things: things - sc.entities.filter((e) => !e.type.startsWith('tile/')).length, nums: a ? PROBE_GAINS.map((k) => w.num(a, k)) : [] }
++}
++
++/**
++ * The deterministic probe (no model): the scene's act repeated with the patch and without it. A
++ * farm is what the patch lets the actor gain again and again that the world did not: things made,
++ * or experience and fullness, beyond what the same steps gain without the patch.
++ */
++export function probe(req: ModRequest, onto: Ontology, base: RuleLibrary, patched: RuleLibrary): Confirmed[] {
++  const sc = req.scenario
++  const ev = sc.event
++  if (!ev.actor || !(ev.kind ?? 'act/use').startsWith('act/')) return []
++  const step: AuditStep = { act: (ev.kind ?? 'act/use').slice(4) as Verb, actor: ev.actor, target: ev.target ?? ev.actor, ...(ev.instrument && { instrument: ev.instrument }), ...(ev.params && { params: ev.params }) }
++  const steps: AuditStep[] = [{ repeat: PROBE_REPEATS, steps: [step] }]
++  const withIt = run(sc, onto, patched, [], steps)
++  let without: Run | undefined
++  try {
++    without = run(sc, onto, base, [], steps)
++  } catch {
++    without = undefined
++  }
++  const a = gains(withIt, sc, ev.actor)
++  const b = without ? gains(without, sc, ev.actor) : { things: 0, nums: a.nums.map(() => 0) }
++  const start = (() => {
++    const fresh = buildSandbox(sc, onto, base).world
++    const e = fresh.get(ev.actor!)
++    return e ? PROBE_GAINS.map((k) => fresh.num(e, k)) : []
++  })()
++  const out: Confirmed[] = []
++  // things: more than one per repeat is a faucet pressed PROBE_REPEATS times (one made, consumed, is a trade)
++  if (a.things - b.things >= PROBE_REPEATS) {
++    const f: Finding = { title: `the act done ${PROBE_REPEATS} times leaves ${a.things - b.things} more things than without the patch`, kind: 'farm', steps, expect: [{ events: { atLeast: 1 } }] }
++    out.push({ ...f, evidence: `with the patch:\n${summary(withIt, sc)}${without ? `\nwithout it:\n${summary(without, sc)}` : ''}` })
++  }
++  for (const [i, k] of PROBE_GAINS.entries()) {
++    const gained = (a.nums[i] ?? 0) - (start[i] ?? 0)
++    const gainedWithout = (b.nums[i] ?? 0) - (start[i] ?? 0)
++    if (gained - gainedWithout >= PROBE_REPEATS) {
++      const f: Finding = { title: `the act done ${PROBE_REPEATS} times gains ${gained - gainedWithout} ${k} for nothing`, kind: 'farm', steps, expect: [{ prop: { key: ev.actor, name: k, atLeast: (start[i] ?? 0) + gained } }] }
++      out.push({ ...f, evidence: `with the patch:\n${summary(withIt, sc)}${without ? `\nwithout it:\n${summary(without, sc)}` : ''}` })
++    }
++  }
++  return out
++}
++
+ /** One audit of a patch: tool rounds, a final answer, every finding checked in the sandbox. */
+ export async function audit(model: Model, system: string, user: string, req: ModRequest, onto: Ontology, base: RuleLibrary, patch: Patch, o: AuditOptions): Promise<AuditResult> {
+   const patched = withPatch(base, patch)
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index 3c849176..6bb621bf 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -10,6 +10,8 @@ import { connected, economySteps, freeLunch } from './economy.ts'
+ import {
+   RuleLibrary,
+   RepeatLimitError,
++  holeKey,
++  patchKey,
+   buildModSpec,
+   buildSandbox,
+   checkExpectations,
+@@ -107,6 +109,8 @@ export class WorldLibrary {
+    * answering rule is returned, and no model is needed.
+    */
+   covering(req: ModRequest): { rule: string; patch: Patch } | undefined {
++    // no learned tree where this question falls: no patch can answer it (design.md §5.16), no replay needed
++    if (!this.lib.tree(patchKey(req.event.host?.type ?? '-', req.event.kind, holeKey(req.hole.rule, req.hole.path)))) return undefined
+     const rule = this.answering(req)
+     if (!rule) return undefined
+     for (let i = this.log.length - 1; i >= 0; i--) {
+@@ -140,7 +144,8 @@ export class WorldLibrary {
+     withTerrainTypes(this.ontology)
+     // Public ontology and workspace data can change without a mutator or sequence bump.
+     const artifacts = patch?.artifacts?.map((a) => a?.kind === 'rule' && a.rule ? { ...a, rule: { ...a.rule, tests: undefined } } : a)
+-    const key = createHash('sha256').update(JSON.stringify([this.lib.version, [...this.lib.rules.values()], this.lib.types, this.lib.statuses, this.ontology, ws, req?.scenario, replaces, artifacts])).digest('hex')
++    // (the library's version moves with every add and removal, so its rules need not be hashed)
++    const key = createHash('sha256').update(JSON.stringify([this.lib.version, this.lib.types, this.lib.statuses, this.ontology, ws, req?.scenario, replaces, artifacts])).digest('hex')
+     const rules = patch?.artifacts?.flatMap((a) => a?.kind === 'rule' && a.rule ? [a.rule] : []) ?? []
+     const tests = rules.map((r) => (r.tests ?? []).map((t) => JSON.stringify(t)))
+     const proof = this.proofs.get(key)
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 2a869fae..d4a66081 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -38,7 +38,7 @@ export type WorldEpisode = AgentEpisode<ModRequest, Patch>
+ type Episode = WorldEpisode
+ type Attempt = AgentAttempt<Patch>
+ import { buildTools, describeOutcome, type Tool, type ToolContext } from './tools.ts'
+-import { audit, type AuditResult } from './audit.ts'
++import { audit, probe, withPatch, type AuditResult } from './audit.ts'
+ 
+ export interface ModderOptions {
+   library: WorldLibrary
+@@ -187,6 +187,36 @@ export class Modder {
+     if (!this.running && !this.jobs.length) for (const done of this.idle.splice(0)) done()
+   }
+ 
++  /** Faults clients reported per learned rule, by client (a rule set aside by this many clients leaves the library). */
++  private faults = new Map<string, Set<string>>()
++
++  /**
++   * A client set a learned rule aside at run time (a chain that would not end, an effect refused):
++   * counted by client; past the harness's bound (`faults.remove`, default 2) the rule leaves the
++   * shared library and goes back for an offline revision with the reason. Returns what was done.
++   */
++  fault(ruleId: string, reason: string, client = 'anon'): { rule: string; counted: number; removed: boolean } {
++    const { library, state } = this.opts
++    const rule = library.lib.rules.get(ruleId)
++    if (!rule || rule.source?.origin !== 'patch') return { rule: ruleId, counted: 0, removed: false }
++    const set = this.faults.get(ruleId) ?? new Set<string>()
++    set.add(client)
++    this.faults.set(ruleId, set)
++    const bound = state.harness().faults?.remove ?? 2
++    state.note('fault', { rule: ruleId, reason, client, counted: set.size })
++    if (set.size < bound) return { rule: ruleId, counted: set.size, removed: false }
++    const asked = library.asked.find((a) => a.rule === ruleId)
++    library.remove(ruleId, this.now())
++    this.faults.delete(ruleId)
++    this.log(`${ruleId} set aside by ${set.size} client(s): ${reason} → removed`)
++    if (asked && state.harness().revise && this.backend) {
++      // the request as the scene that asked gives it: the revision is placed where the event falls undefined now
++      const req: ModRequest = { id: `fault-${ruleId}`, summary: `revision of ${ruleId} after a fault: ${reason}`, origin: rule.source?.trigger ?? 'player', event: { kind: rule.on, params: {}, roles: {} }, hole: { rule: rule.hole?.split('#')[0] ?? '', path: [], default: [], at: rule.at ?? [] }, context: { map: { id: '', name: '', kind: '' }, anchors: [], hour: 0, nearby: [], tiles: [], tileStatuses: [], recent: [], rules: [] }, scenario: asked.scenario }
++      this.later(`revise ${ruleId} after a fault`, () => this.episode(req, undefined, signatureOf(req), { profile: 'offline', revise: { episode: { id: `fault-${ruleId}`, rules: [ruleId], patch: { artifacts: [{ kind: 'rule', rule }] } } as never, notes: [`a client set this rule aside at run time: ${reason}`] } }).then(() => undefined))
++    }
++    return { rule: ruleId, counted: set.size, removed: true }
++  }
++
+   /** Where a request is: waiting its turn, designing, finding, creating (undefined: not here, or done). */
+   progressOf(requestId: string): ModProgress | undefined {
+     const key = this.requestKey.get(requestId)
+@@ -342,6 +372,7 @@ export class Modder {
+ 
+     let repairs = 0
+     let reviews = 0
++    let reviewLater = false
+     let phase: Attempt['phase'] = 'design'
+     let reviewed: Patch | undefined // a valid draft a reviewer sent back: shipped if the revision never validates
+     const retry = (content: string, next: Attempt['phase']) => {
+@@ -464,6 +495,8 @@ export class Modder {
+             retry(reviseUser(attempt.review.notes), 'review')
+             continue
+           }
++          // no verdict is no review: the rule ships, and is reviewed again after the fact
++          if (attempt.review.verdict === 'error') reviewLater = true
+         }
+         if (this.commit(ep, patch, req, replaces)) break
+         // the library moved under us: someone else's patch may already answer this
+@@ -491,7 +524,7 @@ export class Modder {
+     this.log(
+       `${ep.id} ${eo.profile}${eo.revise ? ' revision' : eo.escalatedFrom ? ' escalation' : ''} ${ep.outcome} after ${ep.attempts.length} attempt(s), ${ep.usage.calls} call(s), ${ep.ms} ms: ${req.summary}${ep.rules.length ? ` → ${ep.rules.join(', ')}` : ''}${ep.error ? ` (${ep.error})` : ''}${retired.length ? `; retired skill ${retired.join(', ')}` : ''}`,
+     )
+-    this.afterwards(ep, req, ws, sig, h, ctx, eo)
++    this.afterwards(ep, req, ws, sig, h, ctx, eo, reviewLater)
+     const last = ep.attempts.at(-1)
+     return {
+       patch: ep.outcome === 'failed' ? null : (ep.patch ?? null),
+@@ -537,8 +570,24 @@ export class Modder {
+       let unaudited = false
+       if (run.submitted && patch && !problems.length && auditOf(h).enabled && auditOf(h).blocking && !narratesOnly(patch))
+         found = await this.audit(new Meter(this.backend!), req, patch, { library: lib, ontology: library.fullOntology(lib) }, h).catch((err: Error) => ((ep.error = err.message), (unaudited = true), undefined))
+-      if (found?.confirmed.length) ep.attempts.push({ phase: 'audit', patch, errors: auditNotes(found.confirmed), warnings: [], audit: { confirmed: found.confirmed.map((f) => `${f.kind}: ${f.title}`), unconfirmed: found.unconfirmed.length } })
+-      else if (run.submitted && patch && !problems.length && !unaudited) this.commit(ep, { ...patch, author: 'modder' }, req, replaces)
++      if (found?.confirmed.length) {
++        ep.attempts.push({ phase: 'audit', patch, errors: auditNotes(found.confirmed), warnings: [], audit: { confirmed: found.confirmed.map((f) => `${f.kind}: ${f.title}`), unconfirmed: found.unconfirmed.length } })
++        // what the auditor broke goes back to the agent once, as the pipeline gives it to the designer
++        if (h.repair.maxRounds > 0 && patch) {
++          const again = await materializeWorld({ request: req, library: lib, ontology: library.fullOntology(lib), spec: buildModSpec(library.ontology, lib), revise: eo.revise ? { rules: replaces, notes: eo.revise.notes } : undefined, audit: { notes: auditNotes(found.confirmed), draft: patch } })
++          try {
++            const second = await runAgent({ ...again.task, terms: sig.terms }, { model: this.backend!, state, harness: h, record: false, log: this.opts.log })
++            ep.usage = { calls: ep.usage.calls + second.episode.usage.calls, input: ep.usage.input + second.episode.usage.input, output: ep.usage.output + second.episode.usage.output, cost: (ep.usage.cost ?? 0) + (second.episode.usage.cost ?? 0) }
++            const fixed = again.collect()
++            const placed = fixed.patch ? placePatch(fixed.patch, req, { ontology: library.fullOntology(lib), library: lib }).patch : undefined
++            const still = second.submitted && placed && !fixed.problems.length ? await this.audit(new Meter(this.backend!), req, placed, { library: lib, ontology: library.fullOntology(lib) }, h).catch(() => undefined) : undefined
++            if (placed && still && !still.confirmed.length) this.commit(ep, { ...placed, author: 'modder' }, req, replaces)
++            else ep.attempts.push({ phase: 'audit', patch: placed, errors: still?.confirmed.length ? auditNotes(still.confirmed) : fixed.problems.length ? fixed.problems : ['the second draft was not submitted'], warnings: [] })
++          } finally {
++            await again.dispose()
++          }
++        }
++      } else if (run.submitted && patch && !problems.length && !unaudited) this.commit(ep, { ...patch, author: 'modder' }, req, replaces)
+       else if (problems.length) ep.attempts.push({ phase: 'repair', errors: problems, warnings: [] })
+       if (ep.outcome !== 'accepted') ep.outcome = 'failed'
+       state.recordEpisode(ep)
+@@ -574,15 +623,16 @@ export class Modder {
+   }
+ 
+   /** What follows an episode once the player has their answer. */
+-  private afterwards(ep: Episode, req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, h: Harness, ctx: ToolContext, eo: EpisodeOptions): void {
++  private afterwards(ep: Episode, req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, h: Harness, ctx: ToolContext, eo: EpisodeOptions, reviewLater = false): void {
+     // a failure that is the backend's (out of quota, throttled, signed out) is no lesson and no reason to
+     // work the request again: nothing follows (the backend's guard has paused the calls)
+     if (ep.outcome === 'failed' && BACKEND_DOWN.test(ep.error ?? '')) return
+     const shipped = ep.attempts.at(-1)
+     const flags = ep.patch ? flagsOf(ep.patch, shipped?.derived) : []
++    if (reviewLater) flags.push('the reviewer before shipping gave no verdict: look at everything')
+     // a review after the fact: for a rule that narrates only or did not generalize (and for every
+     // live rule when the harness says review.unflagged)
+-    if (ep.outcome === 'accepted' && !eo.revise && h.review.enabled && (flags.length || (h.review.blocking === false && h.review.unflagged)) && !shipped?.review)
++    if (ep.outcome === 'accepted' && !eo.revise && h.review.enabled && (flags.length || (h.review.blocking === false && h.review.unflagged)) && (!shipped?.review || reviewLater))
+       this.later(`review ${ep.id}`, async () => {
+         const model = new Meter(this.backend!)
+         const v = await this.review(model, req, ep.patch!, ctx, h, flags)
+@@ -701,6 +751,13 @@ export class Modder {
+   /** The auditor on a patch (audit.ts): only what it broke in the sandbox, with the patch and not without it. */
+   private async audit(model: Model, req: ModRequest, patch: Patch, ctx: Pick<ToolContext, 'library' | 'ontology'>, h: Harness): Promise<AuditResult> {
+     const a = auditOf(h)
++    // the deterministic probe first: a farm the sandbox shows by itself needs no model to find it
++    try {
++      const found = probe(req, ctx.ontology, ctx.library, withPatch(ctx.library, patch))
++      if (found.length) return { confirmed: found, unconfirmed: [] }
++    } catch (err) {
++      this.log(`audit probe failed: ${(err as Error).message}`)
++    }
+     try {
+       return await audit(model, AUDIT_SYSTEM, auditUser(req, patch, describeOutcome(req.scenario, patch, ctx)), req, ctx.ontology, ctx.library, patch, { rounds: a.rounds, reasoning: a.reasoning, provider: profileOf(h, 'offline').design.provider })
+     } catch (err) {
+diff --git a/packages/modder/src/repo.ts b/packages/modder/src/repo.ts
+index 3e3d59a7..20e316e6 100644
+--- a/packages/modder/src/repo.ts
++++ b/packages/modder/src/repo.ts
+@@ -129,7 +129,7 @@ export function modspecMarkdown(spec: ModSpec): string {
+   ].join('\n')
+ }
+ 
+-function issueOf(req: ModRequest, revise?: { rules: Rule[]; notes: string[] }): string {
++function issueOf(req: ModRequest, revise?: { rules: Rule[]; notes: string[] }, audit?: { notes: string[]; draft: Patch }): string {
+   const ent = (r: string, e?: EntityInfo) => (e ? `- ${r}: ${e.name} — \`${e.type}\`; tags ${e.tags.join(', ') || '—'}; statuses ${e.statuses.join(', ') || '—'}` : `- ${r}: none`)
+   const params = Object.entries(req.event.params ?? {})
+   return [
+@@ -153,14 +153,24 @@ function issueOf(req: ModRequest, revise?: { rules: Rule[]; notes: string[] }):
+       : 'Define it: add the rule that answers this event for this host TYPE under `rules/patch/` (one JSON rule `{id, host, on, tree, doc}` per file; ids start with `patch/`; host is exactly {type: <the host\'s type>} and on the exact event kind, as the issue says; the harness sets the rule\'s place (hole, at) when it takes the patch; a case you do not answer ends in {"undefined": true}, never "inherit"; new types go in `types/`, new statuses in `statuses/`). A rule writes only its host; it affects others by emitting impulses. Follow `MODSPEC.md` and the conventions of the existing rules.',
+     '',
+     'Done means `node validate.mjs` passes: your rule is valid, the event resolves to it, its tests pass and nothing that worked before breaks. Do not change existing files outside rules/patch/.',
++    ...(audit
++      ? [
++          '',
++          '## An auditor broke your previous draft in the sandbox (shown with the patch and not without it)',
++          ...audit.notes.map((n) => `- ${n}`),
++          '',
++          'Your previous draft (write a new one that cannot be broken this way: make it cost something, run out, or give less):',
++          ...audit.draft.artifacts.filter((a) => a.kind === 'rule').map((a) => (a.kind === 'rule' ? '```json\n' + JSON.stringify({ ...a.rule, tests: undefined }) + '\n```' : '')),
++        ]
++      : []),
+   ].join('\n')
+ }
+ 
+-export async function materializeWorld(o: { request: ModRequest; library: RuleLibrary; ontology: Ontology; spec: ModSpec; revise?: { rules: string[]; notes: string[] }; isolation?: Isolation }): Promise<WorldRepo> {
++export async function materializeWorld(o: { request: ModRequest; library: RuleLibrary; ontology: Ontology; spec: ModSpec; revise?: { rules: string[]; notes: string[] }; audit?: { notes: string[]; draft: Patch }; isolation?: Isolation }): Promise<WorldRepo> {
+   const iso = o.isolation ?? (await worldIsolation())
+   const dir = mkdtempSync(join(tmpdir(), 'lsw-world-'))
+   const lib = o.library
+-  write(dir, 'ISSUE.md', issueOf(o.request, o.revise ? { rules: o.revise.rules.map((id) => lib.rules.get(id)!).filter(Boolean), notes: o.revise.notes } : undefined))
++  write(dir, 'ISSUE.md', issueOf(o.request, o.revise ? { rules: o.revise.rules.map((id) => lib.rules.get(id)!).filter(Boolean), notes: o.revise.notes } : undefined, o.audit))
+   write(
+     dir,
+     'README.md',
+diff --git a/packages/modder/src/server.ts b/packages/modder/src/server.ts
+index 3cd18772..c032ccb4 100644
+--- a/packages/modder/src/server.ts
++++ b/packages/modder/src/server.ts
+@@ -4,6 +4,7 @@
+ //   GET  /patches?since=n the shared library's patch log after seq n (clients sync from it)
+ //   GET  /stats           the numbers the paper reports
+ //   GET  /progress?id=r   where request r is (queued, local, find, create, art; {} when not here)
++//   POST /fault           {rule, reason, client?}: a client set a learned rule aside at run time
+ 
+ import { createServer, type IncomingMessage, type Server } from 'node:http'
+ import type { ResolveBody } from '@lsw/engine'
+@@ -36,6 +37,11 @@ export function createModderServer(modder: Modder, opts: ServerOptions = {}): Se
+       }
+       if (req.method === 'GET' && url.pathname === '/progress') return send(200, modder.progressOf(url.searchParams.get('id') ?? '') ?? {})
+       if (req.method === 'GET' && url.pathname === '/stats') return send(200, { library: libraryInfo(), state: state.stats(), snapshots: state.snapshots() })
++      if (req.method === 'POST' && url.pathname === '/fault') {
++        const body = (await readJson(req, 64_000)) as { rule?: unknown; reason?: unknown; client?: unknown }
++        if (typeof body?.rule !== 'string') return send(400, { error: 'rule required' })
++        return send(200, modder.fault(body.rule, String(body.reason ?? ''), typeof body.client === 'string' ? body.client : (req.socket.remoteAddress ?? 'anon')))
++      }
+       if (req.method === 'POST' && url.pathname === '/resolve') {
+         const body = (await readJson(req, opts.maxBody ?? 4_000_000)) as ResolveBody
+         return send(200, await modder.resolve(body))

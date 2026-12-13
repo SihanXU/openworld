@@ -1,0 +1,281 @@
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index abbe4637..089fb8e2 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -1,7 +1,7 @@
+ // Base ontology: terrains, statuses, elements, visual effects and the type tree
+ // for actors and fixtures. Item types come from the catalogue in items.ts.
+ 
+-import { APPEAR_TICK, HUNGER_EFFECT_EVERY, HUNGER_EVERY, type Cond, type Ontology, type StageDef, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
++import { APPEAR_TICK, HUNGER_EFFECT_EVERY, HUNGER_EVERY, HUNGRY_BELOW, HUNGRY_PACE, type Cond, type Ontology, type StageDef, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
+ import { ELEMENT_NAMES, MATERIALS, MATERIAL_DEFS, QUALITIES, QUALITY_DEFS, itemTypes } from './items.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ import { BOSSES, BOSS_STATUSES, BOSS_TYPES } from './bosses.ts'
+@@ -194,6 +194,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'out_cold', name: { en: 'out cold', zh: '昏迷' }, duration: 50, immobilize: true },
+   // asleep in a bed: lying still while the night passes, hungry four times slower (the hunger period's paceBy)
+   { id: 'asleep', name: { en: 'asleep', zh: '睡着' }, immobilize: true },
++  // under six tenths of a full food bar: hunger falls slowly now (a body goes days without food)
++  { id: 'hungry', name: { en: 'hungry', zh: '饿了' } },
+   // a wound that bleeds 1 a second (Hemorrhage), and the rush of Adrenaline (the skills)
+   { id: 'bleeding', name: { en: 'bleeding', zh: '流血' }, duration: 40, every: 10 },
+   { id: 'adrenaline', name: { en: 'adrenaline', zh: '肾上腺素' }, duration: 50, every: 10 },
+@@ -464,7 +466,11 @@ export function buildOntology(): Ontology {
+     terrains: Object.fromEntries(TERRAINS.map((t) => [t.id, t])),
+     // the lines whose crossing is an event, and the clocks (design.md §5.7)
+     // every thing with durability breaks at none (world-model.md §6.3): a person goes down, a tree falls, rock breaks
+-    thresholds: [{ name: 'broken', prop: 'hp', lte: 0 }],
++    thresholds: [
++      { name: 'broken', prop: 'hp', lte: 0 },
++      // under six tenths of a full bar one is hungry; fed over it again, not (body/hungry)
++      { name: 'hungry', prop: 'hunger', below: { prop: 'maxHunger', mul: HUNGRY_BELOW }, both: true },
++    ],
+     // what things are made of, and how well each instrument works on each (world-model.md §4.5, §6.1)
+     materials: MATERIAL_DEFS,
+     qualities: QUALITY_DEFS(),
+@@ -479,7 +485,8 @@ export function buildOntology(): Ontology {
+       { role: 'storeroom', needs: { type: 'fixture/container' }, count: 3 },
+     ],
+     periods: [
+-      { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', paceBy: { asleep: 4 }, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
++      // fed it falls fast, between meals; hungry (under six tenths) slowly, over days; asleep slower still
++      { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', paceBy: { asleep: 4, hungry: HUNGRY_PACE }, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       // what appears by itself: the ground's yield, creatures that come back, the night's walkers (world-model.md §6.9)
+       { name: 'appear', every: APPEAR_TICK, host: 'world' },
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 2c67ec59..9d6afe0d 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -5,7 +5,7 @@
+ // contact, time and sight are no change, elements follow physics. Anything these rules leave
+ // undefined is the Mod port's.
+ 
+-import { type Amount, type Cond, type Effect, type Text, type EmitTo, type Impulse, type PropValue, type RoleName, type RoleRef, type Rule, type Selector, type Tree } from '@lsw/engine'
++import { HUNGRY_BELOW, type Amount, type Cond, type Effect, type Text, type EmitTo, type Impulse, type PropValue, type RoleName, type RoleRef, type Rule, type Selector, type Tree } from '@lsw/engine'
+ 
+ const rule = (r: Omit<Rule, 'source'>): Rule => ({ ...r, source: { origin: 'base' } })
+ const L = (en: string, zh: string) => ({ en, zh })
+@@ -368,14 +368,26 @@ const BODIES: Rule[] = [
+     on: 'time/period',
+     tree: IF(param('status', 'adrenaline'), DO({ op: 'heal', amount: 1 }), 'inherit'),
+   }),
++  rule({
++    id: 'body/hungry',
++    doc: 'Under six tenths of a full food bar one is hungry (hunger falls slowly then: a body goes days without food); fed over it again, one is not.',
++    host: { type: 'actor', props: { maxHunger: { gt: 0 } } },
++    on: 'threshold/cross',
++    tree: IF(param('name', 'hungry'), IF(param('way', 'up'), DO({ op: 'removeStatus', status: 'hungry' }), DO({ op: 'addStatus', status: 'hungry' })), 'inherit'),
++  }),
+   rule({
+     id: 'body/hunger',
+-    doc: 'Hunger (Minecraft\'s food bar): it drains; well fed (90 % and up) the body heals, starving (0) it loses health, but never the last point.',
++    doc: 'Hunger (Minecraft\'s food bar): it drains — fast while fed, slowly once hungry; well fed (90 % and up) the body heals, starving (0) it loses health, but never the last point.',
+     host: { type: 'actor', props: { maxHunger: { gt: 0 } }, notStatus: ['down'] },
+     on: 'time/period',
+     tree: IF(
+       param('name', 'hunger'),
+-      DO({ op: 'addProp', key: 'hunger', delta: -1, min: 0 }),
++      // under the line without the status (a save from before it, a thing made hungry): it is put right
++      IF(
++        all({ prop: { role: 'host', key: 'hunger', bounds: { lt: { prop: 'maxHunger', of: 'host', mul: HUNGRY_BELOW } } } }, not(has('host', 'hungry'))),
++        DO({ op: 'addProp', key: 'hunger', delta: -1, min: 0 }, { op: 'addStatus', status: 'hungry' }),
++        DO({ op: 'addProp', key: 'hunger', delta: -1, min: 0 }),
++      ),
+       IF(
+         param('name', 'vitals'),
+         IF(
+diff --git a/packages/content/src/skills.ts b/packages/content/src/skills.ts
+index c109a7bd..93ac045b 100644
+--- a/packages/content/src/skills.ts
++++ b/packages/content/src/skills.ts
+@@ -81,14 +81,14 @@ export const SKILLS: SkillDef[] = [
+   { id: 'toughness', branch: 'survival', icon: 'shield', requires: ['vitality'], grant: { def: 1 }, name: { en: 'Toughness', zh: '坚韧' }, doc: { en: 'Defence +1: every blow you take is one weaker.', zh: '防御 +1：受到的每次伤害减 1。' } },
+   { id: 'hardy', branch: 'survival', icon: 'hardy', requires: ['toughness'], grant: { maxHp: 6 }, name: { en: 'Hardy', zh: '强健' }, doc: { en: 'Max health +6.', zh: '生命上限 +6。' } },
+   { id: 'defiance', branch: 'survival', icon: 'defiance', requires: ['hardy'], ability: true, name: { en: 'Defiance', zh: '绝境韧性' }, doc: { en: 'At or below 30% health, direct combat damage taken is reduced by 25%. Minimum 1; not hunger or environmental damage.', zh: '生命值不高于 30% 时，直接战斗伤害降低 25%，最低仍为 1；不减免饥饿或环境伤害。' } },
+-  { id: 'iron-stomach', branch: 'survival', icon: 'drumstick', requires: ['vitality'], grant: { hungerEvery: 150 }, name: { en: 'Iron Stomach', zh: '耐饿' }, doc: { en: 'You grow hungry a third more slowly.', zh: '饥饿速度降低三分之一。' } },
++  { id: 'iron-stomach', branch: 'survival', icon: 'drumstick', requires: ['vitality'], grant: { hungerEvery: 240 }, name: { en: 'Iron Stomach', zh: '耐饿' }, doc: { en: 'You grow hungry a third more slowly.', zh: '饥饿速度降低三分之一。' } },
+   { id: 'second-wind', branch: 'survival', icon: 'renew', requires: ['iron-stomach'], ability: true, name: { en: 'Second Wind', zh: '自愈' }, doc: { en: 'You heal whenever your food bar is at least half full, not only when nearly full.', zh: '饱食度过半就会自动回血，而不必接近全满。' } },
+   { id: 'last-stand', branch: 'survival', icon: 'last-stand', requires: ['defiance', 'second-wind'], cost: 2, ability: true, name: { en: 'Last Stand', zh: '不屈意志' }, doc: { en: 'A lethal direct combat hit leaves you at 1 health, once every 30 seconds. Does not save you from hunger or environmental damage.', zh: '致命的直接战斗伤害会使你保留 1 点生命，冷却 30 秒；不能抵御饥饿或环境造成的死亡。' } },
+   // survival, deeper: health, defence, hunger, regeneration, and what saves you at the brink
+   { id: 'iron-will', branch: 'survival', icon: 'placeholder:iron-will', requires: ['hardy'], grant: { maxHp: 8 }, name: { en: 'Iron Will', zh: '钢铁意志' }, doc: { en: 'Max health +8.', zh: '生命上限 +8。' } },
+   { id: 'thick-skin', branch: 'survival', icon: 'placeholder:thick-skin', requires: ['toughness'], grant: { def: 1 }, name: { en: 'Thick Skin', zh: '厚皮' }, doc: { en: 'Defence +1.', zh: '防御 +1。' } },
+   { id: 'fortress', branch: 'survival', icon: 'placeholder:fortress', requires: ['thick-skin'], grant: { def: 2 }, name: { en: 'Fortress', zh: '坚城' }, doc: { en: 'Defence +2.', zh: '防御 +2。' } },
+-  { id: 'frugal', branch: 'survival', icon: 'placeholder:frugal', requires: ['iron-stomach'], grant: { hungerEvery: 150 }, name: { en: 'Frugal', zh: '节食' }, doc: { en: 'You grow hungry more slowly still (a point every 60 seconds instead of 45).', zh: '饥饿速度进一步降低（每 60 秒掉一点，而不是 45 秒）。' } },
++  { id: 'frugal', branch: 'survival', icon: 'placeholder:frugal', requires: ['iron-stomach'], grant: { hungerEvery: 240 }, name: { en: 'Frugal', zh: '节食' }, doc: { en: 'You grow hungry more slowly still (fed, a point every 96 game minutes instead of 72).', zh: '饥饿速度进一步降低（吃饱时每 96 游戏分钟掉一点，而不是 72 分钟）。' } },
+   { id: 'hearty-meals', branch: 'survival', icon: 'placeholder:hearty-meals', requires: ['iron-stomach'], ability: true, name: { en: 'Hearty Meals', zh: '饱餐' }, doc: { en: 'Food fills you 50% more.', zh: '食物恢复的饱食度 +50%。' } },
+   { id: 'regeneration', branch: 'survival', icon: 'placeholder:regeneration', requires: ['second-wind'], ability: true, name: { en: 'Regeneration', zh: '再生' }, doc: { en: 'You heal whenever your food bar is at least a quarter full.', zh: '饱食度只要不少于四分之一就会自动回血。' } },
+   { id: 'adrenaline', branch: 'survival', icon: 'placeholder:adrenaline', requires: ['defiance'], ability: true, name: { en: 'Adrenaline', zh: '肾上腺素' }, doc: { en: 'When a blow leaves you at or below 30% health: movement speed +30% and 1 health a second for 5 seconds. Once a minute.', zh: '受到攻击后生命值不高于 30% 时：5 秒内移动速度 +30%，每秒恢复 1 点生命。每分钟最多一次。' } },
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 26b7ff11..bf62eb23 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -114,6 +114,11 @@ export class Engine {
+   /** Who each mover has been pushing into, since when (a swap once it has lasted): by the mover's id. */
+   private bumps = new Map<Id, { id: Id; since: number; last: number }>()
+   private cooldowns = new Map<Id, number>()
++  /**
++   * How far a period on a host's own pace has come toward its next (`period|id` → done, 0..1, as of
++   * tick `at`): the ticks gone by since, over its interval as its pace is now.
++   */
++  private progress = new Map<string, { done: number; at: number }>()
+   private flushing = false
+   /** What outcomes touched since the last settle: ref key → ref. */
+   private touched = new Map<string, Ref>()
+@@ -617,7 +622,10 @@ export class Engine {
+     if (w.clearStatus(ref, status)) this.offer({ kind: 'threshold/lose', host: ref, roles: {}, params: { status } })
+   }
+ 
+-  /** Set a prop; crossing a declared line downward is a threshold/cross event (design.md §5.7). */
++  /**
++   * Set a prop; crossing a declared line is a threshold/cross event (design.md §5.7): downward (to a
++   * value, or under a share of another prop), and for a line crossed both ways, upward again (`way: up`).
++   */
+   setProp(e: Entity, key: string, value: PropValue, by?: GameEvent): void {
+     const w = this.world
+     const before = w.num(e, key, Number.NaN)
+@@ -625,10 +633,16 @@ export class Engine {
+     if (typeof value !== 'number') return
+     for (const t of w.onto.data.thresholds ?? []) {
+       if (t.prop !== key) continue
++      const line = t.lte ?? (t.below ? w.num(e, t.below.prop, Number.NaN) * t.below.mul : Number.NaN)
++      if (Number.isNaN(line)) continue
++      const under = (v: number) => (t.lte !== undefined ? v <= line : v < line)
++      const down = under(value) && !under(before)
++      const up = !!t.both && !Number.isNaN(before) && under(before) && !under(value)
++      if (!down && !up) continue
+       // the one whose act brought it there (the last blow) is the event's actor, and what they struck with its instrument
+       const actor = by?.roles.actor ?? (by?.cause ? { e: by.cause } : undefined)
+       const instrument = actor ? by?.roles.instrument : undefined
+-      if (value <= t.lte && !(before <= t.lte)) this.queue({ kind: 'threshold/cross', host: { e: e.id }, roles: { ...(actor && { actor }), ...(instrument && { instrument }) }, params: { name: t.name, prop: key }, cause: by?.cause, origin: by?.origin })
++      this.queue({ kind: 'threshold/cross', host: { e: e.id }, roles: { ...(actor && { actor }), ...(instrument && { instrument }) }, params: { name: t.name, prop: key, ...(up && { way: 'up' }) }, cause: by?.cause, origin: by?.origin })
+     }
+   }
+ 
+@@ -1295,25 +1309,39 @@ export class Engine {
+     const w = this.world
+     const t = w.state.tick
+     for (const p of w.onto.data.periods ?? []) {
+-      // a host may keep its own pace (everyProp): the period comes to it on its own interval
+-      if (!p.everyProp && t % p.every !== 0) continue
++      // a host may keep its own pace (everyProp, paceBy): the period comes on as its pace is each tick
++      // (hunger: hungry, or asleep, slower), what it has come carried over a change of pace — never at
++      // once on a change, never a stretch at the old pace after it; the first on the clock's own beat
++      const own = !!p.everyProp || !!p.paceBy
++      if (!own && t % p.every !== 0) continue
++      const comes = (e: Entity): boolean => {
++        const every = Math.max(1, Math.round((p.everyProp ? w.num(e, p.everyProp, p.every) : p.every) * this.paceOf(p, e)))
++        const k = `${p.name}|${e.id}`
++        // first seen: as far as the clock's own beat has come; then the ticks gone by (a jump of the
++        // clock, a step on the overworld, counts too: one a tick until it has caught up)
++        const was = this.progress.get(k) ?? { done: (((t - 1) % every) + every) % every / every, at: t - 1 }
++        const done = was.done + (t - was.at) / every
++        if (done < 1 - 1e-9) return (this.progress.set(k, { done, at: t }), false)
++        this.progress.set(k, { done: Math.max(0, done - 1), at: t })
++        return true
++      }
+       const hosts: Ref[] =
+         p.host === 'world' || p.host === 'story'
+           ? [{ e: p.host }]
+           : w
+               .entitiesOnMap(active)
+               .filter((e) => e.place.on === 'tile' && matchSelector(p.host as import('./types.ts').Selector, w.view({ e: e.id })))
+-              .filter((e) => t % Math.max(1, (p.everyProp ? w.num(e, p.everyProp, p.every) : p.every) * this.paceOf(p, e)) === 0)
++              .filter((e) => (own ? comes(e) : true))
+               .map((e) => ({ e: e.id }))
+       for (const h of hosts) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name }, origin: 'world' })
+     }
+   }
+ 
+-  /** How much slower a period comes to a host for the statuses it has (asleep: hunger four times slower). */
++  /** How much slower a period comes to a host for the statuses it has, each one's factor in turn (asleep: hunger four times slower; hungry as well: slower still). */
+   private paceOf(p: { paceBy?: Record<string, number> }, e: Entity): number {
+     let k = 1
+-    for (const [s, f] of Object.entries(p.paceBy ?? {})) if (this.world.hasStatus({ e: e.id }, s)) k = Math.max(k, f)
+-    return Math.round(k)
++    for (const [s, f] of Object.entries(p.paceBy ?? {})) if (this.world.hasStatus({ e: e.id }, s)) k *= f
++    return k
+   }
+ 
+   /** Contact that lasts: a contact/stay event now and then, for hosts that answer it. */
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index c09f4ff4..70eb2ae6 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -2,6 +2,7 @@
+ 
+ import { START_HOUR, TICKS_PER_HOUR, type WeatherSpan } from './calendar.ts'
+ import { Engine, type MapChunk } from './engine.ts'
++import { HUNGER_EVERY } from './hunger.ts'
+ import { ModPort } from './mod.ts'
+ import { RuleLibrary, type LibraryData } from './rules.ts'
+ import type { Guide } from './story.ts'
+@@ -188,6 +189,10 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+   for (const e of Object.values(s.entities)) {
+     // Early Iron Stomach saves used its delta as an absolute interval (faster, not slower).
+     if (e.tags?.includes('skill:iron-stomach') && e.props?.hungerEvery === 150) w.setProp(e, 'hungerEvery', 450)
++    // Hunger's base pace was a point every 300 ticks (now HUNGER_EVERY): a skill's kept interval on
++    // the old scale (300, 450, 600) is scaled to the new one.
++    const every = e.props?.hungerEvery
++    if (every === 300 || every === 450 || every === 600) w.setProp(e, 'hungerEvery', Math.round((every * HUNGER_EVERY) / 300))
+     // the night-born were marked by a prop before they had a tag
+     if (e.props?.nightborn) (w.setProp(e, 'nightborn', undefined), w.addTag(e, 'nightborn'))
+     // A save taken while an outcome was being worked out holds its participants, but the request
+diff --git a/packages/engine/src/hunger.ts b/packages/engine/src/hunger.ts
+index adafbfbf..4dca9d6e 100644
+--- a/packages/engine/src/hunger.ts
++++ b/packages/engine/src/hunger.ts
+@@ -2,8 +2,16 @@
+ // `hunger` period (it grows hungrier) and of the `vitals` period (well fed, 90 % and up, it heals;
+ // starving, at 0, it loses health but never the last point). The base rules answer both; food
+ // restores hunger through the `restore` impulse. These are the clocks' paces.
++//
++// It falls in two paces, as a body does: fed, the bar drops from full to six tenths between meals
++// (a meal, 8, fills it again: two or three a day); under six tenths one is `hungry` and it falls
++// slowly — a body goes days without food — so full to empty takes about three days.
+ 
+-/** One point of hunger every 300 ticks: a full bar (20) lasts ten game hours, ten minutes of play. */
+-export const HUNGER_EVERY = 300
++/** Fed, one point every 480 ticks (48 game minutes): full (20) to six tenths (12) in about six and a half game hours, a meal's span. */
++export const HUNGER_EVERY = 480
++/** Hungry (under six tenths), the hunger period comes this many times slower: a point every six game hours, six tenths to none in three days. */
++export const HUNGRY_PACE = 7.5
++/** The line under which one is hungry: this share of maxHunger. */
++export const HUNGRY_BELOW = 0.6
+ /** Healing when well fed, and harm when starving, every this many ticks. */
+ export const HUNGER_EFFECT_EVERY = 80
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index aa454103..acbd7b41 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -201,7 +201,7 @@ const EVENTS: Record<string, string> = {
+   'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status, or at the pace the status sets; actor: who gave it) or name (a declared period: hunger, vitals, appear, weather, storm, dawn).',
+   'time/timer': 'a status ran out on the host (params status, at: its scheduled deadline; actor: who gave it).',
+   'threshold/gain|lose': 'the host gained or lost a status (param status).',
+-  'threshold/cross': 'a prop of the host came to a declared line (param name: broken at hp 0 — for every thing with durability: a person goes down, a tree falls, a rock breaks into its makeup — starving at hunger 0; param prop).',
++  'threshold/cross': 'a prop of the host came to a declared line (param name: broken at hp 0 — for every thing with durability: a person goes down, a tree falls, a rock breaks into its makeup; hungry under six tenths of maxHunger, and back over it with param way "up" — the host gains or loses the status hungry, and hunger falls slowly while it lasts; param prop).',
+   seen: 'the host (an actor) saw someone act: roles actor (the doer), target, instrument; params act (the verb), owner (mine | another | nobody: whose the target was before), defined (the world had an answer for the act and all it set going).',
+   stuck: 'the host cannot go on with what it does (param activity): the day of a person — target is what it needs (gone, or not as it must be), or the spot they cannot reach; a companion that cannot follow (activity follow) — target is its leader.',
+   broken: 'the story: content it must keep playable broke (param invariant; target the person it belongs to). The default is the invariant\'s fallback.',
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 4ce9e53e..8fa54533 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -277,11 +277,15 @@ export interface AppearDef {
+ }
+ 
+ export interface ThresholdDef {
+-  /** The event's `name` param ("broken", "starving"). */
++  /** The event's `name` param ("broken", "hungry"). */
+   name: string
+   prop: string
+   /** Crossed when the value comes to this or below. */
+-  lte: number
++  lte?: number
++  /** Or crossed when it comes under this share of another prop of the thing (hungry: under 60 % of maxHunger). */
++  below?: { prop: string; mul: number }
++  /** Crossed back as well: the value rises over the line again (the event's param `way` is `up`). */
++  both?: boolean
+ }
+ 
+ export interface PeriodDef {

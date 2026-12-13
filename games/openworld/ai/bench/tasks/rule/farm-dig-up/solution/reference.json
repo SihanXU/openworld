@@ -1,0 +1,54 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Dig up {target}",
+    "zh": "挖出{target}"
+  },
+  "doc": "A shovel lifts a plant and gives back its seed.",
+  "host": {
+    "type": "fixture",
+    "tags": [
+      "crop"
+    ]
+  },
+  "on": "impulse/strike",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "instrument",
+        "tag": "tool:shovel"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "log",
+          "text": {
+            "en": "You dig up {host}.",
+            "zh": "你挖出了{host}。"
+          }
+        },
+        {
+          "op": "spawn",
+          "type": "@prop:host.seedType",
+          "at": "tileOf:host",
+          "count": {
+            "prop": "digSeeds",
+            "of": "actor"
+          }
+        },
+        {
+          "op": "transform",
+          "into": "@prop:seedType"
+        },
+        {
+          "op": "vfx",
+          "fx": "dust"
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

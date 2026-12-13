@@ -1,0 +1,19 @@
+{
+ "tests": [
+  "packages/modder/test/prune.test.ts",
+  "packages/tools/test/play-session.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/modder/test/prune.test.ts::library prune rolls back what no longer holds, and keeps what does: the types a patch brought are its own, not \"a type that exists already\"",
+  "packages/tools/test/play-session.test.ts::the frame a creature is hostile by what it would do, not by whether it is chasing this moment",
+  "packages/tools/test/play-session.test.ts::the frame a learned status may draw only what the world can draw",
+  "packages/tools/test/play-session.test.ts::the frame a status draws what its data names: a lit fire carries its flame",
+  "packages/tools/test/play-session.test.ts::the world a companion struck by the one it follows is hurt as by any blow, and says so: it is no silent target",
+  "packages/tools/test/play-session.test.ts::the world a made thing is not named twice by its material (a 木桶 of wood stays a 木桶)",
+  "packages/tools/test/play-session.test.ts::the world the player's own act waiting for its outcome is what the host stops the world for; the world's own questions are not"
+ ],
+ "PASS_TO_PASS": [
+  "packages/tools/test/play-session.test.ts::the frame names the stations within reach: a workbench beside the player, none away from it"
+ ]
+}

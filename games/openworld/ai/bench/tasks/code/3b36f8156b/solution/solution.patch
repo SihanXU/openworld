@@ -1,0 +1,174 @@
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 40517594..a99d7fd9 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -97,6 +97,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'oiled', name: { en: 'oiled', zh: '油污' }, duration: 900, overlay: 'oil' },
+   { id: 'lit', name: { en: 'lit', zh: '点燃' }, overlay: 'flame' },
+   { id: 'open', name: { en: 'open', zh: '打开' } },
++  { id: 'notched', name: { en: 'notched', zh: '砍了一斧' }, duration: 100 },
++  { id: 'regrowing', name: { en: 'regrowing', zh: '正在长回' }, duration: 28800 },
+ ]
+ 
+ export const ELEMENTS = ['fire', 'water', 'ice', 'lightning', 'wind', 'earth']
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 4f43087e..570d9fe6 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -319,12 +319,6 @@ const USING: Rule[] = [
+     when: { verb: ['put'], target: { tags: ['lightable'], status: ['lit'] }, instrument: { tags: ['flammable'] } },
+     do: [{ op: 'destroy', of: 'instrument' }, vfx('fire_burst'), log('{instrument} burns away.', '{instrument}烧成了灰。')],
+   }),
+-  base({
+-    id: 'core/chop',
+-    on: 'interaction',
+-    when: { verb: ['interact'], target: { kind: 'tile', tags: ['tree', 'flammable'] }, instrument: { tags: ['tool:axe'] } },
+-    do: [{ op: 'setTerrain', of: 'target', terrain: 'stump' }, { op: 'spawn', type: 'item/material/log', at: 'tileOf:target' }, vfx('leaves'), log('Timber!', '树倒了！')],
+-  }),
+   base({
+     id: 'core/mine',
+     on: 'interaction',
+@@ -358,6 +352,91 @@ const USING: Rule[] = [
+   }),
+ ]
+ 
++// ------------------------------------------------------------------ woodcutting
++
++const AXE: Selector = { tags: ['tool:axe'] }
++const LIVING_TREE: Selector = { kind: 'tile', tags: ['tree', 'flammable'] }
++const STUMP: Selector = { kind: 'tile', type: 'tile/stump' }
++
++const WOOD: Rule[] = [
++  base({
++    id: 'wood/notch',
++    doc: 'The first swing of an axe notches a tree.',
++    on: 'interaction',
++    when: { verb: ['interact'], target: { ...LIVING_TREE, notStatus: ['notched'] }, instrument: AXE },
++    do: [{ op: 'addStatus', of: 'target', status: 'notched' }, vfx('leaves'), log('The axe bites into {target}.', '斧头砍进了{target}。')],
++  }),
++  base({
++    id: 'wood/fell',
++    doc: 'The second swing fells it: a stump that grows back, two logs and a stick.',
++    on: 'interaction',
++    when: { verb: ['interact'], target: { ...LIVING_TREE, status: ['notched'] }, instrument: AXE },
++    do: [
++      { op: 'removeStatus', of: 'target', status: 'notched' },
++      { op: 'setTerrain', of: 'target', terrain: 'stump' },
++      { op: 'addStatus', of: 'target', status: 'regrowing' },
++      { op: 'spawn', type: 'item/material/log', at: 'tileOf:target', count: 2 },
++      { op: 'spawn', type: 'item/material/stick', at: 'tileOf:target' },
++      vfx('leaves'),
++      log('Timber!', '树倒了！'),
++    ],
++  }),
++  base({
++    id: 'wood/regrow',
++    doc: 'A stump left alone grows back into a tree.',
++    on: 'expire',
++    when: { status: ['regrowing'], target: STUMP },
++    guard: { count: { role: 'target', in: 'tile', match: { kind: 'actor' }, cmp: { eq: 0 } } },
++    do: [{ op: 'setTerrain', of: 'target', terrain: 'tree' }, vfx('leaves')],
++  }),
++  base({
++    id: 'wood/regrow-later',
++    doc: 'Someone is standing on the stump: try again in an hour rather than grow around them.',
++    on: 'expire',
++    priority: 1,
++    when: { status: ['regrowing'], target: STUMP },
++    guard: { count: { role: 'target', in: 'tile', match: { kind: 'actor' }, cmp: { gte: 1 } } },
++    do: [{ op: 'addStatus', of: 'target', status: 'regrowing', duration: 600 }],
++  }),
++  base({
++    id: 'wood/split',
++    doc: 'An axe splits a log into two planks.',
++    on: 'interaction',
++    when: { verb: ['interact'], target: { type: 'item/material/log' }, instrument: AXE },
++    do: [
++      log('You split the log into planks.', '你把木头劈成了木板。'),
++      { op: 'transform', of: 'target', into: 'item/material/plank' },
++      { op: 'spawn', type: 'item/material/plank', at: 'tileOf:target' },
++      vfx('dust'),
++    ],
++  }),
++  base({
++    id: 'wood/uproot',
++    doc: 'A shovel digs a stump out for good.',
++    on: 'interaction',
++    when: { verb: ['interact'], target: STUMP, instrument: { tags: ['tool:shovel'] } },
++    do: [
++      { op: 'removeStatus', of: 'target', status: 'regrowing' },
++      { op: 'setTerrain', of: 'target', terrain: 'dirt' },
++      { op: 'spawn', type: 'item/material/stick', at: 'tileOf:target' },
++      vfx('dust'),
++      log('You dig out the stump.', '你把树桩挖了出来。'),
++    ],
++  }),
++  base({
++    id: 'wood/char',
++    doc: 'An axe breaks a charred tree down to coal and ash.',
++    on: 'interaction',
++    when: { verb: ['interact'], target: { kind: 'tile', type: 'tile/charred_tree' }, instrument: AXE },
++    do: [
++      { op: 'setTerrain', of: 'target', terrain: 'ash' },
++      { op: 'spawn', type: 'item/material/coal', at: 'tileOf:target' },
++      vfx('dust'),
++      log('The charred wood crumbles to coal.', '焦木碎成了煤炭。'),
++    ],
++  }),
++]
++
+ // ------------------------------------------------------------------ combat & elements
+ 
+ const HITS: Rule[] = [
+@@ -659,4 +738,4 @@ const DEFEAT: Rule[] = [
+   }),
+ ]
+ 
+-export const BASE_RULES: Rule[] = [...TAKING, ...HANDS, ...USING, ...HITS, ...STATUS, ...ENTER, ...DEFEAT]
++export const BASE_RULES: Rule[] = [...TAKING, ...HANDS, ...USING, ...WOOD, ...HITS, ...STATUS, ...ENTER, ...DEFEAT]
+diff --git a/packages/tools/src/coverage.ts b/packages/tools/src/coverage.ts
+index 9e3c438f..ff43e6cb 100644
+--- a/packages/tools/src/coverage.ts
++++ b/packages/tools/src/coverage.ts
+@@ -9,7 +9,7 @@
+ 
+ import { writeFileSync } from 'node:fs'
+ import { fileURLToPath } from 'node:url'
+-import { RuleLibrary, SANDBOX_MAP, buildSandbox, textOf, type Ontology, type Ref, type Rule, type Scenario, type Selector, type Verb } from '@lsw/engine'
++import { OntologyIndex, RuleLibrary, SANDBOX_MAP, buildSandbox, matchSelector, textOf, type Ontology, type Ref, type Rule, type Scenario, type Selector, type Verb } from '@lsw/engine'
+ import { BASE_RULES, FORMS, MATERIALS, TERRAINS, buildOntology } from '@lsw/content'
+ 
+ // ------------------------------------------------------------------ definitions
+@@ -168,7 +168,7 @@ export function sweep(onto: Ontology = buildOntology(), rules: Rule[] = BASE_RUL
+       }
+     })
+   }
+-  return summarize(cells, rules)
++  return summarize(cells, onto, rules)
+ }
+ 
+ const zero = (): Tally => ({ specific: 0, generic: 0, undefined: 0 })
+@@ -179,7 +179,7 @@ function purposeful(sel: Selector | undefined): boolean {
+   return !!sel.type || !!sel.id || (sel.tags ?? []).some((t) => !MATERIAL_TAGS.has(t))
+ }
+ 
+-function summarize(cells: Cell[], rules: Rule[]): Coverage {
++function summarize(cells: Cell[], onto: Ontology, rules: Rule[]): Coverage {
+   const byId = new Map(rules.map((r) => [r.id, r]))
+   const totals = zero()
+   const byRule: Record<string, number> = {}
+@@ -199,6 +199,14 @@ function summarize(cells: Cell[], rules: Rule[]): Coverage {
+   }
+   // A held item's power is added to every attack (Engine.attack): weapons have a purpose.
+   for (const f of FORMS) if (typeof f.props?.power === 'number') usedForms.add(f.id)
++  // So does a form an interaction rule singles out as the thing acted on (a log to split).
++  // The sweep holds forms rather than facing them, so this one is read from the rules.
++  const index = new OntologyIndex(onto)
++  for (const f of FORMS) {
++    const r = index.resolve(f.id)
++    const view = { ref: { e: f.id }, kind: r.kind, type: f.id, tags: new Set(r.tags), statuses: new Set<string>(), props: r.props, isPlayer: false }
++    if (rules.some((rule) => rule.on === 'interaction' && purposeful(rule.when.target) && matchSelector(rule.when.target, view))) usedForms.add(f.id)
++  }
+   const fixtures = [...new Set(cells.map((c) => c.target).filter((t) => t.startsWith('fixture/')).map((t) => t.split('#')[0]))]
+   return {
+     cells,

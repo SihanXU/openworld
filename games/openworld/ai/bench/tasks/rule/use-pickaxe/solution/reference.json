@@ -1,0 +1,119 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Mine {target}",
+    "zh": "开采{target}"
+  },
+  "doc": "A pickaxe works what it is used on: a blow with a pierce edge.",
+  "host": {
+    "tags": [
+      "tool:pickaxe"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "any": [
+        {
+          "same": [
+            "actor",
+            "target"
+          ]
+        },
+        {
+          "all": [
+            {
+              "is": {
+                "role": "target",
+                "sel": {
+                  "type": "actor/person"
+                }
+              }
+            },
+            {
+              "not": {
+                "has": {
+                  "role": "actor",
+                  "status": "drawn"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "then": "inherit",
+    "else": {
+      "if": {
+        "has": {
+          "role": "actor",
+          "tag": "skill:heavy-pick"
+        }
+      },
+      "then": {
+        "do": [
+          {
+            "op": "emit",
+            "impulse": "strike",
+            "to": "target",
+            "params": {
+              "power": {
+                "param": "power",
+                "mul": 1.5
+              },
+              "edge": "pierce",
+              "bleed": {
+                "param": "bleed"
+              },
+              "drain": {
+                "param": "drain"
+              },
+              "afflict": {
+                "param": "afflict"
+              },
+              "afflictFor": {
+                "param": "afflictFor"
+              },
+              "ends": {
+                "param": "ends"
+              }
+            }
+          }
+        ]
+      },
+      "else": {
+        "do": [
+          {
+            "op": "emit",
+            "impulse": "strike",
+            "to": "target",
+            "params": {
+              "power": {
+                "param": "power"
+              },
+              "edge": "pierce",
+              "bleed": {
+                "param": "bleed"
+              },
+              "drain": {
+                "param": "drain"
+              },
+              "afflict": {
+                "param": "afflict"
+              },
+              "afflictFor": {
+                "param": "afflictFor"
+              },
+              "ends": {
+                "param": "ends"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

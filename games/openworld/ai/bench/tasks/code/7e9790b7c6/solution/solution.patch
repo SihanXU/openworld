@@ -1,0 +1,179 @@
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index fc6602a1..40517594 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -189,21 +189,21 @@ const actorTypes: TypeDef[] = [
+ const fixtureTypes: TypeDef[] = [
+   F('fixture', 'thing', '物件', []),
+   F('fixture/container', 'container', '容器', ['container'], { solid: true }),
+-  F('fixture/container/chest', 'chest', '箱子', ['wooden', 'flammable'], { solid: true }),
+-  F('fixture/container/barrel', 'barrel', '木桶', ['wooden', 'flammable', 'breakable'], { solid: true }),
+-  F('fixture/container/crate', 'crate', '板条箱', ['wooden', 'flammable', 'breakable'], { solid: true }),
+-  F('fixture/container/pot', 'clay pot', '陶罐', ['clay', 'fragile', 'breakable'], { solid: true }),
+-  F('fixture/container/wardrobe', 'wardrobe', '衣柜', ['wooden', 'flammable'], { solid: true }),
+-  F('fixture/container/shelf', 'shelf', '货架', ['wooden', 'flammable'], { solid: true }),
+-  F('fixture/container/bookshelf', 'bookshelf', '书架', ['wooden', 'flammable', 'paper'], { solid: true }),
+-  F('fixture/container/sack', 'sack', '麻袋', ['cloth', 'flammable'], { solid: false }),
++  F('fixture/container/chest', 'chest', '箱子', ['wooden', 'flammable'], { solid: true, props: { capacity: 12 } }),
++  F('fixture/container/barrel', 'barrel', '木桶', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 4 } }),
++  F('fixture/container/crate', 'crate', '板条箱', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 6 } }),
++  F('fixture/container/pot', 'clay pot', '陶罐', ['clay', 'fragile', 'breakable'], { solid: true, props: { capacity: 2 } }),
++  F('fixture/container/wardrobe', 'wardrobe', '衣柜', ['wooden', 'flammable'], { solid: true, props: { capacity: 12 } }),
++  F('fixture/container/shelf', 'shelf', '货架', ['wooden', 'flammable'], { solid: true, props: { capacity: 8 } }),
++  F('fixture/container/bookshelf', 'bookshelf', '书架', ['wooden', 'flammable', 'paper'], { solid: true, props: { capacity: 8 } }),
++  F('fixture/container/sack', 'sack', '麻袋', ['cloth', 'flammable'], { solid: false, props: { capacity: 4 } }),
+   F('fixture/furniture', 'furniture', '家具', ['wooden', 'flammable'], { solid: true }),
+-  F('fixture/furniture/table', 'table', '桌子', []),
++  F('fixture/furniture/table', 'table', '桌子', ['surface']),
+   F('fixture/furniture/chair', 'chair', '椅子', [], { solid: false }),
+   F('fixture/furniture/bed', 'bed', '床', ['cloth'], { solid: false }),
+-  F('fixture/furniture/bench', 'bench', '长椅', [], { solid: false }),
+-  F('fixture/furniture/counter', 'counter', '柜台', []),
+-  F('fixture/furniture/stall', 'market stall', '市集摊位', ['cloth']),
++  F('fixture/furniture/bench', 'bench', '长椅', ['surface'], { solid: false }),
++  F('fixture/furniture/counter', 'counter', '柜台', ['surface']),
++  F('fixture/furniture/stall', 'market stall', '市集摊位', ['cloth', 'surface']),
+   F('fixture/light', 'light', '灯', []),
+   F('fixture/light/campfire', 'campfire', '篝火', ['lightable', 'cookware'], { solid: true }),
+   F('fixture/light/brazier', 'brazier', '火盆', ['lightable', 'metal', 'conductive'], { solid: true }),
+@@ -217,12 +217,12 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/sign', 'sign', '告示牌', ['wooden', 'flammable', 'readable'], { solid: true }),
+   F('fixture/sign/noticeboard', 'notice board', '布告栏', ['paper']),
+   F('fixture/craft', 'workstation', '工作台', [], { solid: true }),
+-  F('fixture/craft/anvil', 'anvil', '铁砧', ['metal', 'conductive']),
++  F('fixture/craft/anvil', 'anvil', '铁砧', ['metal', 'conductive', 'surface']),
+   F('fixture/craft/forge', 'forge', '熔炉', ['stone', 'lightable', 'cookware']),
+   F('fixture/craft/cauldron', 'cauldron', '坩埚', ['metal', 'conductive', 'cookware']),
+   F('fixture/craft/loom', 'loom', '织布机', ['wooden', 'flammable']),
+   F('fixture/sacred', 'sacred place', '圣所', ['stone'], { solid: true }),
+-  F('fixture/sacred/altar', 'altar', '祭坛', ['holy']),
++  F('fixture/sacred/altar', 'altar', '祭坛', ['holy', 'surface']),
+   F('fixture/sacred/statue', 'statue', '雕像', []),
+   F('fixture/sacred/gravestone', 'gravestone', '墓碑', ['readable']),
+   F('fixture/sacred/seal_stone', 'seal stone', '封印石', ['ancient', 'runic']),
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 8bf6b639..4f43087e 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -70,6 +70,52 @@ const TAKING: Rule[] = [
+     when: { verb: ['put'], target: { kind: 'fixture', tags: ['container'], notStatus: ['open'] } },
+     do: [say('actor', 'It is closed.', '它是关着的。')],
+   }),
++  base({
++    id: 'core/take-fixed',
++    doc: 'Fixtures stay where they are (containers answer for themselves).',
++    on: 'interaction',
++    when: { verb: ['take'], target: { kind: 'fixture' } },
++    do: [say('actor', 'That stays where it is.', '这个拿不走。')],
++  }),
++  base({
++    id: 'core/put-on-surface',
++    doc: 'Set the held item on a table, counter, stall, bench, altar or anvil (it lies on that tile; take it back from there).',
++    on: 'interaction',
++    priority: 1,
++    when: { verb: ['put'], target: { kind: 'fixture', tags: ['surface'] } },
++    do: [{ op: 'moveTo', of: 'instrument', to: 'tileOf:target' }, log('You set {instrument} on {target}.', '你把{instrument}放在了{target}上。')],
++  }),
++  base({
++    id: 'core/put-in-water',
++    doc: 'Water refuses what is put in it, so nothing is lost; filling a vessel claims the case first.',
++    on: 'interaction',
++    when: { verb: ['put'], target: { kind: 'tile', tags: ['water'] } },
++    do: [say('actor', 'It would sink.', '会沉下去的。')],
++  }),
++  base({
++    id: 'core/put-in-lava',
++    doc: 'Lava burns up anything flammable put in it.',
++    on: 'interaction',
++    when: { verb: ['put'], target: { kind: 'tile', tags: ['molten'] }, instrument: { tags: ['flammable'] } },
++    do: [{ op: 'destroy', of: 'instrument' }, vfx('fire_burst'), log('{instrument} burns up in the lava.', '{instrument}在熔岩里烧成了灰。')],
++  }),
++  base({
++    id: 'core/put-blocked',
++    doc: 'Solid ground (walls, trees, rock, deep water, lava) takes nothing: the last word on putting there.',
++    on: 'interaction',
++    priority: -1,
++    when: { verb: ['put'], target: { kind: 'tile', tags: ['solid'] } },
++    do: [say('actor', 'There is no room there.', '那里放不下。')],
++  }),
++  base({
++    id: 'core/store-full',
++    doc: 'A container at its capacity refuses more.',
++    on: 'interaction',
++    priority: 2,
++    when: { verb: ['put'], target: { kind: 'fixture', tags: ['container'], status: ['open'] } },
++    guard: { count: { role: 'target', in: 'contents', cmp: { gte: { prop: 'capacity', of: 'target' } } } },
++    do: [say('actor', 'It is full.', '已经装满了。')],
++  }),
+   base({
+     id: 'core/give',
+     doc: 'Hand the held item to a person.',
+@@ -297,6 +343,13 @@ const USING: Rule[] = [
+     when: { verb: ['interact'], target: { tags: ['locked'] }, instrument: { tags: ['key'] } },
+     do: [{ op: 'removeTag', of: 'target', tag: 'locked' }, { op: 'open', of: 'target' }, vfx('sparkle'), log('Click. It opens.', '咔哒一声，开了。')],
+   }),
++  base({
++    id: 'core/lock',
++    doc: 'A key locks a closed container again.',
++    on: 'interaction',
++    when: { verb: ['interact'], target: { kind: 'fixture', tags: ['container'], notTags: ['locked'], notStatus: ['open'] }, instrument: { tags: ['key'] } },
++    do: [{ op: 'addTag', of: 'target', tag: 'locked' }, vfx('sparkle'), log('Click. It is locked.', '咔哒一声，锁上了。')],
++  }),
+   base({
+     id: 'core/till',
+     on: 'interaction',
+diff --git a/packages/tools/src/coverage.ts b/packages/tools/src/coverage.ts
+index ed54db39..9e3c438f 100644
+--- a/packages/tools/src/coverage.ts
++++ b/packages/tools/src/coverage.ts
+@@ -4,7 +4,7 @@
+ // regression guard: packages/tools/test/coverage.test.ts fails when a combination loses its
+ // answer or a form or fixture loses its purpose.
+ //
+-//   npm run coverage      → prints the numbers in docs/roadmap.md §1 and refreshes the
++//   npm run coverage      → prints the numbers in docs/roadmap.md (§1, §3) and refreshes the
+ //                           baseline the test guards (packages/tools/test/coverage.baseline.json)
+ 
+ import { writeFileSync } from 'node:fs'
+@@ -15,15 +15,19 @@ import { BASE_RULES, FORMS, MATERIALS, TERRAINS, buildOntology } from '@lsw/cont
+ // ------------------------------------------------------------------ definitions
+ 
+ /**
+- * Answers that do not depend on what the thing is: setting it down, storing it, handing it
+- * over, splashing water or oil on it, examining it, or finding nothing to take. Every other
+- * rule that answers an interaction is a specific answer.
++ * Answers that do not depend on what the thing is: setting it down, finding no room for it,
++ * storing it, handing it over, splashing water or oil on it, examining it, or finding nothing
++ * to take. Every other rule that answers an interaction is a specific answer.
+  */
+ export const GENERIC_RULES: Record<string, string> = {
+   'core/put-down': 'set down',
+   'core/put-on-item': 'set down',
++  'core/put-on-surface': 'set down',
++  'core/put-in-water': 'no room',
++  'core/put-blocked': 'no room',
+   'core/store': 'store',
+   'core/store-closed': 'store',
++  'core/store-full': 'store',
+   'core/give': 'hand over',
+   'core/splash': 'splash',
+   'core/pour-oil': 'splash',
+@@ -35,6 +39,7 @@ export const GENERIC_RULES: Record<string, string> = {
+   'core/take-nothing': 'nothing to take',
+   'core/take-closed': 'nothing to take',
+   'core/take-empty': 'nothing to take',
++  'core/take-fixed': 'nothing to take',
+ }
+ 
+ /**
+@@ -87,8 +92,8 @@ export type Baseline = Omit<Coverage, 'cells'>
+ 
+ // ------------------------------------------------------------------ the swept space
+ 
+-const ORIGIN = { x: 1, y: 2 } // the player, facing up
+-const FRONT = { x: 1, y: 1 } // what they face
++export const ORIGIN = { x: 1, y: 2 } // the player, facing up
++export const FRONT = { x: 1, y: 1 } // what they face
+ 
+ function tagsOf(onto: Ontology, type: string): Set<string> {
+   const tags = new Set<string>()

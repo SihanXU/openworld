@@ -1,0 +1,40 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick up {target}",
+    "zh": "捡起{target}"
+  },
+  "doc": "A hand on reeds picks it up: grass in the bag, and it is gone from the ground.",
+  "host": {
+    "type": "fixture/nature/reeds"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "spawn",
+        "type": "item/material/grass",
+        "at": "actor",
+        "into": "contents",
+        "count": 1
+      },
+      {
+        "op": "destroy"
+      },
+      {
+        "op": "vfx",
+        "fx": "leaves"
+      },
+      {
+        "op": "log",
+        "text": {
+          "en": "You pull up an armful of reeds.",
+          "zh": "你拔起了一抱芦苇。"
+        }
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

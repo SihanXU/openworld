@@ -1,0 +1,59 @@
+{
+ "map": "fairweight.weighhouse",
+ "name": "The Weigh-House",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   19,
+   32
+  ],
+  "height": [
+   16,
+   28
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/counter",
+   "name": "counter",
+   "min": 6
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/bookcase",
+   "name": "tall bookcase",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/cupboard",
+   "name": "cupboard",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "parquet",
+   "name": "parquet",
+   "min": 63
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 26
+  }
+ ]
+}

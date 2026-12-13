@@ -1,0 +1,52 @@
+{
+ "map": {
+  "id": "fairweight.guild",
+  "name": {"en":"The Grain Guild","zh":"谷物行会"},
+  "kind": "interior",
+  "region": "tithe",
+  "width": 26,
+  "height": 25,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVXXXXXXXXXXXXVVVVVVV",
+   "VVVVVVVXyyyyyyyyyyXVVVVVVV",
+   "VVVVVVVXyyyyyyyyyyXVVVVVVV",
+   "VXXXXXXXyyyyyyyyyyXXXXXXXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXddddddddddddddddddddddXV",
+   "VXXXXXXXXXddddddXXXXXXXXXV",
+   "VVVVVVVVVXXXDDXXXVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"fairweight.guild~1","type":"fixture/furniture/table/long","name":{"en":"The guild's table","zh":"行会的长桌"},"place":{"on":"tile","map":"fairweight.guild","x":11,"y":11}},
+  {"id":"fairweight.guild~2","type":"fixture/furniture/throne","name":{"en":"The guildmistress's chair","zh":"会长的椅子"},"place":{"on":"tile","map":"fairweight.guild","x":12,"y":10}},
+  {"id":"fairweight.guild~3","type":"fixture/container/chest","name":{"en":"The guild's strongbox","zh":"行会的保险箱"},"place":{"on":"tile","map":"fairweight.guild","x":16,"y":10}},
+  {"id":"fairweight.guild~4","type":"fixture/furniture/ledger","name":{"en":"The guild's ledger","zh":"行会的账簿"},"place":{"on":"tile","map":"fairweight.guild","x":5,"y":15}},
+  {"id":"fairweight.guild~5","type":"fixture/container/bookcase","place":{"on":"tile","map":"fairweight.guild","x":3,"y":13}},
+  {"id":"fairweight.guild~6","type":"fixture/container/bookcase","place":{"on":"tile","map":"fairweight.guild","x":22,"y":13}},
+  {"id":"fairweight.guild~7","type":"fixture/light/candelabrum","place":{"on":"tile","map":"fairweight.guild","x":8,"y":11}},
+  {"id":"fairweight.guild~8","type":"fixture/light/candelabrum","place":{"on":"tile","map":"fairweight.guild","x":17,"y":11}},
+  {"id":"fairweight.guild~9","type":"fixture/furniture/bed","name":{"en":"The guildmistress's bed","zh":"会长的床"},"place":{"on":"tile","map":"fairweight.guild","x":22,"y":21}}
+ ]
+}

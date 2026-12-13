@@ -1,0 +1,65 @@
+{
+ "map": "ossuary",
+ "name": "The Ossuary of the Thorn",
+ "kind": "dungeon",
+ "bounds": {
+  "width": [
+   24,
+   32
+  ],
+  "height": [
+   18,
+   30
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 9
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/brazier",
+   "name": "brazier",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/undead",
+   "name": "undead",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/boulder",
+   "name": "boulder",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "cave_wall",
+   "name": "cave wall",
+   "min": 159
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 61
+  },
+  {
+   "kind": "terrain",
+   "id": "cave_floor",
+   "name": "cave floor",
+   "min": 30
+  }
+ ]
+}

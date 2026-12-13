@@ -1,0 +1,421 @@
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index ba96c5a4..19d06b31 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -207,7 +207,7 @@ export class EffectRunner {
+         // becoming a thing that takes a space of its cell another holds, it gives way: it is gone (rock
+         // turning to gravel where there is a floor already), as one destroyed
+         const p = host.place.on === 'tile' ? host.place : undefined
+-        const taken = p && w.spacesOf({ ...host, type: into }).some((s) => w.entitiesAt(p.map, p.x, p.y).some((o) => o.id !== host.id && w.spacesOf(o).includes(s)))
++        const taken = p && w.spacesOf({ ...host, type: into }).some((s) => w.entitiesAt(p.map, p.x, p.y, p.z ?? 0).some((o) => o.id !== host.id && w.spacesOf(o).includes(s)))
+         if (taken) {
+           if (w.hasTag(host, 'essential')) return
+           eng.touch({ e: host.id }, true)
+@@ -327,7 +327,10 @@ export class EffectRunner {
+         while (z > 0 && !w.occupant(map, x, y, 'floor', z)) z--
+         const levels = host.place.z - z
+         eng.touch({ e: host.id })
+-        w.place(host, { on: 'tile', map, x, y, ...(z && { z }) })
++        // the cell it lands in may be taken (a hen under the floor, a boulder): it comes down beside it
++        let to = { map, x, y }
++        if (w.clashesAt(map, x, y, z, w.spacesOf(host), host.id).length) to = eng.nearestFree({ map, x, y }, host) ?? to
++        w.place(host, { on: 'tile', ...to, ...(z && to.x === x && to.y === y && { z }) })
+         eng.touch({ e: host.id })
+         eng.fallBy(host, levels, ev)
+         return
+@@ -342,9 +345,9 @@ export class EffectRunner {
+           for (const part of w.onto.resolve(host.type).makeup ?? []) {
+             // the expected count: whole parts, and the fraction by chance
+             const expect = part.count * (part.chance ?? 1) * rate
+-            const n = Math.floor(expect) + (w.rand() < expect - Math.floor(expect) ? 1 : 0)
++            const n = w.luck !== undefined ? Math.ceil(expect) : Math.floor(expect) + (w.rand() < expect - Math.floor(expect) ? 1 : 0)
+             for (let i = 0; i < n; i++) {
+-              const made = w.create(part.type, { on: 'tile', map: at.map, x: at.x, y: at.y }, material && w.onto.resolve(part.type).tags.includes('portable') ? { tags: [material] } : {})
++              const made = w.create(part.type, { on: 'tile', map: at.map, x: at.x, y: at.y, ...(at.z && { z: at.z }) }, material && w.onto.resolve(part.type).tags.includes('portable') ? { tags: [material] } : {})
+               eng.touch({ e: made.id })
+               // it pops out for the magnet, as anything a rule drops (what a body leaves lies still: taken with F)
+               if (w.isPortable(made) && !eff.still) made.dropped = true
+@@ -354,7 +357,7 @@ export class EffectRunner {
+         for (const id of [...(host.contents ?? []), ...(host.held ? [host.held] : [])]) {
+           const c = w.get(id)
+           if (!c || !at) continue
+-          w.place(c, { on: 'tile', map: at.map, x: at.x, y: at.y })
++          w.place(c, { on: 'tile', map: at.map, x: at.x, y: at.y, ...(at.z && { z: at.z }) })
+           eng.touch({ e: c.id })
+           if (!eff.still) c.dropped = true
+         }
+@@ -579,7 +582,7 @@ export class EffectRunner {
+     for (const to of this.receivers(eff.to, ev)) {
+       const v = w.view(to)
+       if (!v || (eff.filter && !matchSelector(eff.filter, v))) continue
+-      if (eff.chance !== undefined && w.rand() >= eff.chance) continue
++      if (eff.chance !== undefined && w.luck === undefined && w.rand() >= eff.chance) continue
+       eng.queue({
+         kind: `impulse/${eff.impulse as Impulse}`,
+         host: to,
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index fa942e2f..05a4555e 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -107,7 +107,8 @@ export class Engine {
+   private q: GameEvent[] = []
+   /** Events deferred to the next tick: too deep in their chain, over the budget, or for a held host. */
+   private later: GameEvent[] = []
+-  private bump?: { id: Id; since: number; last: number }
++  /** Who each mover has been pushing into, since when (a swap once it has lasted): by the mover's id. */
++  private bumps = new Map<Id, { id: Id; since: number; last: number }>()
+   private cooldowns = new Map<Id, number>()
+   private flushing = false
+   /** What outcomes touched since the last settle: ref key → ref. */
+@@ -158,13 +159,6 @@ export class Engine {
+     })
+   }
+ 
+-  /**
+-   * An older save's tile overrides, by map (game.ts upgrade): its cells as they were, made
+-   * things when the map's data comes (not state: nothing else reads them).
+-   */
+-  readonly legacyTiles = new Map<string, { x: number; y: number; terrain?: string; statuses?: Record<string, number>; statusBy?: Record<string, Id> }[]>()
+-  /** Maps whose relations an older save kept in another form: they start again from where things stand. */
+-  readonly reseed = new Set<string>()
+ 
+   /**
+    * A map's data has come (a new map, or one loaded again with a save). Its authored areas are
+@@ -178,8 +172,10 @@ export class Engine {
+     const data = w.map(map)
+     if (data?.forage && !data.appear) (data.appear = appearFromForage(data)), delete data.forage
+     const named = Object.entries(w.map(map)?.regions ?? {}).filter(([name]) => !w.get(regionId(map, name)))
+-    const old = this.legacyTiles.get(map) ?? []
+-    this.legacyTiles.delete(map)
++    // an older save's changed cells (game.ts upgrade), kept in the state until the map's data comes
++    const s = w.state
++    const old = s.legacyTiles?.[map] ?? []
++    if (s.legacyTiles?.[map]) delete s.legacyTiles[map]
+     this.write(() => {
+       for (const [name, r] of named) w.add({ id: regionId(map, name), type: 'region', place: { on: 'area', map, rects: [r] } })
+       // what is in a stage in the map's data starts its clock (a stump grows back)
+@@ -190,7 +186,8 @@ export class Engine {
+         if (top) for (const [st, until] of Object.entries(t.statuses ?? {})) w.setStatus({ e: top.id }, st, until, t.statusBy?.[st])
+       }
+     })
+-    const again = this.reseed.delete(map)
++    const again = !!s.reseed?.includes(map)
++    if (again) s.reseed = s.reseed!.filter((m) => m !== map)
+     if ((named.length || old.length || again) && w.state.loadedMaps.includes(map)) this.diffMap(map, true)
+   }
+ 
+@@ -770,9 +767,13 @@ export class Engine {
+       this.offer({ kind: 'bump', host: { e: e.id }, roles: cliff ? { other: { e: cliff.id } } : {}, params: { dir }, cause: ev.cause, origin: ev.origin })
+       return false
+     }
+-    if (!w.fits(e, map, nx, ny, nz)) {
++    // the one who pushed us to make way stands where we step: we take its cell as it takes ours
++    const yielding = ev.params?.swap === true && ev.roles.source && 'e' in ev.roles.source && w.actorAt(map, nx, ny, undefined, nz)?.id === ev.roles.source.e
++    if (!yielding && !w.fits(e, map, nx, ny, nz)) {
+       const other = w.actorAt(map, nx, ny, undefined, nz)
+-      if (!isPlayer || !other?.npc || this.busy(other) || w.blocked(map, nx, ny, undefined, nz)) {
++      // the player, or a person on their way, pushing on into a person who is free: they swap places
++      // (people yield to each other this way and never stand in one cell, world-model.md §5.2)
++      if (!(isPlayer || e.npc) || !other?.npc || this.busy(other) || w.blocked(map, nx, ny, undefined, nz)) {
+         const thing = w.inBounds(map, nx, ny) ? (other ?? w.solidAt(map, nx, ny, undefined, nz)) : undefined
+         const other2 = thing ?? w.cellTop(map, nx, ny)
+         const ref: Ref | undefined = other2 && { e: other2.id }
+@@ -782,12 +783,21 @@ export class Engine {
+       }
+       // keep pushing into a person (~0.8 s) and you swap places; a single bump just turns you to face them
+       const t = w.state.tick
+-      const b = this.bump
+-      this.bump = b && b.id === other.id && t - b.last <= 4 ? { id: other.id, since: b.since, last: t } : { id: other.id, since: t, last: t }
+-      if (t - this.bump.since < 8) return false
+-      this.bump = undefined
++      const b = this.bumps.get(e.id)
++      const now = b && b.id === other.id && t - b.last <= 6 ? { id: other.id, since: b.since, last: t } : { id: other.id, since: t, last: t }
++      this.bumps.set(e.id, now)
++      if (t - now.since < 8) return false
++      this.bumps.delete(e.id)
++      // the other makes way first, at once; only if it has left does the pusher step in (one body a cell)
+       const back: Dir = dir === 'up' ? 'down' : dir === 'down' ? 'up' : dir === 'left' ? 'right' : 'left'
+-      this.queue({ kind: 'impulse/push', host: { e: other.id }, roles: { source: { e: e.id }, actor: { e: e.id } }, params: { dir: back, swap: true }, cause: ev.cause, origin: ev.origin })
++      this.dispatching++
++      try {
++        this.dispatch({ kind: 'impulse/push', host: { e: other.id }, roles: { source: { e: e.id }, actor: { e: e.id } }, params: { dir: back, swap: true }, cause: ev.cause, origin: ev.origin, depth: (ev.depth ?? 0) + 1 })
++      } finally {
++        this.dispatching--
++      }
++      const there = w.posOf(other)
++      if (there && there.map === map && there.x === nx && there.y === ny) return false
+     }
+     this.touch({ e: e.id })
+     w.place(e, { on: 'tile', map, x: nx, y: ny, ...(nz && { z: nz }) })
+@@ -908,8 +918,9 @@ export class Engine {
+     if (e.id === this.world.state.player && this.world.posOf(e)?.map !== to.map) return this.travel(e, to)
+     const w = this.world
+     // a flyer goes over what stops walkers (a companion over a wall, a river)
+-    const open = w.hasTag(e, 'airborne') ? w.inBounds(to.map, to.x, to.y) : w.walkable(to.map, to.x, to.y, e.id, true)
+-    const at = open ? to : (this.nearestFree(to) ?? to)
++    // one body to a cell: where another stands, the nearest free tile (two people bound for one spot)
++    const open = w.hasTag(e, 'airborne') ? w.inBounds(to.map, to.x, to.y) : w.fits(e, to.map, to.x, to.y)
++    const at = open ? to : (this.nearestFree(to, e) ?? to)
+     this.touch({ e: e.id })
+     w.place(e, { on: 'tile', map: at.map, x: at.x, y: at.y })
+     this.touch({ e: e.id })
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 19d41341..6005c461 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -194,9 +194,7 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+   // become the cells' things when each map's data comes, and relations keyed by tile start again
+   for (const [k, t] of Object.entries(s.tiles ?? {})) {
+     const [map, x, y] = k.split(':')
+-    const list = eng.legacyTiles.get(map) ?? []
+-    list.push({ x: +x, y: +y, ...t })
+-    eng.legacyTiles.set(map, list)
++    ;((s.legacyTiles ??= {})[map] ??= []).push({ x: +x, y: +y, ...t })
+   }
+   delete s.tiles
+   // a beat was a step of its own kind; it is a step of the story's one script now (world-model.md §6.12)
+@@ -212,10 +210,10 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+     for (const k of ['regrowing', 'rooting', 'laying']) if (bag && k in bag) (bag.stage = bag[k]), delete bag[k]
+   }
+   for (const e of Object.values(s.entities)) clock(e.statuses)
+-  for (const t of eng.legacyTiles.values()) for (const c of t) clock(c.statuses)
++  for (const t of Object.values(s.legacyTiles ?? {})) for (const c of t) clock(c.statuses)
+   if (Object.values(s.relations ?? {}).some((ks) => ks.some((k) => k.includes('|t|')))) {
+     delete s.relations
+-    for (const m of s.loadedMaps) eng.reseed.add(m)
++    s.reseed = [...new Set([...(s.reseed ?? []), ...s.loadedMaps])]
+   }
+ }
+ 
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index a1348dce..d71745aa 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -281,7 +281,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+     expectations: [
+       '{key, hasStatus} {key, lacksStatus} {key, isType} {key, destroyed:true} {key, exists:true}',
+       '{key, propGt:[k,n]} {key, propLt:[k,n]} {tile:[x,y], terrain} {tile:[x,y], hasStatus} {spawned:type}',
+-      'Scenario: {terrain?: string[][], entities:[{key,type,x,y,tags?,statuses?,props?,heldBy?,inside?}], event:{kind?, host?, actor?, target?, instrument?, other?, item?, source?, params?}, ticks?} — roles reference entity keys or "tile:x,y"; kind defaults to act/use, host to the instrument (or the actor)',
++      'Scenario: {terrain?: string[][], entities:[{key,type,x,y,tags?,statuses?,props?,heldBy?,inside?}], event:{kind?, host?, actor?, target?, instrument?, other?, item?, source?, params?}, ticks?} — roles reference entity keys, "tile:x,y" (a cell top) or "tile:x,y:floor|soil|volume" (what takes that space in it); kind defaults to act/use, host to the instrument (or the actor)',
+     ],
+     ontology: {
+       // without types: the model is shown the request's own types (the brief) and asks for the rest (the router)
+@@ -760,7 +760,9 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+   for (let y = 0; y <= 2 * WINDOW; y++)
+     for (let x = 0; x <= 2 * WINDOW; x++) {
+       const top = w.cellTop(center.map, ox + x, oy + y)
+-      if (top && !w.isStatic(top) && (top.statuses || top.props)) cells.push({ x, y, statuses: top.statuses && Object.keys(top.statuses), props: top.props && { ...top.props } })
++      for (const c of w.entitiesAt(center.map, ox + x, oy + y))
++        if (w.isTerrain(c) && !w.isStatic(c) && (c.statuses || c.props))
++          cells.push({ x, y, ...(c !== top && { space: w.spacesOf(c)[0] }), statuses: c.statuses && Object.keys(c.statuses), props: c.props && { ...c.props } })
+     }
+   const addEntity = (id: string, key: string) => {
+     const e = w.get(id)
+@@ -793,7 +795,9 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+     if (!e) return undefined
+     if (w.isTerrain(e)) {
+       const p = w.posOf(e)
+-      return p && `tile:${p.x - ox},${p.y - oy}`
++      // the cell's top by its cell alone; what lies under it (the floor under a tree) by its space too
++      const space = w.cellTop(p?.map ?? '', p?.x ?? 0, p?.y ?? 0)?.id === e.id ? undefined : w.spacesOf(e)[0]
++      return p && `tile:${p.x - ox},${p.y - oy}${space ? `:${space}` : ''}`
+     }
+     if (w.isPlaceless(e)) return e.id
+     // make sure holders come first so held/inside links resolve
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 5752c93b..757318d5 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -76,7 +76,7 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     const v = ev?.params?.[c.param.key]
+     return v !== undefined && cmp(v, c.param.cmp)
+   }
+-  if ('chance' in c) return world.rand() < c.chance
++  if ('chance' in c) return world.luck ?? world.rand() < c.chance
+   if ('hour' in c) {
+     const h = world.hour()
+     return c.hour.from <= c.hour.to ? h >= c.hour.from && h < c.hour.to : h >= c.hour.from || h < c.hour.to
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index 76a8aeba..e37092f3 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -7,7 +7,7 @@ import type { World } from './world.ts'
+ import { parseCellId } from './cells.ts'
+ import type { Verb } from './types.ts'
+ import type { RuleLibrary } from './rules.ts'
+-import type { Entity, Expectation, GameEvent, MapData, Ontology, Ref, Scenario, WorldState } from './types.ts'
++import type { Entity, Expectation, GameEvent, MapData, Ontology, Ref, Scenario, Space, WorldState } from './types.ts'
+ 
+ export const SANDBOX_MAP = 'sandbox'
+ 
+@@ -79,19 +79,20 @@ function fill(eng: Engine, sc: Scenario, player: string): void {
+     for (const st of s.statuses ?? []) w.setStatus({ e: e.id }, st, -1)
+   }
+   for (const c of sc.cells ?? []) {
+-    const top = w.cellTop(SANDBOX_MAP, c.x, c.y)
++    const top = c.space ? w.occupant(SANDBOX_MAP, c.x, c.y, c.space) : w.cellTop(SANDBOX_MAP, c.x, c.y)
+     if (!top) continue
+     for (const [k, v] of Object.entries(c.props ?? {})) w.setProp(top, k, v)
+     for (const st of c.statuses ?? []) w.setStatus({ e: top.id }, st, -1)
+   }
+ }
+ 
+-/** A scenario's role: a thing by key, or a cell (`tile:x,y`) — what makes it up on top. */
++/** A scenario's role: a thing by key, or a cell (`tile:x,y`: what makes it up on top; `tile:x,y:space`: what takes that space). */
+ function roleRef(w: World, key: string | undefined): Ref | undefined {
+   if (!key) return undefined
+   if (key.startsWith('tile:')) {
+-    const [x, y] = key.slice(5).split(',').map(Number)
+-    const top = w.cellTop(SANDBOX_MAP, x, y)
++    const [at, space] = key.slice(5).split(':')
++    const [x, y] = at.split(',').map(Number)
++    const top = space ? w.occupant(SANDBOX_MAP, x, y, space as Space) : w.cellTop(SANDBOX_MAP, x, y)
+     return top && { e: top.id }
+   }
+   return { e: key }
+@@ -147,8 +148,18 @@ export function endlessYield(eng: Engine, ev: GameEvent): boolean {
+   // being seen). The clock's events wait on time, a threshold on the host changing, broken content
+   // is reported once.
+   if (!REPEATABLE.some((k) => ev.kind === k || ev.kind.startsWith(k + '/'))) return false
+-  const ys = repeatYields(eng, ev)
+-  return ys.length === REPEAT_TIMES && !!eng.world.get(ev.host.e) && ys.slice(-REPEAT_TAIL).some((n) => n > 0)
++  // exact, not by luck: a yield that comes one time in twenty is as endless as one that always
++  // comes, so every chance is forced, once each way (a chance that gates the yield, or its absence)
++  const other = new Engine(structuredClone(eng.world.state), eng.world.onto.data, eng.lib)
++  return [eng, other].some((e, i) => {
++    e.world.luck = i === 0
++    try {
++      const ys = repeatYields(e, ev)
++      return ys.length === REPEAT_TIMES && !!e.world.get(ev.host.e) && ys.slice(-REPEAT_TAIL).some((n) => n > 0)
++    } finally {
++      delete e.world.luck
++    }
++  })
+ }
+ 
+ /** Replay a scenario's event once (and optional ticks); report effect errors. */
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 4ebab262..c3fb25ed 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -768,6 +768,15 @@ export interface Portal {
+   label?: Text
+ }
+ 
++/** A cell of an older save as it was: its terrain and statuses (world-model.md §4.6 migration). */
++export interface LegacyTile {
++  x: number
++  y: number
++  terrain?: string
++  statuses?: Record<string, number>
++  statusBy?: Record<string, Id>
++}
++
+ export interface WorldState {
+   tick: number
+   seed: number
+@@ -794,6 +803,13 @@ export interface WorldState {
+   dormant?: Record<string, { since: number; inbox: GameEvent[] }>
+   /** Each host's relations (contact and containment) when last computed: `how|ref` keys. */
+   relations?: Record<string, string[]>
++  /**
++   * An older save's changed cells, by map, not yet made things (its data has not come since the
++   * save was upgraded): kept in the state so a save before the map is entered keeps them.
++   */
++  legacyTiles?: Record<string, LegacyTile[]>
++  /** Maps whose relations an older save kept in another form, not entered since: they start again from where things stand. */
++  reseed?: string[]
+ }
+ 
+ // ------------------------------------------------------------------ the player's inputs
+@@ -1077,8 +1093,8 @@ export interface Scenario {
+   /** Which entity key is the player (default: "actor"). */
+   player?: string
+   /** What the things on top of some cells carry (statuses, props), at their place in the terrain rows. */
+-  cells?: { x: number; y: number; statuses?: string[]; props?: Record<string, PropValue> }[]
+-  /** The event to replay. Roles refer to scenario entity keys or `tile:x,y`. */
++  cells?: { x: number; y: number; space?: Space; statuses?: string[]; props?: Record<string, PropValue> }[]
++  /** The event to replay. Roles refer to scenario entity keys, `tile:x,y` (a cell's top) or `tile:x,y:space` (what takes that space in it). */
+   event: {
+     kind?: EventKind
+     host?: string
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 5ae02bc1..1497d30d 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -90,6 +90,12 @@ export class World {
+   fx: FxEvent[] = []
+   /** The last lines logged or said, kept past the drain of `fx` (a request's recent context). */
+   recent: Text[] = []
++  /**
++   * The repeat check's luck (world-model.md §8.4): set, every chance in an outcome comes out this
++   * way (a chance condition holds or fails, a chance emit or part of a breakdown is always made),
++   * so a yield that only sometimes comes is seen as the endless one it is. Unset in play.
++   */
++  luck?: boolean
+   /**
+    * The state changes only through its one writer (design.md §5.13, A2). The engine claims it
+    * when it is made and lends it to outcomes (the effect runner), the clock (a status running
+@@ -223,7 +229,8 @@ export class World {
+ 
+   /** Moving a large actor validates its whole body, not just its anchor. */
+   fits(e: Entity, map: string, x: number, y: number, z = 0): boolean {
+-    return this.occupiedCells(e, x, y).every(([cx, cy]) => this.walkable(map, cx, cy, e.id, !!e.npc, z))
++    // people do not walk through each other: they yield (a swap, engine.stepSelf), so a cell holds one body
++    return this.occupiedCells(e, x, y).every(([cx, cy]) => this.walkable(map, cx, cy, e.id, false, z))
+   }
+ 
+   // ---------------------------------------------------------------- basics
+@@ -319,6 +326,19 @@ export class World {
+     return r.solid ? ['volume'] : []
+   }
+ 
++  /**
++   * Can two things share a cell (world-model.md §5.2)? Not when they take the same space, nor a
++   * solid volume and a body: a wall is not set onto a hen, a faller does not land inside a boulder.
++   */
++  clash(a: Space[], b: Space[]): boolean {
++    return a.some((s) => b.some((o) => o === s || (s === 'volume' && o === 'body') || (s === 'body' && o === 'volume')))
++  }
++
++  /** What in a cell a thing taking these spaces would clash with. */
++  clashesAt(map: string, x: number, y: number, z: number, spaces: Space[], ignore?: Id): Entity[] {
++    return this.entitiesAt(map, x, y, z).filter((o) => o.id !== ignore && this.clash(spaces, this.spacesOf(o)))
++  }
++
+   /** What takes a space of a cell, if anything. */
+   occupant(map: string, x: number, y: number, space: Space, z = 0): Entity | undefined {
+     return this.entitiesAt(map, x, y, z).find((e) => this.spacesOf(e).includes(space))
+@@ -592,7 +612,7 @@ export class World {
+     const mine = this.spacesOf(e)
+     for (let z = from; z <= top; z++) {
+       const here = this.entitiesAt(map, x, y, z).filter((o) => o.id !== e.id)
+-      if (mine.some((s) => here.some((o) => this.spacesOf(o).includes(s)))) continue
++      if (here.some((o) => this.clash(mine, this.spacesOf(o)))) continue
+       if (mine.includes('floor')) {
+         if (z === 0 || this.supportersOf({ ...e, place: { on: 'tile', map, x, y, z } }).length) return z
+         continue
+diff --git a/packages/modder/src/derive.ts b/packages/modder/src/derive.ts
+index d321d199..b9144fb9 100644
+--- a/packages/modder/src/derive.ts
++++ b/packages/modder/src/derive.ts
+@@ -68,7 +68,8 @@ function effectsOf(sc: Scenario, rule: Rule, lib: RuleLibrary, onto: Ontology):
+     for (const s of had) if (!has.includes(s)) out.push({ key, lacksStatus: s })
+   }
+   for (const v of Object.values(sc.event)) {
+-    if (typeof v !== 'string' || !v.startsWith('tile:')) continue
++    // (a cell's top only: the terrain rows say what is on top; `tile:x,y:space` is what lies under it)
++    if (typeof v !== 'string' || !v.startsWith('tile:') || v.split(':').length > 2) continue
+     const [x, y] = v.slice(5).split(',').map(Number)
+     const t = w.terrainAt('sandbox', x, y)
+     if (t !== sc.terrain?.[y]?.[x]) out.push({ tile: [x, y], terrain: t })
+@@ -127,7 +128,8 @@ export function deriveTests(patch: Patch, req: ModRequest, lib: RuleLibrary, ont
+       const expect = effectsOf(req.scenario, r, cand.lib, cand.onto)
+       if (!expect) return a // not this rule's event: the validator will say so
+       const key = hostKey(req.scenario)
+-      if (!key) return a
++      // (a thing under a cell's top, `tile:x,y:space`, has no row of its own to swap)
++      if (!key || key.split(':').length > 2) return a
+       const tile = key.startsWith('tile:') ? key.slice(5).split(',').map(Number) : undefined
+       const ent = tile ? undefined : req.scenario.entities.find((e) => e.key === key)
+       if (!tile && !ent) return a // a resident host: one of a kind

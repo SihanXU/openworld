@@ -1,0 +1,59 @@
+{
+ "map": "meadow.cook",
+ "name": "Marta's House",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   20,
+   32
+  ],
+  "height": [
+   14,
+   24
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/chair",
+   "name": "chair",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/pot",
+   "name": "clay pot",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_wood",
+   "name": "wooden floor",
+   "min": 59
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 29
+  }
+ ]
+}

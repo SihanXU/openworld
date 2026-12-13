@@ -1,0 +1,1897 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 53534ab1..5bbb2eaa 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -470,7 +470,7 @@ document.addEventListener('visibilitychange', () => {
+ let mouseTile: Tile | undefined
+ /** The pointer's screen point while it is over the world. */
+ let mouseAt: { x: number; y: number } | undefined
+-const aimSig = (a?: Tile) => (a ? `${a.x},${a.y}|${(a.stack ?? []).map((r) => ('e' in r ? r.e : `${r.tile.x},${r.tile.y}`)).join(' ')}` : '')
++const aimSig = (a?: Tile) => (a ? `${a.x},${a.y}|${(a.stack ?? []).map((r) => r.e).join(' ')}` : '')
+ /** Aim at what is drawn under the pointer: it changes as things move, not only as the mouse does. */
+ function reaim(): void {
+   const a = mouseAt ? scene.aimAtScreen(mouseAt.x, mouseAt.y) : undefined
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 0df08fc5..90e4d3ea 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -3,7 +3,7 @@
+ // status overlays, VFX and day/night. It only renders engine snapshots.
+ 
+ import Phaser from 'phaser'
+-import type { Aim, Dir, EntitySnap, Frame, FxEvent, MapData, Ref, Text } from '@lsw/engine'
++import { cellId, type Aim, type Dir, type EntitySnap, type Frame, type FxEvent, type MapData, type Ref, type Text } from '@lsw/engine'
+ import { CATALOG } from '../assets/catalog.ts'
+ import { GroundAtlas, T, groundTile, hash2 } from '../assets/ground.ts'
+ import type { SpriteDef } from '../assets/types.ts'
+@@ -387,7 +387,8 @@ export class WorldScene extends Phaser.Scene {
+ 
+   /**
+    * Where a screen point aims: its tile, and everything drawn at the point, top first — things
+-   * by id, trees and tall grass by their own tile (a canopy reaches over the tile behind it). The
++   * by id, trees and tall grass by their cell (a canopy reaches over the tile behind it): the id of
++   * what fills it, which the engine takes for whatever makes up that cell on top. The
+    * test is the picture's own pixels, so a thing is met wherever it shows and nowhere else.
+    */
+   aimAtScreen(sx: number, sy: number): Aim | undefined {
+@@ -400,7 +401,7 @@ export class WorldScene extends Phaser.Scene {
+     for (const [k, img] of this.objects) {
+       if (!this.drawnAt(img, wx, wy)) continue
+       const [x, y] = k.split(',').map(Number)
+-      hits.push({ ref: { tile: { map: this.base.id, x, y } }, depth: img.depth })
++      hits.push({ ref: { e: cellId(this.base.id, x, y, 'volume') }, depth: img.depth })
+     }
+     hits.sort((a, b) => b.depth - a.depth)
+     return { x: Math.floor(wx / T), y: Math.floor(wy / T), stack: hits.map((h) => h.ref) }
+diff --git a/packages/content/src/ford.ts b/packages/content/src/ford.ts
+index 76661d7e..b6f67ed2 100644
+--- a/packages/content/src/ford.ts
++++ b/packages/content/src/ford.ts
+@@ -104,9 +104,9 @@ const FORD_RULES: Rule[] = [
+             { op: 'vfx', fx: 'dust' },
+             log('The dead tree groans, leans… and falls with a crash.', '枯树呻吟着，倾斜……轰然倒下。'),
+             { op: 'emit', impulse: 'receive', to: { line: { from: 'host', away: 'actor', length: 8, over: ['water'] } }, params: { what: 'trunk' } },
+-            { op: 'emit', impulse: 'receive', to: 'tileOf:host', params: { what: 'stump' } },
+             notify('tree'),
+-            { op: 'destroy' },
++            // what stands is its stump
++            { op: 'transform', into: 'tile/stump' },
+           ],
+         },
+         else: { do: [{ op: 'addProp', key: 'cuts', delta: 1 }, { op: 'vfx', fx: 'dust' }, log('The axe bites into the dead wood. It creaks.', '斧头砍进了枯木。它嘎吱作响。')] },
+diff --git a/packages/content/src/migrateFirstlight.ts b/packages/content/src/migrateFirstlight.ts
+index 7020a7f2..50d48524 100644
+--- a/packages/content/src/migrateFirstlight.ts
++++ b/packages/content/src/migrateFirstlight.ts
+@@ -1,5 +1,5 @@
+ // Authored-content migration, kept outside the generic engine. No inventory or quest reset.
+-import { scheduleAt, scheduleFor, tileKey, type Entity, type Game, type MapChunk, type WorldIndex } from '@lsw/engine'
++import { scheduleAt, scheduleFor, type Entity, type Game, type MapChunk, type WorldIndex } from '@lsw/engine'
+ import { FIRSTLIGHT, FIRSTLIGHT_LAYOUT } from './firstlight.ts'
+ 
+ const gardenEntity = (e: Entity) => e.id.startsWith('ford.garden.') || (e.place.on === 'inside' && e.place.holder === 'ford.garden.supplies')
+@@ -40,16 +40,15 @@ export function migrateFirstlight(game: Game, index: WorldIndex, ford: MapChunk,
+     }
+   }
+ 
+-  for (let y = 11; y <= 14; y++) for (let x = 16; x <= 19; x++) {
+-    const tile = w.state.tiles[tileKey('ford', x, y)]
+-    if (tile?.terrain === 'farmland') delete tile.terrain
++  // a cell changed to `terrain` since the map was made (kept in the state), back as the map has it
++  const unmake = (x: number, y: number, terrain: string): boolean => {
++    const c = w.entitiesAt('ford', x, y).find((e) => e.type === `tile/${terrain}` && !w.isStatic(e))
++    if (c) w.revert(c)
++    return !!c
+   }
++  for (let y = 11; y <= 14; y++) for (let x = 16; x <= 19; x++) unmake(x, y, 'farmland')
+   // Each old repaired plank remains one repaired plank in the longer bridge's missing span.
+-  const repaired = [29, 30, 31].map((x) => w.state.tiles[tileKey('ford', x, 22)]?.terrain === 'bridge')
+-  for (const x of [29, 30, 31]) {
+-    const tile = w.state.tiles[tileKey('ford', x, 22)]
+-    if (tile?.terrain === 'bridge') delete tile.terrain
+-  }
++  const repaired = [29, 30, 31].map((x) => unmake(x, 22, 'bridge'))
+   repaired.forEach((done, i) => { if (done) w.setTerrain('ford', 31 + i, 22, 'bridge') })
+ 
+   const tobin = w.get('npc.tobin')
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 9bac0a53..ea2f5c21 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -65,13 +65,13 @@ export const TERRAINS: TerrainDef[] = [
+   T('ice', '冰面', 'ice', ['ground', 'cold', 'frozen-water', 'slippery'], { color: '#bfe6f5' }),
+   T('water', '浅水', 'water', ['water', 'water-source', 'conductive'], { solid: true, liquid: true, color: '#3d7fd6' }),
+   T('deepwater', '深水', 'deep water', ['water', 'water-source', 'conductive', 'deep'], { solid: true, liquid: true, color: '#2c5fae' }),
+-  T('tree', '树', 'tree', ['plant', 'tree', 'flammable', 'wooden'], { solid: true, color: '#2f6b33' }),
+-  T('pine', '松树', 'pine tree', ['plant', 'tree', 'flammable', 'wooden', 'cold'], { solid: true, color: '#23553a' }),
+-  T('bush', '灌木', 'bush', ['plant', 'flammable'], { solid: true, color: '#4f8f3a' }),
+-  T('rock', '岩石', 'rock', ['rock', 'stone', 'mineable'], { solid: true, color: '#7d7a74' }),
+-  T('wall', '石墙', 'stone wall', ['stone', 'wall'], { solid: true, color: '#6b6e75' }),
+-  T('woodwall', '木墙', 'wooden wall', ['wooden', 'wall', 'flammable'], { solid: true, color: '#8a5a33' }),
+-  T('roof', '屋顶', 'roof', ['roof'], { solid: true, color: '#a8432f' }),
++  T('tree', '树', 'tree', ['plant', 'tree', 'flammable', 'wooden'], { space: 'volume', solid: true, color: '#2f6b33' }),
++  T('pine', '松树', 'pine tree', ['plant', 'tree', 'flammable', 'wooden', 'cold'], { space: 'volume', solid: true, color: '#23553a' }),
++  T('bush', '灌木', 'bush', ['plant', 'flammable'], { space: 'volume', solid: true, color: '#4f8f3a' }),
++  T('rock', '岩石', 'rock', ['rock', 'stone', 'mineable'], { space: 'volume', solid: true, color: '#7d7a74' }),
++  T('wall', '石墙', 'stone wall', ['stone', 'wall'], { space: 'volume', solid: true, color: '#6b6e75' }),
++  T('woodwall', '木墙', 'wooden wall', ['wooden', 'wall', 'flammable'], { space: 'volume', solid: true, color: '#8a5a33' }),
++  T('roof', '屋顶', 'roof', ['roof'], { space: 'volume', solid: true, color: '#a8432f' }),
+   T('floor_wood', '木地板', 'wooden floor', ['floor', 'wooden', 'flammable', 'indoor'], { color: '#9c7a4c' }),
+   T('floor_stone', '石地板', 'stone floor', ['floor', 'stone', 'indoor'], { color: '#8d8f94' }),
+   T('carpet', '地毯', 'carpet', ['floor', 'cloth', 'flammable', 'indoor'], { color: '#8e3b46' }),
+@@ -79,11 +79,11 @@ export const TERRAINS: TerrainDef[] = [
+   T('stairs_down', '下行阶梯', 'stairs down', ['stairs'], { color: '#4a4d52' }),
+   T('stairs_up', '上行阶梯', 'stairs up', ['stairs'], { color: '#77797e' }),
+   T('cave_floor', '洞穴地面', 'cave floor', ['ground', 'stone', 'cave'], { color: '#5a5550' }),
+-  T('cave_wall', '洞壁', 'cave wall', ['rock', 'stone', 'mineable', 'cave'], { solid: true, color: '#34302c' }),
++  T('cave_wall', '洞壁', 'cave wall', ['rock', 'stone', 'mineable', 'cave'], { space: 'volume', solid: true, color: '#34302c' }),
+   T('lava', '熔岩', 'lava', ['fire-source', 'hot', 'molten'], { solid: true, liquid: true, color: '#e2541b' }),
+   T('ash', '灰烬', 'ash', ['ground', 'burnt'], { color: '#5b5550' }),
+-  T('charred_tree', '焦木', 'charred tree', ['burnt', 'tree'], { solid: true, color: '#3a2e28' }),
+-  T('stump', '树桩', 'stump', ['wooden', 'flammable'], { color: '#7a5a3a' }),
++  T('charred_tree', '焦木', 'charred tree', ['burnt', 'tree'], { space: 'volume', solid: true, color: '#3a2e28' }),
++  T('stump', '树桩', 'stump', ['wooden', 'flammable'], { space: 'soil', color: '#7a5a3a' }),
+   T('gravel', '碎石', 'gravel', ['ground', 'stone'], { color: '#8b8680' }),
+   T('bridge', '木桥', 'wooden bridge', ['wooden', 'flammable', 'road'], { color: '#a07a4a' }),
+   T('farmland', '农田', 'farmland', ['ground', 'diggable', 'soil'], { color: '#7a5634' }),
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 206ebe04..6eab8c58 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -625,7 +625,7 @@ const PLACING: Rule[] = [
+ const LIVING_TREE: Selector = { type: 'tile', tags: ['tree', 'flammable'] }
+ const STUMP: Selector = { type: 'tile/stump' }
+ const NOBODY_HERE: Cond = { count: { role: 'host', in: 'tile', match: { type: 'actor' }, cmp: { eq: 0 } } }
+-const FELL: Effect[] = [remove('notched'), { op: 'setTerrain', terrain: 'stump' }, add('regrowing'), { op: 'spawn', type: 'item/material/log', at: 'host', count: 2 }, { op: 'spawn', type: 'item/material/stick', at: 'host' }, vfx('leaves'), log('Timber!', '树倒了！')]
++const FELL: Effect[] = [remove('notched'), { op: 'transform', into: 'tile/stump' }, add('regrowing'), { op: 'spawn', type: 'item/material/log', at: 'host', count: 2 }, { op: 'spawn', type: 'item/material/stick', at: 'host' }, vfx('leaves'), log('Timber!', '树倒了！')]
+ 
+ const GROUND: Rule[] = [
+   rule({
+@@ -648,21 +648,21 @@ const GROUND: Rule[] = [
+     doc: 'A stump left alone grows back into a tree (someone standing on it: it waits an hour).',
+     host: STUMP,
+     on: 'time/timer',
+-    tree: IF(param('status', 'regrowing'), IF(NOBODY_HERE, DO({ op: 'setTerrain', terrain: 'tree' }, vfx('leaves')), DO(add('regrowing', 600)))),
++    tree: IF(param('status', 'regrowing'), IF(NOBODY_HERE, DO({ op: 'transform', into: 'tile/tree' }, vfx('leaves')), DO(add('regrowing', 600)))),
+   }),
+   rule({
+     id: 'wood/uproot',
+     doc: 'A shovel digs a stump out for good.',
+     host: STUMP,
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:shovel'), DO(remove('regrowing'), { op: 'setTerrain', terrain: 'dirt' }, { op: 'spawn', type: 'item/material/stick', at: 'host' }, vfx('dust'), log('You dig out the stump.', '你把树桩挖了出来。'))),
++    tree: IF(tag('instrument', 'tool:shovel'), DO({ op: 'spawn', type: 'item/material/stick', at: 'host' }, vfx('dust'), log('You dig out the stump.', '你把树桩挖了出来。'), { op: 'destroy' })),
+   }),
+   rule({
+     id: 'wood/char',
+-    doc: 'An axe breaks a charred tree down to coal and ash.',
++    doc: 'An axe breaks a charred tree down to coal.',
+     host: { type: 'tile/charred_tree' },
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:axe'), DO({ op: 'setTerrain', terrain: 'ash' }, { op: 'spawn', type: 'item/material/coal', at: 'host' }, vfx('dust'), log('The charred wood crumbles to coal.', '焦木碎成了煤炭。'))),
++    tree: IF(tag('instrument', 'tool:axe'), DO({ op: 'spawn', type: 'item/material/coal', at: 'host' }, vfx('dust'), log('The charred wood crumbles to coal.', '焦木碎成了煤炭。'), { op: 'destroy' })),
+   }),
+   rule({
+     id: 'wood/split',
+@@ -676,14 +676,14 @@ const GROUND: Rule[] = [
+     doc: 'A hoe turns diggable ground into farmland.',
+     host: { type: 'tile', tags: ['diggable'] },
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:hoe'), DO({ op: 'setTerrain', terrain: 'farmland' }, vfx('dust'))),
++    tree: IF(tag('instrument', 'tool:hoe'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'))),
+   }),
+   rule({
+     id: 'mine/rock',
+-    doc: 'A pickaxe breaks rock into gravel and a stone.',
++    doc: 'A pickaxe breaks rock: a stone, and the ground under it.',
+     host: { type: 'tile', tags: ['mineable', 'rock'] },
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:pickaxe'), DO({ op: 'setTerrain', terrain: 'gravel' }, { op: 'spawn', type: 'item/material/stone', at: 'host' }, vfx('dust'), log('The rock breaks apart.', '岩石碎开了。'))),
++    tree: IF(tag('instrument', 'tool:pickaxe'), DO({ op: 'spawn', type: 'item/material/stone', at: 'host' }, vfx('dust'), log('The rock breaks apart.', '岩石碎开了。'), { op: 'destroy' })),
+   }),
+   rule({
+     id: 'mine/crack',
+@@ -721,21 +721,21 @@ const GROUND: Rule[] = [
+     doc: 'Ice turns water into walkable ice, spreading a little; that ice thaws in time.',
+     host: { type: 'tile/water' },
+     on: 'impulse/element',
+-    tree: IF(param('element', 'ice'), DO({ op: 'setTerrain', terrain: 'ice' }, add('chilled'), emit('element', { area: { radius: 1 } }, { element: 'ice', power: 1 }, { chance: 0.7, filter: { type: 'tile/water' } }), vfx('frost')), 'inherit'),
++    tree: IF(param('element', 'ice'), DO({ op: 'transform', into: 'tile/ice' }, add('chilled'), emit('element', { area: { radius: 1 } }, { element: 'ice', power: 1 }, { chance: 0.7, filter: { type: 'tile/water' } }), vfx('frost')), 'inherit'),
+   }),
+   rule({
+     id: 'element/thaw-ice',
+     doc: 'Fire on ice turns it back to water.',
+     host: { type: 'tile/ice' },
+     on: 'impulse/element',
+-    tree: IF(param('element', 'fire'), DO({ op: 'setTerrain', terrain: 'water' }, vfx('steam')), 'inherit'),
++    tree: IF(param('element', 'fire'), DO({ op: 'transform', into: 'tile/water' }, vfx('steam')), 'inherit'),
+   }),
+   rule({
+     id: 'frost/thaw',
+     doc: 'Ice that magic made thaws back to water.',
+     host: { type: 'tile/ice' },
+     on: 'time/timer',
+-    tree: IF(param('status', 'chilled'), DO({ op: 'setTerrain', terrain: 'water' }, vfx('splash'))),
++    tree: IF(param('status', 'chilled'), DO({ op: 'transform', into: 'tile/water' }, vfx('splash'))),
+   }),
+   rule({
+     id: 'water/ashore',
+@@ -764,24 +764,17 @@ const GROUND: Rule[] = [
+   }),
+   rule({
+     id: 'fire/burn-out-ground',
+-    doc: 'Burnt ground is ash; a burnt tree is charred.',
++    doc: 'Burnt ground is ash; a burnt tree is charred; what burns on the ground (a bush, a stump, a wooden wall) is gone.',
+     host: { type: 'tile', tags: ['flammable'] },
+     on: 'time/timer',
+-    tree: IF(param('status', 'burning'), IF(tag('host', 'tree'), DO({ op: 'setTerrain', terrain: 'charred_tree' }, vfx('smoke')), DO({ op: 'setTerrain', terrain: 'ash' }, vfx('smoke')))),
+-  }),
+-  rule({
+-    id: 'ground/receive-growth',
+-    doc: 'Ground where a tree is felled leaves a stump; where a sapling grows up, a tree.',
+-    host: { type: 'tile', notTags: ['solid'] },
+-    on: 'impulse/receive',
+-    tree: IF(param('what', 'stump'), DO({ op: 'setTerrain', terrain: 'stump' }), IF(param('what', 'tree'), DO({ op: 'setTerrain', terrain: 'tree' }, vfx('leaves')), 'inherit')),
++    tree: IF(param('status', 'burning'), IF(tag('host', 'tree'), DO({ op: 'transform', into: 'tile/charred_tree' }, vfx('smoke')), DO({ op: 'transform', into: 'tile/ash' }, vfx('smoke')))),
+   }),
+   rule({
+     id: 'water/bridge',
+     doc: 'A plank laid on shallow water, or a trunk fallen across it, makes a stretch of bridge.',
+     host: { type: 'tile/water' },
+     on: 'impulse/receive',
+-    tree: IF(any(param('what', 'plank'), param('what', 'trunk')), DO({ op: 'setTerrain', terrain: 'bridge' }, vfx('splash')), 'inherit'),
++    tree: IF(any(param('what', 'plank'), param('what', 'trunk')), DO({ op: 'transform', into: 'tile/bridge' }, vfx('splash')), 'inherit'),
+   }),
+ ]
+ 
+@@ -849,7 +842,7 @@ const FIRE: Rule[] = [
+     doc: 'Water that freezes is ice (thin: it thaws).',
+     host: { type: 'tile/water' },
+     on: 'threshold/gain',
+-    tree: IF(param('status', 'frozen'), DO({ op: 'setTerrain', terrain: 'ice' }, remove('frozen'), add('chilled'))),
++    tree: IF(param('status', 'frozen'), DO({ op: 'transform', into: 'tile/ice' }, remove('frozen'), add('chilled'))),
+   }),
+   rule({
+     id: 'combat/break',
+@@ -1103,7 +1096,7 @@ const FARM: Rule[] = [
+     doc: 'A rooted sapling becomes a tree (someone standing on it: an hour later).',
+     host: { type: 'fixture/crop/oak/sapling' },
+     on: 'time/timer',
+-    tree: IF(param('status', 'rooting'), IF(NOBODY_HERE, DO(emit('receive', 'tileOf:host', { what: 'tree' }), vfx('leaves', 'tileOf:host'), { op: 'destroy' }), DO(add('rooting', 600)))),
++    tree: IF(param('status', 'rooting'), IF(NOBODY_HERE, DO({ op: 'transform', into: 'tile/tree' }, vfx('leaves')), DO(add('rooting', 600)))),
+   }),
+ ]
+ 
+diff --git a/packages/engine/src/bosses.ts b/packages/engine/src/bosses.ts
+index b7933627..3c6ea2d6 100644
+--- a/packages/engine/src/bosses.ts
++++ b/packages/engine/src/bosses.ts
+@@ -62,7 +62,9 @@ function moveToward(eng: Engine, e: Entity, goal: Pos): boolean {
+ /** The telegraph runs out: the blow is the encounter's act (its own body on the aimed tile); then its behaviour recovers. */
+ function release(eng: Engine, e: Entity, skill: BossSkill): void {
+   const w = eng.world, b = e.boss!, p = b.pending!
+-  eng.act('use', e.id, { tile: p.aim }, { instrument: null, params: { skill: p.skill, ox: p.origin.x, oy: p.origin.y, ax: p.aim.x, ay: p.aim.y, enraged: (b.phase ?? 1) > 1 } })
++  // its body on the aimed cell: on what makes up the cell there
++  const aimed = w.cellTop(p.aim.map, p.aim.x, p.aim.y)
++  if (aimed) eng.act('use', e.id, { e: aimed.id }, { instrument: null, params: { skill: p.skill, ox: p.origin.x, oy: p.origin.y, ax: p.aim.x, ay: p.aim.y, enraged: (b.phase ?? 1) > 1 } })
+   b.actionTick = w.state.tick
+   b.actionEnd = w.state.tick + Math.max(6, Math.round(skill.recovery * ((b.phase ?? 1) > 1 ? 0.65 : 1)))
+   b.nextAt = b.actionEnd
+diff --git a/packages/engine/src/cells.ts b/packages/engine/src/cells.ts
+new file mode 100644
+index 00000000..966ae957
+--- /dev/null
++++ b/packages/engine/src/cells.ts
+@@ -0,0 +1,78 @@
++// A map's cells as things (world-model.md §4.6, §5.2). A map is authored as one terrain per cell,
++// the thing on top of it; here that becomes the cell's own things, one per space: the floor one
++// stands on, and what roots in the soil (a stump) or fills the volume (a tree, rock, a wall). The
++// ground under a tree or a rock is not authored, so it is taken from the nearest floors around
++// it. These things live in the map's static data until one changes; then the world keeps it under
++// the same id (materialised), so rules and the AI see one thing with one id either way.
++
++import type { MapData } from './types.ts'
++
++/** The spaces a map's static layers fill, bottom to top. */
++export type CellSpace = 'floor' | 'soil' | 'volume'
++export const CELL_SPACES: CellSpace[] = ['floor', 'soil', 'volume']
++
++/** A cell thing's id: its map, cell and space (`ford:12,8,0:volume`). */
++export const cellId = (map: string, x: number, y: number, space: CellSpace, z = 0): string => `${map}:${x},${y},${z}:${space}`
++
++const CELL_ID = /^(.+):(-?\d+),(-?\d+),(-?\d+):(floor|soil|volume)$/
++
++/** The cell and space an id was derived from, if it is a cell thing's. */
++export function parseCellId(id: string): { map: string; x: number; y: number; z: number; space: CellSpace } | undefined {
++  const m = CELL_ID.exec(id)
++  return m ? { map: m[1], x: +m[2], y: +m[3], z: +m[4], space: m[5] as CellSpace } : undefined
++}
++
++/** A map's static cell things: the terrain id in each space of each cell (undefined: empty). */
++export interface Layers {
++  floor: (string | undefined)[]
++  soil: (string | undefined)[]
++  volume: (string | undefined)[]
++}
++
++/** How far around a filled cell the ground under it is looked for. */
++const GROUND_REACH = 8
++/** The ground under a filled cell nothing around tells. */
++const DEFAULT_GROUND = 'dirt'
++
++/**
++ * Split a map's authored terrain into its layers. A cell whose terrain fills the volume or roots
++ * in the soil gets the floor most common among the nearest cells that show one can stand on
++ * (else any floor; ties: the first met, scanning outward row by row) — deterministic, from the
++ * map alone.
++ */
++export function splitLayers(m: MapData, spaceOf: (terrain: string) => CellSpace, standable: (terrain: string) => boolean): Layers {
++  const n = m.width * m.height
++  const floor: (string | undefined)[] = new Array(n)
++  const soil: (string | undefined)[] = new Array(n)
++  const volume: (string | undefined)[] = new Array(n)
++  for (let i = 0; i < n; i++) {
++    const t = m.terrain[i]
++    const s = spaceOf(t)
++    if (s === 'floor') floor[i] = t
++    else if (s === 'soil') soil[i] = t
++    else volume[i] = t
++  }
++  for (let i = 0; i < n; i++) {
++    if (floor[i] !== undefined) continue
++    const x0 = i % m.width
++    const y0 = Math.floor(i / m.width)
++    let found: string | undefined
++    for (const ok of [standable, () => true])
++    for (let r = 1; r <= GROUND_REACH && found === undefined; r++) {
++      const count = new Map<string, number>()
++      for (let dy = -r; dy <= r; dy++)
++        for (let dx = -r; dx <= r; dx++) {
++          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
++          const x = x0 + dx
++          const y = y0 + dy
++          if (x < 0 || y < 0 || x >= m.width || y >= m.height) continue
++          const t = m.terrain[y * m.width + x]
++          if (spaceOf(t) === 'floor' && ok(t)) count.set(t, (count.get(t) ?? 0) + 1)
++        }
++      let best = 0
++      for (const [t, c] of count) if (c > best) [found, best] = [t, c]
++    }
++    floor[i] = found ?? DEFAULT_GROUND
++  }
++  return { floor, soil, volume }
++}
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 1b4c0676..c041bc73 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -16,6 +16,7 @@
+ // or eating (the host stops time while it is open).
+ 
+ import { isRoot } from './rules.ts'
++import { parseCellId } from './cells.ts'
+ import type { Engine } from './engine.ts'
+ import type { Writer } from './world.ts'
+ import type { Aim, Dir, Entity, Id, Place, Plan, Pos, PropValue, Recipe, Ref, SkillDef, Text, Verb } from './types.ts'
+@@ -149,19 +150,27 @@ export class Controls {
+    */
+   layers(at: Pos, stack?: Ref[]): Ref[] {
+     const w = this.w
+-    const ok = (r: Ref) => ('e' in r ? w.posOf(w.get(r.e))?.map === at.map : r.tile.map === at.map && w.inBounds(r.tile.map, r.tile.x, r.tile.y))
+-    const sig = (r: Ref) => ('e' in r ? r.e : `${r.tile.x},${r.tile.y}`)
++    const ok = (r: Ref) => w.posOf(w.get(r.e))?.map === at.map
++    // a cell drawn at the point (a tree's canopy) is named by any of its ids: it is what makes it up on top
++    const cellOf = (r: Ref): Ref => {
++      const c = !w.get(r.e) && parseCellId(r.e)
++      return c ? w.cellRef(c.map, c.x, c.y) : r
++    }
++    const sig = (r: Ref) => r.e
+     const es = w.entitiesAt(at.map, at.x, at.y)
+     // in the order they are drawn: bodies over what can be carried, that over what it lies on
+     const bodies = es.filter((e) => w.isAgent(e))
+     const loose = es.filter((e) => !w.isAgent(e) && w.isPortable(e)).reverse()
+-    const ground = es.filter((e) => !w.isAgent(e) && !w.isPortable(e))
++    // what stands there, then what makes up the cell, top first: what fills it, roots in it, the floor
++    const cell = (e: Entity) => w.isTerrain(e)
++    const ground = es.filter((e) => !w.isAgent(e) && !w.isPortable(e) && !cell(e))
++    const made = es.filter(cell).sort((a, b) => w.cellRank(b) - w.cellRank(a))
+     const standing: Ref[] = [...bodies, ...loose, ...ground].map((e) => ({ e: e.id }))
+-    let out: Ref[] = stack ? [...stack.filter(ok), ...standing] : standing
++    let out: Ref[] = stack ? [...stack.map(cellOf).filter(ok), ...standing] : standing
+     // a bird overhead is the last thing the keys meet (it is drawn on top, but rarely what is meant)
+     const aloft = (r: Ref) => 'e' in r && !!w.get(r.e) && w.hasTag(w.get(r.e)!, 'airborne')
+     out = [...out.filter((r) => !aloft(r)), ...out.filter(aloft)]
+-    out.push({ tile: { map: at.map, x: at.x, y: at.y } })
++    out.push(...made.map((e) => ({ e: e.id })))
+     const seen = new Set<string>()
+     return out.filter((r) => !seen.has(sig(r)) && !!seen.add(sig(r)))
+   }
+@@ -475,7 +484,10 @@ export class Controls {
+     const front = w.front(p)
+     const to = front && w.inBounds(front.map, front.x, front.y) && w.passable(front.map, front.x, front.y) ? front : here
+     const items = this.carried().get(k) ?? []
+-    for (const e of all ? items : items.slice(0, 1)) if (!e.frozenBy) this.eng.act('put', p.id, { tile: to }, { instrument: { e: e.id } })
++    // put on the cell: on what is on top of it there
++    const onto = w.cellTop(to.map, to.x, to.y)
++    if (!onto) return
++    for (const e of all ? items : items.slice(0, 1)) if (!e.frozenBy) this.eng.act('put', p.id, { e: onto.id }, { instrument: { e: e.id } })
+     this.sync()
+   }
+ 
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index fe30ee8d..99972aa0 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -17,7 +17,7 @@ import { WriteError } from './world.ts'
+ export const PRIMITIVES: Record<Effect['op'], string> = {
+   spawn: 'spawn {type, at: role ref, into?: tile|contents|hand, count?, still?} — create new things at a role\'s place (its tile, contents or hand); type may be "@prop:<role>.<key>" (a crop\'s yieldType); count may read a prop or a param; items on the ground pop out for the magnet unless still (then they are taken with F)',
+   destroy: 'destroy {} — the host is gone (with what it holds); the essential (people) never are: they go down instead',
+-  transform: 'transform {into} — the host becomes another type ("@prop:key" reads the type from its own prop, e.g. emptyType)',
++  transform: 'transform {into} — the host becomes another type ("@prop:key" reads the type from its own prop, e.g. emptyType). A cell is made of things (tile/<terrain>: the floor, what roots in the soil, what fills the volume): water becoming ice is the water transforming; becoming a type whose space in its cell another thing holds (rock into gravel, where a floor is), the host is gone instead',
+   move: 'move {to: role ref, into?: tile|contents|hand} — the host moves itself to a role\'s tile, contents or hand',
+   step: 'step {dir?} — the host steps one tile (dir, or the act\'s `dir` param): walls and the solid stop it (a bump), portals carry it',
+   addStatus: 'addStatus {status, duration?} — the host gains a status (a threshold/gain event follows)',
+@@ -31,7 +31,6 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   feed: 'feed {amount} — the host\'s hunger rises by amount, up to its maxHunger',
+   gainXp: 'gainXp {amount} — the host gains experience; enough raises its level (props xp, level, skillPoints)',
+   foe: 'foe {} — whoever started the chain (the one who struck) becomes the host\'s foe, attacked on sight',
+-  setTerrain: 'setTerrain {terrain} — the host tile becomes another terrain',
+   open: 'open {} — the host opens or closes (toggles the `open` status)',
+   dropContents: 'dropContents {still?} — the host spills what it holds onto its tile',
+   goto: 'goto {anchor, hours, activity?} — the host (a person) leaves its schedule for a named anchor of its map for some hours',
+@@ -63,9 +62,11 @@ export class EffectRunner {
+ 
+   private ref(ev: GameEvent, r: RoleRef): Ref | undefined {
+     const w = this.eng.world
++    // the cell under a role: what makes it up on top
+     if (r.startsWith('tileOf:')) {
+       const p = w.refPos(this.roleRef(ev, r.slice(7) as RoleName))
+-      return p ? { tile: p } : undefined
++      const top = p && w.cellTop(p.map, p.x, p.y)
++      return top ? { e: top.id } : undefined
+     }
+     return this.roleRef(ev, r as RoleName)
+   }
+@@ -199,6 +200,16 @@ export class EffectRunner {
+         // `@prop:key` reads the target type from the host's own prop (e.g. emptyType)
+         const into = eff.into.startsWith('@prop:') ? String(w.prop(host, eff.into.slice(6)) ?? '') : eff.into
+         if (!into || !w.onto.hasType(into)) return
++        // becoming a thing that takes a space of its cell another holds, it gives way: it is gone (rock
++        // turning to gravel where there is a floor already), as one destroyed
++        const p = host.place.on === 'tile' ? host.place : undefined
++        const taken = p && w.spacesOf({ ...host, type: into }).some((s) => w.entitiesAt(p.map, p.x, p.y).some((o) => o.id !== host.id && w.spacesOf(o).includes(s)))
++        if (taken) {
++          if (w.hasTag(host, 'essential')) return
++          eng.touch({ e: host.id }, true)
++          w.destroy(host)
++          return
++        }
+         w.transform(host, into)
+         delete host.name
+         eng.touch({ e: host.id })
+@@ -308,13 +319,6 @@ export class EffectRunner {
+         if (!foes.includes(by)) foes.push(by)
+         return
+       }
+-      case 'setTerrain': {
+-        if (!('tile' in ev.host)) return
+-        const { map, x, y } = ev.host.tile
+-        w.setTerrain(map, x, y, eff.terrain)
+-        eng.touch(ev.host)
+-        return
+-      }
+       case 'open':
+         if (w.hasStatus(ev.host, 'open')) eng.removeStatus(ev.host, 'open')
+         else eng.applyStatus(ev.host, 'open')
+@@ -506,10 +510,11 @@ export class EffectRunner {
+       return r ? [r] : []
+     }
+     if ('named' in to) return w.get(to.named) ? [{ e: to.named }] : []
+-    const self = (r: Ref) => ('e' in r && 'e' in ev.host ? r.e === ev.host.e : 'tile' in r && 'tile' in ev.host && r.tile.x === ev.host.tile.x && r.tile.y === ev.host.tile.y && r.tile.map === ev.host.tile.map)
+-    const at = (map: string, x: number, y: number): Ref[] => (w.inBounds(map, x, y) ? [{ tile: { map, x, y } }, ...w.entitiesAt(map, x, y).map((e) => ({ e: e.id }))] : [])
++    const self = (r: Ref) => r.e === ev.host.e
++    // every thing in a cell: what stands there and what makes it up, top first
++    const at = (map: string, x: number, y: number): Ref[] => (w.inBounds(map, x, y) ? w.entitiesAt(map, x, y).sort((a, b) => w.cellRank(b) - w.cellRank(a)).map((e) => ({ e: e.id })) : [])
+     if ('map' in to) {
+-      const p = w.posOf(this.hostEntity(ev)) ?? ('tile' in ev.host ? ev.host.tile : undefined)
++      const p = w.posOf(this.hostEntity(ev))
+       const map = p?.map ?? eng.activeMap
+       return w.entitiesOnMap(map).filter((e) => !self({ e: e.id })).map((e) => ({ e: e.id }))
+     }
+@@ -553,12 +558,13 @@ export class EffectRunner {
+   private placeFor(at: Ref | undefined, into: 'tile' | 'contents' | 'hand', moving?: string): Place | undefined {
+     const w = this.eng.world
+     if (!at) return undefined
+-    if (into === 'tile' || 'tile' in at) {
+-      const p = w.refPos(at)
+-      return p ? { on: 'tile', map: p.map, x: p.x, y: p.y } : undefined
+-    }
+     const holder = w.get(at.e)
+     if (!holder) return undefined
++    // onto a cell (or what makes one up: it holds nothing)
++    if (into === 'tile' || w.isTerrain(holder)) {
++      const p = w.posOf(holder)
++      return p ? { on: 'tile', map: p.map, x: p.x, y: p.y } : undefined
++    }
+     if (into === 'hand' && (!holder.held || holder.held === moving)) return { on: 'hand', holder: holder.id }
+     return { on: 'inside', holder: holder.id }
+   }
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 77242596..2e9af598 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -143,18 +143,34 @@ export class Engine {
+   }
+ 
+   /**
+-   * A map's authored areas are things (world-model.md §5.4), made when its data first comes and
+-   * kept after (they may carry props and host rules). On a map already in play (an older save)
++   * An older save's tile overrides, by map (game.ts upgrade): its cells as they were, made
++   * things when the map's data comes (not state: nothing else reads them).
++   */
++  readonly legacyTiles = new Map<string, { x: number; y: number; terrain?: string; statuses?: Record<string, number>; statusBy?: Record<string, Id> }[]>()
++  /** Maps whose relations an older save kept in another form: they start again from where things stand. */
++  readonly reseed = new Set<string>()
++
++  /**
++   * A map's data has come (a new map, or one loaded again with a save). Its authored areas are
++   * things (world-model.md §5.4), made the first time and kept after (they may carry props and
++   * host rules); an older save's changed cells become the cells' things. On a map already in play,
+    * what stands in them is in them from now, as its start, not an event.
+    */
+-  ensureRegions(map: string): void {
++  mapArrived(map: string): void {
+     const w = this.world
+     const named = Object.entries(w.map(map)?.regions ?? {}).filter(([name]) => !w.get(regionId(map, name)))
+-    if (!named.length) return
++    const old = this.legacyTiles.get(map) ?? []
++    this.legacyTiles.delete(map)
+     this.write(() => {
+       for (const [name, r] of named) w.add({ id: regionId(map, name), type: 'region', place: { on: 'area', map, rects: [r] } })
++      for (const t of old) {
++        if (t.terrain) w.setTerrain(map, t.x, t.y, t.terrain)
++        const top = w.cellTop(map, t.x, t.y)
++        if (top) for (const [st, until] of Object.entries(t.statuses ?? {})) w.setStatus({ e: top.id }, st, until, t.statusBy?.[st])
++      }
+     })
+-    if (w.state.loadedMaps.includes(map)) this.diffMap(map, true)
++    const again = this.reseed.delete(map)
++    if ((named.length || old.length || again) && w.state.loadedMaps.includes(map)) this.diffMap(map, true)
+   }
+ 
+   // ---------------------------------------------------------------- events
+@@ -197,7 +213,7 @@ export class Engine {
+     const host = 'e' in ev.host ? w.get(ev.host.e) : undefined
+     if ('e' in ev.host && (!host || host.place.on === 'none')) return { defined: false }
+     // a thing on a dormant map receives it when the player comes (design.md §5.12); people and residents at once
+-    const at = 'tile' in ev.host ? ev.host.tile : w.posOf(host)
++    const at = w.posOf(host)
+     // (an act is made by one who acts now — a companion following its leader off a map — and resolves at once)
+     if (at && at.map !== this.activeMap && !ev.kind.startsWith('act/') && !(host && (host.npc || w.isPlaceless(host)))) {
+       const d = ((w.state.dormant ??= {})[at.map] ??= { since: w.state.tick, inbox: [] })
+@@ -575,18 +591,13 @@ export class Engine {
+     const tiles = new Set<string>()
+     const addTile = (p: Pos | undefined) => p && tiles.add(tileKey(p.map, p.x, p.y))
+     for (const r of touched) {
+-      if ('tile' in r) addTile(r.tile)
+-      else {
+-        hosts.add(r.e)
+-        const e = w.get(r.e)
+-        addTile(w.posOf(e))
+-        // where it was: the tiles of its old relations, and whoever lay on it (a thing with a reach moved or gone)
+-        for (const k of rel[r.e] ?? []) {
+-          const to = k.slice(k.indexOf('|') + 1)
+-          if (to.startsWith('t|')) tiles.add(to.slice(2).split('#')[0])
+-        }
+-        if (!e || w.reachOf(e).length) for (const [h, ks] of Object.entries(rel)) if (ks.includes(`on|${r.e}`)) hosts.add(h)
+-      }
++      hosts.add(r.e)
++      const e = w.get(r.e)
++      addTile(w.posOf(e))
++      // where it was: the cells of what it lay on, and whoever lay on it (a thing with a reach changed, moved or gone)
++      for (const k of rel[r.e] ?? []) if (k.startsWith('on|')) addTile(w.posOf(w.get(w.keyRef(k.slice(3)).e)))
++      if (!e || w.reachOf(e).length)
++        for (const [h, ks] of Object.entries(rel)) if (ks.some((k) => k === `on|${r.e}` || k.startsWith(`on|${r.e}#`))) hosts.add(h)
+     }
+     for (const t of tiles) {
+       const [map, x, y] = t.split(':')
+@@ -688,9 +699,10 @@ export class Engine {
+       const other = w.actorAt(map, nx, ny)
+       if (!isPlayer || !other?.npc || this.busy(other) || w.blocked(map, nx, ny)) {
+         const thing = w.inBounds(map, nx, ny) ? (other ?? w.solidAt(map, nx, ny)) : undefined
+-        const ref: Ref = thing ? { e: thing.id } : { tile: { map, x: nx, y: ny } }
+-        this.offer({ kind: 'bump', host: { e: e.id }, roles: { other: ref }, params: { dir }, cause: ev.cause, origin: ev.origin })
+-        if (w.view(ref)) this.offer({ kind: 'bump', host: ref, roles: { other: { e: e.id } }, params: { dir }, cause: ev.cause, origin: ev.origin })
++        const other2 = thing ?? w.cellTop(map, nx, ny)
++        const ref: Ref | undefined = other2 && { e: other2.id }
++        this.offer({ kind: 'bump', host: { e: e.id }, roles: ref ? { other: ref } : {}, params: { dir }, cause: ev.cause, origin: ev.origin })
++        if (ref && w.view(ref)) this.offer({ kind: 'bump', host: ref, roles: { other: { e: e.id } }, params: { dir }, cause: ev.cause, origin: ev.origin })
+         return false
+       }
+       // keep pushing into a person (~0.8 s) and you swap places; a single bump just turns you to face them
+@@ -840,14 +852,18 @@ export class Engine {
+       if (!w.inBounds(start.map, x, y)) break
+       last = { map: start.map, x, y }
+       // a body first, then what stands there and cannot be carried (a blow on the well is a blow on the well)
+-      const victim = w.actorAt(start.map, x, y, a.id) ?? w.entitiesAt(start.map, x, y).find((e) => !w.isAgent(e) && !w.isPortable(e))
++      // (the ground of a cell is not in the way: a blow goes on to what the cell's top is, where it stops)
++      const victim = w.actorAt(start.map, x, y, a.id) ?? w.entitiesAt(start.map, x, y).find((e) => !w.isAgent(e) && !w.isPortable(e) && !w.isTerrain(e))
+       if (victim) {
+         target = { e: victim.id }
+         break
+       }
+       if (w.blocked(start.map, x, y) && i > 1) break
+     }
+-    if (!target && last) target = { tile: last }
++    if (!target && last) {
++      const top = w.cellTop(last.map, last.x, last.y)
++      if (top) target = { e: top.id }
++    }
+     // a melee blow on the layer the player chose; a cast at a tile the player chose lands there when it lies on the bolt's way
+     const cp = chosen && w.refPos(chosen)
+     if (chosen && cp && cp.map === start.map && range <= 1 && Math.max(Math.abs(cp.x - start.x), Math.abs(cp.y - start.y)) <= 1) target = chosen
+@@ -896,7 +912,9 @@ export class Engine {
+       const x = p.x + Math.round((w.rand() - 0.5) * 12)
+       const y = p.y + Math.round((w.rand() - 0.5) * 12)
+       if (!w.inBounds(active, x, y)) return
+-      target = { tile: { map: active, x, y } }
++      const top = w.cellTop(active, x, y)
++      if (!top) return
++      target = { e: top.id }
+     }
+     const at = w.refPos(target)!
+     w.fx.push({ t: 'strike', map: active, x: at.x, y: at.y })
+@@ -1026,7 +1044,7 @@ export class Engine {
+   loadChunk(chunk: MapChunk): void {
+     const s = this.world.state
+     s.maps[chunk.map.id] = chunk.map
+-    this.ensureRegions(chunk.map.id)
++    this.mapArrived(chunk.map.id)
+     if (!s.loadedMaps.includes(chunk.map.id)) {
+       s.loadedMaps.push(chunk.map.id)
+       this.write(() => {
+@@ -1048,14 +1066,10 @@ export class Engine {
+   nameOf(ref: Ref | undefined, locale: 'en' | 'zh' = 'en'): string {
+     if (!ref) return ''
+     const w = this.world
+-    let name: Text | undefined
+-    if ('tile' in ref) name = w.onto.terrain(w.terrainAt(ref.tile.map, ref.tile.x, ref.tile.y))?.name
+-    else {
+-      const e = w.get(ref.e)
+-      if (!e) return ''
+-      if (e.id === w.state.player) return locale === 'zh' ? '你' : 'you'
+-      name = e.name ?? w.onto.resolve(e.type).name ?? e.type.split('/').pop()!.replace(/_/g, ' ')
+-    }
++    const e = w.get(ref.e)
++    if (!e) return ''
++    if (e.id === w.state.player) return locale === 'zh' ? '你' : 'you'
++    const name: Text | undefined = e.name ?? w.onto.resolve(e.type).name ?? e.type.split('/').pop()!.replace(/_/g, ' ')
+     return textOf(name, locale)
+   }
+ }
+diff --git a/packages/engine/src/forage.ts b/packages/engine/src/forage.ts
+index 3dba68d1..89cc2024 100644
+--- a/packages/engine/src/forage.ts
++++ b/packages/engine/src/forage.ts
+@@ -29,7 +29,7 @@ export function forageMap(eng: Engine, active: string): void {
+       const y = Math.floor(w.rand() * map.height)
+       if (!f.on.includes(w.terrainAt(active, x, y))) continue
+       if (p?.map === active && Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= NEAR) continue
+-      if (!w.walkable(active, x, y) || w.entitiesAt(active, x, y).length) continue
++      if (!w.walkable(active, x, y) || w.placedAt(active, x, y).length) continue
+       const e = w.create(f.type, { on: 'tile', map: active, x, y }, f.ai ? { facing: 'down', ai: { ...structuredClone(f.ai), home: { map: active, x, y } } } : {})
+       eng.touch({ e: e.id })
+       for (const st of f.statuses ?? []) eng.applyStatus({ e: e.id }, st)
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 6641b6fd..79ae403e 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -85,7 +85,6 @@ export class Game {
+       player: index.player.id,
+       entities: {},
+       maps: {},
+-      tiles: {},
+       loadedMaps: [],
+       counter: 0,
+       spawn: index.start,
+@@ -143,7 +142,7 @@ export class Game {
+   /** Base terrain for a revisit after load (entities come from the save). */
+   loadMapData(map: MapData): void {
+     this.engine.world.state.maps[map.id] = map
+-    this.engine.ensureRegions(map.id)
++    this.engine.mapArrived(map.id)
+   }
+ }
+ 
+@@ -158,6 +157,7 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+     memory?: Record<Id, NpcMemory>
+     scene?: SceneState
+     weather?: unknown
++    tiles?: Record<string, { terrain?: string; statuses?: Record<string, number>; statusBy?: Record<Id, Id> }>
+   }
+   // how the player looks is the world's to say, not the save's (a save from before a new look gets it)
+   const p = w.get(s.player)
+@@ -192,6 +192,19 @@ function upgrade(eng: Engine, index: WorldIndex): void {
+   delete s.memory
+   if (s.scene) (w.scene = s.scene), delete s.scene
+   delete s.weather
++  // a cell was a terrain with overrides; it is made of things (world-model.md §4.6): the overrides
++  // become the cells' things when each map's data comes, and relations keyed by tile start again
++  for (const [k, t] of Object.entries(s.tiles ?? {})) {
++    const [map, x, y] = k.split(':')
++    const list = eng.legacyTiles.get(map) ?? []
++    list.push({ x: +x, y: +y, ...t })
++    eng.legacyTiles.set(map, list)
++  }
++  delete s.tiles
++  if (Object.values(s.relations ?? {}).some((ks) => ks.some((k) => k.includes('|t|')))) {
++    delete s.relations
++    for (const m of s.loadedMaps) eng.reseed.add(m)
++  }
+ }
+ 
+ /** NPC entities carry their inventory inline as `_items` in the index. */
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index 8c4be8a9..4e31278d 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -3,6 +3,7 @@ export * from './calendar.ts'
+ export * from './ontology.ts'
+ export * from './rng.ts'
+ export * from './world.ts'
++export * from './cells.ts'
+ export * from './rules.ts'
+ export * from './effects.ts'
+ export * from './engine.ts'
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index b84c6dd4..cece9689 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -9,7 +9,7 @@ import { EVENT_KINDS } from './types.ts'
+ import { PRIMITIVES, RESIDENT_ONLY } from './effects.ts'
+ import type { Engine, Resolution, UndefinedSink } from './engine.ts'
+ import { STORY, textOf } from './engine.ts'
+-import { OntologyIndex, isA } from './ontology.ts'
++import { OntologyIndex, isA, withTerrainTypes } from './ontology.ts'
+ import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf } from './rules.ts'
+ import { checkExpectations, replay } from './sandbox.ts'
+ import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
+@@ -299,7 +299,6 @@ export function signatureOf(eng: Engine, ev: GameEvent, res?: Resolution): strin
+   const w = eng.world
+   const kind = (r: Ref | undefined): string => {
+     if (!r) return '-'
+-    if ('tile' in r) return `tile:${w.terrainAt(r.tile.map, r.tile.x, r.tile.y)}`
+     const e = w.get(r.e)
+     if (!e) return '?'
+     return e.type
+@@ -617,7 +616,7 @@ function info(eng: Engine, role: string, v: View | undefined, origin?: { x: numb
+   if (!v) return undefined
+   const w = eng.world
+   const p = w.refPos(v.ref)
+-  const chain = 'tile' in v.ref ? [v.type] : w.onto.resolve(v.type).chain
++  const chain = w.onto.resolve(v.type).chain
+   return {
+     role,
+     id: v.id,
+@@ -670,8 +669,9 @@ export function buildRequest(eng: Engine, ev: GameEvent, res: Resolution, id: st
+       const x = center.x + dx
+       const y = center.y + dy
+       row.push(w.terrainAt(center.map, x, y))
+-      const st = w.tileState(center.map, x, y)?.statuses
+-      if (st && Object.keys(st).length) tileStatuses.push({ at: [dx, dy], statuses: Object.keys(st) })
++      // what the things that make up the cell carry
++      const st = w.entitiesAt(center.map, x, y).filter((c) => w.isTerrain(c)).flatMap((c) => Object.keys(c.statuses ?? {}))
++      if (st.length) tileStatuses.push({ at: [dx, dy], statuses: st })
+     }
+     tiles.push(row)
+   }
+@@ -680,7 +680,8 @@ export function buildRequest(eng: Engine, ev: GameEvent, res: Resolution, id: st
+   for (let dy = -2; dy <= 2; dy++)
+     for (let dx = -2; dx <= 2; dx++)
+       for (const e of w.entitiesAt(center.map, center.x + dx, center.y + dy)) {
+-        if (involved.has(e.id) || nearby.some((x) => x.id === e.id)) continue
++        // the cells themselves are the tiles' rows; nearby is what stands or lies there
++        if (w.isTerrain(e) || involved.has(e.id) || nearby.some((x) => x.id === e.id)) continue
+         const i = info(eng, 'nearby', w.view({ e: e.id }), center)
+         if (i) nearby.push(i)
+       }
+@@ -723,7 +724,7 @@ function detailOf(eng: Engine, ev: GameEvent): string | undefined {
+     const s = p?.npc?.person?.schedules?.flatMap((v) => v.entries).find((x) => x.activity === ev.params?.activity)
+     // behaviour that is not a day (a companion following): what holds the host back is its own state
+     if (!s) return `${n(ev.host)} cannot go on with "${ev.params?.activity}" (${n(ev.roles.target)}): it is ${Object.keys(p?.statuses ?? {}).join(', ') || 'held fast'}`
+-    return `${n(ev.host)} wants to "${ev.params?.activity}" but ${ev.roles.target && 'tile' in ev.roles.target ? 'cannot reach the spot' : `${n(ev.roles.target)} is not as it must be${s?.need ? ` (${JSON.stringify(s.need)})` : ''}`}`
++    return `${n(ev.host)} wants to "${ev.params?.activity}" but ${ev.roles.target && w.get(ev.roles.target.e) && w.isTerrain(w.get(ev.roles.target.e)!) ? 'cannot reach the spot' : `${n(ev.roles.target)} is not as it must be${s?.need ? ` (${JSON.stringify(s.need)})` : ''}`}`
+   }
+   return undefined
+ }
+@@ -745,9 +746,17 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+   }
+   const entities: ScenarioEntity[] = []
+   const keyOf = new Map<string, string>()
++  // a kept cell thing's own state (a notched tree, a wet floor): its cell carries it
++  const cells: NonNullable<Scenario['cells']> = []
++  for (let y = 0; y <= 2 * WINDOW; y++)
++    for (let x = 0; x <= 2 * WINDOW; x++) {
++      const top = w.cellTop(center.map, ox + x, oy + y)
++      if (top && !w.isStatic(top) && (top.statuses || top.props)) cells.push({ x, y, statuses: top.statuses && Object.keys(top.statuses), props: top.props && { ...top.props } })
++    }
+   const addEntity = (id: string, key: string) => {
+     const e = w.get(id)
+-    if (!e || keyOf.has(id) || w.isPlaceless(e)) return
++    // what makes up a cell comes with the terrain rows
++    if (!e || keyOf.has(id) || w.isPlaceless(e) || w.isTerrain(e)) return
+     const p = w.posOf(e)
+     if (!p) return
+     keyOf.set(id, key)
+@@ -771,9 +780,12 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+   }
+   const roleKey = (r: Ref | undefined, key: string): string | undefined => {
+     if (!r) return undefined
+-    if ('tile' in r) return `tile:${r.tile.x - ox},${r.tile.y - oy}`
+     const e = w.get(r.e)
+     if (!e) return undefined
++    if (w.isTerrain(e)) {
++      const p = w.posOf(e)
++      return p && `tile:${p.x - ox},${p.y - oy}`
++    }
+     if (w.isPlaceless(e)) return e.id
+     // make sure holders come first so held/inside links resolve
+     if (e.place.on === 'hand' || e.place.on === 'inside') {
+@@ -794,7 +806,7 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+     for (let x = 0; x <= 2 * WINDOW; x++)
+       for (const e of w.entitiesAt(center.map, ox + x, oy + y)) if (!keyOf.has(e.id) && n < 12) addEntity(e.id, `n${++n}`)
+   const player = keyOf.get(w.state.player) ?? '__player'
+-  return { terrain, entities, player, event }
++  return { terrain, entities, player, event, ...(cells.length && { cells }) }
+ }
+ 
+ // ---------------------------------------------------------------- validation
+@@ -818,6 +830,7 @@ interface ValidateCtx {
+ }
+ 
+ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult {
++  withTerrainTypes(ctx.ontology)
+   const errors: string[] = []
+   const warnings: string[] = []
+   const overrides: string[] = []
+@@ -913,6 +926,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     errors.push(`${where}: unknown receiver`)
+   }
+   const checkEffect = (e: Effect, where: string, resident: boolean) => {
++    if ((e as { op?: string })?.op === 'setTerrain') return errors.push(`${where}: there is no setTerrain — a cell is made of things; the host becomes another with {op: "transform", into: "tile/<terrain>"}`)
+     if (!e || !OPS.has(e.op)) return errors.push(`${where}: unknown primitive "${(e as { op?: string })?.op}"`)
+     const any = e as Record<string, unknown>
+     if ('of' in any) errors.push(`${where}: effects act on the host only (no "of"): to affect another thing, emit an impulse to it`)
+@@ -921,7 +935,6 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (e.op === 'spawn' && !/^@prop:(host|actor|target|instrument|other|item|source)\.\w+$/.test(e.type) && !(e.type in onto.types)) errors.push(`${where}: unknown type "${e.type}"${closest(e.type, onto)}`)
+     if (e.op === 'transform' && !e.into.startsWith('@prop:') && !(e.into in onto.types)) errors.push(`${where}: unknown type "${e.into}"${closest(e.into, onto)}`)
+     if ((e.op === 'addStatus' || e.op === 'removeStatus') && !(e.status in onto.statuses)) errors.push(`${where}: unknown status "${e.status}"`)
+-    if (e.op === 'setTerrain' && !(e.terrain in onto.terrains)) errors.push(`${where}: unknown terrain "${e.terrain}"`)
+     if (e.op === 'vfx' && !onto.vfx.includes(e.fx)) errors.push(`${where}: unknown vfx "${e.fx}"`)
+     if (e.op === 'hurt' && e.element && !ctx.ontology.elements.includes(e.element)) errors.push(`${where}: unknown element "${e.element}"`)
+     if (e.op === 'goto' && !(e.hours > 0 && e.hours <= 12)) errors.push(`${where}: goto hours must be in (0, 12]`)
+@@ -1082,7 +1095,6 @@ function satisfiable(x: Selector, y: Selector, onto: Ontology): boolean {
+   const free = new Set(onto.instanceTags ?? [])
+   const type = [x.type, y.type].filter(Boolean).sort((p, q) => q!.length - p!.length)[0]
+   const ok = (tags: Set<string>) => need.every((t) => tags.has(t) || free.has(t)) && !forbid.some((t) => tags.has(t))
+-  if (type && isA(type, 'tile')) return Object.values(onto.terrains).some((t) => (!type || isA(`tile/${t.id}`, type)) && ok(new Set(t.tags ?? [])))
+   const index = new OntologyIndex(onto)
+   for (const id of Object.keys(onto.types)) {
+     if (type && !isA(id, type)) continue
+diff --git a/packages/engine/src/nightspawn.ts b/packages/engine/src/nightspawn.ts
+index ebeff14b..e785c1a4 100644
+--- a/packages/engine/src/nightspawn.ts
++++ b/packages/engine/src/nightspawn.ts
+@@ -40,7 +40,7 @@ export function appear(eng: Engine, eff: Extract<Effect, { op: 'appear' }>): voi
+     const r = near + w.rand() * (far - near)
+     const x = Math.round(p.x + Math.cos(a) * r)
+     const y = Math.round(p.y + Math.sin(a) * r)
+-    if (!w.walkable(active, x, y) || w.entitiesAt(active, x, y).length) continue
++    if (!w.walkable(active, x, y) || w.placedAt(active, x, y).length) continue
+     const made = w.create(type, { on: 'tile', map: active, x, y }, { facing: 'down', tags: [eff.tag], ai: { behaviour: 'melee', temper: 'aggressive', sight: 8, leash: 14, home: { map: active, x, y } } })
+     eng.touch({ e: made.id })
+     return
+diff --git a/packages/engine/src/npc.ts b/packages/engine/src/npc.ts
+index 9ae5f853..c5619d6b 100644
+--- a/packages/engine/src/npc.ts
++++ b/packages/engine/src/npc.ts
+@@ -182,7 +182,9 @@ export class NpcSim {
+     const u = w.get(s.uses)
+     if (u && u.place.on !== 'none' && matchSelector(s.need, w.view({ e: u.id }))) return
+     const p = w.posOf(e)!
+-    this.block(e, s.activity, u && u.place.on !== 'none' ? { e: u.id } : { tile: { map: p.map, x: s.x, y: s.y } })
++    const spot = w.cellTop(p.map, s.x, s.y)
++    const at = u && u.place.on !== 'none' ? u : spot
++    if (at) this.block(e, s.activity, { e: at.id })
+   }
+ 
+   /** The person's day cannot go on: a `stuck` event for them (at most once an hour per activity). */
+@@ -246,7 +248,10 @@ export class NpcSim {
+       rt.goal = goal
+       if (!rt.path.length) {
+         eng.setCooldown(e.id, 30) // unreachable for now; try later
+-        if ((rt.unreachable = (rt.unreachable ?? 0) + 1) >= 3) this.block(e, s.activity, { tile: { map: active, x: gx, y: gy } })
++        if ((rt.unreachable = (rt.unreachable ?? 0) + 1) >= 3) {
++          const spot = eng.world.cellTop(active, gx, gy)
++          if (spot) this.block(e, s.activity, { e: spot.id })
++        }
+         return budget
+       }
+     }
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index f3c7c4aa..1b4f410e 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -1,7 +1,7 @@
+ // The is-a hierarchy. Type ids are slash paths, so `a isA b` is a prefix test; the
+ // registry merges tags/props/sprite down the chain and caches the result per type.
+ 
+-import type { Ontology, PropValue, StatusDef, TerrainDef, TypeDef } from './types.ts'
++import type { Ontology, PropValue, Space, StatusDef, TerrainDef, TypeDef } from './types.ts'
+ 
+ export interface ResolvedType {
+   id: string
+@@ -13,6 +13,10 @@ export interface ResolvedType {
+   footprint: [number, number]
+   /** The stances it acts on (TypeDef.reach). */
+   reach?: string[]
++  /** The spaces it takes in its cell, if its type says (TypeDef.occupies). */
++  occupies?: Space[]
++  /** The terrain it is drawn as, if it makes up its cell (TypeDef.terrain). */
++  terrain?: string
+   name?: TypeDef['name']
+   /** Ancestor chain from root to self (only registered ids). */
+   chain: string[]
+@@ -23,6 +27,19 @@ export function isA(type: string, ancestor: string): boolean {
+   return type === ancestor || type.startsWith(ancestor + '/')
+ }
+ 
++/** A terrain is a type of thing like any other (world-model.md §4.6): each is registered as `tile/<id>`, under `tile`. */
++export function withTerrainTypes(data: Ontology): Ontology {
++  data.types.tile ??= { id: 'tile' }
++  for (const t of Object.values(data.terrains)) data.types[`tile/${t.id}`] ??= terrainType(t)
++  return data
++}
++
++/** The type of the cell things made of a terrain: its space, what stands on it (a floor: the ground by default), whether it blocks. */
++export function terrainType(t: TerrainDef): TypeDef {
++  const space = t.space ?? 'floor'
++  return { id: `tile/${t.id}`, name: t.name, tags: t.tags, solid: t.solid, occupies: [space], terrain: t.id, reach: t.reach ?? (space === 'floor' ? ['ground'] : []) }
++}
++
+ export function typeDepth(type: string): number {
+   return type.split('/').length
+ }
+@@ -33,6 +50,7 @@ export class OntologyIndex {
+ 
+   constructor(data: Ontology) {
+     this.data = data
++    withTerrainTypes(data)
+   }
+ 
+   private biggest?: [number, number]
+@@ -87,6 +105,8 @@ export class OntologyIndex {
+     let solid = false
+     let footprint: [number, number] = [1, 1]
+     let reach: string[] | undefined
++    let occupies: Space[] | undefined
++    let terrain: string | undefined
+     let name: TypeDef['name']
+     for (let i = 1; i <= parts.length; i++) {
+       const p = parts.slice(0, i).join('/')
+@@ -99,9 +119,11 @@ export class OntologyIndex {
+       if (def.solid !== undefined) solid = def.solid
+       if (def.footprint) footprint = def.footprint
+       if (def.reach) reach = def.reach
++      if (def.occupies) occupies = def.occupies
++      if (def.terrain) terrain = def.terrain
+       if (def.name) name = def.name
+     }
+-    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, name, chain, depth: parts.length }
++    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, occupies, terrain, name, chain, depth: parts.length }
+     this.cache.set(id, r)
+     return r
+   }
+diff --git a/packages/engine/src/placement.ts b/packages/engine/src/placement.ts
+index af54442f..3f877d22 100644
+--- a/packages/engine/src/placement.ts
++++ b/packages/engine/src/placement.ts
+@@ -56,12 +56,15 @@ function plan(eng: Engine, actorId: Id, recipe: PlacementRecipe, at: Pos) {
+   if (actor.place.map !== at.map || Math.max(Math.abs(actor.place.x - at.x), Math.abs(actor.place.y - at.y)) > 1)
+     return fail('Move next to the target.', '请走到目标格旁边。')
+   const es = w.entitiesAt(at.map, at.x, at.y)
+-  if (recipe.empty && es.some((e) => recipe.empty === 'all' || !w.isAgent(e))) return fail('This tile is occupied.', '这格有东西，无法放置。')
++  // what stands or lies there (not what makes up the cell)
++  if (recipe.empty && es.some((e) => !w.isTerrain(e) && (recipe.empty === 'all' || !w.isAgent(e)))) return fail('This tile is occupied.', '这格有东西，无法放置。')
+   if (recipe.excludeTerrain?.includes(w.terrainAt(at.map, at.x, at.y))) return fail('Already prepared.', '这格已经是耕地了。')
+-  const tile = { tile: at }
+-  const entity = es.find((e) => !e.frozenBy && matchSelector(recipe.site, w.view({ e: e.id })))
++  // the cell is what makes it up on top; an entity is what else stands there
++  const top = w.cellTop(at.map, at.x, at.y)
++  const tile: Ref | undefined = top && { e: top.id }
++  const entity = es.find((e) => !w.isTerrain(e) && !e.frozenBy && matchSelector(recipe.site, w.view({ e: e.id })))
+   const target: Ref | undefined = recipe.target !== 'tile' && entity ? { e: entity.id }
+-    : recipe.target !== 'entity' && matchSelector(recipe.site, w.view(tile)) ? tile : undefined
++    : recipe.target !== 'entity' && tile && matchSelector(recipe.site, w.view(tile)) ? tile : undefined
+   if (!target) return fail('Not a suitable target.', '目标不适合此操作。')
+   const missing = recipe.needs.findIndex((n, i) => pools[i].length < n.count)
+   if (missing >= 0) return fail('Missing materials or tool.', '背包中缺少材料或工具。')
+@@ -82,7 +85,9 @@ export function performPlacement(eng: Engine, actorId: Id, recipe: PlacementReci
+     let work = p.target!
+     for (const s of steps) {
+       if (!s.instrument) return false
+-      const target = s.target === 'tile' ? { tile: at } : work
++      const top = on.world.cellTop(at.map, at.x, at.y)
++      const target: Ref | undefined = s.target === 'tile' ? top && { e: top.id } : work
++      if (!target) return false
+       // the earlier `interact` is `use` with something in hand (design.md §5.14)
+       const verb = (s.verb as string) === 'interact' ? 'use' : s.verb
+       const event = on.actEvent(verb, actorId, target, { e: s.instrument })
+@@ -96,7 +101,7 @@ export function performPlacement(eng: Engine, actorId: Id, recipe: PlacementReci
+       if (!named(on.trace.slice(mark).map((t) => t.rule ?? ''))) return false
+       if (recipe.result && s.target === 'tile') work = { e: s.instrument }
+     }
+-    return !recipe.result || ('e' in work && on.world.get(work.e)?.type === recipe.result)
++    return !recipe.result || on.world.get(work.e)?.type === recipe.result
+   }
+   const rehearsal = new Engine(structuredClone(eng.world.state), structuredClone(eng.world.onto.data), eng.lib)
+   rehearsal.loadInvariants(eng.invariants, eng.protectedFacts)
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index aff93f05..5bc59aca 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -100,18 +100,16 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+ }
+ 
+ export function sameRef(a: View, b: View): boolean {
+-  if ('e' in a.ref && 'e' in b.ref) return a.ref.e === b.ref.e
+-  if ('tile' in a.ref && 'tile' in b.ref) return a.ref.tile.map === b.ref.tile.map && a.ref.tile.x === b.ref.tile.x && a.ref.tile.y === b.ref.tile.y
+-  return false
++  return a.ref.e === b.ref.e
+ }
+ 
+-/** Entities in a role's contents, or on its tile besides the role itself, that match a selector. */
++/** Things in a role's contents, or lying on its tile besides the role itself (not the ground there), that match a selector. */
+ export function countAt(v: View, where: 'contents' | 'tile', match: Selector | undefined, world: World): number {
+   let ids: Iterable<string>
+   if (where === 'contents') ids = v.entity?.contents ?? []
+   else {
+     const p = world.refPos(v.ref)
+-    ids = p ? world.entitiesAt(p.map, p.x, p.y).map((e) => e.id) : []
++    ids = p ? world.placedAt(p.map, p.x, p.y).map((e) => e.id) : []
+   }
+   let n = 0
+   for (const id of ids) if (id !== v.id && matchSelector(match, world.view({ e: id }))) n++
+@@ -242,6 +240,30 @@ export function factsOnTheStory(rule: Rule): Rule {
+   return rule
+ }
+ 
++/**
++ * Rules written when a cell was a terrain with an override (world-model.md §4.6): a cell is made
++ * of things, so `setTerrain {terrain}` — the host becomes that terrain — is the host transforming
++ * into `tile/<terrain>` (which gives way when that space of its cell is taken). Applied in place.
++ */
++export function cellsAsThings(rule: Rule): Rule {
++  const effects = (list: unknown): void => {
++    if (!Array.isArray(list)) return
++    list.forEach((e, i) => {
++      const x = e as { op?: string; terrain?: string }
++      if (x?.op === 'setTerrain') list[i] = { op: 'transform', into: `tile/${x.terrain}` }
++    })
++  }
++  const tree = (t: unknown): void => {
++    if (!t || typeof t !== 'object') return
++    const node = t as Record<string, unknown>
++    if ('if' in node) tree(node.then), tree(node.else)
++    effects(node.do)
++    effects(node.default)
++  }
++  tree(rule.tree)
++  return rule
++}
++
+ /** Lexicographic: (instance-bound, host type depth, host constraints, event kind depth). */
+ export type Spec = [number, number, number, number]
+ 
+@@ -323,6 +345,7 @@ export class RuleLibrary {
+   private put(r: Rule): void {
+     selectByType(r)
+     factsOnTheStory(r)
++    cellsAsThings(r)
+     this.rules.set(r.id, r)
+     this.specs.set(r.id, specOf(r))
+     this.rebuild(r.on.split('/')[0])
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index abf352f1..0559b910 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -3,6 +3,7 @@
+ // (replay of the triggering event + the patch's own tests) and by unit tests.
+ 
+ import { Engine, type Resolution } from './engine.ts'
++import type { World } from './world.ts'
+ import type { Verb } from './types.ts'
+ import type { RuleLibrary } from './rules.ts'
+ import type { Entity, Expectation, GameEvent, MapData, Ontology, Ref, Scenario, WorldState } from './types.ts'
+@@ -40,7 +41,6 @@ export function buildSandbox(sc: Scenario, ontology: Ontology, lib: RuleLibrary)
+     player,
+     entities: {},
+     maps: { [SANDBOX_MAP]: map },
+-    tiles: {},
+     loadedMaps: [SANDBOX_MAP],
+     counter: 0,
+     spawn: { map: SANDBOX_MAP, x: 0, y: 0 },
+@@ -77,23 +77,31 @@ function fill(eng: Engine, sc: Scenario, player: string): void {
+     w.add(e)
+     for (const st of s.statuses ?? []) w.setStatus({ e: e.id }, st, -1)
+   }
++  for (const c of sc.cells ?? []) {
++    const top = w.cellTop(SANDBOX_MAP, c.x, c.y)
++    if (!top) continue
++    for (const [k, v] of Object.entries(c.props ?? {})) w.setProp(top, k, v)
++    for (const st of c.statuses ?? []) w.setStatus({ e: top.id }, st, -1)
++  }
+ }
+ 
+-function roleRef(key: string | undefined): Ref | undefined {
++/** A scenario's role: a thing by key, or a cell (`tile:x,y`) — what makes it up on top. */
++function roleRef(w: World, key: string | undefined): Ref | undefined {
+   if (!key) return undefined
+   if (key.startsWith('tile:')) {
+     const [x, y] = key.slice(5).split(',').map(Number)
+-    return { tile: { map: SANDBOX_MAP, x, y } }
++    const top = w.cellTop(SANDBOX_MAP, x, y)
++    return top && { e: top.id }
+   }
+   return { e: key }
+ }
+ 
+ /** The scenario's event: an act (its host the instrument, or the actor) unless it names another kind and host. */
+-export function scenarioEvent(sc: Scenario, eng?: Engine): GameEvent {
++export function scenarioEvent(sc: Scenario, eng: Engine): GameEvent {
+   const e = sc.event
+   const kind = e.kind ?? 'act/use'
+-  const ref = (k?: string) => roleRef(k)
+-  if (kind.startsWith('act/') && eng && e.actor) {
++  const ref = (k?: string) => roleRef(eng.world, k)
++  if (kind.startsWith('act/') && e.actor) {
+     const ev = eng.actEvent(kind.slice(4) as Verb, e.actor, ref(e.target) ?? { e: e.actor }, ref(e.instrument), e.params ?? {})
+     if (e.host) ev.host = ref(e.host)!
+     return ev
+@@ -142,7 +150,7 @@ export function checkExpectations(eng: Engine, exps: Expectation[]): string[] {
+       const [tx, ty] = x.tile
+       if ('terrain' in x && w.terrainAt(SANDBOX_MAP, tx, ty) !== x.terrain)
+         fails.push(`tile ${tx},${ty}: terrain ${w.terrainAt(SANDBOX_MAP, tx, ty)} ≠ ${x.terrain}`)
+-      if ('hasStatus' in x && !w.hasStatus({ tile: { map: SANDBOX_MAP, x: tx, y: ty } }, x.hasStatus))
++      if ('hasStatus' in x && !w.entitiesAt(SANDBOX_MAP, tx, ty).some((c) => w.isTerrain(c) && w.hasStatus({ e: c.id }, x.hasStatus)))
+         fails.push(`tile ${tx},${ty}: lacks status ${x.hasStatus}`)
+       continue
+     }
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index ab74fdb3..a0cf602f 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -4,6 +4,7 @@ import type { Calendar } from './calendar.ts'
+ import type { Engine } from './engine.ts'
+ import type { Appearance, BossState, Dir, FxEvent, Id, PropValue, SceneState, Text } from './types.ts'
+ import { SLOT_COUNT } from './controls.ts'
++import { parseCellId } from './cells.ts'
+ import { skillsOf } from './progression.ts'
+ import type { QuestView } from './quests.ts'
+ 
+@@ -185,12 +186,18 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       } : undefined,
+     })
+   }
++  // the cells that differ from the map's data: what they show now, and what their things carry
+   const tiles: TileSnap[] = []
+-  const prefix = map + ':'
+-  for (const [k, t] of Object.entries(w.state.tiles)) {
+-    if (!k.startsWith(prefix)) continue
+-    const [, x, y] = k.split(':')
+-    tiles.push({ x: +x, y: +y, terrain: t.terrain, statuses: t.statuses ? Object.keys(t.statuses) : undefined })
++  const changed = new Set<string>()
++  for (const c of w.keptCells(map)) {
++    const at = parseCellId(c.id)!
++    changed.add(`${at.x},${at.y}`)
++    if (c.place.on === 'tile' && c.place.map === map) changed.add(`${c.place.x},${c.place.y}`)
++  }
++  for (const k of changed) {
++    const [x, y] = k.split(',').map(Number)
++    const statuses = w.entitiesAt(map, x, y).filter((c) => w.isTerrain(c)).flatMap((c) => Object.keys(c.statuses ?? {}))
++    tiles.push({ x, y, terrain: w.terrainAt(map, x, y), statuses: statuses.length ? statuses : undefined })
+   }
+   const panel = opts.panel ? w.get(opts.panel) : undefined
+   const box = panel && w.hasStatus({ e: panel.id }, 'open') ? panel : undefined
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 15e530c7..fa33e062 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -46,8 +46,16 @@ export interface TypeDef {
+   sprite?: string
+   /** Its own picture, for a type a patch introduced (sprite `art:<id>`). */
+   art?: PixelArt
+-  /** Fixtures and tiles: does it block movement? Actors occupy their footprint. */
++  /** Does it block movement? (it fills its cell's volume; a body blocks by its own space) */
+   solid?: boolean
++  /**
++   * The spaces it takes in its cell (world-model.md §5.2): in a cell each space has at most one
++   * occupant. Default: a body for an agent that does not fly, the volume for a solid thing,
++   * none for the rest (items and most furniture share a cell with anything).
++   */
++  occupies?: Space[]
++  /** It is drawn as the ground of its cell, this terrain (the cell things of a map's data; world-model.md §4.6). */
++  terrain?: string
+   /**
+    * Things bigger than a tile: the base they stand on, [width, depth] in tiles — centred on
+    * their own tile, reaching back (north) from it. A solid thing blocks all of it, and only
+@@ -60,6 +68,9 @@ export interface TypeDef {
+ 
+ export type PropValue = number | string | boolean
+ 
++/** The spaces of a cell (world-model.md §5.2): what one stands on, what fills it, what roots in it, a body. */
++export type Space = 'floor' | 'soil' | 'volume' | 'body'
++
+ export interface StatusDef {
+   id: string
+   name?: Text
+@@ -80,14 +91,16 @@ export interface StatusDef {
+ }
+ 
+ export interface TerrainDef {
+-  id: string // terrain id, also the tile type `tile/<id>`
++  id: string // terrain id; the cell things made of it are of type `tile/<id>` (world-model.md §4.6)
+   name?: Text
+   tags?: string[]
+   solid?: boolean
+   /** Swimmable/liquid terrain: items put here are not simply dropped. */
+   liquid?: boolean
+-  /** The stances it acts on (default `ground`): what touches it (design.md §5.5). */
++  /** The stances it acts on (default `ground` for a floor, none for the rest): what touches it (design.md §5.5). */
+   reach?: string[]
++  /** The space it takes in its cell (default `floor`): ground is a floor; trees, rock and walls fill the volume; a stump roots in the soil. */
++  space?: 'floor' | 'soil' | 'volume'
+   color?: string // fallback render color
+ }
+ 
+@@ -463,7 +476,10 @@ export interface MapData {
+   kind: string // town / village / wild / dungeon / interior …
+   width: number
+   height: number
+-  /** Row-major terrain ids, length = width*height. */
++  /**
++   * Row-major terrain ids, length = width*height: each cell as authored, by what is on top of it.
++   * The engine makes the cell's things from it (cells.ts): the floor, and what fills or roots in it.
++   */
+   terrain: string[]
+   portals: Portal[]
+   /** Render hints (the engine ignores them): prefab stamps, room wall frames, music, light. */
+@@ -537,23 +553,19 @@ export interface Portal {
+   label?: Text
+ }
+ 
+-/** Mutable per-tile state layered on top of the map's base terrain. */
+-export interface TileState {
+-  terrain?: string // override
+-  statuses?: Record<string, number>
+-  statusBy?: Record<string, Id>
+-}
+-
+ export interface WorldState {
+   tick: number
+   seed: number
+   rng: number // PRNG state
+   player: Id
++  /**
++   * Every thing that differs from static data: what was made, and the cell things of a map's static
++   * layers once changed (materialised under their derived id; one destroyed stays as a record with
++   * no place, so the static one does not come back) — world-model.md §4.6.
++   */
+   entities: Record<Id, Entity>
+   /** Loaded maps' base data (static) keyed by id. */
+   maps: Record<string, MapData>
+-  /** Tile overrides: `${map}:${x}:${y}` -> state. */
+-  tiles: Record<string, TileState>
+   /** Maps whose entity chunk has been merged into `entities`. */
+   loadedMaps: string[]
+   counter: number // id allocator
+@@ -602,7 +614,8 @@ export interface Plan {
+ export type Verb = 'use' | 'put' | 'take' | 'hands' | 'move' | 'craft' | 'learn'
+ 
+ /** A reference to anything that can host or fill an event role: an entity or a map tile. */
+-export type Ref = { e: Id } | { tile: Pos }
++/** The one reference form (world-model.md §4.6): every thing has an id; a thing of a map's cells has one derived from its place. */
++export type Ref = { e: Id }
+ 
+ /**
+  * The closed tree of event kinds. A rule answers a kind or a whole branch (`impulse` answers
+@@ -743,7 +756,7 @@ export type Cond =
+   /** The host's map (the player's, for the story and the world) is out under the sky. */
+   | { outdoors: true }
+ 
+-/** A position or holder relative to a role: its own place, or its tile. */
++/** A role, or the cell under it (`tileOf:`: the thing that makes up that cell on top — what fills it, roots in it, or the floor). */
+ export type RoleRef = RoleName | 'tileOf:host' | 'tileOf:actor' | 'tileOf:target' | 'tileOf:instrument' | 'tileOf:other' | 'tileOf:item' | 'tileOf:source'
+ 
+ export type Amount = number | { param: string; mul?: number; add?: number } | { prop: string; of: RoleName; mul?: number; add?: number }
+@@ -780,7 +793,6 @@ export type Effect =
+   | { op: 'feed'; amount: Amount }
+   | { op: 'gainXp'; amount: Amount }
+   | { op: 'foe' }
+-  | { op: 'setTerrain'; terrain: string }
+   | { op: 'open' }
+   | { op: 'dropContents'; still?: boolean }
+   | { op: 'goto'; anchor: string; hours: number; activity?: string }
+@@ -836,6 +848,8 @@ export interface Scenario {
+   ticks?: number
+   /** Which entity key is the player (default: "actor"). */
+   player?: string
++  /** What the things on top of some cells carry (statuses, props), at their place in the terrain rows. */
++  cells?: { x: number; y: number; statuses?: string[]; props?: Record<string, PropValue> }[]
+   /** The event to replay. Roles refer to scenario entity keys or `tile:x,y`. */
+   event: {
+     kind?: EventKind
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index d0cd0be4..4abc95a1 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -1,6 +1,7 @@
+ // World: the mutable state plus derived indices (not serialized) for fast spatial queries.
+ 
+ import { calendarAt, type Calendar, type WeatherSpan } from './calendar.ts'
++import { CELL_SPACES, cellId, parseCellId, splitLayers, type CellSpace, type Layers } from './cells.ts'
+ import { OntologyIndex } from './ontology.ts'
+ import { nextRandom } from './rng.ts'
+ import type {
+@@ -14,16 +15,16 @@ import type {
+   PropValue,
+   Ref,
+   SceneState,
++  Space,
+   Text,
+-  TileState,
+   WorldState,
+ } from './types.ts'
+ import { DIRS } from './types.ts'
+ 
+ export const tileKey = (map: string, x: number, y: number) => `${map}:${x}:${y}`
+ export const NO_EXPIRY = -1
+-/** A ref's key in the statusful set and the relation index: an entity's id, or `t|map:x:y`. */
+-export const refKey = (r: Ref): string => ('e' in r ? r.e : 't|' + tileKey(r.tile.map, r.tile.x, r.tile.y))
++/** A ref's key in the statusful set and the relation index: the thing's id. */
++export const refKey = (r: Ref): string => r.e
+ /** The other side's view of a relation (design.md §5.10). */
+ export const REVERSE: Record<string, string> = { on: 'under', in: 'contains', held: 'holds', 'in-region': 'encloses' }
+ 
+@@ -46,6 +47,9 @@ export function baseCovers(ex: number, ey: number, [w, d]: [number, number], x:
+   return x >= ex - Math.floor((w - 1) / 2) && x <= ex + Math.floor(w / 2) && y <= ey && y > ey - d
+ }
+ 
++/** The spaces that make up a cell, by height: what is on top shows (terrainAt) and is acted on (cellTop). */
++const CELL_RANK: Partial<Record<Space, number>> = { floor: 0, soil: 1, volume: 2 }
++
+ /** How many recent lines a request carries as context. */
+ export const RECENT_LINES = 6
+ 
+@@ -106,17 +110,17 @@ export class World {
+   private guard(what: string, target?: Entity | Ref | 'fact'): void {
+     if (this.writers <= 0) throw new WriteError(`${what} outside an outcome (design.md §5.13, A2)`)
+     const s = this.scope
+-    if (!s || target === undefined || this.reaches(s, target)) return
+-    const name = (r: Ref) => ('e' in r ? r.e : `${r.tile.map}:${r.tile.x},${r.tile.y}`)
+-    const of = target === 'fact' ? 'a fact' : name('id' in target ? { e: target.id } : target)
+-    throw new WriteError(`${what} of ${of} in an outcome of ${name(s.host)}: an outcome writes only its host (design.md §5.13, A3)`)
++    if (s && target !== undefined && !this.reaches(s, target)) {
++      const of = target === 'fact' ? 'a fact' : 'id' in target ? target.id : target.e
++      throw new WriteError(`${what} of ${of} in an outcome of ${s.host.e}: an outcome writes only its host (design.md §5.13, A3)`)
++    }
++    // a cell thing of the map's static data is kept from its first change on, under the same id
++    if (target !== undefined && target !== 'fact') this.materialise('id' in target ? target : this.get(target.e))
+   }
+   /** Whether an outcome of `s.host` may write `target`: itself, what it holds, what it made; facts if it keeps no place (the story, the world). */
+   private reaches(s: { host: Ref; made: Set<Id> }, target: Entity | Ref | 'fact'): boolean {
+     const h = s.host
+-    if (target === 'fact') return 'e' in h && !!this.get(h.e) && this.isPlaceless(this.get(h.e)!)
+-    if ('tile' in target) return 'tile' in h && h.tile.map === target.tile.map && h.tile.x === target.tile.x && h.tile.y === target.tile.y
+-    if (!('e' in h)) return false
++    if (target === 'fact') return !!this.get(h.e) && this.isPlaceless(this.get(h.e)!)
+     let e: Entity | undefined = 'id' in target ? target : this.get(target.e)
+     if (!e) return true
+     if (s.made.has(e.id)) return true
+@@ -132,10 +136,14 @@ export class World {
+     throw new Error('no engine holds this world: nobody may write it')
+   }
+ 
+-  private onTile = new Map<string, Set<Id>>() // tileKey -> entity ids on that tile
+-  private onMap = new Map<string, Set<Id>>() // map -> entity ids on its tiles
++  private onTile = new Map<string, Set<Id>>() // tileKey -> ids of the kept things on that tile
++  private onMap = new Map<string, Set<Id>>() // map -> ids of the kept things on its tiles, but its cell things
+   private areas = new Map<string, Set<Id>>() // map -> its regions' ids
+-  /** Subjects that currently carry statuses: entity ids and `t|map:x:y` tile keys. */
++  /** Each map's static cell things (from its data, recomputed when the data is replaced). */
++  private layers = new Map<string, { data: MapData; layers: Layers }>()
++  /** The static cell things asked for so far: built from the map's data, not state (world-model.md §4.6). */
++  private statics = new Map<Id, Entity>()
++  /** Things that currently carry statuses, by id. */
+   statusful = new Set<string>()
+ 
+   constructor(state: WorldState, onto: OntologyIndex) {
+@@ -151,13 +159,11 @@ export class World {
+     this.onMap.clear()
+     this.areas.clear()
+     this.statusful.clear()
++    this.statics.clear()
+     for (const e of Object.values(this.state.entities)) {
+       this.indexAdd(e)
+       if (e.statuses && Object.keys(e.statuses).length) this.statusful.add(e.id)
+     }
+-    for (const [k, t] of Object.entries(this.state.tiles)) {
+-      if (t.statuses && Object.keys(t.statuses).length) this.statusful.add('t|' + k)
+-    }
+   }
+ 
+   private indexAdd(e: Entity): void {
+@@ -173,6 +179,8 @@ export class World {
+       if (!s) this.onTile.set(k, (s = new Set()))
+       s.add(e.id)
+     }
++    // the things that make up the cells are read by cell, not with the map's loose things
++    if (parseCellId(e.id)) return
+     let m = this.onMap.get(e.place.map)
+     if (!m) this.onMap.set(e.place.map, (m = new Set()))
+     m.add(e.id)
+@@ -204,8 +212,51 @@ export class World {
+     return nextRandom(this.state)
+   }
+ 
++  /** A thing by id: one kept in the state, or a cell thing of a map's static data (a destroyed one is gone). */
+   get(id: Id | undefined): Entity | undefined {
+-    return id ? this.state.entities[id] : undefined
++    if (!id) return undefined
++    const e = this.state.entities[id]
++    if (e) return e.place.on === 'none' && parseCellId(id) ? undefined : e
++    const c = parseCellId(id)
++    return c && this.staticThing(c.map, c.x, c.y, c.space)
++  }
++
++  /** Is it a thing of a map's static data, not yet kept in the state? */
++  isStatic(e: Entity): boolean {
++    return this.state.entities[e.id] !== e
++  }
++
++  /** Keep a static cell thing in the state, under its id, from its first change on. */
++  private materialise(e: Entity | undefined): void {
++    if (!e || !this.isStatic(e) || !parseCellId(e.id)) return
++    this.statics.delete(e.id)
++    this.state.entities[e.id] = e
++    this.indexAdd(e)
++  }
++
++  /** A map's static cell things. */
++  private layersOf(map: string): Layers | undefined {
++    const data = this.state.maps[map]
++    if (!data) return undefined
++    const hit = this.layers.get(map)
++    if (hit?.data === data) return hit.layers
++    const spaceOf = (t: string): CellSpace => this.onto.terrain(t)?.space ?? 'floor'
++    const layers = splitLayers(data, spaceOf, (t) => !this.isSolidTerrain(t))
++    this.layers.set(map, { data, layers })
++    return layers
++  }
++
++  /** The thing of a map's static data in a cell's space, unless the state keeps (or lost) it. */
++  private staticThing(map: string, x: number, y: number, space: CellSpace): Entity | undefined {
++    if (!this.inBounds(map, x, y)) return undefined
++    const t = this.layersOf(map)?.[space][y * this.state.maps[map].width + x]
++    if (t === undefined) return undefined
++    const id = cellId(map, x, y, space)
++    if (this.state.entities[id]) return undefined
++    const type = `tile/${t}`
++    let e = this.statics.get(id)
++    if (!e || e.type !== type) this.statics.set(id, (e = { id, type, place: { on: 'tile', map, x, y } }))
++    return e
+   }
+ 
+   get player(): Entity {
+@@ -221,11 +272,68 @@ export class World {
+     return `${prefix}${this.state.counter.toString(36)}`
+   }
+ 
++  /** Every thing in a cell: the kept ones, then the cell things of the map's static data. */
+   entitiesAt(map: string, x: number, y: number): Entity[] {
+-    const s = this.onTile.get(tileKey(map, x, y))
+-    if (!s) return []
+     const out: Entity[] = []
+-    for (const id of s) out.push(this.state.entities[id])
++    for (const id of this.onTile.get(tileKey(map, x, y)) ?? []) out.push(this.state.entities[id])
++    for (const space of CELL_SPACES) {
++      const e = this.staticThing(map, x, y, space)
++      if (e) out.push(e)
++    }
++    return out
++  }
++
++  /** What stands or lies in a cell: its things but those that make it up (its ground, what roots in or fills it). */
++  placedAt(map: string, x: number, y: number): Entity[] {
++    return this.entitiesAt(map, x, y).filter((e) => !this.isTerrain(e))
++  }
++
++  /** The spaces a thing takes in its cell (world-model.md §5.2): its type's, else a body for a walking agent, the volume for a solid thing. */
++  spacesOf(e: Entity): Space[] {
++    const r = this.onto.resolve(e.type)
++    if (r.occupies) return r.occupies
++    if (this.isAgent(e)) return this.hasTag(e, 'airborne') ? [] : ['body']
++    return r.solid ? ['volume'] : []
++  }
++
++  /** What takes a space of a cell, if anything. */
++  occupant(map: string, x: number, y: number, space: Space): Entity | undefined {
++    return this.entitiesAt(map, x, y).find((e) => this.spacesOf(e).includes(space))
++  }
++
++  /** How high in its cell a thing lies: the floor, the soil, the volume (-1: it makes up no cell). */
++  cellRank(e: Entity): number {
++    return Math.max(-1, ...this.spacesOf(e).map((s) => CELL_RANK[s] ?? -1))
++  }
++
++  /** Is it drawn as the ground of its cell (its type names a terrain): one of the things that make up the cell? */
++  isTerrain(e: Entity): boolean {
++    return this.onto.resolve(e.type).terrain !== undefined
++  }
++
++  /** What makes up a cell on top, of the things drawn as its ground: what fills it, else what roots in it, else its floor. */
++  cellTop(map: string, x: number, y: number): Entity | undefined {
++    let top: Entity | undefined
++    let rank = -1
++    for (const e of this.entitiesAt(map, x, y)) {
++      if (!this.isTerrain(e)) continue
++      for (const s of this.spacesOf(e)) {
++        const r = CELL_RANK[s]
++        if (r !== undefined && r > rank) [top, rank] = [e, r]
++      }
++    }
++    return top
++  }
++
++  /** A cell as a reference: what makes it up on top (its floor's id if nothing does: a reference to nothing). */
++  cellRef(map: string, x: number, y: number): Ref {
++    return { e: this.cellTop(map, x, y)?.id ?? cellId(map, x, y, 'floor') }
++  }
++
++  /** The things of a map's cells that the state keeps (changed, made there, or gone): what differs from its data. */
++  keptCells(map: string): Entity[] {
++    const out: Entity[] = []
++    for (const e of Object.values(this.state.entities)) if (parseCellId(e.id)?.map === map) out.push(e)
+     return out
+   }
+ 
+@@ -285,9 +393,7 @@ export class World {
+   }
+ 
+   refPos(ref: Ref | undefined): Pos | undefined {
+-    if (!ref) return undefined
+-    if ('tile' in ref) return ref.tile
+-    return this.posOf(this.get(ref.e))
++    return ref && this.posOf(this.get(ref.e))
+   }
+ 
+   front(e: Entity, dir: Dir = e.facing ?? 'down'): Pos | undefined {
+@@ -304,34 +410,30 @@ export class World {
+     return !!m && x >= 0 && y >= 0 && x < m.width && y < m.height
+   }
+ 
++  /** The terrain a cell shows: the terrain of the cell thing on top ('void' off the map, or with nothing there). */
+   terrainAt(map: string, x: number, y: number): string {
+-    const t = this.state.tiles[tileKey(map, x, y)]
+-    if (t?.terrain) return t.terrain
+-    const m = this.state.maps[map]
+-    if (!m || x < 0 || y < 0 || x >= m.width || y >= m.height) return 'void'
+-    return m.terrain[y * m.width + x]
+-  }
+-
+-  tileState(map: string, x: number, y: number, create = false): TileState | undefined {
+-    const k = tileKey(map, x, y)
+-    let t = this.state.tiles[k]
+-    if (!t && create) this.state.tiles[k] = t = {}
+-    return t
++    const top = this.cellTop(map, x, y)
++    return (top && this.onto.resolve(top.type).terrain) ?? 'void'
+   }
+ 
++  /**
++   * The author's terrain brush (world building, loading, migrations, tests — never a rule: rules
++   * transform their own host): the cell shows `terrain` on top. Its space gets a thing of that
++   * terrain (the one there is changed, else one is made under the cell's id); what lies above that
++   * space goes.
++   */
+   setTerrain(map: string, x: number, y: number, terrain: string): void {
+-    this.guard('setTerrain', { tile: { map, x, y } })
+-    const base = this.state.maps[map]?.terrain[y * (this.state.maps[map]?.width ?? 0) + x]
+-    const t = this.tileState(map, x, y, true)!
+-    if (terrain === base) delete t.terrain
+-    else t.terrain = terrain
+-    this.pruneTile(map, x, y)
+-  }
+-
+-  private pruneTile(map: string, x: number, y: number): void {
+-    const k = tileKey(map, x, y)
+-    const t = this.state.tiles[k]
+-    if (t && !t.terrain && (!t.statuses || !Object.keys(t.statuses).length)) delete this.state.tiles[k]
++    const space = this.onto.terrain(terrain)?.space ?? 'floor'
++    const above = CELL_SPACES.slice(CELL_SPACES.indexOf(space) + 1)
++    for (const e of this.entitiesAt(map, x, y)) {
++      if (!this.isTerrain(e)) continue
++      const s = this.spacesOf(e)
++      if (s.some((sp) => (above as Space[]).includes(sp))) this.destroy(e)
++    }
++    const there = this.entitiesAt(map, x, y).find((e) => this.spacesOf(e).includes(space))
++    if (there) {
++      if (there.type !== `tile/${terrain}`) this.transform(there, `tile/${terrain}`)
++    } else this.add({ id: cellId(map, x, y, space), type: `tile/${terrain}`, place: { on: 'tile', map, x, y } })
+   }
+ 
+   isSolidTerrain(terrain: string): boolean {
+@@ -358,9 +460,9 @@ export class World {
+     return undefined
+   }
+ 
+-  /** Blocked whoever moves: solid terrain, or the base of a solid thing. Nothing else blocks — no layer of the map's own. */
++  /** Blocked whoever moves: no floor, or the base of a solid thing (a tree, rock, water, a wall, a cart). */
+   blocked(map: string, x: number, y: number, ignore?: Id): boolean {
+-    return this.isSolidTerrain(this.terrainAt(map, x, y)) || !!this.solidAt(map, x, y, ignore)
++    return !this.occupant(map, x, y, 'floor') || !!this.solidAt(map, x, y, ignore)
+   }
+ 
+   /** Static passability for path planning: terrain and solid things, ignoring actors. */
+@@ -393,22 +495,16 @@ export class World {
+     return typeof s === 'string' ? s : 'ground'
+   }
+ 
+-  /** The stances a tile acts on. */
+-  tileReach(map: string, x: number, y: number): string[] {
+-    return this.onto.terrain(this.terrainAt(map, x, y))?.reach ?? ['ground']
+-  }
+-
+-  /** The stances a fixture acts on. */
+   /** The stances a thing acts on: what can stand or lie on it (none unless its type says). */
+   reachOf(e: Entity): string[] {
+     return this.onto.resolve(e.type).reach ?? []
+   }
+ 
+   /**
+-   * A thing's own relations, as `how|key`: on its tile (keyed with its terrain, so ice thawing to
+-   * water underfoot is a new contact) and on the things there whose reach includes its stance
+-   * (a flyer touches neither lava nor flowers); in the regions its cell lies in; in its holder;
+-   * held in a hand.
++   * A thing's own relations, as `how|key`: on the things of its cell whose reach includes its
++   * stance (a flyer touches neither lava nor flowers) — on the floor, keyed with what the floor is
++   * (ice thawing to water underfoot is a new contact); in the regions its cell lies in; in its
++   * holder; held in a hand. The floor itself lies on nothing.
+    */
+   relationsOf(e: Entity): string[] {
+     const p = e.place
+@@ -417,10 +513,14 @@ export class World {
+     if (p.on !== 'tile') return []
+     const st = this.stanceOf(e)
+     const out: string[] = []
+-    if (this.tileReach(p.map, p.x, p.y).includes(st)) out.push(`on|t|${tileKey(p.map, p.x, p.y)}#${this.terrainAt(p.map, p.x, p.y)}`)
+-    // what has a reach of its own is ground for others, not something that lies on them
+-    if (!this.reachOf(e).length)
+-      for (const f of this.entitiesAt(p.map, p.x, p.y)) if (f.id !== e.id && this.reachOf(f).includes(st)) out.push(`on|${f.id}`)
++    const mine = this.spacesOf(e)
++    if (!mine.includes('floor')) {
++      const floor = this.occupant(p.map, p.x, p.y, 'floor')
++      if (floor && this.reachOf(floor).includes(st)) out.push(`on|${floor.id}#${floor.type}`)
++      // what has a reach of its own is ground for others, not something that lies on them
++      if (!this.reachOf(e).length)
++        for (const f of this.entitiesAt(p.map, p.x, p.y)) if (f !== floor && f.id !== e.id && this.reachOf(f).includes(st)) out.push(`on|${f.id}`)
++    }
+     for (const r of this.regionsAt(p.map, p.x, p.y)) out.push(`in-region|${r.id}`)
+     return out
+   }
+@@ -429,19 +529,6 @@ export class World {
+ 
+   view(ref: Ref | undefined): View | undefined {
+     if (!ref) return undefined
+-    if ('tile' in ref) {
+-      const { map, x, y } = ref.tile
+-      const terrain = this.terrainAt(map, x, y)
+-      const def = this.onto.terrain(terrain)
+-      const st = this.tileState(map, x, y)?.statuses
+-      return {
+-        ref,
+-        type: `tile/${terrain}`,
+-        tags: new Set(def?.tags ?? []),
+-        statuses: new Set(st ? Object.keys(st) : []),
+-        props: {},
+-      }
+-    }
+     const e = this.get(ref.e)
+     if (!e || e.place.on === 'none') return undefined
+     const r = this.onto.resolve(e.type)
+@@ -569,13 +656,23 @@ export class World {
+     this.detach(e)
+     e.place = { on: 'none' }
+     this.statusful.delete(e.id)
++    // a cell thing of the map's data stays gone: its record keeps the static one from coming back
++    if (parseCellId(e.id)) this.state.entities[e.id] = { id: e.id, type: e.type, place: { on: 'none' } }
++    else delete this.state.entities[e.id]
++  }
++
++  /** The author's: a cell thing as the map's data has it again (what the state kept of it is forgotten). */
++  revert(e: Entity): void {
++    this.guard('revert', e)
++    if (!parseCellId(e.id)) throw new Error(`${e.id} is not a cell thing of a map's data`)
++    this.detach(e)
++    this.statusful.delete(e.id)
+     delete this.state.entities[e.id]
+   }
+ 
+   // ---------------------------------------------------------------- statuses
+ 
+   statusesOf(ref: Ref): Record<string, number> | undefined {
+-    if ('tile' in ref) return this.tileState(ref.tile.map, ref.tile.x, ref.tile.y)?.statuses
+     return this.get(ref.e)?.statuses
+   }
+ 
+@@ -585,8 +682,7 @@ export class World {
+ 
+   /** Who gave a thing a status it holds (the actor of the outcome that set it), if anyone. */
+   statusBy(ref: Ref, status: string): Id | undefined {
+-    const by = 'tile' in ref ? this.tileState(ref.tile.map, ref.tile.x, ref.tile.y)?.statusBy : this.get(ref.e)?.statusBy
+-    return by?.[status]
++    return this.get(ref.e)?.statusBy?.[status]
+   }
+ 
+   /**
+@@ -595,17 +691,9 @@ export class World {
+    */
+   setStatus(ref: Ref, status: string, expiry: number, by?: Id): boolean {
+     this.guard('setStatus', ref)
+-    let holder: { statuses?: Record<string, number>; statusBy?: Record<string, Id> }
+-    let key: string
+-    if ('tile' in ref) {
+-      holder = this.tileState(ref.tile.map, ref.tile.x, ref.tile.y, true)!
+-      key = 't|' + tileKey(ref.tile.map, ref.tile.x, ref.tile.y)
+-    } else {
+-      const e = this.get(ref.e)
+-      if (!e) return false
+-      holder = e
+-      key = e.id
+-    }
++    const holder = this.get(ref.e)
++    if (!holder) return false
++    const key = holder.id
+     const bag = (holder.statuses ??= {})
+     const fresh = !(status in bag)
+     bag[status] = expiry
+@@ -623,34 +711,21 @@ export class World {
+     const bag = this.statusesOf(ref)
+     if (!bag || !(status in bag)) return false
+     delete bag[status]
+-    const holder = 'tile' in ref ? this.tileState(ref.tile.map, ref.tile.x, ref.tile.y) : this.get(ref.e)
++    const holder = this.get(ref.e)
+     if (holder?.statusBy) {
+       delete holder.statusBy[status]
+       if (!Object.keys(holder.statusBy).length) delete holder.statusBy
+     }
+     if (!Object.keys(bag).length) {
+-      if ('tile' in ref) {
+-        this.statusful.delete('t|' + tileKey(ref.tile.map, ref.tile.x, ref.tile.y))
+-        const t = this.tileState(ref.tile.map, ref.tile.x, ref.tile.y)
+-        if (t) delete t.statuses
+-        this.pruneTile(ref.tile.map, ref.tile.x, ref.tile.y)
+-      } else {
+-        this.statusful.delete(ref.e)
+-        const e = this.get(ref.e)
+-        if (e) delete e.statuses
+-      }
++      this.statusful.delete(ref.e)
++      if (holder) delete holder.statuses
+     }
+     return true
+   }
+ 
+-  /** Resolve a statusful-set key back to a ref. */
++  /** Resolve a statusful-set or relation key back to a ref (a floor's relation key carries its type after '#'). */
+   keyRef(key: string): Ref {
+-    if (key.startsWith('t|')) {
+-      // a tile's relation key carries its terrain after '#' (a terrain change is a new relation)
+-      const [map, x, y] = key.slice(2).split('#')[0].split(':')
+-      return { tile: { map, x: +x, y: +y } }
+-    }
+-    return { e: key }
++    return { e: key.split('#')[0] }
+   }
+ 
+   // ---------------------------------------------------------------- time
+diff --git a/packages/modder/src/derive.ts b/packages/modder/src/derive.ts
+index af2c4d46..d321d199 100644
+--- a/packages/modder/src/derive.ts
++++ b/packages/modder/src/derive.ts
+@@ -87,7 +87,7 @@ function siblings(sel: Selector, current: string, tile: boolean, onto: Ontology)
+   const s = shape(sel)
+   if (tile) {
+     const terrains = Object.values(onto.terrains).filter((t) => `tile/${t.id}` !== current && t.id !== current)
+-    const view = (id: string, tags: string[] = []): View => ({ ref: { tile: { map: 'x', x: 0, y: 0 } }, type: `tile/${id}`, tags: new Set(tags), statuses: new Set(), props: {} })
++    const view = (id: string, tags: string[] = []): View => ({ ref: { e: `x:0,0,0:${id}` }, type: `tile/${id}`, tags: new Set(tags), statuses: new Set(), props: {} })
+     return terrains.filter((t) => matchSelector(s, view(t.id, t.tags))).map((t) => t.id)
+   }
+   const index = new OntologyIndex(onto)
+diff --git a/packages/modder/src/tools.ts b/packages/modder/src/tools.ts
+index 7cde9e73..3e8c5b00 100644
+--- a/packages/modder/src/tools.ts
++++ b/packages/modder/src/tools.ts
+@@ -255,7 +255,7 @@ export function describeOutcome(sc: Scenario, patch: Patch, ctx: Pick<ToolContex
+     for (let x = 0; x < rows[y].length; x++) {
+       const t = w.terrainAt(SANDBOX_MAP, x, y)
+       if (t !== rows[y][x]) out.push(`tile ${x},${y}: ${rows[y][x]} → ${t}`)
+-      const st = Object.keys(w.tileState(SANDBOX_MAP, x, y)?.statuses ?? {})
++      const st = w.entitiesAt(SANDBOX_MAP, x, y).filter((c) => w.isTerrain(c)).flatMap((c) => Object.keys(c.statuses ?? {}))
+       if (st.length) out.push(`tile ${x},${y}: ${st.join(',')}`)
+     }
+   if (out.length === 1) out.push('(no visible effect: give the player feedback)')
+diff --git a/packages/tools/src/coverage.ts b/packages/tools/src/coverage.ts
+index b40f0eb4..2b3033f8 100644
+--- a/packages/tools/src/coverage.ts
++++ b/packages/tools/src/coverage.ts
+@@ -155,7 +155,7 @@ export function sweep(onto: Ontology = buildOntology(), rules: Rule[] = BASE_RUL
+     }
+     const key = target.scenario(sc)
+     const eng = buildSandbox(sc, onto, lib)
+-    const ref: Ref = key === 'actor' || key === 'target' ? { e: key } : { tile: { map: SANDBOX_MAP, ...FRONT } }
++    const ref: Ref = key === 'actor' || key === 'target' ? { e: key } : eng.world.cellRef(SANDBOX_MAP, FRONT.x, FRONT.y)
+     HANDS.forEach((hand, i) => {
+       for (const verb of verbsFor(hand, target.id)) {
+         const instrument: Ref | undefined = hand ? { e: `hand${i - 1}` } : undefined
+diff --git a/packages/tools/src/curriculum.ts b/packages/tools/src/curriculum.ts
+index 2aa90d25..5ddc2e03 100644
+--- a/packages/tools/src/curriculum.ts
++++ b/packages/tools/src/curriculum.ts
+@@ -44,7 +44,7 @@ export function cellRequest(cell: Cell, onto: Ontology, lib: RuleLibrary): ModRe
+   const sc: Scenario = { terrain, entities: small.entities.map((e) => ({ ...e, x: e.x + SHIFT.x, y: e.y + SHIFT.y })), event: {} }
+   const eng = buildSandbox(sc, onto, lib.clone())
+   const port = new ModPort(eng)
+-  const ref = key.startsWith('tile:') ? { tile: { map: 'sandbox', x: FRONT.x + SHIFT.x, y: FRONT.y + SHIFT.y } } : { e: key }
++  const ref = key.startsWith('tile:') ? eng.world.cellRef('sandbox', FRONT.x + SHIFT.x, FRONT.y + SHIFT.y) : { e: key }
+   eng.act(cell.verb, 'actor', ref, { instrument: cell.hand ? { e: 'held' } : null })
+   return port.records[0]?.request
+ }
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index a731e638..d96cb372 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -7,7 +7,7 @@
+ 
+ import type { AiData, Entity, Forage, Portal, PropValue, Text } from '@lsw/engine'
+ import { CHAR_OF, FORM_BY_ID, buildOntology, makeItem, type RawChunk } from '@lsw/content'
+-import { OntologyIndex, Rng, baseCovers } from '@lsw/engine'
++import { OntologyIndex, Rng, baseCovers, splitLayers } from '@lsw/engine'
+ import type { PrefabDef } from '../../../client/src/assets/types.ts'
+ import { CATALOG } from '../../../client/src/assets/catalog.ts'
+ 
+@@ -362,7 +362,24 @@ export class MapBuilder {
+     interior.portal(ix, iy, this.id, x, y + 1, this.name)
+   }
+ 
++  /**
++   * One occupant per space of a cell (world-model.md §5.2): a thing set where the map's terrain
++   * fills the volume (a brazier against a cave wall, a vein in the rock) takes that volume, and the
++   * cell shows the ground its neighbours show.
++   */
++  private clearVolumes(): void {
++    const spaceOf = (t: string) => ONTO.data.terrains[t]?.space ?? 'floor'
++    const data = { id: this.id, name: this.name, kind: this.kind, width: this.w, height: this.h, terrain: this.cells.flat(), portals: [] }
++    const layers = splitLayers(data, spaceOf, (t) => !ONTO.data.terrains[t]?.solid)
++    for (const e of this.entities) {
++      if (e.place.on !== 'tile' || !ONTO.resolve(e.type).solid || ONTO.resolve(e.type).tags.includes('agent')) continue
++      const { x, y } = e.place
++      if (spaceOf(this.get(x, y)) === 'volume') this.set(x, y, layers.floor[y * this.w + x]!)
++    }
++  }
++
+   chunk(): RawChunk {
++    this.clearVolumes()
+     const rows = this.cells.map((r) =>
+       r
+         .map((t) => {

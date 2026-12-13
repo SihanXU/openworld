@@ -1,0 +1,83 @@
+{
+ "map": "meadow.smithy",
+ "name": "The Smithy",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   16,
+   28
+  ],
+  "height": [
+   14,
+   24
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/crate",
+   "name": "crate",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/craft/anvil",
+   "name": "anvil",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/craft/forge",
+   "name": "forge",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 47
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 23
+  }
+ ],
+ "brief": "A map of \"The Smithy\" (kind interior, lit indoor, a peaceful zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 16 to 28 cells wide and 14 to 24 high and to hold at least: 1 x barrel (objects), 1 x chest (objects), 1 x crate (objects), 1 x anvil (objects), 1 x forge (objects), 47 x stone floor (cells), 23 x stone wall (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"The Smithy\" (kind interior, lit indoor, a peaceful zone, in the region Frostfang Coast)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

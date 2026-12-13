@@ -1,0 +1,59 @@
+{
+ "map": "blackbalance.counting",
+ "name": "The Counting Room",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   19,
+   32
+  ],
+  "height": [
+   16,
+   28
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/desk",
+   "name": "copyist's desk",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/bookcase",
+   "name": "tall bookcase",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 69
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 26
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": "build-unstake",
+ "track": "rule",
+ "system": "build",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "7ad959230d107f19416b529978c832d86ddb9fd2",
+ "tags": [
+  "impulse/strike",
+  "fixture/build"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

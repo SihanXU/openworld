@@ -1,0 +1,12 @@
+{
+ "cells": [
+  {
+   "hand": "item/food/fish/raw",
+   "target": "fixture/light/campfire#lit",
+   "verb": "use",
+   "rule": "use/cook",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "use/cook"
+}

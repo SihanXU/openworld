@@ -1,0 +1,371 @@
+[
+ {
+  "id": "body-fireproof",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "body-wear",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "build-fence",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "build-sign",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "build-unframe",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "build-unpost",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "build-unring",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "build-unstake",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "core-open-close",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "farm-dig-up",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "farm-fertilize",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "farm-harvest",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "farm-pick",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "farm-plant-acorn",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "farm-sow",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-mushrooms",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-pick-ferns",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-pick-flowers",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-pick-leaves",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-pick-moss",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-pick-pebbles",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-pick-reeds",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-pick-soot",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-pick-tuft",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "forage-reeds",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "furniture-pavilion",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "furniture-sit-bench",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "furniture-sit-chair",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "orchard-pick",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "orchard-plant",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "ranch-cheese",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-cook",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-drink",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-fire",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-hammer",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-hoe",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-oil",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-pickaxe",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-shovel",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-sickle",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-spell",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ }
+]
