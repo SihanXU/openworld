@@ -9,6 +9,7 @@ import { gradeSubmission, solve, trackBuilder, trackModule, validateTask } from 
 import { JUDGE_SYSTEM, judgeChecks, openAIJudge, parseVerdict, scriptedJudge, type JudgeQuestion } from '../src/bench/judge.ts'
 import { enlarge, fromPixelArt, measure, overlap, toPng, loadPng } from '../src/bench/image.ts'
 import { REPO, gradeOf, lintTask, loadTasks, taskToml, type TaskMeta } from '../src/bench/task.ts'
+import { chosen, unnamed } from '../src/bench/build/code.ts'
 import { verify } from '../src/bench/tracks/code-verify.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'owb-test-'))
@@ -153,4 +154,26 @@ describe('the code track\'s verifier', () => {
     const broke = verify(tests, work)
     expect([broke.reward, broke.checks.find((c) => c.id === 'pass_to_pass')?.ok]).toEqual([0, false])
   }, 120_000)
+})
+
+describe('the code track\'s choice of tasks', () => {
+  it('drops a task whose tests use a new exported name its issue never says', () => {
+    const solution = ['+export function honed(e: Entity): number {', '+export const KEPT = 1', '-export const KEPT = 0', '+const inner = 2'].join('\n')
+    const tests = ['+import { honed, KEPT } from "../src/kit.ts"', '+expect(honed(wolf)).toBe(0.6)'].join('\n')
+    expect(unnamed(solution, tests, 'A monster above its level is quicker.')).toEqual(['honed'])
+    expect(unnamed(solution, tests, 'Add `honed(e)`: the factor a monster above its level is quicker by.')).toEqual([])
+    // a name the commit only moved is not new, and a name the tests do not use need not be said
+    expect(unnamed(solution, '+expect(1).toBe(1)', 'Nothing named.')).toEqual([])
+  })
+
+  it('takes tasks in turn from each area, the rarest first, and inside an area from each rung, the newest first', () => {
+    const c = (sha: string, areas: string[], rung: string, date: string) => ({ sha, areas, rung, date })
+    const fit = [
+      c('e1', ['engine'], 'R2', '2026-10-01'), c('e2', ['engine'], 'R2', '2026-10-09'), c('e3', ['engine'], 'R3', '2026-10-02'), c('e4', ['engine'], 'R2', '2026-10-05'),
+      c('f1', ['engine', 'format'], 'R3', '2026-10-03'), c('d1', ['editor'], 'R1', '2026-10-04'), c('d2', ['editor', 'engine'], 'R1', '2026-10-06'),
+    ]
+    // format (1 commit) before editor (2) before engine (the rest); a commit counts under its rarest area
+    expect(chosen(fit, 5).map((d) => d.sha)).toEqual(['f1', 'd2', 'e2', 'd1', 'e3'])
+    expect(chosen(fit, 99)).toHaveLength(fit.length)
+  })
 })

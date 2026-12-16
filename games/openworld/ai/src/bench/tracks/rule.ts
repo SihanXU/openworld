@@ -11,7 +11,7 @@
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { RuleLibrary, buildSandbox, ontologyWith, placePatch, replay, scenarioEvent, validatePatch, withArtifacts, type Ontology, type Patch, type Rule, type Scenario } from '@openworld/engine'
+import { RuleLibrary, SANDBOX_MAP, buildSandbox, ontologyWith, placePatch, replay, scenarioEvent, validatePatch, withArtifacts, type Ontology, type Patch, type Rule, type Scenario } from '@openworld/engine'
 // the engine's official modules, which a world's ontology may name
 import '@openworld/modules'
 import { collectPatch, type WorldRepoState } from '@openworld/ai'
@@ -23,21 +23,37 @@ export interface RuleCase { id: string; said: string; scenario: Scenario; signat
 export interface RuleExpected { heldOut: string; cases: RuleCase[] }
 
 const TICKS = 20
-type Snap = Map<string, { type: string; statuses: string[]; props: Record<string, unknown>; where: string }>
+type Snap = Map<string, { type: string; statuses: string[]; props: Record<string, unknown>; where: string; at?: string }>
 
 /**
  * How an event changes the world, as a sorted list of facts: who became what, gained or lost which status, which
- * numbers moved by how much, what appeared and what is gone. What is said or shown (log lines, effects) is not in
- * it: two rules that change the world alike are the same answer here, however they word it.
+ * numbers moved by how much, what appeared, what is gone and what stands elsewhere. What is said or shown (log
+ * lines, effects) is not in it: two rules that change the world alike are the same answer here, however they word it.
+ *
+ * The cells of the scene count as its things do, also those the state does not keep yet (a map's static data, kept
+ * from its first change on): ground that catches fire is `sandbox:x,y,z:space: gains status burning`, not a thing
+ * that appeared. An act's scene has no such change, so what this adds is the cascades' and the clock's.
  */
-export function signature(sc: Scenario, ontology: Ontology, lib: RuleLibrary): string[] {
+export function signature(sc: Scenario, ontology: Ontology, lib: RuleLibrary, dice?: number): string[] {
   const eng = buildSandbox(sc, ontology, lib)
-  const snap = (): Snap => new Map(Object.values(eng.world.state.entities as Record<string, any>).filter((e) => e.place?.on !== 'none' && e.place?.on !== 'resident').map((e) => [e.id as string, {
+  // the builder replays a scene under other dice too: an outcome that hangs on them is not one a rule can be held to
+  if (dice !== undefined) eng.world.state.rng = dice
+  const w = eng.world
+  const map = w.map(SANDBOX_MAP)!
+  const storeys = w.onto.data.params?.storeys ?? 4
+  const one = (e: any) => ({
     type: e.type as string,
     statuses: Object.keys(e.statuses ?? {}).sort(),
     props: { ...(e.props ?? {}) },
     where: e.place.on === 'inside' || e.place.on === 'hand' ? `${e.place.on}:${e.place.holder}` : e.place.on,
-  }]))
+    // where a thing stands, for what stays on the ground and is moved (a push, a fall); a cell's id says its own
+    ...(e.place.on === 'tile' && !w.isTerrain(e) && { at: `${e.place.x},${e.place.y}${e.place.z ? `,${e.place.z}` : ''}` }),
+  })
+  const snap = (): Snap => {
+    const m: Snap = new Map(Object.values(w.state.entities as Record<string, any>).filter((e) => e.place?.on !== 'none' && e.place?.on !== 'resident').map((e) => [e.id as string, one(e)]))
+    for (let z = 0; z <= storeys; z++) for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) for (const c of w.entitiesAt(SANDBOX_MAP, x, y, z)) if (!m.has(c.id) && w.isTerrain(c)) m.set(c.id, one(c))
+    return m
+  }
   const before = snap()
   eng.dispatch(scenarioEvent(sc, eng))
   eng.tick()
@@ -61,6 +77,7 @@ function changes(before: Snap, after: Snap): string[] {
       if (typeof x === 'number' && typeof y === 'number') { if (x !== y) out.push(`${id}: ${k} ${x > y ? '+' : ''}${x - y}`) } else if (JSON.stringify(x) !== JSON.stringify(y)) out.push(`${id}: ${k} = ${JSON.stringify(x)}`)
     }
     if (a.where !== b.where) out.push(`${id}: moves from ${b.where} to ${a.where}`)
+    else if (a.at !== b.at) out.push(`${id}: stands at ${a.at} (was at ${b.at})`)
   }
   for (const [id, b] of before) if (!after.has(id)) out.push(`${id}: is gone (was ${b.type})`)
   for (const [type, n] of made) out.push(`new: ${n} x ${type}`)

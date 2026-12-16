@@ -8,7 +8,7 @@ import { BASE_RULES } from '@openworld-game/content'
 import { sweep } from '../../tools/src/coverage.ts'
 import { cellRequest, codeTask, pick } from '../src/curriculum.ts'
 import { LocalEnv, ScriptedModel, SelfState, runAgent, REPO, candidates, type ChatMessage } from '@openworld/ai'
-import { mkdirSync, mkdtempSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, existsSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { engineTask, engineTaskDefs } from '../src/engine-tasks.ts'
@@ -129,6 +129,13 @@ describe('the ladder: this repository’s commits as tasks', () => {
     expect(classify(before, after)).toEqual({ f2p: ['b'], p2p: ['a'], regressions: ['lost'] })
     const ws = join(tmpdir(), 'ws')
     expect(statuses({ testResults: [{ name: join(ws, 'packages', 'x', 'test', 'a.test.ts'), assertionResults: [{ fullName: 'x does y', status: 'passed' }] }] }, ws)).toEqual({ 'packages/x/test/a.test.ts::x does y': 'passed' })
+    // a workspace reached through a link: the report names the file by its real path, the test keeps its name in the repository
+    const real = realpathSync(mkdtempSync(join(tmpdir(), 'lsw-real-')))
+    const link = join(real, 'link')
+    mkdirSync(join(real, 'ws'))
+    symlinkSync(join(real, 'ws'), link)
+    expect(statuses({ testResults: [{ name: join(real, 'ws', 'packages', 'x', 'test', 'a.test.ts'), assertionResults: [{ fullName: 'x does y', status: 'passed' }] }] }, link)).toEqual({ 'packages/x/test/a.test.ts::x does y': 'passed' })
+    rmSync(real, { recursive: true, force: true })
   })
 
   it('refuses an issue that quotes the change', () => {

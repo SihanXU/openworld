@@ -1,12 +1,18 @@
-// The content track: the agent builds a place of the game, as a map file.
+// The content track: the agent makes a piece of the game's content, as data. Two splits share this module, and
+// the scorecard says which a task is (`split`; absent on a task built before the splits: a map):
 //
-// A task is one of the game's own authored maps taken out: the agent is told what the place is (its name, its
+//   map    a place of the game, as a map file (this file, and content-layout.ts for its walk and its measures)
+//   crop   a crop of the game, as types of the ontology (content-crop.ts)
+//
+// A map task is one of the game's own authored maps taken out: the agent is told what the place is (its name, its
 // kind, its region), how large it may be and what it must hold at least, is given the map file format, the
 // terrain characters, the kinds of object that may be placed (MAP.md, objects.tsv, world.json) and two other
 // maps of the world, and writes out/map.json (the engine's RawChunk, as the game's own map workshop takes it).
 // A program checks what a program can: the file's shape, that every terrain and object is one the world has,
 // the size, the engine's own trial of the map (it is walked from its entry: the way back and every object
-// must be reached), the stated minimums, and that it is not a copy of a map it was shown. A vision-language
+// must be reached; a map too large for the engine's trial is walked the same way by content-layout.ts), the
+// stated minimums, the layout rules (numbers every authored map of the kind keeps and a walled box with the
+// objects in a row does not), and that it is not a copy of a map it was shown. A vision-language
 // model then answers a short checklist on a plan of the map beside a plan of the authors' own (is it the place,
 // is it laid out with intent). The reward needs both; without a judge the grade is pending, and its program
 // checks still stand.
@@ -26,11 +32,14 @@ import { toPng, type Raster } from '../image.ts'
 import { judgeChecks, type JudgeQuestion } from '../judge.ts'
 import { gradeOf, type Check, type Grade, type Task } from '../task.ts'
 import type { BreakCase, GradeInput } from '../harness.ts'
+import { bareBox, broken, groundOf, measure, walkMap, type LayoutRule } from './content-layout.ts'
+import { cropBreaks, cropSelfCheck, gradeCrop, type CropBrief, type CropScorecard } from './content-crop.ts'
 
 /**
  * What a program holds a map to beyond the task's own numbers. The sides and the object count are the engine's
- * limits for a map it trials (creationMaps.ts); a copy is a map of an example's size with this share of its
- * cells the same terrain and this share of the example's objects still where they were.
+ * limits for a map it trials (creationMaps.ts `prepared`: past them the benchmark walks the map itself, within
+ * content-layout.ts `WALK`); a copy is a map of an example's size with this share of its cells the same terrain
+ * and this share of the example's objects still where they were.
  */
 export const MAP = { minSide: 5, maxSide: 32, maxObjects: 64, cell: 6, copyTerrain: 0.9, copyObjects: 0.5 }
 
@@ -42,13 +51,23 @@ export interface Requirement { kind: 'object' | 'terrain'; id: string; name: str
 
 /** What the agent is told in numbers (brief.json in the workspace, and again in the hidden scorecard). */
 export interface MapBrief {
+  /** Absent on a task built before the splits. */
+  split?: 'map'
   map: string
   name: string
   kind: string
   /** The least and the most cells of each side. */
   bounds: { width: [number, number]; height: [number, number] }
   requires: Requirement[]
+  /** The most objects, where it is not the engine's 64 (a map the authors gave more). */
+  maxObjects?: number
+  /** The layout rules: numbers every authored map of the kind keeps (absent on a task built before them). */
+  layout?: LayoutRule[]
 }
+
+/** The scorecard of either split, as the hidden file has it. */
+export type AnyScorecard = ContentScorecard | CropScorecard
+const isCrop = (c: { split?: string }): c is CropScorecard => c.split === 'crop'
 
 export interface ContentScorecard extends MapBrief {
   brief: string
@@ -121,7 +140,7 @@ export function readMap(path: string): { raw?: RawChunk; error?: string } {
   return problem ? { error: problem } : { raw: v as RawChunk }
 }
 
-interface Shown { name: string; raw: RawChunk }
+export interface Shown { name: string; raw: RawChunk }
 const shownIn = (work: string): Shown[] => {
   const dir = join(work, 'examples')
   if (!existsSync(dir)) return []
@@ -152,6 +171,24 @@ export function alike(a: RawChunk, b: RawChunk): { terrain: number; objects: num
 const copies = (s: { terrain: number; objects: number }): boolean => s.terrain >= MAP.copyTerrain && s.objects >= MAP.copyObjects
 const pct = (x: number): string => `${Math.round(x * 100)}%`
 
+// ---------------------------------------------------------------- the trial of a map
+
+/** Does the engine's own trial take a map of this size? */
+export const engineTakes = (raw: RawChunk): boolean => Math.max(raw.map.width, raw.map.height) <= MAP.maxSide && raw.entities.length <= MAP.maxObjects
+
+/**
+ * A map tried out: by the engine's trial where the engine takes its size, else by the benchmark's walk, which
+ * is the same walk without the bound (the builder checks that the two agree on every map both take).
+ */
+export function trialOf(eng: Engine, raw: RawChunk, chars: Record<string, string>): { ok: boolean; errors: string[]; observed: string } {
+  if (engineTakes(raw)) {
+    const t = trialCreationMap(eng, { id: 'submission', revision: 1, raw }, chars)
+    return { ok: t.ok, errors: t.errors, observed: t.checks.find((c) => c.id === 'navigation')?.observed ?? '' }
+  }
+  const w = walkMap(eng, raw, chars)
+  return { ok: w.ok, errors: w.errors, observed: w.observed && `${w.observed} (too large for the engine's trial: walked by the benchmark)` }
+}
+
 // ---------------------------------------------------------------- what a program checks
 
 /** The program's checks of a map that has the file's shape, each computed whatever the others say. */
@@ -161,17 +198,25 @@ export function programChecks(raw: RawChunk, card: MapBrief, { world, eng }: { w
   const strange = [...new Set(cells(raw).filter((c) => !world.chars[c]))]
   const unknown = [...new Set(raw.entities.map((e) => e.type).filter((t) => !types[t] || /^(resident|tile)\//.test(t)))]
   const inside = (n: number, [lo, hi]: [number, number]) => n >= lo && n <= hi
-  const trial = trialCreationMap(eng, { id: 'submission', revision: 1, raw }, world.chars)
+  const trial = trialOf(eng, raw, world.chars)
+  const most = card.maxObjects ?? MAP.maxObjects
+  const layout = measure(raw, world.chars, groundOf(world.ontology))
+  const out = broken(layout, card.layout ?? [])
   const short = card.requires.map((r) => ({ r, n: has(raw, r, world.chars) })).filter((x) => x.n < x.r.min)
   const near = shown.map((s) => ({ name: s.name, ...alike(raw, s.raw) })).sort((a, b) => Number(copies(b)) - Number(copies(a)) || b.terrain - a.terrain)[0]
   const checks: Check[] = [
     { id: 'known', ok: !strange.length && !unknown.length, basis: 'universal', observed: strange.length || unknown.length ? [strange.length ? `unknown terrain character(s) ${strange.slice(0, 5).map((c) => JSON.stringify(c)).join(' ')}` : '', unknown.length ? `unknown object type(s) ${unknown.slice(0, 3).join(', ')}` : ''].filter(Boolean).join('; ').slice(0, 200) : `${new Set(cells(raw)).size} terrain(s), ${new Set(raw.entities.map((e) => e.type)).size} object type(s), all of the world` },
-    { id: 'size', ok: inside(m.width, card.bounds.width) && inside(m.height, card.bounds.height) && raw.entities.length <= MAP.maxObjects, basis: 'instruction', observed: `${m.width}x${m.height}, ${raw.entities.length} object(s)` },
-    { id: 'navigation', ok: trial.ok, basis: 'universal', observed: (trial.errors.length ? `${trial.errors[0]}${trial.errors.length > 1 ? ` (and ${trial.errors.length - 1} more)` : ''}` : trial.checks.find((c) => c.id === 'navigation')?.observed ?? '').slice(0, 200) },
+    { id: 'size', ok: inside(m.width, card.bounds.width) && inside(m.height, card.bounds.height) && raw.entities.length <= most, basis: 'instruction', observed: `${m.width}x${m.height}, ${raw.entities.length} object(s)` },
+    { id: 'navigation', ok: trial.ok, basis: 'universal', observed: (trial.errors.length ? `${trial.errors[0]}${trial.errors.length > 1 ? ` (and ${trial.errors.length - 1} more)` : ''}` : trial.observed).slice(0, 200) },
     { id: 'features', ok: !short.length, basis: 'instruction', observed: short.length ? short.map((x) => `${x.n} of ${x.r.min} ${x.r.kind === 'object' ? 'object(s) of' : 'cell(s) of'} ${x.r.id}`).join('; ').slice(0, 200) : `all ${card.requires.length} hold` },
+    // a task built before the layout rules has none, and no check of them
+    ...(card.layout ? [{ id: 'layout', ok: !out.length, basis: 'instruction' as const, observed: (out.length ? out.join('; ') : `all ${card.layout.length} hold`).slice(0, 200) }] : []),
     { id: 'original', ok: !near || !copies(near), basis: 'universal', observed: !near ? 'no maps were shown' : near.terrain ? `${pct(near.terrain)} of the cells and ${pct(near.objects)} of the objects of ${near.name}` : 'the size of no map that was shown' },
   ]
-  const metrics = { width: m.width, height: m.height, objects: raw.entities.length, features_met: card.requires.length - short.length, features: card.requires.length }
+  const metrics = {
+    width: m.width, height: m.height, objects: raw.entities.length, features_met: card.requires.length - short.length, features: card.requires.length,
+    ...Object.fromEntries((card.layout ?? []).map((r) => [`layout_${r.id}`, Number(layout[r.id].toFixed(3))])),
+  }
   return { checks, metrics }
 }
 
@@ -239,7 +284,8 @@ export const judgeImages = (raw: RawChunk, reference: RawChunk, world: MapWorld)
 // ---------------------------------------------------------------- the verifier
 
 export async function grade(i: GradeInput): Promise<Grade> {
-  const card = readJson<ContentScorecard>(join(i.tests, 'scorecard.json'))
+  const card = readJson<AnyScorecard>(join(i.tests, 'scorecard.json'))
+  if (isCrop(card)) return gradeCrop(i, card)
   const { raw, error } = readMap(join(i.work, 'out', 'map.json'))
   const file: Check = { id: 'file', ok: !!raw, basis: 'instruction', observed: error ?? 'read' }
   if (!raw) return gradeOf([file])
@@ -271,7 +317,7 @@ const solidChar = (world: MapWorld): string => {
   const solid = Object.entries(world.chars).filter(([, id]) => id !== 'void' && world.ontology.terrains?.[id]?.solid)
   return (solid.find(([, id]) => id.includes('wall')) ?? solid[0] ?? Object.entries(world.chars)[0])[0]
 }
-const stuck = (work: string, raw: RawChunk): boolean => { const b = bootWorld(join(work, 'world.json')); return !trialCreationMap(b.eng, { id: 'spoiled', revision: 1, raw }, b.world.chars).ok }
+const stuck = (work: string, raw: RawChunk): boolean => { const b = bootWorld(join(work, 'world.json')); return !trialOf(b.eng, raw, b.world.chars).ok }
 /** The first of some spoiled maps that the engine's trial refuses (the spoiling is meant to cut the map: one that does not is no case). */
 const firstStuck = (work: string, tries: RawChunk[], otherwise: RawChunk): RawChunk => tries.find((t) => stuck(work, t)) ?? otherwise
 
@@ -296,8 +342,26 @@ function walledIn(work: string, raw: RawChunk, world: MapWorld): RawChunk {
   return firstStuck(work, raw.entities.map(ring), withRows(raw, raw.map.rows.map(() => x.repeat(raw.map.width))))
 }
 
+/** How the objects of a bare box are set down: cells apart, and the row they start on. The first is the plainest. */
+export const BOXES: [number, number][] = [[1, 2], [1, 3], [2, 2], [2, 3], [3, 3], [2, 4]]
+
+/**
+ * The bare box of a task: a walled rectangle of the authors' size holding what the instruction's minimums ask
+ * for, the objects side by side in rows. Of the ways of setting them down, the first that every other program
+ * check lets through (a row of things that block can close the way past it), else the plainest. `clean` says
+ * whether one was let through: then only the layout rules stand between the box and the judge.
+ */
+export function boxFor(like: RawChunk, card: MapBrief, booted: { world: MapWorld; eng: Engine }, shown: Shown[] = []): { box: RawChunk; clean: boolean } {
+  const { world } = booted
+  const make = ([gap, top]: [number, number]) => bareBox(like, card.requires, world.chars, world.ontology, gap, top)
+  const others = (box: RawChunk) => programChecks(box, card, booted, shown).checks.filter((c) => c.id !== 'layout').every((c) => c.ok)
+  const found = BOXES.map(make).find(others)
+  return { box: found ?? make(BOXES[0]), clean: !!found }
+}
+
 export function breaks(task: Task): BreakCase[] {
-  const card = readJson<ContentScorecard>(join(task.dir, 'tests', 'scorecard.json'))
+  const card = readJson<AnyScorecard>(join(task.dir, 'tests', 'scorecard.json'))
+  if (isCrop(card)) return cropBreaks(card)
   const wanted = card.requires.filter((r) => r.kind === 'object').map((r) => r.id)
   return [
     { id: 'removed', expect: 'file', apply: (w) => unlinkSync(mapFile(w)) },
@@ -310,19 +374,24 @@ export function breaks(task: Task): BreakCase[] {
     { id: 'walled-in', expect: 'navigation', apply: (w) => redraw(w, (raw, world) => walledIn(w, raw, world)) },
     { id: 'emptied', expect: 'features', apply: (w) => redraw(w, (raw) => ({ ...raw, entities: raw.entities.filter((e) => !wanted.some((t) => e.type === t || e.type.startsWith(`${t}/`))) })) },
     { id: 'copied', expect: 'original', apply: (w) => { const s = readdirSync(join(w, 'examples')).filter((f) => f.endsWith('.json')).sort()[0]; cpSync(join(w, 'examples', s), mapFile(w)) } },
+    // the known hole: a walled box with the required objects in a row, which every check but the layout rules lets through
+    ...(card.layout ? [{ id: 'bare-box', expect: 'layout', apply: (w: string) => redraw(w, (raw) => boxFor(raw, card, bootWorld(join(w, 'world.json')), shownIn(w)).box) }] : []),
   ]
 }
 
 // ---------------------------------------------------------------- the program checks, for the agent to run
 
 /**
- * `npx tsx <this file> [dir]`: the program checks of `<dir>/out/map.json` (default: the current directory), from
- * the workspace's own files (brief.json has the numbers the hidden scorecard has). What a reviewer says is not here.
+ * `npx tsx <this file> [dir]`: the program checks of what `<dir>/out/` holds (default: the current directory), from
+ * the workspace's own files (brief.json has the numbers the hidden scorecard has, and says which split the task
+ * is). What a reviewer says of a map is not here.
  */
 export function selfCheck(dir: string): Check[] {
+  const brief = readJson<MapBrief | CropBrief>(join(dir, 'brief.json'))
+  if (isCrop(brief)) return cropSelfCheck(dir, brief)
   const { raw, error } = readMap(join(dir, 'out', 'map.json'))
   const file: Check = { id: 'file', ok: !!raw, basis: 'instruction', observed: error ?? 'read' }
-  return raw ? [file, ...programChecks(raw, readJson<MapBrief>(join(dir, 'brief.json')), bootWorld(join(dir, 'world.json')), shownIn(dir)).checks] : [file]
+  return raw ? [file, ...programChecks(raw, brief, bootWorld(join(dir, 'world.json')), shownIn(dir)).checks] : [file]
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

@@ -55,7 +55,7 @@ describe('the content track', () => {
       expect(card.requires.length).toBeLessThanOrEqual(8)
       for (const r of card.requires) expect(instruction, `${t.meta.id}: ${r.id}`).toMatch(new RegExp(`At least ${r.min} (objects? of type|cells of the terrain) \`${r.id}\``))
       expect(instruction).toContain(`${card.bounds.width[0]} to ${card.bounds.width[1]} cells wide and ${card.bounds.height[0]} to ${card.bounds.height[1]} cells high`)
-      expect(JSON.parse(readFileSync(join(t.dir, 'environment', 'workspace', 'brief.json'), 'utf8'))).toEqual({ map: card.map, name: card.name, kind: card.kind, bounds: card.bounds, requires: card.requires })
+      expect(JSON.parse(readFileSync(join(t.dir, 'environment', 'workspace', 'brief.json'), 'utf8'))).toEqual({ split: 'map', map: card.map, name: card.name, kind: card.kind, bounds: card.bounds, requires: card.requires, maxObjects: card.maxObjects, layout: card.layout })
       // the answer is in the solution and the tests, and nowhere in what the agent is given
       const answer = readFileSync(join(t.dir, 'solution', 'map.json'), 'utf8')
       expect(readFileSync(join(t.dir, 'tests', 'reference.json'), 'utf8')).toBe(answer)
@@ -77,7 +77,7 @@ describe('the content track', () => {
     for (const t of tasks) {
       const work = solved(t)
       // the checks the agent can run are the verifier's program checks
-      expect(selfCheck(work).map((c) => [c.id, c.ok])).toEqual([['file', true], ['known', true], ['size', true], ['navigation', true], ['features', true], ['original', true]])
+      expect(selfCheck(work).map((c) => [c.id, c.ok])).toEqual([['file', true], ['known', true], ['size', true], ['navigation', true], ['features', true], ['layout', true], ['original', true]])
       const pending = await gradeSubmission(t, work)
       expect(pending.pending).toBeTruthy()
       expect(pending.reward).toBe(0)
