@@ -1,0 +1,19 @@
+{
+ "tests": [
+  "packages/runtime/test/people-stacks.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities does not merge same-name things with different individual state",
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities keeps same-price equipment offers individually selectable when selling",
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities keeps worn and spare pieces separate in another person's pockets",
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities shows each item/armor/helmet separately when buying",
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities shows each item/tool/pickaxe separately when buying",
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities shows each item/valuable/ring separately when buying",
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities shows each item/weapon/sword separately when buying"
+ ],
+ "PASS_TO_PASS": [
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities keeps different prices and ownership warnings separate for one material",
+  "packages/runtime/test/people-stacks.test.ts::people panels preserve the worker stack identities still combines identical materials and sums already compressed quantities"
+ ]
+}

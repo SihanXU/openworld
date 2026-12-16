@@ -1,0 +1,56 @@
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 4c7b4864..3c03d104 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -800,7 +800,11 @@ export class EffectRunner {
+         eng.touch({ e: made.id })
+         for (let i = 1; i < count; i++) (made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(look))), eng.touch({ e: made.id })
+         const p = w.posOf(host)
+-        if (p) w.fx.push({ t: 'pickup', item: made.id, sprite: r.sprite, name: r.name, map: p.map, x: p.x, y: p.y })
++        if (p) {
++          // A shop's recipe names its offer; the pickup names what actually reached the bag (coins when selling).
++          const form = w.onto.resolve(made.type)
++          w.fx.push({ t: 'pickup', item: made.id, sprite: form.sprite ?? made.type, name: made.name ?? form.name ?? made.type.split('/').pop()!, count, map: p.map, x: p.x, y: p.y })
++        }
+         return
+       }
+       case 'grow': {
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 5de3c9f8..1a6a75b7 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -2008,8 +2008,8 @@ export type FxEvent =
+   | { t: 'undefined'; request: string; summary: string; /** someone (a provider) is working it out */ asked?: boolean }
+   | { t: 'patched'; request: string; rule: string }
+   | { t: 'mapChanged'; map: string }
+-  /** The magnet pulled a dropped item into the player's bag (from its tile). */
+-  | { t: 'pickup'; item: Id; sprite: string; name: Text; map: string; x: number; y: number }
++  /** An item or crafted batch reached a bag; count defaults to one for single-piece pickups. */
++  | { t: 'pickup'; item: Id; sprite: string; name: Text; count?: number; map: string; x: number; y: number }
+   /** An actor the player controls reached a new level. */
+   | { t: 'levelup'; level: number }
+   /** A rule opened one of the player's panels ('profession'). */
+diff --git a/packages/runtime/src/ui/hud.ts b/packages/runtime/src/ui/hud.ts
+index 7808a980..f5d05dcd 100644
+--- a/packages/runtime/src/ui/hud.ts
++++ b/packages/runtime/src/ui/hud.ts
+@@ -694,15 +694,16 @@ export class Hud {
+     this.flyers.push({ el, born: performance.now(), from })
+     this.paintIcons?.([{ id: fx.item, type: '', sprite: fx.sprite, name: fx.name, tags: [], statuses: [], props: {} }])
+     const name = tx(fx.name)
++    const count = fx.count ?? 1
+     const prev = this.pickupSig.get(name)
+     if (prev && performance.now() - prev.at < 2500) {
+-      prev.n++
++      prev.n += count
+       prev.at = performance.now()
+       prev.el.textContent = `+${prev.n} ${name}`
+       return
+     }
+-    const msg = this.message(`+1 ${name}`, 'good')
+-    this.pickupSig.set(name, { el: msg, n: 1, at: performance.now() })
++    const msg = this.message(`+${count} ${name}`, 'good')
++    this.pickupSig.set(name, { el: msg, n: count, at: performance.now() })
+   }
+ 
+   /** A power taken up by the companion: its seal and its name, large and brief over the world. */

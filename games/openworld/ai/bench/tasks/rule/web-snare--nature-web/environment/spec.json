@@ -1,0 +1,998 @@
+{
+ "scenes": [
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "grass"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "bush",
+     "grass"
+    ],
+    [
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "bush",
+     "bush"
+    ],
+    [
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "bush",
+     "bush"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "grass",
+     "bush",
+     "grass",
+     "bush",
+     "bush"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "bush",
+     "bush",
+     "grass"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "grass",
+     "bush",
+     "bush"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "other",
+     "type": "actor/creature/fungus/sporecap",
+     "x": 3,
+     "y": 3
+    },
+    {
+     "key": "host",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n1",
+     "type": "actor/creature/beast/wolf",
+     "x": 3,
+     "y": 0
+    },
+    {
+     "key": "n2",
+     "type": "fixture/nature/briar",
+     "x": 1,
+     "y": 1
+    },
+    {
+     "key": "n3",
+     "type": "fixture/nature/web",
+     "x": 2,
+     "y": 1,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n4",
+     "type": "fixture/nature/web",
+     "x": 4,
+     "y": 1,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n5",
+     "type": "fixture/nature/web",
+     "x": 2,
+     "y": 2,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n6",
+     "type": "actor/person/player",
+     "x": 3,
+     "y": 2,
+     "statuses": [
+      "webbed"
+     ],
+     "props": {
+      "hp": 40,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 12,
+      "visited.summit": 1,
+      "visited.hollow": 1
+     }
+    },
+    {
+     "key": "n7",
+     "type": "actor/creature/spider",
+     "x": 1,
+     "y": 3
+    },
+    {
+     "key": "n8",
+     "type": "fixture/nature/web",
+     "x": 2,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n9",
+     "type": "item/valuable/ring",
+     "x": 4,
+     "y": 3,
+     "tags": [
+      "material:silver",
+      "metal",
+      "conductive",
+      "holy",
+      "keepsake"
+     ],
+     "props": {
+      "atk": 1,
+      "level": 2,
+      "sub:def": 2,
+      "sub:xpRate": 0.11,
+      "sub:critDamage": 0.2
+     }
+    },
+    {
+     "key": "n10",
+     "type": "fixture/nature/web",
+     "x": 4,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n11",
+     "type": "fixture/remains/bones",
+     "x": 2,
+     "y": 4
+    },
+    {
+     "key": "n12",
+     "type": "actor/companion/fairy",
+     "x": 3,
+     "y": 4,
+     "props": {
+      "companion": "player"
+     }
+    }
+   ],
+   "player": "n6",
+   "event": {
+    "kind": "contact/begin",
+    "params": {
+     "how": "under"
+    },
+    "other": "other",
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 3,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 2,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 2,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/grass"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "seen.hollow_first": 4203,
+     "step.last": "hollow_first"
+    }
+   }
+  },
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "grass",
+     "grass"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "bush"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "bush"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "bush"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "grass",
+     "bush",
+     "grass",
+     "bush"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "bush",
+     "bush"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "other",
+     "type": "actor/creature/beast/wolf",
+     "x": 3,
+     "y": 3
+    },
+    {
+     "key": "host",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n1",
+     "type": "fixture/nature/briar",
+     "x": 6,
+     "y": 0
+    },
+    {
+     "key": "n2",
+     "type": "fixture/nature/briar",
+     "x": 2,
+     "y": 2
+    },
+    {
+     "key": "n3",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 2,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n4",
+     "type": "actor/person/player",
+     "x": 3,
+     "y": 2,
+     "statuses": [
+      "webbed"
+     ],
+     "props": {
+      "hp": 34,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 12,
+      "visited.summit": 1,
+      "visited.hollow": 1
+     }
+    },
+    {
+     "key": "n5",
+     "type": "fixture/nature/web",
+     "x": 5,
+     "y": 2,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n6",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 4,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n7",
+     "type": "actor/creature/spider",
+     "x": 3,
+     "y": 4
+    },
+    {
+     "key": "n8",
+     "type": "fixture/nature/web",
+     "x": 4,
+     "y": 4,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n9",
+     "type": "actor/creature/fungus/sporecap",
+     "x": 4,
+     "y": 4,
+     "statuses": [
+      "webbed"
+     ]
+    },
+    {
+     "key": "n10",
+     "type": "item/valuable/ring",
+     "x": 5,
+     "y": 4,
+     "tags": [
+      "material:silver",
+      "metal",
+      "conductive",
+      "holy",
+      "keepsake"
+     ],
+     "props": {
+      "atk": 1,
+      "level": 2,
+      "sub:def": 2,
+      "sub:xpRate": 0.11,
+      "sub:critDamage": 0.2
+     }
+    },
+    {
+     "key": "n11",
+     "type": "fixture/nature/web",
+     "x": 5,
+     "y": 4,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n12",
+     "type": "fixture/remains/bones",
+     "x": 3,
+     "y": 5
+    }
+   ],
+   "player": "n4",
+   "event": {
+    "kind": "contact/begin",
+    "params": {
+     "how": "under"
+    },
+    "other": "other",
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 2,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/grass"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "seen.hollow_first": 4203,
+     "step.last": "hollow_first"
+    }
+   }
+  },
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "bush"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "bush"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "bush"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "grass",
+     "bush",
+     "grass",
+     "bush"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "bush",
+     "bush"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "grass",
+     "bush"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "other",
+     "type": "actor/companion/fairy",
+     "x": 3,
+     "y": 3,
+     "props": {
+      "companion": "player"
+     }
+    },
+    {
+     "key": "host",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n1",
+     "type": "fixture/nature/briar",
+     "x": 2,
+     "y": 1
+    },
+    {
+     "key": "n2",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 1,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n3",
+     "type": "actor/person/player",
+     "x": 3,
+     "y": 1,
+     "statuses": [
+      "webbed",
+      "poisoned"
+     ],
+     "props": {
+      "hp": 32,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 12,
+      "visited.summit": 1,
+      "visited.hollow": 1
+     }
+    },
+    {
+     "key": "n4",
+     "type": "fixture/nature/web",
+     "x": 5,
+     "y": 1,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n5",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 2,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n6",
+     "type": "actor/creature/beast/wolf",
+     "x": 3,
+     "y": 2,
+     "statuses": [
+      "webbed"
+     ]
+    },
+    {
+     "key": "n7",
+     "type": "fixture/nature/web",
+     "x": 4,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n8",
+     "type": "actor/creature/fungus/sporecap",
+     "x": 4,
+     "y": 3,
+     "statuses": [
+      "webbed"
+     ]
+    },
+    {
+     "key": "n9",
+     "type": "item/valuable/ring",
+     "x": 5,
+     "y": 3,
+     "tags": [
+      "material:silver",
+      "metal",
+      "conductive",
+      "holy",
+      "keepsake"
+     ],
+     "props": {
+      "atk": 1,
+      "level": 2,
+      "sub:def": 2,
+      "sub:xpRate": 0.11,
+      "sub:critDamage": 0.2
+     }
+    },
+    {
+     "key": "n10",
+     "type": "fixture/nature/web",
+     "x": 5,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n11",
+     "type": "fixture/remains/bones",
+     "x": 3,
+     "y": 4
+    },
+    {
+     "key": "n12",
+     "type": "actor/creature/spider",
+     "x": 3,
+     "y": 4
+    }
+   ],
+   "player": "n3",
+   "event": {
+    "kind": "contact/begin",
+    "params": {
+     "how": "under"
+    },
+    "other": "other",
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 4,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/grass"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "seen.hollow_first": 4203,
+     "step.last": "hollow_first"
+    }
+   }
+  }
+ ],
+ "open": {
+  "rule": "core/touch",
+  "path": [
+   "else",
+   "else",
+   "else"
+  ]
+ },
+ "heldOut": "web/snare"
+}

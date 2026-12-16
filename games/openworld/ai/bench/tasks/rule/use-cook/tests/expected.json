@@ -128,6 +128,262 @@
     "now | instrument: becomes item/food/fish/cooked",
     "later | instrument: becomes item/food/fish/cooked"
    ]
+  },
+  {
+   "id": "2",
+   "said": "you use Raw Fish on brazier",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/food/fish/raw",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     },
+     {
+      "key": "target",
+      "type": "fixture/light/brazier",
+      "x": 3,
+      "y": 2,
+      "statuses": [
+       "lit"
+      ]
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 2
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "target",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | instrument: becomes item/food/fish/cooked",
+    "later | instrument: becomes item/food/fish/cooked"
+   ]
+  },
+  {
+   "id": "3",
+   "said": "you use Raw Fish on fireplace",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/food/fish/raw",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     },
+     {
+      "key": "target",
+      "type": "fixture/light/fireplace",
+      "x": 3,
+      "y": 2,
+      "statuses": [
+       "lit"
+      ]
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 2
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "target",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | instrument: becomes item/food/fish/cooked",
+    "later | instrument: becomes item/food/fish/cooked"
+   ]
   }
  ]
 }

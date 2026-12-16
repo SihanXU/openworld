@@ -1,0 +1,175 @@
+{
+ "heldOut": "fire/burn-out-ground",
+ "cases": [
+  {
+   "id": "1",
+   "said": "carpet: burning runs out",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "parquet",
+      "parquet",
+      "parquet",
+      "ash",
+      "ash",
+      "ash",
+      "wall"
+     ],
+     [
+      "parquet",
+      "parquet",
+      "parquet",
+      "ash",
+      "ash",
+      "ash",
+      "ash"
+     ],
+     [
+      "parquet",
+      "parquet",
+      "parquet",
+      "parquet",
+      "parquet",
+      "ash",
+      "ash"
+     ],
+     [
+      "carpet",
+      "carpet",
+      "carpet",
+      "carpet",
+      "ash",
+      "ash",
+      "ash"
+     ],
+     [
+      "carpet",
+      "carpet",
+      "carpet",
+      "carpet",
+      "parquet",
+      "ash",
+      "parquet"
+     ],
+     [
+      "carpet",
+      "carpet",
+      "carpet",
+      "carpet",
+      "parquet",
+      "parquet",
+      "parquet"
+     ],
+     [
+      "parquet",
+      "parquet",
+      "parquet",
+      "parquet",
+      "parquet",
+      "parquet",
+      "parquet"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "n1",
+      "type": "fixture/light/fireplace",
+      "x": 4,
+      "y": 0,
+      "statuses": [
+       "lit"
+      ]
+     },
+     {
+      "key": "n2",
+      "type": "fixture/furniture/table",
+      "x": 1,
+      "y": 4,
+      "tags": [
+       "readable"
+      ],
+      "props": {
+       "text": "The village ledger: who came, who went, who was owed what. The last pages are all about the storm.",
+       "text_zh": "村里的账簿，记着谁来了、谁走了、谁欠谁什么。最后几页记的全是那场风暴。"
+      }
+     },
+     {
+      "key": "n3",
+      "type": "fixture/furniture/chair",
+      "x": 1,
+      "y": 5
+     }
+    ],
+    "player": "__player",
+    "event": {
+     "kind": "time/timer",
+     "params": {
+      "status": "burning",
+      "at": 5805
+     },
+     "host": "tile:3,3"
+    },
+    "cells": [
+     {
+      "x": 2,
+      "y": 0,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/parquet"
+     },
+     {
+      "x": 2,
+      "y": 1,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 2,
+      "y": 2,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 3,
+      "y": 2,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 4,
+      "y": 2,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "world.experiments": 16
+     }
+    }
+   },
+   "signature": [
+    "now | sandbox:3,3,0:floor: becomes tile/ash",
+    "later | sandbox:1,1,0:floor: gains status burning",
+    "later | sandbox:3,3,0:floor: becomes tile/ash"
+   ]
+  }
+ ]
+}

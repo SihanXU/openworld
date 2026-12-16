@@ -4,15 +4,23 @@ The repository in `/app` is a rule-based game world: every mechanic is a rule in
 
 Write the rule that gives this outcome, as one or more JSON files under `rules/patch/` (and, only if the rule needs them, new types under `types/` or statuses under `statuses/`). Do not change any other file. `node validate.mjs` runs the world's validator on what you added.
 
+## The event
+
+Every case below is an event of the kind `impulse/strike` whose host is of the type `fixture/build/post`: your rule is that type's answer to that kind of event. `MODSPEC.md` on the kind: a blow or a tool's work: params power, edge (cut | blunt | pierce | dig), element (optional); the instrument role says what struck (an axe, a hoe)
+
 ## The outcome your rule must give
 
 Your rule is held to the validator and then replayed in each case below. The world must change exactly as listed, and in no other way. What the rule says or shows (log lines, sounds, visual effects) is yours to choose and is not compared.
 
+A replay builds the case's scene, sends the event once, and runs the world for twenty ticks with all its rules. The scene is compared with itself before the event at one tick and at twenty.
+
 ### Case 1 (`cases/1.json`, the scene of `request.json`)
 
-sign post is sent strike (blunt) from Smith Hammer
+sign post is sent strike (blunt) from Smith Hammer.
 
-In the scene: host `target`: sign post (fixture/build/post); source `held`: Smith Hammer (item/tool/smith_hammer); actor `actor`: you (actor/person/player).
+The host, sign post (`host`, fixture/build/post), is sent the impulse `strike` by Smith Hammer (`instrument`, item/tool/smith_hammer), in the chain of events an act of you (`actor`, actor/person/player) started. Params: power `5`, edge `blunt`.
+
+In the event: host: sign post (`host`, fixture/build/post); source: Smith Hammer (`instrument`, item/tool/smith_hammer); actor: you (`actor`, actor/person/player). The scene holds 3 thing(s) in all, each named in the case file by its `key`.
 
 One tick after the event:
 - `host` (fixture/build/post): becomes fixture/sign
@@ -21,9 +29,11 @@ Twenty ticks after the event the world is the same as at one tick.
 
 ### Case 2 (`cases/2.json`)
 
-sign post is sent strike (blunt) from Redmarch Smith Hammer
+sign post is sent strike (blunt) from Redmarch Smith Hammer.
 
-In the scene: host `target`: sign post (fixture/build/post); source `held`: Redmarch Smith Hammer (item/tool/smith_hammer/redmarch_redmarch_smith_hammer); actor `actor`: you (actor/person/player).
+The host, sign post (`host`, fixture/build/post), is sent the impulse `strike` by Redmarch Smith Hammer (`instrument`, item/tool/smith_hammer/redmarch_redmarch_smith_hammer), in the chain of events an act of you (`actor`, actor/person/player) started. Params: power `5`, edge `blunt`.
+
+In the event: host: sign post (`host`, fixture/build/post); source: Redmarch Smith Hammer (`instrument`, item/tool/smith_hammer/redmarch_redmarch_smith_hammer); actor: you (`actor`, actor/person/player). The scene holds 3 thing(s) in all, each named in the case file by its `key`.
 
 One tick after the event:
 - `host` (fixture/build/post): becomes fixture/sign

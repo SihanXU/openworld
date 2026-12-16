@@ -23,7 +23,7 @@ A place of this game is a map: a grid of cells, each of one terrain, with object
 - `map.portals`: leave it `[]`. The game links the map to the world itself: it enters at the first open cell (below) and puts the way back beside it.
 - Optional: `map.zone` (`peaceful` or `combat`), `map.light` (`outdoor`, `indoor` or `dark`), `map.music` (a string), `map.region` (a string).
 - `entities`: the objects. Each has a `type` from `objects.tsv` and a `place` `{"on": "tile", "map": <the map id>, "x": ..., "y": ...}` on a cell of the map. It may have an `id` and a `name`. It may not carry state of its own (`props`, `statuses`, `npc`, `held`, `contents`, `frozenBy`): a map places ordinary kinds of thing.
-- Limits of the game's map trial: each side 5 to 32 cells, at most 64 objects. Your task's instruction gives narrower bounds for the sides.
+- Limits: the game's own trial of a new map takes one of 5 to 32 cells a side with at most 64 objects. A larger map (to 128 cells a side and 512 objects) is walked by the benchmark in the same way. Your task's instruction gives the bounds for your map.
 
 ## Terrain characters
 
@@ -113,9 +113,14 @@ The terrains named `ow_...` are the world map's, and `void` is the nothing outsi
 
 - `file`: `out/map.json` is JSON of the shape above.
 - `known`: every character of the rows is in the terrain table, and every object's type is in `objects.tsv`.
-- `size`: the sides are within the bounds of your instruction, and there are at most 64 objects.
-- `navigation`: the game's own trial of a new map passes. The trial installs the map and enters it at the first open cell in reading order (the top row first, each row from the left), not counting the outermost ring of cells. From there it walks in the four directions over every open cell it can get to. Solid terrain blocks, an object that blocks makes its cell closed, and so does a creature or a person. The trial passes when a second open cell can be walked to (the way back), and every object is on a walked cell or within reach of one. If the map has `bridge` cells, every open cell inside the outer ring and every bridge cell must be walked too.
+- `size`: the sides and the number of objects are within the bounds of your instruction.
+- `navigation`: the game's own trial of a new map passes (for a map over 32 cells a side or 64 objects, which that trial does not take, the benchmark does the same walk with the game's engine). The trial installs the map and enters it at the first open cell in reading order (the top row first, each row from the left), not counting the outermost ring of cells. From there it walks in the four directions over every open cell it can get to. Solid terrain blocks, an object that blocks makes its cell closed, and so does a creature or a person. The trial passes when a second open cell can be walked to (the way back), and every object is on a walked cell or within reach of one. If the map has `bridge` cells, every open cell inside the outer ring and every bridge cell must be walked too.
 - `features`: every minimum your instruction states holds (objects of a type count with the types under it).
+- `layout`: every layout rule your instruction states holds. The rules are numbers measured on the authors' own maps of the kind: each of those maps keeps them, and a walled box with the required objects set down in a row does not. Their terms:
+  - An *open* cell is one of a terrain marked open in the table above, whatever stands on it. A *closed* cell is any other cell, and so is everything outside the map.
+  - An object *blocks* when `objects.tsv` says so.
+  - A *doorway* is an open cell with closed cells on two opposite sides (left and right, or above and below).
+  - Shares of the objects count every entry of `entities`. A map's *shorter side* is the smaller of its width and height. The three-by-three grid is laid over the whole map: an object at `x`, `y` is in column `floor(3x / width)` and row `floor(3y / height)`.
 - `original`: the map is not a copy of a map in `examples/` (a copy: the same size, 90% or more of the cells the same terrain, and half or more of the example's objects still in their cells).
 
 You can run these checks on your map at any time:
@@ -123,6 +128,8 @@ You can run these checks on your map at any time:
 ```sh
 cd /opt/openworld-bench && npx tsx games/openworld/ai/src/bench/tracks/content.ts /app
 ```
+
+The numbers of your task (the bounds, the minimums, the layout rules) are in `brief.json` as well.
 
 ## What a reviewer looks for
 

@@ -1,0 +1,351 @@
+{
+ "heldOut": "boss/embers-die",
+ "cases": [
+  {
+   "id": "1",
+   "said": "embers: stage runs out",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "cave_wall",
+      "cave_wall",
+      "cave_wall",
+      "cave_wall",
+      "cave_wall",
+      "cave_wall",
+      "cave_wall"
+     ],
+     [
+      "cave_wall",
+      "cave_wall",
+      "cave_wall",
+      "cave_wall",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor"
+     ],
+     [
+      "cave_wall",
+      "cave_wall",
+      "cave_wall",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor"
+     ],
+     [
+      "cave_wall",
+      "cave_wall",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor"
+     ],
+     [
+      "cave_wall",
+      "cave_wall",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "ash",
+      "ash"
+     ],
+     [
+      "cave_wall",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "ash",
+      "ash"
+     ],
+     [
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "cave_floor",
+      "ash",
+      "ash"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "host",
+      "type": "fixture/hazard/embers",
+      "x": 3,
+      "y": 3,
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "key": "n1",
+      "type": "fixture/light/brazier",
+      "x": 3,
+      "y": 2,
+      "statuses": [
+       "lit"
+      ]
+     },
+     {
+      "key": "n2",
+      "type": "fixture/hazard/embers",
+      "x": 4,
+      "y": 3,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n3",
+      "type": "fixture/hazard/embers",
+      "x": 5,
+      "y": 3,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n4",
+      "type": "fixture/hazard/embers",
+      "x": 3,
+      "y": 4,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n5",
+      "type": "fixture/hazard/embers",
+      "x": 4,
+      "y": 4,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n6",
+      "type": "actor/person/player",
+      "x": 4,
+      "y": 4,
+      "statuses": [
+       "burning"
+      ],
+      "props": {
+       "hp": 10,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 12,
+       "visited.summit": 1,
+       "visited.lair": 1
+      }
+     },
+     {
+      "key": "n7",
+      "type": "fixture/hazard/embers",
+      "x": 5,
+      "y": 4,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n8",
+      "type": "fixture/hazard/embers",
+      "x": 6,
+      "y": 4,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n9",
+      "type": "fixture/hazard/embers",
+      "x": 4,
+      "y": 5,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n10",
+      "type": "fixture/hazard/embers",
+      "x": 5,
+      "y": 5,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n11",
+      "type": "fixture/hazard/embers",
+      "x": 6,
+      "y": 5,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     },
+     {
+      "key": "n12",
+      "type": "fixture/hazard/embers",
+      "x": 3,
+      "y": 6,
+      "statuses": [
+       "stage",
+       "burning"
+      ]
+     }
+    ],
+    "player": "n6",
+    "event": {
+     "kind": "time/timer",
+     "params": {
+      "status": "stage",
+      "at": 4269
+     },
+     "host": "host"
+    },
+    "cells": [
+     {
+      "x": 0,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 3,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 5,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 1,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 2,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 3,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 0,
+      "y": 2,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 1,
+      "y": 2,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 2,
+      "y": 2,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 0,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 1,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 0,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 1,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     },
+     {
+      "x": 0,
+      "y": 5,
+      "space": "floor",
+      "type": "tile/cave_floor"
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true
+     }
+    }
+   },
+   "signature": [
+    "now | host: is gone (was fixture/hazard/embers)",
+    "later | host: is gone (was fixture/hazard/embers)",
+    "later | n6: hp -2"
+   ]
+  }
+ ]
+}

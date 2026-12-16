@@ -1,0 +1,13 @@
+{
+ "tests": [
+  "packages/modder/test/service-guards.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/modder/test/service-guards.test.ts::a page on another site cannot start what only this host may (/quality/detect, /create, /adopt), nor post them as anything but JSON"
+ ],
+ "PASS_TO_PASS": [
+  "packages/modder/test/service-guards.test.ts::a caller elsewhere is answered live when it asks /resolve for the offline profile (the expensive one is this host's)",
+  "packages/modder/test/service-guards.test.ts::a caller elsewhere is one client for /fault whatever client id it sends; a caller on this machine may tell its clients apart"
+ ]
+}

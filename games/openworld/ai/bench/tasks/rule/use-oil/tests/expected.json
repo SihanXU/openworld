@@ -130,7 +130,7 @@
   },
   {
    "id": "2",
-   "said": "you use Oil Bucket on chest",
+   "said": "you use Oil Bucket on barrel",
    "scenario": {
     "tier": "medium",
     "terrain": [
@@ -230,12 +230,9 @@
      },
      {
       "key": "target",
-      "type": "fixture/container/chest",
+      "type": "fixture/container/barrel",
       "x": 3,
-      "y": 2,
-      "statuses": [
-       "open"
-      ]
+      "y": 2
      }
     ],
     "player": "actor",
@@ -260,7 +257,7 @@
   },
   {
    "id": "3",
-   "said": "you use Oil Bucket on chest",
+   "said": "you use Oil Bucket on wood pile",
    "scenario": {
     "tier": "medium",
     "terrain": [
@@ -360,12 +357,9 @@
      },
      {
       "key": "target",
-      "type": "fixture/container/chest",
+      "type": "fixture/container/woodpile",
       "x": 3,
-      "y": 2,
-      "tags": [
-       "locked"
-      ]
+      "y": 2
      }
     ],
     "player": "actor",

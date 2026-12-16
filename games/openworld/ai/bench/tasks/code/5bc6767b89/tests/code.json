@@ -1,0 +1,17 @@
+{
+ "tests": [
+  "packages/runtime/test/keymap.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/runtime/test/keymap.test.ts::the keyboard map Shift held: a Shift-bound key first (Shift+1 casts), else the plain one (Shift+W still walks up)",
+  "packages/runtime/test/keymap.test.ts::the keyboard map a text's keys are the keys that do it now; a lesson's key, written as the default's, is shown as the key now",
+  "packages/runtime/test/keymap.test.ts::the keyboard map an action back to its default: its keys again, taken from whoever holds one now; changed says which differ",
+  "packages/runtime/test/keymap.test.ts::the keyboard map binding a key another action holds trades them; the same action's other slot trades in place; a reserved key is refused",
+  "packages/runtime/test/keymap.test.ts::the keyboard map no key is two actions'",
+  "packages/runtime/test/keymap.test.ts::the keyboard map read back from storage: what it names well, the default for the rest, never one key twice; nonsense and the old actions are dropped",
+  "packages/runtime/test/keymap.test.ts::the keyboard map the clicks are the mouse's alone: no key takes, uses or stands in for a click",
+  "packages/runtime/test/keymap.test.ts::the keyboard map the default is the left hand on the keys: E the hand, G put, R turns, Space strikes, Tab opens the bag (I too), Shift+Tab brings the next row"
+ ],
+ "PASS_TO_PASS": []
+}

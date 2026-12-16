@@ -1,0 +1,10 @@
+{
+ "artifacts": [
+  {"kind":"type","type":{"id":"fixture/crop/pumpkin","name":{"en":"pumpkin","zh":"南瓜"},"tags":["crop:gourd"],"sprite":"fixture:pumpkin","props":{"yieldType":"item/food/pumpkin","seedType":"item/seed/pumpkin","growHours":4}}},
+  {"kind":"type","type":{"id":"fixture/crop/pumpkin/sprout","name":{"en":"pumpkin sprout","zh":"南瓜嫩芽"},"tags":["growing"],"sprite":"fixture:pumpkin_sprout","stage":{"into":"fixture/crop/pumpkin/young","lasts":2400,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/pumpkin/young","name":{"en":"young pumpkin","zh":"南瓜幼株"},"tags":["growing","ripening"],"sprite":"fixture:pumpkin_young","stage":{"into":"fixture/crop/pumpkin/ripe","lasts":2400,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/pumpkin/ripe","name":{"en":"ripe pumpkin","zh":"成熟的南瓜"},"tags":["ripe"],"sprite":"fixture:pumpkin_ripe"}},
+  {"kind":"type","type":{"id":"item/food/pumpkin","name":{"en":"Pumpkin","zh":"南瓜"},"sprite":"item:pumpkin","tags":["edible","plant","vegetable"],"props":{"value":28,"heal":3,"food":6}}},
+  {"kind":"type","type":{"id":"item/seed/pumpkin","name":{"en":"Pumpkin Seeds","zh":"南瓜种子"},"sprite":"item:pumpkin_seed","tags":["plantable"],"props":{"value":4,"cropType":"fixture/crop/pumpkin/sprout","growHours":4}}}
+ ]
+}

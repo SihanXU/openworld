@@ -1,0 +1,35 @@
+{
+ "tests": [
+  "games/openworld/tools/test/companion.test.ts",
+  "games/openworld/tools/test/leading.test.ts",
+  "games/openworld/tools/test/quests.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/leading.test.ts::Lumi leads the way comes back when the player goes another way, and leads on while they follow",
+  "games/openworld/tools/test/leading.test.ts::Lumi leads the way never in a scene, nor with the option off",
+  "games/openworld/tools/test/leading.test.ts::Lumi leads the way on a map without the quest’s spot, shows the way off it toward one (and the marker points there too)",
+  "games/openworld/tools/test/leading.test.ts::Lumi leads the way to the dawnbloom itself: the marker on the flower, and she flies over it and calls out after five idle seconds",
+  "games/openworld/tools/test/quests.test.ts::the journal follows one quest tracks the latest main quest by default, the one chosen after; the markers and the companion follow it"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/companion.test.ts::the companion keeps up with a diagonal run, a tile at a time",
+  "games/openworld/tools/test/companion.test.ts::the companion struck down, it cannot follow: its behaviour reports stuck, and the base answers (it lies where it fell); it comes to and follows again",
+  "games/openworld/tools/test/companion.test.ts::waypoint statues a way the story has not opened, run off: Lumi says so in its gate's words, once a minute, shorter the next time; alone, the message line says it",
+  "games/openworld/tools/test/companion.test.ts::waypoint statues look like nothing else: no other sprite in the catalogue draws the waypoint statue",
+  "games/openworld/tools/test/quests.test.ts::a quest done for someone is a kindness Lina and Oskar brought home: Rowan and both of them warm to you, and it weighs as a good deed",
+  "games/openworld/tools/test/quests.test.ts::a quest done for someone is a kindness the firewood handed in: Gus warms to you, and your heart grows lighter",
+  "games/openworld/tools/test/quests.test.ts::a quest is the content's no patch hosts a rule on one, nor uses its primitives elsewhere",
+  "games/openworld/tools/test/quests.test.ts::a quest makes what it is about, and keeps the people it names fails when someone it names (and does not protect) dies: its log says why",
+  "games/openworld/tools/test/quests.test.ts::a quest makes what it is about, and keeps the people it names makes the letter in the bag, a quest item; Cass essential while it runs, mortal again once it is over",
+  "games/openworld/tools/test/quests.test.ts::a quest makes what it is about, and keeps the people it names protects the people it names: Cass brought to nothing goes down instead of dying",
+  "games/openworld/tools/test/quests.test.ts::the Story Manager makes one offer for one thing (two hungry pieces of news about Vigo are one favour), and no more than its cap",
+  "games/openworld/tools/test/quests.test.ts::the Story Manager steps of the story wait on quests: a stage, an objective done",
+  "games/openworld/tools/test/quests.test.ts::the fairy's guides a skill point unspent: Lumi begins the first lesson herself, a guide beside the main road; a skill learned ends it",
+  "games/openworld/tools/test/quests.test.ts::the fairy's guides level five without a road: she sends you to Bram; a word with him, the choice, and it is done — one who chose already is not sent",
+  "games/openworld/tools/test/quests.test.ts::the fairy's guides the garden: stepping in begins the lesson; the tools from the crate, then a harvest, a seed on the bare row and water end it",
+  "games/openworld/tools/test/quests.test.ts::the fairy's guides the pond: stepping onto its bank begins the first cast, whose marker is the pond; a rod, then a fish, and she pays bait",
+  "games/openworld/tools/test/quests.test.ts::the journal follows one quest points at a named area of a map not loaded here (the barrow mouth, from the village), not at the map's middle",
+  "games/openworld/tools/test/quests.test.ts::the main line when the road runs ahead of it the vigil, all of it brought as the knight falls, still pays; the First Seal keeps its steps in order"
+ ]
+}

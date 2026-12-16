@@ -1,0 +1,10 @@
+{
+ "tests": [
+  "packages/agent/test/claude-deadline.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/agent/test/claude-deadline.test.ts::the claude-code backend takes deadlineMs 0 as no deadline"
+ ],
+ "PASS_TO_PASS": []
+}

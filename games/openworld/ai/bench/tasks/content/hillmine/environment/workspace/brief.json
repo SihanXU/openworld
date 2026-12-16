@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "hillmine",
  "name": "Dawn Hill Mine",
  "kind": "dungeon",
@@ -54,6 +55,28 @@
    "id": "cave_floor",
    "name": "cave floor",
    "min": 68
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.33
+  },
+  {
+   "id": "touching",
+   "limit": 0.52
+  },
+  {
+   "id": "empty",
+   "limit": 0.39
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  },
+  {
+   "id": "doorways",
+   "limit": 2
   }
  ]
 }

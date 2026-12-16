@@ -1,0 +1,363 @@
+diff --git a/packages/ai/src/library/library.ts b/packages/ai/src/library/library.ts
+index bcfac827..8c282182 100644
+--- a/packages/ai/src/library/library.ts
++++ b/packages/ai/src/library/library.ts
+@@ -8,6 +8,7 @@ import { connected, economySteps, freeLunch } from '../checks/economy.ts'
+ import {
+   RuleLibrary,
+   holeKey,
++  isPrivateName,
+   ruleTier,
+   tierOfRequest,
+   tiersFrom,
+@@ -97,6 +98,8 @@ export class WorldLibrary {
+    * judged with them as a client judges the patch it syncs, so the log holds nothing every client would refuse.
+    */
+   protectedFacts: string[]
++  /** A copy answering one save's own question (pipeline.ts privateEpisode): it may hold that save's names. */
++  forOneSave = false
+ 
+   private readonly store?: LogStore
+ 
+@@ -252,6 +255,9 @@ export class WorldLibrary {
+   /** replaces: patch rules this patch takes the place of (a revision), judged as if they were gone. */
+   validate(patch: Patch, req?: ModRequest, ws?: ModWorkspace, replaces: string[] = []): ValidationResult {
+     if (patch?.scope === 'save') return { ok: false, errors: ['a save-only patch cannot enter the shared library'], warnings: [] }
++    // names only one save may hold (research.ts isPrivateName): the shared library never takes one, so a save's own never meets it
++    const taken = (patch?.artifacts ?? []).flatMap((a) => (a?.kind === 'rule' ? [a.rule?.id] : a?.kind === 'type' ? [a.type?.id] : a?.kind === 'status' ? [a.status?.id] : [])).filter((id): id is string => typeof id === 'string' && isPrivateName(id))
++    if (taken.length && !this.forOneSave) return { ok: false, errors: [`a name only one save may hold cannot enter the shared library: ${taken.join(', ')}`], warnings: [] }
+     withTerrainTypes(this.ontology)
+     // Public ontology and workspace data can change without a mutator or sequence bump.
+     const artifacts = patch?.artifacts?.map((a) => a?.kind === 'rule' && a.rule ? { ...a, rule: { ...a.rule, tests: undefined } } : a)
+diff --git a/packages/ai/src/modder/pipeline.ts b/packages/ai/src/modder/pipeline.ts
+index 03780b0d..a6121aab 100644
+--- a/packages/ai/src/modder/pipeline.ts
++++ b/packages/ai/src/modder/pipeline.ts
+@@ -16,6 +16,7 @@
+ 
+ import {
+   artProblems,
++  PRIVATE_RULES,
+   buildModSpec,
+   buildRequest,
+   buildSandbox,
+@@ -37,6 +38,7 @@ import {
+   type Ontology,
+   type ModRequest,
+   type ModWorkspace,
++  type EntityInfo,
+   type Patch,
+   type PixelArt,
+   type ResolveBody,
+@@ -478,15 +480,13 @@ export class Modder {
+   }
+ 
+   private async resolveClass(req: ModRequest, body: ResolveBody, sig: Signature, profile: Profile): Promise<ResolveReply> {
+-    const ws = body.workspace?.patches
+     const host = req.event.host?.type
+-    const ownRules = [...(ws?.rules ?? []), ...(ws?.aside ?? []).map(a => a.rule)]
+-    // The designer can consult the whole workspace, not just the held item. Once
+-    // it contains private knowledge, even an ordinary action may refer to it.
+-    // Keep the entire answer private rather than promoting an indirect reference.
+-    const privateAct = ws?.types?.some(t => t.researched) || ownRules.some(r => r.source?.local) ||
+-      !!(ws?.local?.types.length || ws?.local?.statuses.length)
+-    if (privateAct) return this.privateEpisode(req, body.workspace!)
++    // a question about what only this save knows (a thing it researched) is answered for this save alone; any other
++    // is answered for everyone, from the workspace without the save's own knowledge (a shared answer that named a
++    // researched kind would name what no other client has)
++    const own = privateOf(body.workspace)
++    if (touchesPrivate(req, own)) return this.privateEpisode(req, body.workspace!)
++    body = { ...body, workspace: sharedWorkspace(body.workspace, own) }
+     const hit = this.cover(req, sig)
+     if (hit) return hit
+     // the same class already being worked on at this tier or a higher one: wait for it, then see whether it answers
+@@ -521,6 +521,7 @@ export class Modder {
+     const release = await this.design.acquire(0)
+     try {
+       const library = this.opts.library.fork()
++      library.forOneSave = true
+       const known = library.fullOntology()
+       const p = ws.patches!
+       const definitions: Patch['artifacts'] = [
+@@ -550,8 +551,12 @@ export class Modder {
+       }
+       const local = new Modder({ ...this.opts, library, model: this.backend, dry: true })
+       this.privateWork.set(req.id, local)
+-      const reply = await local.resolve({ request: req }, 'live')
+-      return { ...reply, episode: undefined, ...(reply.patch && { patch: { ...reply.patch, scope: 'save' } }) }
++      // what only this save knows grows by rules: it makes no kinds or statuses of its own (their names could be
++      // taken by the shared library's later), and its rules are named apart (PRIVATE_RULES)
++      const reply = await local.resolve({ request: { ...req, create: 'off' } }, 'live')
++      if (!reply.patch) return { ...reply, episode: undefined }
++      if (reply.patch.artifacts.some((a) => a.kind !== 'rule')) return { patch: null, outcome: 'failed', diagnostics: ['an answer for this save alone may not make new kinds or statuses'] }
++      return { ...reply, episode: undefined, patch: { ...privateNames(reply.patch), scope: 'save' } }
+     } finally {
+       this.privateWork.delete(req.id)
+       release()
+@@ -1476,3 +1481,49 @@ function editDistance(a: string, b: string): number {
+   return prev[b.length]
+ }
+ 
++// ---------------------------------------------------------------- what only one save knows (NPC recipe research)
++
++/** What of a client's workspace is its save's own: the kinds it researched, and the rules only it keeps. */
++function privateOf(ws?: ModWorkspace): { types: Set<string>; statuses: Set<string>; rules: Set<string> } {
++  const p = ws?.patches
++  const rules = [...(p?.rules ?? []), ...(p?.aside ?? []).map((a) => a.rule)].filter((r) => r.source?.local)
++  return {
++    rules: new Set(rules.map((r) => r.id)),
++    types: new Set([...(p?.types ?? []).filter((t) => t.researched).map((t) => t.id), ...(p?.local?.types ?? []), ...rules.flatMap((r) => r.source!.local!.types)]),
++    statuses: new Set([...(p?.local?.statuses ?? []), ...rules.flatMap((r) => r.source!.local!.statuses)]),
++  }
++}
++
++/** Does the question touch what only the save knows: one of its things (the host, a role) of a kind it researched or with a status only it keeps, or a hole in a rule only it keeps? */
++function touchesPrivate(req: ModRequest, own: ReturnType<typeof privateOf>): boolean {
++  const things = [req.event.host, ...Object.values(req.event.roles)].filter((e): e is EntityInfo => !!e)
++  return own.rules.has(req.hole.rule) || things.some((e) => [e.type, ...(e.typeChain ?? [])].some((t) => own.types.has(t)) || (e.statuses ?? []).some((x) => own.statuses.has(x)))
++}
++
++/** The workspace a shared answer is designed from: the client's patches without what only its save knows. */
++function sharedWorkspace(ws: ModWorkspace | undefined, own: ReturnType<typeof privateOf>): ModWorkspace | undefined {
++  const p = ws?.patches
++  if (!p || (!own.types.size && !own.rules.size && !own.statuses.size)) return ws
++  return {
++    ...ws,
++    patches: {
++      rules: p.rules.filter((r) => !own.rules.has(r.id)),
++      ...(p.aside && { aside: p.aside.filter((a) => !own.rules.has(a.rule.id)) }),
++      ...(p.types && { types: p.types.filter((t) => !own.types.has(t.id)) }),
++      ...(p.statuses && { statuses: p.statuses.filter((x) => !own.statuses.has(x.id)) }),
++    },
++  }
++}
++
++/** A private answer's rules under names of their own, and every place the patch names them (holes, tests). */
++function privateNames(patch: Patch): Patch {
++  const tag = Math.random().toString(16).slice(2, 10)
++  let text = JSON.stringify(patch)
++  for (const a of patch.artifacts)
++    if (a.kind === 'rule' && !a.rule.id.startsWith(PRIVATE_RULES)) {
++      const to = `${PRIVATE_RULES}${tag}/${a.rule.id.replace(/^patch\//, '')}`
++      // the id as a whole string, or as the rule part of a hole key (`<rule>#<path>`)
++      text = text.split(`"${a.rule.id}"`).join(`"${to}"`).split(`"${a.rule.id}#`).join(`"${to}#`)
++    }
++  return JSON.parse(text) as Patch
++}
+diff --git a/packages/engine/src/research.ts b/packages/engine/src/research.ts
+index 0ae3614e..891b39d6 100644
+--- a/packages/engine/src/research.ts
++++ b/packages/engine/src/research.ts
+@@ -2,6 +2,13 @@
+ // catalogue from the current game, and rechecks it at confirmation: a model is not authority.
+ import type { Text } from './types.ts'
+ 
++/** A researched kind is its prototype's child named apart: `<prototype>/invention_<id>`. */
++export const INVENTION = '/invention_'
++/** A save's own rules are named apart too: `patch/save-<n>/…` (an answer about what only that save knows). */
++export const PRIVATE_RULES = 'patch/save-'
++/** A name only one save may hold: the shared library never takes one (so the two never meet). */
++export const isPrivateName = (id: string): boolean => id.startsWith(PRIVATE_RULES) || id.includes(INVENTION)
++
+ export interface ResearchCatalogue {
+   prototypes: string[]
+   materials: string[]
+diff --git a/packages/engine/src/researchCraft.ts b/packages/engine/src/researchCraft.ts
+index 6f586c64..2b3dc733 100644
+--- a/packages/engine/src/researchCraft.ts
++++ b/packages/engine/src/researchCraft.ts
+@@ -3,7 +3,7 @@
+ import { Engine } from './engine.ts'
+ import { ModPort, type Patch } from './mod.ts'
+ import { RuleLibrary } from './rules.ts'
+-import { readResearchReply, type ResearchCatalogue, type ResearchDesign } from './research.ts'
++import { INVENTION, readResearchReply, type ResearchCatalogue, type ResearchDesign } from './research.ts'
+ import type { Recipe, TypeDef } from './types.ts'
+ 
+ /** The tag of a person one may talk a new recipe over with (the content says who: a smith, an innkeeper…). */
+@@ -50,7 +50,7 @@ export function researchPatch(eng: Engine, proposed: unknown, id: string): { pat
+   const design = readResearchReply({ reply: 'draft', design: proposed }, researchCatalogue(eng)).design!
+   const base = reference(eng, design.prototype)
+   if (!base) throw new Error('This craft is not unlocked')
+-  if (!id.startsWith(`${design.prototype}/invention_`) || eng.world.onto.data.types[id]) throw new Error('Invalid invention identity')
++  if (!id.startsWith(`${design.prototype}${INVENTION}`) || eng.world.onto.data.types[id]) throw new Error('Invalid invention identity')
+   const cost = design.ingredients.reduce((n, m) => n + price(eng, m.type) * m.count, 0)
+   const baseline = base.needs.reduce((n, m) => n + price(eng, m.type) * m.count, 0) / (base.count ?? 1)
+   // A new material combination may not cheaply bypass an established production chain.
+diff --git a/packages/runtime/src/learned.ts b/packages/runtime/src/learned.ts
+index d8347e09..363692ed 100644
+--- a/packages/runtime/src/learned.ts
++++ b/packages/runtime/src/learned.ts
+@@ -1,7 +1,7 @@
+ // What the world learned that the main thread shows: the recipes of learned things (a patch's type
+ // with a station and a makeup is crafted like the content's own, world-model.md §6.4).
+ 
+-import { withAside, deriveRecipes, everyThing, namesClash, newStatusProblems, newTypeProblems, type Engine, type Entity, type LibraryData, type ModPort, type Patch, type PatchLogEntry, type Recipe, type Rule, type SaveData, type StatusDef, type TypeDef, type ValidationResult } from '@openworld/engine'
++import { isPrivateName, withAside, deriveRecipes, everyThing, namesClash, newStatusProblems, newTypeProblems, type Engine, type Entity, type LibraryData, type ModPort, type Patch, type PatchLogEntry, type Recipe, type SaveData, type StatusDef, type TypeDef, type ValidationResult } from '@openworld/engine'
+ import { recipeById } from './game.ts'
+ import type { StoredLibrary } from './protocol.ts'
+ 
+@@ -117,7 +117,7 @@ export function forgetStatus(eng: Engine, id: string): boolean {
+  * the statuses they have come back from the save's copy of the library. `kept` names them: they are this
+  * save's, and are not written back to the shared library.
+  */
+-export function withKept(shared: LibraryData | undefined, save: SaveData | undefined): { library: LibraryData | undefined; kept: { types: string[]; statuses: string[]; shadow?: PublicShadow } } {
++export function withKept(shared: LibraryData | undefined, save: SaveData | undefined): { library: LibraryData | undefined; kept: { types: string[]; statuses: string[] } } {
+   const own = save?.library
+   const none = { types: [], statuses: [] }
+   if (!own) return { library: shared, kept: none }
+@@ -149,13 +149,6 @@ export function withKept(shared: LibraryData | undefined, save: SaveData | undef
+   const privateIds = new Set(local.map(r => r.id))
+   const rules = own.rules.filter(r => privateIds.has(r.id))
+   const aside = (own.aside ?? []).filter(a => privateIds.has(a.rule.id))
+-  // Keep canonical copies out of the active private game, but preserve them when
+-  // publishing its shared snapshot. Otherwise another save would lose these ids.
+-  const shadow = emptyShadow()
+-  for (const r of shared.rules) if (privateIds.has(r.id)) shadow.rules.set(r.id, { rule: r })
+-  for (const a of shared.aside ?? []) if (privateIds.has(a.rule.id)) shadow.rules.set(a.rule.id, { ...a, aside: true })
+-  for (const t of shared.types) if (privateTypes.has(t.id)) shadow.types.set(t.id, t)
+-  for (const s of shared.statuses) if (localStatuses.has(s.id)) shadow.statuses.set(s.id, s)
+   const privateEntry = (e: LibraryData['log'][number]) => !!((e.ruleId && privateIds.has(e.ruleId)) || (e.type && localTypes.has(e.type.id)) || (e.typeId && localTypes.has(e.typeId)) || (e.status && localStatuses.has(e.status.id)) || (e.statusId && localStatuses.has(e.statusId)))
+   if (!types.length && !statuses.length && !local.length) return { library: shared, kept: none }
+   return { library: {
+@@ -166,7 +159,7 @@ export function withKept(shared: LibraryData | undefined, save: SaveData | undef
+     statuses: [...shared.statuses.filter(s => !localStatuses.has(s.id)), ...statuses],
+     log: [...shared.log.filter(e => !privateEntry(e)), ...own.log.filter(privateEntry)],
+     version: Math.max(shared.version, own.version),
+-  }, kept: { types: types.map(t => t.id), statuses: statuses.map(s => s.id), ...((shadow.rules.size || shadow.types.size || shadow.statuses.size) && { shadow }) } }
++  }, kept: { types: types.map(t => t.id), statuses: statuses.map(s => s.id) } }
+ }
+ 
+ /** The shared snapshot excludes save-private rules, definitions and their history. */
+@@ -175,51 +168,16 @@ export function sharedPart(lib: LibraryData, kept: Kept): LibraryData {
+   const rules = new Set(local.map(r => r.id))
+   const types = new Set([...kept.types, ...lib.types.filter(t => t.researched).map(t => t.id), ...local.flatMap(r => r.source!.local!.types)])
+   const statuses = new Set([...kept.statuses, ...local.flatMap(r => r.source!.local!.statuses)])
+-  if (!rules.size && !types.size && !statuses.size) return withPublicShadow(lib, kept.shadow)
+-  return withPublicShadow({
++  if (!rules.size && !types.size && !statuses.size) return lib
++  return {
+     ...lib,
+     rules: lib.rules.filter(r => !rules.has(r.id)),
+     aside: lib.aside?.filter(a => !rules.has(a.rule.id)).map(a => rules.has(a.after ?? '') ? { ...a, after: undefined } : a),
+     types: lib.types.filter(t => !types.has(t.id)), statuses: lib.statuses.filter(s => !statuses.has(s.id)),
+     log: lib.log.filter(e => !(e.ruleId && rules.has(e.ruleId)) && !(e.type && types.has(e.type.id)) && !(e.typeId && types.has(e.typeId)) && !(e.status && statuses.has(e.status.id)) && !(e.statusId && statuses.has(e.statusId))),
+-  }, kept.shadow)
+-}
+-
+-/** Public ids hidden by this save's private ids; never part of the save itself. */
+-type PublicShadow = {
+-  rules: Map<string, { rule: Rule; aside?: boolean; after?: string } | undefined>
+-  types: Map<string, TypeDef | undefined>
+-  statuses: Map<string, StatusDef | undefined>
+-}
+-const emptyShadow = (): PublicShadow => ({ rules: new Map(), types: new Map(), statuses: new Map() })
+-
+-function withPublicShadow(lib: LibraryData, shadow?: PublicShadow): LibraryData {
+-  if (!shadow || (!shadow.rules.size && !shadow.types.size && !shadow.statuses.size)) return lib
+-  const rules = [...shadow.rules.values()].filter(r => !!r)
+-  return { ...lib,
+-    rules: [...lib.rules.filter(r => !shadow.rules.has(r.id)), ...rules.filter(r => !r.aside).map(r => r.rule)],
+-    aside: [...(lib.aside ?? []).filter(a => !shadow.rules.has(a.rule.id)), ...rules.filter(r => r.aside).map(({ rule, after }) => ({ rule, after }))],
+-    types: [...lib.types.filter(t => !shadow.types.has(t.id)), ...[...shadow.types.values()].filter(t => !!t)],
+-    statuses: [...lib.statuses.filter(s => !shadow.statuses.has(s.id)), ...[...shadow.statuses.values()].filter(s => !!s)],
+   }
+ }
+ 
+-/** A colliding public patch stays available to other saves, without changing this one. */
+-function rememberPublic(kept: Kept, e: PatchLogEntry, collides: boolean): void {
+-  if (!kept.shadow && !collides) return
+-  const s = kept.shadow ??= emptyShadow()
+-  if ('patch' in e) {
+-    for (const id of e.replaces ?? []) if (collides || s.rules.has(id)) s.rules.set(id, undefined)
+-    for (const a of e.patch.artifacts) {
+-      if (a.kind === 'rule' && (collides || s.rules.has(a.rule.id))) s.rules.set(a.rule.id, { rule: { ...a.rule, source: { origin: 'patch', request: e.request, author: e.patch.author, at: e.at, note: e.patch.note, trigger: e.patch.trigger } } })
+-      else if (a.kind === 'type' && (collides || s.types.has(a.type.id))) s.types.set(a.type.id, a.type)
+-      else if (a.kind === 'status' && (collides || s.statuses.has(a.status.id))) s.statuses.set(a.status.id, a.status)
+-    }
+-  } else if ('remove' in e && (collides || s.rules.has(e.remove))) s.rules.set(e.remove, undefined)
+-  else if ('removeType' in e && (collides || s.types.has(e.removeType))) s.types.set(e.removeType, undefined)
+-  else if ('removeStatus' in e && (collides || s.statuses.has(e.removeStatus))) s.statuses.set(e.removeStatus, undefined)
+-}
+-
+ /** An answer taken brings definitions from the library: what it brings that only this save kept is the library's again. Returns how to undo it, should the answer be refused. */
+ export function shareKept(kept: { types: Set<string>; statuses: Set<string> }, patch: Patch): () => void {
+   const back: (() => void)[] = []
+@@ -285,7 +243,7 @@ function makes(t: unknown): string[] {
+ }
+ 
+ /** What only one save keeps of the learned kinds (`withKept`). */
+-export type Kept = { types: Set<string>; statuses: Set<string>; shadow?: PublicShadow }
++export type Kept = { types: Set<string>; statuses: Set<string> }
+ 
+ /** Take a learned definition an answer brings anew, and make what it brings shared; both undone should the answer be refused. */
+ export function adoptDefinitions(eng: Engine, kept: Kept, patch: Patch): { restore: () => void; done: () => void } {
+@@ -371,11 +329,6 @@ export function takePatch(eng: Engine, kept: Kept, patch: Patch, submit: (patch:
+  */
+ export function takeLogEntries(eng: Engine, mods: Pick<ModPort, 'submit'>, kept: Kept, entries: unknown[], warn: (msg: string) => void = (m) => console.warn(m)): void {
+   const lib = eng.lib
+-  const data = lib.toJSON()
+-  const local = [...withAside(data).rules, ...data.log.flatMap(e => e.rule ? [e.rule] : [])].filter(r => r.source?.local)
+-  const privateRules = new Set(local.map(r => r.id))
+-  const privateTypes = new Set([...lib.types.filter(t => t.researched).map(t => t.id), ...local.flatMap(r => r.source!.local!.types)])
+-  const privateStatuses = new Set(local.flatMap(r => r.source!.local!.statuses))
+   for (const raw of entries) {
+     const problem = logEntryProblem(raw)
+     const seq = isObject(raw) ? raw.seq : undefined
+@@ -389,11 +342,12 @@ export function takeLogEntries(eng: Engine, mods: Pick<ModPort, 'submit'>, kept:
+         warn(`[library] a save-private patch cannot arrive through the shared log (${String(seq)})`)
+         continue
+       }
+-      // A shared correction or rollback cannot overwrite an unrelated save-private id.
+-      const collides = 'patch' in e ? e.patch.artifacts.some(a => a.kind === 'rule' ? privateRules.has(a.rule.id) : a.kind === 'type' ? privateTypes.has(a.type.id) : privateStatuses.has(a.status.id)) || e.replaces?.some(id => privateRules.has(id))
+-        : 'remove' in e ? privateRules.has(e.remove) : 'removeType' in e ? privateTypes.has(e.removeType) : privateStatuses.has(e.removeStatus)
+-      rememberPublic(kept, e, !!collides)
+-      if (collides) continue
++      // a name only one save may hold is never the shared log's (research.ts isPrivateName; the service refuses one)
++      const names = 'patch' in e ? [...e.patch.artifacts.map((a) => (a.kind === 'rule' ? a.rule.id : a.kind === 'type' ? a.type.id : a.status.id)), ...(e.replaces ?? [])] : ['remove' in e ? e.remove : 'removeType' in e ? e.removeType : e.removeStatus]
++      if (names.some(isPrivateName)) {
++        warn(`[library] a shared log entry naming what only a save may hold is passed over (${String(seq)})`)
++        continue
++      }
+       // what the library forgot but a thing here needs is this save's from now on: not written back to the shared store
+       if ('removeType' in e) forgetType(eng, e.removeType) || (lib.types.some((t) => t.id === e.removeType) && kept.types.add(e.removeType))
+       else if ('removeStatus' in e) forgetStatus(eng, e.removeStatus) || (lib.statuses.some((s) => s.id === e.removeStatus) && kept.statuses.add(e.removeStatus))
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index d2f464c5..d3417cf9 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -1,6 +1,6 @@
+ // The engine runs here, off the render thread: 10 ticks per second, streaming snapshots.
+ 
+-import { CRAFTSPERSON, researchCatalogue, researchPatch, trialResearch, readResearchReply, type ResearchDesign, type ResearchRequest } from '@openworld/engine'
++import { CRAFTSPERSON, INVENTION, researchCatalogue, researchPatch, trialResearch, readResearchReply, type ResearchDesign, type ResearchRequest } from '@openworld/engine'
+ import { untilUp } from './untilUp.ts'
+ import { portLink, serviceLink, resolveForSave, type ModderLink } from './modderLink.ts'
+ import { FrameEncoder } from './frameDelta.ts'
+@@ -77,7 +77,7 @@ async function askResearch(message: string): Promise<void> {
+     session.history = session.history.slice(-8)
+     if (result.design) {
+       const token = crypto.randomUUID()
+-      researchPatch(owner.engine, result.design, `${result.design.prototype}/invention_${token.replaceAll('-', '_')}`)
++      researchPatch(owner.engine, result.design, `${result.design.prototype}${INVENTION}${token.replaceAll('-', '_')}`)
+       session.draft = result.design
+       session.token = token
+     }
+@@ -94,7 +94,7 @@ function confirmResearch(token: string): void {
+   // Consume the capability before doing work: double-clicks cannot manufacture twice.
+   s.token = undefined
+   try {
+-    const id = `${design.prototype}/invention_${token.replaceAll('-', '_')}`
++    const id = `${design.prototype}${INVENTION}${token.replaceAll('-', '_')}`
+     trialResearch(s.owner.engine, s.owner.mods, design, id)
+     kept.types.add(id)
+     s.draft = undefined
+@@ -820,7 +820,7 @@ async function begin(init: Extract<ToWorker, { t: 'init' }>, fresh: boolean, min
+   }
+   // the shared library, with what the save loaded keeps of its own though another game's sync forgot it
+   const taken = withKept(init.library, init.save && !fresh && compatible ? init.save : undefined)
+-  kept = { types: new Set(taken.kept.types), statuses: new Set(taken.kept.statuses), shadow: taken.kept.shadow }
++  kept = { types: new Set(taken.kept.types), statuses: new Set(taken.kept.statuses) }
+   const lib = libraryFrom(taken.library ?? init.save?.library, index.protectedFacts)
+   if (init.save && !fresh && compatible) {
+     game = Game.load(init.save, index, ontology(), lib, played().upgradeSave)

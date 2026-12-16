@@ -1,6 +1,6 @@
 FROM node:22-bookworm AS source
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
-RUN git clone https://github.com/SihanXU/openworld.git /opt/openworld-bench && cd /opt/openworld-bench && git checkout 59467d9a8b1035e1674d3b4689e62be5b731d8c6 && npm ci --no-audit --no-fund
+RUN git clone https://github.com/SihanXU/openworld.git /opt/openworld-bench && cd /opt/openworld-bench && git checkout 8074b46afc8f92d757844f9462d590ae85940bfd && npm ci --no-audit --no-fund
 
 FROM node:22-bookworm-slim
 COPY workspace/ /app/

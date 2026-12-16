@@ -1,0 +1,35 @@
+{
+  "id": "patch/reference",
+  "doc": "A burnt item is ash.",
+  "host": {
+    "type": "item",
+    "tags": [
+      "flammable"
+    ]
+  },
+  "on": "time/timer",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "status",
+        "cmp": "burning"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "transform",
+          "into": "item/material/ash"
+        },
+        {
+          "op": "vfx",
+          "fx": "smoke",
+          "at": "tileOf:host"
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

@@ -1,0 +1,783 @@
+diff --git a/games/openworld/client/src/catalog.ts b/games/openworld/client/src/catalog.ts
+index 23479b47..b62beeda 100644
+--- a/games/openworld/client/src/catalog.ts
++++ b/games/openworld/client/src/catalog.ts
+@@ -273,6 +273,11 @@ export const CATALOG: Catalog = {
+     woodwall: [[HOUSE, 11, 5], [HOUSE, 12, 5]],
+     // a wooden wall burnt black (the pack has none: the wall, darkened by its tint in ground.ts)
+     burnt_wall: [[HOUSE, 11, 5], [HOUSE, 12, 5]],
++    // the walls of tents, huts and igloos, drawn alone (a building draws its own picture over them): a palisade's
++    // and a stone wall's pieces
++    canvaswall: [[HOUSE, 11, 5], [HOUSE, 12, 5]],
++    thatchwall: [[HOUSE, 11, 5], [HOUSE, 12, 5]],
++    snowwall: [[HOUSE, 11, 9], [HOUSE, 12, 9]],
+     roof: [[HOUSE, 13, 1], [HOUSE, 14, 1]],
+     cave_wall: [[RELIEF, 5, 1], [RELIEF, 9, 1], [RELIEF, 10, 1]],
+   },
+@@ -354,29 +359,31 @@ export const CATALOG: Catalog = {
+   // Prefabs. Grids: '#' solid, '.' drawn & walkable, 'D' door (the tile you walk into), ' ' empty.
+   // -------------------------------------------------------------------------------------------
+   prefabs: {
++    // What a building's walls are made of is its solid cells' terrain (docs/building.md §10): plaster and stone are
++    // 'wall' (the default), timber 'woodwall', a tent's canvas, a hut's thatch, an igloo's snow their own.
+     // Four 4x3 cottages (roof rows 0-1, wall row 2, door = the dark arch at column 1).
+     house_orange: pf(HOUSE, 0, 0, ['####', '####', '#D##']),
+     house_plaster: pf(HOUSE, 4, 0, ['####', '####', '#D##']),
+     house_thatch: pf(HOUSE, 8, 0, ['####', '####', '#D##']),
+     house_red: pf(HOUSE, 12, 0, ['####', '####', '#D##']),
+     // Wooden house seen corner-on, door centre.
+-    house_wood: pf(HOUSE, 26, 0, ['###', '###', '#D#']),
++    house_wood: pf(HOUSE, 26, 0, ['###', '###', '#D#'], 'woodwall'),
+     // Front-gabled wooden cabin (3x3), door centre.
+-    cabin: pf(HOUSE, 19, 19, ['###', '###', '#D#']),
++    cabin: pf(HOUSE, 19, 19, ['###', '###', '#D#'], 'woodwall'),
+     // Shop with a hanging sign on the roof; door centre.
+-    shop: pf(HOUSE, 16, 0, ['###', '###', '#D#']),
++    shop: pf(HOUSE, 16, 0, ['###', '###', '#D#'], 'woodwall'),
+     // General store: tall right wing (sign, round window) + low left wing with the door.
+-    store: pf(HOUSE, 29, 0, ['  ##', '####', '####', '#D##']),
++    store: pf(HOUSE, 29, 0, ['  ##', '####', '####', '#D##'], 'woodwall'),
+     // Tea house with lanterns (4x3): lattice door at col 1 is closed; the open doorway is col 2.
+-    teahouse: pf(HOUSE, 19, 0, ['####', '####', '##D#']),
++    teahouse: pf(HOUSE, 19, 0, ['####', '####', '##D#'], 'woodwall'),
+     // Inn: big two-storey A-frame (4x5), door at col 1 of the bottom row.
+-    inn: pf(HOUSE, 25, 14, ['####', '####', '####', '####', '#D##']),
++    inn: pf(HOUSE, 25, 14, ['####', '####', '####', '####', '#D##'], 'woodwall'),
+     // Thatched longhouse: thatch roof piece (rows 7-11) stacked on the ground-floor piece (12-13).
+-    longhouse: pf(HOUSE, 25, 7, [' ## ', '####', '####', '####', '####', '####', '#D##']),
++    longhouse: pf(HOUSE, 25, 7, [' ## ', '####', '####', '####', '####', '####', '#D##'], 'woodwall'),
+     // Smithy: orange canvas forge hut, door centre.
+-    smithy: pf(HOUSE, 0, 7, ['###', '###', '#D#']),
++    smithy: pf(HOUSE, 0, 7, ['###', '###', '#D#'], 'canvaswall'),
+     // Straw hut (3 wide x 2 tall), door centre.
+-    hut_straw: pf(HOUSE, 3, 8, ['###', '#D#']),
++    hut_straw: pf(HOUSE, 3, 8, ['###', '#D#'], 'thatchwall'),
+     // Stone temple with sun emblem, door centre.
+     temple: pf(HOUSE, 23, 0, ['###', '###', '#D#']),
+     // Shrine: seated statue holding a glowing orb (2x2, not enterable).
+@@ -386,14 +393,14 @@ export const CATALOG: Catalog = {
+     statue_frog: pf(HOUSE, 3, 17, ['##', '##']),
+     // Pottery kiln / furnace building (3x4, the opening is a fire mouth, not a door).
+     kiln: pf(HOUSE, 29, 4, ['###', '###', '###', '###']),
+-    igloo: pf(HOUSE, 0, 11, ['###', '###', '#D#']),
++    igloo: pf(HOUSE, 0, 11, ['###', '###', '#D#'], 'snowwall'),
+     // Narrower igloo drawn off-centre in its 3 tiles (x 7..41 of 48); door in the middle column.
+-    igloo_small: pf(HOUSE, 3, 11, ['###', '###', '#D#']),
+-    igloo_brick: pf(HOUSE, 6, 11, ['###', '###', '#D#']),
++    igloo_small: pf(HOUSE, 3, 11, ['###', '###', '#D#'], 'snowwall'),
++    igloo_brick: pf(HOUSE, 6, 11, ['###', '###', '#D#'], 'snowwall'),
+     // Camp tents (tileset_camp): plain, patched, torn. Door = the dark opening, centre.
+-    tent: pf(CAMP, 4, 0, ['###', '###', '#D#']),
+-    tent_patched: pf(CAMP, 7, 0, ['###', '###', '#D#']),
+-    tent_torn: pf(CAMP, 10, 0, ['###', '###', '#D#']),
++    tent: pf(CAMP, 4, 0, ['###', '###', '#D#'], 'canvaswall'),
++    tent_patched: pf(CAMP, 7, 0, ['###', '###', '#D#'], 'canvaswall'),
++    tent_torn: pf(CAMP, 10, 0, ['###', '###', '#D#'], 'canvaswall'),
+     // A wooden watchtower on legs, its ladder in front (3x5), and a round log tower (3x6): a fort's towers.
+     watchtower: pf(HOUSE, 16, 6, ['###', '###', '###', '###', '###'], 'woodwall'),
+     tower_round: pf(HOUSE, 19, 3, ['###', '###', '###', '###', '###', '###'], 'woodwall'),
+@@ -973,6 +980,9 @@ export const CATALOG: Catalog = {
+     // Heart receptacle: 5 frames of 16x16, frame 0 empty -> frame 4 full.
+     heart: ui('Ui/Receptacle/Heart.png', 16, 16, { frames: 5, step: 16 }),
+     iconHeart: ui('Ui/Receptacle/IconHeart.png', 14, 12),
++    // a wall breaking (tools/src/art/damage.ts): its cracks a third, two thirds and nearly all gone, then the shade a
++    // hole leaves under the eave still over it — laid over a building's pieces and built walls (render/pieces.ts)
++    wallDamage: ui('lsw/Structures/damage.png', 16, 16, { frames: 4 }),
+     // the hunger bar's drumstick (hud.ts)
+     drumstick: ui('Items/Food/Meat.png', 15, 15),
+     // the corner buttons (hud.ts): quests, build, bag, skills
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index 3a85865e..cdcc39f1 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -55,6 +55,10 @@ export const TERRAIN_CHARS: Record<string, string> = {
+   a: 'ash',
+   t: 'charred_tree',
+   K: 'burnt_wall',
++  // the walls of the buildings not of stone or wood (a tent's canvas, a hut's thatch, an igloo's snow blocks)
++  Y: 'canvaswall',
++  Z: 'thatchwall',
++  S: 'snowwall',
+   // the overworld's ground (world-model.md §5.1)
+   '0': 'ow_sea',
+   '1': 'ow_plain',
+@@ -175,6 +179,11 @@ export const TERRAINS: TerrainDef[] = [
+   T('wall', '石墙', 'stone wall', ['stone', 'wall'], { space: 'volume', solid: true, props: { material: 'stone', maxHp: 24, hp: 24, supports: 2 }, makeup: [{ type: 'item/material/stone', count: 4 }], color: '#6b6e75' }),
+   T('woodwall', '木墙', 'wooden wall', ['wooden', 'wall', 'flammable'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 12, hp: 12, supports: 2 }, makeup: [{ type: 'item/material/plank', count: 2 }], color: '#8a5a33' }),
+   T('burnt_wall', '焦黑的木墙', 'burnt wall', ['wall', 'burnt'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/coal', count: 2 }], color: '#3a2e28' }),
++  // a building is made of what its walls are (docs/building.md §10): a tent's canvas gives to a blade, a hut's thatch to
++  // an axe or a sickle, an igloo's packed snow to a pick; each breaks into what it is made of
++  T('canvaswall', '帆布墙', 'canvas wall', ['cloth', 'wall', 'flammable'], { space: 'volume', solid: true, props: { material: 'cloth', maxHp: 6, hp: 6, supports: 1 }, makeup: [{ type: 'item/material/cloth', count: 2 }, { type: 'item/material/stick', count: 1 }], color: '#c9a46a' }),
++  T('thatchwall', '草泥墙', 'thatch wall', ['plant', 'wall', 'flammable'], { space: 'volume', solid: true, props: { material: 'plant', maxHp: 6, hp: 6, supports: 1 }, makeup: [{ type: 'item/material/grass', count: 3 }, { type: 'item/material/stick', count: 2 }], color: '#b59a55' }),
++  T('snowwall', '雪砖墙', 'snow-block wall', ['cold', 'wall'], { space: 'volume', solid: true, props: { material: 'ice', maxHp: 10, hp: 10, supports: 2 }, makeup: [{ type: 'item/misc/snowball', count: 3 }], color: '#e8f0f4' }),
+   T('roof', '屋顶', 'roof', ['roof'], { space: 'volume', solid: true, props: { material: 'wood', maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 1 }], color: '#a8432f' }),
+   T('floor_wood', '木地板', 'wooden floor', ['floor', 'wooden', 'flammable', 'indoor'], { color: '#9c7a4c' }),
+   T('floor_stone', '石地板', 'stone floor', ['floor', 'stone', 'indoor'], { color: '#8d8f94' }),
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index 2b316fe0..32cfb77c 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -1071,12 +1071,12 @@ const GROUND: Rule[] = [
+   }),
+   rule({
+     id: 'fire/burn-out-ground',
+-    doc: 'Burnt ground is ash; a burnt tree is charred, a burnt wall black; what else burns on the ground (a bush, a stump) is gone.',
++    doc: "Burnt ground is ash; a burnt tree is charred, a burnt wooden wall black; what else burns on the ground (a bush, a stump, a tent's canvas, a hut's thatch) is gone.",
+     host: { type: 'tile', tags: ['flammable'] },
+     on: 'time/timer',
+     tree: IF(
+       param('status', 'burning'),
+-      IF(tag('host', 'tree'), DO({ op: 'transform', into: 'tile/charred_tree' }, vfx('smoke')), IF(tag('host', 'wall'), DO({ op: 'transform', into: 'tile/burnt_wall' }, vfx('smoke')), DO({ op: 'transform', into: 'tile/ash' }, vfx('smoke')))),
++      IF(tag('host', 'tree'), DO({ op: 'transform', into: 'tile/charred_tree' }, vfx('smoke')), IF(all(tag('host', 'wall'), tag('host', 'wooden')), DO({ op: 'transform', into: 'tile/burnt_wall' }, vfx('smoke')), DO({ op: 'transform', into: 'tile/ash' }, vfx('smoke')))),
+     ),
+   }),
+   rule({
+@@ -1088,10 +1088,10 @@ const GROUND: Rule[] = [
+   }),
+   rule({
+     id: 'fire/burnt-wall',
+-    doc: 'A wooden wall that burns down to nothing stands black (world-model.md §10.3, 13).',
+-    host: { type: 'tile/woodwall' },
++    doc: 'A wall that burns down to nothing: a wooden one stands black (world-model.md §10.3, 13); canvas or thatch is ash, not what it was made of.',
++    host: { type: 'tile', tags: ['wall', 'flammable'] },
+     on: 'threshold/cross',
+-    tree: IF(all(param('name', 'broken'), has('host', 'burning')), DO({ op: 'transform', into: 'tile/burnt_wall' }, vfx('smoke')), 'inherit'),
++    tree: IF(all(param('name', 'broken'), has('host', 'burning')), IF(tag('host', 'wooden'), DO({ op: 'transform', into: 'tile/burnt_wall' }, vfx('smoke')), DO({ op: 'transform', into: 'tile/ash' }, vfx('smoke'))), 'inherit'),
+   }),
+   rule({
+     id: 'water/bridge',
+diff --git a/games/openworld/tools/src/art/damage.ts b/games/openworld/tools/src/art/damage.ts
+new file mode 100644
+index 00000000..098a04b0
+--- /dev/null
++++ b/games/openworld/tools/src/art/damage.ts
+@@ -0,0 +1,86 @@
++// The project's own pixel art for a wall that is breaking (docs/building.md §10): laid over a piece of a building's
++// picture, a room's frame or a built wall as it loses durability, and the shade a hole leaves under what still
++// stands over it. Drawn as dark lines with a pale chip beside them, so it reads on plaster, stone, wood and canvas
++// alike; on the 16x16 grid.
++//
++//   npx tsx games/openworld/tools/src/art/damage.ts
++//
++// Structures/damage.png  4 tiles: the cracks with a third of the wall gone, two thirds, nearly all (a chunk out),
++//                        then the shade on the ground under an eave whose wall below is broken.
++
++import { writePng } from './png.ts'
++
++type RGBA = [number, number, number, number]
++const PAL: Record<string, RGBA> = {
++  '#': [27, 19, 16, 230], // the crack
++  '+': [58, 42, 34, 170], // where it fades out
++  "'": [244, 230, 200, 150], // a chip's pale edge
++  '@': [18, 12, 12, 245], // a chunk gone
++}
++
++const CRACKS: string[][] = [
++  [
++    '................',
++    '................',
++    '.......#........',
++    '.......#........',
++    '........#.......',
++    "........#'......",
++    '.......#........',
++    '.......#........',
++    '......+.........',
++    '................',
++    '................',
++    '................',
++    '................',
++    '................',
++    '................',
++    '................',
++  ],
++  [
++    '................',
++    "......'.........",
++    '.......#........',
++    '.......#........',
++    '........#.......',
++    "........#'......",
++    '.......##.......',
++    '.......#.##.....',
++    "......#....#'...",
++    '......#.........',
++    '.....+..........',
++    '.....+......+...',
++    '..........#.....',
++    "...........'....",
++    '................',
++    '................',
++  ],
++  [
++    "..'.............",
++    "...#...'........",
++    '...#...#........',
++    "....#..#.....'..",
++    '....#...#...#...',
++    '.....#..#..#....',
++    ".....#.@@#'#....",
++    '......@@@@#.....',
++    '......#@@#.##...',
++    ".....#.##....#'.",
++    '....#..#......#.',
++    '...+...#........',
++    '...+....#.......',
++    "'.......+.......",
++    '................',
++    "...........''...",
++  ],
++]
++
++const px = new Uint8Array(16 * 4 * 16 * 4)
++const set = (x: number, y: number, c: RGBA) => px.set(c, (y * 64 + x) * 4)
++CRACKS.forEach((grid, f) => grid.forEach((row, y) => [...row].forEach((ch, x) => PAL[ch] && set(16 * f + x, y, PAL[ch]))))
++// the shade: darkest at the eave, gone halfway down the cell
++const FALL = [225, 200, 170, 135, 100, 70, 42, 20]
++FALL.forEach((a, y) => {
++  for (let x = 0; x < 16; x++) set(48 + x, y, [13, 11, 18, a])
++})
++writePng('Structures/damage.png', 64, 16, px)
+diff --git a/games/openworld/tools/src/demo/builder.ts b/games/openworld/tools/src/demo/builder.ts
+index 2fe60074..f18a7f0e 100644
+--- a/games/openworld/tools/src/demo/builder.ts
++++ b/games/openworld/tools/src/demo/builder.ts
+@@ -8,7 +8,7 @@
+ import type { AiData, Entity, AppearDef, MapData, Portal, PropValue, Text } from '@openworld/engine'
+ import { readFileSync } from 'node:fs'
+ import { CHAR_OF, FORM_BY_ID, TERRAIN_CHARS, buildOntology, makeItem, type RawChunk } from '@openworld-game/content'
+-import { OntologyIndex, Rng, baseCovers, splitLayers } from '@openworld/engine'
++import { OntologyIndex, Rng, WAY_TAGS, baseCovers, splitLayers } from '@openworld/engine'
+ import type { PrefabDef } from '@openworld/runtime/src/assets/types.ts'
+ import { CATALOG, FENCES, FENCE_PIECES } from '../../../client/src/catalog.ts'
+ 
+@@ -476,7 +476,7 @@ export class MapBuilder {
+   private clearVolumes(): void {
+     const spaceOf = (t: string) => ONTO.data.terrains[t]?.space ?? 'floor'
+     const data = { id: this.id, name: this.name, kind: this.kind, width: this.w, height: this.h, terrain: this.cells.flat(), portals: [] }
+-    const layers = splitLayers(data, spaceOf, (t) => !ONTO.data.terrains[t]?.solid)
++    const layers = splitLayers(data, spaceOf, (t) => !ONTO.data.terrains[t]?.solid && !(ONTO.data.terrains[t]?.tags ?? []).some((g) => WAY_TAGS.includes(g)))
+     for (const e of this.entities) {
+       if (e.place.on !== 'tile' || !ONTO.resolve(e.type).solid || ONTO.resolve(e.type).tags.includes('agent')) continue
+       const { x, y } = e.place
+diff --git a/games/openworld/tools/src/demo/shells.ts b/games/openworld/tools/src/demo/shells.ts
+new file mode 100644
+index 00000000..180c4d69
+--- /dev/null
++++ b/games/openworld/tools/src/demo/shells.ts
+@@ -0,0 +1,66 @@
++// A building's shell is whose its inside is (docs/building.md §10, docs/npc-sandbox.md §2.1). A building stamped on a
++// map is a block of walls drawn as one picture, its rooms a map of their own behind its door; the household that owns
++// those rooms owns the walls one sees from the street too. So a wall of someone's house broken is a deed against them
++// (the society module's vandalism, judged by who saw it), and one standing in the hole by night is where they should
++// not be — the same regions with an owner the rooms behind the doors already are.
++
++import type { Portal, PropValue } from '@openworld/engine'
++import type { PrefabDef } from '@openworld/runtime/src/assets/types.ts'
++
++/** What of a map the shells are read from and written to: a map builder, or a map file's map. */
++export interface ShellMap {
++  id: string
++  stamps?: { key: string; x: number; y: number }[]
++  portals: Portal[]
++  regions?: Record<string, [number, number, number, number]>
++  regionProps?: Record<string, Record<string, PropValue>>
++}
++
++/** The owner of a map's cell: the first region over it that names one. */
++function ownerAt(m: ShellMap, x: number, y: number): string | undefined {
++  for (const [name, [rx, ry, rw, rh]] of Object.entries(m.regions ?? {})) {
++    const o = m.regionProps?.[name]?.owner
++    if (typeof o === 'string' && o && x >= rx && y >= ry && x < rx + rw && y < ry + rh) return o
++  }
++  return undefined
++}
++
++/**
++ * Give every stamped building whose door leads into an owned room an owned shell: a region over each row's run of its
++ * solid cells (`shell.<x>.<y>.<row>.<col>`, never the door, never the cells it draws with nothing in the way), owned
++ * as the room it leads into is. Returns how many buildings got one.
++ */
++export function ownShells(maps: ShellMap[], prefabs: Record<string, PrefabDef>): number {
++  const byId = new Map(maps.map((m) => [m.id, m]))
++  let n = 0
++  for (const m of maps)
++    for (const s of m.stamps ?? []) {
++      const p = prefabs[s.key]
++      if (!p || p.ground) continue
++      let owner: string | undefined
++      p.grid.forEach((row, j) =>
++        [...row].forEach((c, i) => {
++          if (c !== 'D' || owner) return
++          const way = m.portals.find((q) => q.x === s.x + i && q.y === s.y + j)
++          const inside = way && byId.get(way.to)
++          owner = inside && ownerAt(inside, way.tx, way.ty)
++        }),
++      )
++      if (!owner) continue
++      p.grid.forEach((row, j) => {
++        for (let i = 0; i < row.length; ) {
++          if (row[i] !== '#') {
++            i++
++            continue
++          }
++          const i0 = i
++          while (row[i] === '#') i++
++          const name = `shell.${s.x}.${s.y}.${j}.${i0}`
++          m.regions = { ...(m.regions ?? {}), [name]: [s.x + i0, s.y + j, i - i0, 1] }
++          m.regionProps = { ...(m.regionProps ?? {}), [name]: { owner: owner! } }
++        }
++      })
++      n++
++    }
++  return n
++}
+diff --git a/games/openworld/tools/src/demo/world.ts b/games/openworld/tools/src/demo/world.ts
+index 96f3fcb5..3692d5b5 100644
+--- a/games/openworld/tools/src/demo/world.ts
++++ b/games/openworld/tools/src/demo/world.ts
+@@ -22,6 +22,8 @@ import type { PersonDef, Slot } from './person.ts'
+ import { buildOverworld, placeCells, readContinent, siteOf } from './overworld.ts'
+ import { backdropMeta, buildBackdrop } from './continent/backdrop.ts'
+ import { peopleBackdrop } from './continent/people.ts'
++import { ownShells } from './shells.ts'
++import { CATALOG } from '../../../client/src/catalog.ts'
+ import { HOUSEHOLDS, PEOPLE, householdOf } from './people.ts'
+ import { buildHaven, buildHavenGrounds } from './quest/haven.ts'
+ import { villageInteriors, villageLife, villageTown } from './village.ts'
+@@ -788,6 +790,8 @@ export function buildFord(opts: { overworld?: boolean } = {}): FordWorld {
+     b.regions[`home.${h}`] = indoors ? [0, 0, b.w, b.h] : [a.x - 1, a.y, 3, 1]
+     b.regionProps[`home.${h}`] = { owner: `household:${h}` }
+   }
++  // a house's walls are whose its rooms are (docs/building.md §10): breaking into them is a deed against them
++  ownShells(builders, CATALOG.prefabs)
+   // the overworld (world-model.md §5.1): each map on its cell, the rest of the continent wild
+   const cells = placeCells(builders, m)
+   for (const b of builders) {
+@@ -802,6 +806,7 @@ export function buildFord(opts: { overworld?: boolean } = {}): FordWorld {
+     backdropMaps = buildBackdrop(continent)
+     // the backdrop's people, made into its places' files (docs/continent.md §11): their records are their places', never the index's
+     backdropPeople = peopleBackdrop(backdropMaps, continent)
++    ownShells(backdropMaps.map((c) => c.map), CATALOG.prefabs)
+   }
+   const backdrop = backdropMaps
+   let items = 0
+diff --git a/packages/engine/src/cells.ts b/packages/engine/src/cells.ts
+index 966ae957..f6185ecb 100644
+--- a/packages/engine/src/cells.ts
++++ b/packages/engine/src/cells.ts
+@@ -29,6 +29,12 @@ export interface Layers {
+   volume: (string | undefined)[]
+ }
+ 
++/**
++ * What one stands on that is a way through, never the ground under a filled cell: a wall broken beside a house's
++ * door leaves the ground of the street, not a second door (the kernel's tags `door` and `stairs`).
++ */
++export const WAY_TAGS = ['door', 'stairs']
++
+ /** How far around a filled cell the ground under it is looked for. */
+ const GROUND_REACH = 8
+ /** The ground under a filled cell nothing around tells. */
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index c0bfe1c0..aeed8d0d 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -2,7 +2,7 @@
+ 
+ import { LOOK_TAG, lookProblems, lookTags, wornLook } from './looks.ts'
+ import { calendarAt, type Calendar, type WeatherSpan, isNight } from './calendar.ts'
+-import { CELL_SPACES, cellId, parseCellId, splitLayers, type CellSpace, type Layers } from './cells.ts'
++import { CELL_SPACES, WAY_TAGS, cellId, parseCellId, splitLayers, type CellSpace, type Layers } from './cells.ts'
+ import { OntologyIndex } from './ontology.ts'
+ import { nextRandom } from './rng.ts'
+ import type {
+@@ -504,7 +504,7 @@ export class World {
+     const hit = this.layers.get(map)
+     if (hit?.data === data) return hit.layers
+     const spaceOf = (t: string): CellSpace => this.onto.terrain(t)?.space ?? 'floor'
+-    const layers = splitLayers(data, spaceOf, (t) => !this.isSolidTerrain(t))
++    const layers = splitLayers(data, spaceOf, (t) => !this.isSolidTerrain(t) && !(this.onto.terrain(t)?.tags ?? []).some((g) => WAY_TAGS.includes(g)))
+     this.layers.set(map, { data, layers })
+     return layers
+   }
+diff --git a/packages/modules/src/society/conduct.ts b/packages/modules/src/society/conduct.ts
+index 72adad13..8158aa52 100644
+--- a/packages/modules/src/society/conduct.ts
++++ b/packages/modules/src/society/conduct.ts
+@@ -215,6 +215,8 @@ export class Conduct {
+       // a thing taken from them or theirs (not a blow: violence is fled, not argued with; not a friend's: theirs to ask)
+       const theirs = !!g && ['me', 'ours'].includes(socialOf(eng).victim(g.against, e))
+       if (!g || !def || def.violent || !g.thing || !theirs || w.state.tick - g.tick > 2 * 600) continue
++      // only what the doer still has can be given back: a wall broken, a chest smashed is cried out and reported, not asked for
++      if (!this.carries(o, g.thing)) continue
+       if (this.dist(e, o) <= 1 && o.place.on === 'tile') {
+         this.face(e, o.place)
+         eng.act('hands', e.id, { e: o.id }, { instrument: null, params: { say: 'demand', item: g.thing } })
+@@ -226,6 +228,18 @@ export class Conduct {
+     return false
+   }
+ 
++  /** Does one have a thing about them: in hand, in the bag, or in what they carry? */
++  private carries(o: Entity, id: string): boolean {
++    const w = this.eng.world
++    let e = w.get(id)
++    for (let depth = 0; e && depth < 8; depth++) {
++      if (e.place.on !== 'inside' && e.place.on !== 'hand') return false
++      if (e.place.holder === o.id) return true
++      e = w.get(e.place.holder)
++    }
++    return false
++  }
++
+   // ---------------------------------------------------------------- need
+ 
+   /** The need goal: one hungry eats, buys a meal, or takes one (docs/npc-sandbox.md §2.11). */
+diff --git a/packages/modules/src/society/social.ts b/packages/modules/src/society/social.ts
+index 656737bb..8990fa39 100644
+--- a/packages/modules/src/society/social.ts
++++ b/packages/modules/src/society/social.ts
+@@ -7,7 +7,7 @@
+ //
+ // Nothing here asks whether one is the player (CLAUDE.md): anyone can steal, see, tell, be wanted.
+ 
+-import { DIRS, TICKS_PER_DAY, evalCond, favouriteOf, isA, levelFactor, toldFavourite, weaponOf, type DeedDef, type DeedMemory, type Engine, type Entity, type GameEvent, type Id, type LawDef, type Look, type NpcMemory, type Pos, type PropValue, type Ref, type Roles, type SocialParams, type TalkOption, type TalkVerb, type Text } from '@openworld/engine'
++import { DIRS, TICKS_PER_DAY, evalCond, textOf, favouriteOf, isA, levelFactor, toldFavourite, weaponOf, type DeedDef, type DeedMemory, type Engine, type Entity, type GameEvent, type Id, type LawDef, type Look, type NpcMemory, type Pos, type PropValue, type Ref, type Roles, type SocialParams, type TalkOption, type TalkVerb, type Text } from '@openworld/engine'
+ import { authorizedResidentWorkTake } from './resident-work.ts'
+ 
+ /** The social numbers when the world gives none (the content gives its own). */
+@@ -439,6 +439,9 @@ export class Social {
+     if (!def) return undefined
+     const at = { map: String(seen.params?.map ?? w.posOf(doer)?.map ?? ''), x: Number(seen.params?.x ?? 0), y: Number(seen.params?.y ?? 0) }
+     const thing = seen.roles.target ? w.get(seen.roles.target.e) : undefined
++    // a thing the act broke is gone by now: a cell's keeps its record, and says what it was (a house's wall)
++    const was = !thing && seen.roles.target ? w.state.entities[seen.roles.target.e] : undefined
++    const wasName = was && (was.name ?? w.onto.resolve(was.type).name)
+     const known = this.recognises(seer, doer, at)
+     const whose = seen.params?.whose
+     const against = typeof whose === 'string' && whose ? whose : thing && seen.params?.person === true ? thing.id : undefined
+@@ -449,6 +452,7 @@ export class Social {
+       ...(known ? { by: doer.id } : { ...(look && typeof look === 'object' && { desc: structuredClone(look) }), words: this.describe(doer, 'en') }),
+       ...(against && { against }),
+       ...(thing && { thing: thing.id, what: { en: eng.nameOf({ e: thing.id }, 'en'), zh: eng.nameOf({ e: thing.id }, 'zh') } }),
++      ...(was && wasName && { thing: was.id, what: { en: textOf(wasName, 'en'), zh: textOf(wasName, 'zh') } }),
+       ...at,
+       tick: w.state.tick,
+       firsthand: true,
+diff --git a/packages/runtime/src/assets/ground.ts b/packages/runtime/src/assets/ground.ts
+index ebe6e1a9..6353dde0 100644
+--- a/packages/runtime/src/assets/ground.ts
++++ b/packages/runtime/src/assets/ground.ts
+@@ -239,7 +239,7 @@ function fullTile(atlasTiles: (img: string, c: number, r: number) => void, catal
+ }
+ 
+ /** What the snow lies up against without a drift's rim: a hut's walls, a cliff, a floor with its own edge. */
+-const SNOW_BANKS = new Set(['wall', 'woodwall', 'burnt_wall', 'cave_wall', 'floor_wood', 'floor_stone', 'cobble', 'carpet'])
++const SNOW_BANKS = new Set(['wall', 'woodwall', 'burnt_wall', 'canvaswall', 'thatchwall', 'snowwall', 'cave_wall', 'floor_wood', 'floor_stone', 'cobble', 'carpet'])
+ 
+ /** Open ground that is not snow: what a snowfield gives way to (a floor, a road and what stands are neither). */
+ const BARE = new Set(['grass', 'drygrass', 'flowers', 'dirt', 'sand', 'mud', 'gravel', 'ash', 'farmland'])
+diff --git a/packages/runtime/src/render/pieces.ts b/packages/runtime/src/render/pieces.ts
+new file mode 100644
+index 00000000..09799415
+--- /dev/null
++++ b/packages/runtime/src/render/pieces.ts
+@@ -0,0 +1,83 @@
++// A building's picture as pieces bound to what is beneath them (docs/building.md §10). A prefab is one picture over
++// a block of cells; each of its solid cells is a thing of the world (a wall, with its durability and what it is made
++// of). The picture is cut into a piece per cell, and each piece shows its cell as the state has it: whole, cracked as
++// its wall loses durability, blackened when it burnt, gone — a hole one sees through and walks into — when its wall
++// is. The renderer only reads: what a cell is now comes with the frame (its terrain and durability, `Frame.tiles`).
++// Pure, so it is tested without a renderer (packages/runtime/test/pieces.test.ts).
++
++import { T } from '../assets/ground.ts'
++import type { PrefabDef } from '../assets/types.ts'
++
++/** What a cell of the map is now, as the frame tells it (a cell it does not name is as the map's file has it). */
++export interface CellNow {
++  terrain: string
++  hp?: number
++  maxHp?: number
++}
++
++/** What the renderer is told of the terrains: which fill their cell (a wall), which are a wall burnt. */
++export interface TerrainFacts {
++  solid(terrain: string): boolean
++  burnt(terrain: string): boolean
++}
++
++/** How a piece shows its cell: whole (its cracks 0–3, blackened or not), or gone. */
++export type PieceState = { gone: true } | { gone: false; crack: 0 | 1 | 2 | 3; burnt: boolean }
++
++/** How a piece of a building's picture is held to the map: bound to its cell's wall, or drawn whatever is there. */
++export interface PieceDef {
++  /** Its cell on the map. */
++  x: number
++  y: number
++  /** Its place in the prefab's grid. */
++  i: number
++  j: number
++  /** Bound to the wall the map's file has in its cell (its terrain): it shows that wall as it is now. */
++  bound?: string
++}
++
++/** The cracks on a wall that has lost durability: none whole, then one stage a third of it at a time. */
++export function crackStage(hp: number | undefined, maxHp: number | undefined): 0 | 1 | 2 | 3 {
++  if (hp === undefined || !maxHp || hp >= maxHp) return 0
++  const left = hp / maxHp
++  return left >= 2 / 3 ? 1 : left >= 1 / 3 ? 2 : 3
++}
++
++/**
++ * A stamp's pieces: one per cell of its grid. A solid cell ('#') is bound to the wall the map's file has there when
++ * that fills its cell; the door, what is drawn and free ('.') and what is drawn over nothing (' ') are drawn as they
++ * are. A picture laid as ground (a pool one wades into) is never cut loose from its cells.
++ */
++export function piecesOf(p: PrefabDef, at: { x: number; y: number }, original: (x: number, y: number) => string, facts: TerrainFacts): PieceDef[] {
++  const out: PieceDef[] = []
++  for (let j = 0; j < p.th; j++)
++    for (let i = 0; i < p.tw; i++) {
++      const x = at.x + i
++      const y = at.y + j
++      const t = original(x, y)
++      const bound = !p.ground && p.grid[j]?.[i] === '#' && facts.solid(t) ? t : undefined
++      out.push({ x, y, i, j, ...(bound && { bound }) })
++    }
++  return out
++}
++
++/** How a piece shows its cell now. One not bound is always whole. */
++export function pieceState(piece: PieceDef, now: CellNow | undefined, facts: TerrainFacts): PieceState {
++  if (!piece.bound) return { gone: false, crack: 0, burnt: false }
++  const terrain = now?.terrain ?? piece.bound
++  if (!facts.solid(terrain)) return { gone: true }
++  return { gone: false, crack: crackStage(now?.hp, now?.maxHp), burnt: terrain !== piece.bound && facts.burnt(terrain) }
++}
++
++/**
++ * The draw order of a building's pieces. Whole, the picture is drawn at its last solid row (all of it in front of
++ * whoever passes behind it). Opened, it is drawn row by row, as everything that stands is: one standing in a hole
++ * is behind the rows south of it and in front of those north of it.
++ */
++export function pieceDepth(p: PrefabDef, at: { y: number }, j: number, open: boolean): number {
++  if (p.ground) return -40
++  if (open) return (at.y + j + 1) * T - 2
++  let last = 0
++  p.grid.forEach((row, r) => /[#D]/.test(row) && (last = r))
++  return (at.y + last + 1) * T - 2
++}
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 8c9aa306..1a6a5e10 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -13,6 +13,7 @@ import { GroundAtlas, T, groundBeneath, groundTile, hash2, objectLook, stairAt,
+ /** What a room's frame is drawn over: its walls (a door or a doorway through them is left open). */
+ const ROOM_WALL = new Set(['wall', 'woodwall', 'void'])
+ import { depthOf, footOf } from './depth.ts'
++import { crackStage, pieceDepth, pieceState, piecesOf, type CellNow, type PieceDef, type PieceState, type TerrainFacts } from './pieces.ts'
+ import { prefs } from '../ui/common.ts'
+ 
+ /** How much higher a storey is drawn than the one below it (world-model.md §5.2): one tile, a wall's height. */
+@@ -61,12 +62,41 @@ interface EView {
+   top?: Phaser.GameObjects.Image
+   /** A raised floor's thickness, under a south edge nothing holds up (a balcony). */
+   lip?: Phaser.GameObjects.Image
++  /** A built wall's cracks as it loses durability (pieces.ts crackStage). */
++  crack?: Phaser.GameObjects.Image
+   /** Part of what hides the player (a wall's front, a floor overhead): see-through. */
+   fadeFront?: boolean
+   /** Standing in front of the player and over them (a statue, a dead tree): faded (fadeOver). */
+   over?: boolean
+ }
+ 
++/** A building's picture stamped on the map, cut into pieces bound to its cells (pieces.ts). */
++interface StampView {
++  p: import('../assets/types.ts').PrefabDef
++  x: number
++  y: number
++  pieces: PieceView[]
++}
++
++/** A piece of a building's picture or a room's frame: its image, how it shows its cell now, what it wears for that. */
++interface PieceView {
++  def: PieceDef
++  img: Phaser.GameObjects.Image
++  /** Its building (a room's frame piece keeps its own order). */
++  stamp?: StampView
++  state?: PieceState
++  sig?: string
++  /** Its cracks, over it. */
++  crack?: Phaser.GameObjects.Image
++  /** Gone, under a piece still standing north of it: the shade of what overhangs, on the ground. */
++  shade?: Phaser.GameObjects.Image
++}
++
++/** A wall burnt black: its piece darkened. */
++const BURNT_TINT = 0x4a3c36
++/** The catalogue's wall damage sheet (ui `wallDamage`): its frames — cracks a third, two thirds, nearly gone, then the eave's shade. */
++const SHADE_FRAME = 3
++
+ /** Built things drawn as part of the place (structures.ts art): wall blocks, doors, floors, stairs. */
+ const isWallish = (type: string) => type === 'structure/wall' || type.startsWith('structure/door')
+ const STAIRS_FRAME: Record<string, number> = { up: 0, right: 1, down: 2, left: 3 }
+@@ -123,6 +153,11 @@ export class WorldScene extends Phaser.Scene {
+   private statics: Phaser.GameObjects.GameObject[] = []
+   /** The cells a building's picture covers ("x,y"), with the depth it is drawn at: what flies over them is drawn over it. */
+   private roofs = new Map<string, number>()
++  /** The pieces of the buildings' pictures and the rooms' frames bound to a wall, by its cell ("x,y"). */
++  private pieces = new Map<string, PieceView>()
++  /** The cells whose piece shows something besides a whole wall (cracked, burnt, gone): looked at again every frame. */
++  private marred = new Set<string>()
++  private facts?: TerrainFacts
+   /** Where the player stands (and on which storey): what is above them near them fades. */
+   private playerAt?: { x: number; y: number; z: number }
+   /** The durability bars over struck cells. */
+@@ -317,6 +352,10 @@ export class WorldScene extends Phaser.Scene {
+     for (const o of this.statics) o.destroy()
+     this.statics = []
+     this.roofs.clear()
++    this.pieces.clear()
++    this.marred.clear()
++    // read again with each map: the editor hands over another game without a new scene
++    this.facts = undefined
+     for (const o of this.objects.values()) o.destroy()
+     this.objects.clear()
+     this.covered.clear()
+@@ -424,13 +463,22 @@ export class WorldScene extends Phaser.Scene {
+     const p = catalog().prefabs[key]
+     if (!p) return
+     const tex = this.textures.get(p.img)
+-    const name = `prefab:${key}`
+-    if (!tex.has(name)) tex.add(name, 0, p.x, p.y, p.tw * T, p.th * T)
++    const m = this.base!
++    // the map's file: what each piece is bound to (pieces.ts)
++    const original = (cx: number, cy: number) => (cx >= 0 && cy >= 0 && cx < m.width && cy < m.height ? m.terrain[cy * m.width + cx] : '')
++    const sv: StampView = { p, x, y, pieces: [] }
++    for (const d of piecesOf(p, { x, y }, original, this.terrainFacts())) {
++      const name = `prefab:${key}:${d.i},${d.j}`
++      if (!tex.has(name)) tex.add(name, 0, p.x + d.i * T, p.y + d.j * T, T, T)
++      const img = this.add.image(d.x * T, d.y * T, p.img, name).setOrigin(0, 0).setDepth(pieceDepth(p, { y }, d.j, false))
++      this.statics.push(img)
++      const pv: PieceView = { def: d, img, stamp: sv }
++      sv.pieces.push(pv)
++      if (d.bound) this.pieces.set(`${d.x},${d.y}`, pv)
++    }
+     let lastSolid = 0
+     p.grid.forEach((row, j) => /[#D]/.test(row) && (lastSolid = j))
+-    const depth = p.ground ? -40 : (y + lastSolid + 1) * T - 2
+-    const img = this.add.image(x * T, y * T, p.img, name).setOrigin(0, 0).setDepth(depth)
+-    this.statics.push(img)
++    const depth = pieceDepth(p, { y }, lastSolid, false)
+     // a roof hides what is under it (the draw order); a pool one wades into is ground, no roof
+     if (!p.ground) for (let j = 0; j <= lastSolid; j++) for (let i = 0; i < p.tw; i++) this.roofs.set(`${x + i},${y + j}`, depth)
+     // the healing spring says what it is: a heart bobbing over its middle
+@@ -454,6 +502,9 @@ export class WorldScene extends Phaser.Scene {
+       if (!tex.has(name)) tex.add(name, 0, (r.col + sc) * T, (r.row + sr) * T, T, T)
+       const img = this.add.image((x + dx) * T, (y + dy) * T, r.img, name).setOrigin(0, 0).setDepth(dy === h - 1 ? (y + dy + 1) * T + 1 : -40)
+       this.statics.push(img)
++      // a frame's piece goes with the wall it is drawn over (pieces.ts): broken, the room is open there
++      const t = this.terrainAt(x + dx, y + dy)
++      if (this.terrainFacts().solid(t)) this.pieces.set(`${x + dx},${y + dy}`, { def: { x: x + dx, y: y + dy, i: dx, j: dy, bound: t }, img })
+     }
+     const mid = (i: number, _len: number) => 1 + ((i - 1) % (s - 2)) // cycle the edge's middle tiles 1,2,3,1,2,3
+     for (let dx = 0; dx < w; dx++)
+@@ -471,6 +522,77 @@ export class WorldScene extends Phaser.Scene {
+       }
+   }
+ 
++  /** What the renderer knows of the terrains (the game's ontology): which fill their cell, which are a wall burnt. */
++  private terrainFacts(): TerrainFacts {
++    if (!this.facts) {
++      const ts = game().ontology().terrains
++      this.facts = { solid: (t) => !!ts[t]?.solid, burnt: (t) => !!ts[t]?.tags?.includes('burnt') }
++    }
++    return this.facts
++  }
++
++  /**
++   * The pieces bound to the cells the frame names, and to those that showed damage before (pieces.ts): each shows
++   * its wall as it is now. A building with a piece gone is drawn row by row, and its cells open no longer hide.
++   */
++  private refreshPieces(f: Frame): void {
++    if (!this.pieces.size) return
++    const now = new Map<string, CellNow>()
++    for (const t of f.tiles) if (t.terrain) now.set(`${t.x},${t.y}`, { terrain: t.terrain, hp: t.hp, maxHp: t.maxHp })
++    const touched = new Set<StampView>()
++    for (const k of new Set([...now.keys(), ...this.marred])) {
++      const pv = this.pieces.get(k)
++      if (!pv) continue
++      const st = pieceState(pv.def, now.get(k), this.terrainFacts())
++      const sig = st.gone ? 'gone' : `${st.crack}${st.burnt ? 'b' : ''}`
++      if (sig === (pv.sig ?? '0')) continue
++      pv.sig = sig
++      pv.state = st
++      if (sig === '0') this.marred.delete(k)
++      else this.marred.add(k)
++      if (pv.stamp) touched.add(pv.stamp)
++      else this.dressPiece(pv, pv.img.depth)
++    }
++    for (const sv of touched) this.dressStamp(sv)
++  }
++
++  /** A building's pieces as their walls are: the order of its rows, its roof's cells, each piece's look. */
++  private dressStamp(sv: StampView): void {
++    const open = sv.pieces.some((pv) => pv.state?.gone)
++    let lastSolid = 0
++    sv.p.grid.forEach((row, j) => /[#D]/.test(row) && (lastSolid = j))
++    for (const pv of sv.pieces) {
++      const depth = pieceDepth(sv.p, sv, pv.def.j, open)
++      this.dressPiece(pv, depth)
++      const k = `${pv.def.x},${pv.def.y}`
++      if (sv.p.ground || pv.def.j > lastSolid) continue
++      if (pv.state?.gone) this.roofs.delete(k)
++      else this.roofs.set(k, depth)
++    }
++  }
++
++  /** A piece as its wall is: whole (its cracks, blackened if it burnt), or gone (the shade of what still stands over it). */
++  private dressPiece(pv: PieceView, depth: number): void {
++    const st = pv.state ?? { gone: false, crack: 0, burnt: false }
++    const dmg = catalog().ui.wallDamage
++    const frames = dmg ? spriteFrames(this, 'ui:wallDamage', dmg) : []
++    pv.img.setDepth(depth).setVisible(!st.gone)
++    if (!st.gone && st.burnt) pv.img.setTint(BURNT_TINT)
++    else pv.img.clearTint()
++    const crack = !st.gone && st.crack > 0 && frames[st.crack - 1]
++    if (crack) {
++      if (!pv.crack) this.statics.push((pv.crack = this.add.image(pv.def.x * T, pv.def.y * T, dmg!.img, crack).setOrigin(0, 0)))
++      pv.crack.setFrame(crack).setDepth(depth + 0.1).setVisible(true)
++    } else pv.crack?.setVisible(false)
++    // a hole under what still stands north of it (the eave over a broken front wall): its shade on the ground
++    const north = pv.stamp?.pieces.find((o) => o.def.i === pv.def.i && o.def.j === pv.def.j - 1)
++    const shade = st.gone && north && !north.state?.gone && frames[SHADE_FRAME]
++    if (shade) {
++      if (!pv.shade) this.statics.push((pv.shade = this.add.image(pv.def.x * T, pv.def.y * T, dmg!.img, shade).setOrigin(0, 0).setDepth(-39)))
++      pv.shade.setVisible(true)
++    } else pv.shade?.setVisible(false)
++  }
++
+   // ---------------------------------------------------------------- frames
+ 
+   applyFrame(f: Frame): void {
+@@ -945,6 +1067,7 @@ export class WorldScene extends Phaser.Scene {
+       }
+       this.refreshGround()
+     }
++    this.refreshPieces(f)
+     for (const [k, list] of statusNow) {
+       const sig = list.slice().sort().join('|')
+       const cur = this.tileFx.get(k)
+@@ -1272,6 +1395,13 @@ export class WorldScene extends Phaser.Scene {
+       top.setVisible(!(clear && !n) && (hiddenAbove || (!this.walls.has(at(0, 0, 1)) && !this.floors.has(at(0, 0, 1)))))
+       v.fadeFront = clear
+       v.key = 'built'
++      // its cracks as it loses durability, as a building's wall shows them (pieces.ts)
++      const dmg = catalog().ui.wallDamage
++      const stage = crackStage(e.hp, e.maxHp)
++      const crack = dmg && stage > 0 ? spriteFrames(this, 'ui:wallDamage', dmg)[stage - 1] : undefined
++      if (crack && !v.crack) v.root.addAt((v.crack = this.add.image(0, 0, dmg!.img, crack).setOrigin(0.5, 1)), v.root.getIndex(v.body) + 1)
++      if (crack) v.crack!.setFrame(crack)
++      v.crack?.setVisible(!!crack && v.body.visible)
+       return
+     }
+     if (e.type === 'structure/floor' && z > 0) {

@@ -1,0 +1,21 @@
+{
+ "id": "1c8c542926",
+ "track": "code",
+ "system": "modder",
+ "source": "history",
+ "difficulty": "hard",
+ "commit": "d6d6da9f239df1c47ee12db5f8b35f788d2e5b60",
+ "tags": [
+  "R3",
+  "modder",
+  "43-lines",
+  "2026-10-16"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network"
+}

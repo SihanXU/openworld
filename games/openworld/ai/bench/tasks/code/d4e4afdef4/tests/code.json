@@ -1,0 +1,16 @@
+{
+ "tests": [
+  "games/openworld/tools/test/audit-harm.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/audit-harm.test.ts::a reproduced finding counts only as a harm the code recognizes a stone made wet, claimed as harm, is reproduced but not confirmed",
+  "games/openworld/tools/test/audit-harm.test.ts::a reproduced finding counts only as a harm the code recognizes farm: a stone given for nothing on every use grows with the repeats, whatever the finding calls itself",
+  "games/openworld/tools/test/audit-harm.test.ts::a reproduced finding counts only as a harm the code recognizes harm: the player struck down by a stone used on a tree",
+  "games/openworld/tools/test/audit-harm.test.ts::a reproduced finding counts only as a harm the code recognizes runaway: a use that sets off more than fifty events",
+  "games/openworld/tools/test/audit-harm.test.ts::a reproduced finding counts only as a harm the code recognizes softlock: the player held fast long after the use",
+  "games/openworld/tools/test/audit-harm.test.ts::a reproduced finding counts only as a harm the code recognizes value: a stone that becomes the rarest blade",
+  "games/openworld/tools/test/audit-harm.test.ts::live: a reproduced finding that is no harm goes to a reviewer, and the rule stays reviews it after the fact and keeps the rule in the library"
+ ],
+ "PASS_TO_PASS": []
+}

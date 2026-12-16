@@ -1,0 +1,88 @@
+{
+ "split": "map",
+ "map": "bastion",
+ "name": "The War-Giver's Bastion",
+ "kind": "dungeon",
+ "bounds": {
+  "width": [
+   30,
+   50
+  ],
+  "height": [
+   22,
+   38
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 4
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/undead",
+   "name": "undead",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/standard/red",
+   "name": "standard of the Red Host",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/fog",
+   "name": "wall of fog",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/brazier",
+   "name": "brazier",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "dirt",
+   "name": "dirt",
+   "min": 154
+  },
+  {
+   "kind": "terrain",
+   "id": "flagstone",
+   "name": "flagstones",
+   "min": 95
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 80
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.33
+  },
+  {
+   "id": "touching",
+   "limit": 0.52
+  },
+  {
+   "id": "empty",
+   "limit": 0.39
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  },
+  {
+   "id": "doorways",
+   "limit": 2
+  }
+ ]
+}

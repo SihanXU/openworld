@@ -141,6 +141,125 @@
     "now | instrument: is gone (was item/food/wine)",
     "later | instrument: is gone (was item/food/wine)"
    ]
+  },
+  {
+   "id": "2",
+   "said": "you use Wine Bottle on you",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/food/wine",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 2
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "actor",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | instrument: is gone (was item/food/wine)",
+    "later | instrument: is gone (was item/food/wine)"
+   ]
   }
  ]
 }

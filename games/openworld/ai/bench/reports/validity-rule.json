@@ -1,5 +1,14 @@
 [
  {
+  "id": "body-afflict--companion-fairy",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
   "id": "body-fireproof",
   "track": "rule",
   "oracle": true,
@@ -9,7 +18,34 @@
   "notes": []
  },
  {
+  "id": "body-hungry--person-player",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
   "id": "body-wear",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "body-wear--companion-fairy",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "boss-embers-die--hazard-embers",
   "track": "rule",
   "oracle": true,
   "nop": true,
@@ -72,6 +108,24 @@
   "notes": []
  },
  {
+  "id": "combat-come-to--companion-fairy",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "combat-learn--person-player",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
   "id": "core-open-close",
   "track": "rule",
   "oracle": true,
@@ -81,7 +135,25 @@
   "notes": []
  },
  {
+  "id": "core-open-close--container-sack",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
   "id": "farm-dig-up",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "farm-dig-up--wheat-ripe",
   "track": "rule",
   "oracle": true,
   "nop": true,
@@ -108,7 +180,25 @@
   "notes": []
  },
  {
+  "id": "farm-harvest--berry-ripe",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
   "id": "farm-pick",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "farm-pick--berry-ripe",
   "track": "rule",
   "oracle": true,
   "nop": true,
@@ -127,6 +217,60 @@
  },
  {
   "id": "farm-sow",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "fire-burn-out-ground--tile-carpet",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "fire-burn-out-ground--tile-floor-wood",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "fire-burn-out-item--belt-palefen-fenland-belt",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "fire-burn-out-thing--container-chest",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "fixture-receive--furniture-bed",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "food-eaten--apple-holy-candied-apple",
   "track": "rule",
   "oracle": true,
   "nop": true,
@@ -361,6 +505,42 @@
  },
  {
   "id": "use-spell",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "use-spell--staff-rimecrown",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "water-ashore--tile-water",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "web-sags--nature-web",
+  "track": "rule",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 4,
+  "notes": []
+ },
+ {
+  "id": "web-snare--nature-web",
   "track": "rule",
   "oracle": true,
   "nop": true,

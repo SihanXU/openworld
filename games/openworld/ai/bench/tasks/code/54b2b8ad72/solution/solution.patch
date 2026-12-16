@@ -1,0 +1,45 @@
+diff --git a/packages/editor/src/server/workspace.ts b/packages/editor/src/server/workspace.ts
+index 54a80ebd..3e6ff54f 100644
+--- a/packages/editor/src/server/workspace.ts
++++ b/packages/editor/src/server/workspace.ts
+@@ -222,14 +222,9 @@ export class Workspace {
+     // written in another language than the template: its words turned round, the template's into a table
+     if (o.source && o.source !== languagesOf(JSON.parse(readFileSync(join(to, 'game.json'), 'utf8')) as GameJson).source) {
+       const p = readProject(to)
+-      const { changed, refused } = switchSource(p, o.source)
+-      // a language the template has no words in cannot be the one the project is written in: the switch would write its
+-      // English fallback as the words and replace the template's tables (so it is refused, and the half-made project goes)
+-      if (refused) {
+-        rmSync(to, { recursive: true, force: true })
+-        const langs = languagesOf(p.game)
+-        throw new WorkspaceError(400, `the template has no ${o.source} words to write the project in: it is written in ${langs.source}${langs.translations.length ? `, translated into ${langs.translations.join(', ')}` : ''}`)
+-      }
++      // a language the template has no words in is still a choice for a new project: its words are the template's own
++      // (English), written under that language, ready to be translated (an existing project is not switched so: texts.ts)
++      const { changed } = switchSource(p, o.source, { fallback: true })
+       const byFile = new Map(filesOf(p).map((f) => [f.file, f.data]))
+       for (const f of changed) writeFileSync(join(to, f), formatJson(byFile.get(f)))
+       mkdirSync(join(to, 'locales'), { recursive: true })
+diff --git a/packages/format/src/texts.ts b/packages/format/src/texts.ts
+index c121206c..678f114a 100644
+--- a/packages/format/src/texts.ts
++++ b/packages/format/src/texts.ts
+@@ -391,14 +391,15 @@ function hasWords(p: Project, lang: string): boolean {
+  * language become its words, where it has them, and the former source's go into that language's table. The project
+  * changed in place (its game.json's `languages` too); the files changed and the tables. A language no text of the
+  * project has words in is refused (`refused`: nothing is changed, the tables as they were): writing the game in it
+- * would write the English fallback as its words and replace the translation tables it has.
++ * would write the English fallback as its words and replace the translation tables it has. A new project asks for
++ * that fallback on purpose (`fallback`): it has no translations of its own to lose, and its words are written over.
+  */
+-export function switchSource(p: Project, to: string): { changed: string[]; tables: LocaleFile[]; refused?: string } {
++export function switchSource(p: Project, to: string, o: { fallback?: boolean } = {}): { changed: string[]; tables: LocaleFile[]; refused?: string } {
+   const from = languagesOf(p.game)
+   if (from.source === to) return { changed: [], tables: (p.locales ?? []).map((f) => f.data) }
+   const inline = applyLocales({ ...p, game: { ...p.game, languages: { source: from.source, translations: [...new Set([...from.translations, to])] } } })
+   inline.game.languages = { source: to, translations: [from.source, ...from.translations.filter((l) => l !== to)] }
+-  if (!hasWords(inline, to)) return { changed: [], tables: (p.locales ?? []).map((f) => structuredClone(f.data)), refused: to }
++  if (!o.fallback && !hasWords(inline, to)) return { changed: [], tables: (p.locales ?? []).map((f) => structuredClone(f.data)), refused: to }
+   const r = extractLocales(inline, [])
+   // (back into the project given: its files and its game.json)
+   const byFile = new Map(filesOf(inline).map((f) => [f.file, f.data]))

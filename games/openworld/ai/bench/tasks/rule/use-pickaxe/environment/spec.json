@@ -9,14 +9,14 @@
   },
   {
    "hand": "item/tool/pickaxe",
-   "target": "fixture/container/chest#open",
+   "target": "fixture/container/barrel",
    "verb": "use",
    "rule": "use/pickaxe",
    "outcome": "specific"
   },
   {
    "hand": "item/tool/pickaxe",
-   "target": "fixture/container/chest#locked",
+   "target": "fixture/container/woodpile",
    "verb": "use",
    "rule": "use/pickaxe",
    "outcome": "specific"

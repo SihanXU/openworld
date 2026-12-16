@@ -1,0 +1,259 @@
+{
+ "heldOut": "fire/burn-out-ground",
+ "cases": [
+  {
+   "id": "1",
+   "said": "wooden floor: burning runs out",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 4,
+      "y": 5,
+      "statuses": [
+       "hungry"
+      ],
+      "props": {
+       "hp": 32,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 11,
+       "visited.summit": 1,
+       "visited.blackbalance": 1,
+       "visited.palefen.dusk-moorings.home-17": 1,
+       "karma": -8
+      }
+     },
+     {
+      "key": "n1",
+      "type": "actor/companion/fairy",
+      "x": 4,
+      "y": 3,
+      "props": {
+       "companion": "player"
+      }
+     },
+     {
+      "key": "n2",
+      "type": "item/material/ash",
+      "x": 3,
+      "y": 4
+     },
+     {
+      "key": "n3",
+      "type": "fixture/furniture/chair",
+      "x": 6,
+      "y": 6
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "time/timer",
+     "params": {
+      "status": "burning",
+      "at": 5465
+     },
+     "actor": "actor",
+     "host": "tile:3,3:floor"
+    },
+    "cells": [
+     {
+      "x": 2,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 3,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 4,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 5,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 6,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 2,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/floor_wood",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 3,
+      "y": 4,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 4,
+      "y": 4,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 5,
+      "y": 4,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 2,
+      "y": 5,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 3,
+      "y": 5,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 4,
+      "y": 5,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 5,
+      "y": 5,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 2,
+      "y": 6,
+      "space": "floor",
+      "type": "tile/floor_wood",
+      "statuses": [
+       "burning"
+      ]
+     },
+     {
+      "x": 3,
+      "y": 6,
+      "space": "floor",
+      "statuses": [
+       "burning"
+      ]
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "seen.balance_court": 4203,
+      "step.last": "balance_court",
+      "ch3.balance": 1,
+      "world.experiments": 22
+     }
+    }
+   },
+   "signature": [
+    "now | sandbox:3,3,0:floor: becomes tile/ash",
+    "later | sandbox:1,4,0:floor: gains status burning",
+    "later | sandbox:2,5,0:floor: gains status burning",
+    "later | sandbox:3,3,0:floor: becomes tile/ash",
+    "later | sandbox:4,3,0:floor: gains status burning"
+   ]
+  }
+ ]
+}

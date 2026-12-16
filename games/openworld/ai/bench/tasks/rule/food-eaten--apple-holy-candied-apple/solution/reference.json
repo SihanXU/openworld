@@ -1,0 +1,29 @@
+{
+  "id": "patch/reference",
+  "doc": "Food told it is eaten (snapped up by a creature it was held out to: creature/offered) is gone; any other news it only notes.",
+  "host": {
+    "tags": [
+      "edible"
+    ]
+  },
+  "on": "impulse/notify",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "what",
+        "cmp": "eaten"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "destroy"
+        }
+      ]
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

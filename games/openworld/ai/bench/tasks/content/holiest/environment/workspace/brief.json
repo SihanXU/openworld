@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "holiest",
  "name": "The Holiest",
  "kind": "field",
@@ -60,6 +61,20 @@
    "id": "flags",
    "name": "flagstone street",
    "min": 27
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.45
+  },
+  {
+   "id": "parts",
+   "limit": 4
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ]
 }

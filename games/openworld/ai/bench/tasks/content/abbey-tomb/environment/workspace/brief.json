@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "abbey.tomb",
  "name": "The Priors' Tomb",
  "kind": "interior",
@@ -48,6 +49,24 @@
    "id": "carpet",
    "name": "carpet",
    "min": 11
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ]
 }

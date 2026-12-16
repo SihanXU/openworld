@@ -1,0 +1,1307 @@
+diff --git a/games/openworld/client/src/catalog.ts b/games/openworld/client/src/catalog.ts
+index 6273f67a..16dedd7c 100644
+--- a/games/openworld/client/src/catalog.ts
++++ b/games/openworld/client/src/catalog.ts
+@@ -1040,6 +1040,8 @@ export const CATALOG: Catalog = {
+     'creature:boar': mon('Bear'),
+     'creature:bat': mon('BlueBat'),
+     'creature:skeleton': charCreature('Skeleton'),
++    // a Necromancer's guard of hell (content advancement.ts SUMMONS)
++    'creature:skeleton_demon': charCreature('SkeletonDemon', 0xff8070),
+     // a zombie: the caveman, tinted the green of the grave
+     'creature:zombie': own('Zombie'),
+     'creature:ghost': mon('Spirit'),
+diff --git a/games/openworld/content/src/advancement.ts b/games/openworld/content/src/advancement.ts
+index f9fca3ef..2fd2f310 100644
+--- a/games/openworld/content/src/advancement.ts
++++ b/games/openworld/content/src/advancement.ts
+@@ -26,7 +26,7 @@ export const HAZARDS = {
+   caltrops: 'fixture/hazard/caltrops',
+   sigil: 'fixture/hazard/binding_sigil',
+ } as const
+-export const SUMMONS = { hound: 'actor/summon/hound', wolf: 'actor/summon/wolf', skeleton: 'actor/summon/skeleton' } as const
++export const SUMMONS = { hound: 'actor/summon/hound', wolf: 'actor/summon/wolf', skeleton: 'actor/summon/skeleton', hellguard: 'actor/summon/hell_guard' } as const
+ 
+ const hazard = (id: string, en: string, zh: string, lasts: number, tags: string[] = []): TypeDef => ({ id, name: L(en, zh), tags: ['hazard', ...tags], sprite: `fixture:${id.split('/').pop()}`, stage: { lasts } })
+ 
+@@ -46,6 +46,7 @@ export const ADVANCEMENT_TYPES: TypeDef[] = [
+   { id: SUMMONS.hound, name: L('hound', '猎犬'), sprite: 'creature:wolf', stage: { lasts: 400 }, props: { hp: 30, maxHp: 30, atk: 4 } },
+   { id: SUMMONS.wolf, name: L('wolf of the pack', '狼群之狼'), sprite: 'creature:wolf', stage: { lasts: 200 }, props: { hp: 24, maxHp: 24, atk: 4 } },
+   { id: SUMMONS.skeleton, name: L('raised skeleton', '亡者骷髅'), sprite: 'creature:skeleton', tags: ['bone'], stage: { lasts: 300 }, props: { hp: 22, maxHp: 22, atk: 4 } },
++  { id: SUMMONS.hellguard, name: L('guard of hell', '冥狱守卫'), sprite: 'creature:skeleton_demon', tags: ['bone'], stage: { lasts: 400 }, props: { hp: 60, maxHp: 60, atk: 8, def: 2 } },
+ ]
+ 
+ /** Who steps onto a hazard and is not its owner (the caster: a trap is never one's own undoing) nor of the caster's side. */
+@@ -78,15 +79,17 @@ export const ADVANCEMENT_RULES: Rule[] = [
+ // ------------------------------------------------------------------ the skills
+ 
+ const cd = (a: ActiveDef) => `${a.cooldown / 10}`
++/** Where a skill stands: on a path, the mastery (`tier: 3`, on a path when the path's third is its own), the first tree. */
++type Where = { path?: string | string[]; tier?: number }
+ /** An active skill of a path (or the mastery, `tier: 3`; or the first tree, neither). */
+-const A = (id: string, profession: string, where: { path?: string; tier?: number }, requires: string[], active: ActiveDef, en: string, zh: string, docEn: string, docZh: string, cost = 1): SkillDef => ({
+-  id, branch: where.path ? 'path' : where.tier ? 'mastery' : 'profession', profession, ...(where.path && { path: where.path }), ...(where.tier && { tier: where.tier }),
++const A = (id: string, profession: string, where: Where, requires: string[], active: ActiveDef, en: string, zh: string, docEn: string, docZh: string, cost = 1): SkillDef => ({
++  id, branch: where.tier ? 'mastery' : where.path ? 'path' : 'profession', profession, ...(where.path && { path: where.path }), ...(where.tier && { tier: where.tier }),
+   icon: id, requires, ability: true, active, ...(cost > 1 && { cost }), name: L(en, zh),
+   doc: L(`${cost > 1 ? 'Ultimate: ' : ''}${docEn} Cooldown ${cd(active)} s.`, `${cost > 1 ? '终极：' : ''}${docZh}冷却 ${cd(active)} 秒。`),
+ })
+ /** A passive: in data (`passive`), a number granted (`grant`), or a talent the module answers by its id (neither). */
+-const T = (id: string, profession: string, where: { path?: string; tier?: number }, requires: string[], en: string, zh: string, docEn: string, docZh: string, extra: { passive?: SkillPassive; grant?: Record<string, number>; modifies?: SkillDef['modifies']; cost?: number } = {}): SkillDef => ({
+-  id, branch: where.path ? 'path' : where.tier ? 'mastery' : 'profession', profession, ...(where.path && { path: where.path }), ...(where.tier && { tier: where.tier }),
++const T = (id: string, profession: string, where: Where, requires: string[], en: string, zh: string, docEn: string, docZh: string, extra: { passive?: SkillPassive; grant?: Record<string, number>; modifies?: SkillDef['modifies']; cost?: number } = {}): SkillDef => ({
++  id, branch: where.tier ? 'mastery' : where.path ? 'path' : 'profession', profession, ...(where.path && { path: where.path }), ...(where.tier && { tier: where.tier }),
+   icon: id, requires, ...(extra.grant || extra.modifies ? {} : { ability: true }), ...extra, name: L(en, zh), doc: L(`${(extra.cost ?? 1) > 1 ? 'Capstone: ' : ''}${docEn}`, `${(extra.cost ?? 1) > 1 ? '终极天赋：' : ''}${docZh}`),
+ })
+ 
+@@ -96,17 +99,27 @@ const OWN = { weapon: 'own' } as const
+ const NE = { path: 'necromancer' }
+ const SD = { path: 'shadowdancer' }
+ const DH = { path: 'demonhunter' }
++/** The Necromancer's third (Hell Sovereign) is its own; the other two paths share the assassin's mastery. */
++const HS = { path: 'necromancer', tier: 3 }
++const AM = { path: ['shadowdancer', 'demonhunter'], tier: 3 }
++/** A mastery every path of the profession shares. */
+ const MS = { tier: 3 }
+ /** What the Demon Hunter's lore reads as a foe afflicted. */
+ const AFFLICTED = ['hexed', 'poisoned', 'bleeding', 'burning', 'frozen', 'stunned', 'mired', 'webbed', 'knelt']
+ const ASSASSIN: SkillDef[] = [
+-  // (the Necromancer stands back: the dead it raises and the poison do the killing)
++  // (the Necromancer stands back: the dead it raises and the poison do the killing — an arm of each, an army at the end)
+   T('grave-pact', 'assassin', NE, [], 'Grave Pact', '亡者契约', 'The dead you raise have half again their health and strike 30% harder.', '你唤起的亡者生命 +50%，伤害 +30%。'),
+   A('raise-dead', 'assassin', NE, ['grave-pact'], { kind: 'summon', creature: SUMMONS.skeleton, cooldown: 400, count: 2 }, 'Raise Dead', '亡者复苏', 'Two skeletons climb out of the ground and fight at your side for 30 s.', '两具骷髅从地下爬出，在你身边战斗 30 秒。'),
+   A('miasma', 'assassin', NE, ['grave-pact'], { kind: 'field', leaves: HAZARDS.miasma, pattern: 'square', cooldown: 160 }, 'Miasma', '瘴气', 'A poison cloud on the 3×3 two cells ahead for 5 s: the foes in it are poisoned.', '在前方两格处的 3×3 范围放出毒雾，持续 5 秒：进入的敌人中毒。'),
++  A('drive-the-dead', 'assassin', NE, ['raise-dead'], { kind: 'command', cooldown: 120, power: 1.5, range: 6, count: 4, afflict: 'poisoned', ticks: 30 }, 'Drive the Dead', '驱使亡者', 'Up to four of the dead you raised leap on the first foe ahead within 6 cells, each striking it (×1.5 of its own), and poison it.', '离你最近的至多四个亡者扑向前方 6 格内的第一个敌人，各按自身攻击打 1.5 倍，并让它中毒。'),
+   T('grave-toxin', 'assassin', NE, ['raise-dead'], 'Grave Toxin', '尸毒', 'Every blow of the dead you raise poisons the struck for 3 s.', '你唤起的亡者每次攻击都会让目标中毒 3 秒。'),
+   T('corpse-burst', 'assassin', NE, ['miasma'], 'Corpse Burst', '尸爆', 'A poisoned foe felled by you or the dead you raise bursts: every foe within 2 cells is struck (×0.6) and poisoned.', '你或你唤起的亡者击倒中毒的敌人时，尸体会爆开：2 格内的敌人受到攻击（0.6 倍伤害）并中毒。'),
+-  A('army-of-the-dead', 'assassin', NE, ['grave-toxin', 'corpse-burst'], { kind: 'summon', creature: SUMMONS.skeleton, cooldown: 500, count: 4, power: 0.6, radius: 2, afflict: 'poisoned', ticks: 50 }, 'Army of the Dead', '亡者大军', 'The ground opens round you: every foe within 2 cells is struck (×0.6) and poisoned, and four skeletons climb out to fight at your side for 30 s.', '你周围的地面裂开：2 格内的敌人受到攻击（0.6 倍伤害）并中毒，四具骷髅爬出来，在你身边战斗 30 秒。', 2),
++  A('toxic-burst', 'assassin', NE, ['miasma'], { kind: 'detonate', status: 'poisoned', cooldown: 140, power: 2, range: 5 }, 'Toxic Burst', '毒爆', 'The poison in every foe within 5 cells bursts (×2.0): the poison in it is spent.', '5 格内所有中毒的敌人体内的毒爆开（2.0 倍伤害），毒随之耗尽。'),
++  T('bone-ward', 'assassin', NE, ['drive-the-dead'], 'Bone Ward', '骨盾', 'With a companion near: combat damage taken −15%.', '有同伴在身边时，受到的战斗伤害 −15%。', { passive: { when: { companion: true }, taken: -0.15 } }),
++  T('raise-dead-plus', 'assassin', NE, ['grave-toxin'], 'Raise Dead: Mastery', '亡者复苏·精通', 'Raise Dead: one more skeleton, cooldown −5 s.', '亡者复苏：多唤起一具骷髅，冷却 −5 秒。', { modifies: { skill: 'raise-dead', count: 1, cooldown: -50 } }),
++  T('rot', 'assassin', NE, ['corpse-burst'], 'Rot', '腐毒', 'You and the companions within 6 cells: damage +20% against the poisoned.', '你和身边 6 格内的同伴对中毒的敌人伤害 +20%。', { passive: { party: true, when: { target: { status: ['poisoned'] } }, damage: 0.2 } }),
++  T('toxic-burst-plus', 'assassin', NE, ['toxic-burst'], 'Toxic Burst: Mastery', '毒爆·精通', 'Toxic Burst: reach +2 cells, damage +0.5×.', '毒爆：范围 +2 格，伤害 +0.5 倍。', { modifies: { skill: 'toxic-burst', range: 2, power: 0.5 } }),
++  A('army-of-the-dead', 'assassin', NE, ['raise-dead-plus', 'rot'], { kind: 'summon', creature: SUMMONS.skeleton, cooldown: 500, count: 4, power: 0.6, radius: 2, afflict: 'poisoned', ticks: 50 }, 'Army of the Dead', '亡者大军', 'The ground opens round you: every foe within 2 cells is struck (×0.6) and poisoned, and four skeletons climb out to fight at your side for 30 s.', '你周围的地面裂开：2 格内的敌人受到攻击（0.6 倍伤害）并中毒，四具骷髅爬出来，在你身边战斗 30 秒。', 2),
+ 
+   T('shadow-poise', 'assassin', SD, [], 'Shadow Poise', '影舞', 'With a dagger: dodge +8%, critical chance +5%; a Backstab deals 30% more.', '持匕首时闪避 +8%，暴击率 +5%；背刺伤害再 +30%。', { passive: { when: OWN, dodge: 0.08, crit: 0.05 } }),
+   A('umbral-step', 'assassin', SD, ['shadow-poise'], { kind: 'veil', cooldown: 140, ticks: 20, sure: true }, 'Umbral Step', '影遁', 'Vanish for 2 s: no creature sees you, and your next blow is a sure critical.', '隐去身形 2 秒：怪物看不见你，下一击必定暴击。'),
+@@ -122,11 +135,20 @@ const ASSASSIN: SkillDef[] = [
+   T('hunters-vigil', 'assassin', DH, ['hunt-call'], "Hunter's Vigil", '猎魔守望', 'You and the companions within 6 cells take 10% less combat damage.', '你和身边 6 格内的同伴受到的战斗伤害 −10%。', { passive: { party: true, taken: -0.1 } }),
+   A('demon-prison', 'assassin', DH, ['hex-edge', 'hunters-vigil'], { kind: 'field', leaves: HAZARDS.sigil, pattern: 'ring', cooldown: 380, power: 1, radius: 2, afflict: 'stunned', ticks: 15 }, 'Demon Prison', '镇魔结界', 'Every foe within 2 cells is struck (×1.0) and stunned for 1.5 s, and a ring of binding sigils is drawn round you.', '周围 2 格内的敌人受到攻击（1.0 倍伤害）并眩晕 1.5 秒，同时在你周围画下一圈封魔阵。', 2),
+ 
+-  T('lethality', 'assassin', MS, [], 'Lethality', '致命', 'With a dagger: critical damage +30%.', '持匕首时暴击伤害 +30%。', { passive: { when: OWN, critDamage: 0.3 } }),
+-  A('death-mark', 'assassin', MS, ['lethality'], { kind: 'mark', cooldown: 200, range: 6, ticks: 80, buff: { damage: 0.3 } }, 'Death Mark', '死亡印记', 'Mark the nearest foe within 6 cells: it takes 30% more from you for 8 s; if it falls marked, every skill is ready again.', '标记 6 格内最近的敌人：8 秒内它受到你的伤害 +30%；它在标记中倒下时，你的所有技能立即冷却完毕。'),
+-  T('ghost', 'assassin', MS, ['lethality'], 'Ghost', '幽灵', 'Dodge +8%.', '闪避 +8%。', { passive: { dodge: 0.08 } }),
+-  A('assassinate', 'assassin', MS, ['death-mark', 'ghost'], { kind: 'shadow-strike', cooldown: 360, power: 5, range: 6, count: 1, sure: true }, 'Assassinate', '刺杀', 'Step behind the nearest foe within 6 cells and strike once (×5), a sure critical.', '闪到 6 格内最近敌人的背后刺出一击（5 倍伤害），必定暴击。', 2),
+-  T('shadow-lord', 'assassin', MS, ['assassinate'], 'Shadow Lord', '影之主', 'Every fifth blow you strike is a critical.', '每第五次攻击必定暴击。', { cost: 2 }),
++  // Hell Sovereign (the Necromancer's third): the dead stronger, a guard of hell, a plague round one, the gate of the Styx
++  T('hell-pact', 'assassin', HS, [], 'Hell Pact', '地狱契约', 'The dead you raise have 30% more health and strike 30% harder again; you and your companions within 6 cells draw back 1 health with each blow.', '你唤起的亡者生命、伤害再 +30%；你和身边 6 格内的同伴每次命中吸取 1 点生命。', { passive: { party: true, drain: 1 } }),
++  A('hell-guard', 'assassin', HS, ['hell-pact'], { kind: 'summon', creature: SUMMONS.hellguard, cooldown: 600, count: 1 }, 'Guard of Hell', '冥狱守卫', 'A guard of hell steps out of the ground, far stronger than a skeleton, and fights at your side for 40 s.', '一名冥狱守卫从地下走出，比骷髅强得多，在你身边战斗 40 秒。'),
++  A('pestilence', 'assassin', HS, ['hell-pact'], { kind: 'rain', pattern: 'around', cooldown: 360, power: 0.4, count: 5, radius: 2, afflict: 'poisoned', ticks: 30 }, 'Pestilence', '瘟疫降临', 'A plague falls on the 5×5 round you, once a second for 5 s (×0.4 each), poisoning.', '在你周围 5×5 范围降下瘟疫，每秒一轮，持续 5 秒（每轮 0.4 倍伤害），并让敌人中毒。'),
++  T('soul-harvest', 'assassin', HS, ['hell-guard'], 'Soul Harvest', '灵魂收割', 'Whenever the dead you raise fell a foe: you mend 3 health, and every skill is a second nearer.', '你唤起的亡者每击倒一个敌人，你恢复 3 点生命，所有技能冷却缩短 1 秒。'),
++  T('plague-lord', 'assassin', HS, ['pestilence'], 'Plague Lord', '瘟疫领主', 'You and the companions within 6 cells: critical chance +15% against the poisoned.', '你和身边 6 格内的同伴攻击中毒的敌人时暴击率 +15%。', { passive: { party: true, when: { target: { status: ['poisoned'] } }, crit: 0.15 } }),
++  A('gate-of-the-styx', 'assassin', HS, ['soul-harvest', 'plague-lord'], { kind: 'summon', creature: SUMMONS.hellguard, cooldown: 600, count: 2, power: 1, radius: 3, afflict: 'poisoned', ticks: 50 }, 'Gate of the Styx', '冥河之门', 'The gate of the Styx opens beside you: every foe within 3 cells is struck (×1.0) and poisoned, and two guards of hell step out to fight at your side for 40 s.', '冥河之门在你身边打开：3 格内的敌人受到攻击（1.0 倍伤害）并中毒，两名冥狱守卫走出来，在你身边战斗 40 秒。', 2),
++  T('dominion-of-hell', 'assassin', HS, ['gate-of-the-styx'], 'Dominion of Hell', '地狱支配', 'You and the companions within 6 cells: damage +25%, attack speed +15%.', '你和身边 6 格内的同伴伤害 +25%，攻击速度 +15%。', { passive: { party: true, damage: 0.25, attackHaste: 0.15 }, cost: 2 }),
++
++  T('lethality', 'assassin', AM, [], 'Lethality', '致命', 'With a dagger: critical damage +30%.', '持匕首时暴击伤害 +30%。', { passive: { when: OWN, critDamage: 0.3 } }),
++  A('death-mark', 'assassin', AM, ['lethality'], { kind: 'mark', cooldown: 200, range: 6, ticks: 80, buff: { damage: 0.3 } }, 'Death Mark', '死亡印记', 'Mark the nearest foe within 6 cells: it takes 30% more from you for 8 s; if it falls marked, every skill is ready again.', '标记 6 格内最近的敌人：8 秒内它受到你的伤害 +30%；它在标记中倒下时，你的所有技能立即冷却完毕。'),
++  T('ghost', 'assassin', AM, ['lethality'], 'Ghost', '幽灵', 'Dodge +8%.', '闪避 +8%。', { passive: { dodge: 0.08 } }),
++  A('assassinate', 'assassin', AM, ['death-mark', 'ghost'], { kind: 'shadow-strike', cooldown: 360, power: 5, range: 6, count: 1, sure: true }, 'Assassinate', '刺杀', 'Step behind the nearest foe within 6 cells and strike once (×5), a sure critical.', '闪到 6 格内最近敌人的背后刺出一击（5 倍伤害），必定暴击。', 2),
++  T('shadow-lord', 'assassin', AM, ['assassinate'], 'Shadow Lord', '影之主', 'Every fifth blow you strike is a critical.', '每第五次攻击必定暴击。', { cost: 2 }),
+ 
+   A('garrote', 'assassin', {}, ['backstab'], { kind: 'bash', cooldown: 120, power: 2, afflict: 'stunned', ticks: 10 }, 'Garrote', '锁喉', 'Seize the foe ahead (×2; Backstab applies) and stun it for 1 s.', '扼住前方的敌人（2 倍伤害，可触发背刺）并使其眩晕 1 秒。'),
+   A('caltrops', 'assassin', {}, ['ambush'], { kind: 'field', leaves: HAZARDS.caltrops, pattern: 'square', cooldown: 160 }, 'Caltrops', '铁蒺藜', 'Scatter caltrops on the 3×3 two cells ahead for 6 s: foes who step on them are pricked and mired.', '在前方两格处的 3×3 范围撒下铁蒺藜，持续 6 秒：踩上去的敌人被刺伤并陷足。'),
+@@ -201,10 +223,10 @@ const RANGER: SkillDef[] = [
+   T('hawks-patience', 'ranger', MS, [], "Hawk's Patience", '鹰之耐心', 'With a bow: critical chance +10%.', '持弓时暴击率 +10%。', { passive: { when: OWN, crit: 0.1 } }),
+   A('wind-arrow', 'ranger', MS, ['hawks-patience'], { kind: 'pierce', cooldown: 120, power: 1.5, range: 7, afflict: 'stunned', ticks: 5 }, 'Wind Arrow', '风之矢', 'An arrow through every foe in its line (×1.5) that staggers them.', '一箭贯穿直线上的所有敌人（1.5 倍伤害），使其踉跄。'),
+   T('fletcher', 'ranger', MS, ['hawks-patience'], 'Fletcher', '制箭师', 'Multishot: 1 more arrow.', '多重箭：箭数 +1。', { modifies: { skill: 'multishot', count: 1 } }),
+-  A('thousand-arrows', 'ranger', MS, ['wind-arrow', 'fletcher'], { kind: 'rain', cooldown: 360, power: 0.8, range: 6, count: 5, radius: 3 }, 'Thousand Arrows', '千矢之雨', 'Arrows fall on the 7×7 round the first foe ahead, once a second for 5 s (×0.8 each).', '在前方第一个敌人周围 7×7 范围落下箭雨，每秒一轮，持续 5 秒（每轮 0.8 倍伤害）。', 2),
++  A('thousand-arrows', 'ranger', MS, ['wind-arrow', 'fletcher'], { kind: 'rain', missile: 'arrow', cooldown: 360, power: 0.8, range: 6, count: 5, radius: 3 }, 'Thousand Arrows', '千矢之雨', 'Arrows fall on the 7×7 round the first foe ahead, once a second for 5 s (×0.8 each).', '在前方第一个敌人周围 7×7 范围落下箭雨，每秒一轮，持续 5 秒（每轮 0.8 倍伤害）。', 2),
+   T('eagles-grace', 'ranger', MS, ['thousand-arrows'], "Eagle's Grace", '鹰之优雅', 'Dodge +10%, attack speed +10%.', '闪避 +10%，攻击速度 +10%。', { passive: { dodge: 0.1, attackHaste: 0.1 }, cost: 2 }),
+ 
+-  A('volley', 'ranger', {}, ['ranger-archery'], { kind: 'rain', cooldown: 90, power: 1, range: 6, count: 1 }, 'Volley', '齐射', 'One volley on the 3×3 round the first foe ahead (×1.0).', '向前方第一个敌人周围 3×3 范围齐射一轮（1.0 倍伤害）。'),
++  A('volley', 'ranger', {}, ['ranger-archery'], { kind: 'rain', missile: 'arrow', cooldown: 90, power: 1, range: 6, count: 1 }, 'Volley', '齐射', 'One volley on the 3×3 round the first foe ahead (×1.0).', '向前方第一个敌人周围 3×3 范围齐射一轮（1.0 倍伤害）。'),
+   A('disengage', 'ranger', {}, ['fleet-archer'], { kind: 'leap-shot', cooldown: 140, power: 0.8, range: 6, count: 3, afflict: 'mired', ticks: 30 }, 'Disengage', '脱身', 'Leap 3 cells back and loose an arrow ahead (×0.8) that mires the foe it strikes.', '向后跃 3 格，同时向前射出一箭（0.8 倍伤害），使命中的敌人陷足。'),
+   T('keen-arrows', 'ranger', {}, ['steady-aim'], 'Keen Arrows', '锐箭', 'With a bow: critical damage +15%.', '持弓时暴击伤害 +15%。', { passive: { when: OWN, critDamage: 0.15 } }),
+   T('fleet-foot', 'ranger', {}, ['fleet-archer'], 'Fleet Foot', '疾足', 'Movement speed +5%, dodge +5%.', '移动速度 +5%，闪避 +5%。', { passive: { moveHaste: 0.05, dodge: 0.05 } }),
+@@ -248,18 +270,44 @@ const MAGE: SkillDef[] = [
+   T('spell-power', 'mage', {}, ['elemental-attunement'], 'Spell Power', '法术强化', 'Active skills strike 10% harder.', '主动技能伤害 +10%。', { passive: { skillDamage: 0.1 } }),
+ ]
+ 
++// ------------------------------------------------------------------ the colours their effects are drawn in
++
++/** Each path's colours (ActiveDef.look: the renderer's skill effects); the Necromancer's third its own hellfire. */
++const PATH_LOOK: Record<string, string> = {
++  necromancer: 'necro', shadowdancer: 'shadow', demonhunter: 'hex',
++  sentinel: 'steel', berserker: 'blood', thornknight: 'thorn',
++  sharpshooter: 'wind', trapper: 'earth', beastmaster: 'beast',
++  pyromancer: 'fire', cryomancer: 'frost', dawnbringer: 'holy',
++}
++const MASTERY_LOOK: Record<string, string> = { assassin: 'shadow', warrior: 'war', ranger: 'wind', mage: 'arcane' }
++/** A skill's own colours over its path's: the poison of a Necromancer, a mark's blood, an Aegis's light. */
++const OWN_LOOK: Record<string, string> = {
++  miasma: 'poison', 'toxic-burst': 'poison', pestilence: 'poison',
++  'death-mark': 'blood', garrote: 'blood', caltrops: 'steel',
++  aegis: 'holy', hamstring: 'blood', sunder: 'steel',
++  'snare-trap': 'earth', 'spike-trap': 'earth', 'killing-field': 'fire',
++  'mana-ward': 'arcane', 'arcane-missiles': 'arcane',
++}
++const looked = (s: SkillDef): SkillDef => {
++  if (!s.active) return s
++  const path = [s.path ?? []].flat()[0]
++  const look = OWN_LOOK[s.id] ?? (s.tier === 3 ? (path === 'necromancer' ? 'hell' : MASTERY_LOOK[s.profession ?? '']) : path ? PATH_LOOK[path] : undefined)
++  return look ? { ...s, active: { ...s.active, look } } : s
++}
++
+ /** Every skill the advancements add (and the first trees' four more each). */
+-export const ADVANCEMENT_SKILLS: SkillDef[] = [...ASSASSIN, ...WARRIOR, ...RANGER, ...MAGE]
++export const ADVANCEMENT_SKILLS: SkillDef[] = [...ASSASSIN, ...WARRIOR, ...RANGER, ...MAGE].map(looked)
+ 
+ // ------------------------------------------------------------------ the paths and masteries, as the trainer offers them
+ 
+-const path = (id: string, en: string, zh: string, docEn: string, docZh: string, third?: [string, string]): PathDef => ({
+-  id, name: L(en, zh), doc: L(docEn, docZh), icon: `path-${id}`, ...(third && { third: { name: L(...third), icon: `mastery-${id}` } }),
++const path = (id: string, en: string, zh: string, docEn: string, docZh: string, third?: [string, string, string?, string?]): PathDef => ({
++  id, name: L(en, zh), doc: L(docEn, docZh), icon: `path-${id}`,
++  ...(third && { third: { name: L(third[0], third[1]), icon: `mastery-${id}`, ...(third[2] && { doc: L(third[2], third[3]!) }) } }),
+ })
+ 
+ export const PATHS: Record<string, PathDef[]> = {
+   assassin: [
+-    path('necromancer', 'Necromancer', '死灵术士', 'The dead and the poison: you stand back while the dead you raise fight for you, every blow of theirs poisoned, the poisoned fallen made to burst.', '召唤与毒：自己站在后面，唤起亡者替你厮杀，亡者的每一击都带着尸毒，中毒的敌人倒下时尸体爆开。', ['Hell Sovereign', '地狱支配者']),
++    path('necromancer', 'Necromancer', '死灵术士', 'The dead and the poison: you stand back while the dead you raise fight for you, every blow of theirs poisoned, the poisoned fallen made to burst.', '召唤与毒：自己站在后面，唤起亡者替你厮杀，亡者的每一击都带着尸毒，中毒的敌人倒下时尸体爆开。', ['Hell Sovereign', '地狱支配者', 'The Necromancer\'s own third: the dead stronger again, a guard of hell, a plague round you, the gate of the Styx.', '死灵术士自己的第三转：亡者更强，唤出冥狱守卫，降下瘟疫，打开冥河之门。']),
+     path('shadowdancer', 'Shadowdancer', '影舞者', 'The veil and the back: gone into shadow, the blow from behind, criticals, and hard to strike.', '隐匿与背刺：遁入阴影，从背后出手，刀刀暴击，很难被打中。', ['Phantom', '幻影']),
+     path('demonhunter', 'Demon Hunter', '猎魔人', 'The sigil and the hex: binding circles drawn on the ground, foes hexed and held, companions roused.', '法阵与咒印：在地上画下封魔阵，给敌人打上咒印、把它定在原地，鼓舞身边的同伴。', ['Ghostwail', '鬼泣']),
+   ],
+@@ -281,8 +329,8 @@ export const PATHS: Record<string, PathDef[]> = {
+ }
+ 
+ export const MASTERIES: Record<string, { name: Text; doc: Text; icon: string }> = {
+-  // (its name is the path's: Hell Sovereign, Phantom, Ghostwail)
+-  assassin: { name: L('Third Advancement', '三转'), doc: L('The assassin\'s own third, whatever the path: the mark, the assassination, every fifth blow true.', '刺客自己的第三转，与分支无关：印记、刺杀，每第五击必中。'), icon: 'mastery-assassin' },
++  // (its name is the path's: Hell Sovereign — the Necromancer's own skills —, Phantom, Ghostwail)
++  assassin: { name: L('Third Advancement', '三转'), doc: L('The assassin\'s own third, the Shadowdancer\'s and the Demon Hunter\'s: the mark, the assassination, every fifth blow true.', '刺客的第三转，影舞者和猎魔人共用：印记、刺杀，每第五击必中。'), icon: 'mastery-assassin' },
+   warrior: { name: L('Paragon', '典范'), doc: L('The warrior\'s own third: an iron body, an unbreakable will, the blow that slays gods.', '战士的第三转：铁躯、不灭意志、弑神一击。'), icon: 'mastery-warrior' },
+   ranger: { name: L('Master Archer', '箭圣'), doc: L('The ranger\'s own third: the hawk\'s patience, the wind\'s arrow, a thousand arrows falling.', '游侠的第三转：鹰之耐心、风之矢、千矢之雨。'), icon: 'mastery-ranger' },
+   mage: { name: L('Archmage', '大魔导'), doc: L('The mage\'s own third: time bent, the elements converging, power that climbs with every cast.', '法师的第三转：扭曲时间、元素汇流、随施法攀升的力量。'), icon: 'mastery-mage' },
+diff --git a/games/openworld/content/src/skills.ts b/games/openworld/content/src/skills.ts
+index fa0caa06..4948ba85 100644
+--- a/games/openworld/content/src/skills.ts
++++ b/games/openworld/content/src/skills.ts
+@@ -4,7 +4,7 @@
+ // Existing ids/grants remain save-compatible. Combat talents are automatic: moving, attacking
+ // and defeating creatures trigger them without introducing another input/hotbar.
+ 
+-import { Rng, type Entity, type SkillDef } from '@openworld/engine'
++import { Rng, onPath, type Entity, type SkillDef } from '@openworld/engine'
+ import { thirdOf, type ProfessionDef } from '@openworld/modules'
+ import { FORM_BY_ID, makeItem } from './items.ts'
+ import { LIFE_SKILLS } from './life.ts'
+@@ -258,4 +258,4 @@ export const skillBook = (id: string): Omit<Entity, 'id' | 'place'> => {
+ export const SKILL_BY_ID: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]))
+ 
+ /** The skills one of a profession (and on a path of it) may learn: the shared, the profession's, its path's. */
+-export const skillsForProfession = (profession: string, path?: string): SkillDef[] => SKILLS.filter((s) => (!s.profession || s.profession === profession) && (!s.path || s.path === path))
++export const skillsForProfession = (profession: string, path?: string): SkillDef[] => SKILLS.filter((s) => (!s.profession || s.profession === profession) && onPath(s, path))
+diff --git a/games/openworld/tools/src/art/skill-adv-assassin.ts b/games/openworld/tools/src/art/skill-adv-assassin.ts
+index fcb584fa..39bf2039 100644
+--- a/games/openworld/tools/src/art/skill-adv-assassin.ts
++++ b/games/openworld/tools/src/art/skill-adv-assassin.ts
+@@ -153,6 +153,25 @@ function skull(r: Raster, cx: number, cy: number, s: number, ramp: Ramp, glow?:
+   r.poly([[cx, cy + s * 0.3], [cx - s * 0.13, cy + s * 0.52], [cx + s * 0.13, cy + s * 0.52]], 'b1')
+ }
+ 
++/** A ring of gold with the marks of a binding round it. */
++function sigilRing(r: Raster, cx: number, cy: number, rad: number): void {
++  arc(r, cx, cy, rad, 0, 360, 'g1', 2)
++  arc(r, cx, cy, rad, 0, 360, 'g2', 1)
++  for (let i = 0; i < 8; i++) {
++    const t = (i * Math.PI) / 4
++    r.rect(cx + Math.cos(t) * rad - 1, cy + Math.sin(t) * rad - 1, 3, 3, 'g3')
++  }
++}
++
++/** A demon's horned skull (crimson), its eyes alight. */
++function demonSkull(r: Raster, cx: number, cy: number, s: number): void {
++  for (const d of [-1, 1]) {
++    r.poly([[cx + d * s * 0.5, cy - s * 0.5], [cx + d * s * 1.4, cy - s * 1.5], [cx + d * s * 0.95, cy - s * 0.2]], 'c1')
++    r.poly([[cx + d * s * 0.6, cy - s * 0.55], [cx + d * s * 1.3, cy - s * 1.35], [cx + d * s * 0.9, cy - s * 0.35]], 'c2')
++  }
++  skull(r, cx, cy, s, ['c1', 'c2', 'c3'], 'f3')
++}
++
+ /** A smooth path through points (Catmull-Rom), sampled. */
+ function curve(pts: P[], steps = 6): P[] {
+   const out: P[] = []
+@@ -298,6 +317,181 @@ icon('army-of-the-dead', (r) => {
+   for (const [x, y] of [[8, 14], [32, 8], [56, 16]] as const) sparkle(r, x, y, 2, 'p3', 'p4')
+ })
+ 
++// Drive the Dead: two skulls of the raised and a green arrow thrown on ahead of them
++icon('drive-the-dead', (r) => {
++  skull(r, 16, 22, 8, ['o1', 'o2', 'o3'], 'p3')
++  skull(r, 16, 44, 8, ['o1', 'o2', 'o3'], 'p3')
++  r.outline('k')
++  r.poly([[28, 26], [44, 26], [44, 16], [60, 33], [44, 50], [44, 40], [28, 40]], 'p1')
++  r.poly([[30, 28], [46, 28], [46, 21], [57, 33], [46, 44], [46, 38], [30, 38]], 'p2')
++  r.line(31, 29, 45, 29, 'p3')
++  r.outline('k', ['o1', 'o2', 'o3'])
++})
++
++// Toxic Burst: a drop of poison bursting, its rays and spatter thrown out
++icon('toxic-burst', (r) => {
++  for (let i = 0; i < 12; i++) {
++    const t = (i * Math.PI) / 6
++    const len = i % 2 ? 20 : 28
++    thick(r, [32 + Math.cos(t) * 10, 34 + Math.sin(t) * 10], [32 + Math.cos(t) * len, 34 + Math.sin(t) * len], i % 2 ? 'q2' : 'q3', 2)
++  }
++  ball(r, 32, 34, 12, ['p1', 'p2', 'p3', 'p4'])
++  r.outline('k')
++  for (const [x, y, s] of [[10, 12, 2.5], [54, 14, 2], [8, 54, 2], [56, 52, 2.5]] as const) ball(r, x, y, s, ['p1', 'p2', 'p3'])
++  r.outline('k', ['q2', 'q3'])
++})
++
++// Bone Ward: a round shield of bone, two bones crossed on it
++icon('bone-ward', (r) => {
++  ball(r, 32, 32, 25, ['o1', 'o2', 'o2', 'o3'])
++  arc(r, 32, 32, 21, 0, 360, 'o1', 1)
++  r.outline('k')
++  for (const [a, b] of [[[16, 16], [48, 48]], [[48, 16], [16, 48]]] as [P, P][]) {
++    thick(r, a, b, 'w1', 5)
++    thick(r, a, b, 'o3', 3)
++    for (const q of [a, b]) ball(r, q[0], q[1], 3.5, ['w1', 'o3', 'o3'])
++  }
++  r.outline('k', ['o1', 'o2'])
++  sparkle(r, 54, 8, 2, 'p3', 'p4')
++})
++
++/** A gold badge in the corner: a skill's mastery. */
++function badge(r: Raster): void {
++  ball(r, 50, 50, 9, ['g1', 'g2', 'g3'])
++  r.outline('k')
++  r.rect(48, 44, 4, 12, 'f4')
++  r.rect(44, 48, 12, 4, 'f4')
++}
++
++// Raise Dead: Mastery — the bony hand out of the ground, a gold badge
++icon('raise-dead-plus', (r) => {
++  r.ellipse(28, 54, 22, 7, 'w1')
++  r.ellipse(28, 53, 17, 4, 'b1')
++  thick(r, [25, 52], [24, 34], 'o1', 3)
++  thick(r, [31, 52], [30, 34], 'o2', 3)
++  r.ellipse(27, 30, 7, 5, 'o2')
++  for (const [x0, x1, y1] of [[22, 17, 16], [26, 24, 12], [30, 31, 12], [33, 37, 16]] as const) thick(r, [x0, 27], [x1, y1], 'o2', 2)
++  r.outline('k')
++  badge(r)
++})
++
++// Rot: a skull gone green with rot, flies about it
++icon('rot', (r) => {
++  skull(r, 30, 30, 15, ['q1', 'p1', 'p2'], 'q3')
++  for (const [x, y] of [[24, 22], [36, 18], [30, 36]] as const) r.ellipse(x, y, 2, 1.5, 'q1')
++  r.outline('k')
++  for (const [x, y] of [[50, 12], [56, 22], [10, 16]] as const) {
++    r.rect(x, y, 2, 2, 'b1')
++    r.set(x - 1, y - 1, 'm4')
++    r.set(x + 2, y - 1, 'm4')
++  }
++  drop(r, 48, 50, 2.6, ['p1', 'p2', 'p4'])
++  drop(r, 14, 52, 2, ['p1', 'p2', 'p4'])
++  r.outline('k', ['m4', 'b1'])
++})
++
++// Toxic Burst: Mastery — the bursting drop, a gold badge
++icon('toxic-burst-plus', (r) => {
++  for (let i = 0; i < 12; i++) {
++    const t = (i * Math.PI) / 6
++    thick(r, [28 + Math.cos(t) * 8, 28 + Math.sin(t) * 8], [28 + Math.cos(t) * (i % 2 ? 16 : 23), 28 + Math.sin(t) * (i % 2 ? 16 : 23)], i % 2 ? 'q2' : 'q3', 2)
++  }
++  ball(r, 28, 28, 10, ['p1', 'p2', 'p3', 'p4'])
++  r.outline('k', ['q2', 'q3'])
++  badge(r)
++})
++
++// ================================================================ Hell Sovereign (the Necromancer's own third): crimson, hellfire, the grave's green
++
++// Hell Pact: a scroll of crimson, sealed with a horned skull
++icon('hell-pact', (r) => {
++  r.rect(12, 12, 38, 34, 'r1')
++  r.rect(12, 12, 38, 4, 'c1')
++  r.rect(12, 12, 6, 34, 'r2')
++  r.ellipse(12, 29, 4, 17, 'c1')
++  r.ellipse(50, 29, 4, 17, 'c1')
++  for (const y of [22, 27, 32]) r.line(20, y, 44, y, 'f3')
++  r.outline('k')
++  ball(r, 40, 44, 11, ['g1', 'g2', 'g3'])
++  demonSkull(r, 40, 45, 7)
++  r.outline('k', ['r1', 'r2', 'c1'])
++  sparkle(r, 56, 8, 2, 'f3', 'f4')
++})
++
++// Guard of Hell: a horned skull in a crimson helm, a great blade behind it
++icon('hell-guard', (r) => {
++  blade(r, [14, 58], [54, 8], 3.5, ['s1', 's2', 's3', 's4'])
++  r.outline('k')
++  demonSkull(r, 30, 36, 12)
++  // the helm's brow and cheek guards
++  r.poly([[18, 30], [42, 30], [44, 26], [30, 20], [16, 26]], 'b2')
++  r.line(17, 27, 43, 27, 'b3')
++  r.outline('k')
++  sparkle(r, 54, 54, 2, 'r3', 'f4')
++})
++
++// Pestilence: a dark green cloud raining poison on the ground
++icon('pestilence', (r) => {
++  cloud(r, [[18, 20, 10], [32, 16, 12], [46, 20, 10], [26, 26, 9], [40, 26, 9]], ['q1', 'p1', 'p2'])
++  r.outline('k')
++  for (const [x, y] of [[16, 40], [26, 46], [36, 40], [46, 46], [22, 54], [42, 56]] as const) drop(r, x, y, 2, ['p1', 'p2', 'p4'])
++  r.rect(6, 60, 52, 2, 'w1')
++  r.outline('k', ['w1'])
++})
++
++// Soul Harvest: a scythe, a pale soul drawn up its blade
++icon('soul-harvest', (r) => {
++  thick(r, [14, 58], [40, 10], 'w2', 4)
++  r.line(15, 56, 39, 11, 'w3')
++  arc(r, 26, 14, 18, -20, 110, 's2', 4)
++  arc(r, 26, 14, 18, -10, 100, 's4', 1)
++  r.outline('k')
++  // the soul: a pale flame rising
++  r.poly([[44, 52], [40, 42], [44, 34], [46, 26], [50, 34], [54, 42], [50, 52]], 'd3')
++  r.poly([[46, 50], [43, 42], [46, 36], [47, 30], [49, 36], [51, 42], [49, 50]], 'd4')
++  r.ellipse(47, 46, 2, 2, 's4')
++  r.outline('k', ['w2', 'w3', 's2', 's4'])
++  sparkle(r, 56, 20, 2, 'd4', 's4')
++})
++
++// Plague Lord: a skull green with plague under a gold crown
++icon('plague-lord', (r) => {
++  skull(r, 32, 38, 14, ['q1', 'p1', 'p2'], 'q3')
++  r.outline('k')
++  r.poly([[18, 26], [20, 12], [25, 20], [32, 8], [39, 20], [44, 12], [46, 26]], 'g2')
++  r.poly([[18, 26], [20, 14], [25, 21], [27, 26]], 'g3')
++  r.rect(18, 23, 29, 4, 'g1')
++  r.set(32, 15, 'p4')
++  r.outline('k')
++  drop(r, 54, 52, 2.2, ['p1', 'p2', 'p4'])
++})
++
++// Gate of the Styx: a dark arch of stone, the river's green-red light within, eyes looking out
++icon('gate-of-the-styx', (r) => {
++  r.poly([[8, 60], [8, 26], [14, 12], [32, 4], [50, 12], [56, 26], [56, 60]], 'b2')
++  r.poly([[10, 60], [10, 27], [15, 14], [32, 6], [32, 60]], 'b3')
++  r.poly([[16, 60], [16, 30], [21, 18], [32, 13], [43, 18], [48, 30], [48, 60]], 'r1')
++  r.poly([[20, 60], [20, 32], [24, 22], [32, 18], [40, 22], [44, 32], [44, 60]], 'p1')
++  r.poly([[24, 60], [24, 36], [32, 26], [40, 36], [40, 60]], 'p2')
++  r.outline('k')
++  for (const [x, y] of [[28, 40], [36, 40], [26, 50], [34, 52]] as const) r.rect(x, y, 2, 1, 'r3')
++  for (const y of [20, 34, 48]) r.line(9, y, 15, y, 'b1')
++  for (const y of [20, 34, 48]) r.line(49, y, 55, y, 'b1')
++})
++
++// Dominion of Hell: a black sceptre crowned with a horned skull, hellfire round its head
++icon('dominion-of-hell', (r) => {
++  r.poly([[18, 30], [22, 12], [27, 20], [32, 4], [37, 20], [42, 12], [46, 30]], 'r1')
++  r.poly([[22, 30], [25, 16], [29, 22], [32, 10], [35, 22], [39, 16], [42, 30]], 'r2')
++  r.outline('k')
++  thick(r, [32, 34], [32, 60], 'b2', 4)
++  r.line(31, 36, 31, 59, 'b3')
++  r.rect(26, 40, 13, 3, 'g2')
++  r.outline('k', ['r1', 'r2'])
++  demonSkull(r, 32, 28, 8)
++  r.outline('k', ['r1', 'r2'])
++})
++
+ // ================================================================ the Shadowdancer: indigo, a silver moon
+ 
+ // The path: a crescent moon on an indigo night, a dagger crossed before it
+@@ -394,25 +588,6 @@ icon('thousand-shadows', (r) => {
+ 
+ // ================================================================ the Demon Hunter: crimson, gold sigils, violet hexes
+ 
+-/** A ring of gold with the marks of a binding round it. */
+-function sigilRing(r: Raster, cx: number, cy: number, rad: number): void {
+-  arc(r, cx, cy, rad, 0, 360, 'g1', 2)
+-  arc(r, cx, cy, rad, 0, 360, 'g2', 1)
+-  for (let i = 0; i < 8; i++) {
+-    const t = (i * Math.PI) / 4
+-    r.rect(cx + Math.cos(t) * rad - 1, cy + Math.sin(t) * rad - 1, 3, 3, 'g3')
+-  }
+-}
+-
+-/** A demon's horned skull (crimson), its eyes alight. */
+-function demonSkull(r: Raster, cx: number, cy: number, s: number): void {
+-  for (const d of [-1, 1]) {
+-    r.poly([[cx + d * s * 0.5, cy - s * 0.5], [cx + d * s * 1.4, cy - s * 1.5], [cx + d * s * 0.95, cy - s * 0.2]], 'c1')
+-    r.poly([[cx + d * s * 0.6, cy - s * 0.55], [cx + d * s * 1.3, cy - s * 1.35], [cx + d * s * 0.9, cy - s * 0.35]], 'c2')
+-  }
+-  skull(r, cx, cy, s, ['c1', 'c2', 'c3'], 'f3')
+-}
+-
+ // The path: a demon's horned skull inside a gold binding ring, a dagger through it
+ icon('path-demonhunter', (r) => {
+   sigilRing(r, 32, 34, 25)
+diff --git a/games/openworld/wiki/src/templates.ts b/games/openworld/wiki/src/templates.ts
+index 81b0f9b1..4412fa55 100644
+--- a/games/openworld/wiki/src/templates.ts
++++ b/games/openworld/wiki/src/templates.ts
+@@ -1019,7 +1019,10 @@ function lists(ctx: Ctx, name: string, args: string[], written: string): string
+       if (!list.length) return `<p class="empty">${L('这个分支还没有技能（游戏里显示「技能待设计」）。', 'This branch has no skills yet (the game shows “Skills to be designed”).')}</p>`
+       const nameOf = (id: string) => say(g.skills.find((s) => s.id === id)?.name) || id
+       const profName = (id?: string) => say(g.professions.find((p) => p.id === id)?.name) || ''
+-      const pathName = (s: { profession?: string; path?: string }) => say(g.professions.find((p) => p.id === s.profession)?.paths?.find((x) => x.id === s.path)?.name) || ''
++      const pathName = (s: { profession?: string; path?: string | string[] }) => {
++        const paths = g.professions.find((p) => p.id === s.profession)?.paths ?? []
++        return [s.path ?? []].flat().map((id) => say(paths.find((x) => x.id === id)?.name)).filter(Boolean).join('、')
++      }
+       const head = ['', L('技能', 'Skill'), ...(whose ? [L('职业', 'Profession'), L('分支', 'Path')] : []), L('前置', 'Requires'), L('点数', 'Points'), L('类型', 'Type'), L('效果', 'Effect')]
+       return table(head, list.map((s) => [fit(iconOf(s.icon), 40), `<b id="${escapeAttr(skillAnchor(say(s.name)))}">${esc(say(s.name))}</b>`, ...(whose ? [esc(profName(s.profession)), esc(pathName(s))] : []), join((s.requires ?? []).map(nameOf)), String(s.cost ?? 1), s.active ? L('主动', 'Active') : s.ability ? L('能力', 'Ability') : L('加成', 'Bonus'), esc(say(s.doc))]))
+     }
+diff --git a/packages/engine/src/progression.ts b/packages/engine/src/progression.ts
+index b45da901..1715d036 100644
+--- a/packages/engine/src/progression.ts
++++ b/packages/engine/src/progression.ts
+@@ -43,9 +43,14 @@ export function skillsOf(e: Entity): string[] {
+ 
+ export type LearnRefusal = 'learned' | 'profession' | 'path' | 'tier' | 'requires' | 'points'
+ 
++/** Is a skill one of this path's (or of no path)? */
++export function onPath(def: Pick<SkillDef, 'path'>, path: unknown): boolean {
++  return !def.path || (Array.isArray(def.path) ? def.path.includes(path as string) : def.path === path)
++}
++
+ /** A path's skill, or the mastery's, for one not on that path or not advanced so far (docs/advancement.md). */
+ function advancementRefusal(e: Entity, def: SkillDef): LearnRefusal | undefined {
+-  if (def.path && def.path !== e.props?.path) return 'path'
++  if (!onPath(def, e.props?.path)) return 'path'
+   if (def.tier && Number(e.props?.advancement ?? 1) < def.tier) return 'tier'
+   return undefined
+ }
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 7a662d92..d82ee546 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -727,7 +727,7 @@ export interface CombatState {
+   /** Envenom: so many more blows open a bleed. */
+   envenomHits?: number
+   /** Arrow Rain: volleys still to fall on a 3×3 around (x, y), the next at tick `next`. */
+-  rain?: { map: string; x: number; y: number; next: number; left: number; power: number; element?: string; radius?: number; afflict?: string; ticks?: number }
++  rain?: { map: string; x: number; y: number; next: number; left: number; power: number; element?: string; look?: string; radius?: number; afflict?: string; ticks?: number }
+   /** Iron Guard: blows taken much lighter, steps slower, until this tick. Hawk Eye: reach and criticals, until this tick. */
+   ironUntil?: number
+   aimUntil?: number
+@@ -1452,8 +1452,9 @@ export interface SkillDef {
+   branch: string
+   /** Only this profession may learn/use the node; absent means a shared skill. */
+   profession?: string
+-  /** Only one on this path of its profession (the second advancement, docs/advancement.md) may learn it. */
+-  path?: string
++  /** Only one on this path of its profession (the second advancement, docs/advancement.md) may learn it; or on one of
++   * these paths (a mastery some paths share, another path having a third of its own). */
++  path?: string | string[]
+   /** Only one advanced this far (the actor's `advancement`: 1 a profession, 2 a path, 3 the mastery) may learn it. */
+   tier?: number
+   /** A passive that pays under a condition (docs/advancement.md §4): read by the classes module's combat, no code of its own. */
+@@ -1570,6 +1571,9 @@ export interface ActiveDef {
+   sure?: boolean
+   /** How far its blow drives the struck back (a Wind Arrow). */
+   push?: number
++  /** The colours its effects are drawn in (the renderer's skill effects: necro, poison, hell, shadow, hex, holy, fire,
++   * frost, storm, blood, steel, war, thorn, beast, wind, earth, arcane); by its element or profession when none. */
++  look?: string
+ }
+ 
+ /** A set of gear: its pieces carry `props.set: id`; worn together they give its bonuses. */
+diff --git a/packages/format/schema/game.schema.json b/packages/format/schema/game.schema.json
+index 6447a68c..6f036413 100644
+--- a/packages/format/schema/game.schema.json
++++ b/packages/format/schema/game.schema.json
+@@ -2529,6 +2529,9 @@
+             "element": {
+               "type": "string"
+             },
++            "look": {
++              "type": "string"
++            },
+             "radius": {
+               "type": "number"
+             },
+diff --git a/packages/format/schema/map.schema.json b/packages/format/schema/map.schema.json
+index 8b991b5d..cae70dc1 100644
+--- a/packages/format/schema/map.schema.json
++++ b/packages/format/schema/map.schema.json
+@@ -2995,6 +2995,9 @@
+             "element": {
+               "type": "string"
+             },
++            "look": {
++              "type": "string"
++            },
+             "radius": {
+               "type": "number"
+             },
+diff --git a/packages/format/schema/person.schema.json b/packages/format/schema/person.schema.json
+index 185ec5a4..40269be7 100644
+--- a/packages/format/schema/person.schema.json
++++ b/packages/format/schema/person.schema.json
+@@ -2583,6 +2583,9 @@
+             "element": {
+               "type": "string"
+             },
++            "look": {
++              "type": "string"
++            },
+             "radius": {
+               "type": "number"
+             },
+diff --git a/packages/modules/src/classes/actives.ts b/packages/modules/src/classes/actives.ts
+index 950bdad5..88eaaad3 100644
+--- a/packages/modules/src/classes/actives.ts
++++ b/packages/modules/src/classes/actives.ts
+@@ -78,6 +78,15 @@ export function effectiveActive(eng: Engine, e: Entity, def: SkillDef): ActiveDe
+ let landed = false
+ /** The skill being cast (castSkill sets it): what a buff and a mark are kept under. */
+ let casting = ''
++/** The colours its effects are drawn in (ActiveDef.look; the renderer's skill effects). */
++let look = 'arcane'
++
++const ELEMENT_LOOK: Record<string, string> = { fire: 'fire', ice: 'frost', lightning: 'storm' }
++const PROFESSION_LOOK: Record<string, string> = { assassin: 'shadow', warrior: 'steel', ranger: 'wind', mage: 'arcane' }
++/** A skill's look: its own, else its element's, its kind's (a mend's light, a gale's wind), its profession's. */
++export function lookOf(def: SkillDef, a: ActiveDef = def.active!): string {
++  return a.look ?? (a.element && ELEMENT_LOOK[a.element]) ?? (a.kind === 'mend' ? 'holy' : a.kind === 'haste' ? 'wind' : undefined) ?? PROFESSION_LOOK[def.profession ?? ''] ?? 'steel'
++}
+ 
+ /** Cast a skill: what it does, then it rests. False when it cannot be cast, or finds nothing to act on (no cooldown then). */
+ export function castSkill(eng: Engine, e: Entity, id: string): boolean {
+@@ -86,7 +95,11 @@ export function castSkill(eng: Engine, e: Entity, id: string): boolean {
+   const a = effectiveActive(eng, e, def!)
+   landed = false
+   casting = id
++  look = lookOf(def!, a)
++  const from = at(e)
+   if (!CAST[a.kind](eng, e, a)) return false
++  // the cast itself: a ring at the caster's feet in the skill's colours, where it was cast from
++  if (from) fx(eng, `cast:${look}`, from.map, from.x, from.y, e.id)
+   const state = (e.combat ??= {})
+   state.casts = (state.casts ?? 0) + 1
+   // Ascendance: each cast +10% damage for 4 s, three times
+@@ -123,10 +136,19 @@ export function onDefeat(eng: Engine, a: Entity): void {
+   const felled = a.combat?.felled
+   if (has(a, 'carnage') && w.num(a, 'hp') < w.num(a, 'maxHp'))
+     eng.script([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'mend', amount: Math.max(1, Math.ceil(w.num(a, 'maxHp') * 0.04)) } }], { target: { e: a.id } }, 'skill')
+-  const burster = has(a, 'corpse-burst') ? a : summonerOf(w, a)
++  // (Soul Harvest: a felling by the dead mends their raiser and brings its skills a second nearer)
++  const raiser = summonerOf(w, a)
++  if (raiser && has(raiser, 'soul-harvest')) {
++    if (w.num(raiser, 'hp') < w.num(raiser, 'maxHp')) eng.script([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'mend', amount: 3 } }], { target: { e: raiser.id } }, 'skill')
++    hasten(eng, raiser, 10)
++    // (the soul flown home to its raiser)
++    const home = at(raiser)
++    if (felled && felled.tick === w.state.tick && home && home.map === felled.map) fx(eng, `soul:hell:${home.x - felled.x}:${home.y - felled.y}`, felled.map, felled.x, felled.y)
++  }
++  const burster = has(a, 'corpse-burst') ? a : raiser
+   if (felled && felled.tick === w.state.tick && felled.poisoned && burster && has(burster, 'corpse-burst')) {
+-    fx(eng, 'explosion', felled.map, felled.x, felled.y)
+-    for (const v of w.entitiesOnMap(felled.map).filter((v) => v.id !== felled.id && foe(eng, burster, v) && dist(felled, at(v) ?? felled) <= 2)) blow(eng, burster, v, { kind: 'detonate', cooldown: 0, afflict: 'poisoned', ticks: 30 }, 0.6)
++    fx(eng, 'burst:poison:2', felled.map, felled.x, felled.y)
++    for (const v of w.entitiesOnMap(felled.map).filter((v) => v.id !== felled.id && foe(eng, burster, v) && dist(felled, at(v) ?? felled) <= 2)) blow(eng, burster, v, { kind: 'detonate', cooldown: 0, afflict: 'poisoned', ticks: 30, look: 'poison' }, 0.6)
+   }
+   if (felled && felled.tick === w.state.tick && felled.marked && has(a, 'death-mark')) for (const k of knownActives(eng, a)) eng.setCooldown(castKey(k.id, a.id), 0)
+ }
+@@ -223,6 +245,8 @@ function blow(eng: Engine, a: Entity, v: Entity, def: ActiveDef, mult = def.powe
+   const q = at(v)
+   const far = q ? dist(p, q) : 1
+   const before = w.num(v, 'hp')
++  // (a skill with colours of its own lands in them)
++  if (def.look && q) fx(eng, `impact:${def.look}`, q.map, q.x, q.y)
+   // Elementalist: what carries an element strikes harder
+   if (def.element && has(a, 'elementalist')) mult *= 1.15
+   // Doctrine (a set's power): a skill's blows strike a quarter harder; the advancements' skill damage; Arcane Mastery's element
+@@ -266,7 +290,10 @@ function leap(eng: Engine, a: Entity, to: { x: number; y: number }): boolean {
+   const p = at(a)!
+   eng.act('move', a.id, { e: a.id }, { instrument: null, params: { map: p.map, x: to.x, y: to.y, dash: true } })
+   const now = at(a)
+-  return !!now && now.x === to.x && now.y === to.y
++  const done = !!now && now.x === to.x && now.y === to.y
++  // (an afterimage along the way, in the skill's colours)
++  if (done) fx(eng, `trail:${look}:${to.x - p.x}:${to.y - p.y}`, p.map, p.x, p.y, a.id)
++  return done
+ }
+ 
+ /** The farthest cell along the facing (up to `range`) the caster may land on; through creatures when `through`. */
+@@ -295,7 +322,7 @@ const square = (c: { x: number; y: number }, r = 1) => [c, ...around(c, r)]
+ function burst(eng: Engine, a: Entity, def: ActiveDef): void {
+   if (!def.power || !def.radius) return
+   const p = at(a)!
+-  for (const c of around(p, def.radius)) fx(eng, 'dust', p.map, c.x, c.y)
++  fx(eng, `burst:${look}:${def.radius}`, p.map, p.x, p.y)
+   for (const v of foesOn(eng, a, around(p, def.radius))) blow(eng, a, v, def)
+ }
+ 
+@@ -318,8 +345,8 @@ export function rainTick(eng: Engine, active: string): void {
+       continue
+     }
+     const area = square(r, r.radius ?? 1)
+-    for (const c of area) r.element === 'lightning' ? fx(eng, 'sparks', r.map, c.x, c.y) : r.element === 'fire' ? fx(eng, 'explosion', r.map, c.x, c.y) : r.element === 'ice' ? fx(eng, 'frost', r.map, c.x, c.y) : fx(eng, 'bolt:none:down:1:arrow', r.map, c.x, c.y - 1)
+-    for (const v of foesOn(eng, e, area)) blow(eng, e, v, { kind: 'rain', cooldown: 0, ...(r.element && { element: r.element }), ...(r.afflict && { afflict: r.afflict, ticks: r.ticks }) }, r.power)
++    for (const c of area) r.element === 'lightning' ? fx(eng, 'sparks', r.map, c.x, c.y) : r.element === 'fire' ? fx(eng, 'explosion', r.map, c.x, c.y) : r.element === 'ice' ? fx(eng, 'frost', r.map, c.x, c.y) : r.look ? fx(eng, `fall:${r.look}`, r.map, c.x, c.y) : fx(eng, 'bolt:none:down:1:arrow', r.map, c.x, c.y - 1)
++    for (const v of foesOn(eng, e, area)) blow(eng, e, v, { kind: 'rain', cooldown: 0, ...(r.element && { element: r.element }), ...(r.look && { look: r.look }), ...(r.afflict && { afflict: r.afflict, ticks: r.ticks }) }, r.power)
+     r.left -= 1
+     r.next = w.state.tick + 10
+     if (r.left <= 0) delete e.combat!.rain
+@@ -500,7 +527,8 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     const line = def.pattern === 'around' ? undefined : ray(eng, a, p, dir, reach(eng, a, def))
+     const c = !line ? p : line.first ? at(line.first)! : line.end
+     if (!c) return false
+-    ;(a.combat ??= {}).rain = { map: p.map, x: c.x, y: c.y, next: eng.world.state.tick, left: def.count ?? 3, power: def.power ?? 0.6, ...(def.element && { element: def.element }), ...(def.radius && { radius: def.radius }), ...(def.afflict && { afflict: def.afflict, ticks: def.ticks }) }
++    // (what falls: its element's, else arrows when it looses them, else its own look's — a Pestilence's poison —, else arrows)
++    ;(a.combat ??= {}).rain = { map: p.map, x: c.x, y: c.y, next: eng.world.state.tick, left: def.count ?? 3, power: def.power ?? 0.6, ...(def.element && { element: def.element }), ...(def.look && def.missile !== 'arrow' && { look: def.look }), ...(def.radius && { radius: def.radius }), ...(def.afflict && { afflict: def.afflict, ticks: def.ticks }) }
+     return true
+   },
+ 
+@@ -518,7 +546,9 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+   },
+   nova: (eng, a, def) => {
+     const p = at(a)!
+-    for (const c of around(p, def.range ?? 2)) if (Math.abs(c.x - p.x) + Math.abs(c.y - p.y) <= (def.range ?? 2) + 1) fx(eng, 'frost', p.map, c.x, c.y)
++    // a shockwave in its colours (a Frost Nova's frost on every cell it reaches as well)
++    fx(eng, `burst:${look}:${def.range ?? 2}`, p.map, p.x, p.y)
++    if (def.element === 'ice' || !def.look) for (const c of around(p, def.range ?? 2)) if (Math.abs(c.x - p.x) + Math.abs(c.y - p.y) <= (def.range ?? 2) + 1) fx(eng, 'frost', p.map, c.x, c.y)
+     for (const v of foesOn(eng, a, around(p, def.range ?? 2))) blow(eng, a, v, def)
+     return true
+   },
+@@ -615,7 +645,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     }
+     ;((a.combat ??= {}).buffs ??= {})[casting] = w.state.tick + (def.ticks ?? 50)
+     const p = at(a)!
+-    fx(eng, def.cost ? 'hit' : 'sparkle', p.map, p.x, p.y)
++    fx(eng, `aura:${look}`, p.map, p.x, p.y, a.id)
+     return true
+   },
+   /** A hazard of the game's laid on a pattern (a line ahead, the 3×3 ahead, a ring round one, one cell ahead, round one). */
+@@ -636,6 +666,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     for (const c of cells) {
+       if (!w.inBounds(p.map, c.x, c.y) || w.blocked(p.map, c.x, c.y, undefined, p.z ?? 0)) continue
+       eng.script([{ op: 'spawn', type: def.leaves, at: 'target', owner: 'actor' }], { target: w.cellRef(p.map, c.x, c.y), actor: { e: a.id } }, 'skill')
++      fx(eng, `zone:${look}`, p.map, c.x, c.y)
+       laid++
+     }
+     // what the caster takes as it lays it (a Crown of Thorns' guard)
+@@ -653,7 +684,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     const struck = burst.length ? burst : r <= 1 ? near.slice(0, 1) : []
+     for (const v of struck) {
+       const q = at(v)!
+-      fx(eng, def.status === 'burning' || def.element === 'fire' ? 'explosion' : 'hit', q.map, q.x, q.y)
++      fx(eng, def.status === 'burning' || def.element === 'fire' ? 'explosion' : `burst:${look}:0`, q.map, q.x, q.y)
+       blow(eng, a, v, burst.includes(v) ? def : { ...def, status: undefined, kind: 'cleave' }, burst.includes(v) ? def.power : (def.power ?? 1) / 2.5)
+     }
+     return struck.length > 0
+@@ -669,6 +700,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     if (to && (to.x !== p.x || to.y !== p.y) && !leap(eng, a, to)) return false
+     const now = at(a)!
+     for (const c of square(now)) fx(eng, 'dust', now.map, c.x, c.y)
++    fx(eng, `burst:${look}:1`, now.map, now.x, now.y)
+     for (const v of foesOn(eng, a, around(now, 1))) blow(eng, a, v, def)
+     return true
+   },
+@@ -679,31 +711,36 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     const p = at(a)!
+     if (!def.creature) return false
+     burst(eng, a, def)
+-    // it grows with the one who calls it (its kind's numbers at level 1, a sixth more each level), bound stronger
++    // it grows with the one who calls it (its kind's numbers at level 1, a sixth more each level), bound stronger (Pack
++    // Bond, a Grave Pact), a Hell Pact stronger again
+     const bond = has(a, 'pack-bond') || has(a, 'grave-pact')
++    const hell = has(a, 'hell-pact') ? 1.3 : 1
+     const kind = w.onto.resolve(def.creature).props
+     const grow = 1 + (w.num(a, 'level', 1) - 1) / 6
+-    const hp = Math.round(Number(kind.maxHp ?? 20) * grow * (bond ? 1.5 : 1))
+-    const atk = Math.round(Number(kind.atk ?? 3) * grow * (bond ? 1.3 : 1))
++    const hp = Math.round(Number(kind.maxHp ?? 20) * grow * (bond ? 1.5 : 1) * hell)
++    const atk = Math.round(Number(kind.atk ?? 3) * grow * (bond ? 1.3 : 1) * hell)
+     for (let i = 0; i < (def.count ?? 1); i++) {
+       const c = around(p, 1).find((q) => w.walkable(p.map, q.x, q.y, a.id)) ?? p
+       eng.script([{ op: 'spawn', type: def.creature, at: 'target', props: { companion: a.id, summoner: a.id, hp, maxHp: hp, atk } }], { target: w.cellRef(p.map, c.x, c.y) }, 'skill')
+-      fx(eng, 'poof', p.map, c.x, c.y)
++      // (the ground opening for what is raised, in the skill's colours)
++      fx(eng, `rise:${look}`, p.map, c.x, c.y)
+     }
+     return true
+   },
+-  /** The caster's summoned creature leaps on the foe ahead and strikes it (a Sic). */
++  /** The caster's summoned creature (the nearest `count` of them) leaps on the foe ahead and strikes it (a Sic, a Drive the Dead). */
+   command: (eng, a, def) => {
+     const w = eng.world
+     const p = at(a)!
+     const line = ray(eng, a, p, a.facing ?? 'down', reach(eng, a, def))
+     const v = line.first
+-    const beast = w.entitiesOnMap(p.map).filter((h) => h.props?.summoner === a.id && w.num(h, 'hp') > 0).sort((h, k) => dist(at(h) ?? p, p) - dist(at(k) ?? p, p))[0]
+-    if (!v || !beast) return false
++    const beasts = w.entitiesOnMap(p.map).filter((h) => h.props?.summoner === a.id && w.num(h, 'hp') > 0).sort((h, k) => dist(at(h) ?? p, p) - dist(at(k) ?? p, p)).slice(0, def.count ?? 1)
++    if (!v || !beasts.length) return false
+     const q = at(v)!
+-    const spot = around(q, 1).find((c) => w.walkable(p.map, c.x, c.y, beast.id))
+-    if (spot) leap(eng, beast, spot)
+-    blow(eng, beast, v, def)
++    for (const beast of beasts) {
++      const spot = around(q, 1).find((c) => w.walkable(p.map, c.x, c.y, beast.id))
++      if (spot) leap(eng, beast, spot)
++      blow(eng, beast, v, def)
++    }
+     return true
+   },
+   /** The nearest foe (or the one ahead, struck) takes more from the caster a while (a Death Mark, a Sunder). */
+@@ -719,7 +756,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     if (!v) return false
+     ;(a.combat ??= {}).mark = { target: v.id, until: w.state.tick + (def.ticks ?? 80), damage: def.buff?.damage ?? 0.3, skill: casting }
+     const q = at(v)!
+-    fx(eng, 'sparks', q.map, q.x, q.y)
++    fx(eng, `mark:${look}`, q.map, q.x, q.y)
+     if (def.power) blow(eng, a, v, def)
+     return true
+   },
+@@ -730,7 +767,8 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     // (dazed a moment: the buff's while is the caster's, not theirs)
+     for (const v of near) blow(eng, a, v, { ...def, ticks: 5 })
+     ;((a.combat ??= {}).buffs ??= {})[casting] = eng.world.state.tick + (def.ticks ?? 40)
+-    fx(eng, 'gust', p.map, p.x, p.y)
++    fx(eng, `burst:${look}:${def.range ?? 3}`, p.map, p.x, p.y)
++    fx(eng, `aura:${look}`, p.map, p.x, p.y, a.id)
+     return true
+   },
+   /** A ward that takes so much of one's health in harm before one does, a while (a Mana Ward). */
+@@ -740,7 +778,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+     state.ward = Math.ceil(w.num(a, 'maxHp', 1) * (def.power ?? 0.3))
+     state.wardUntil = w.state.tick + (def.ticks ?? 60)
+     const p = at(a)!
+-    fx(eng, 'sparkle', p.map, p.x, p.y)
++    fx(eng, `aura:${look}`, p.map, p.x, p.y, a.id)
+     return true
+   },
+   /** Every other skill's rest cut by a share (a Time Warp). */
+@@ -753,7 +791,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
+       if (left > 0) eng.setCooldown(key, Math.round(left * (1 - (def.power ?? 0.5))))
+     }
+     const p = at(a)!
+-    fx(eng, 'sparkle', p.map, p.x, p.y)
++    fx(eng, `aura:${look}`, p.map, p.x, p.y, a.id)
+     return true
+   },
+ }
+diff --git a/packages/modules/src/classes/profession.ts b/packages/modules/src/classes/profession.ts
+index d8d71e0b..1980dc53 100644
+--- a/packages/modules/src/classes/profession.ts
++++ b/packages/modules/src/classes/profession.ts
+@@ -10,7 +10,7 @@
+ // shield in the off hand: the `arm` slot). Every other weapon is common to all and takes no
+ // profession's talents.
+ 
+-import { OFFHAND, grantBase, offhandOf, skillTag, skillsOf, type Entity, type SkillDef, type Text, type World } from '@openworld/engine'
++import { OFFHAND, grantBase, offhandOf, onPath, skillTag, skillsOf, type Entity, type SkillDef, type Text, type World } from '@openworld/engine'
+ 
+ /** The level from which a trainer will take you on. */
+ export const PROFESSION_LEVEL = 5
+@@ -28,8 +28,9 @@ export interface PathDef {
+   name: Text
+   doc: Text
+   icon?: string
+-  /** The third advancement's name and picture on this path (its skills stay the profession's mastery). */
+-  third?: { name: Text; icon?: string }
++  /** The third advancement's name and picture on this path (its skills the profession's mastery, or the path's own:
++   * tier-3 skills on this path). */
++  third?: { name: Text; doc?: Text; icon?: string }
+ }
+ 
+ export interface ProfessionDef {
+@@ -50,7 +51,7 @@ export interface ProfessionDef {
+ export function thirdOf(def: ProfessionDef | undefined, path?: string): { name: Text; doc: Text; icon?: string } | undefined {
+   if (!def?.mastery) return undefined
+   const third = def.paths?.find((p) => p.id === path)?.third
+-  return third ? { ...def.mastery, name: third.name, icon: third.icon ?? def.mastery.icon } : def.mastery
++  return third ? { name: third.name, doc: third.doc ?? def.mastery.doc, icon: third.icon ?? def.mastery.icon } : def.mastery
+ }
+ 
+ export type ProfessionRefusal = 'unknown' | 'same' | 'level' | 'trainer'
+@@ -182,7 +183,8 @@ export function chooseProfession(w: World, e: Entity, def: ProfessionDef, skills
+ export function advance(w: World, e: Entity, tier: number, path: string | undefined, skills: SkillDef[]): number {
+   let given = 0
+   if (tier === 2) {
+-    if (pathOf(w, e)) given += refundProfessionSkills(w, e, skills, (def) => !!def.path)
++    // (what is not the new path's: a mastery the new path shares is kept)
++    if (pathOf(w, e)) given += refundProfessionSkills(w, e, skills, (def) => !!def.path && !onPath(def, path))
+     w.setProp(e, 'path', path)
+   }
+   if (advancementOf(w, e) < tier) {
+diff --git a/packages/runtime/src/bundle.ts b/packages/runtime/src/bundle.ts
+index 0813bf47..ccd088ca 100644
+--- a/packages/runtime/src/bundle.ts
++++ b/packages/runtime/src/bundle.ts
+@@ -5,7 +5,7 @@
+ // here in the page and in the worker alike.
+ 
+ import { gameDefOf, type Bundle } from '@openworld/format'
+-import type { Look, LookTable, PlacementRecipe, Recipe, SkillDef, Text } from '@openworld/engine'
++import { onPath, type Look, type LookTable, type PlacementRecipe, type Recipe, type SkillDef, type Text } from '@openworld/engine'
+ import { thirdOf } from '@openworld/modules'
+ import type { Catalog } from './assets/types.ts'
+ import { pageUrl } from './game.ts'
+@@ -91,7 +91,7 @@ export function clientGameOf(b: Bundle, url: string): ClientGame {
+           : x.id === 'mastery' && third ? { ...x, icon: third.icon ?? x.icon, name: third.name as typeof x.name }
+           : x)
+       },
+-      forProfession: (p, path) => (skills.all ?? []).filter((s) => (!s.profession || s.profession === p) && (!s.path || s.path === path)),
++      forProfession: (p, path) => (skills.all ?? []).filter((s) => (!s.profession || s.profession === p) && onPath(s, path)),
+     },
+     boons: c.boons ?? {},
+     looks: {
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 963edac6..4c3d7870 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -24,6 +24,7 @@ const STOREY_LIFT = T
+ import type { ActorDef, Catalog, SpriteDef } from '../assets/types.ts'
+ import { DIR_COL, actorFrames, assetUrl, fxAnim, preloadCatalog, spriteFrames } from './assets.ts'
+ import { BossAnimationClock, bossAnimationFrame } from './boss-animation.ts'
++import { SkillFx } from './skillfx.ts'
+ import { isStripBoss } from '../assets/bosses.ts'
+ import { previewBoss, type BossPreviewMode } from '../boss-preview.ts'
+ 
+@@ -193,6 +194,8 @@ export class WorldScene extends Phaser.Scene {
+   private rainG?: Phaser.GameObjects.Graphics
+   private fogR?: Phaser.GameObjects.Rectangle
+   private flash?: Phaser.GameObjects.Rectangle
++  /** The skills' own effects, drawn by code (skillfx.ts). */
++  private skillFx = new SkillFx({ scene: this, viewOf: (id) => (id ? this.views.get(id) : undefined), sfx: (name, volume) => this.sfx(name, volume) })
+   private drops: { x: number; y: number; v: number; len: number }[] = []
+   private weather = 'sun'
+   private playerId = 'player'
+@@ -2590,6 +2593,8 @@ export class WorldScene extends Phaser.Scene {
+         this.tweens.add({ targets: p, x: x + dx * len * T, y: y + dy * len * T, duration: 45 * len + 40, onComplete: () => p.destroy() })
+         return
+       }
++      // the skills' own (skillfx.ts): a cast's ring, a shockwave, a sigil, the ground opening, an afterimage …
++      if (this.skillFx.play(kind, [a, b, c, d], fx.x, fx.y, fx.who)) return
+       // Authored effects may have a namespaced key (sin:greed:stamp); keep the
+       // complete key before falling back to the legacy colon-argument convention.
+       const definition = catalog().fx[fx.fx]
+diff --git a/packages/runtime/src/render/skillfx.ts b/packages/runtime/src/render/skillfx.ts
+new file mode 100644
+index 00000000..77f4a417
+--- /dev/null
++++ b/packages/runtime/src/render/skillfx.ts
+@@ -0,0 +1,322 @@
++// The skills' own effects (docs/advancement.md §4), drawn by code rather than from sheets: a ring at the caster's feet
++// as it casts, a shockwave, a sigil flaring on the ground, the ground opening for what is raised, an afterimage along a
++// dash, a mark closing on a foe, an aura round one who takes a buff, poison falling, a blow landing, a soul flown home
++// — each in its skill's colours (ActiveDef.look). The worker names them as vfx: `cast:necro`, `burst:hell:2`,
++// `trail:shadow:3:0`, `soul:hell:-2:1` (the last two a way in cells from where it starts).
++
++import Phaser from 'phaser'
++import { T } from '../assets/ground.ts'
++
++/** What a look's motes are: lights, embers rising, shards flung, leaves, drops, sparks. */
++type Mote = 'light' | 'ember' | 'shard' | 'leaf' | 'drop' | 'spark'
++
++interface Look {
++  main: number
++  light: number
++  dark: number
++  mote: Mote
++  /** The sound a burst of it makes (the catalogue's sfx). */
++  sound: string
++}
++
++export const LOOKS: Record<string, Look> = {
++  necro: { main: 0x6fd17a, light: 0xd8ffd2, dark: 0x1d3a24, mote: 'shard', sound: 'impact' },
++  poison: { main: 0x9be15d, light: 0xeaffc4, dark: 0x2f4a12, mote: 'drop', sound: 'water' },
++  hell: { main: 0xff4a2e, light: 0xffc27a, dark: 0x3a0806, mote: 'ember', sound: 'fire' },
++  shadow: { main: 0x8f7cff, light: 0xe2dcff, dark: 0x1a1430, mote: 'light', sound: 'wind' },
++  hex: { main: 0xb07cff, light: 0xffe39a, dark: 0x2a1640, mote: 'spark', sound: 'cast' },
++  holy: { main: 0xffe27a, light: 0xfffbe0, dark: 0x6a4c10, mote: 'light', sound: 'heal' },
++  fire: { main: 0xff8a24, light: 0xffe08a, dark: 0x4a1606, mote: 'ember', sound: 'fire' },
++  frost: { main: 0x9fdcff, light: 0xf0fbff, dark: 0x1c3a52, mote: 'shard', sound: 'ice' },
++  storm: { main: 0xbfe3ff, light: 0xffffff, dark: 0x1e2a4a, mote: 'spark', sound: 'thunder' },
++  blood: { main: 0xe0383a, light: 0xffb4a8, dark: 0x3a0a0e, mote: 'drop', sound: 'hit' },
++  steel: { main: 0xdfe6ee, light: 0xffffff, dark: 0x3a4250, mote: 'spark', sound: 'hit' },
++  war: { main: 0xffc04a, light: 0xfff2c4, dark: 0x4a2a08, mote: 'spark', sound: 'impact' },
++  thorn: { main: 0x7cc25a, light: 0xd6f5b0, dark: 0x3a2412, mote: 'leaf', sound: 'impact' },
++  beast: { main: 0xd8a35a, light: 0xfff0cc, dark: 0x3a2610, mote: 'leaf', sound: 'howl' },
++  wind: { main: 0xa8f0d8, light: 0xf0fff8, dark: 0x1e4a40, mote: 'leaf', sound: 'wind' },
++  earth: { main: 0xc09060, light: 0xf0d8b0, dark: 0x3a2814, mote: 'shard', sound: 'impact' },
++  arcane: { main: 0x9fb8ff, light: 0xeef2ff, dark: 0x1e2450, mote: 'light', sound: 'cast' },
++}
++
++/** The effects this file draws, by the vfx name's first part. */
++export const SKILL_FX = new Set(['cast', 'burst', 'rise', 'zone', 'mark', 'trail', 'aura', 'fall', 'impact', 'soul'])
++
++/** What the scene lends the effects: the one drawn for an id (its root at its feet, its body), and its sounds. */
++export interface FxStage {
++  scene: Phaser.Scene
++  viewOf(id?: string): { root: Phaser.GameObjects.Container; body: Phaser.GameObjects.Sprite } | undefined
++  sfx(name: string, volume: number): void
++}
++
++/** Over the ground, under what stands (depth.ts: decals −50, what lies flat −45, a floor −44). */
++const GROUND = -43
++/** With the other effects, over everything that stands. */
++const AIR = 1e6
++
++export class SkillFx {
++  constructor(private stage: FxStage) {}
++
++  private get scene(): Phaser.Scene {
++    return this.stage.scene
++  }
++
++  /** Draw one; false when the name is not one of these (the scene falls back on its sheets). */
++  play(kind: string, args: string[], cx: number, cy: number, who?: string): boolean {
++    if (!SKILL_FX.has(kind)) return false
++    const look = LOOKS[args[0]] ?? LOOKS.arcane
++    // the cell's middle, and its feet (where one standing in it touches the ground)
++    const x = cx * T + T / 2
++    const y = cy * T + T / 2
++    const n = (i: number) => Number(args[i]) || 0
++    if (kind === 'cast') this.cast(look, x, y, who)
++    else if (kind === 'burst') this.burst(look, x, y, n(1))
++    else if (kind === 'rise') this.rise(look, x, y)
++    else if (kind === 'zone') this.zone(look, x, y)
++    else if (kind === 'mark') this.mark(look, x, y)
++    else if (kind === 'trail') this.trail(look, x, y, n(1) * T, n(2) * T, who)
++    else if (kind === 'aura') this.aura(look, x, y, who)
++    else if (kind === 'fall') this.fall(look, x, y)
++    else if (kind === 'impact') this.impact(look, x, y)
++    else if (kind === 'soul') this.soul(look, x, y, n(1) * T, n(2) * T)
++    return true
++  }
++
++  // ---------------------------------------------------------------- the pieces they are made of
++
++  private glow(x: number, y: number, color: number, scale: number, depth = AIR): Phaser.GameObjects.Image {
++    return this.scene.add.image(x, y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(color).setScale(scale).setDepth(depth)
++  }
++
++  /** A ring lying on the ground (flattened), grown from one radius to another and faded. */
++  private ring(x: number, y: number, from: number, to: number, color: number, duration: number, width = 2, delay = 0, depth = GROUND): void {
++    const r = this.scene.add.circle(x, y, from, color, 0).setStrokeStyle(width, color, 1).setScale(1, 0.55).setDepth(depth).setAlpha(delay ? 0 : 1)
++    this.scene.tweens.add({ targets: r, scaleX: to / from, scaleY: (to / from) * 0.55, alpha: { from: 1, to: 0 }, delay, duration, ease: 'Cubic.easeOut', onComplete: () => r.destroy() })
++  }
++
++  /** One mote of a look, flown from a point by a way, fading. */
++  private mote(look: Look, x: number, y: number, dx: number, dy: number, duration: number, delay = 0): void {
++    const s = this.scene
++    const c = Math.random() < 0.6 ? look.main : look.light
++    let m: Phaser.GameObjects.Shape
++    if (look.mote === 'shard') m = s.add.rectangle(x, y, 1.5, 4, look.light).setAngle(Math.random() * 180)
++    else if (look.mote === 'leaf') m = s.add.ellipse(x, y, 3, 2, c).setAngle(Math.random() * 180)
++    else if (look.mote === 'spark') m = s.add.rectangle(x, y, 1, 3, look.light).setAngle((Math.atan2(dy, dx) * 180) / Math.PI + 90)
++    else if (look.mote === 'drop') m = s.add.circle(x, y, 1.3 + Math.random(), c)
++    else if (look.mote === 'ember') m = s.add.rectangle(x, y, 2, 2, Math.random() < 0.5 ? look.main : look.light)
++    else m = s.add.circle(x, y, 1 + Math.random() * 1.2, c)
++    if (look.mote !== 'shard' && look.mote !== 'drop' && look.mote !== 'leaf') m.setBlendMode(Phaser.BlendModes.ADD)
++    m.setDepth(AIR).setAlpha(delay ? 0 : 1)
++    // shards and drops fall back as they go; the rest drift on
++    const heavy = look.mote === 'shard' || look.mote === 'drop'
++    s.tweens.add({
++      targets: m,
++      x: x + dx,
++      y: y + dy + (heavy ? 6 : 0),
++      alpha: { from: 1, to: 0 },
++      angle: look.mote === 'shard' || look.mote === 'leaf' ? m.angle + 160 : m.angle,
++      scale: heavy ? 1 : 0.4,
++      delay,
++      duration,
++      ease: heavy ? 'Quad.easeIn' : 'Quad.easeOut',
++      onComplete: () => m.destroy(),
++    })
++  }
++
++  /** So many motes thrown out round a point, a radius out, rising a little (or falling, `lift` below 0). */
++  private spray(look: Look, x: number, y: number, count: number, radius: number, lift: number, duration: number): void {
++    for (let i = 0; i < count; i++) {
++      const a = (i / count) * Math.PI * 2 + Math.random() * 0.5
++      const r = radius * (0.6 + Math.random() * 0.5)
++      this.mote(look, x, y, Math.cos(a) * r, Math.sin(a) * r * 0.6 - lift * (0.5 + Math.random()), duration * (0.8 + Math.random() * 0.4))
++    }
++  }
++
++  // ---------------------------------------------------------------- the effects
++
++  /** The cast: a ring opening at the caster's feet, a light in it, motes rising round them. */
++  private cast(look: Look, x: number, y: number, who?: string): void {
++    const v = this.stage.viewOf(who)
++    const fx = v ? v.root.x : x
++    const fy = v ? v.root.y - 2 : y + T / 2 - 2
++    this.ring(fx, fy, 3, 15, look.main, 420, 2)
++    this.ring(fx, fy, 2, 10, look.light, 360, 1, 60)
++    const g = this.glow(fx, fy - 8, look.main, 0.25)
++    this.scene.tweens.add({ targets: g, scale: 0.55, alpha: { from: 0.9, to: 0 }, duration: 340, ease: 'Quad.easeOut', onComplete: () => g.destroy() })
++    for (let i = 0; i < 6; i++) {
++      const a = (i / 6) * Math.PI * 2
++      this.mote(look, fx + Math.cos(a) * 7, fy + Math.sin(a) * 3, Math.cos(a) * 3, -14 - Math.random() * 8, 520, i * 25)
++    }
++  }
++
++  /** A shockwave `r` cells out (0: a burst on one cell): a flash, two rings, motes thrown to its edge. */
++  private burst(look: Look, x: number, y: number, r: number): void {
++    const edge = (r + 0.5) * T
++    const g = this.glow(x, y, look.main, 0.3)
++    this.scene.tweens.add({ targets: g, scale: 0.5 + r * 0.45, alpha: { from: 1, to: 0 }, duration: 320, ease: 'Quad.easeOut', onComplete: () => g.destroy() })
++    const core = this.glow(x, y, look.light, 0.15)
++    this.scene.tweens.add({ targets: core, scale: 0.35, alpha: { from: 1, to: 0 }, duration: 200, onComplete: () => core.destroy() })
++    this.ring(x, y + 4, 4, edge, look.main, 460, 3)
++    this.ring(x, y + 4, 3, edge * 0.8, look.light, 420, 1, 70)
++    this.spray(look, x, y, 10 + r * 6, edge, 4, 520)
++    if (r >= 2) this.scene.cameras.main.shake(130, 0.003)
++    this.stage.sfx(look.sound, r ? 0.35 : 0.25)
++  }
++
++  /** The ground opening for what is raised: a dark mouth, a column of light out of it, motes and shards thrown up. */
++  private rise(look: Look, x: number, y: number): void {
++    const s = this.scene
++    const fy = y + T / 2 - 3
++    const mouth = s.add.ellipse(x, fy, 15, 6, look.dark, 0.85).setDepth(GROUND).setScale(0.2)
++    s.tweens.chain({ targets: mouth, tweens: [{ scale: 1, duration: 140, ease: 'Back.easeOut' }, { alpha: 0, delay: 500, duration: 500 }], onComplete: () => mouth.destroy() })
++    // its cracks
++    for (let i = 0; i < 4; i++) {
++      const a = (i / 4) * Math.PI * 2 + 0.4
++      const crack = s.add.rectangle(x + Math.cos(a) * 8, fy + Math.sin(a) * 3, 6, 1, look.dark, 0.9).setAngle((a * 180) / Math.PI).setDepth(GROUND)
++      s.tweens.add({ targets: crack, alpha: 0, delay: 600, duration: 400, onComplete: () => crack.destroy() })
++    }
++    const pillar = this.glow(x, fy - 10, look.main, 0.3).setScale(0.28, 0.15)
++    s.tweens.add({ targets: pillar, scaleY: 1.1, y: fy - 18, alpha: { from: 0.95, to: 0 }, duration: 650, ease: 'Quad.easeOut', onComplete: () => pillar.destroy() })
++    for (let i = 0; i < 10; i++) this.mote(look, x + (Math.random() - 0.5) * 10, fy, (Math.random() - 0.5) * 10, -16 - Math.random() * 16, 600, i * 30)
++    this.ring(x, fy, 3, 12, look.main, 500, 2)
++    this.stage.sfx(look.sound, 0.3)
++  }
++
++  /** A sigil flaring on a cell as what a skill lays settles there: a turning circle, its marks, a light. */
++  private zone(look: Look, x: number, y: number): void {
++    const s = this.scene
++    const g = s.add.graphics({ x, y: y + 2 }).setDepth(GROUND)
++    g.lineStyle(1.5, look.light, 1).strokeCircle(0, 0, 6)
++    g.lineStyle(1, look.main, 1)
++    for (let i = 0; i < 4; i++) {
++      const a = (i / 4) * Math.PI * 2
++      g.lineBetween(Math.cos(a) * 3, Math.sin(a) * 3, Math.cos(a) * 7.5, Math.sin(a) * 7.5)
++    }
++    g.setScale(0.4, 0.22)
++    const delay = Math.random() * 120
++    s.tweens.add({ targets: g, scaleX: 1.15, scaleY: 0.65, angle: 90, alpha: { from: 1, to: 0 }, delay, duration: 700, ease: 'Cubic.easeOut', onComplete: () => g.destroy() })
++    const light = this.glow(x, y + 2, look.main, 0.18, GROUND + 1).setAlpha(0)
++    s.tweens.add({ targets: light, alpha: { from: 0.7, to: 0 }, delay, duration: 500, onComplete: () => light.destroy() })
++  }
++
++  /** A mark closing on a foe: two rings narrowing onto it, a point over its head. */
++  private mark(look: Look, x: number, y: number): void {
++    const s = this.scene
++    for (const [from, delay] of [[18, 0], [13, 90]] as const) {
++      const r = s.add.circle(x, y - 4, from, look.main, 0).setStrokeStyle(1.5, look.main, 1).setDepth(AIR).setAlpha(0)
++      s.tweens.add({ targets: r, scale: 7 / from, alpha: { from: 1, to: 0.2 }, delay, duration: 520, ease: 'Cubic.easeIn', onComplete: () => r.destroy() })
++    }
++    const tip = s.add.triangle(x, y - 26, 0, 0, 8, 0, 4, 6, look.main).setDepth(AIR).setAlpha(0)
++    s.tweens.chain({ targets: tip, tweens: [{ alpha: 1, y: y - 22, duration: 220, ease: 'Back.easeOut' }, { y: y - 24, duration: 260, yoyo: true, repeat: 1 }, { alpha: 0, duration: 240 }], onComplete: () => tip.destroy() })
++    this.impact(look, x, y)
++  }
++
++  /** An afterimage along a dash: the one who went, ghosted where they were and on the way; a streak; motes. */
++  private trail(look: Look, x: number, y: number, dx: number, dy: number, who?: string): void {
++    const s = this.scene
++    const fy = y + T / 2
++    const streak = s.add.graphics().setDepth(AIR - 1).setBlendMode(Phaser.BlendModes.ADD)
++    streak.lineStyle(3, look.main, 0.7).lineBetween(x, fy - 7, x + dx, fy - 7 + dy)
++    streak.lineStyle(1, look.light, 0.9).lineBetween(x, fy - 7, x + dx, fy - 7 + dy)
++    s.tweens.add({ targets: streak, alpha: 0, duration: 280, onComplete: () => streak.destroy() })
++    const body = this.stage.viewOf(who)?.body
++    if (body) {
++      for (const [k, alpha] of [[0, 0.55], [0.35, 0.4], [0.7, 0.25]] as const) {
++        const ghost = s.add.image(x + dx * k, fy + dy * k, body.texture.key, body.frame.name).setOrigin(body.originX, body.originY).setScale(body.scaleX, body.scaleY).setFlipX(body.flipX).setTint(look.main).setTintMode(Phaser.TintModes.FILL).setAlpha(alpha).setDepth(AIR - 2)
++        s.tweens.add({ targets: ghost, alpha: 0, duration: 380 + k * 120, ease: 'Quad.easeOut', onComplete: () => ghost.destroy() })
++      }
++    }
++    for (let i = 0; i < 6; i++) {
++      const k = i / 6
++      this.mote(look, x + dx * k, fy - 6 + dy * k, (Math.random() - 0.5) * 6, -4 - Math.random() * 6, 360, i * 20)
++    }
++    this.stage.sfx('wind', 0.2)
++  }
++
++  /** An aura round one who takes a buff: a light breathing round them three times, a ring, motes rising. */
++  private aura(look: Look, x: number, y: number, who?: string): void {
++    const s = this.scene
++    const v = this.stage.viewOf(who)
++    const fx = v ? v.root.x : x
++    const fy = v ? v.root.y : y + T / 2
++    const light = this.glow(0, -8, look.main, 0.45).setAlpha(0.55)
++    if (v) v.root.addAt(light, 0)
++    else light.setPosition(fx, fy - 8)
++    s.tweens.add({
++      targets: light,
++      scale: 0.7,
++      duration: 260,
++      yoyo: true,
++      repeat: 2,
++      ease: 'Sine.easeInOut',
++      onComplete: () => s.tweens.add({ targets: light, alpha: 0, scale: 0.9, duration: 260, onComplete: () => light.destroy() }),
++    })
++    this.ring(fx, fy - 2, 4, 14, look.main, 480, 2)
++    for (let i = 0; i < 12; i++) {
++      const a = Math.random() * Math.PI * 2
++      this.mote(look, fx + Math.cos(a) * 7, fy - 2 + Math.sin(a) * 3, 0, -18 - Math.random() * 10, 600, i * 70)
++    }
++    this.stage.sfx(look === LOOKS.holy ? 'heal' : 'cast', 0.25)
++  }
++
++  /** What a plague rains: a drop falling into the cell, a splash where it lands. */
++  private fall(look: Look, x: number, y: number): void {
++    const s = this.scene
++    const fy = y + 4
++    const delay = Math.random() * 200
++    const d = s.add.circle(x + (Math.random() - 0.5) * 8, fy - 30, 2, look.main).setDepth(AIR).setAlpha(0)
++    s.tweens.add({
++      targets: d,
++      y: fy,
++      alpha: { from: 1, to: 1 },
++      delay,
++      duration: 260,
++      ease: 'Quad.easeIn',
++      onComplete: () => {
++        d.destroy()
++        this.ring(d.x, fy, 1, 7, look.main, 300, 1)
++        for (let i = 0; i < 3; i++) this.mote(look, d.x, fy, (Math.random() - 0.5) * 10, -4 - Math.random() * 3, 280)
++      },
++    })
++  }
++
++  /** A blow landing in a skill's colours: a flash, sparks every way, a small ring. */
++  private impact(look: Look, x: number, y: number): void {
++    const g = this.glow(x, y - 2, look.light, 0.2)
++    this.scene.tweens.add({ targets: g, scale: 0.42, alpha: { from: 1, to: 0 }, duration: 220, onComplete: () => g.destroy() })
++    for (let i = 0; i < 7; i++) {
++      const a = (i / 7) * Math.PI * 2 + Math.random() * 0.4
++      this.mote(look, x, y - 2, Math.cos(a) * 11, Math.sin(a) * 9, 300)
++    }
++    this.ring(x, y + 4, 2, 9, look.main, 300, 1)
++  }
++
++  /** A soul flown home: a light rising off the fallen and arcing to the one it goes to, motes in its wake. */
++  private soul(look: Look, x: number, y: number, dx: number, dy: number): void {
++    const s = this.scene
++    const orb = this.glow(x, y - 4, look.light, 0.16)
++    const halo = this.glow(x, y - 4, look.main, 0.32).setAlpha(0.5)
++    const flight = { k: 0 }
++    let last = 0
++    s.tweens.add({
++      targets: flight,
++      k: 1,
++      duration: 620,
++      ease: 'Sine.easeInOut',
++      onUpdate: () => {
++        const k = flight.k
++        const px = x + dx * k
++        const py = y - 4 + dy * k - Math.sin(k * Math.PI) * 18
++        orb.setPosition(px, py)
++        halo.setPosition(px, py)
++        if (s.time.now - last > 40) (last = s.time.now), this.mote(look, px, py, (Math.random() - 0.5) * 4, 4, 300)
++      },
++      onComplete: () => {
++        orb.destroy()
++        halo.destroy()
++        const g = this.glow(x + dx, y - 6 + dy, look.main, 0.2)
++        s.tweens.add({ targets: g, scale: 0.5, alpha: { from: 0.9, to: 0 }, duration: 260, onComplete: () => g.destroy() })
++      },
++    })
++  }
++}
+diff --git a/packages/runtime/src/ui/common.ts b/packages/runtime/src/ui/common.ts
+index dd1c36f8..36b83293 100644
+--- a/packages/runtime/src/ui/common.ts
++++ b/packages/runtime/src/ui/common.ts
+@@ -259,6 +259,7 @@ export const STRINGS: Record<string, [string, string]> = {
+   skillDirections: ['Skill directions', '技能方向'],
+   skillBranch: ['Branch', '分支'],
+   skillPending: ['Skills to be designed', '技能待设计'],
++  skillAfterPath: ['Opens with the second advancement', '二转后开放'],
+   levelUp: ['Level up! Level {n} · +1 skill point', '升级了！等级 {n} · 技能点 +1'],
+   threads: ['Threadbook', '织线簿'],
+   options: ['Options', '选项'],
+diff --git a/packages/runtime/src/ui/profession.ts b/packages/runtime/src/ui/profession.ts
+index 4228ddab..6cde3adf 100644
+--- a/packages/runtime/src/ui/profession.ts
++++ b/packages/runtime/src/ui/profession.ts
+@@ -66,7 +66,7 @@ export class ProfessionPanel {
+       const third = ADVANCE_LEVELS[3]
+       const pathCards = prof.paths.map((p) => {
+         const mine = p.id === path
+-        const nodes = game().skills.all.filter((s) => s.path === p.id)
++        const nodes = game().skills.all.filter((s) => s.path === p.id && !s.tier)
+         const action = mine
+           ? `<span class="pf-current">✓ ${t('advCurrent')}</span>`
+           : `<button class="cv-btn primary small" data-path="${p.id}" ${level >= second ? '' : 'disabled'}>${path ? t('advChange') : t('advChoose')}</button>`
+diff --git a/packages/runtime/src/ui/skillIcons.ts b/packages/runtime/src/ui/skillIcons.ts
+index 2ca9b73f..25e1d9f5 100644
+--- a/packages/runtime/src/ui/skillIcons.ts
++++ b/packages/runtime/src/ui/skillIcons.ts
+@@ -37,7 +37,8 @@ export const SKILL_ART_KEYS = [
+   // the advancements: paths, masteries, the first trees' four more (tools/src/art/skill-adv-*.ts, docs/advancement.md)
+   'grave-toxin', 'miasma', 'raise-dead', 'corpse-burst', 'grave-pact', 'army-of-the-dead', 'shadow-poise', 'umbral-step',
+   'blur', 'unseen', 'riposte', 'thousand-shadows', 'hunters-lore', 'binding-sigil', 'hunt-call', 'hex-edge',
+-  'hunters-vigil', 'demon-prison', 'lethality', 'death-mark', 'ghost', 'assassinate',
++  'hunters-vigil', 'demon-prison', 'drive-the-dead', 'toxic-burst', 'bone-ward', 'raise-dead-plus', 'rot', 'toxic-burst-plus',
++  'hell-pact', 'hell-guard', 'pestilence', 'soul-harvest', 'plague-lord', 'gate-of-the-styx', 'dominion-of-hell', 'lethality', 'death-mark', 'ghost', 'assassinate',
+   'shadow-lord', 'garrote', 'caltrops', 'light-step', 'cut-deep', 'shieldbearer', 'bastion', 'challenge',
+   'retort', 'unyielding', 'aegis', 'blood-fury', 'blood-rage', 'reaving-spin', 'carnage', 'pain-eater', 'leap-of-ruin',
+   'thorned-mail', 'kneel', 'briar-line', 'crowns-due', 'hold-the-line', 'crown-of-thorns', 'iron-body', 'unbreakable-will',
+diff --git a/packages/runtime/src/ui/skillLayout.ts b/packages/runtime/src/ui/skillLayout.ts
+index bc23a9b8..f4969db5 100644
+--- a/packages/runtime/src/ui/skillLayout.ts
++++ b/packages/runtime/src/ui/skillLayout.ts
+@@ -5,7 +5,7 @@
+ // centred over the skills that grow from it, a capstone that joins two arms between them. Branch hubs exist even
+ // before their skills are designed; learning starts at a branch's first skill, not at its hub.
+ 
+-import type { SkillDef } from '@openworld/engine'
++import { onPath, type SkillDef } from '@openworld/engine'
+ import { game } from '../game.ts'
+ 
+ /** Across one column of a branch, and down one row. */
+@@ -100,7 +100,7 @@ const GAP = 40
+ export function layoutTree(skills: SkillDef[] = game().skills.all, direction: string = 'combat', profession = '', path = ''): TreeLayout {
+   const branches = game().skills.branches.filter((b) => b.direction === direction)
+   // (a path's skills only for one on it: docs/advancement.md)
+-  const allowed = skills.filter((s) => (!s.profession || s.profession === profession) && (!s.path || s.path === path))
++  const allowed = skills.filter((s) => (!s.profession || s.profession === profession) && onPath(s, path))
+   const named = new Set(branches.map((b) => b.way))
+   const free = WAYS.filter((w) => !named.has(w))
+   let k = 0
+diff --git a/packages/runtime/src/ui/skilltree.ts b/packages/runtime/src/ui/skilltree.ts
+index b78ce315..4e513993 100644
+--- a/packages/runtime/src/ui/skilltree.ts
++++ b/packages/runtime/src/ui/skilltree.ts
+@@ -18,6 +18,9 @@ const ZOOM: [number, number] = [0.12, 2]
+ /** The least the tree opens at: its skills' pictures still read (smaller, one zooms out oneself). */
+ const READABLE = 0.62
+ 
++/** What a branch with no skills says: the advancements' open with a path (the profession's own hub has its own words). */
++const empty = (branch: string) => (branch === 'path' || branch === 'mastery' ? 'skillAfterPath' : 'skillPending')
++
+ export class SkillTree {
+   private pan = { x: 0, y: 0 }
+   private zoom = 1
+@@ -263,7 +266,7 @@ export class SkillTree {
+       const p = this.branches.get(b.id)!
+       const own = visible.filter((s) => s.branch === b.id)
+       const pending = own.length === 0
+-      return `<button class="sk-node hub ${b.id}${pending ? ' pending' : ''}" data-branch="${b.id}" data-way="${this.tree.ways.get(b.id)}" style="left:${p.x}px;top:${p.y}px" aria-label="${esc(tx(b.name))}">${skillArt(b.icon)}<span class="sk-node-name">${esc(tx(b.name))}${pending ? `<small>${t('skillPending')}</small>` : ''}</span></button>`
++      return `<button class="sk-node hub ${b.id}${pending ? ' pending' : ''}" data-branch="${b.id}" data-way="${this.tree.ways.get(b.id)}" style="left:${p.x}px;top:${p.y}px" aria-label="${esc(tx(b.name))}">${skillArt(b.icon)}<span class="sk-node-name">${esc(tx(b.name))}${pending ? `<small>${t(empty(b.id))}</small>` : ''}</span></button>`
+     }).join('')
+     // the trunk: out from the start to each hub, its way (a branch after another: out of that one's last skill)
+     const trunks = branchDefs.filter((b) => b.direction === this.direction).map((b) => `<path class="sk-line trunk ${b.id}" d="${elbow(this.tree.trunks.get(b.id) ?? { x: 0, y: 0 }, this.branches.get(b.id)!, this.tree.ways.get(b.id)!)}"/>`).join('')
+@@ -308,7 +311,7 @@ export class SkillTree {
+       const own = game().skills.forProfession(this.profession, this.path).filter((s) => s.branch === branch.id)
+       // no profession yet: where to get one
+       if (branch.id === 'profession' && !own.length) return `<span class="sk-path">${esc(tx(direction.name))} / ${t('skillBranch')}</span><b>${esc(tx(branch.name))}</b><span class="sk-doc">${t('skillNoProfession')}</span>`
+-      return `<span class="sk-path">${esc(tx(direction.name))} / ${t('skillBranch')}</span><b>${esc(tx(branch.name))}</b><span class="sk-doc">${own.length ? own.map((s) => esc(tx(s.name))).join(' · ') : t('skillPending')}</span>${own.length ? `<span class="sk-foot">${own.filter((s) => f.player.skills.includes(s.id)).length} / ${own.length} ${t('learnedSkill')}</span>` : ''}`
++      return `<span class="sk-path">${esc(tx(direction.name))} / ${t('skillBranch')}</span><b>${esc(tx(branch.name))}</b><span class="sk-doc">${own.length ? own.map((s) => esc(tx(s.name))).join(' · ') : t(empty(branch.id))}</span>${own.length ? `<span class="sk-foot">${own.filter((s) => f.player.skills.includes(s.id)).length} / ${own.length} ${t('learnedSkill')}</span>` : ''}`
+     }
+     const s = skillById()[b.dataset.skill!]
+     const have = new Set(f.player.skills)

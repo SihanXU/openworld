@@ -1,0 +1,46 @@
+{
+  "id": "patch/reference",
+  "doc": "Whoever finds water closing over them (the ice gave way) is put ashore.",
+  "host": {
+    "type": "tile",
+    "tags": [
+      "water"
+    ]
+  },
+  "on": "contact/begin",
+  "tree": {
+    "if": {
+      "all": [
+        {
+          "param": {
+            "key": "how",
+            "cmp": "under"
+          }
+        },
+        {
+          "is": {
+            "role": "other",
+            "sel": {
+              "type": "actor"
+            }
+          }
+        }
+      ]
+    },
+    "then": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "push",
+          "to": "other",
+          "params": {
+            "ashore": true
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

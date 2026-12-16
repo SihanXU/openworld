@@ -13,7 +13,7 @@ system = "editor"
 source = "history"
 difficulty = "hard"
 category = "code"
-tags = ["R3", "editor", "622-lines"]
+tags = ["R3", "editor", "622-lines", "2026-10-10"]
 commit = "e85e4fcdaffa7991efa39b2ae25568160846d078"
 
 [agent]

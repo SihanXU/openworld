@@ -1,0 +1,184 @@
+{
+  "id": "patch/reference",
+  "doc": "What a skill leaves clinging to a body: a mire that slows it, a trance or a kneel or a stun that holds it (and steadies it a while after, so no hold follows a hold), a web, venom, a bleed, a beast's frenzy.",
+  "host": {
+    "type": "actor"
+  },
+  "on": "impulse/coat",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "substance",
+        "cmp": "mired"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "addStatus",
+          "status": "mired"
+        }
+      ]
+    },
+    "else": {
+      "if": {
+        "param": {
+          "key": "substance",
+          "cmp": "entranced"
+        }
+      },
+      "then": {
+        "do": [
+          {
+            "op": "addStatus",
+            "status": "entranced"
+          },
+          {
+            "op": "addStatus",
+            "status": "steadied"
+          }
+        ]
+      },
+      "else": {
+        "if": {
+          "param": {
+            "key": "substance",
+            "cmp": "webbed"
+          }
+        },
+        "then": {
+          "do": [
+            {
+              "op": "addStatus",
+              "status": "webbed"
+            }
+          ]
+        },
+        "else": {
+          "if": {
+            "param": {
+              "key": "substance",
+              "cmp": "poisoned"
+            }
+          },
+          "then": {
+            "do": [
+              {
+                "op": "addStatus",
+                "status": "poisoned"
+              }
+            ]
+          },
+          "else": {
+            "if": {
+              "param": {
+                "key": "substance",
+                "cmp": "bleeding"
+              }
+            },
+            "then": {
+              "do": [
+                {
+                  "op": "addStatus",
+                  "status": "bleeding"
+                }
+              ]
+            },
+            "else": {
+              "if": {
+                "param": {
+                  "key": "substance",
+                  "cmp": "stunned"
+                }
+              },
+              "then": {
+                "do": [
+                  {
+                    "op": "addStatus",
+                    "status": "stunned"
+                  },
+                  {
+                    "op": "addStatus",
+                    "status": "steadied"
+                  }
+                ]
+              },
+              "else": {
+                "if": {
+                  "param": {
+                    "key": "substance",
+                    "cmp": "frenzied"
+                  }
+                },
+                "then": {
+                  "do": [
+                    {
+                      "op": "addStatus",
+                      "status": "frenzied"
+                    }
+                  ]
+                },
+                "else": {
+                  "if": {
+                    "param": {
+                      "key": "substance",
+                      "cmp": "knelt"
+                    }
+                  },
+                  "then": {
+                    "do": [
+                      {
+                        "op": "addStatus",
+                        "status": "knelt"
+                      },
+                      {
+                        "op": "addStatus",
+                        "status": "steadied"
+                      }
+                    ]
+                  },
+                  "else": {
+                    "if": {
+                      "param": {
+                        "key": "substance",
+                        "cmp": "famished"
+                      }
+                    },
+                    "then": {
+                      "do": [
+                        {
+                          "op": "addStatus",
+                          "status": "famished"
+                        }
+                      ]
+                    },
+                    "else": {
+                      "if": {
+                        "param": {
+                          "key": "substance",
+                          "cmp": "robed"
+                        }
+                      },
+                      "then": {
+                        "do": [
+                          {
+                            "op": "addStatus",
+                            "status": "robed"
+                          }
+                        ]
+                      },
+                      "else": "inherit"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

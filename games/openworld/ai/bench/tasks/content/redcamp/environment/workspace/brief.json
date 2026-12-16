@@ -1,0 +1,88 @@
+{
+ "split": "map",
+ "map": "redcamp",
+ "name": "The Camp of the Red Host",
+ "kind": "village",
+ "bounds": {
+  "width": [
+   33,
+   55
+  ],
+  "height": [
+   22,
+   38
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/standard/red",
+   "name": "standard of the Red Host",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/crate",
+   "name": "crate",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/dummy",
+   "name": "training dummy",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bench",
+   "name": "bench",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "dirt",
+   "name": "dirt",
+   "min": 179
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 111
+  },
+  {
+   "kind": "terrain",
+   "id": "drygrass",
+   "name": "dry grass",
+   "min": 53
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.48
+  },
+  {
+   "id": "empty",
+   "limit": 0.5
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "doorways",
+   "limit": 6
+  },
+  {
+   "id": "floors",
+   "limit": 3
+  }
+ ]
+}

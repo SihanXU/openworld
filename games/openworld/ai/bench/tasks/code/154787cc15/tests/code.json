@@ -1,0 +1,15 @@
+{
+ "tests": [
+  "packages/engine/test/ai-guards.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/engine/test/ai-guards.test.ts::only the story's own rules write its protected facts, whoever started the chain (V1) a player-started chain may not set or raise a protected fact"
+ ],
+ "PASS_TO_PASS": [
+  "packages/engine/test/ai-guards.test.ts::a revision keeps what grew below it through a copy and a save (V3) the child stays placed live, in a clone, and in a restored save",
+  "packages/engine/test/ai-guards.test.ts::a rule set aside at run time is not served again (C1) the same answer to the question its open leaf raises is refused: the default runs, the question is not asked again",
+  "packages/engine/test/ai-guards.test.ts::a rule set aside at run time keeps its place (V6) its own cases are open again, and the answer below it keeps answering, live, in a copy and after a save",
+  "packages/engine/test/ai-guards.test.ts::only the story's own rules write its protected facts, whoever started the chain (V1) a fact of its own is still the patch's to keep"
+ ]
+}

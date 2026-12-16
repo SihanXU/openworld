@@ -1,0 +1,21 @@
+{
+ "id": "95c0f2cf20",
+ "track": "code",
+ "system": "modules",
+ "source": "history",
+ "difficulty": "medium",
+ "commit": "9e4a5a65e58a84437cf3630f4a5c1c57928d7fed",
+ "tags": [
+  "R2",
+  "modules",
+  "34-lines",
+  "2026-10-28"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network"
+}

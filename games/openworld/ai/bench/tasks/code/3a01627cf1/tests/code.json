@@ -1,0 +1,35 @@
+{
+ "tests": [
+  "games/openworld/ai/test/private-research.test.ts",
+  "games/openworld/client/test/learned.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers an answer for one save makes no kinds or statuses of its own (their names could meet the shared library's)",
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers answers a researched type without committing its kind or rule to the shared library",
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers answers an ordinary act for everyone though the save holds an invention: shared, recorded, designed without it",
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers the shared library never takes a name only one save may hold, so the two never meet",
+  "games/openworld/client/test/learned.test.ts::learned recipes keeps private rules and their unused definitions in one save, out of the shared snapshot and log"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers keeps a canonical receiver answer private when the instrument is a researched form",
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers keeps follow-ups to a private status on an ordinary item private (source retired: false)",
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers keeps follow-ups to a private status on an ordinary item private (source retired: true)",
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers native admission records every new definition on the private rule even if unused",
+  "games/openworld/ai/test/private-research.test.ts::save-private research answers rejects invalid private definitions before calling the model and leaves shared state untouched",
+  "games/openworld/client/test/learned.test.ts::learned recipes a learned kind still named is kept: what a kept thing is made of, and the kind a thing here is a kind of",
+  "games/openworld/client/test/learned.test.ts::learned recipes a learned thing only a rule makes (no station) has no recipe",
+  "games/openworld/client/test/learned.test.ts::learned recipes a save keeps the learned kinds its own things are of, though another game's sync forgot them from the shared library",
+  "games/openworld/client/test/learned.test.ts::learned recipes a status the library forgot is forgotten unless something has it; a new definition replaces the old",
+  "games/openworld/client/test/learned.test.ts::learned recipes a synced definition of a learned thing replaces the one kept here, and what was made of it becomes the new kind",
+  "games/openworld/client/test/learned.test.ts::learned recipes a type the shared library rolled back is forgotten with its recipe, unless something here is made of it",
+  "games/openworld/client/test/learned.test.ts::learned recipes are the recipes of types a patch brought, and are found by id beside the content's",
+  "games/openworld/client/test/learned.test.ts::learned recipes forgets on loading what the checks no longer take (a jam kept from an older client, no edible), unless a thing here needs it",
+  "games/openworld/client/test/learned.test.ts::learned recipes keeps researched recipes in their own save even when no product remains",
+  "games/openworld/client/test/learned.test.ts::learned recipes keeps what a kept kind turns into by a prop (raw eel kept for one in the bag, its cooked kind too, though it fails the checks)",
+  "games/openworld/client/test/learned.test.ts::learned recipes marks definitions from a private answer as save-owned only after successful admission",
+  "games/openworld/client/test/learned.test.ts::learned recipes puts the old definition back when the patch that brought the new one is not taken",
+  "games/openworld/client/test/learned.test.ts::learned recipes sends a learned thing's picture once, and again when a definition taken anew redraws it",
+  "games/openworld/client/test/learned.test.ts::learned recipes takes a corrected thing the library made under a new id and the same name, the old one kept beside it for what is made of it"
+ ]
+}

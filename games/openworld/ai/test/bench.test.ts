@@ -17,6 +17,19 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const meta: TaskMeta = { id: 'x', track: 'art', system: 'weapon', source: 'heldout', difficulty: 'easy', commit: 'abc', tags: ['icon'], artifacts: ['/app/out'], agentTimeout: 60, verifierTimeout: 30, judge: true, network: 'no-network' }
 
+describe('the released benchmark', () => {
+  it('loads exactly the shortlisted packages and applies the track filter inside that selection', () => {
+    const tasks = loadTasks()
+    const { included } = JSON.parse(readFileSync(join(REPO, 'games/openworld/ai/bench/openworld-bench-shortlist.json'), 'utf8'))
+    const entries = Object.values(included).flat() as { task_dir: string }[]
+    expect(tasks.map((t) => t.dir).sort()).toEqual(entries.map((e) => join(REPO, e.task_dir)).sort())
+    expect(new Set(tasks.map((t) => t.dir)).size).toBe(324)
+    for (const track of ['rule', 'code', 'content', 'art'] as const) {
+      expect(loadTasks(undefined, track)).toEqual(tasks.filter((t) => t.meta.track === track))
+    }
+  })
+})
+
 describe('the task format', () => {
   it('writes a task.toml of Harbor\'s schema: a separate verifier, the artifacts, the judge\'s key from the host', () => {
     const toml = taskToml(meta)

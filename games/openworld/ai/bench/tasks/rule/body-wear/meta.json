@@ -4,10 +4,12 @@
  "system": "body",
  "source": "heldout",
  "difficulty": "easy",
- "commit": "7ad959230d107f19416b529978c832d86ddb9fd2",
+ "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
  "tags": [
+  "spec",
   "impulse/offered",
-  "actor/person"
+  "actor/person",
+  "sweep"
  ],
  "artifacts": [
   "/app/rules/patch",

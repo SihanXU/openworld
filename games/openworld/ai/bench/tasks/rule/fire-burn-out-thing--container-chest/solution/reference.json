@@ -1,0 +1,42 @@
+{
+  "id": "patch/reference",
+  "doc": "A burnt thing leaves ash and what it held.",
+  "host": {
+    "type": "fixture",
+    "tags": [
+      "flammable"
+    ]
+  },
+  "on": "time/timer",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "status",
+        "cmp": "burning"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "dropContents"
+        },
+        {
+          "op": "spawn",
+          "type": "item/material/ash",
+          "at": "tileOf:host"
+        },
+        {
+          "op": "vfx",
+          "fx": "smoke",
+          "at": "tileOf:host"
+        },
+        {
+          "op": "destroy"
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

@@ -1,0 +1,16 @@
+{
+ "tests": [
+  "packages/ai/test/model-tail.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/ai/test/model-tail.test.ts::AnthropicModel a call without tools whose history holds tool_use/tool_result still defines tools (the API refuses otherwise)",
+  "packages/ai/test/model-tail.test.ts::OpenAICompatModel error replies an HTTP 200 whose choice is an error is an error, not an empty answer",
+  "packages/ai/test/model-tail.test.ts::OpenAICompatModel error replies an error choice does not win the hedge race over a real answer",
+  "packages/ai/test/model-tail.test.ts::OpenAICompatModel tail guard a hedged call without a deadline still gives up after the configured timeoutMs",
+  "packages/ai/test/model-tail.test.ts::OpenAICompatModel tail guard a hedged reply's ms is the wall time the caller waited, hedge delay included (Meter's per-call latency)",
+  "packages/ai/test/model-tail.test.ts::OpenAICompatModel tail guard deadlineMs 0 means no deadline (as the claude-code and anthropic backends read it)",
+  "packages/ai/test/model-tail.test.ts::OpenAICompatModel tail guard hedgeMs 0 means no hedge (state.ts: \"0 = off\"): one request, not two at once"
+ ],
+ "PASS_TO_PASS": []
+}

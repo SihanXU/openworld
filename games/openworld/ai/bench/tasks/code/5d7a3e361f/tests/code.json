@@ -1,0 +1,25 @@
+{
+ "tests": [
+  "games/openworld/tools/test/affordance-set.test.ts",
+  "games/openworld/tools/test/posture.test.ts",
+  "packages/modder/test/affordance.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/affordance-set.test.ts::the affordance set an owned thing is told as someone else's, its owner near",
+  "games/openworld/tools/test/affordance-set.test.ts::the affordance set has uses and things with none, each still a hole",
+  "games/openworld/tools/test/posture.test.ts::postures a chair that asks to be sat on seats whoever uses it, drawn sitting, until they walk off",
+  "games/openworld/tools/test/posture.test.ts::postures anyone answers it, not the player only; a chair taken is not sat on twice",
+  "games/openworld/tools/test/posture.test.ts::postures the validator takes a learned status with a pose the world can draw, and refuses one it cannot",
+  "packages/modder/test/affordance.test.ts::the judgment a use that only speaks is sent back once; the real one ships, judged so",
+  "packages/modder/test/affordance.test.ts::the judgment a use that speaks twice is kept as words: provisional, so it can grow",
+  "packages/modder/test/affordance.test.ts::the judgment is read from the answer, and held to what the rule does",
+  "packages/modder/test/affordance.test.ts::the request says whose the thing is another's chair, and who is near",
+  "packages/modder/test/affordance.test.ts::words are provisional the service answers it in the words' place, final; it is not covered by them",
+  "packages/modder/test/affordance.test.ts::words are provisional the third try in a row asks again, held like a hole, and the answer takes their place",
+  "packages/modder/test/affordance.test.ts::words are provisional tries spread out do not count, and a refused answer leaves the words where they were"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/posture.test.ts::postures a thing that is no actor has no answer of its own to a settle (the root leaves it open)"
+ ]
+}

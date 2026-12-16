@@ -1,0 +1,104 @@
+{
+ "split": "map",
+ "map": "abbey",
+ "name": "Abbey of the Thorn",
+ "kind": "wild",
+ "bounds": {
+  "width": [
+   30,
+   50
+  ],
+  "height": [
+   22,
+   38
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/briar",
+   "name": "briar",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/tuft",
+   "name": "grass tuft",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/undead",
+   "name": "undead",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 99
+  },
+  {
+   "kind": "terrain",
+   "id": "pine",
+   "name": "pine tree",
+   "min": 87
+  },
+  {
+   "kind": "terrain",
+   "id": "drygrass",
+   "name": "dry grass",
+   "min": 68
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.35
+  },
+  {
+   "id": "empty",
+   "limit": 0.51
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  }
+ ],
+ "brief": "A map of \"Abbey of the Thorn\" (kind wild, lit outdoor, a combat zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 30 to 50 cells wide and 22 to 38 high and to hold at least: 2 x gravestone (objects), 1 x briar (objects), 1 x grass tuft (objects), 1 x undead (objects), 1 x bones (objects), 99 x grass (cells), 87 x pine tree (cells), 68 x dry grass (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"Abbey of the Thorn\" (kind wild, lit outdoor, a combat zone, in the region Frostfang Coast)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

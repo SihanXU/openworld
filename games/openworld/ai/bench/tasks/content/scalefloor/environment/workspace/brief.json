@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "scalefloor",
  "name": "The Scale Floor",
  "kind": "field",
@@ -60,6 +61,20 @@
    "id": "wall",
    "name": "stone wall",
    "min": 66
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.45
+  },
+  {
+   "id": "parts",
+   "limit": 4
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ]
 }

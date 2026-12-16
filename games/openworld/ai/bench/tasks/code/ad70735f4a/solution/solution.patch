@@ -1,0 +1,451 @@
+diff --git a/games/openworld/client/src/catalog.ts b/games/openworld/client/src/catalog.ts
+index a85e8d6b..6afde29d 100644
+--- a/games/openworld/client/src/catalog.ts
++++ b/games/openworld/client/src/catalog.ts
+@@ -1192,6 +1192,16 @@ export const CATALOG: Catalog = {
+   // name. The wilds rest between their pieces (silence and the ambience); a village plays on with short rests. Every
+   // file is levelled by its measured loudness (loudness.json, `npm run loudness`).
+   music: {
++    firstlight_route_night: { tracks: ['own/Audio/Musics/depersonalization-22.ogg'], enterImmediately: true },
++    hollow_route_night: { tracks: ['own/Audio/Musics/depersonalization-23.ogg'], enterImmediately: true },
++    cloudtop_route: { like: 'cloudtop', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
++    firstlight_route: { like: 'firstlight', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
++    dawnhill_route: { like: 'field', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
++    ford_route: { like: 'ford', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
++    woundstone_foot: { like: 'field', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
++    dusklea: { like: 'field', ignoreWeather: true, at: { night: 'hollow_route_night' } },
++    hushwood: { like: 'forest', ignoreWeather: true, at: { night: 'hollow_route_night' } },
++    thornwood_hollow: { like: 'hollow', ignoreWeather: true, at: { night: 'hollow_route_night' } },
+     // the title: its own pieces, whatever place shows behind it
+     title: { tracks: [M('38 - Intro'), M('22 - Dream')] },
+     // waking on Cloudtop: wonder and loneliness in the snow
+@@ -1205,7 +1215,7 @@ export const CATALOG: Catalog = {
+     storm: { tracks: [M('28 - Tension')], rest: [20, 60] },
+     // a village: plays on with short rests; its dusk by the fire, its night all but silent
+     village: { tracks: [M('33 - Calm Village'), M('36 - Village'), M('4 - Village')], rest: [15, 40], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
+-    // Firstlight's selected daytime theme; the evening, night and rain keep the village's existing music.
++    // Firstlight's daytime theme on the shared village music table.
+     firstlight: { tracks: ['lsw/Audio/Musics/che-shui-ma-long.ogg'], rest: [15, 40], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
+     village_dusk: { tracks: [M('27 - Chill'), M('6 - Story')], rest: [20, 60] },
+     village_night: { tracks: [M('9 - Quiet'), M('22 - Dream')], rest: [120, 260] },
+@@ -1231,6 +1241,7 @@ export const CATALOG: Catalog = {
+     // the dark: caves, the barrow and its crypts, the abbey's hall
+     cave: { tracks: [M('2 - The Cave'), M('40 - Crypt')], rest: [30, 90] },
+     crypt: { tracks: [M('40 - Crypt'), M('14 - Curse')], rest: [20, 60] },
++    barrow_floors: 'own/Audio/Musics/depersonalization-26.ogg',
+     dungeon: { tracks: [M('21 - Dungeon'), M('30 - Ruins')], rest: [20, 60] },
+     // the world map: the road
+     worldmap: { tracks: [M('23 - Road'), M('35 - Adventure')], rest: [10, 30] },
+@@ -1266,6 +1277,8 @@ export const CATALOG: Catalog = {
+     ending: { tracks: [M('8 - End Theme'), M('25 - End Theme 2')] },
+     credits: { tracks: [M('15 - Credit Theme')] },
+   },
++  noBattleMusic: ['ford', 'meadow', 'meadow.store', 'dawnhill', 'foot', 'summit', 'pasture', 'forest', 'hollow', 'barrow', 'ossuary'],
++  noCrickets: ['pasture', 'forest', 'hollow'],
+   loudness: LOUDNESS,
+ 
+   // people with a portrait of their own (docs/character-art.md, docs/cast/): the dialogue's bust in place of their look's
+diff --git a/games/openworld/client/src/loudness.json b/games/openworld/client/src/loudness.json
+index 31bd2345..4e0468c8 100644
+--- a/games/openworld/client/src/loudness.json
++++ b/games/openworld/client/src/loudness.json
+@@ -39,5 +39,8 @@
+   "Audio/Musics/8 - End Theme.ogg": -11.9,
+   "Audio/Musics/9 - Quiet.ogg": -14.7,
+   "lsw/Audio/Musics/battle-thrill.ogg": -10.2,
+-  "lsw/Audio/Musics/che-shui-ma-long.ogg": -14.5
++  "lsw/Audio/Musics/che-shui-ma-long.ogg": -14.5,
++  "own/Audio/Musics/depersonalization-22.ogg": -16.2,
++  "own/Audio/Musics/depersonalization-23.ogg": -16.1,
++  "own/Audio/Musics/depersonalization-26.ogg": -16
+ }
+diff --git a/games/openworld/tools/src/audio/loudness.ts b/games/openworld/tools/src/audio/loudness.ts
+index 4c108952..75f95ab9 100644
+--- a/games/openworld/tools/src/audio/loudness.ts
++++ b/games/openworld/tools/src/audio/loudness.ts
+@@ -14,7 +14,7 @@ import { CATALOG } from '../../../client/src/catalog.ts'
+ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
+ const OUT = join(ROOT, 'games', 'openworld', 'client', 'src', 'loudness.json')
+ /** Where a catalogue path is: the project's own art, or the pack's subset copied into public/assets/na (npm run assets). */
+-export const fileOf = (p: string) => join(ROOT, 'games', 'openworld', 'public', 'assets', p.startsWith('lsw/') ? '' : 'na', p)
++export const fileOf = (p: string) => join(ROOT, 'games', 'openworld', 'public', 'assets', p.startsWith('lsw/') || p.startsWith('own/') ? '' : 'na', p)
+ 
+ /** Every file the music cues name. */
+ export function musicFiles(): string[] {
+diff --git a/games/openworld/tools/src/copyAssets.ts b/games/openworld/tools/src/copyAssets.ts
+index a0e4d4e0..0d5bfaba 100644
+--- a/games/openworld/tools/src/copyAssets.ts
++++ b/games/openworld/tools/src/copyAssets.ts
+@@ -33,8 +33,7 @@ export function catalogPaths(): string[] {
+   // a music cue is a file or its pieces (docs/music.md)
+   for (const cue of Object.values(c.music)) for (const p of typeof cue === 'string' ? [cue] : (cue.tracks ?? [])) paths.add(p)
+   for (const p of Object.values(c.sfx)) paths.add(p)
+-  // the project's own art (public/assets/lsw/) is not the pack's
+-  return [...paths].filter((p) => !p.startsWith('lsw/')).sort()
++  return [...paths].filter((p) => !p.startsWith('lsw/') && !p.startsWith('own/')).sort()
+ }
+ 
+ /**
+diff --git a/games/openworld/tools/src/demo/hollow.ts b/games/openworld/tools/src/demo/hollow.ts
+index 7e617775..2a86c845 100644
+--- a/games/openworld/tools/src/demo/hollow.ts
++++ b/games/openworld/tools/src/demo/hollow.ts
+@@ -60,7 +60,7 @@ function dresser(m: MapBuilder) {
+  * stones before it on the trodden earth.
+  */
+ export function buildHollow(): MapBuilder {
+-  const m = new MapBuilder('hollow', L('Thornwood Hollow', '荆棘谷'), 'wild', 40, 30, 'grass', 'hollow', 'outdoor', 'frostfang')
++  const m = new MapBuilder('hollow', L('Thornwood Hollow', '荆棘谷'), 'wild', 40, 30, 'grass', 'thornwood_hollow', 'outdoor', 'frostfang')
+   m.gearLevel = 2
+   m.paint('hollow')
+   m.stumpsAsThings()
+@@ -119,7 +119,7 @@ const brazier = (m: MapBuilder, x: number, y: number) => m.fixture('fixture/ligh
+  * stone, and the two cells either side — Lina's, rough-cut (west), and the one with the stair cut down (east).
+  */
+ export function buildBarrow(): MapBuilder {
+-  const m = new MapBuilder('barrow', L('Longsleep Barrow', '长眠冢'), 'dungeon', BARROW.w, BARROW.h, 'cave_wall', 'crypt', 'dark', 'frostfang')
++  const m = new MapBuilder('barrow', L('Longsleep Barrow', '长眠冢'), 'dungeon', BARROW.w, BARROW.h, 'cave_wall', 'barrow_floors', 'dark', 'frostfang')
+   m.gearLevel = 2
+   m.paint('barrow')
+   for (const [x, y] of [[9, 4], [20, 4], [11, 16], [18, 16]] as const) brazier(m, x, y)
+@@ -167,7 +167,7 @@ const NICHES: [number, number, string, string][] = [
+  * further down, Oskar's cell south-east, and a passage south that has fallen in.
+  */
+ export function buildOssuary(): MapBuilder {
+-  const m = new MapBuilder('ossuary', L('The Ossuary of the Thorn', '荆棘骸骨堂'), 'dungeon', OSSUARY.w, OSSUARY.h, 'cave_wall', 'crypt', 'dark', 'frostfang')
++  const m = new MapBuilder('ossuary', L('The Ossuary of the Thorn', '荆棘骸骨堂'), 'dungeon', OSSUARY.w, OSSUARY.h, 'cave_wall', 'barrow_floors', 'dark', 'frostfang')
+   m.gearLevel = 3
+   m.paint('ossuary')
+   const [ux, uy] = OSSUARY.up
+@@ -231,7 +231,7 @@ export function buildOssuary(): MapBuilder {
+  * Order in stone in its side bays, and in the apse at its south end the altar of the Commander's vow.
+  */
+ export function buildSanctum(): MapBuilder {
+-  const m = new MapBuilder('sanctum', L("The Warden's Sanctum", '守墓者圣所'), 'dungeon', SANCTUM.w, SANCTUM.h, 'cave_wall', 'crypt', 'dark', 'frostfang')
++  const m = new MapBuilder('sanctum', L("The Warden's Sanctum", '守墓者圣所'), 'dungeon', SANCTUM.w, SANCTUM.h, 'cave_wall', 'barrow_floors', 'dark', 'frostfang')
+   m.gearLevel = 4
+   m.paint('sanctum')
+   const [ux, uy] = SANCTUM.up
+diff --git a/games/openworld/tools/src/demo/prologue.ts b/games/openworld/tools/src/demo/prologue.ts
+index e723313e..ec4c9cd3 100644
+--- a/games/openworld/tools/src/demo/prologue.ts
++++ b/games/openworld/tools/src/demo/prologue.ts
+@@ -43,7 +43,7 @@ export function buildSummit(): MapBuilder {
+   // the snowfield and the shelter built against them, the wind-bent pines in their lee, the patches the wind has
+   // scoured to the tussock, the rim of rock along the plateau's south edge with the cut through it, the face below and
+   // the way down between rock and pine to the Mountain Foot. A trail trodden in the snow runs from the door to the cut.)
+-  const m = new MapBuilder('summit', L('Cloudtop', '云顶台地'), 'wild', 40, 30, 'snow', 'cloudtop', 'outdoor', 'frostfang')
++  const m = new MapBuilder('summit', L('Cloudtop', '云顶台地'), 'wild', 40, 30, 'snow', 'cloudtop_route', 'outdoor', 'frostfang')
+   m.paint('summit')
+   // the ruined watch shelter one wakes in: low walls of dry stone built against the crags, roofless, fallen in at its
+   // north-west corner and on its west side, its doorway on the south toward the cut, the hearth's chimney still standing
+@@ -94,7 +94,7 @@ export function buildFoot(): MapBuilder {
+   // crags and the ledge of fallen rock under them, the cleft the trail comes down through, the scree at the foot of the
+   // face; the old ground of the seal stone, paved and gone to flowers; the hunter's hut and its yard; the meadows and
+   // the woods round them, open only where the trail runs out south to the top of the Ford's cliff.)
+-  const m = new MapBuilder('foot', L('Woundstone Foot', '伤石山麓'), 'wild', 40, 30, 'grass', 'field', 'outdoor', 'frostfang')
++  const m = new MapBuilder('foot', L('Woundstone Foot', '伤石山麓'), 'wild', 40, 30, 'grass', 'woundstone_foot', 'outdoor', 'frostfang')
+   m.paint('foot')
+   // the heights, drawn by hand: the crags two levels above the ledge, the ledge two above the foot, its edge a face of
+   // rock — a ramp runs down the cleft where the trail does (each row half a level lower), a drop anywhere else hurts
+diff --git a/games/openworld/tools/src/demo/quest/vigil.ts b/games/openworld/tools/src/demo/quest/vigil.ts
+index cc54b06a..9c068923 100644
+--- a/games/openworld/tools/src/demo/quest/vigil.ts
++++ b/games/openworld/tools/src/demo/quest/vigil.ts
+@@ -171,7 +171,7 @@ export function buildMillCellar(): MapBuilder {
+  * (buildHillMine). Pines on the flanks, woods round the foot.
+  */
+ export function buildDawnHill(): MapBuilder {
+-  const m = new MapBuilder('dawnhill', L('Dawn Hill', '晨光丘'), 'wild', 40, 30, 'grass', 'field', 'outdoor', 'frostfang')
++  const m = new MapBuilder('dawnhill', L('Dawn Hill', '晨光丘'), 'wild', 40, 30, 'grass', 'dawnhill_route', 'outdoor', 'frostfang')
+   m.gearLevel = 2
+   m.paint('dawnhill')
+   m.lift('dawnhill.heights')
+diff --git a/games/openworld/tools/src/demo/village.ts b/games/openworld/tools/src/demo/village.ts
+index 2af9e0b0..b7f658fc 100644
+--- a/games/openworld/tools/src/demo/village.ts
++++ b/games/openworld/tools/src/demo/village.ts
+@@ -346,7 +346,7 @@ export function villageInteriors(): Interior[] {
+   }
+   // the general store: the shop (shelves, the counter, Greta behind it), the storeroom behind it, her room
+   // The shop shares the square's cue, so entering and leaving carries on the same piece (or its rest).
+-  const { m: store, P: ST } = flHouse('flstore', 'meadow.store', 'General Store', '杂货铺', 'floor_wood', ['shop', 'store', 'room'], { music: 'firstlight' })
++  const { m: store, P: ST } = flHouse('flstore', 'meadow.store', 'General Store', '杂货铺', 'floor_wood', ['shop', 'store', 'room'], { music: 'firstlight_route' })
+   {
+     const S = ST.shop
+     for (const x of [S.x, S.x + 1, S.x + 2, S.x + 6, S.x + 7, S.x + 8]) store.fixture('fixture/container/shelf', x, S.y)
+diff --git a/games/openworld/tools/src/demo/world.ts b/games/openworld/tools/src/demo/world.ts
+index ba9d5f9d..e92ef771 100644
+--- a/games/openworld/tools/src/demo/world.ts
++++ b/games/openworld/tools/src/demo/world.ts
+@@ -111,7 +111,7 @@ export const STAND = {
+ } as const satisfies Record<string, readonly [number, number]>
+ 
+ function buildMap(): MapBuilder {
+-  const m = new MapBuilder('ford', L('Vesper Ford', '晚祷渡'), 'wild', 48, 30, 'grass', 'ford', 'outdoor', 'frostfang')
++  const m = new MapBuilder('ford', L('Vesper Ford', '晚祷渡'), 'wild', 48, 30, 'grass', 'ford_route', 'outdoor', 'frostfang')
+   const grass = (t: string) => t === 'grass'
+   // ------------------------------------------------------------ the river: a pool at the landing, narrows at the dead tree
+   for (let y = 0; y < m.h; y++) for (let x = NEAR[y]; x <= FAR[y]; x++) m.set(x, y, 'water')
+@@ -273,7 +273,7 @@ function buildMeadow(): MapBuilder {
+   // (60 x 40 since 2026-10-11; redrawn to the showcase's standard on 2026-10-26, docs/release-1.md §3: the ground laid in
+   // code — the woods round it, the square before the chapel, the east road from the Ford and the lanes north, west and
+   // south, the pond — the village's own buildings on it. What stands on it is placed here and in village.ts.)
+-  const m = new MapBuilder(FIRSTLIGHT.map, FIRSTLIGHT.name, 'village', 60, 40, 'grass', 'firstlight', 'outdoor', 'frostfang')
++  const m = new MapBuilder(FIRSTLIGHT.map, FIRSTLIGHT.name, 'village', 60, 40, 'grass', 'firstlight_route', 'outdoor', 'frostfang')
+   firstlightGround(m)
+   // the houses with their doors (every one has a room behind it: village.ts), their yards and what the village uses
+   villageTown(m)
+@@ -355,7 +355,7 @@ export const PASTURE_GAP = SOUTH_GAP
+  * meadow and its stacks. The cows and hens, and more of them in time.
+  */
+ function buildPasture(): MapBuilder {
+-  const m = new MapBuilder('pasture', L('Dusklea', '暮牧原'), 'wild', 40, 30, 'grass', 'field', 'outdoor', 'frostfang')
++  const m = new MapBuilder('pasture', L('Dusklea', '暮牧原'), 'wild', 40, 30, 'grass', 'dusklea', 'outdoor', 'frostfang')
+   m.paint('pasture')
+   // the fold: a dry-stone pen the herd is brought into, a gate east to Brin's post and one south to the pond; its hay
+   // and its trough inside
+@@ -416,7 +416,7 @@ function buildPasture(): MapBuilder {
+  * over, to the pilgrims' camp deep in the south-east by the brook (quest/chapter1.ts).
+  */
+ function buildForest(): MapBuilder {
+-  const m = new MapBuilder('forest', L('Hushwood', '噤声林'), 'wild', 40, 30, 'grass', 'forest', 'outdoor', 'frostfang')
++  const m = new MapBuilder('forest', L('Hushwood', '噤声林'), 'wild', 40, 30, 'grass', 'hushwood', 'outdoor', 'frostfang')
+   m.paint('forest')
+   m.stumpsAsThings()
+   // the woodcutters' clearing: stumps of old fellings round it (the layout's), the chopping block, split logs stacked
+diff --git a/packages/runtime/src/assets/types.ts b/packages/runtime/src/assets/types.ts
+index 05b8a5d0..22a90ab6 100644
+--- a/packages/runtime/src/assets/types.ts
++++ b/packages/runtime/src/assets/types.ts
+@@ -203,6 +203,10 @@ export interface Catalog {
+    * `indoor`, `dark` for a map that names no mood. A cue is a file, or a MusicCue. Paths relative to the pack root.
+    */
+   music: Record<string, string | MusicCue>
++  /** Maps where ordinary fights keep the place music playing. */
++  noBattleMusic?: string[]
++  /** Maps where the ambience omits nighttime cricket chirps. */
++  noCrickets?: string[]
+   /** Each music file's measured loudness (integrated LUFS, `npm run loudness`): every piece is played as loud as the rest. */
+   loudness?: Record<string, number>
+   sfx: Record<string, string>
+@@ -246,12 +250,16 @@ export type MusicMoment = 'dawn' | 'day' | 'dusk' | 'night' | 'rain' | 'storm' |
+ export interface MusicCue {
+   /** The pieces, played in a shuffled order that never plays the same one twice running. */
+   tracks?: string[]
+-  /** Another cue it is the same as (a mood that sounds like another). */
++  /** The cue to use when none of this cue's versions matches the moment. */
+   like?: string
+   /** Seconds of silence after each piece, [least, most]. */
+   rest?: [number, number]
+   /** How loud against the others, 0–1 (default 1). */
+   volume?: number
++  /** Crossfade in when this place cue is selected, even if the previous piece is still playing. */
++  enterImmediately?: boolean
++  /** Select versions by time of day only, including through the fallback cue. */
++  ignoreWeather?: boolean
+   /** Its versions by the hour and the weather: the cue played instead (the weather's first, then the hour's). */
+   at?: Partial<Record<MusicMoment, string>>
+ }
+diff --git a/packages/runtime/src/audio/ambience.ts b/packages/runtime/src/audio/ambience.ts
+index 8be81794..7490d91c 100644
+--- a/packages/runtime/src/audio/ambience.ts
++++ b/packages/runtime/src/audio/ambience.ts
+@@ -15,6 +15,7 @@ export interface AmbienceState {
+   dusk: number
+   dawn: number
+   weather: string
++  muteCrickets?: boolean
+   /** 0–1, near the middle of the view: running or standing water; snow and ice; how near a fire burns. */
+   water: number
+   cold: number
+@@ -193,8 +194,11 @@ export class Ambience {
+ 
+   /** The world as it is now (the scene tells it each second, and on a change of map). */
+   update(s: AmbienceState): void {
+-    this.state = s
+     const t = this.ctx.currentTime
++    if (s.muteCrickets && !this.state?.muteCrickets) {
++      for (const cricket of this.crickets) ease(cricket.amp.gain, 0, t, 0.02)
++    }
++    this.state = s
+     const L = this.layers
+     const out = s.light === 'outdoor'
+     const roof = s.light === 'indoor'
+@@ -355,7 +359,7 @@ export class Ambience {
+       if (n.song <= now) (n.song = now + rand(morning ? 1.5 : 3, morning ? 6 : 11)), this.song(now + 0.05, morning)
+     } else n.song = now + rand(1, 4)
+     // crickets at night where it is not cold or wet; now and then an owl
+-    const chirping = (out || s.light === 'indoor') && night && !wet && s.cold < 0.4
++    const chirping = !s.muteCrickets && (out || s.light === 'indoor') && night && !wet && s.cold < 0.4
+     for (const k of this.crickets) {
+       if (!chirping) {
+         k.next = now + rand(0, 1)
+diff --git a/packages/runtime/src/audio/cues.ts b/packages/runtime/src/audio/cues.ts
+index c6d31ac1..b6ac23fa 100644
+--- a/packages/runtime/src/audio/cues.ts
++++ b/packages/runtime/src/audio/cues.ts
+@@ -35,6 +35,7 @@ export function momentsOf(m: Moment): MusicMoment[] {
+ /** A cue by name, through its `like`s and its versions for the moment: the name it comes to and its pieces. */
+ export function resolveCue(cues: Record<string, string | MusicCue>, name: string, moment?: Moment): { name: string; cue: MusicCue } | undefined {
+   const seen = new Set<string>()
++  let moments = moment && momentsOf(moment)
+   let n = name
+   for (;;) {
+     if (seen.has(n)) return undefined
+@@ -42,13 +43,12 @@ export function resolveCue(cues: Record<string, string | MusicCue>, name: string
+     const raw = cues[n]
+     if (raw === undefined) return undefined
+     const cue: MusicCue = typeof raw === 'string' ? { tracks: [raw] } : raw
+-    if (cue.like) {
+-      n = cue.like
+-      continue
+-    }
+-    const version = moment && cue.at ? momentsOf(moment).map((m) => cue.at![m]).find((v) => v && cues[v] !== undefined && !seen.has(v)) : undefined
+-    if (version) {
+-      n = version
++    // The time-of-day version is last; keep this restriction when following the cue's fallback.
++    if (cue.ignoreWeather && moments) moments = moments.slice(-1)
++    const version = moments && cue.at ? moments.map((m) => cue.at![m]).find((v) => v && cues[v] !== undefined && !seen.has(v)) : undefined
++    const nextCue = version ?? cue.like
++    if (nextCue) {
++      n = nextCue
+       continue
+     }
+     return cue.tracks?.length ? { name: n, cue } : undefined
+diff --git a/packages/runtime/src/audio/music.ts b/packages/runtime/src/audio/music.ts
+index 91a63c85..b06216b8 100644
+--- a/packages/runtime/src/audio/music.ts
++++ b/packages/runtime/src/audio/music.ts
+@@ -203,6 +203,7 @@ interface Wants {
+   /** The map's mood and its light (for a map that names no mood). */
+   mood?: string
+   light: string
++  battleMusic: boolean
+ }
+ 
+ export class MusicDirector {
+@@ -211,7 +212,7 @@ export class MusicDirector {
+   /** What plays over the place now, by what it is (its fade out differs). */
+   private overKind?: 'title' | 'scene' | 'boss' | 'fight'
+   /** (no place yet: the first map's light is told with its mood) */
+-  private want: Wants = { title: false, death: false, light: '' }
++  private want: Wants = { title: false, death: false, light: '', battleMusic: true }
+   private moment: Moment = { hour: 12, dusk: 19, dawn: 6, weather: 'sun' }
+   /** The fight's music plays until then (performance.now ms). */
+   private fightUntil = 0
+@@ -253,25 +254,26 @@ export class MusicDirector {
+     if (boss?.kind === this.want.boss?.kind && boss?.phase === this.want.boss?.phase) return
+     this.set({ boss })
+   }
+-  setPlace(mood: string | undefined, light: string): void {
+-    this.set({ mood, light })
++  setPlace(mood: string | undefined, light: string, moment?: Moment, battleMusic = true): void {
++    if (!battleMusic) this.fightUntil = 0
++    this.set({ mood, light, battleMusic }, moment)
+   }
+   setMoment(m: Moment): void {
+-    const before = this.moment
+-    this.moment = m
+-    if (momentsOf(before).join() !== momentsOf(m).join()) this.decide()
++    this.set({}, m)
+   }
+   /** The frame says whether the player is in a fight: the music holds a few seconds past its end. */
+   setFight(on: boolean): void {
+-    if (on) {
++    if (on && this.want.battleMusic) {
+       const was = performance.now() < this.fightUntil
+       this.fightUntil = performance.now() + FIGHT_HOLD * 1000
+       if (!was) this.decide()
+     }
+   }
+ 
+-  private set(w: Partial<Wants>): void {
+-    if (Object.entries(w).every(([k, v]) => JSON.stringify(this.want[k as keyof Wants]) === JSON.stringify(v))) return
++  private set(w: Partial<Wants>, moment = this.moment): void {
++    const sameMoment = moment === this.moment || momentsOf(this.moment).join() === momentsOf(moment).join()
++    this.moment = moment
++    if (sameMoment && Object.entries(w).every(([k, v]) => JSON.stringify(this.want[k as keyof Wants]) === JSON.stringify(v))) return
+     Object.assign(this.want, w)
+     this.decide()
+   }
+@@ -326,17 +328,16 @@ export class MusicDirector {
+     }
+     const sameMood = this.place && (this.placeMood === (w.mood ?? w.light))
+     if (this.place && this.place.name !== placeCue.name) {
+-      // the hour or the weather: at the end of the piece playing (one that loops on its own changes now)
+-      if (sameMood && !this.place.loops) this.place.pending = placeCue
++      // Most moment changes wait for the current piece. A loop or an immediate destination crossfades now.
++      if (sameMood && !this.place.loops && !placeCue.cue.enterImmediately) this.place.pending = placeCue
+       else {
+         this.place.stop(FADE.placeOut)
+         this.place = undefined
+       }
+     } else if (this.place) this.place.pending = undefined
+-    if (!this.place) {
+-      this.place = new Strand(this.ctx, this.out, placeCue.name, placeCue.cue).start(FADE.place)
+-      this.placeMood = w.mood ?? w.light
+-    } else this.place.resume(FADE.place)
++    if (!this.place) this.place = new Strand(this.ctx, this.out, placeCue.name, placeCue.cue).start(FADE.place)
++    else this.place.resume(FADE.place)
++    this.placeMood = w.mood ?? w.light
+   }
+   private placeMood?: string
+ }
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 24c8e394..241dd9c4 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -233,7 +233,7 @@ export class WorldScene extends Phaser.Scene {
+   /** The title's music, asked for before the scene was made (the cover shows first). */
+   private titleMusic = false
+   /** When the ambience was last told what is near (performance.now ms). */
+-  private ambienceAt = 0
++  private ambienceAt = -Infinity
+   muted = false
+ 
+   constructor() {
+@@ -466,7 +466,7 @@ export class WorldScene extends Phaser.Scene {
+     if (this.free) this.setEditorDim(this.dim)
+     this.fitBounds()
+     // (the music hears of the map with its first frame, when the hour and the weather there are known too)
+-    this.ambienceAt = 0
++    this.ambienceAt = -Infinity
+     this.hooks.onMap?.(map)
+   }
+ 
+@@ -2173,11 +2173,14 @@ export class WorldScene extends Phaser.Scene {
+     if (!a || !this.base) return
+     const map = this.base
+     const light = (map.light ?? 'outdoor') as 'outdoor' | 'indoor' | 'dark'
+-    // the hour and the weather first: a new map's music is chosen for them, not for the map before
+-    // Music follows the world's weather even under a roof: a shop sharing its square's cue keeps playing it.
+-    // The ambience and rain drawn on screen still use this.weather (clear indoors).
+-    a.music.setMoment({ hour: f.hour, dusk: f.night.dusk, dawn: f.night.dawn, weather: f.calendar.weather })
+-    a.music.setPlace(map.music, light)
++    // Resolve the destination and its moment together so a shared cue can keep playing across a map change.
++    // Weather-based cues follow the world's weather indoors as well. Ambience uses the local weather.
++    a.music.setPlace(
++      map.music,
++      light,
++      { hour: f.hour, dusk: f.night.dusk, dawn: f.night.dawn, weather: f.calendar.weather },
++      !catalog().noBattleMusic?.includes(map.id),
++    )
+     a.music.setFight(!!f.player.fighting)
+     a.music.setScene(f.scene?.music)
+     const now = performance.now()
+@@ -2203,7 +2206,13 @@ export class WorldScene extends Phaser.Scene {
+     let fire = 0
+     for (const e of f.entities)
+       if (e.statuses.includes('lit') || e.statuses.includes('burning')) fire = Math.max(fire, 1 - Math.hypot(e.x - cx, e.y - cy) / 7)
+-    a.ambience.update({ light, hour: f.hour, dusk: f.night.dusk, dawn: f.night.dawn, weather: this.weather, water: Math.max(Math.min(1, water / 30), waterfallLevel(f.entities, cx, cy)), cold: cells ? Math.min(1, (cold / cells) * 1.6) : 0, fire: Math.max(0, fire) })
++    a.ambience.update({
++      light, hour: f.hour, dusk: f.night.dusk, dawn: f.night.dawn, weather: this.weather,
++      muteCrickets: catalog().noCrickets?.includes(map.id),
++      water: Math.max(Math.min(1, water / 30), waterfallLevel(f.entities, cx, cy)),
++      cold: cells ? Math.min(1, (cold / cells) * 1.6) : 0,
++      fire: Math.max(0, fire),
++    })
+   }
+   private terrainTags = new Map<string, Set<string>>()
+ 

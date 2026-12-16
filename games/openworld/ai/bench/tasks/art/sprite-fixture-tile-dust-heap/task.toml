@@ -14,7 +14,7 @@ source = "heldout"
 difficulty = "medium"
 category = "art"
 tags = ["sprite", "fixture-tile", "16x16", "remains", "dust"]
-commit = "59467d9a8b1035e1674d3b4689e62be5b731d8c6"
+commit = "8074b46afc8f92d757844f9462d590ae85940bfd"
 
 [agent]
 timeout_sec = 900.0

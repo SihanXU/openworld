@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "emberfall.herbalist",
  "name": "Wren's Hut",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 11
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"Wren's Hut\" (kind interior, lit indoor, a combat zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 7 to 13 cells wide and 6 to 10 high and to hold at least: 1 x bookshelf (objects), 1 x clay pot (objects), 1 x shelf (objects), 1 x cauldron (objects), 1 x bed (objects), 16 x wooden floor (cells), 11 x stone wall (cells).",

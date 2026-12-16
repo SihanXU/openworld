@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "haven.springs",
  "name": "The Mending Springs",
  "kind": "field",
@@ -48,6 +49,20 @@
    "id": "tree",
    "name": "tree",
    "min": 57
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.45
+  },
+  {
+   "id": "parts",
+   "limit": 4
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ]
 }

@@ -1,0 +1,80 @@
+{
+ "split": "map",
+ "map": "pilgrimway",
+ "name": "The Pilgrim's Road",
+ "kind": "wild",
+ "bounds": {
+  "width": [
+   42,
+   70
+  ],
+  "height": [
+   18,
+   30
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/nature/leaves",
+   "name": "fallen leaves",
+   "min": 6
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sign",
+   "name": "sign",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/wayshrine",
+   "name": "wayside shrine",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/briar",
+   "name": "briar",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/flowers",
+   "name": "wildflowers",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 143
+  },
+  {
+   "kind": "terrain",
+   "id": "tree",
+   "name": "tree",
+   "min": 90
+  },
+  {
+   "kind": "terrain",
+   "id": "path",
+   "name": "dirt road",
+   "min": 62
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.35
+  },
+  {
+   "id": "empty",
+   "limit": 0.51
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  }
+ ]
+}

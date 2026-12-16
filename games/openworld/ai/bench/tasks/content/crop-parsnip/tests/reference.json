@@ -1,0 +1,10 @@
+{
+ "artifacts": [
+  {"kind":"type","type":{"id":"fixture/crop/parsnip","name":{"en":"parsnip","zh":"防风草"},"tags":["crop:root"],"sprite":"fixture:parsnip","props":{"yieldType":"item/food/parsnip","seedType":"item/seed/parsnip","growHours":1}}},
+  {"kind":"type","type":{"id":"fixture/crop/parsnip/sprout","name":{"en":"parsnip sprout","zh":"防风草嫩芽"},"tags":["growing"],"sprite":"fixture:parsnip_sprout","stage":{"into":"fixture/crop/parsnip/young","lasts":600,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/parsnip/young","name":{"en":"young parsnip","zh":"防风草幼株"},"tags":["growing","ripening"],"sprite":"fixture:parsnip_young","stage":{"into":"fixture/crop/parsnip/ripe","lasts":600,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/parsnip/ripe","name":{"en":"ripe parsnip","zh":"成熟的防风草"},"tags":["ripe"],"sprite":"fixture:parsnip_ripe"}},
+  {"kind":"type","type":{"id":"item/food/parsnip","name":{"en":"Parsnip","zh":"防风草"},"sprite":"item:parsnip","tags":["edible","plant","vegetable"],"props":{"value":8,"heal":1,"food":2}}},
+  {"kind":"type","type":{"id":"item/seed/parsnip","name":{"en":"Parsnip Seeds","zh":"防风草种子"},"sprite":"item:parsnip_seed","tags":["plantable"],"props":{"value":0.8,"cropType":"fixture/crop/parsnip/sprout","growHours":1}}}
+ ]
+}

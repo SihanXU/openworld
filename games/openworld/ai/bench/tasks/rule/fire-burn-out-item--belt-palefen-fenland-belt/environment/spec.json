@@ -1,0 +1,327 @@
+{
+ "scenes": [
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "ash",
+     "ash",
+     "ash",
+     "floor_wood",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "ash",
+     "ash",
+     "ash",
+     "ash",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "ash",
+     "ash",
+     "ash",
+     "ash",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "ash",
+     "ash",
+     "ash",
+     "ash",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "ash",
+     "ash",
+     "ash",
+     "ash",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "door",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "actor",
+     "type": "actor/person/player",
+     "x": -3,
+     "y": 1,
+     "statuses": [
+      "hungry"
+     ],
+     "props": {
+      "hp": 31,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 11,
+      "visited.summit": 1,
+      "visited.blackbalance": 1,
+      "visited.palefen.dusk-moorings.home-17": 1,
+      "karma": -8
+     }
+    },
+    {
+     "key": "host",
+     "type": "item/clothing/belt/palefen_fenland_belt",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "material:leather",
+      "leather",
+      "flammable"
+     ],
+     "props": {
+      "def": 4,
+      "level": 12,
+      "sub:cdr": 0.09,
+      "sub:critChance": 0.07,
+      "sub:atk": 3
+     }
+    },
+    {
+     "key": "n1",
+     "type": "fixture/light/fireplace",
+     "x": 2,
+     "y": 0,
+     "statuses": [
+      "lit"
+     ]
+    },
+    {
+     "key": "n2",
+     "type": "item/material/ash",
+     "x": 0,
+     "y": 2
+    },
+    {
+     "key": "n3",
+     "type": "item/material/ash",
+     "x": 1,
+     "y": 2
+    },
+    {
+     "key": "n4",
+     "type": "item/vessel/bucket/empty",
+     "x": 3,
+     "y": 3
+    },
+    {
+     "key": "n5",
+     "type": "item/clothing/hood",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "material:cloth",
+      "cloth",
+      "flammable"
+     ],
+     "props": {
+      "def": 2,
+      "dodge": 0.02,
+      "level": 12,
+      "sub:xpRate": 0.07,
+      "sub:dodge": 0.08,
+      "sub:critChance": 0.04
+     }
+    },
+    {
+     "key": "n6",
+     "type": "item/tool/knife/palefen_fenland_knife",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "material:iron",
+      "metal",
+      "conductive"
+     ]
+    },
+    {
+     "key": "n7",
+     "type": "item/misc/soap/palefen_mortician_s_lye",
+     "x": 3,
+     "y": 3
+    },
+    {
+     "key": "n8",
+     "type": "item/clothing/hat/palefen_reed_hat",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "material:cloth",
+      "cloth",
+      "flammable"
+     ],
+     "props": {
+      "def": 2,
+      "level": 10,
+      "sub:critDamage": 0.2,
+      "sub:def": 2,
+      "sub:critChance": 0.02
+     }
+    },
+    {
+     "key": "n9",
+     "type": "item/clothing/belt/palefen_rosary_belt",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "material:cloth",
+      "cloth",
+      "flammable"
+     ],
+     "props": {
+      "def": 2,
+      "level": 12,
+      "sub:critDamage": 0.3,
+      "sub:critChance": 0.1,
+      "sub:def": 3
+     }
+    },
+    {
+     "key": "n10",
+     "type": "item/clothing/hat/palefen_reed_hat",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "material:cloth",
+      "cloth",
+      "flammable"
+     ],
+     "props": {
+      "def": 2,
+      "level": 12,
+      "sub:critDamage": 0.35,
+      "sub:critChance": 0.07,
+      "sub:def": 3
+     }
+    },
+    {
+     "key": "n11",
+     "type": "item/light/lantern/palefen_ferryman_s_lantern",
+     "x": 3,
+     "y": 3
+    },
+    {
+     "key": "n12",
+     "type": "item/tool/knife/palefen_eel_knife",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "material:iron",
+      "metal",
+      "conductive"
+     ]
+    }
+   ],
+   "player": "actor",
+   "event": {
+    "kind": "time/timer",
+    "params": {
+     "status": "burning",
+     "at": 5710
+    },
+    "actor": "actor",
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 4,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 4,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 4,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 4,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 4,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 1,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 2,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 3,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 4,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/ash"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "seen.balance_court": 4203,
+     "step.last": "balance_court",
+     "ch3.balance": 1,
+     "world.experiments": 25
+    }
+   }
+  }
+ ],
+ "open": {
+  "rule": "core/stage",
+  "path": []
+ },
+ "heldOut": "fire/burn-out-item"
+}

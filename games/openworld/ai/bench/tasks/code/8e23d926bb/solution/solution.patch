@@ -1,0 +1,131 @@
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index 716bbd24..22d2e3f0 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -800,8 +800,9 @@ export function buildOntology(): Ontology {
+       { role: 'storeroom', needs: { type: 'fixture/container' }, count: 3 },
+     ],
+     periods: [
+-      // fed it falls fast, between meals; hungry (under six tenths) slowly, over days; asleep slower still
+-      { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', paceBy: { asleep: 4, hungry: HUNGRY_PACE }, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
++      // fed it falls fast, between meals; hungry (under six tenths) slowly, over days; asleep slower still; a person's meal
++      // (a slot of their day that tends hungry) passed while nobody watched was had, and the time away runs from it
++      { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', paceBy: { asleep: 4, hungry: HUNGRY_PACE }, tendedBy: 'hungry', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       // what appears by itself: the ground's yield, creatures that come back, the night's walkers (world-model.md §6.9)
+       { name: 'appear', every: APPEAR_TICK, host: 'world' },
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index 74c1b86b..6ba829d8 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -471,10 +471,14 @@ const BODIES: Rule[] = [
+   }),
+   rule({
+     id: 'body/hunger',
+-    doc: 'Hunger (Minecraft\'s food bar): it drains — fast while fed, slowly once hungry; well fed (90 % and up) the body heals, starving (0) it loses health, but never the last point.',
++    doc: 'Hunger (Minecraft\'s food bar): it drains — fast while fed, slowly once hungry; well fed (90 % and up) the body heals, starving (0) it loses health, but never the last point. A meal had while nobody watched (the clock\'s `tended`) feeds one.',
+     host: { type: 'actor', props: { maxHunger: { gt: 0 } }, notStatus: ['down'] },
+     on: 'time/period',
+     tree: IF(
++      all(param('name', 'hunger'), param('tended', 'hungry')),
++      // a meal had while nobody watched (a slot of one's day that tends hungry, passed away from the active map): fed
++      DO({ op: 'feed', amount: { prop: 'maxHunger', of: 'host' } }),
++      IF(
+       param('name', 'hunger'),
+       // under the line without the status (a save from before it, a thing made hungry): it is put right
+       IF(
+@@ -498,6 +502,7 @@ const BODIES: Rule[] = [
+           IF(all({ prop: { role: 'host', key: 'hunger', cmp: { lte: 0 } } }, { prop: { role: 'host', key: 'hp', cmp: { gt: 1 } } }), DO({ op: 'hurt', amount: 1, pierce: true }), NOTHING),
+         ),
+       ),
++      ),
+     ),
+   }),
+   rule({
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 29deb639..916fe23f 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -2039,6 +2039,8 @@ export class Engine {
+       // once on a change, never a stretch at the old pace after it; the first on the clock's own beat
+       const own = !!p.everyProp || !!p.paceBy || !!p.kept
+       if (!own && t % p.every !== 0) continue
++      // hosts back from away that had the slot of their day that sees to what this clock brings (a meal)
++      const tended: Ref[] = []
+       const comes = (e: Entity): boolean => {
+         const every = Math.max(1, Math.round((p.everyProp ? w.num(e, p.everyProp, p.every) : p.every) * this.paceOf(p, e)))
+         const k = `${p.name}|${e.id}`
+@@ -2047,7 +2049,10 @@ export class Engine {
+         // how far it has come toward its next: the ticks gone by since, over its interval as its pace is now (kept
+         // with the state, `paces`, so a loaded save keeps its phase)
+         const paces = (w.state.paces ??= {})
+-        const was = paces[k] ?? { done: (((t - 1) % every) + every) % every / every, at: t - 1 }
++        let was = paces[k] ?? { done: (((t - 1) % every) + every) % every / every, at: t - 1 }
++        // back from away past a slot of its day that sees to it (a meal had at home): the time away runs from there
++        const fed = p.tendedBy && paces[k] && t - was.at > 1 ? this.wellbeing.tendedSince(e, p.tendedBy, was.at) : undefined
++        if (fed !== undefined) (tended.push({ e: e.id }), (was = { done: 0, at: fed }))
+         const done = was.done + (t - was.at) / every
+         if (done < 1 - 1e-9) return ((paces[k] = { done, at: t }), false)
+         paces[k] = { done: Math.max(0, done - 1), at: t }
+@@ -2061,6 +2066,7 @@ export class Engine {
+               .filter((e) => e.place.on === 'tile' && (!(p.host as import('./types.ts').Selector).type || isA(e.type, (p.host as import('./types.ts').Selector).type!)) && matchSelector(p.host as import('./types.ts').Selector, w.view({ e: e.id })))
+               .filter((e) => (own ? comes(e) : true))
+               .map((e) => ({ e: e.id }))
++      for (const h of tended) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name, tended: p.tendedBy! }, origin: 'world' })
+       for (const h of hosts) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name }, origin: 'world' })
+     }
+   }
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 3afe1c6a..1191476c 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -428,6 +428,12 @@ export interface PeriodDef {
+    * merchant away at six o'clock still has its morning). The rules guard what must come once a day.
+    */
+   kept?: boolean
++  /**
++   * The want a slot of a host's day sees to that this clock brings (hunger: `hungry`, ScheduleEntry.tends): when the
++   * host comes back to the active map, its time away runs from the last such slot it passed there (it had its meal),
++   * and the clock's event comes first with the param `tended` (its rule: what the meal did).
++   */
++  tendedBy?: string
+ }
+ 
+ export interface FactionDef {
+diff --git a/packages/engine/src/wellbeing.ts b/packages/engine/src/wellbeing.ts
+index 52dbdf3d..284057e3 100644
+--- a/packages/engine/src/wellbeing.ts
++++ b/packages/engine/src/wellbeing.ts
+@@ -13,6 +13,7 @@ import type { Amount, Effect, Entity, GameEvent, Id, Pos, PropValue, Ref } from
+ import { DIRS } from './types.ts'
+ import { dayForWeather, scheduleFor } from './people.ts'
+ import { scheduleAt } from './npc.ts'
++import { TICKS_PER_HOUR } from './calendar.ts'
+ import type { View } from './world.ts'
+ 
+ /** What an outcome does to one thing: the statuses it gives and takes, the health it costs or gives, the props it moves. */
+@@ -439,6 +440,24 @@ export class Wellbeing {
+     return scheduleAt(scheduleFor(this.eng, e), this.eng.world.hour())?.tends ?? []
+   }
+ 
++  /**
++   * When one last began a slot of one's day that sees to a want, after `since` and up to now (a meal had while
++   * nobody watched: the clock that brings the want starts again from it, Engine.periodTick); none, undefined.
++   */
++  tendedSince(e: Entity, status: string, since: number): number | undefined {
++    if (!e.npc) return undefined
++    const w = this.eng.world
++    const t = w.state.tick
++    const h = w.hour()
++    let last: number | undefined
++    for (const s of scheduleFor(this.eng, e)) {
++      if (!s.tends?.includes(status)) continue
++      const at = t - Math.round((((h - s.from) % 24) + 24) % 24 * TICKS_PER_HOUR)
++      if (at > since && (last === undefined || at > last)) last = at
++    }
++    return last
++  }
++
+   /** What harms a thing one cares for (nothing of its place: it is not one's to leave), weighed by the care. */
+   troublesOf(subject: Entity, care: number): Trouble[] {
+     const out: Trouble[] = []

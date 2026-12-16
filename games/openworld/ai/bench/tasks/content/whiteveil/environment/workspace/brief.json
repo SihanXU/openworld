@@ -1,0 +1,88 @@
+{
+ "split": "map",
+ "map": "whiteveil",
+ "name": "Whiteveil Abbey",
+ "kind": "village",
+ "bounds": {
+  "width": [
+   34,
+   58
+  ],
+  "height": [
+   27,
+   45
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 5
+  },
+  {
+   "kind": "object",
+   "id": "fixture/garden/cypress",
+   "name": "clipped cypress",
+   "min": 4
+  },
+  {
+   "kind": "object",
+   "id": "fixture/garden/topiary",
+   "name": "box topiary",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/boulder",
+   "name": "boulder",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/robe_pole",
+   "name": "a robe on a pole",
+   "min": 2
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 317
+  },
+  {
+   "kind": "terrain",
+   "id": "drygrass",
+   "name": "dry grass",
+   "min": 73
+  },
+  {
+   "kind": "terrain",
+   "id": "flagstone",
+   "name": "flagstones",
+   "min": 68
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.48
+  },
+  {
+   "id": "empty",
+   "limit": 0.5
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "doorways",
+   "limit": 6
+  },
+  {
+   "id": "floors",
+   "limit": 3
+  }
+ ]
+}

@@ -1,0 +1,290 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick {target}",
+    "zh": "采摘{target}"
+  },
+  "doc": "Picking a ripe crop by hand (E: a crop is handled, not taken — it stands in its soil): one of the crop and one seed (a perennial grows back).",
+  "host": {
+    "type": "fixture",
+    "tags": [
+      "crop",
+      "ripe"
+    ]
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "actor",
+        "tag": "resident-work-harvest"
+      }
+    },
+    "then": {
+      "if": {
+        "has": {
+          "role": "host",
+          "tag": "perennial"
+        }
+      },
+      "then": {
+        "if": {
+          "has": {
+            "role": "actor",
+            "tag": "skill:perennial-keeper"
+          }
+        },
+        "then": {
+          "do": [
+            {
+              "op": "spawn",
+              "type": "@prop:host.yieldType",
+              "at": "actor",
+              "into": "contents",
+              "count": {
+                "prop": "pick",
+                "of": "actor",
+                "add": 1
+              }
+            },
+            {
+              "op": "spawn",
+              "type": "@prop:host.seedType",
+              "at": "tileOf:host",
+              "still": true
+            },
+            {
+              "op": "log",
+              "text": {
+                "en": "You pick {host}.",
+                "zh": "你摘下了{host}。"
+              }
+            },
+            {
+              "op": "transform",
+              "into": "@prop:regrowType"
+            },
+            {
+              "op": "vfx",
+              "fx": "leaves"
+            }
+          ]
+        },
+        "else": {
+          "do": [
+            {
+              "op": "spawn",
+              "type": "@prop:host.yieldType",
+              "at": "actor",
+              "into": "contents",
+              "count": {
+                "prop": "pick",
+                "of": "actor",
+                "add": 1
+              }
+            },
+            {
+              "op": "spawn",
+              "type": "@prop:host.seedType",
+              "at": "tileOf:host",
+              "still": true
+            },
+            {
+              "op": "log",
+              "text": {
+                "en": "You pick {host}.",
+                "zh": "你摘下了{host}。"
+              }
+            },
+            {
+              "op": "transform",
+              "into": "@prop:regrowType"
+            },
+            {
+              "op": "removeStatus",
+              "status": "fertilized"
+            },
+            {
+              "op": "setProp",
+              "key": "yield",
+              "value": 2
+            },
+            {
+              "op": "vfx",
+              "fx": "leaves"
+            }
+          ]
+        }
+      },
+      "else": {
+        "do": [
+          {
+            "op": "spawn",
+            "type": "@prop:host.yieldType",
+            "at": "actor",
+            "into": "contents",
+            "count": {
+              "prop": "pick",
+              "of": "actor",
+              "add": 1
+            }
+          },
+          {
+            "op": "spawn",
+            "type": "@prop:host.seedType",
+            "at": "tileOf:host",
+            "still": true
+          },
+          {
+            "op": "log",
+            "text": {
+              "en": "You pick {host}.",
+              "zh": "你摘下了{host}。"
+            }
+          },
+          {
+            "op": "vfx",
+            "fx": "leaves",
+            "at": "tileOf:host"
+          },
+          {
+            "op": "destroy"
+          }
+        ]
+      }
+    },
+    "else": {
+      "if": {
+        "has": {
+          "role": "host",
+          "tag": "perennial"
+        }
+      },
+      "then": {
+        "if": {
+          "has": {
+            "role": "actor",
+            "tag": "skill:perennial-keeper"
+          }
+        },
+        "then": {
+          "do": [
+            {
+              "op": "spawn",
+              "type": "@prop:host.yieldType",
+              "at": "actor",
+              "into": "hand",
+              "count": {
+                "prop": "pick",
+                "of": "actor",
+                "add": 1
+              }
+            },
+            {
+              "op": "spawn",
+              "type": "@prop:host.seedType",
+              "at": "tileOf:host"
+            },
+            {
+              "op": "log",
+              "text": {
+                "en": "You pick {host}.",
+                "zh": "你摘下了{host}。"
+              }
+            },
+            {
+              "op": "transform",
+              "into": "@prop:regrowType"
+            },
+            {
+              "op": "vfx",
+              "fx": "leaves"
+            }
+          ]
+        },
+        "else": {
+          "do": [
+            {
+              "op": "spawn",
+              "type": "@prop:host.yieldType",
+              "at": "actor",
+              "into": "hand",
+              "count": {
+                "prop": "pick",
+                "of": "actor",
+                "add": 1
+              }
+            },
+            {
+              "op": "spawn",
+              "type": "@prop:host.seedType",
+              "at": "tileOf:host"
+            },
+            {
+              "op": "log",
+              "text": {
+                "en": "You pick {host}.",
+                "zh": "你摘下了{host}。"
+              }
+            },
+            {
+              "op": "transform",
+              "into": "@prop:regrowType"
+            },
+            {
+              "op": "removeStatus",
+              "status": "fertilized"
+            },
+            {
+              "op": "setProp",
+              "key": "yield",
+              "value": 2
+            },
+            {
+              "op": "vfx",
+              "fx": "leaves"
+            }
+          ]
+        }
+      },
+      "else": {
+        "do": [
+          {
+            "op": "spawn",
+            "type": "@prop:host.yieldType",
+            "at": "actor",
+            "into": "hand",
+            "count": {
+              "prop": "pick",
+              "of": "actor",
+              "add": 1
+            }
+          },
+          {
+            "op": "spawn",
+            "type": "@prop:host.seedType",
+            "at": "tileOf:host"
+          },
+          {
+            "op": "log",
+            "text": {
+              "en": "You pick {host}.",
+              "zh": "你摘下了{host}。"
+            }
+          },
+          {
+            "op": "vfx",
+            "fx": "leaves",
+            "at": "tileOf:host"
+          },
+          {
+            "op": "destroy"
+          }
+        ]
+      }
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

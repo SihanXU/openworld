@@ -1,0 +1,14 @@
+{
+ "tests": [
+  "games/openworld/content/test/meals.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/meals.test.ts::a meal had while nobody watched back past a slot of one's day that tends hungry, one had it: fed, the time away running from it; one with no meal goes hungry"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/meals.test.ts::a larder is kept each morning as its stock says; a morning it was not seen at is had when it is seen again",
+  "games/openworld/content/test/meals.test.ts::a meal a full belly at a meal eats nothing, and a meal's want is never bought for",
+  "games/openworld/content/test/meals.test.ts::a meal in a slot that tends hungry one eats from one's household's larder before one is hungry; another's larder is left alone"
+ ]
+}

@@ -1,0 +1,315 @@
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index eb29ff16..261fb45b 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -346,6 +346,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'adrenaline', name: { en: 'adrenaline', zh: '肾上腺素' }, duration: 50, every: 10 },
+   // knocked senseless a moment (a Shield Bash, a Charge, actives.ts): it cannot move or strike
+   { id: 'stunned', name: { en: 'stunned', zh: '眩晕' }, duration: 15, immobilize: true },
++  // a slime that came off a felled one (rules.ts combat/split): half its size, and it splits no further
++  { id: 'split_off', name: { en: 'split off', zh: '分裂体' } },
+ ]
+ 
+ import { ELEMENTS } from './elements.ts'
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index 2f55e866..fba45515 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -329,6 +329,10 @@ const DEFEAT: Effect[] = [
+   { op: 'breakdown', still: true },
+ ]
+ 
++/** The minor slimes, each of which splits in two when felled, the way Terraria's and Dragon Quest's do; the King splits by its own skill. */
++const SPLITTING = ['green_slime', 'fire_slime', 'frost_slime', 'spark_slime', 'water_slime'].map((k) => `actor/creature/slime/${k}`)
++const HALF: Amount = { prop: 'maxHp', of: 'host', mul: 0.5 }
++
+ const BODIES: Rule[] = [
+   rule({
+     id: 'body/rise',
+@@ -449,6 +453,19 @@ const BODIES: Rule[] = [
+       ),
+     ),
+   }),
++  ...SPLITTING.map((type) =>
++    rule({
++      id: `combat/split/${type.split('/').pop()}`,
++      doc: 'A slime felled splits in two (docs/creatures.md §24): two of its kind come off it half its size, each with half its health and all its strength, then it is defeated as any creature is; one split off is defeated without splitting, and carries no piece of its own.',
++      host: { type },
++      on: 'threshold/cross',
++      tree: IF(
++        param('name', 'broken'),
++        IF(has('host', 'split_off'), DO(...DEFEAT), DO({ op: 'spawn', type, at: 'host', count: 2, statuses: ['split_off'], props: { trophyChance: 0 }, reckon: { maxHp: HALF, hp: HALF, atk: { prop: 'atk', of: 'host' } } }, ...DEFEAT)),
++        'inherit',
++      ),
++    }),
++  ),
+   rule({
+     id: 'combat/come-to',
+     doc: 'The essential come to with half their health.',
+diff --git a/packages/ai/src/checks/economy.ts b/packages/ai/src/checks/economy.ts
+index 0b3997d8..fdde0d46 100644
+--- a/packages/ai/src/checks/economy.ts
++++ b/packages/ai/src/checks/economy.ts
+@@ -15,6 +15,10 @@
+ // makes (a condition on what the item is) is the player's: each way is a step of its own. When
+ // there is none, the simplex's dual gives prices (every thing at least 1) under which no step
+ // gives more value than it takes: the proof that nothing comes from nothing.
++//
++// A thing a rule makes with statuses (a slime split off a felled one) is a thing of its own, counted
++// as `type+status`, and broken as one known to have them: a felled slime gives two split-off ones,
++// which give only their makeup, so the split is no loop.
+ 
+ import { OntologyIndex, cmp, compareSpec, deriveRecipes, isA, isPatch, kindCovers, specOf, type Amount, type Cond, type Effect, type Ontology, type PropValue, type Reader, type Rule, type Selector, type Tree } from '@openworld/engine'
+ 
+@@ -33,6 +37,8 @@ export interface FreeLunch {
+ }
+ 
+ const EPS = 1e-9
++const MARK = '+'
++const nameOf = (ctx: Context) => [ctx.host, ...(ctx.statuses ?? [])].join(MARK)
+ 
+ /** Every conversion the ontology and these rules say; unmodelled paths are reported to the caller. */
+ export function economySteps(onto: Ontology, rules: Rule[], recovery: number, warnings: string[] = []): Step[] {
+@@ -48,6 +54,11 @@ export function economySteps(onto: Ontology, rules: Rule[], recovery: number, wa
+     // A receive carries its sender's cost; breaks have their actual event parameters.
+     if (!kindCovers(rule.on, 'threshold/cross') && rule.on !== 'impulse/receive') out.push(...conversions.rule(rule))
+   }
++  const marked = new Set(out.flatMap((s) => [...s.gives.keys()].filter((t) => t.includes(MARK))))
++  for (const t of marked) {
++    const [id, ...statuses] = t.split(MARK)
++    if (typeof conversions.index.resolve(id).props.maxHp === 'number') out.push(...conversions.broken(id, statuses))
++  }
+   return out
+ }
+ 
+@@ -58,6 +69,7 @@ export function ruleSteps(rule: Rule, onto: Ontology, rules: Rule[] = [rule], wa
+ 
+ interface Context {
+   host: string
++  statuses?: string[]
+   roles: Partial<Record<Reader, Selector>>
+   params: Record<string, PropValue | undefined>
+   complete: boolean
+@@ -113,11 +125,11 @@ class Conversions {
+     })
+   }
+ 
+-  broken(host: string): Step[] {
+-    const ctx = { ...this.context(host), params: { name: 'broken', prop: 'hp' }, complete: true, broken: true }
++  broken(host: string, statuses?: string[]): Step[] {
++    const ctx = { ...this.context(host), params: { name: 'broken', prop: 'hp' }, complete: true, broken: true, statuses }
+     // Without a rule library, makeup alone still defines the ordinary break conversion.
+     const out = this.rules.length ? this.resolve('threshold/cross', ctx, `break ${host}`, []) : this.leaf([{ op: 'breakdown' }], ctx, `break ${host}`, [])
+-    return this.steps(out, `break ${host}`)
++    return this.steps(out, `break ${nameOf(ctx)}`)
+   }
+ 
+   private condition(c: Cond, ctx: Context): boolean | undefined {
+@@ -141,6 +153,7 @@ class Conversions {
+       if (sel.tags?.length || sel.notTags?.length || sel.status?.length || sel.notStatus?.length || sel.props || sel.id) return undefined
+       return !sel.type || (known.type && isA(known.type, sel.type)) ? true : undefined
+     }
++    if ('has' in c && c.has.status && c.has.role === 'host' && ctx.statuses?.includes(c.has.status)) return true
+     if ('none' in c) return ctx.roles[c.none] ? false : ctx.complete ? true : undefined
+     if ('makeup' in c) {
+       const type = ctx.roles[c.makeup]?.type
+@@ -199,7 +212,7 @@ class Conversions {
+   private leaf(fx: Effect[], ctx: Context, path: string, stack: string[]): Outcome[] {
+     const o = empty()
+     const usedUp = ctx.broken || fx.some((e) => e.op === 'destroy' || e.op === 'transform' || e.op === 'breakdown')
+-    if (usedUp) add(o.takes, ctx.host, 1)
++    if (usedUp) add(o.takes, nameOf(ctx), 1)
+     // an input is counted: the host used up, a link of a chain, or a spawn
+     const counted = usedUp || stack.length > 0 || fx.some((e) => e.op === 'spawn')
+     let out = [o]
+@@ -207,7 +220,8 @@ class Conversions {
+       if (e.op === 'transform' || e.op === 'spawn') {
+         const type = this.named(e.op === 'transform' ? e.into : e.type, ctx)
+         const n = e.op === 'transform' ? 1 : this.amount(e.count, ctx)
+-        if (type && n !== undefined && Number.isFinite(n)) for (const a of out) add(a.gives, type, Math.max(0, Math.floor(n)))
++        const made = e.op === 'spawn' && e.statuses?.length ? [type, ...[...e.statuses].sort()].join(MARK) : type
++        if (type && made && n !== undefined && Number.isFinite(n)) for (const a of out) add(a.gives, made, Math.max(0, Math.floor(n)))
+         else this.warn(path, 'dynamic type or output count')
+       } else if (e.op === 'breakdown') {
+         // one of a thing made several at once leaves its share of the makeup (the engine divides by its yields)
+@@ -247,7 +261,7 @@ class Conversions {
+   }
+ 
+   private resolve(kind: string, ctx: Context, path: string, stack: string[]): Outcome[] {
+-    const key = `${ctx.host}:${kind}`
++    const key = `${nameOf(ctx)}:${kind}`
+     if (stack.includes(key) || stack.length >= 16) {
+       this.warn(path, 'a recursive emit chain')
+       return [empty()]
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 0dbe0490..f3588fc1 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -247,11 +247,12 @@ export class EffectRunner {
+         const owner = typeof inheritedOwner === 'string' && inheritedOwner ? inheritedOwner : ownerId
+         // what cannot be carried is not made into a hand or a bag: it is set down where its holder is
+         const carried = into === 'tile' || w.onto.resolve(type).tags.includes('portable') ? into : 'tile'
++        const props = { ...(owner && { owner }), ...eff.props, ...Object.fromEntries(Object.entries(eff.reckon ?? {}).map(([k, a]) => [k, Math.round(this.amount(ev, a))])) }
+         for (let i = 0; i < n; i++) {
+           let place = this.placeFor(at, carried)
+           if (!place) continue
+           // (what it comes with besides: the game's own script's, a summon's master — never a patch's: mod.ts refuses it)
+-          const made = w.create(type, place, owner || eff.props ? { props: { ...(owner && { owner }), ...eff.props } } : {})
++          const made = w.create(type, place, Object.keys(props).length ? { props: { ...props } } : {})
+           // an actor never appears on top of another, or in a wall: it takes the nearest free tile
+           if (place.on === 'tile' && w.isAgent(made) && !w.walkable(place.map, place.x, place.y, made.id)) {
+             const free = eng.nearestFree({ map: place.map, x: place.x, y: place.y })
+@@ -265,6 +266,7 @@ export class EffectRunner {
+             made.ai = { behaviour, temper, sight: w.num(made, 'sight', 6), home: { map: place.map, x: place.x, y: place.y } }
+           }
+           eng.touch({ e: made.id })
++          for (const st of eff.statuses ?? []) eng.applyStatus({ e: made.id }, st)
+           // an item a rule drops on the ground pops out for the player's magnet (unless it lies still: taken with F)
+           if (place.on === 'tile' && w.isPortable(made) && !eff.still) made.dropped = true
+         }
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index ec22dfd4..0508061f 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -1546,7 +1546,7 @@ function check(patch: Patch, ctx: ValidateCtx): ValidationResult {
+       if (e.owner !== undefined) role(e.owner, `${where}.owner`)
+       if (e.ownerFrom !== undefined) role(e.ownerFrom, `${where}.ownerFrom`)
+       if (e.owner !== undefined && e.ownerFrom !== undefined) errors.push(`${where}: choose owner or ownerFrom, not both`)
+-      if (e.props !== undefined) errors.push(`${where}: a spawned thing comes as its type is (no props)`)
++      if (e.props !== undefined || e.reckon !== undefined || e.statuses !== undefined) errors.push(`${where}: a spawned thing comes as its type is (no props, no statuses)`)
+     }
+     if (worldOps.residentOnly.has(e.op) && !resident) errors.push(`${where}: ${e.op} is the story's and the world's only — notify the story instead`)
+     if (e.op === 'spawn' && !/^@prop:(host|actor|target|instrument|other|item|source)\.\w+$/.test(e.type) && !(e.type in onto.types)) errors.push(`${where}: unknown type "${e.type}"${closest(e.type, onto)}`)
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 2e181fb0..4a572528 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -2025,7 +2025,7 @@ export type EmitTo =
+ export type ModuleOp = 'unleash' | 'rally' | 'boon' | 'feed' | 'own' | 'witness' | 'tell' | 'hear' | 'regard' | 'settle' | 'fear' | 'report' | 'charge' | 'surrender' | 'die' | 'pay' | 'give' | 'plunder' | 'beaten' | 'sell' | 'buy' | 'follow' | 'talk' | 'fine' | 'imprison' | 'jail' | 'arrest' | 'restock' | 'calm' | 'moveIn' | 'conscience' | 'moral' | 'trophy' | 'fishing/start' | 'fishing/step' | 'fishing/input' | 'fishing/land' | 'residentWork/order' | 'residentWork/update'
+ 
+ export type Effect =
+-  | { op: 'spawn'; type: string; at: RoleRef; into?: 'tile' | 'contents' | 'hand'; count?: Amount; still?: boolean; owner?: RoleName; ownerFrom?: RoleName; /** The game's own (a summon's master): never a patch's. */ props?: Record<string, PropValue> }
++  | { op: 'spawn'; type: string; at: RoleRef; into?: 'tile' | 'contents' | 'hand'; count?: Amount; still?: boolean; owner?: RoleName; ownerFrom?: RoleName; /** The game's own (a summon's master): never a patch's. */ props?: Record<string, PropValue>; /** The game's own: props reckoned as it is made, each a whole number (a split slime's half its parent's health). */ reckon?: Record<string, Amount>; /** The game's own: statuses it comes with, for good. */ statuses?: string[] }
+   | { op: 'destroy' }
+   | { op: 'transform'; into: string }
+   | { op: 'move'; to: RoleRef; into?: 'tile' | 'contents' | 'hand' }
+diff --git a/packages/format/schema/learned.schema.json b/packages/format/schema/learned.schema.json
+index 3b1178f3..3cb4a52b 100644
+--- a/packages/format/schema/learned.schema.json
++++ b/packages/format/schema/learned.schema.json
+@@ -294,6 +294,18 @@
+               "additionalProperties": {
+                 "$ref": "#/definitions/PropValue"
+               }
++            },
++            "reckon": {
++              "type": "object",
++              "additionalProperties": {
++                "$ref": "#/definitions/Amount"
++              }
++            },
++            "statuses": {
++              "type": "array",
++              "items": {
++                "type": "string"
++              }
+             }
+           },
+           "required": [
+diff --git a/packages/format/schema/quest.schema.json b/packages/format/schema/quest.schema.json
+index 179ea1ee..6362ae6b 100644
+--- a/packages/format/schema/quest.schema.json
++++ b/packages/format/schema/quest.schema.json
+@@ -917,6 +917,18 @@
+               "additionalProperties": {
+                 "$ref": "#/definitions/PropValue"
+               }
++            },
++            "reckon": {
++              "type": "object",
++              "additionalProperties": {
++                "$ref": "#/definitions/Amount"
++              }
++            },
++            "statuses": {
++              "type": "array",
++              "items": {
++                "type": "string"
++              }
+             }
+           },
+           "required": [
+diff --git a/packages/format/schema/rules.schema.json b/packages/format/schema/rules.schema.json
+index 2bdd41b7..3d7c3ba6 100644
+--- a/packages/format/schema/rules.schema.json
++++ b/packages/format/schema/rules.schema.json
+@@ -275,6 +275,18 @@
+               "additionalProperties": {
+                 "$ref": "#/definitions/PropValue"
+               }
++            },
++            "reckon": {
++              "type": "object",
++              "additionalProperties": {
++                "$ref": "#/definitions/Amount"
++              }
++            },
++            "statuses": {
++              "type": "array",
++              "items": {
++                "type": "string"
++              }
+             }
+           },
+           "required": [
+diff --git a/packages/format/schema/story.schema.json b/packages/format/schema/story.schema.json
+index 15394daf..be62792f 100644
+--- a/packages/format/schema/story.schema.json
++++ b/packages/format/schema/story.schema.json
+@@ -1616,6 +1616,18 @@
+               "additionalProperties": {
+                 "$ref": "#/definitions/PropValue"
+               }
++            },
++            "reckon": {
++              "type": "object",
++              "additionalProperties": {
++                "$ref": "#/definitions/Amount"
++              }
++            },
++            "statuses": {
++              "type": "array",
++              "items": {
++                "type": "string"
++              }
+             }
+           },
+           "required": [
+diff --git a/packages/format/src/check.ts b/packages/format/src/check.ts
+index 968e763d..94e7170e 100644
+--- a/packages/format/src/check.ts
++++ b/packages/format/src/check.ts
+@@ -20,8 +20,8 @@ interface Made {
+   index: WorldIndex
+ }
+ 
+-/** What the validator says of base rules that only a learned rule must be (design.md §5.16): a base rule is none of it. */
+-const PLACEMENT = /host must be exactly|hole required|exact event kind|never inherits|no leaf answers|no default of its own|a quest is the content|may notify only a topic/
++/** What the validator says of base rules that only a learned rule must be (design.md §5.16), or that only a patch may not do (give a spawned thing props): a base rule is none of it. */
++const PLACEMENT = /host must be exactly|hole required|exact event kind|never inherits|no leaf answers|no default of its own|a quest is the content|may notify only a topic|a spawned thing comes as its type is/
+ 
+ export function checkProject(p: Project, made: Made, keep?: Keep<CheckCache>): Problem[] {
+   const out: Problem[] = []
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 1c16eba5..292238be 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -1735,6 +1735,8 @@ export class WorldScene extends Phaser.Scene {
+       }
+     }
+     this.paint(v)
++    // a slime split off a felled one is drawn at two thirds its kind's size
++    v.root.setScale(e.statuses.includes('split_off') ? 0.65 : 1)
+     // a thing an act waits on shimmers; one who is down lies on the ground
+     v.body.setAlpha(this.alphaOf(v))
+     this.drawPose(v, e.boss ? undefined : e.tags.includes('body') ? 'lie' : e.pose)

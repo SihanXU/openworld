@@ -1,0 +1,49 @@
+{
+  "id": "patch/reference",
+  "doc": "Under six tenths of a full food bar one is hungry (hunger falls slowly then: a body goes days without food); fed over it again, one is not.",
+  "host": {
+    "type": "actor",
+    "props": {
+      "maxHunger": {
+        "gt": 0
+      }
+    }
+  },
+  "on": "threshold/cross",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "name",
+        "cmp": "hungry"
+      }
+    },
+    "then": {
+      "if": {
+        "param": {
+          "key": "way",
+          "cmp": "up"
+        }
+      },
+      "then": {
+        "do": [
+          {
+            "op": "removeStatus",
+            "status": "hungry"
+          }
+        ]
+      },
+      "else": {
+        "do": [
+          {
+            "op": "addStatus",
+            "status": "hungry"
+          }
+        ]
+      }
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

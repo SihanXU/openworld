@@ -1,0 +1,11 @@
+{
+ "tests": [
+  "games/openworld/tools/test/come-back.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/come-back.test.ts::placed minor monsters come back a frost wolf put down on the pass comes back, as it was, while the player is there",
+  "games/openworld/tools/test/come-back.test.ts::placed minor monsters come back every minor kind placed on a map comes back to it, up to as many as were placed"
+ ],
+ "PASS_TO_PASS": []
+}

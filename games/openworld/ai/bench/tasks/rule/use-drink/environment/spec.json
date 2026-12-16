@@ -6,6 +6,13 @@
    "verb": "use",
    "rule": "use/drink",
    "outcome": "specific"
+  },
+  {
+   "hand": "item/food/wine",
+   "target": "self",
+   "verb": "use",
+   "rule": "use/drink",
+   "outcome": "specific"
   }
  ],
  "heldOut": "use/drink"

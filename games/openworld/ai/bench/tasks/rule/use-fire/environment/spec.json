@@ -9,7 +9,14 @@
   },
   {
    "hand": "item/tool/flint",
-   "target": "fixture/container/chest#open",
+   "target": "fixture/container/barrel",
+   "verb": "use",
+   "rule": "use/fire",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/flint",
+   "target": "fixture/container/woodpile",
    "verb": "use",
    "rule": "use/fire",
    "outcome": "specific"

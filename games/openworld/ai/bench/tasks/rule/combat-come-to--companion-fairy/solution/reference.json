@@ -1,0 +1,46 @@
+{
+  "id": "patch/reference",
+  "doc": "The essential come to with half their health.",
+  "host": {
+    "type": "actor",
+    "tags": [
+      "essential"
+    ]
+  },
+  "on": "time/timer",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "status",
+        "cmp": "down"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "setProp",
+          "key": "hp",
+          "value": 1
+        },
+        {
+          "op": "heal",
+          "amount": {
+            "prop": "maxHp",
+            "of": "host",
+            "mul": 0.5
+          }
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "{host} comes to.",
+            "zh": "{host}醒了过来。"
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

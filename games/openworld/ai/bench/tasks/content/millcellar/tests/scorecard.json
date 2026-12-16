@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "millcellar",
  "name": "The Mill Cellar",
  "kind": "interior",
@@ -60,6 +61,24 @@
    "id": "cave_floor",
    "name": "cave floor",
    "min": 4
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Mill Cellar\" (kind interior, lit dark, a combat zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 12 to 20 cells wide and 9 to 15 high and to hold at least: 2 x shelf (objects), 2 x moss (objects), 1 x barrel (objects), 1 x crate (objects), 1 x sack (objects), 43 x stone floor (cells), 18 x stone wall (cells), 4 x cave floor (cells).",

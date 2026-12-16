@@ -1,0 +1,80 @@
+{
+ "split": "map",
+ "map": "kneelfield",
+ "name": "The Kneeling Field",
+ "kind": "wild",
+ "bounds": {
+  "width": [
+   33,
+   55
+  ],
+  "height": [
+   18,
+   30
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 4
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/tuft",
+   "name": "grass tuft",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/scarecrow",
+   "name": "scarecrow",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/briar",
+   "name": "briar",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "drygrass",
+   "name": "dry grass",
+   "min": 112
+  },
+  {
+   "kind": "terrain",
+   "id": "pine",
+   "name": "pine tree",
+   "min": 70
+  },
+  {
+   "kind": "terrain",
+   "id": "tree",
+   "name": "tree",
+   "min": 59
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.35
+  },
+  {
+   "id": "empty",
+   "limit": 0.51
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  }
+ ]
+}

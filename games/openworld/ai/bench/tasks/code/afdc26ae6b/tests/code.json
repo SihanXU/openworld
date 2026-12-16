@@ -1,0 +1,14 @@
+{
+ "tests": [
+  "games/openworld/content/test/wellbeing.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/wellbeing.test.ts::what a place does to one a burning cell sets one burning, which harms (a danger); a cell beside it, nothing",
+  "games/openworld/content/test/wellbeing.test.ts::what a place does to one rain wets one under the sky, not under a roof",
+  "games/openworld/content/test/wellbeing.test.ts::what puts it right a bucket of water puts out a fire; an empty bucket at the water becomes one",
+  "games/openworld/content/test/wellbeing.test.ts::what puts it right food cures hunger (it fills the bar the status is drawn under); a stone does not",
+  "games/openworld/content/test/wellbeing.test.ts::what weighs on one burning harms (its pulse costs health): a danger; wet is minded, not harm; the weathered and those who endure it do not mind it"
+ ],
+ "PASS_TO_PASS": []
+}

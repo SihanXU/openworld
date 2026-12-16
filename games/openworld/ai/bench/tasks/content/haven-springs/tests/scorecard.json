@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "haven.springs",
  "name": "The Mending Springs",
  "kind": "field",
@@ -48,6 +49,20 @@
    "id": "tree",
    "name": "tree",
    "min": 57
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.45
+  },
+  {
+   "id": "parts",
+   "limit": 4
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Mending Springs\" (kind field, lit outdoor, a peaceful zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 24 to 32 cells wide and 18 to 30 high and to hold at least: 1 x Herb (objects), 1 x Frostcap (objects), 1 x sign (objects), 68 x snow (cells), 59 x pine tree (cells), 57 x tree (cells).",

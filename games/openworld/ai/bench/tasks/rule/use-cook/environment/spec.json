@@ -6,6 +6,20 @@
    "verb": "use",
    "rule": "use/cook",
    "outcome": "specific"
+  },
+  {
+   "hand": "item/food/fish/raw",
+   "target": "fixture/light/brazier#lit",
+   "verb": "use",
+   "rule": "use/cook",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/food/fish/raw",
+   "target": "fixture/light/fireplace#lit",
+   "verb": "use",
+   "rule": "use/cook",
+   "outcome": "specific"
   }
  ],
  "heldOut": "use/cook"

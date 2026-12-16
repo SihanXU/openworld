@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "fairweight.granary",
  "name": "The Granary",
  "kind": "interior",
@@ -30,6 +31,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 30
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ]
 }

@@ -112,7 +112,9 @@
    },
    "signature": [
     "now | actor: gains status seated",
-    "later | actor: gains status seated"
+    "now | actor: stands at 3,3 (was at 3,4)",
+    "later | actor: gains status seated",
+    "later | actor: stands at 3,3 (was at 3,4)"
    ]
   },
   {
@@ -234,7 +236,9 @@
    },
    "signature": [
     "now | actor: gains status seated",
-    "later | actor: gains status seated"
+    "now | actor: stands at 3,3 (was at 3,4)",
+    "later | actor: gains status seated",
+    "later | actor: stands at 3,3 (was at 3,4)"
    ]
   },
   {
@@ -356,7 +360,9 @@
    },
    "signature": [
     "now | actor: gains status seated",
-    "later | actor: gains status seated"
+    "now | actor: stands at 3,3 (was at 3,4)",
+    "later | actor: gains status seated",
+    "later | actor: stands at 3,3 (was at 3,4)"
    ]
   }
  ]

@@ -1,0 +1,13 @@
+{
+ "tests": [
+  "packages/modder/test/detection-guards.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/modder/test/detection-guards.test.ts::the probe: a number that rises on every use is a farm, whoever holds it finds a stone whose power grows by two with every use, with no model (D4a)"
+ ],
+ "PASS_TO_PASS": [
+  "packages/modder/test/detection-guards.test.ts::stationFromRules: yields only where the rule makes them so a branch taken only by chance gives neither a station nor yields (E2)",
+  "packages/modder/test/detection-guards.test.ts::stationFromRules: yields only where the rule makes them so a type made by hand keeps one for one, though a rule makes five at an anvil (E2)"
+ ]
+}

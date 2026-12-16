@@ -1,0 +1,80 @@
+{
+ "split": "map",
+ "map": "pasture",
+ "name": "Dusklea",
+ "kind": "wild",
+ "bounds": {
+  "width": [
+   30,
+   50
+  ],
+  "height": [
+   22,
+   38
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/nature/leaves",
+   "name": "fallen leaves",
+   "min": 5
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/animal",
+   "name": "animal",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/flowers",
+   "name": "wildflowers",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/haystack",
+   "name": "haystack",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/boulder",
+   "name": "boulder",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 158
+  },
+  {
+   "kind": "terrain",
+   "id": "tree",
+   "name": "tree",
+   "min": 100
+  },
+  {
+   "kind": "terrain",
+   "id": "pine",
+   "name": "pine tree",
+   "min": 43
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.35
+  },
+  {
+   "id": "empty",
+   "limit": 0.51
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  }
+ ]
+}

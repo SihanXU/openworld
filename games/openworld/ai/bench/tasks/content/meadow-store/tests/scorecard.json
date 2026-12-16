@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "meadow.store",
  "name": "General Store",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 30
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"General Store\" (kind interior, lit indoor, a peaceful zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 21 to 32 cells wide and 14 to 24 high and to hold at least: 3 x shelf (objects), 1 x crate (objects), 1 x barrel (objects), 1 x counter (objects), 1 x chest of drawers (objects), 67 x wooden floor (cells), 30 x stone wall (cells).",

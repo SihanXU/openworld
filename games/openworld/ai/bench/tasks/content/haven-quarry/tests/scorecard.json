@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "haven.quarry",
  "name": "The Oathstone Quarry",
  "kind": "field",
@@ -48,6 +49,20 @@
    "id": "pine",
    "name": "pine tree",
    "min": 53
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.45
+  },
+  {
+   "id": "parts",
+   "limit": 4
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Oathstone Quarry\" (kind field, lit outdoor, a peaceful zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 24 to 32 cells wide and 18 to 30 high and to hold at least: 3 x boulder (objects), 3 x ore vein (objects), 1 x sign (objects), 83 x dirt (cells), 60 x tree (cells), 53 x pine tree (cells).",

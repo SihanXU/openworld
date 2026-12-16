@@ -1,0 +1,14 @@
+{
+ "tests": [
+  "games/openworld/tools/test/doze.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/doze.test.ts::monsters doze a bat by day dozes at home; one sneaking up leaves it be, and the first blow is a sneak strike",
+  "games/openworld/tools/test/doze.test.ts::monsters doze one on foot coming near wakes it, and it comes on",
+  "games/openworld/tools/test/doze.test.ts::monsters doze the living minor kinds sleep at their hour, the dead, the golems and the spirits never"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/doze.test.ts::monsters doze a wolf by day does not doze"
+ ]
+}

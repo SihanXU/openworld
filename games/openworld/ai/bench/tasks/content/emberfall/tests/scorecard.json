@@ -1,0 +1,112 @@
+{
+ "split": "map",
+ "map": "emberfall",
+ "name": "Emberfall",
+ "kind": "village",
+ "bounds": {
+  "width": [
+   30,
+   50
+  ],
+  "height": [
+   22,
+   38
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/nature/flowers",
+   "name": "wildflowers",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/tuft",
+   "name": "grass tuft",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/lamppost",
+   "name": "lamp post",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/animal",
+   "name": "animal",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/barrel",
+   "name": "barrel",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 212
+  },
+  {
+   "kind": "terrain",
+   "id": "cave_wall",
+   "name": "cave wall",
+   "min": 50
+  },
+  {
+   "kind": "terrain",
+   "id": "tree",
+   "name": "tree",
+   "min": 47
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.48
+  },
+  {
+   "id": "empty",
+   "limit": 0.5
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "doorways",
+   "limit": 6
+  },
+  {
+   "id": "floors",
+   "limit": 3
+  }
+ ],
+ "brief": "A map of \"Emberfall\" (kind village, lit outdoor, a peaceful zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 30 to 50 cells wide and 22 to 38 high and to hold at least: 3 x wildflowers (objects), 3 x grass tuft (objects), 1 x lamp post (objects), 1 x animal (objects), 1 x barrel (objects), 212 x grass (cells), 50 x cave wall (cells), 47 x tree (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"Emberfall\" (kind village, lit outdoor, a peaceful zone, in the region Frostfang Coast)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

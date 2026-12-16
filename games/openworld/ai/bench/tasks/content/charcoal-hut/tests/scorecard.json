@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "charcoal.hut",
  "name": "Orrin's Hut",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 20
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"Orrin's Hut\" (kind interior, lit indoor, a combat zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 15 to 25 cells wide and 12 to 22 high and to hold at least: 1 x barrel (objects), 1 x crate (objects), 1 x sack (objects), 1 x chest (objects), 1 x chest of drawers (objects), 34 x wooden floor (cells), 20 x stone wall (cells).",

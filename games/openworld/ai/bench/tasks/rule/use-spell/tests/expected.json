@@ -3,7 +3,7 @@
  "cases": [
   {
    "id": "1",
-   "said": "you use Emberheart on chest",
+   "said": "you use Emberheart on storehouse",
    "scenario": {
     "tier": "medium",
     "terrain": [
@@ -103,7 +103,7 @@
      },
      {
       "key": "target",
-      "type": "fixture/container/chest",
+      "type": "fixture/container/storehouse",
       "x": 3,
       "y": 2
      }
@@ -123,15 +123,13 @@
     }
    },
    "signature": [
-    "now | new: 2 x item/material/plank",
-    "now | target: is gone (was fixture/container/chest)",
-    "later | new: 2 x item/material/plank",
-    "later | target: is gone (was fixture/container/chest)"
+    "now | target: gains status burning",
+    "later | target: gains status burning"
    ]
   },
   {
    "id": "2",
-   "said": "you use Emberheart on chest",
+   "said": "you use Emberheart on long table",
    "scenario": {
     "tier": "medium",
     "terrain": [
@@ -231,12 +229,9 @@
      },
      {
       "key": "target",
-      "type": "fixture/container/chest",
+      "type": "fixture/furniture/table/long",
       "x": 3,
-      "y": 2,
-      "statuses": [
-       "open"
-      ]
+      "y": 2
      }
     ],
     "player": "actor",
@@ -254,10 +249,134 @@
     }
    },
    "signature": [
-    "now | new: 2 x item/material/plank",
-    "now | target: is gone (was fixture/container/chest)",
-    "later | new: 2 x item/material/plank",
-    "later | target: is gone (was fixture/container/chest)"
+    "now | target: gains status burning",
+    "later | target: gains status burning"
+   ]
+  },
+  {
+   "id": "3",
+   "said": "you use Emberheart on chair",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/weapon/magic/staff/emberheart",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     },
+     {
+      "key": "target",
+      "type": "fixture/furniture/chair",
+      "x": 3,
+      "y": 2
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 35,
+      "element": "fire"
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "target",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | target: gains status burning",
+    "later | target: gains status burning"
    ]
   }
  ]

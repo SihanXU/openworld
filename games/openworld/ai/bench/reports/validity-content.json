@@ -1,22 +1,22 @@
 [
  {
-  "id": "abbey-crypt",
+  "id": "abbey",
   "track": "content",
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
  },
  {
-  "id": "abbey-hall",
+  "id": "abbey-crypt",
   "track": "content",
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -27,7 +27,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -38,7 +38,29 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "bastion",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "beneathaltar",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -49,7 +71,18 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "boneisle",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -60,7 +93,18 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "catacombs",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -71,7 +115,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -82,10 +126,66 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
+ },
+ {
+  "id": "confluence",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "crop-blueberry",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 14,
+  "notes": []
+ },
+ {
+  "id": "crop-parsnip",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 14,
+  "notes": []
+ },
+ {
+  "id": "crop-potato",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 14,
+  "notes": []
+ },
+ {
+  "id": "crop-pumpkin",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 14,
+  "notes": []
+ },
+ {
+  "id": "crop-tomato",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 14,
+  "notes": []
  },
  {
   "id": "deadford",
@@ -93,7 +193,18 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "emberfall",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -104,7 +215,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -115,7 +226,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -126,7 +237,29 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "fairweight",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "fairweight-chapel",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -137,7 +270,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -148,7 +281,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -159,7 +292,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -170,7 +303,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -181,7 +314,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -192,7 +325,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -203,7 +336,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -214,7 +347,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -225,7 +358,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -236,7 +369,51 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "hollow",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "holyhall",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "holyhall-nave",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "kneelfield",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -247,7 +424,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -258,7 +435,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -269,7 +446,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -280,7 +457,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -291,7 +468,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -302,7 +479,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -313,7 +490,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -324,7 +501,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -335,7 +512,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -346,7 +523,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -357,7 +534,18 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "mine",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -368,7 +556,51 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "pass",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "pasture",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "pilgrimway",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "redcamp",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -379,7 +611,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -390,7 +622,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -401,7 +633,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -412,7 +644,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -423,18 +655,18 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
  },
  {
-  "id": "scourgehouse-cells",
+  "id": "scourgehouse",
   "track": "content",
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -445,7 +677,7 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -456,18 +688,29 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
  },
  {
-  "id": "waystation-chapel",
+  "id": "tutorial",
   "track": "content",
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "waystation",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -478,7 +721,51 @@
   "oracle": true,
   "nop": true,
   "missed": [],
-  "breaks": 9,
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "whitestair",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "whiteveil",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "whiteveil-cells",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
+  "notes": [
+   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
+  ]
+ },
+ {
+  "id": "whiteveil-robing",
+  "track": "content",
+  "oracle": true,
+  "nop": true,
+  "missed": [],
+  "breaks": 10,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]

@@ -1,0 +1,786 @@
+diff --git a/games/openworld/client/src/itemTips.ts b/games/openworld/client/src/itemTips.ts
+index 6489c2fe..332ab110 100644
+--- a/games/openworld/client/src/itemTips.ts
++++ b/games/openworld/client/src/itemTips.ts
+@@ -12,7 +12,7 @@ export function describeItem(item: ItemInfo): Text[] {
+     const bait = Math.max(0, Math.floor(Number(item.props.bait) || 0))
+     out.push({ en: `Bait remaining: ${bait} casts`, zh: `已挂鱼饵：还可甩 ${bait} 竿` })
+     out.push({ en: 'Hold the rod and left-click water to cast.', zh: '手持鱼竿，左键点击水面抛竿。' })
+-    out.push({ en: 'Right-click open ground or yourself while holding the rod to choose and confirm bait. You can also hold bait and right-click the rod in your bag; each bait adds its listed number of casts.', zh: '手持鱼竿时右键空地或自身即可选择并确认鱼饵。也可手持鱼饵，在背包里右键鱼竿；每份鱼饵会增加其标注的抛竿次数。' })
++    out.push({ en: 'Right-click yourself while holding the rod to choose and confirm bait. You can also hold bait and right-click the rod in your bag; each bait adds its listed number of casts.', zh: '手持鱼竿时右键点自己即可选择并确认鱼饵。也可手持鱼饵，在背包里右键鱼竿；每份鱼饵会增加其标注的抛竿次数。' })
+     out.push({ en: 'Deep water: more golden carp, and pike. Eels at night; catfish in rain.', zh: '深水更容易出金鳞鲤，还能钓狗鱼；夜里有鳗鱼，雨天有鲶鱼。' })
+   }
+   if (item.tags.includes('bait')) out.push({ en: `Adds ${Math.max(0, Math.floor(Number(item.props.casts) || 0))} baited casts. Bait of a different name or quality can only be used after the rod's current bait is spent.`, zh: `增加 ${Math.max(0, Math.floor(Number(item.props.casts) || 0))} 次挂饵抛竿。名称或品质不同的鱼饵，要等鱼竿上现有鱼饵用完后才能更换。` })
+diff --git a/games/openworld/wiki/src/game.ts b/games/openworld/wiki/src/game.ts
+index 6f89ee85..32f8f16f 100644
+--- a/games/openworld/wiki/src/game.ts
++++ b/games/openworld/wiki/src/game.ts
+@@ -14,10 +14,10 @@ import type { PersonDef } from '../../tools/src/demo/person.ts'
+ import { BUNDLE, CATALOG, WORLD } from './bundle.ts'
+ import { pngSize } from './png.ts'
+ import { FACE_PX, lookUrls } from './looks.ts'
+-import { PRESETS, fillKeys } from '@openworld/runtime/src/keymap.ts'
++import { defaultKeys, fillKeys } from '@openworld/runtime/src/keymap.ts'
+ 
+-/** The keys a game's words name (`{key:take}`, runtime keymap.ts), as the default map has them: the wiki writes for any player. */
+-const DEFAULT_KEYS = PRESETS.a()
++/** The keys a game's words name (`{key:hands}`, runtime keymap.ts), as the default map has them: the wiki writes for any player. */
++const DEFAULT_KEYS = defaultKeys()
+ export const zh = (t?: Text | string): string => (t == null ? '' : fillKeys(typeof t === 'string' ? t : t.zh || t.en, DEFAULT_KEYS, 'zh'))
+ export const enOf = (t?: Text | string): string => (t == null ? '' : fillKeys(typeof t === 'string' ? t : t.en, DEFAULT_KEYS, 'en'))
+ 
+diff --git a/games/openworld/wiki/src/templates.ts b/games/openworld/wiki/src/templates.ts
+index 9aec623c..59d14c17 100644
+--- a/games/openworld/wiki/src/templates.ts
++++ b/games/openworld/wiki/src/templates.ts
+@@ -139,8 +139,8 @@ let IDX: Indices | undefined
+ const RULE_WAYS: Record<string, { way: string; page: string; text: string }> = {
+   'core/fish': { way: '钓鱼', page: '钓鱼', text: '用鱼竿在水里钓到' },
+   'home/milk': { way: '挤奶', page: '动物', text: '拿空木桶给吃饱的牛挤奶' },
+-  'smelt/ore': { way: '熔炼', page: '熔炉', text: '拿着矿石对点着的熔炉按右键（或 R），熔成锭' },
+-  'use/cook': { way: '烹饪', page: '烹饪', text: '拿着生的东西对点着的营火、火盆等炊具按右键（或 R），烤熟' },
++  'smelt/ore': { way: '熔炼', page: '熔炉', text: '拿着矿石右键点着的熔炉，熔成锭' },
++  'use/cook': { way: '烹饪', page: '烹饪', text: '拿着生的东西右键点着的营火、火盆等炊具，烤熟' },
+   'element/cook': { way: '烹饪', page: '烹饪', text: '被火烧到（放进点着的炊具、被火焰打中）也会熟' },
+ }
+ let IDX_FOR: Game | undefined
+@@ -572,7 +572,7 @@ function uses(ctx: Ctx, e: ItemEnt): string {
+   if (toolUses.length) out.push(`<li>作为工具（带着即可，不消耗）：${[...new Set(toolUses)].map(recipe).join('、')}</li>`)
+   const needs = [...I.questNeeds].filter(([t]) => matchesPrefix(e.id, t)).flatMap(([, q]) => q)
+   if (needs.length) out.push(`<li>任务需要：${[...new Set(needs)].map((q) => entLink(ctx, q, { icon: 0 })).join('、')}</li>`)
+-  if (feeds(e)) out.push(`<li>${e.tags.includes('edible') ? '吃下' : '喝下'}（拿在手上，右键点自己）：${ctx.link('饱食度')} +${e.props.food}</li>`)
++  if (feeds(e)) out.push(`<li>${e.tags.includes('edible') ? '吃下' : '喝下'}（拿在手上左键，或右键点自己）：${ctx.link('饱食度')} +${e.props.food}</li>`)
+   const given = [...I.given].filter(([t]) => matchesPrefix(e.id, t)).flatMap(([, v]) => v)
+   for (const g of given) out.push(`<li>交给${entLink(ctx, g.person)}（{{键|G}}）：「${esc(g.text)}」</li>`.replace('{{键|G}}', '<kbd>G</kbd>'))
+   const back = buysBack(ctx.g, e.id)
+@@ -580,7 +580,7 @@ function uses(ctx: Ctx, e: ItemEnt): string {
+   if (e.id === ctx.g.coin) out.push(`<li>在${ctx.link('货摊')}买东西：${ctx.g.shop.filter((r) => r.group !== 'sell').map((r) => typeLink(ctx, String((r.make as any).type))).join('、')}（见${ctx.link('金钱')}）</li>`)
+   // a region's make is its base to every rule (content goods.ts): what its base is for, it is for
+   if (e.form?.base) out.unshift(`<li>和${typeLink(ctx, e.form.base)}一样：世界对它的规则就是对${esc(ctx.g.typeName(e.form.base))}的规则。</li>`)
+-  if (!out.length) return `<p class="empty">游戏数据里没有记录它的固定用途。拿着它对别的东西按 R，世界可能会学会新的用法（见[[世界会学]]）。</p>`.replace('[[世界会学]]', ctx.link('世界会学'))
++  if (!out.length) return `<p class="empty">游戏数据里没有记录它的固定用途。拿着它右键点别的东西，世界可能会学会新的用法（见[[世界会学]]）。</p>`.replace('[[世界会学]]', ctx.link('世界会学'))
+   return `<ul class="facts">${out.join('')}</ul>`
+ }
+ 
+diff --git a/packages/editor/src/app/rulesMode.ts b/packages/editor/src/app/rulesMode.ts
+index 21ee5165..9a681995 100644
+--- a/packages/editor/src/app/rulesMode.ts
++++ b/packages/editor/src/app/rulesMode.ts
+@@ -13,7 +13,7 @@ import { phrase } from './lang.ts'
+ import { esc, t, toast, tx } from './ui.ts'
+ import { adoptTexts } from './words.ts'
+ 
+-const VERBS: [string, string][] = [['use', phrase('use (left click)')], ['hands', phrase('hands (E)')], ['take', phrase('take (F)')], ['put', phrase('put (G)')], ['self', phrase('use on oneself (right click)')]]
++const VERBS: [string, string][] = [['use', phrase('use (right click; a tool or a weapon: left click)')], ['hands', phrase('hands (E)')], ['take', phrase('take (E on what lies loose)')], ['put', phrase('put (G)')], ['self', phrase('use on oneself (left click with an object; right click on oneself)')]]
+ 
+ export class RulesMode implements Mode {
+   /** Begin a rule here (the holes' "answer by hand"): written into the project's first rules file, and chosen. */
+diff --git a/packages/editor/src/app/zh.ts b/packages/editor/src/app/zh.ts
+index 99dc462c..71338def 100644
+--- a/packages/editor/src/app/zh.ts
++++ b/packages/editor/src/app/zh.ts
+@@ -824,11 +824,11 @@ export const ZH: Record<string, string> = {
+   'a quest giver: {name}': '任务发布者：{name}',
+   'the favour {id}': '委托 {id}',
+   '{name} and the favour {id}: open it in the Quests mode to change its words and stages.': '{name} 和委托 {id}：在“任务”模式中打开它，修改文字和阶段。',
+-  'use (left click)': '使用（左键）',
++  'use (right click; a tool or a weapon: left click)': '使用（右键；工具或武器：左键）',
+   'hands (E)': '空手（E）',
+-  'take (F)': '拿取（F）',
++  'take (E on what lies loose)': '拿取（对散落的东西按 E）',
+   'put (G)': '放下（G）',
+-  'use on oneself (right click)': '对自己使用（右键）',
++  'use on oneself (left click with an object; right click on oneself)': '对自己使用（拿着物件左键；右键点自己）',
+   'Rules': '规则',
+   'the standard library': '标准库',
+   'filter by id, kind, host': '按 id、事件、写在谁身上筛选',
+diff --git a/packages/runtime/src/assets/types.ts b/packages/runtime/src/assets/types.ts
+index 5bd9a447..172dd699 100644
+--- a/packages/runtime/src/assets/types.ts
++++ b/packages/runtime/src/assets/types.ts
+@@ -146,7 +146,7 @@ export interface Catalog {
+    * UI: dialogue box, faceset box, etc. Some keys the runtime looks for: `<tag>Mark`, a sign drawn over the head of
+    * anyone with that tag (a trainer's crossed blades: `trainerMark`); `equipSlots`, a strip of the empty body slots'
+    * silhouettes, a frame each (every `step` px, default `w`) in the order of EQUIP_SLOT_FRAMES (none: a glyph each);
+-   * `cursorHand` and `emoteDots`, the pointer over what the action (the right click) handles and over someone to talk
++   * `cursorHand` and `emoteDots`, the pointer over what the hand (E) picks up or handles and over someone to talk
+    * to (none: the arrow).
+    */
+   ui: Record<string, SpriteDef>
+diff --git a/packages/runtime/src/keymap.ts b/packages/runtime/src/keymap.ts
+index 855e15d2..26c21a6d 100644
+--- a/packages/runtime/src/keymap.ts
++++ b/packages/runtime/src/keymap.ts
+@@ -1,6 +1,6 @@
+ // The keyboard's map (2026-10-20, design.md §5.2): every key the page answers to is an action's, and the player
+-// rebinds them (Options → Keys) or takes a preset — A, the left hand on the keys and the right on the mouse (the
+-// default), or B, both hands on the keys (the right hand strikes, acts and dashes, aiming at the cell in front).
++// rebinds them (Options → Keys). The left hand is on the keys and the right on the mouse: the two clicks are the
++// mouse's alone (the held thing's own use, and its use on what is aimed at), never a key's.
+ // What the page says of a key is read from here: the tip, the key table, the lessons' glyphs, the corner buttons,
+ // and any text's `{key:<action>}` (a game's words, the interface's own), filled with the key that does it now.
+ // Kept in the browser (localStorage), never in a save: the world never knows which keys move it. Esc, the
+@@ -10,7 +10,7 @@
+ /** What a key may do. */
+ export const ACTIONS = [
+   'up', 'down', 'left', 'right', 'walk',
+-  'hands', 'take', 'put', 'use', 'action',
++  'hands', 'put', 'rotate',
+   'attack', 'dash', 'draw', 'sneak',
+   'cast1', 'cast2', 'cast3', 'cast4', 'cast5', 'cast6',
+   'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'slot7', 'slot8', 'slot9', 'slot10', 'row',
+@@ -24,7 +24,6 @@ export interface Binding {
+   shift?: boolean
+ }
+ export type Keymap = Record<Action, Binding[]>
+-export type Preset = 'a' | 'b'
+ type Lang = 'en' | 'zh'
+ 
+ /** The most keys one action takes. */
+@@ -36,7 +35,8 @@ export const RESERVED = new Set(['Escape', 'Backquote', 'ControlLeft', 'ControlR
+ const k = (code: string, shift = false): Binding => (shift ? { code, shift } : { code })
+ const digit = (n: number) => `Digit${n % 10}`
+ 
+-function presetA(): Keymap {
++/** The default keys. */
++export function defaultKeys(): Keymap {
+   const m = {
+     up: [k('KeyW'), k('ArrowUp')],
+     down: [k('KeyS'), k('ArrowDown')],
+@@ -44,10 +44,8 @@ function presetA(): Keymap {
+     right: [k('KeyD'), k('ArrowRight')],
+     walk: [k('ShiftLeft'), k('ShiftRight')],
+     hands: [k('KeyE')],
+-    take: [k('KeyF')],
+     put: [k('KeyG')],
+-    use: [k('KeyR')],
+-    action: [],
++    rotate: [k('KeyR')],
+     attack: [k('Space')],
+     dash: [k('KeyQ')],
+     draw: [k('KeyX')],
+@@ -67,20 +65,6 @@ function presetA(): Keymap {
+   return m as Keymap
+ }
+ 
+-/** Both hands on the keys: the right one strikes (J), acts on what is in front (K: the right click's action) and dashes (L); the panels those keys opened are on Tab's tabs and the corner buttons. */
+-function presetB(): Keymap {
+-  const m = presetA()
+-  m.attack = [k('KeyJ'), k('Space')]
+-  m.action = [k('KeyK')]
+-  m.dash = [k('KeyL'), k('KeyQ')]
+-  m.skills = []
+-  m.quests = []
+-  m.journal = []
+-  return m
+-}
+-
+-export const PRESETS: Record<Preset, () => Keymap> = { a: presetA, b: presetB }
+-
+ export const same = (a: Binding, b: Binding) => a.code === b.code && !!a.shift === !!b.shift
+ 
+ /**
+@@ -161,14 +145,9 @@ export function equal(a: Keymap, b: Keymap): boolean {
+   return ACTIONS.every((x) => alike(a[x], b[x]))
+ }
+ 
+-/** Which preset a map is, if it is one unchanged. */
+-export function presetOf(map: Keymap): Preset | undefined {
+-  return (Object.keys(PRESETS) as Preset[]).find((p) => equal(PRESETS[p](), map))
+-}
+-
+-/** Are an action's keys other than the default's (preset A's)? */
++/** Are an action's keys other than the default's? */
+ export function changed(map: Keymap, action: Action): boolean {
+-  return !alike(presetA()[action], map[action])
++  return !alike(defaultKeys()[action], map[action])
+ }
+ 
+ /**
+@@ -176,7 +155,7 @@ export function changed(map: Keymap, action: Action): boolean {
+  * default where that key is free now (a trade undone from either side). `took`: the actions whose keys changed too.
+  */
+ export function reset(map: Keymap, action: Action): { map: Keymap; took: Action[] } {
+-  const d = presetA()
++  const d = defaultKeys()
+   const next = clone(map)
+   next[action] = []
+   const took: Action[] = []
+@@ -191,7 +170,7 @@ export function reset(map: Keymap, action: Action): { map: Keymap; took: Action[
+ 
+ /** A stored map, read back: every action the stored one names well, the rest the default's; never two actions on one key. */
+ export function parse(raw: unknown): Keymap {
+-  const base = presetA()
++  const base = defaultKeys()
+   const keys = raw && typeof raw === 'object' && 'keys' in raw ? (raw as { keys: unknown }).keys : undefined
+   if (!keys || typeof keys !== 'object') return base
+   const out = clone(base)
+@@ -275,11 +254,9 @@ export const ACTION_NAME: Record<Action, [string, string]> = {
+   left: ['Move left', '向左走'],
+   right: ['Move right', '向右走'],
+   walk: ['Walk (hold)', '慢走（按住）'],
+-  hands: ['Hands: talk, open, read', '空手：说话、打开、阅读'],
+-  take: ['Take', '拿'],
+-  put: ['Put, hand over', '放下、交给别人'],
+-  use: ['Use what you hold on it', '把手上的东西用在它上面'],
+-  action: ['The action (as the right click), on what is in front', '行动（同右键，对着面前）'],
++  hands: ['The hand: pick up what lies loose; talk, open, read', '手：拿起散落的东西；说话、打开、阅读'],
++  put: ['Put down, put in, hand over', '放下、放进、交给别人'],
++  rotate: ['Turn what you build; with a floor in hand, the ceiling', '旋转要建的东西；手持地板时切换天花板'],
+   attack: ['Attack ahead', '朝面前攻击'],
+   dash: ['Dash', '冲刺'],
+   draw: ['Draw or sheathe your weapon', '拔刀 / 收刀'],
+@@ -314,7 +291,7 @@ export const ACTION_NAME: Record<Action, [string, string]> = {
+ /** The actions in their groups, as the keys page lists them. */
+ export const GROUPS: { name: [string, string]; actions: Action[] }[] = [
+   { name: ['Moving', '移动'], actions: ['up', 'down', 'left', 'right', 'walk'] },
+-  { name: ['Acting', '交互'], actions: ['hands', 'take', 'put', 'use', 'action'] },
++  { name: ['Acting', '交互'], actions: ['hands', 'put', 'rotate'] },
+   { name: ['Fighting', '战斗'], actions: ['attack', 'dash', 'draw', 'sneak', 'cast1', 'cast2', 'cast3', 'cast4', 'cast5', 'cast6'] },
+   { name: ['Toolbar', '快捷栏'], actions: ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'slot7', 'slot8', 'slot9', 'slot10', 'row'] },
+   { name: ['Panels', '面板'], actions: ['bag', 'craft', 'skills', 'skillPanel', 'quests', 'journal', 'map', 'build'] },
+@@ -338,7 +315,7 @@ export function slotKeys(map: Keymap, lang: Lang): string {
+ }
+ 
+ /**
+- * A text's keys filled in: `{key:take}` is the key that takes; `{key:move}` the four steps, `{key:slots}` the toolbar's,
++ * A text's keys filled in: `{key:hands}` is the key of the hand; `{key:move}` the four steps, `{key:slots}` the toolbar's,
+  * `{key:casts}` the skill bar's. A name no action has is left as it is; a key in parentheses that has none now goes with them.
+  */
+ export function fillKeys(text: string, map: Keymap, lang: Lang): string {
+@@ -355,14 +332,14 @@ export function fillKeys(text: string, map: Keymap, lang: Lang): string {
+ 
+ /**
+  * The key a lesson draws (its `key`, written as the default keys are): what that key does in the default map, shown
+- * as the key that does it now ("F" → whatever takes; "WASD" → the steps; "1–0" → the toolbar).
++ * as the key that does it now ("E" → whatever is the hand; "WASD" → the steps; "1–0" → the toolbar).
+  */
+ export function lessonKey(key: string, map: Keymap, lang: Lang): string {
+   if (key === 'WASD') return moveKeys(map, lang)
+   if (key === '1–0') return slotKeys(map, lang)
+   const hold = /^hold (.+)$/.exec(key)
+   if (hold) return `${lang === 'zh' ? '长按' : 'Hold'} ${lessonKey(hold[1], map, lang)}`
+-  const d = presetA()
++  const d = defaultKeys()
+   const code = key.length === 1 ? (/[0-9]/.test(key) ? `Digit${key}` : `Key${key}`) : key
+   const a = ACTIONS.find((x) => d[x][0] && !d[x][0].shift && d[x][0].code === code) ?? ACTIONS.find((x) => d[x].some((b) => !b.shift && b.code === code))
+   return a ? keyOf(map, a, lang) : key
+@@ -376,9 +353,9 @@ const STORE = 'openworld.keys'
+ export function loadKeys(): Keymap {
+   try {
+     const raw = globalThis.localStorage?.getItem(STORE)
+-    return raw ? parse(JSON.parse(raw)) : presetA()
++    return raw ? parse(JSON.parse(raw)) : defaultKeys()
+   } catch {
+-    return presetA()
++    return defaultKeys()
+   }
+ }
+ 
+diff --git a/packages/runtime/src/main.ts b/packages/runtime/src/main.ts
+index 65632c06..de51ed52 100644
+--- a/packages/runtime/src/main.ts
++++ b/packages/runtime/src/main.ts
+@@ -4,7 +4,7 @@
+ // inventory, J journal, M map.
+ 
+ import Phaser from 'phaser'
+-import { CEILING, Controls, type Dir, type Frame, type FxEvent, type ItemInfo, type Key, type LibraryData, type Mood, type SaveData, type Text } from '@openworld/engine'
++import { CEILING, type Dir, type Frame, type FxEvent, type ItemInfo, type Key, type LibraryData, type Mood, type SaveData, type Text } from '@openworld/engine'
+ import { catalog, game, hasModule, libraryKey, newWorker, savesKey, worldBase } from './game.ts'
+ import { FishingInputLatch, routeFishingEscape, routeSpaceKeyDown, type FromWorker, type Tile, type ToWorker } from './protocol.ts'
+ import { cssAssetUrl, registerArt } from './render/assets.ts'
+@@ -608,8 +608,8 @@ function syncPause(): void {
+ /** The action a key does now. */
+ const actOf = (e: KeyboardEvent): Action | undefined => actionOf(keys.map, e.code, e.shiftKey)
+ const DIR_OF: Partial<Record<Action, Dir>> = { up: 'up', down: 'down', left: 'left', right: 'right' }
+-/** The inputs a key makes (design.md §5.2): E, F, G, R and, on the keys, the right click's action (preset B's K). */
+-const INPUT_OF: Partial<Record<Action, Key>> = { hands: 'hands', take: 'take', put: 'put', use: 'use', action: 'action' }
++/** The inputs a key makes (design.md §5.2): E the hand, G put (the clicks are the mouse's alone). */
++const INPUT_OF: Partial<Record<Action, Key>> = { hands: 'hands', put: 'put' }
+ /** The toolbar slot (0–9) or the skill bar's (0–5) an action is, else -1. */
+ const slotOf = (a?: Action) => (a?.startsWith('slot') ? Number(a.slice(4)) - 1 : -1)
+ const castOf = (a?: Action) => (a?.startsWith('cast') ? Number(a.slice(4)) - 1 : -1)
+@@ -631,7 +631,7 @@ const setAttack = (on: boolean) => {
+   attacking = on
+   send({ t: 'attack', on })
+ }
+-/** The left button is down on the world for its primary act (a blow, a tool's work): held, the act goes on. */
++/** The left button is down on the world for its act (a blow, a tool's work; an object used on oneself): held, a swing goes on. */
+ let swingingNow = false
+ const setSwing = (on: boolean, tile?: Tile) => {
+   if (on === swingingNow) return
+@@ -674,16 +674,15 @@ const typing = () => {
+   return !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')
+ }
+ 
+-// The inputs (design.md §5.2): E a hand, F takes, G puts or hands over, R uses the held thing (or a bare blow); the
+-// left click swings — a tool's work or a weapon's blow, with anything else in hand the main hand's weapon or the
+-// fist, a built thing in hand set down (it builds) —, and the right click is the action, as Stardew's action
+-// button: what the thing aimed at calls for (talk, open, pick up, sow, unlock, cook, set down a bed, eat — the engine's Controls
+-// chooses both from the others, the cursor shows them). A short press acts on the top of what is drawn where the
+-// pointer is; a long press of E, F, G, R or the right click opens the chooser of all of it the input reaches
+-// (people, things, items, the ground, oneself), so every event is reachable. The left click acts on the press
+-// and goes on while held (no chooser: R's).
++// The inputs (design.md §5.2): E the hand (what lies loose is picked up, anything else handled: talk, open, read),
++// G puts down, in or on, or hands over; the left click is the held thing's own use — a tool's work or a weapon's
++// blow (nothing held: the main hand's weapon or the fist), anything else used on oneself (eat, drink, put on) —
++// acting on the press and going on while held; the right click uses the held thing on what is aimed at (sow, feed,
++// unlock, cook, the experiments; a built thing in hand is set up there, and dragged, a row). A press acts on the top
++// of what is drawn where the pointer is; a long press of E or G, or Alt with a click, opens the chooser of all of it
++// the input reaches (people, things, items, the ground, oneself, the ceiling), so every event is reachable.
+ const LONG_MS = 380
+-/** A press under way: what made it (a key's code, or `mouse0`/`mouse2`), the key it is, where the pointer aimed. */
++/** A key's press under way: its code, the input it is, where the pointer aimed. */
+ let pressing: { by: string; key: Key; tile?: Tile; timer: ReturnType<typeof setTimeout>; long: boolean } | undefined
+ /** What opened the chooser (its title). */
+ let chooserBy = ''
+@@ -747,11 +746,11 @@ window.addEventListener('keydown', (e) => {
+     if (n >= 1 && n <= 9) return hud.chooseNth(n)
+     return
+   }
+-  // a yes/no question: the steps choose, the hands (or take) confirm, Esc says no
++  // a yes/no question: the steps choose, the hand confirms, Esc says no
+   if (hud.questionShown) {
+     e.preventDefault()
+     if (a && DIR_OF[a]) return hud.moveChoice()
+-    if (a === 'hands' || a === 'take') return hud.confirmChoice()
++    if (a === 'hands') return hud.confirmChoice()
+     if (e.code === 'Escape') return hud.answer(false)
+     return
+   }
+@@ -764,8 +763,8 @@ window.addEventListener('keydown', (e) => {
+   // a merchant's trade or a person's pockets: Esc closes it
+   if (people.open && e.code === 'Escape') return void (e.preventDefault(), people.close())
+   if (people.open) return
+-  // a person's line open: take and put put it away and act (a turn-in's thanks does not hold up the next one)
+-  if (hud.dialogOpen && !menu.anyOpen && (a === 'take' || a === 'put') && hud.dismissLine()) syncPause()
++  // a person's line open: put puts it away and acts (a turn-in's thanks does not hold up the next one)
++  if (hud.dialogOpen && !menu.anyOpen && a === 'put' && hud.dismissLine()) syncPause()
+   // an open dialogue: the hands (or Esc) move it on — unless a menu lies over it (Esc closes that first)
+   if (hud.dialogOpen && !menu.anyOpen && (a === 'hands' || e.code === 'Escape')) {
+     e.preventDefault()
+@@ -823,13 +822,13 @@ window.addEventListener('keydown', (e) => {
+   }
+   if (building.open) {
+     if (a === 'hands' && !e.repeat) building.place()
+-    // the use key: turn what is set down (stairs go up the way it points)
+-    if (a === 'use' && !e.repeat) building.rotate()
+-    if (a === 'hands' || a === 'take' || a === 'put' || a === 'attack' || a === 'row' || a === 'action') e.preventDefault()
++    // the turn key: turn what is set up (stairs go up the way it points)
++    if (a === 'rotate' && !e.repeat) building.rotate()
++    if (a === 'hands' || a === 'put' || a === 'attack' || a === 'row' || a === 'rotate') e.preventDefault()
+     return
+   }
+-  // the use key with a floor in hand: the left click lays it in the ceiling (as the palette's R), and back
+-  if (a === 'use' && !e.repeat && laysInHand(lastFrame)) return void setHandUp(!handUp)
++  // the turn key with a floor in hand: the right click lays it in the ceiling (as the palette's), and back
++  if (a === 'rotate' && !e.repeat && laysInHand(lastFrame)) return void setHandUp(!handUp)
+   // the attack key: a blow ahead on the press and again while it is held
+   if (a === 'attack') {
+     const route = routeSpaceKeyDown(fishingIsActive(), e.repeat, suppressFishingSpace)
+@@ -919,20 +918,20 @@ function reaim(): void {
+   if (aimSig(a) === aimSig(mouseTile)) return
+   mouseTile = a
+   send({ t: 'aim', tile: a, n: ++aimsSent })
+-  // building by hand, the left button held: each new cell the pointer enters gets one too
++  // building by hand, the right button held: each new cell the pointer enters gets one too
+   if (handDrag && a) {
+     const cell = handCell(a)
+-    if (cell !== handDrag) ((handDrag = cell), send({ t: 'key', key: 'use', tile: a, drag: true, ...(handUp && { layer: CEILING }) }))
++    if (cell !== handDrag) ((handDrag = cell), send({ t: 'key', key: 'secondary', tile: a, drag: true, ...(handUp && { layer: CEILING }) }))
+   }
+ }
+ 
+-// ------------------------------------------------------------------ building by hand: the left click sets a built thing down (docs/building.md)
++// ------------------------------------------------------------------ building by hand: the right click sets a built thing up (docs/building.md)
+ 
+-/** The left button is down on a cell where what is held is set down: the cell last built (`x,y`), so a drag builds a row. */
++/** The right button is down on a cell where what is held is set up: the cell last built (`x,y`), so a drag builds a row. */
+ let handDrag: string | undefined
+-/** The left click lays the floor in hand in the ceiling (R), not on one's storey. */
++/** The right click lays the floor in hand in the ceiling (the turn key), not on one's storey. */
+ let handUp = false
+-/** A floor is in hand (R lays it in the ceiling instead). */
++/** A floor is in hand (the turn key lays it in the ceiling instead). */
+ const laysInHand = (f?: Frame) => f?.player.held?.type === 'structure/floor'
+ /** The cell a click builds in: laying the ceiling, the one whose ceiling is drawn at the pointer. */
+ const handCell = (a: Tile) => (handUp ? `${a.over?.x ?? a.x},${a.over?.y ?? a.y + 1}` : `${a.x},${a.y}`)
+@@ -978,23 +977,24 @@ gameEl.addEventListener('mousedown', (e) => {
+     if (e.button === 2) building.toggle(false)
+     return
+   }
+-  // what is held sets down here (it builds): at once, and again in each cell dragged over (no chooser on a long press)
+-  if (e.button === 0 && tile && lastFrame?.keys?.use?.sets) {
+-    handDrag = handCell(tile)
+-    return send({ t: 'key', key: 'use', tile, ...(handUp && { layer: CEILING }) })
++  // Alt with a click: the chooser of every layer there the click reaches (the ceiling among them)
++  if (e.altKey && (e.button === 0 || e.button === 2)) {
++    chooserBy = `mouse${e.button}`
++    return send({ t: 'choices', key: e.button === 0 ? 'primary' : 'secondary', ...(tile && { tile }) })
+   }
+-  // a built thing in hand elsewhere: the left click is still its use (an experiment), the chooser on a long press
+-  const held = lastFrame?.player.held
+-  if (e.button === 0 && held && Controls.placeable(held.type)) press('mouse0', 'use', tile)
+-  else if (e.button === 0) setSwing(true, tile)
+-  if (e.button === 2) press('mouse2', 'action', tile)
++  // the left click: the held thing's own use, at once, and while held a swing again at the pace of one
++  if (e.button === 0) return setSwing(true, tile)
++  if (e.button !== 2) return
++  // the right click: what is held used there; a built thing set up — at once, and again in each cell dragged over
++  const sets = !!tile && !!lastFrame?.keys?.secondary?.sets
++  if (sets) handDrag = handCell(tile!)
++  send({ t: 'key', key: 'secondary', ...(tile && { tile }), ...(sets && handUp && { layer: CEILING }) })
+ })
+ window.addEventListener('mouseup', (e) => {
+   if (e.button === 0) building.release()
+-  if (e.button === 0) handDrag = undefined
++  if (e.button === 2) handDrag = undefined
+   if (e.button === 0) setSwing(false)
+-  if (e.button === 0 && !fishingRelease('mouse')) release('mouse0')
+-  if (e.button === 2) release('mouse2')
++  if (e.button === 0) fishingRelease('mouse')
+ })
+ window.addEventListener(
+   'wheel',
+diff --git a/packages/runtime/src/protocol.ts b/packages/runtime/src/protocol.ts
+index 00442ab9..b32fc008 100644
+--- a/packages/runtime/src/protocol.ts
++++ b/packages/runtime/src/protocol.ts
+@@ -54,8 +54,8 @@ export type ToWorker =
+   | { t: 'attack'; on: boolean }
+   /** A fishing minigame button edge; release/cancel are accepted while paused to clear held input. */
+   | { t: 'fishing'; action: FishingAction }
+-  /** One of the inputs (design.md §5.2): E hands, F take, G put, R use, the right click's action; on a chosen layer of the tile. */
+-  | { t: 'key'; key: Key; tile?: Tile; layer?: number; /** the left button dragged over a new cell: only if it sets something down */ drag?: boolean }
++  /** One of the inputs (design.md §5.2): E the hand, G put, the right click's use (`secondary`); on a chosen layer of the tile. */
++  | { t: 'key'; key: Key; tile?: Tile; layer?: number; /** the right button dragged over a new cell: only if it sets something up */ drag?: boolean }
+   /** The left button pressed (its act at once) or let go; held, its act again at the aim as a swing's pace allows (Controls.again). */
+   | { t: 'primary'; on: boolean; tile?: Tile }
+   | { t: 'handUp'; up: boolean }
+@@ -154,7 +154,7 @@ export function routeFishingWorkerInput(
+ ): { kind: 'fishing'; action: FishingAction } | { kind: 'ignore' } | { kind: 'game' } {
+   if (!active) return { kind: 'game' }
+   if (input.t === 'attack') return { kind: 'fishing', action: input.on ? 'press' : 'release' }
+-  return input.key === 'use' || input.key === 'primary' ? { kind: 'ignore' } : { kind: 'game' }
++  return input.key === 'use' || input.key === 'primary' || input.key === 'secondary' ? { kind: 'ignore' } : { kind: 'game' }
+ }
+ 
+ /** A fishing Space press remains consumed through keyup, even if its session ends on a stale frame. */
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 49af1fd3..3e618b91 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -686,7 +686,7 @@ export class WorldScene extends Phaser.Scene {
+   focusOn(f: Frame): void {
+     // a frame made before the worker saw the latest aim tells the old spot: the frame waits for the new
+     if (!this.keysFresh()) return
+-    const k = f.keys?.hands ?? f.keys?.take ?? f.keys?.put ?? f.keys?.use ?? f.keys?.primary ?? f.keys?.self ?? f.keys?.action
++    const k = f.keys?.hands ?? f.keys?.put ?? f.keys?.primary ?? f.keys?.secondary
+     const [dx, dy] = STEP[f.player.facing]
+     const tx = k ? k.x : f.player.x + dx
+     const ty = k ? k.y : f.player.y + dy
+@@ -1296,6 +1296,8 @@ export class WorldScene extends Phaser.Scene {
+     body.setOrigin(t.ax / body.width, t.ay / body.height)
+     if (t.actor?.scale) body.setScale(t.actor.scale)
+     if (e.type.startsWith('item/') && !e.spaces) body.setScale(0.8)
++    // a built thing come loose lies as a thing does: its own picture, as small as an item's
++    if (e.loose) body.setScale(Math.min(0.8, 14 / Math.max(body.width, body.height)))
+     // small growth and litter sit a little off the grid, never in rows
+     if ((!e.tags.includes('agent') && !e.tags.includes('portable')) && this.fixtureDef(e)?.loose) body.setPosition((hashStr(e.id, 23) % 9) - 4, (hashStr(e.id, 29) % 5) - 2)
+     const hp = this.add.graphics()
+diff --git a/packages/runtime/src/ui/building.ts b/packages/runtime/src/ui/building.ts
+index 561563a4..f98d1dda 100644
+--- a/packages/runtime/src/ui/building.ts
++++ b/packages/runtime/src/ui/building.ts
+@@ -251,10 +251,10 @@ export class BuildingMode {
+     this.ghost.classList.toggle('invalid', !this.preview?.ok)
+   }
+ 
+-  /** The thing in hand the left click sets down (it builds, outside the palette): its ghost where it will be drawn. */
++  /** The thing in hand the right click sets up (it builds, outside the palette): its ghost where it will be drawn. */
+   hand(up: boolean): void {
+     if (this.open) return
+-    const k = this.frame?.keys?.use
++    const k = this.frame?.keys?.secondary
+     const held = this.frame?.player.held
+     const on = !!k?.sets && !!held && placeable(held.type)
+     this.ghost.classList.toggle('hidden', !on)
+@@ -316,7 +316,7 @@ export class BuildingMode {
+     this.panel.innerHTML = `<header><strong>${zh ? '建筑模式' : 'BUILD MODE'}</strong><button data-close="1" title="${esc([kbd('build'), 'Esc'].filter(Boolean).join(' / '))}">×</button></header>
+       <nav><button data-category="building" class="${this.category === 'building' ? 'chosen' : ''}">${zh ? '建筑' : 'Structures'}</button><button data-category="farming" class="${this.category === 'farming' ? 'chosen' : ''}">${zh ? '种植' : 'Farming'}</button></nav>
+       <div class="build-recipes">${entries.map((r) => `<button data-recipe="${r.id}" class="${r.id === this.selected.id ? 'chosen' : ''}"><span class="build-art" data-sprite="${r.sprite}"></span><span>${esc(tx(r.name))}</span></button>`).join('')}</div>
+-      <div class="build-details"></div><footer>${esc(tx({ en: 'Left click / {key:hands} place · hold and drag to place a row · {key:use} turn · {key:build} / Esc / RMB exit', zh: '左键 / {key:hands} 放置 · 按住左键拖动连续放置 · {key:use} 转向 · {key:build} / Esc / 右键退出' }))}<br>${esc(tx({ en: '{key:move} move · Time keeps moving', zh: '{key:move} 移动 · 世界时间继续' }))}</footer>`
++      <div class="build-details"></div><footer>${esc(tx({ en: 'Left click / {key:hands} place · hold and drag to place a row · {key:rotate} turn · {key:build} / Esc / RMB exit', zh: '左键 / {key:hands} 放置 · 按住左键拖动连续放置 · {key:rotate} 转向 · {key:build} / Esc / 右键退出' }))}<br>${esc(tx({ en: '{key:move} move · Time keeps moving', zh: '{key:move} 移动 · 世界时间继续' }))}</footer>`
+     this.panel.querySelectorAll<HTMLElement>('[data-sprite]').forEach((el) => {
+       const c = this.paint?.(el.dataset.sprite!)
+       if (c) el.append(c)
+@@ -338,7 +338,7 @@ export class BuildingMode {
+     const counts = !s.put && this.preview?.have ? this.preview.have : s.needs.map(countOf)
+     const nameOf = (n: Entry['needs'][number]) => (n.type ? (carried.find((it) => it.type === n.type)?.name ?? n.name) : n.name)
+     const turn = s.put === 'structure/stairs'
+-      ? `<p>${esc(tx({ en: '{key:use} turns it: the stairs go up the way the arrow points', zh: '{key:use} 旋转：楼梯朝箭头方向往上' }))}</p>`
++      ? `<p>${esc(tx({ en: '{key:rotate} turns it: the stairs go up the way the arrow points', zh: '{key:rotate} 旋转：楼梯朝箭头方向往上' }))}</p>`
+       : lays(s.put)
+         ? `<p>${zh ? `R 切换：铺在本层 / 铺成天花板（现在：${this.up ? '天花板' : '本层'}）` : `R switches: on this storey / as the ceiling (now: ${this.up ? 'the ceiling' : 'this storey'})`}</p>`
+         : ''
+diff --git a/packages/runtime/src/ui/common.ts b/packages/runtime/src/ui/common.ts
+index aec07dfa..29ee7582 100644
+--- a/packages/runtime/src/ui/common.ts
++++ b/packages/runtime/src/ui/common.ts
+@@ -104,7 +104,7 @@ export const STRINGS: Record<string, [string, string]> = {
+   'slot:feet': ['Feet', '脚'],
+   'slot:arm': ['Off hand', '副手'],
+   invHelp: [
+-    'Click to pick up, again to swap · Shift+click: toolbar ↔ bag · {key:row}: next row to the toolbar · pick up something wearable and click its slot on the left to put it on (or right click), click a worn piece to take it off · right click: use or put the held thing on it, or handle it',
++    'Click to pick up, again to swap · Shift+click: toolbar ↔ bag · {key:row}: next row to the toolbar · pick up something wearable and click its slot on the left to put it on (or right click), click a worn piece to take it off · right click: use or put the held thing on it, or use it',
+     '点击拿起、再点击交换 · Shift+点击：快捷栏↔背包 · {key:row}：换一行到快捷栏 · 拿起装备点左边的装备栏穿上（右键也可以），点装备栏卸下 · 右键：对它用手上的东西、放进去、空手摆弄',
+   ],
+   // the tooltip: a creature's own piece (its kind's `trophy`), and whose
+@@ -384,23 +384,20 @@ export function controlsTable(dev: boolean): string {
+   const first = (a: Action) => (m[a][0] ? bindingLabel(m[a][0], L) : '')
+   const steps = [moveKeys(m, L), (['up', 'left', 'down', 'right'] as const).map((a) => (m[a][1] ? bindingLabel(m[a][1], L) : '')).join('')].filter(Boolean).join(' · ')
+   const wheel = zh ? '滚轮' : 'wheel'
+-  const hold = (['hands', 'take', 'put', 'use', 'action'] as Action[]).map(first).filter(Boolean)
++  const hold = (['hands', 'put'] as Action[]).map(first).filter(Boolean)
+   const rows: [string, string, string][] = [
+     [steps, `move (${first('walk')}: walk)`, `移动（${first('walk')}：慢走）`],
+-    [of('build'), `build / farm mode; left click or ${first('hands')} places, Esc / RMB exits`, `建筑 / 种植模式；左键或 ${first('hands')} 放置，Esc / 右键退出`],
+-    [of('hands'), 'hands: talk, open, read, push', '空手：说话、打开、阅读、推'],
+-    [of('take'), 'take: pick up, take down, take out', '拿：捡起、取下、取出'],
+-    [of('put'), 'put the held thing there: set down, put in, hand it over', '放：把手上的东西放下、放进去、交给别人'],
+-    [of('use'), `use the held thing on it, exactly (feed or dress a person, any experiment; with empty hands, a blow); a floor in hand: the left click lays it in the ceiling (and back)`, '把手上的东西用在它上面，不做别的判断（喂人、给人穿上、任何试验；空手就是一拳）；手上拿着地板时：左键改为铺天花板（再按切回）'],
+-    ...(m.action.length ? [[of('action'), 'the action, as the right click, on what is in front', '行动：和右键一样，对着面前那一格'] as [string, string, string]] : []),
+-    [zh ? '左键' : 'left click', 'swing: a weapon strikes, a tool works (chop, till, fill); with anything else in hand, or nothing, the weapon in your main hand or a fist — never what you picked up, never a loose thing lying there, and a person only with your weapon drawn; hold to keep going; a wall, a floor or a bed in hand is set down there (hold and drag for a row)', '挥：武器就是攻击，工具就是干活（砍、锄、舀水）；拿着别的东西或者空手，用主手武器或拳头打——不会拿捡来的东西打，不打地上散落的东西，打人要先拔出武器；按住连续；拿着墙、地板、床这类东西就放在那里（按住拖动放一排）'],
+-    [zh ? '右键' : 'right click', 'the action, as the cursor shows: talk, open, read, pick up; what you hold where it does something (sow seeds, turn a key, cook over a fire, feed a beast, set down a bed); on the ground, eat, drink or put on what you hold (pointed at yourself, any use of it)', '行动，光标显示要做什么：说话、打开、阅读、捡起；手上的东西能派上用场就用它（播种、用钥匙开锁、在火上烤肉、喂牲口、放下床这类东西）；对着地面时，吃、喝、穿戴手上的东西（指着自己时，任何用法都行）'],
++    [of('build'), `build / farm mode; left click or ${first('hands')} places, ${first('rotate')} turns, Esc / RMB exits`, `建筑 / 种植模式；左键或 ${first('hands')} 放置，${first('rotate')} 旋转，Esc / 右键退出`],
++    [zh ? '左键' : 'left click', 'what you hold, used as it is meant: a weapon strikes, a tool works (chop, mine, till, fill; a tool knocks a bed, a workbench or a wall loose, to pick up); nothing in hand, the weapon in your main hand or a fist; anything else is used on yourself (eat, drink, put on; asked first where the world has never seen it); a person only with your weapon drawn; hold to keep going', '手上东西本身的用法：武器就是攻击，工具就是干活（砍、挖、锄、打水；工具敲床、工作台、墙这类东西，它们会完整掉下来，可以捡起）；空手用主手武器或拳头；拿着别的东西就是对自己用（吃、喝、穿戴；世界没见过的用法会先问）；打人要先拔出武器；按住连续'],
++    [zh ? '右键' : 'right click', 'use what you hold on what you point at: sow seeds, turn a key, cook over a fire, feed a beast — and any experiment the world has never seen; on yourself, on yourself; a wall, a floor or a bed in hand is set up there (hold and drag for a row; with a floor in hand, ' + first('rotate') + ' turns to the ceiling); with nothing in hand, nothing', '把手上的东西用在指着的东西上：播种、用钥匙开锁、在火上烤肉、喂牲口——以及世界没见过的任何试验；指着自己就是对自己用；拿着墙、地板、床这类东西就把它建在那里（按住拖动建一排；拿着地板时按 ' + first('rotate') + ' 改为铺天花板）；空手什么都不做'],
++    [of('hands'), 'the hand: pick up what lies loose; talk, open, read, sleep, pick a ripe crop (sneaking, on a person: pick their pocket)', '手：拿起地上散落的东西；说话、打开、阅读、睡觉、摘成熟的作物（潜行时对人：扒窃）'],
++    [of('put'), 'put the held thing there: set it down (it lies loose: a bed is not built so), put it in, hand it over', '放：把手上的东西放下（放下的东西是散落的，床这类东西不会因此建起来）、放进去、交给别人'],
+     [of('attack'), 'attack: strike ahead (hold to keep striking)', '攻击：朝面前挥击（按住连续攻击）'],
+     ...(skills && m.dash.length ? [[of('dash'), 'dash, once learned (swiftness)', '冲刺（学会迅捷分支的冲刺后）'] as [string, string, string]] : []),
+     [of('draw'), 'draw your weapon or put it away: drawn, a blow on a person is meant', '拔出或收起武器：拔出时，对人挥击才算真的动手'],
+-    [of('sneak'), `sneak: slower, seen only up close and from the front; ${first('take')} on a person picks their pocket`, `潜行：走得慢，只有近处、正面的人才看得见你；潜行时对人按 ${first('take')} 是扒窃`],
++    [of('sneak'), `sneak: slower, seen only up close and from the front; ${first('hands')} on a person picks their pocket`, `潜行：走得慢，只有近处、正面的人才看得见你；潜行时对人按 ${first('hands')} 是扒窃`],
+     ...(skills ? [[fillKeys('{key:casts}', m, L), 'cast the skill in that slot of the skill bar (over the skill tree: put the skill there)', '施放技能栏那一格的技能（在技能树上：把指着的技能放进那一格）'] as [string, string, string]] : []),
+-    [`${zh ? '长按' : 'hold'} ${[...hold, zh ? '右键' : 'right click'].join(' · ')}`, 'choose which of the things drawn there', '选那个位置叠着的哪一样'],
++    [`${zh ? '长按' : 'hold'} ${hold.join(' · ')} · Alt+${zh ? '点击' : 'click'}`, 'choose which of the things drawn there (the ceiling among them)', '选那个位置叠着的哪一样（包括天花板）'],
+     [`${slotKeys(m, L)} · ${wheel}`, 'choose what to hold', '选择拿在手里的东西'],
+     [[of('row'), `Shift+${wheel}`].filter(Boolean).join(' · '), 'the next row of the bag becomes the toolbar', '把背包的下一行换到快捷栏'],
+     [of('bag'), 'the bag; its tabs go to the other panels', '背包；上面的页签切到其他面板'],
+@@ -409,7 +406,7 @@ export function controlsTable(dev: boolean): string {
+       `menu · ${(['craft', ...(skills ? ['skills', 'skillPanel'] : []), 'map', 'quests', 'journal'] as Action[]).filter((a) => m[a].length).map((a) => ({ craft: 'craft', skills: 'skill tree', skillPanel: 'skills', map: 'map', quests: 'quests', journal: 'codex' })[a as string]).join(' · ')}`,
+       `菜单 · ${(['craft', ...(skills ? ['skills', 'skillPanel'] : []), 'map', 'quests', 'journal'] as Action[]).filter((a) => m[a].length).map((a) => ({ craft: '制作', skills: '技能树', skillPanel: '技能面板', map: '地图', quests: '任务', journal: '图鉴' })[a as string]).join(' · ')}`,
+     ],
+-    [zh ? '选项 → 按键' : 'Options → Keys', 'change any of these keys, or take preset B (both hands on the keys)', '改任何一个键，或换成方案 B（双手都在键盘上）'],
++    [zh ? '选项 → 按键' : 'Options → Keys', 'change any of these keys (the mouse buttons stay)', '改任何一个键（鼠标左右键不能改）'],
+   ]
+   if (dev) rows.push(['`', 'Mod Console (dev)', '模组控制台（开发）'])
+   return `<table>${rows.filter(([k]) => k).map(([k, en, z]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${zh ? z : en}</td></tr>`).join('')}</table>`
+diff --git a/packages/runtime/src/ui/cursor.ts b/packages/runtime/src/ui/cursor.ts
+index 444fb6f9..0e56fac7 100644
+--- a/packages/runtime/src/ui/cursor.ts
++++ b/packages/runtime/src/ui/cursor.ts
+@@ -1,14 +1,13 @@
+-// The pointer and the tip, as in Stardew Valley. The right click is the action: one input that does what the
+-// thing it is aimed at calls for (the engine's Controls chooses it: the frame's keys.action), and the cursor shows
+-// it at once: a glove over what it opens, reads or picks up (or where what is held is set down: a bed, a
+-// workbench), a speech bubble over someone to talk to, a "?" where the world has never seen the act (the modder
+-// will be asked), a "!" where only F would take it (a theft), and a faded arrow where nothing under the pointer is
+-// within reach (the act goes to the spot the scene frames instead). The pictures are the game's own (its
+-// catalogue's `ui.cursorHand` and `ui.emoteDots`): without them, the arrow.
++// The pointer and the tip, as in Stardew Valley. The cursor shows at once what the hand (E) would do where it points
++// — a glove over what it picks up, opens or reads, a speech bubble over someone to talk to — or, with nothing for the
++// hand there, where the right click sets up what is held (a bed, a wall); a "?" where the right click's use is one the
++// world has never seen (the modder will be asked), a "!" where the hand would take what is another's (a theft), and a
++// faded arrow where nothing under the pointer is within reach (the act goes to the spot the scene frames instead).
++// The pictures are the game's own (its catalogue's `ui.cursorHand` and `ui.emoteDots`): without them, the arrow.
+ // The tip says what each input would do at the framed spot, in the answering rules' own labels (foreseeable,
+-// design.md §5.2): with the pointer, the action, the left click and E, F, G, R where they do something else; without
+-// it (the keys walked last), E, F, G and R in front. It stands over the frame (render/scene.ts focusRect) once the player
+-// has stopped and the frame has rested a moment, so it never lurches with the steps nor flickers as the pointer sweeps.
++// design.md §5.2): with the pointer, the left click and the right click, then E and G; without it (the keys walked
++// last), E and G in front. It stands over the frame (render/scene.ts focusRect) once the player has stopped and the
++// frame has rested a moment, so it never lurches with the steps nor flickers as the pointer sweeps.
+ 
+ import type { Frame, KeyView } from '@openworld/engine'
+ import type { SpriteDef } from '../assets/types.ts'
+@@ -103,26 +102,26 @@ async function picture(d: SpriteDef | undefined): Promise<HTMLCanvasElement | un
+ 
+ /** The keys' spot: where the act would be done. */
+ function spotOf(k: Keys): { x: number; y: number } | undefined {
+-  const v = k && (k.hands ?? k.take ?? k.put ?? k.use ?? k.primary ?? k.action)
++  const v = k && (k.hands ?? k.put ?? k.primary ?? k.secondary)
+   return v && { x: v.x, y: v.y }
+ }
+ 
+-/** The mark for the action (eating and drinking keep the arrow, as in Stardew; where only F would take it, a "!"). */
++/** The mark: the hand's (a word, a glove), else a glove where the right click sets up what is held; a "?" over a use the world has never seen, a "!" over a theft. */
+ function lookOf(k: Keys): Look {
+-  const v = k?.action
+-  if (!v) return { mark: 'arrow', badge: k?.take?.steal ? '!' : undefined }
+-  const badge: Badge | undefined = v.unknown ? '?' : undefined
+-  if (v.act === 'self') return { mark: 'arrow', badge }
+-  return { mark: v.person ? 'talk' : 'hand', badge }
++  const h = k?.hands && !k.hands.idle && !k.hands.ground ? k.hands : undefined
++  const r = k?.secondary
++  const badge: Badge | undefined = h?.steal ? '!' : r?.unknown && r.act !== 'self' ? '?' : undefined
++  if (h) return { mark: h.person ? 'talk' : 'hand', badge }
++  return { mark: r?.sets ? 'hand' : 'arrow', badge }
+ }
+ 
+ const same = (a: KeyView, b: KeyView | undefined) => !!b && a.x === b.x && a.y === b.y && JSON.stringify(a.label) === JSON.stringify(b.label)
+ 
+ /**
+- * The tip's lines: what each input would do. With the pointer, the action and the left click, then E, F, G and R
+- * where each does something the clicks do not (and F where only it would take: a theft); without it, E, F, G and R
+- * in front. A bare hand on the bare ground goes unsaid unless it does something there (touching the floor, or a
+- * touch the world has never seen, would be said at every step: the frame's faint corners and amber say it).
++ * The tip's lines: what each input would do. With the pointer, the left click and the right click (where it does
++ * something else), then E and G; without it, E and G in front. A bare hand on the bare ground goes unsaid unless it
++ * does something there (touching the floor, or a touch the world has never seen, would be said at every step: the
++ * frame's faint corners and amber say it).
+  */
+ function linesOf(k: Keys, pointer: boolean): string {
+   if (!k) return ''
+@@ -130,11 +129,9 @@ function linesOf(k: Keys, pointer: boolean): string {
+   const line = (key: string, v: KeyView | undefined) =>
+     v && key ? `<div class="kl${v.unknown ? ' unknown' : ''}${v.steal ? ' steal' : ''}"><kbd>${esc(key)}</kbd> ${esc(tx(v.label))}${v.unknown ? ' <span class="q">?</span>' : ''}</div>` : ''
+   const hands = k.hands?.ground && (k.hands.unknown || k.hands.idle) ? undefined : k.hands
+-  const act = k.action
+-  const other = (v: KeyView | undefined) => (pointer && act && v && same(act, v) ? undefined : v)
+-  // R where it is not what the left click already does (a tool's work, a weapon's blow)
+-  const use = pointer && k.use && same(k.use, k.primary) ? undefined : other(k.use)
+-  return (pointer ? line(t('rmb'), act) + line(t('lmb'), k.primary) : '') + line(kbd('hands'), other(hands)) + line(kbd('take'), other(k.take)) + line(kbd('put'), other(k.put)) + line(kbd('use'), use)
++  // the right click where it is not what the left click already does (an axe at a tree chops either way)
++  const right = k.secondary && same(k.secondary, k.primary) ? undefined : k.secondary
++  return (pointer ? line(t('lmb'), k.primary) + line(t('rmb'), right) : '') + line(kbd('hands'), hands) + line(kbd('put'), k.put)
+ }
+ 
+ export class Cursor {
+diff --git a/packages/runtime/src/ui/keyspage.ts b/packages/runtime/src/ui/keyspage.ts
+index 7bee2532..683e983b 100644
+--- a/packages/runtime/src/ui/keyspage.ts
++++ b/packages/runtime/src/ui/keyspage.ts
+@@ -1,12 +1,11 @@
+ // Options → Keys (2026-10-20): every action with its key and a spare one, rebound by a click and the new key.
+ // What is changed is a draft until it is saved (the game keeps the keys it has meanwhile); it may be given up,
+ // one action set back to its default (the row says what that was), or all of them. A key another action has
+-// asks first: the two trade, or nothing changes. The presets: A, the left hand on the keys and the right on
+-// the mouse (the default), and B, both hands on the keys. The mouse's buttons, Esc and ` are not keys here.
++// asks first: the two trade, or nothing changes. The mouse's buttons (the two clicks), Esc and ` are not keys here.
+ // Kept in this browser (keymap.ts).
+ 
+ import { hasModule } from '../game.ts'
+-import { ACTION_NAME, GROUPS, PRESETS, bind, bindable, bindingLabel, changed, clone, codeLabel, equal, holder, keys, presetOf, reset, unbind, type Action, type Binding, type Keymap, type Preset } from '../keymap.ts'
++import { ACTION_NAME, GROUPS, bind, bindable, bindingLabel, changed, clone, codeLabel, defaultKeys, equal, holder, keys, reset, unbind, type Action, type Binding, type Keymap } from '../keymap.ts'
+ import { esc, locale } from './common.ts'
+ 
+ /** The actions only the classes module's games have (the skill bar, the skill tree and panel, the dash). */
+@@ -58,9 +57,8 @@ export class KeysPage {
+     const m = this.draft
+     if (!host || !m) return
+     const L = locale.value
+-    const preset = presetOf(m)
++    const asDefault = equal(defaultKeys(), m)
+     const classes = hasModule('classes')
+-    const presetBtn = (p: Preset, label: string) => `<button data-preset="${p}" class="${preset === p ? 'on' : ''}">${esc(label)}</button>`
+     const slotBtn = (a: Action, i: number) => {
+       const b = m[a][i]
+       const asking = this.asking?.action === a && this.asking.slot === i
+@@ -70,7 +68,7 @@ export class KeysPage {
+     // a row changed from the default: what the default was, and a click to set it back
+     const resetBtn = (a: Action) => {
+       if (!changed(m, a)) return '<span></span>'
+-      const d = PRESETS.a()[a].map((b) => bindingLabel(b, L)).join(' / ') || W('none', '无')
++      const d = defaultKeys()[a].map((b) => bindingLabel(b, L)).join(' / ') || W('none', '无')
+       return `<button class="kp-reset" data-reset="${a}" title="${esc(W('Set this action back to its default key', '把这个动作恢复成默认键'))}">↺ ${esc(W('default', '默认'))} ${esc(d)}</button>`
+     }
+     const groups = GROUPS.map((g) => {
+@@ -94,12 +92,10 @@ export class KeysPage {
+         <button id="kpDrop"${this.dirty ? '' : ' disabled'}>${W('Give up the changes', '放弃改动')}</button>
+       </div>
+       ${prompt}
+-      <div class="kp-top"><span>${W('Presets:', '预设：')}</span>
+-        ${presetBtn('a', W('A: keys left, mouse right', '方案 A：左手键盘、右手鼠标'))}
+-        ${presetBtn('b', W('B: both hands on the keys', '方案 B：双手键盘'))}
+-        <button id="kpDefaults"${preset === 'a' ? ' disabled' : ''}>${W('All back to default', '全部恢复默认')}</button>
+-        <span class="kp-mine">${preset ? '' : W('(your own)', '（自定义）')}</span></div>
+-      <p class="kp-note">${W('Each action has a key and a spare one: click either, then press the new key (Esc gives up, Backspace takes it off). Changes count once saved. The mouse buttons, Esc and ` stay as they are.', '每个动作有一个按键和一个备用键，两个都能用。点其中一个，再按新键（Esc 取消，Backspace 清除）。改完点“保存”才生效。鼠标左右键、Esc 和 ` 不能改。')}</p>
++      <div class="kp-top">
++        <button id="kpDefaults"${asDefault ? ' disabled' : ''}>${W('All back to default', '全部恢复默认')}</button>
++        <span class="kp-mine">${asDefault ? '' : W('(your own)', '（自定义）')}</span></div>
++      <p class="kp-note">${W('Each action has a key and a spare one: click either, then press the new key (Esc gives up, Backspace takes it off). Changes count once saved. The mouse buttons (left: what you hold, used as it is meant; right: used on what you point at), Esc and ` stay as they are.', '每个动作有一个按键和一个备用键，两个都能用。点其中一个，再按新键（Esc 取消，Backspace 清除）。改完点“保存”才生效。鼠标左右键（左键：手上东西本身的用法；右键：对指着的东西用）、Esc 和 ` 不能改。')}</p>
+       <div class="kp-row kp-head"><span>${W('Action', '动作')}</span><span>${W('Key', '按键')}</span><span>${W('Spare key', '备用键')}</span><span></span></div>
+       ${groups}
+     </div>`
+@@ -121,15 +117,7 @@ export class KeysPage {
+       this.render()
+     })
+     on('kpKeep', () => ((this.trading = undefined), (this.said = ''), this.render()))
+-    on('kpDefaults', () => ((this.draft = PRESETS.a()), (this.said = W('All the default keys (not saved yet).', '已全部恢复默认（还没保存）。')), this.render()))
+-    host.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
+-      b.onclick = () => {
+-        this.stopAsking()
+-        this.draft = PRESETS[b.dataset.preset as Preset]()
+-        this.said = b.dataset.preset === 'b' ? W('Preset B: J strikes, K acts on what is in front, L dashes (not saved yet).', '方案 B：J 攻击，K 对面前那一格行动，L 冲刺（还没保存）。') : W('Preset A: the default keys (not saved yet).', '方案 A：默认键位（还没保存）。')
+-        this.render()
+-      }
+-    })
++    on('kpDefaults', () => (this.stopAsking(), (this.draft = defaultKeys()), (this.said = W('All the default keys (not saved yet).', '已全部恢复默认（还没保存）。')), this.render()))
+     host.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((b) => {
+       b.onclick = () => {
+         const a = b.dataset.reset as Action
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index 19544e22..b520ceb6 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -35,7 +35,7 @@ let attacking = false
+ let swinging: Plan | undefined
+ /** Where the mouse points, the open chest panel, and whether time is stopped (a menu or a dialogue is open). */
+ let aimTile: Tile | undefined
+-/** The left click lays what is held in the ceiling (R with a floor in hand), not on one's storey. */
++/** The right click lays what is held in the ceiling (the turn key with a floor in hand), not on one's storey. */
+ let handUp = false
+ let panel: string | undefined
+ /** The people's panels open (docs/npc-sandbox.md): the talk with someone (a guard's arrest), a merchant's trade, a person's pockets. */
+@@ -306,9 +306,9 @@ async function ensureMaps(): Promise<void> {
+ }
+ 
+ /**
+- * What each input would do now, foreseeable (design.md §5.2; the page's tip says it): E, F, G, R and the left
+- * click at the aim (or in front); the action (the right click) there; the held thing used on oneself when it is
+- * something to do, or the player points at themself. An experiment with something in hand starts a prefetch.
++ * What each input would do now, foreseeable (design.md §5.2; the page's tip says it): E and G at the aim (or in
++ * front), the left click (the held thing's own use) and the right click (its use on what is aimed at). An
++ * experiment with something in hand starts a prefetch.
+  */
+ function keyViews(): Frame['keys'] {
+   const eng = game!.engine
+@@ -330,20 +330,15 @@ function keyViews(): Frame['keys'] {
+   const stand = w.posOf(w.player)
+   if (!moveDir && stand && aimTile && Math.abs(aimTile.x - stand.x) + Math.abs(aimTile.y - stand.y) === 1) c.face({ ...stand, x: aimTile.x, y: aimTile.y })
+   const out: NonNullable<Frame['keys']> = {}
+-  // E, F, G, R (a press: no layer chosen), the left click and the action (the right click), which make one of the others' acts
+-  for (const k of ['hands', 'take', 'put', 'use', 'primary', 'action'] as Key[]) {
+-    const pl = c.plan(k, aimTile, k === 'use' && handUp ? CEILING : undefined)
++  // E and G (a press: no layer chosen), the left click and the right click (a floor in hand: in the ceiling, as chosen)
++  for (const k of ['hands', 'put', 'primary', 'secondary'] as const) {
++    const pl = c.plan(k, aimTile, k === 'secondary' && handUp ? CEILING : undefined)
+     shownTarget[k] = pl?.target
+     const v = view(pl)
+-    out[k] = v && k === 'action' ? { ...v, act: pl!.key } : v
++    out[k] = v && pl!.key !== k ? { ...v, act: pl!.key } : v
+   }
+   const p = eng.world.player
+-  const here = eng.world.posOf(p)
+-  const self = c.plan('self')
+-  const aimed = aimTile && c.aim(aimTile)?.at
+-  const atSelf = !!aimed && !!here && aimed.x === here.x && aimed.y === here.y
+-  if (self && (atSelf || (p.held && !self.unknown))) out.self = view(self)
+-  const use = c.plan('use', aimTile)
++  const use = c.plan('secondary', aimTile)
+   // an experiment with something in hand: where its chain reaches an undefined outcome
+   noteProbe(use?.unknown && use.instrument && use.verb ? eng.preview(eng.actEvent(use.verb, p.id, use.target, use.instrument)).hole : undefined, use ? `${use.at.x},${use.at.y}` : '')
+   return out

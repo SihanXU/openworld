@@ -1,0 +1,249 @@
+{
+ "scenes": [
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "ash",
+     "ash",
+     "parquet",
+     "parquet",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "parquet",
+     "ash",
+     "parquet",
+     "parquet",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "ash",
+     "ash",
+     "ash",
+     "ash",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "parquet",
+     "ash",
+     "ash",
+     "ash",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "parquet",
+     "parquet",
+     "ash",
+     "ash",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "actor",
+     "type": "actor/person/player",
+     "x": 2,
+     "y": -1,
+     "statuses": [
+      "hungry",
+      "burning"
+     ],
+     "props": {
+      "hp": 32,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 11,
+      "visited.summit": 1,
+      "visited.waystation": 1,
+      "visited.meadow.elder": 1,
+      "karma": -16
+     }
+    },
+    {
+     "key": "host",
+     "type": "fixture/container/chest",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "larder"
+     ],
+     "props": {
+      "stock": "item/food/bread*2|item/food/apple*1",
+      "hp": 3
+     }
+    },
+    {
+     "key": "c1",
+     "type": "item/food/bread",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c2",
+     "type": "item/food/bread",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c3",
+     "type": "item/food/apple",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "n1",
+     "type": "actor/companion/fairy",
+     "x": 1,
+     "y": 2,
+     "props": {
+      "companion": "player",
+      "wear:shoulders": "carry.7",
+      "hp": 2
+     }
+    }
+   ],
+   "player": "actor",
+   "event": {
+    "kind": "time/timer",
+    "params": {
+     "status": "burning",
+     "at": 5635
+    },
+    "actor": "actor",
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 2,
+     "y": 0,
+     "space": "floor",
+     "statuses": [
+      "burning"
+     ]
+    },
+    {
+     "x": 4,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 0,
+     "y": 1,
+     "space": "floor",
+     "statuses": [
+      "burning"
+     ]
+    },
+    {
+     "x": 4,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 4,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/ash"
+    },
+    {
+     "x": 4,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/parquet",
+     "statuses": [
+      "burning"
+     ]
+    },
+    {
+     "x": 4,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/parquet",
+     "statuses": [
+      "burning"
+     ]
+    },
+    {
+     "x": 0,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/parquet"
+    },
+    {
+     "x": 1,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/parquet"
+    },
+    {
+     "x": 2,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/parquet"
+    },
+    {
+     "x": 3,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/parquet"
+    },
+    {
+     "x": 4,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/parquet",
+     "statuses": [
+      "burning"
+     ]
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "world.experiments": 13
+    }
+   }
+  }
+ ],
+ "open": {
+  "rule": "core/stage",
+  "path": []
+ },
+ "heldOut": "fire/burn-out-thing"
+}

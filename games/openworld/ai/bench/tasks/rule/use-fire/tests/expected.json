@@ -129,7 +129,7 @@
   },
   {
    "id": "2",
-   "said": "you use Flint and Steel on chest",
+   "said": "you use Flint and Steel on barrel",
    "scenario": {
     "tier": "medium",
     "terrain": [
@@ -229,12 +229,135 @@
      },
      {
       "key": "target",
-      "type": "fixture/container/chest",
+      "type": "fixture/container/barrel",
       "x": 3,
-      "y": 2,
-      "statuses": [
-       "open"
-      ]
+      "y": 2
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 2
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "target",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | target: gains status burning",
+    "later | new: 1 x item/material/plank",
+    "later | target: is gone (was fixture/container/barrel)"
+   ]
+  },
+  {
+   "id": "3",
+   "said": "you use Flint and Steel on wood pile",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/flint",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     },
+     {
+      "key": "target",
+      "type": "fixture/container/woodpile",
+      "x": 3,
+      "y": 2
      }
     ],
     "player": "actor",
@@ -253,7 +376,7 @@
    "signature": [
     "now | target: gains status burning",
     "later | target: gains status burning",
-    "later | target: hp = 6"
+    "later | target: hp = 4"
    ]
   }
  ]

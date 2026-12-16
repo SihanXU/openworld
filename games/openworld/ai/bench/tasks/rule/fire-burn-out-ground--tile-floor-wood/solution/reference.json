@@ -1,0 +1,74 @@
+{
+  "id": "patch/reference",
+  "doc": "Burnt ground is ash; a burnt tree is charred, a burnt wall black (a building's walls are scorched, never burnt away); what else burns on the ground (a bush, a stump) is gone.",
+  "host": {
+    "type": "tile",
+    "tags": [
+      "flammable"
+    ]
+  },
+  "on": "time/timer",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "status",
+        "cmp": "burning"
+      }
+    },
+    "then": {
+      "if": {
+        "has": {
+          "role": "host",
+          "tag": "tree"
+        }
+      },
+      "then": {
+        "do": [
+          {
+            "op": "transform",
+            "into": "tile/charred_tree"
+          },
+          {
+            "op": "vfx",
+            "fx": "smoke"
+          }
+        ]
+      },
+      "else": {
+        "if": {
+          "has": {
+            "role": "host",
+            "tag": "wall"
+          }
+        },
+        "then": {
+          "do": [
+            {
+              "op": "transform",
+              "into": "tile/burnt_wall"
+            },
+            {
+              "op": "vfx",
+              "fx": "smoke"
+            }
+          ]
+        },
+        "else": {
+          "do": [
+            {
+              "op": "transform",
+              "into": "tile/ash"
+            },
+            {
+              "op": "vfx",
+              "fx": "smoke"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

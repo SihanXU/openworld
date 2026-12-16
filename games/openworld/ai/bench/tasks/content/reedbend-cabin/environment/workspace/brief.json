@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "reedbend.cabin",
  "name": "Hilde's Cabin",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 26
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ]
 }

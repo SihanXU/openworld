@@ -1,0 +1,44 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Set {instrument} down by {target}",
+    "zh": "把{instrument}放在{target}旁"
+  },
+  "doc": "Something put on a thing nothing else defines (a grass tuft, a boulder, a statue) is set down on that thing's tile (putting is physics: never asked).",
+  "host": {
+    "type": "fixture"
+  },
+  "on": "impulse/receive",
+  "tree": {
+    "if": {
+      "none": "item"
+    },
+    "then": "inherit",
+    "else": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "taken",
+          "to": "item",
+          "params": {
+            "into": "tile",
+            "build": {
+              "param": "build"
+            }
+          },
+          "other": "host"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "You set {item} down by {host}.",
+            "zh": "你把{item}放在了{host}旁。"
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

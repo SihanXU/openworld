@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "fairweight.guild",
  "name": "The Grain Guild",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 25
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Grain Guild\" (kind interior, lit indoor, a peaceful zone, in the region The Vale of Scales) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 19 to 32 cells wide and 18 to 32 high and to hold at least: 1 x tall bookcase (objects), 1 x candelabrum (objects), 1 x chest (objects), 1 x bed (objects), 1 x a ledger (objects), 76 x parquet (cells), 25 x stone wall (cells).",

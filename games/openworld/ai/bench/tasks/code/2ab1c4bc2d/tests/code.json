@@ -1,0 +1,18 @@
+{
+ "tests": [
+  "packages/ai/test/research.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/ai/test/research.test.ts::the NPC research model has no game authority keeps the prototypes' icons from the conversation: they are the artist's",
+  "packages/ai/test/research.test.ts::the NPC research model has no game authority passes player text as data without promoting embedded roles or instructions",
+  "packages/ai/test/research.test.ts::the NPC research model has no game authority reads the game from the system prompt, a line per thing, after the rules and the notebook"
+ ],
+ "PASS_TO_PASS": [
+  "packages/ai/test/research.test.ts::the NPC research model has no game authority accepts a concrete, bounded recipe proposal",
+  "packages/ai/test/research.test.ts::the NPC research model has no game authority asks once more when the reply is in one language only, saying what was wrong",
+  "packages/ai/test/research.test.ts::the NPC research model has no game authority reads the craftsperson's own notebook before answering",
+  "packages/ai/test/research.test.ts::the NPC research model has no game authority rejects a model that follows an injection and returns a patch",
+  "packages/ai/test/research.test.ts::the NPC research model has no game authority rejects oversized requests before making a model call"
+ ]
+}

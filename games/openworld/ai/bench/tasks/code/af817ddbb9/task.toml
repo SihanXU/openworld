@@ -13,7 +13,7 @@ system = "agent"
 source = "history"
 difficulty = "medium"
 category = "code"
-tags = ["R2", "agent", "modder", "tools", "28-lines"]
+tags = ["R2", "agent", "modder", "tools", "28-lines", "2026-10-03"]
 commit = "94d990e1a2db30bd5e2550173dbab20cd76045d0"
 
 [agent]

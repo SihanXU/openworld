@@ -1,0 +1,15 @@
+{
+ "tests": [
+  "games/openworld/tools/test/motion.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/motion.test.ts::what a minor monster is drawn by a monster that takes a foe up shows it once, and again only after a while without one",
+  "games/openworld/tools/test/motion.test.ts::what a minor monster is drawn by one that opens with a skill has shown it by the time it winds up"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/motion.test.ts::what a minor monster is drawn by a felling blow says so, and the felled is gone from the same frame",
+  "games/openworld/tools/test/motion.test.ts::what a minor monster is drawn by a landed blow names who dealt it, and only a felling blow says so",
+  "games/openworld/tools/test/motion.test.ts::what a minor monster is drawn by a monster striking bare makes a swing that names it"
+ ]
+}

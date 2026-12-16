@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "abbey.tomb",
  "name": "The Priors' Tomb",
  "kind": "interior",
@@ -48,6 +49,24 @@
    "id": "carpet",
    "name": "carpet",
    "min": 11
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Priors' Tomb\" (kind interior, lit dark, a combat zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 18 to 30 cells wide and 15 to 27 high and to hold at least: 2 x brazier (objects), 1 x wall of fog (objects), 1 x undead (objects), 46 x stone floor (cells), 22 x stone wall (cells), 11 x carpet (cells).",

@@ -1,0 +1,32 @@
+# fairy is sent coat (webbed) from cobweb
+
+The repository in `/app` is a rule-based game world: every mechanic is a rule in `rules/` (JSON), `MODSPEC.md` documents the rule format, and `ontology/` lists the types, statuses, terrains and elements a rule may use. An event of this world reaches an outcome that no rule defines. `ISSUE.md` describes it, `request.json` holds the full request with the scene the event happened in, and `cases/` holds the scene and the event of each case below.
+
+Write the rule that gives this outcome, as one or more JSON files under `rules/patch/` (and, only if the rule needs them, new types under `types/` or statuses under `statuses/`). Do not change any other file. `node validate.mjs` runs the world's validator on what you added.
+
+## The event
+
+Every case below is an event of the kind `impulse/coat` whose host is of the type `actor/companion/fairy`: your rule is that type's answer to that kind of event. `MODSPEC.md` on the kind: a substance laid on the host: param substance (oil, …)
+
+The scenes were taken from the game as it was played: each is the 7 by 7 cells around the host at the moment of the event, with everything that stood there.
+
+## The outcome your rule must give
+
+Your rule is held to the validator and then replayed in each case below. The world must change exactly as listed, and in no other way. What the rule says or shows (log lines, sounds, visual effects) is yours to choose and is not compared.
+
+A replay builds the case's scene, sends the event once, and runs the world for twenty ticks with all its rules. The scene is compared with itself before the event at one tick and at twenty. Every status of a replayed scene lasts (none runs out by itself). A line marked as the scene's own course is not your rule's doing, and is compared all the same.
+
+### Case 1 (`cases/1.json`, the scene of `request.json`)
+
+fairy is sent coat (webbed) from cobweb.
+
+The host, fairy (`host`, actor/companion/fairy), is sent the impulse `coat` by cobweb (`source`, fixture/nature/web; status stage). Params: substance `webbed`.
+
+In the event: host: fairy (`host`, actor/companion/fairy); source: cobweb (`source`, fixture/nature/web; status stage). The scene holds 14 thing(s) in all, each named in the case file by its `key`.
+
+One tick after the event:
+- `host` (actor/companion/fairy): gains status webbed
+
+Twenty ticks after the event (against the scene before it):
+- `host` (actor/companion/fairy): gains status webbed
+- `n3` (actor/person/player): hp -2 (the scene's own course: so it is with a rule that changes nothing, too)

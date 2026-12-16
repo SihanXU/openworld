@@ -1,0 +1,112 @@
+{
+ "split": "map",
+ "map": "boneisle",
+ "name": "The Ossuary of the Holy Wood",
+ "kind": "dungeon",
+ "bounds": {
+  "width": [
+   30,
+   50
+  ],
+  "height": [
+   24,
+   40
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 5
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/reeds",
+   "name": "reeds",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/undead",
+   "name": "undead",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/fog",
+   "name": "wall of fog",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "water",
+   "name": "water",
+   "min": 245
+  },
+  {
+   "kind": "terrain",
+   "id": "mud",
+   "name": "mud",
+   "min": 93
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 49
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.33
+  },
+  {
+   "id": "touching",
+   "limit": 0.52
+  },
+  {
+   "id": "empty",
+   "limit": 0.39
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  },
+  {
+   "id": "doorways",
+   "limit": 2
+  }
+ ],
+ "brief": "A map of \"The Ossuary of the Holy Wood\" (kind dungeon, lit outdoor, a combat zone, in the region The Pale Fens) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 30 to 50 cells wide and 24 to 40 high and to hold at least: 5 x gravestone (objects), 3 x reeds (objects), 2 x bones (objects), 2 x undead (objects), 1 x wall of fog (objects), 245 x water (cells), 93 x mud (cells), 49 x grass (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"The Ossuary of the Holy Wood\" (kind dungeon, lit outdoor, a combat zone, in the region The Pale Fens)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

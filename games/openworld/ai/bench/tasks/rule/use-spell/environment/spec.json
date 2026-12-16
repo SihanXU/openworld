@@ -2,14 +2,21 @@
  "cells": [
   {
    "hand": "item/weapon/magic/staff/emberheart",
-   "target": "fixture/container/chest",
+   "target": "fixture/container/storehouse",
    "verb": "use",
    "rule": "use/spell",
    "outcome": "specific"
   },
   {
    "hand": "item/weapon/magic/staff/emberheart",
-   "target": "fixture/container/chest#open",
+   "target": "fixture/furniture/table/long",
+   "verb": "use",
+   "rule": "use/spell",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/weapon/magic/staff/emberheart",
+   "target": "fixture/furniture/chair",
    "verb": "use",
    "rule": "use/spell",
    "outcome": "specific"

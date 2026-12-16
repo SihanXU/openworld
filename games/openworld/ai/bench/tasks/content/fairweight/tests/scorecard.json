@@ -1,0 +1,113 @@
+{
+ "split": "map",
+ "map": "fairweight",
+ "name": "Fairweight",
+ "kind": "town",
+ "bounds": {
+  "width": [
+   36,
+   60
+  ],
+  "height": [
+   27,
+   45
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/nature/dead_wheat",
+   "name": "dead wheat",
+   "min": 47
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/lamppost",
+   "name": "lamp post",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/sack",
+   "name": "sack",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/cart",
+   "name": "handcart",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/garden/bench",
+   "name": "stone bench",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "dirt",
+   "name": "dirt",
+   "min": 340
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 105
+  },
+  {
+   "kind": "terrain",
+   "id": "flags",
+   "name": "flagstone street",
+   "min": 61
+  }
+ ],
+ "maxObjects": 137,
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.48
+  },
+  {
+   "id": "empty",
+   "limit": 0.5
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "doorways",
+   "limit": 6
+  },
+  {
+   "id": "floors",
+   "limit": 3
+  }
+ ],
+ "brief": "A map of \"Fairweight\" (kind town, lit outdoor, a peaceful zone, in the region The Vale of Scales) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 36 to 60 cells wide and 27 to 45 high and to hold at least: 47 x dead wheat (objects), 2 x lamp post (objects), 1 x sack (objects), 1 x handcart (objects), 1 x stone bench (objects), 340 x dirt (cells), 105 x stone wall (cells), 61 x flagstone street (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"Fairweight\" (kind town, lit outdoor, a peaceful zone, in the region The Vale of Scales)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

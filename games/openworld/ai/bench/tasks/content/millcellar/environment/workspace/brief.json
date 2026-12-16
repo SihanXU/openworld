@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "millcellar",
  "name": "The Mill Cellar",
  "kind": "interior",
@@ -60,6 +61,24 @@
    "id": "cave_floor",
    "name": "cave floor",
    "min": 4
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ]
 }

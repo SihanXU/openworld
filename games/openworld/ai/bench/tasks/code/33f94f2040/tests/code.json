@@ -1,0 +1,20 @@
+{
+ "tests": [
+  "packages/engine/test/ai-guards.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/engine/test/ai-guards.test.ts::the validator is total over malformed conditions, and a learned tree never throws out of resolution (V5) a condition of the wrong shape is refused, never thrown, in a patch and in a save",
+  "packages/engine/test/ai-guards.test.ts::the validator is total over malformed conditions, and a learned tree never throws out of resolution (V5) a learned rule whose condition throws as it runs is set aside, and the hole's default runs"
+ ],
+ "PASS_TO_PASS": [
+  "packages/engine/test/ai-guards.test.ts::a revision keeps what grew below it through a copy and a save (V3) the child stays placed live, in a clone, and in a restored save",
+  "packages/engine/test/ai-guards.test.ts::a rule set aside at run time is not served again (C1) the same answer to the question its open leaf raises is refused: the default runs, the question is not asked again",
+  "packages/engine/test/ai-guards.test.ts::a rule set aside at run time keeps its place (V6) its own cases are open again, and the answer below it keeps answering, live, in a copy and after a save",
+  "packages/engine/test/ai-guards.test.ts::a save's learned kinds and statuses are checked as they come back (V4) one that fails the checks is left out; one that holds comes back, and may stand on another that came back",
+  "packages/engine/test/ai-guards.test.ts::a save's learned kinds and statuses are checked as they come back (V4) one with a game's own id is left out and reported: it never changes what the game defines",
+  "packages/engine/test/ai-guards.test.ts::an effect refused in the replay fails validation (V2) a spawn past the most, or an amount past what a number holds, is a replay error; the line stays a developer's",
+  "packages/engine/test/ai-guards.test.ts::only the story's own rules write its protected facts, whoever started the chain (V1) a fact of its own is still the patch's to keep",
+  "packages/engine/test/ai-guards.test.ts::only the story's own rules write its protected facts, whoever started the chain (V1) a player-started chain may not set or raise a protected fact"
+ ]
+}

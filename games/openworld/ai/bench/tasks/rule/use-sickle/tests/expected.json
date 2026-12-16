@@ -128,7 +128,7 @@
   },
   {
    "id": "2",
-   "said": "you use Sickle on chest",
+   "said": "you use Sickle on barrel",
    "scenario": {
     "tier": "medium",
     "terrain": [
@@ -228,12 +228,9 @@
      },
      {
       "key": "target",
-      "type": "fixture/container/chest",
+      "type": "fixture/container/barrel",
       "x": 3,
-      "y": 2,
-      "statuses": [
-       "open"
-      ]
+      "y": 2
      }
     ],
     "player": "actor",
@@ -250,13 +247,15 @@
     }
    },
    "signature": [
-    "now | target: hp = 6",
-    "later | target: hp = 6"
+    "now | new: 1 x item/material/plank",
+    "now | target: is gone (was fixture/container/barrel)",
+    "later | new: 1 x item/material/plank",
+    "later | target: is gone (was fixture/container/barrel)"
    ]
   },
   {
    "id": "3",
-   "said": "you use Sickle on chest",
+   "said": "you use Sickle on wood pile",
    "scenario": {
     "tier": "medium",
     "terrain": [
@@ -356,12 +355,9 @@
      },
      {
       "key": "target",
-      "type": "fixture/container/chest",
+      "type": "fixture/container/woodpile",
       "x": 3,
-      "y": 2,
-      "tags": [
-       "locked"
-      ]
+      "y": 2
      }
     ],
     "player": "actor",
@@ -378,8 +374,8 @@
     }
    },
    "signature": [
-    "now | target: hp = 6",
-    "later | target: hp = 6"
+    "now | target: hp = 4",
+    "later | target: hp = 4"
    ]
   }
  ]

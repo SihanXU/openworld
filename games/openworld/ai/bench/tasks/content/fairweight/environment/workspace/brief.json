@@ -1,0 +1,89 @@
+{
+ "split": "map",
+ "map": "fairweight",
+ "name": "Fairweight",
+ "kind": "town",
+ "bounds": {
+  "width": [
+   36,
+   60
+  ],
+  "height": [
+   27,
+   45
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/nature/dead_wheat",
+   "name": "dead wheat",
+   "min": 47
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/lamppost",
+   "name": "lamp post",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/sack",
+   "name": "sack",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/cart",
+   "name": "handcart",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/garden/bench",
+   "name": "stone bench",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "dirt",
+   "name": "dirt",
+   "min": 340
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 105
+  },
+  {
+   "kind": "terrain",
+   "id": "flags",
+   "name": "flagstone street",
+   "min": 61
+  }
+ ],
+ "maxObjects": 137,
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.48
+  },
+  {
+   "id": "empty",
+   "limit": 0.5
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "doorways",
+   "limit": 6
+  },
+  {
+   "id": "floors",
+   "limit": 3
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "id": "body-hungry--person-player",
+ "track": "rule",
+ "system": "body",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+ "tags": [
+  "spec",
+  "threshold/cross",
+  "actor/person",
+  "play"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

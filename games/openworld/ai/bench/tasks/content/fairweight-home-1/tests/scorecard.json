@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "fairweight.home-1",
  "name": "Fairweight — A House",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 10
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"Fairweight — A House\" (kind interior, lit indoor, a peaceful zone, in the region The Vale of Scales) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 7 to 13 cells wide and 5 to 9 high and to hold at least: 1 x bed (objects), 1 x chair (objects), 1 x barrel (objects), 1 x chest (objects), 1 x table (objects), 14 x wooden floor (cells), 10 x stone wall (cells).",

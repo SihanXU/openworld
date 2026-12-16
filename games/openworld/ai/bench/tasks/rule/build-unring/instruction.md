@@ -4,15 +4,23 @@ The repository in `/app` is a rule-based game world: every mechanic is a rule in
 
 Write the rule that gives this outcome, as one or more JSON files under `rules/patch/` (and, only if the rule needs them, new types under `types/` or statuses under `statuses/`). Do not change any other file. `node validate.mjs` runs the world's validator on what you added.
 
+## The event
+
+Every case below is an event of the kind `impulse/strike` whose host is of the type `fixture/build/ring`: your rule is that type's answer to that kind of event. `MODSPEC.md` on the kind: a blow or a tool's work: params power, edge (cut | blunt | pierce | dig), element (optional); the instrument role says what struck (an axe, a hoe)
+
 ## The outcome your rule must give
 
 Your rule is held to the validator and then replayed in each case below. The world must change exactly as listed, and in no other way. What the rule says or shows (log lines, sounds, visual effects) is yours to choose and is not compared.
 
+A replay builds the case's scene, sends the event once, and runs the world for twenty ticks with all its rules. The scene is compared with itself before the event at one tick and at twenty.
+
 ### Case 1 (`cases/1.json`, the scene of `request.json`)
 
-stone ring is sent strike (pierce) from Pickaxe
+stone ring is sent strike (pierce) from Pickaxe.
 
-In the scene: host `target`: stone ring (fixture/build/ring); source `held`: Pickaxe (item/tool/pickaxe); actor `actor`: you (actor/person/player).
+The host, stone ring (`host`, fixture/build/ring), is sent the impulse `strike` by Pickaxe (`instrument`, item/tool/pickaxe), in the chain of events an act of you (`actor`, actor/person/player) started. Params: power `5`, edge `pierce`.
+
+In the event: host: stone ring (`host`, fixture/build/ring); source: Pickaxe (`instrument`, item/tool/pickaxe); actor: you (`actor`, actor/person/player). The scene holds 3 thing(s) in all, each named in the case file by its `key`.
 
 One tick after the event:
 - `host` (fixture/build/ring): is gone (was fixture/build/ring)
@@ -22,9 +30,11 @@ Twenty ticks after the event the world is the same as at one tick.
 
 ### Case 2 (`cases/2.json`)
 
-stone ring is sent strike (pierce) from Redmarch Pickaxe
+stone ring is sent strike (pierce) from Redmarch Pickaxe.
 
-In the scene: host `target`: stone ring (fixture/build/ring); source `held`: Redmarch Pickaxe (item/tool/pickaxe/redmarch_redmarch_pickaxe); actor `actor`: you (actor/person/player).
+The host, stone ring (`host`, fixture/build/ring), is sent the impulse `strike` by Redmarch Pickaxe (`instrument`, item/tool/pickaxe/redmarch_redmarch_pickaxe), in the chain of events an act of you (`actor`, actor/person/player) started. Params: power `5`, edge `pierce`.
+
+In the event: host: stone ring (`host`, fixture/build/ring); source: Redmarch Pickaxe (`instrument`, item/tool/pickaxe/redmarch_redmarch_pickaxe); actor: you (`actor`, actor/person/player). The scene holds 3 thing(s) in all, each named in the case file by its `key`.
 
 One tick after the event:
 - `host` (fixture/build/ring): is gone (was fixture/build/ring)

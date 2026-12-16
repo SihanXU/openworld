@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "millhouse",
  "name": "The Mill",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 26
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Mill\" (kind interior, lit indoor, a peaceful zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 19 to 32 cells wide and 14 to 24 high and to hold at least: 2 x sack (objects), 1 x table (objects), 1 x barrel (objects), 1 x chest (objects), 1 x crate (objects), 55 x wooden floor (cells), 26 x stone wall (cells).",

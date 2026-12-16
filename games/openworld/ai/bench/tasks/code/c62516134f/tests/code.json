@@ -1,0 +1,48 @@
+{
+ "tests": [
+  "games/openworld/tools/test/kits.test.ts",
+  "games/openworld/tools/test/minor-balance.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the Slime King, hurt, splits off two green slimes, once"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/kits.test.ts::creature kits a boar that charges into nothing but a wall is stunned itself",
+  "games/openworld/tools/test/kits.test.ts::creature kits a crab, hurt, shells up",
+  "games/openworld/tools/test/kits.test.ts::creature kits a hurt wolf howls: the beasts near are frenzied, itself too",
+  "games/openworld/tools/test/kits.test.ts::creature kits a skill is wound up on marked cells the frame shows, then lands: a skeleton's bone hits from five cells off",
+  "games/openworld/tools/test/kits.test.ts::creature kits a slime hops onto the player's side",
+  "games/openworld/tools/test/kits.test.ts::creature kits a spider's web leaves the player webbed, wading slowly",
+  "games/openworld/tools/test/kits.test.ts::creature kits a wolf lunges along the row to the player, bites and opens a bleed",
+  "games/openworld/tools/test/kits.test.ts::creature kits every kit belongs to a kind of the world, and every skill of it has its kind's rule to answer it",
+  "games/openworld/tools/test/kits.test.ts::creature kits stepping off the marked cells dodges it",
+  "games/openworld/tools/test/kits.test.ts::creature kits stunned in its wind-up, it loses the skill",
+  "games/openworld/tools/test/kits.test.ts::creature kits the cells a skill marks: a line ahead, a disk around its aim that spares itself when it is its own",
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the barrow warden's Shield Charge is followed at once by its Vigil Sweep",
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the cyclops's aftershock comes only after its stomp",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/beast/bat: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/beast/boar: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/beast/frost_wolf: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/beast/wolf: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/crab: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/cyclops: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/golem/ice_golem: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/golem/stone_golem: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/imp/fire_imp: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/slime/fire_slime: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/slime/frost_slime: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/slime/green_slime: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/slime/king_slime: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/slime/spark_slime: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/slime/water_slime: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/spider: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/undead/ghost: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/undead/skeleton: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/undead/warden: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/undead/zombie: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/whelp: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance actor/creature/wisp/storm_wisp: a fight long enough for its skill, won with gear of its level, never free",
+  "games/openworld/tools/test/minor-balance.test.ts::minor monsters' balance every kind on the curve is a kind of the game (a misspelled key would make a nameless type of its own)"
+ ]
+}

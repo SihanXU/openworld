@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "deadford",
  "name": "The Ford of the Dead",
  "kind": "field",
@@ -60,6 +61,20 @@
    "id": "rock",
    "name": "rock",
    "min": 38
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.45
+  },
+  {
+   "id": "parts",
+   "limit": 4
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ]
 }

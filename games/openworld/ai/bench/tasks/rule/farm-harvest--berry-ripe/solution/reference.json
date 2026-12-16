@@ -1,0 +1,3164 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Harvest {target}",
+    "zh": "收割{target}"
+  },
+  "doc": "A sickle harvests a ripe crop: its yield and two seeds (a perennial grows back); more by the harvester's skills — Bountiful, Farmer, the skill of the crop's kind (crop:<kind>), Golden Harvest, Perennial Keeper (life.ts).",
+  "host": {
+    "type": "fixture",
+    "tags": [
+      "crop",
+      "ripe"
+    ]
+  },
+  "on": "impulse/strike",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "instrument",
+        "tag": "tool:sickle"
+      }
+    },
+    "then": {
+      "if": {
+        "has": {
+          "role": "host",
+          "tag": "crop:grain"
+        }
+      },
+      "then": {
+        "if": {
+          "all": [
+            {
+              "has": {
+                "role": "actor",
+                "tag": "skill:golden-harvest"
+              }
+            },
+            {
+              "chance": 0.15
+            }
+          ]
+        },
+        "then": {
+          "if": {
+            "has": {
+              "role": "host",
+              "tag": "perennial"
+            }
+          },
+          "then": {
+            "if": {
+              "has": {
+                "role": "actor",
+                "tag": "skill:perennial-keeper"
+              }
+            },
+            "then": {
+              "do": [
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest:grain",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.seedType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "seeds",
+                    "of": "actor",
+                    "add": 2
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "A golden harvest — twice over!",
+                    "zh": "金色丰收——收成翻倍！"
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "You harvest {host}.",
+                    "zh": "你收割了{host}。"
+                  }
+                },
+                {
+                  "op": "transform",
+                  "into": "@prop:regrowType"
+                },
+                {
+                  "op": "vfx",
+                  "fx": "leaves"
+                }
+              ]
+            },
+            "else": {
+              "do": [
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest:grain",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.seedType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "seeds",
+                    "of": "actor",
+                    "add": 2
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "A golden harvest — twice over!",
+                    "zh": "金色丰收——收成翻倍！"
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "You harvest {host}.",
+                    "zh": "你收割了{host}。"
+                  }
+                },
+                {
+                  "op": "transform",
+                  "into": "@prop:regrowType"
+                },
+                {
+                  "op": "removeStatus",
+                  "status": "fertilized"
+                },
+                {
+                  "op": "setProp",
+                  "key": "yield",
+                  "value": 2
+                },
+                {
+                  "op": "vfx",
+                  "fx": "leaves"
+                }
+              ]
+            }
+          },
+          "else": {
+            "do": [
+              {
+                "op": "spawn",
+                "type": "@prop:host.yieldType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "yield",
+                  "of": "host"
+                }
+              },
+              {
+                "op": "spawn",
+                "type": "@prop:host.yieldType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "harvest",
+                  "of": "actor"
+                }
+              },
+              {
+                "op": "spawn",
+                "type": "@prop:host.yieldType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "harvest:grain",
+                  "of": "actor"
+                }
+              },
+              {
+                "op": "spawn",
+                "type": "@prop:host.seedType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "seeds",
+                  "of": "actor",
+                  "add": 2
+                }
+              },
+              {
+                "op": "spawn",
+                "type": "@prop:host.yieldType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "yield",
+                  "of": "host"
+                }
+              },
+              {
+                "op": "log",
+                "text": {
+                  "en": "A golden harvest — twice over!",
+                  "zh": "金色丰收——收成翻倍！"
+                }
+              },
+              {
+                "op": "log",
+                "text": {
+                  "en": "You harvest {host}.",
+                  "zh": "你收割了{host}。"
+                }
+              },
+              {
+                "op": "vfx",
+                "fx": "leaves",
+                "at": "tileOf:host"
+              },
+              {
+                "op": "destroy"
+              }
+            ]
+          }
+        },
+        "else": {
+          "if": {
+            "has": {
+              "role": "host",
+              "tag": "perennial"
+            }
+          },
+          "then": {
+            "if": {
+              "has": {
+                "role": "actor",
+                "tag": "skill:perennial-keeper"
+              }
+            },
+            "then": {
+              "do": [
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest:grain",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.seedType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "seeds",
+                    "of": "actor",
+                    "add": 2
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "You harvest {host}.",
+                    "zh": "你收割了{host}。"
+                  }
+                },
+                {
+                  "op": "transform",
+                  "into": "@prop:regrowType"
+                },
+                {
+                  "op": "vfx",
+                  "fx": "leaves"
+                }
+              ]
+            },
+            "else": {
+              "do": [
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest:grain",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.seedType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "seeds",
+                    "of": "actor",
+                    "add": 2
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "You harvest {host}.",
+                    "zh": "你收割了{host}。"
+                  }
+                },
+                {
+                  "op": "transform",
+                  "into": "@prop:regrowType"
+                },
+                {
+                  "op": "removeStatus",
+                  "status": "fertilized"
+                },
+                {
+                  "op": "setProp",
+                  "key": "yield",
+                  "value": 2
+                },
+                {
+                  "op": "vfx",
+                  "fx": "leaves"
+                }
+              ]
+            }
+          },
+          "else": {
+            "do": [
+              {
+                "op": "spawn",
+                "type": "@prop:host.yieldType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "yield",
+                  "of": "host"
+                }
+              },
+              {
+                "op": "spawn",
+                "type": "@prop:host.yieldType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "harvest",
+                  "of": "actor"
+                }
+              },
+              {
+                "op": "spawn",
+                "type": "@prop:host.yieldType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "harvest:grain",
+                  "of": "actor"
+                }
+              },
+              {
+                "op": "spawn",
+                "type": "@prop:host.seedType",
+                "at": "tileOf:host",
+                "count": {
+                  "prop": "seeds",
+                  "of": "actor",
+                  "add": 2
+                }
+              },
+              {
+                "op": "log",
+                "text": {
+                  "en": "You harvest {host}.",
+                  "zh": "你收割了{host}。"
+                }
+              },
+              {
+                "op": "vfx",
+                "fx": "leaves",
+                "at": "tileOf:host"
+              },
+              {
+                "op": "destroy"
+              }
+            ]
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "has": {
+            "role": "host",
+            "tag": "crop:herb"
+          }
+        },
+        "then": {
+          "if": {
+            "all": [
+              {
+                "has": {
+                  "role": "actor",
+                  "tag": "skill:golden-harvest"
+                }
+              },
+              {
+                "chance": 0.15
+              }
+            ]
+          },
+          "then": {
+            "if": {
+              "has": {
+                "role": "host",
+                "tag": "perennial"
+              }
+            },
+            "then": {
+              "if": {
+                "has": {
+                  "role": "actor",
+                  "tag": "skill:perennial-keeper"
+                }
+              },
+              "then": {
+                "do": [
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest:herb",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.seedType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "seeds",
+                      "of": "actor",
+                      "add": 2
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "A golden harvest — twice over!",
+                      "zh": "金色丰收——收成翻倍！"
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "You harvest {host}.",
+                      "zh": "你收割了{host}。"
+                    }
+                  },
+                  {
+                    "op": "transform",
+                    "into": "@prop:regrowType"
+                  },
+                  {
+                    "op": "vfx",
+                    "fx": "leaves"
+                  }
+                ]
+              },
+              "else": {
+                "do": [
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest:herb",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.seedType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "seeds",
+                      "of": "actor",
+                      "add": 2
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "A golden harvest — twice over!",
+                      "zh": "金色丰收——收成翻倍！"
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "You harvest {host}.",
+                      "zh": "你收割了{host}。"
+                    }
+                  },
+                  {
+                    "op": "transform",
+                    "into": "@prop:regrowType"
+                  },
+                  {
+                    "op": "removeStatus",
+                    "status": "fertilized"
+                  },
+                  {
+                    "op": "setProp",
+                    "key": "yield",
+                    "value": 2
+                  },
+                  {
+                    "op": "vfx",
+                    "fx": "leaves"
+                  }
+                ]
+              }
+            },
+            "else": {
+              "do": [
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest:herb",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.seedType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "seeds",
+                    "of": "actor",
+                    "add": 2
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "A golden harvest — twice over!",
+                    "zh": "金色丰收——收成翻倍！"
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "You harvest {host}.",
+                    "zh": "你收割了{host}。"
+                  }
+                },
+                {
+                  "op": "vfx",
+                  "fx": "leaves",
+                  "at": "tileOf:host"
+                },
+                {
+                  "op": "destroy"
+                }
+              ]
+            }
+          },
+          "else": {
+            "if": {
+              "has": {
+                "role": "host",
+                "tag": "perennial"
+              }
+            },
+            "then": {
+              "if": {
+                "has": {
+                  "role": "actor",
+                  "tag": "skill:perennial-keeper"
+                }
+              },
+              "then": {
+                "do": [
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest:herb",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.seedType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "seeds",
+                      "of": "actor",
+                      "add": 2
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "You harvest {host}.",
+                      "zh": "你收割了{host}。"
+                    }
+                  },
+                  {
+                    "op": "transform",
+                    "into": "@prop:regrowType"
+                  },
+                  {
+                    "op": "vfx",
+                    "fx": "leaves"
+                  }
+                ]
+              },
+              "else": {
+                "do": [
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest:herb",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.seedType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "seeds",
+                      "of": "actor",
+                      "add": 2
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "You harvest {host}.",
+                      "zh": "你收割了{host}。"
+                    }
+                  },
+                  {
+                    "op": "transform",
+                    "into": "@prop:regrowType"
+                  },
+                  {
+                    "op": "removeStatus",
+                    "status": "fertilized"
+                  },
+                  {
+                    "op": "setProp",
+                    "key": "yield",
+                    "value": 2
+                  },
+                  {
+                    "op": "vfx",
+                    "fx": "leaves"
+                  }
+                ]
+              }
+            },
+            "else": {
+              "do": [
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "yield",
+                    "of": "host"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.yieldType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "harvest:herb",
+                    "of": "actor"
+                  }
+                },
+                {
+                  "op": "spawn",
+                  "type": "@prop:host.seedType",
+                  "at": "tileOf:host",
+                  "count": {
+                    "prop": "seeds",
+                    "of": "actor",
+                    "add": 2
+                  }
+                },
+                {
+                  "op": "log",
+                  "text": {
+                    "en": "You harvest {host}.",
+                    "zh": "你收割了{host}。"
+                  }
+                },
+                {
+                  "op": "vfx",
+                  "fx": "leaves",
+                  "at": "tileOf:host"
+                },
+                {
+                  "op": "destroy"
+                }
+              ]
+            }
+          }
+        },
+        "else": {
+          "if": {
+            "has": {
+              "role": "host",
+              "tag": "crop:berry"
+            }
+          },
+          "then": {
+            "if": {
+              "all": [
+                {
+                  "has": {
+                    "role": "actor",
+                    "tag": "skill:golden-harvest"
+                  }
+                },
+                {
+                  "chance": 0.15
+                }
+              ]
+            },
+            "then": {
+              "if": {
+                "has": {
+                  "role": "host",
+                  "tag": "perennial"
+                }
+              },
+              "then": {
+                "if": {
+                  "has": {
+                    "role": "actor",
+                    "tag": "skill:perennial-keeper"
+                  }
+                },
+                "then": {
+                  "do": [
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest:berry",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.seedType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "seeds",
+                        "of": "actor",
+                        "add": 2
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "A golden harvest — twice over!",
+                        "zh": "金色丰收——收成翻倍！"
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "You harvest {host}.",
+                        "zh": "你收割了{host}。"
+                      }
+                    },
+                    {
+                      "op": "transform",
+                      "into": "@prop:regrowType"
+                    },
+                    {
+                      "op": "vfx",
+                      "fx": "leaves"
+                    }
+                  ]
+                },
+                "else": {
+                  "do": [
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest:berry",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.seedType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "seeds",
+                        "of": "actor",
+                        "add": 2
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "A golden harvest — twice over!",
+                        "zh": "金色丰收——收成翻倍！"
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "You harvest {host}.",
+                        "zh": "你收割了{host}。"
+                      }
+                    },
+                    {
+                      "op": "transform",
+                      "into": "@prop:regrowType"
+                    },
+                    {
+                      "op": "removeStatus",
+                      "status": "fertilized"
+                    },
+                    {
+                      "op": "setProp",
+                      "key": "yield",
+                      "value": 2
+                    },
+                    {
+                      "op": "vfx",
+                      "fx": "leaves"
+                    }
+                  ]
+                }
+              },
+              "else": {
+                "do": [
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest:berry",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.seedType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "seeds",
+                      "of": "actor",
+                      "add": 2
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "A golden harvest — twice over!",
+                      "zh": "金色丰收——收成翻倍！"
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "You harvest {host}.",
+                      "zh": "你收割了{host}。"
+                    }
+                  },
+                  {
+                    "op": "vfx",
+                    "fx": "leaves",
+                    "at": "tileOf:host"
+                  },
+                  {
+                    "op": "destroy"
+                  }
+                ]
+              }
+            },
+            "else": {
+              "if": {
+                "has": {
+                  "role": "host",
+                  "tag": "perennial"
+                }
+              },
+              "then": {
+                "if": {
+                  "has": {
+                    "role": "actor",
+                    "tag": "skill:perennial-keeper"
+                  }
+                },
+                "then": {
+                  "do": [
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest:berry",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.seedType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "seeds",
+                        "of": "actor",
+                        "add": 2
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "You harvest {host}.",
+                        "zh": "你收割了{host}。"
+                      }
+                    },
+                    {
+                      "op": "transform",
+                      "into": "@prop:regrowType"
+                    },
+                    {
+                      "op": "vfx",
+                      "fx": "leaves"
+                    }
+                  ]
+                },
+                "else": {
+                  "do": [
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest:berry",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.seedType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "seeds",
+                        "of": "actor",
+                        "add": 2
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "You harvest {host}.",
+                        "zh": "你收割了{host}。"
+                      }
+                    },
+                    {
+                      "op": "transform",
+                      "into": "@prop:regrowType"
+                    },
+                    {
+                      "op": "removeStatus",
+                      "status": "fertilized"
+                    },
+                    {
+                      "op": "setProp",
+                      "key": "yield",
+                      "value": 2
+                    },
+                    {
+                      "op": "vfx",
+                      "fx": "leaves"
+                    }
+                  ]
+                }
+              },
+              "else": {
+                "do": [
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "yield",
+                      "of": "host"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.yieldType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "harvest:berry",
+                      "of": "actor"
+                    }
+                  },
+                  {
+                    "op": "spawn",
+                    "type": "@prop:host.seedType",
+                    "at": "tileOf:host",
+                    "count": {
+                      "prop": "seeds",
+                      "of": "actor",
+                      "add": 2
+                    }
+                  },
+                  {
+                    "op": "log",
+                    "text": {
+                      "en": "You harvest {host}.",
+                      "zh": "你收割了{host}。"
+                    }
+                  },
+                  {
+                    "op": "vfx",
+                    "fx": "leaves",
+                    "at": "tileOf:host"
+                  },
+                  {
+                    "op": "destroy"
+                  }
+                ]
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "has": {
+                "role": "host",
+                "tag": "crop:root"
+              }
+            },
+            "then": {
+              "if": {
+                "all": [
+                  {
+                    "has": {
+                      "role": "actor",
+                      "tag": "skill:golden-harvest"
+                    }
+                  },
+                  {
+                    "chance": 0.15
+                  }
+                ]
+              },
+              "then": {
+                "if": {
+                  "has": {
+                    "role": "host",
+                    "tag": "perennial"
+                  }
+                },
+                "then": {
+                  "if": {
+                    "has": {
+                      "role": "actor",
+                      "tag": "skill:perennial-keeper"
+                    }
+                  },
+                  "then": {
+                    "do": [
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest:root",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.seedType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "seeds",
+                          "of": "actor",
+                          "add": 2
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "A golden harvest — twice over!",
+                          "zh": "金色丰收——收成翻倍！"
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "You harvest {host}.",
+                          "zh": "你收割了{host}。"
+                        }
+                      },
+                      {
+                        "op": "transform",
+                        "into": "@prop:regrowType"
+                      },
+                      {
+                        "op": "vfx",
+                        "fx": "leaves"
+                      }
+                    ]
+                  },
+                  "else": {
+                    "do": [
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest:root",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.seedType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "seeds",
+                          "of": "actor",
+                          "add": 2
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "A golden harvest — twice over!",
+                          "zh": "金色丰收——收成翻倍！"
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "You harvest {host}.",
+                          "zh": "你收割了{host}。"
+                        }
+                      },
+                      {
+                        "op": "transform",
+                        "into": "@prop:regrowType"
+                      },
+                      {
+                        "op": "removeStatus",
+                        "status": "fertilized"
+                      },
+                      {
+                        "op": "setProp",
+                        "key": "yield",
+                        "value": 2
+                      },
+                      {
+                        "op": "vfx",
+                        "fx": "leaves"
+                      }
+                    ]
+                  }
+                },
+                "else": {
+                  "do": [
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest:root",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.seedType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "seeds",
+                        "of": "actor",
+                        "add": 2
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "A golden harvest — twice over!",
+                        "zh": "金色丰收——收成翻倍！"
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "You harvest {host}.",
+                        "zh": "你收割了{host}。"
+                      }
+                    },
+                    {
+                      "op": "vfx",
+                      "fx": "leaves",
+                      "at": "tileOf:host"
+                    },
+                    {
+                      "op": "destroy"
+                    }
+                  ]
+                }
+              },
+              "else": {
+                "if": {
+                  "has": {
+                    "role": "host",
+                    "tag": "perennial"
+                  }
+                },
+                "then": {
+                  "if": {
+                    "has": {
+                      "role": "actor",
+                      "tag": "skill:perennial-keeper"
+                    }
+                  },
+                  "then": {
+                    "do": [
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest:root",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.seedType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "seeds",
+                          "of": "actor",
+                          "add": 2
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "You harvest {host}.",
+                          "zh": "你收割了{host}。"
+                        }
+                      },
+                      {
+                        "op": "transform",
+                        "into": "@prop:regrowType"
+                      },
+                      {
+                        "op": "vfx",
+                        "fx": "leaves"
+                      }
+                    ]
+                  },
+                  "else": {
+                    "do": [
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest:root",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.seedType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "seeds",
+                          "of": "actor",
+                          "add": 2
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "You harvest {host}.",
+                          "zh": "你收割了{host}。"
+                        }
+                      },
+                      {
+                        "op": "transform",
+                        "into": "@prop:regrowType"
+                      },
+                      {
+                        "op": "removeStatus",
+                        "status": "fertilized"
+                      },
+                      {
+                        "op": "setProp",
+                        "key": "yield",
+                        "value": 2
+                      },
+                      {
+                        "op": "vfx",
+                        "fx": "leaves"
+                      }
+                    ]
+                  }
+                },
+                "else": {
+                  "do": [
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "yield",
+                        "of": "host"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.yieldType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "harvest:root",
+                        "of": "actor"
+                      }
+                    },
+                    {
+                      "op": "spawn",
+                      "type": "@prop:host.seedType",
+                      "at": "tileOf:host",
+                      "count": {
+                        "prop": "seeds",
+                        "of": "actor",
+                        "add": 2
+                      }
+                    },
+                    {
+                      "op": "log",
+                      "text": {
+                        "en": "You harvest {host}.",
+                        "zh": "你收割了{host}。"
+                      }
+                    },
+                    {
+                      "op": "vfx",
+                      "fx": "leaves",
+                      "at": "tileOf:host"
+                    },
+                    {
+                      "op": "destroy"
+                    }
+                  ]
+                }
+              }
+            },
+            "else": {
+              "if": {
+                "has": {
+                  "role": "host",
+                  "tag": "crop:gourd"
+                }
+              },
+              "then": {
+                "if": {
+                  "all": [
+                    {
+                      "has": {
+                        "role": "actor",
+                        "tag": "skill:golden-harvest"
+                      }
+                    },
+                    {
+                      "chance": 0.15
+                    }
+                  ]
+                },
+                "then": {
+                  "if": {
+                    "has": {
+                      "role": "host",
+                      "tag": "perennial"
+                    }
+                  },
+                  "then": {
+                    "if": {
+                      "has": {
+                        "role": "actor",
+                        "tag": "skill:perennial-keeper"
+                      }
+                    },
+                    "then": {
+                      "do": [
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest:gourd",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.seedType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "seeds",
+                            "of": "actor",
+                            "add": 2
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "A golden harvest — twice over!",
+                            "zh": "金色丰收——收成翻倍！"
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "You harvest {host}.",
+                            "zh": "你收割了{host}。"
+                          }
+                        },
+                        {
+                          "op": "transform",
+                          "into": "@prop:regrowType"
+                        },
+                        {
+                          "op": "vfx",
+                          "fx": "leaves"
+                        }
+                      ]
+                    },
+                    "else": {
+                      "do": [
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest:gourd",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.seedType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "seeds",
+                            "of": "actor",
+                            "add": 2
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "A golden harvest — twice over!",
+                            "zh": "金色丰收——收成翻倍！"
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "You harvest {host}.",
+                            "zh": "你收割了{host}。"
+                          }
+                        },
+                        {
+                          "op": "transform",
+                          "into": "@prop:regrowType"
+                        },
+                        {
+                          "op": "removeStatus",
+                          "status": "fertilized"
+                        },
+                        {
+                          "op": "setProp",
+                          "key": "yield",
+                          "value": 2
+                        },
+                        {
+                          "op": "vfx",
+                          "fx": "leaves"
+                        }
+                      ]
+                    }
+                  },
+                  "else": {
+                    "do": [
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest:gourd",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.seedType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "seeds",
+                          "of": "actor",
+                          "add": 2
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "A golden harvest — twice over!",
+                          "zh": "金色丰收——收成翻倍！"
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "You harvest {host}.",
+                          "zh": "你收割了{host}。"
+                        }
+                      },
+                      {
+                        "op": "vfx",
+                        "fx": "leaves",
+                        "at": "tileOf:host"
+                      },
+                      {
+                        "op": "destroy"
+                      }
+                    ]
+                  }
+                },
+                "else": {
+                  "if": {
+                    "has": {
+                      "role": "host",
+                      "tag": "perennial"
+                    }
+                  },
+                  "then": {
+                    "if": {
+                      "has": {
+                        "role": "actor",
+                        "tag": "skill:perennial-keeper"
+                      }
+                    },
+                    "then": {
+                      "do": [
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest:gourd",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.seedType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "seeds",
+                            "of": "actor",
+                            "add": 2
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "You harvest {host}.",
+                            "zh": "你收割了{host}。"
+                          }
+                        },
+                        {
+                          "op": "transform",
+                          "into": "@prop:regrowType"
+                        },
+                        {
+                          "op": "vfx",
+                          "fx": "leaves"
+                        }
+                      ]
+                    },
+                    "else": {
+                      "do": [
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest:gourd",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.seedType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "seeds",
+                            "of": "actor",
+                            "add": 2
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "You harvest {host}.",
+                            "zh": "你收割了{host}。"
+                          }
+                        },
+                        {
+                          "op": "transform",
+                          "into": "@prop:regrowType"
+                        },
+                        {
+                          "op": "removeStatus",
+                          "status": "fertilized"
+                        },
+                        {
+                          "op": "setProp",
+                          "key": "yield",
+                          "value": 2
+                        },
+                        {
+                          "op": "vfx",
+                          "fx": "leaves"
+                        }
+                      ]
+                    }
+                  },
+                  "else": {
+                    "do": [
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "yield",
+                          "of": "host"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.yieldType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "harvest:gourd",
+                          "of": "actor"
+                        }
+                      },
+                      {
+                        "op": "spawn",
+                        "type": "@prop:host.seedType",
+                        "at": "tileOf:host",
+                        "count": {
+                          "prop": "seeds",
+                          "of": "actor",
+                          "add": 2
+                        }
+                      },
+                      {
+                        "op": "log",
+                        "text": {
+                          "en": "You harvest {host}.",
+                          "zh": "你收割了{host}。"
+                        }
+                      },
+                      {
+                        "op": "vfx",
+                        "fx": "leaves",
+                        "at": "tileOf:host"
+                      },
+                      {
+                        "op": "destroy"
+                      }
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "if": {
+                  "has": {
+                    "role": "host",
+                    "tag": "crop:fruit"
+                  }
+                },
+                "then": {
+                  "if": {
+                    "all": [
+                      {
+                        "has": {
+                          "role": "actor",
+                          "tag": "skill:golden-harvest"
+                        }
+                      },
+                      {
+                        "chance": 0.15
+                      }
+                    ]
+                  },
+                  "then": {
+                    "if": {
+                      "has": {
+                        "role": "host",
+                        "tag": "perennial"
+                      }
+                    },
+                    "then": {
+                      "if": {
+                        "has": {
+                          "role": "actor",
+                          "tag": "skill:perennial-keeper"
+                        }
+                      },
+                      "then": {
+                        "do": [
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest:fruit",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.seedType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "seeds",
+                              "of": "actor",
+                              "add": 2
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "A golden harvest — twice over!",
+                              "zh": "金色丰收——收成翻倍！"
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "You harvest {host}.",
+                              "zh": "你收割了{host}。"
+                            }
+                          },
+                          {
+                            "op": "transform",
+                            "into": "@prop:regrowType"
+                          },
+                          {
+                            "op": "vfx",
+                            "fx": "leaves"
+                          }
+                        ]
+                      },
+                      "else": {
+                        "do": [
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest:fruit",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.seedType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "seeds",
+                              "of": "actor",
+                              "add": 2
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "A golden harvest — twice over!",
+                              "zh": "金色丰收——收成翻倍！"
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "You harvest {host}.",
+                              "zh": "你收割了{host}。"
+                            }
+                          },
+                          {
+                            "op": "transform",
+                            "into": "@prop:regrowType"
+                          },
+                          {
+                            "op": "removeStatus",
+                            "status": "fertilized"
+                          },
+                          {
+                            "op": "setProp",
+                            "key": "yield",
+                            "value": 2
+                          },
+                          {
+                            "op": "vfx",
+                            "fx": "leaves"
+                          }
+                        ]
+                      }
+                    },
+                    "else": {
+                      "do": [
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest:fruit",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.seedType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "seeds",
+                            "of": "actor",
+                            "add": 2
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "A golden harvest — twice over!",
+                            "zh": "金色丰收——收成翻倍！"
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "You harvest {host}.",
+                            "zh": "你收割了{host}。"
+                          }
+                        },
+                        {
+                          "op": "vfx",
+                          "fx": "leaves",
+                          "at": "tileOf:host"
+                        },
+                        {
+                          "op": "destroy"
+                        }
+                      ]
+                    }
+                  },
+                  "else": {
+                    "if": {
+                      "has": {
+                        "role": "host",
+                        "tag": "perennial"
+                      }
+                    },
+                    "then": {
+                      "if": {
+                        "has": {
+                          "role": "actor",
+                          "tag": "skill:perennial-keeper"
+                        }
+                      },
+                      "then": {
+                        "do": [
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest:fruit",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.seedType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "seeds",
+                              "of": "actor",
+                              "add": 2
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "You harvest {host}.",
+                              "zh": "你收割了{host}。"
+                            }
+                          },
+                          {
+                            "op": "transform",
+                            "into": "@prop:regrowType"
+                          },
+                          {
+                            "op": "vfx",
+                            "fx": "leaves"
+                          }
+                        ]
+                      },
+                      "else": {
+                        "do": [
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest:fruit",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.seedType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "seeds",
+                              "of": "actor",
+                              "add": 2
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "You harvest {host}.",
+                              "zh": "你收割了{host}。"
+                            }
+                          },
+                          {
+                            "op": "transform",
+                            "into": "@prop:regrowType"
+                          },
+                          {
+                            "op": "removeStatus",
+                            "status": "fertilized"
+                          },
+                          {
+                            "op": "setProp",
+                            "key": "yield",
+                            "value": 2
+                          },
+                          {
+                            "op": "vfx",
+                            "fx": "leaves"
+                          }
+                        ]
+                      }
+                    },
+                    "else": {
+                      "do": [
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest:fruit",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.seedType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "seeds",
+                            "of": "actor",
+                            "add": 2
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "You harvest {host}.",
+                            "zh": "你收割了{host}。"
+                          }
+                        },
+                        {
+                          "op": "vfx",
+                          "fx": "leaves",
+                          "at": "tileOf:host"
+                        },
+                        {
+                          "op": "destroy"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "else": {
+                  "if": {
+                    "all": [
+                      {
+                        "has": {
+                          "role": "actor",
+                          "tag": "skill:golden-harvest"
+                        }
+                      },
+                      {
+                        "chance": 0.15
+                      }
+                    ]
+                  },
+                  "then": {
+                    "if": {
+                      "has": {
+                        "role": "host",
+                        "tag": "perennial"
+                      }
+                    },
+                    "then": {
+                      "if": {
+                        "has": {
+                          "role": "actor",
+                          "tag": "skill:perennial-keeper"
+                        }
+                      },
+                      "then": {
+                        "do": [
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.seedType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "seeds",
+                              "of": "actor",
+                              "add": 2
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "A golden harvest — twice over!",
+                              "zh": "金色丰收——收成翻倍！"
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "You harvest {host}.",
+                              "zh": "你收割了{host}。"
+                            }
+                          },
+                          {
+                            "op": "transform",
+                            "into": "@prop:regrowType"
+                          },
+                          {
+                            "op": "vfx",
+                            "fx": "leaves"
+                          }
+                        ]
+                      },
+                      "else": {
+                        "do": [
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.seedType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "seeds",
+                              "of": "actor",
+                              "add": 2
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "A golden harvest — twice over!",
+                              "zh": "金色丰收——收成翻倍！"
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "You harvest {host}.",
+                              "zh": "你收割了{host}。"
+                            }
+                          },
+                          {
+                            "op": "transform",
+                            "into": "@prop:regrowType"
+                          },
+                          {
+                            "op": "removeStatus",
+                            "status": "fertilized"
+                          },
+                          {
+                            "op": "setProp",
+                            "key": "yield",
+                            "value": 2
+                          },
+                          {
+                            "op": "vfx",
+                            "fx": "leaves"
+                          }
+                        ]
+                      }
+                    },
+                    "else": {
+                      "do": [
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.seedType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "seeds",
+                            "of": "actor",
+                            "add": 2
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "A golden harvest — twice over!",
+                            "zh": "金色丰收——收成翻倍！"
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "You harvest {host}.",
+                            "zh": "你收割了{host}。"
+                          }
+                        },
+                        {
+                          "op": "vfx",
+                          "fx": "leaves",
+                          "at": "tileOf:host"
+                        },
+                        {
+                          "op": "destroy"
+                        }
+                      ]
+                    }
+                  },
+                  "else": {
+                    "if": {
+                      "has": {
+                        "role": "host",
+                        "tag": "perennial"
+                      }
+                    },
+                    "then": {
+                      "if": {
+                        "has": {
+                          "role": "actor",
+                          "tag": "skill:perennial-keeper"
+                        }
+                      },
+                      "then": {
+                        "do": [
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.seedType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "seeds",
+                              "of": "actor",
+                              "add": 2
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "You harvest {host}.",
+                              "zh": "你收割了{host}。"
+                            }
+                          },
+                          {
+                            "op": "transform",
+                            "into": "@prop:regrowType"
+                          },
+                          {
+                            "op": "vfx",
+                            "fx": "leaves"
+                          }
+                        ]
+                      },
+                      "else": {
+                        "do": [
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "yield",
+                              "of": "host"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.yieldType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "harvest",
+                              "of": "actor"
+                            }
+                          },
+                          {
+                            "op": "spawn",
+                            "type": "@prop:host.seedType",
+                            "at": "tileOf:host",
+                            "count": {
+                              "prop": "seeds",
+                              "of": "actor",
+                              "add": 2
+                            }
+                          },
+                          {
+                            "op": "log",
+                            "text": {
+                              "en": "You harvest {host}.",
+                              "zh": "你收割了{host}。"
+                            }
+                          },
+                          {
+                            "op": "transform",
+                            "into": "@prop:regrowType"
+                          },
+                          {
+                            "op": "removeStatus",
+                            "status": "fertilized"
+                          },
+                          {
+                            "op": "setProp",
+                            "key": "yield",
+                            "value": 2
+                          },
+                          {
+                            "op": "vfx",
+                            "fx": "leaves"
+                          }
+                        ]
+                      }
+                    },
+                    "else": {
+                      "do": [
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "yield",
+                            "of": "host"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.yieldType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "harvest",
+                            "of": "actor"
+                          }
+                        },
+                        {
+                          "op": "spawn",
+                          "type": "@prop:host.seedType",
+                          "at": "tileOf:host",
+                          "count": {
+                            "prop": "seeds",
+                            "of": "actor",
+                            "add": 2
+                          }
+                        },
+                        {
+                          "op": "log",
+                          "text": {
+                            "en": "You harvest {host}.",
+                            "zh": "你收割了{host}。"
+                          }
+                        },
+                        {
+                          "op": "vfx",
+                          "fx": "leaves",
+                          "at": "tileOf:host"
+                        },
+                        {
+                          "op": "destroy"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

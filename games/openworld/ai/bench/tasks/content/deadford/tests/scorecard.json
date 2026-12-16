@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "deadford",
  "name": "The Ford of the Dead",
  "kind": "field",
@@ -60,6 +61,20 @@
    "id": "rock",
    "name": "rock",
    "min": 38
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.45
+  },
+  {
+   "id": "parts",
+   "limit": 4
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Ford of the Dead\" (kind field, lit dark, a combat zone, in the region The Pale Fens) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 22 to 32 cells wide and 22 to 32 high and to hold at least: 2 x gravestone (objects), 1 x wall of fog (objects), 1 x lantern post (objects), 1 x bones (objects), 1 x The Holy Wood (objects), 139 x mud (cells), 113 x water (cells), 38 x rock (cells).",

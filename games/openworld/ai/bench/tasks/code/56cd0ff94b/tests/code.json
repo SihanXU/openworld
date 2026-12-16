@@ -1,0 +1,53 @@
+{
+ "tests": [
+  "games/openworld/content/test/equipment-input.test.ts",
+  "games/openworld/content/test/stacks.test.ts",
+  "games/openworld/content/test/storage.test.ts",
+  "games/openworld/tools/test/village-combat.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/equipment-input.test.ts::equipping through the bag while the weapon is drawn item/weapon/blade/sword equips and comes off without striking its wearer",
+  "games/openworld/content/test/equipment-input.test.ts::equipping through the bag while the weapon is drawn item/weapon/blunt/mace equips and comes off without striking its wearer",
+  "games/openworld/content/test/equipment-input.test.ts::equipping through the bag while the weapon is drawn item/weapon/magic/staff equips and comes off without striking its wearer",
+  "games/openworld/content/test/equipment-input.test.ts::equipping through the bag while the weapon is drawn item/weapon/polearm/spear equips and comes off without striking its wearer",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things a kind the chest already holds takes no new slot: a stack with room still takes one more",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things a stack past STACK_MAX takes the next slot",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things capacity uses the same instance tags as the bag, even when a tag is inherited too",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things clicking the first chest slot transfers its 999 items and leaves the second slot",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things clicking the second chest slot transfers only its one item, not all 1000",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things the frame preserves the bag stack identity even when a custom name equals the default",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things the same type under another name is another slot: the dawnbloom and the herb",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things twelve kinds fill a chest of twelve; a thirteenth kind is refused, and the panel shows it full",
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things twelve of one kind are one slot: the chest still takes the one in hand",
+  "games/openworld/tools/test/village-combat.test.ts::the village after an assault a cry for help makes Bram hostile to the attacker and never to Fennick",
+  "games/openworld/tools/test/village-combat.test.ts::the village after an assault after assaulting npc.fennick, Holt stops a player who puts the weapon away",
+  "games/openworld/tools/test/village-combat.test.ts::the village after an assault after assaulting npc.holt, Holt stops a player who puts the weapon away",
+  "games/openworld/tools/test/village-combat.test.ts::the village after an assault choosing to resist arrest starts a fight even before drawing a weapon",
+  "games/openworld/tools/test/village-combat.test.ts::the village after an assault jail clears the assault bounty after the guard stops the player",
+  "games/openworld/tools/test/village-combat.test.ts::the village after an assault pay clears the assault bounty after the guard stops the player"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/stacks.test.ts::a container counts its slots, not its things a full stack refuses another item when no second slot is available",
+  "games/openworld/content/test/storage.test.ts::containers a closed container takes nothing",
+  "games/openworld/content/test/storage.test.ts::containers locks a closed chest with a key, and the key opens it again",
+  "games/openworld/content/test/storage.test.ts::containers refuses when full, and the item stays in hand",
+  "games/openworld/content/test/storage.test.ts::containers shows the faced open container's panel; a closed one is opened first, a locked one not at all",
+  "games/openworld/content/test/storage.test.ts::containers takes any chosen item from a chest of twelve",
+  "games/openworld/content/test/storage.test.ts::containers the chest panel moves one of a stack, or all of it, between the chest and the bag",
+  "games/openworld/content/test/storage.test.ts::surfaces puts an item on a fixture/craft/anvil and takes it back",
+  "games/openworld/content/test/storage.test.ts::surfaces puts an item on a fixture/furniture/bench and takes it back",
+  "games/openworld/content/test/storage.test.ts::surfaces puts an item on a fixture/furniture/counter and takes it back",
+  "games/openworld/content/test/storage.test.ts::surfaces puts an item on a fixture/furniture/stall and takes it back",
+  "games/openworld/content/test/storage.test.ts::surfaces puts an item on a fixture/furniture/table and takes it back",
+  "games/openworld/content/test/storage.test.ts::surfaces puts an item on a fixture/sacred/altar and takes it back",
+  "games/openworld/content/test/storage.test.ts::surfaces takes the top item first; the table itself stays where it is",
+  "games/openworld/content/test/storage.test.ts::the count condition counts what lies on a role's tile, besides the role itself",
+  "games/openworld/content/test/storage.test.ts::the count condition is validated like any other condition",
+  "games/openworld/content/test/storage.test.ts::the ground a wall has no room",
+  "games/openworld/content/test/storage.test.ts::the ground lava takes what is put in it and burns what is flammable",
+  "games/openworld/content/test/storage.test.ts::the ground water refuses what is put in it, but still fills an empty vessel",
+  "games/openworld/tools/test/village-combat.test.ts::the village after an assault Holt continues fighting a player who keeps the weapon drawn",
+  "games/openworld/tools/test/village-combat.test.ts::the village after an assault an unprovoked NPC assault is still charged to its attacker"
+ ]
+}

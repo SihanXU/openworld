@@ -1,0 +1,227 @@
+diff --git a/games/openworld/wiki/src/build.ts b/games/openworld/wiki/src/build.ts
+index e91510e4..b6568c8e 100644
+--- a/games/openworld/wiki/src/build.ts
++++ b/games/openworld/wiki/src/build.ts
+@@ -70,14 +70,15 @@ export function writeSite(editions: Built[], out: string): void {
+     try { png = renderMap(b.game, m.id).png } catch (e) { console.warn(`地图 ${m.id} 画不出来，改用地形色：${(e as Error).message}`); png = mapPng(b, m.map) }
+     writeFileSync(join(out, '_', 'maps', `${m.id}.png`), png)
+   }
+-  // each person's look as the game draws it (docs/looks.md): the portrait and the sprite
++  // each person's look as the game draws it (docs/looks.md): the portrait, the sprite and its head
+   mkdirSync(join(out, '_', 'looks'), { recursive: true })
+   for (const p of [...b.game.people.map((p) => ({ look: p.look })), ...b.game.lookParts.map((l) => ({ look: l.sample }))]) {
+     if (typeof p.look !== 'object') continue
+     const urls = lookUrls(p.look)
+-    const { face, body } = lookPngs(p.look)
++    const { face, body, head } = lookPngs(p.look)
+     if (face) writeFileSync(join(out, urls.face.replace('/wiki/', '')), face)
+     writeFileSync(join(out, urls.body.replace('/wiki/', '')), body)
++    writeFileSync(join(out, urls.head.replace('/wiki/', '')), head)
+   }
+   // the team's images (wiki/images), and the setting's illustrations (assets/concept), scaled for the web
+   const img = join(out, '_', 'img')
+diff --git a/games/openworld/wiki/src/fit.ts b/games/openworld/wiki/src/fit.ts
+new file mode 100644
+index 00000000..2b4d84d0
+--- /dev/null
++++ b/games/openworld/wiki/src/fit.ts
+@@ -0,0 +1,12 @@
++// How big a picture is drawn in a box of the page (templates.ts `fit`): kept apart so it is tested without the game.
++
++/**
++ * The scale that fits a picture of `w` × `h` into a box of `box` pixels, never past it: a painted one (`smooth`) fills it; pixels go by
++ * halves (8 at most) where one fits, so they stay even, and are shrunk to the box only where not even half their size does.
++ */
++export function fitScale(s: { w: number; h: number; smooth?: boolean }, box: number): number {
++  const room = box / Math.max(s.w, s.h)
++  if (s.smooth) return room
++  const halves = Math.min(8, Math.floor(room * 2) / 2)
++  return halves >= 0.5 ? halves : room
++}
+diff --git a/games/openworld/wiki/src/game.ts b/games/openworld/wiki/src/game.ts
+index e9c19a26..23b3ba99 100644
+--- a/games/openworld/wiki/src/game.ts
++++ b/games/openworld/wiki/src/game.ts
+@@ -13,7 +13,8 @@ import { PEOPLE } from '../../tools/src/demo/people.ts'
+ import type { PersonDef } from '../../tools/src/demo/person.ts'
+ import { BUNDLE, CATALOG, WORLD } from './bundle.ts'
+ import { pngSize } from './png.ts'
+-import { FACE_PX, lookUrls } from './looks.ts'
++import { FACE_PX, HEAD_PX, lookUrls } from './looks.ts'
++import { FH, FW } from '@openworld/runtime/src/assets/figure/sprite.ts'
+ import { defaultKeys, fillKeys } from '@openworld/runtime/src/keymap.ts'
+ import { L, lang } from './lang.ts'
+ 
+@@ -395,11 +396,14 @@ export function loadGame(): Game {
+     const own = CATALOG.portraits?.[e.id]
+     const face = own ? { url: `/assets/${own.dir}/neutral.webp`, x: 0, y: 0, w: 400, h: 400, iw: 400, ih: 400, smooth: true }
+       : urls ? { url: urls.face, x: 0, y: 0, w: FACE_PX, h: FACE_PX, iw: FACE_PX, ih: FACE_PX, smooth: true } : faceSprite(look as string | undefined)
+-    const body = urls ? { url: urls.body, x: 0, y: 0, w: 16, h: 32, iw: 16, ih: 32 } : bodySprite(look as string | undefined)
++    const body = urls ? { url: urls.body, x: 0, y: 0, w: FW, h: FH, iw: FW, ih: FH } : bodySprite(look as string | undefined)
++    // their icon wherever a person is small (links, lists, lines said): the map sprite's head, one style and size for everyone;
++    // a drawn sheet's 16 px figure is a head already
++    const head = urls ? { url: urls.head, x: 0, y: 0, w: HEAD_PX, h: HEAD_PX, iw: HEAD_PX, ih: HEAD_PX } : body
+     return {
+       kind: 'person', id: e.id, zh: zh(e.name), en: (enOf(e.name) || e.id), name: say(e.name), title: say(e.name), group: e.place.on === 'tile' ? e.place.map : 'offstage', groupName: '',
+       def, entity: e, role, roleName: roleName(role), age: def?.age ?? (Number(e.props?.age ?? 0) || undefined), favourite: typeof e.props?.favourite === 'string' ? e.props.favourite : undefined, look,
+-      face, body, sprite: face, home: e.place.on === 'tile' ? e.place.map : undefined,
++      face, body, sprite: head, home: e.place.on === 'tile' ? e.place.map : undefined,
+     } satisfies PersonEnt
+   })
+   for (const c of index.companions ?? []) {
+@@ -411,8 +415,7 @@ export function loadGame(): Game {
+       : fairy?.faceset ? whole(`${fairy.dir}/${fairy.faceset}`) : actorSprite(fairy)
+     people.push({
+       kind: 'companion', id: c.id, zh: zh(c.name), en: (enOf(c.name) || c.id), name: say(c.name), title: say(c.name), group: 'companion', groupName: L('同伴', 'Companion'), entity: c, role: 'companion', roleName: say(t?.name) || L('同伴', 'companion'),
+-      look: undefined, face, body: actorSprite(fairy),
+-      sprite: fairy?.faceset ? whole(`${fairy.dir}/${fairy.faceset}`) : actorSprite(fairy),
++      look: undefined, face, body: actorSprite(fairy), sprite: actorSprite(fairy),
+     })
+   }
+   ents.push(...people)
+@@ -596,7 +599,7 @@ export function loadGame(): Game {
+       return {
+         id, slot: p.slot, name: p.name, say: p.say, tags: p.tags ?? [], bodies: p.bodies ?? Object.keys(LOOK_BODIES), sample,
+         face: { url: urls.face, x: 0, y: 0, w: FACE_PX, h: FACE_PX, iw: FACE_PX, ih: FACE_PX, smooth: true },
+-        body: { url: urls.body, x: 0, y: 0, w: 16, h: 32, iw: 16, ih: 32 },
++        body: { url: urls.body, x: 0, y: 0, w: FW, h: FH, iw: FW, ih: FH },
+       }
+     }),
+     typeName, entOfType,
+diff --git a/games/openworld/wiki/src/looks.ts b/games/openworld/wiki/src/looks.ts
+index 5cb2402a..8fd486c1 100644
+--- a/games/openworld/wiki/src/looks.ts
++++ b/games/openworld/wiki/src/looks.ts
+@@ -13,11 +13,19 @@ import { encodePng, shrink } from './png.ts'
+ /** The portrait's side on the wiki. */
+ export const FACE_PX = 192
+ 
++/** The sprite's head and shoulders, the wiki's small icon of a person: a square this wide, from a row above the top of the head, over the
++ * columns every body's head and shoulders keep to (measured over generated looks: x 3–19, the head's top at row 2–3, a child's 8–9). */
++export const HEAD_PX = 18
++const HEAD_X = 2
++
+ /** Where a look's pictures are served: the same look, the same files. */
+-export const lookUrls = (look: Look) => ({ face: `/wiki/_/looks/${figureId(look)}.png`, body: `/wiki/_/looks/${figureId(look)}-body.png` })
++export const lookUrls = (look: Look) => {
++  const id = figureId(look)
++  return { face: `/wiki/_/looks/${id}.png`, body: `/wiki/_/looks/${id}-body.png`, head: `/wiki/_/looks/${id}-head.png` }
++}
+ 
+-/** A look's two pictures as PNGs: the portrait (if the parts' layers are there) and the sprite standing, facing down. */
+-export function lookPngs(look: Look): { face?: Buffer; body: Buffer } {
++/** A look's pictures as PNGs: the portrait (if the parts' layers are there), the sprite standing, facing down, and its head. */
++export function lookPngs(look: Look): { face?: Buffer; body: Buffer; head: Buffer } {
+   const body = composeSprite(look)
+   const frame = new Uint8Array(FW * FH * 4)
+   for (let y = 0; y < FH; y++) {
+@@ -31,5 +39,10 @@ export function lookPngs(look: Look): { face?: Buffer; body: Buffer } {
+     const im = shrink({ w: b.w, h: b.h, rgba: new Uint8Array(b.rgba.buffer, b.rgba.byteOffset, b.rgba.length) }, FACE_PX)
+     face = encodePng(im.w, im.h, im.rgba)
+   }
+-  return { face, body: encodePng(FW, FH, frame) }
++  let top = 0
++  while (top < FH - 1 && !frame.subarray(top * FW * 4, (top + 1) * FW * 4).some((v, i) => i % 4 === 3 && v > 0)) top++
++  const y0 = Math.max(0, Math.min(FH - HEAD_PX, top - 1))
++  const head = new Uint8Array(HEAD_PX * HEAD_PX * 4)
++  for (let y = 0; y < HEAD_PX; y++) head.set(frame.subarray(((y0 + y) * FW + HEAD_X) * 4, ((y0 + y) * FW + HEAD_X + HEAD_PX) * 4), y * HEAD_PX * 4)
++  return { face, body: encodePng(FW, FH, frame), head: encodePng(HEAD_PX, HEAD_PX, head) }
+ }
+diff --git a/games/openworld/wiki/src/site.ts b/games/openworld/wiki/src/site.ts
+index 70dfce22..84cf3614 100644
+--- a/games/openworld/wiki/src/site.ts
++++ b/games/openworld/wiki/src/site.ts
+@@ -468,9 +468,15 @@ function portal(ctx: Ctx, conf: SiteConf, g: Game): string {
+     if (!key) return ''
+     if (key.startsWith('skill:')) return `<span class="spr" style="width:32px;height:32px;background-image:url('/assets/lsw/skills/${key.slice(6)}.png');background-size:32px 32px"></span>`
+     const e = g.byTitle.get(key) ?? (g.byName.get(key) ?? [])[0]
+-    return e ? fit((e as any).face ?? e.sprite, 32) : ''
++    return e ? fit(e.sprite, 32) : ''
+   }
+-  return `<div class="portal">${conf.门户.map((s) => `<section class="portal-box"><h3>${esc(s.标题)}</h3><ul>${s.条目.map(([t, i]) => `<li>${icon(i || t) || '<span class="spr-ph"></span>'}${ctx.link(t)}</li>`).join('')}</ul></section>`).join('')}</div>`
++  // an icon named in site.json must be drawn: a name the game no longer has would leave a blank in its box
++  const named = (t: string, i: string) => {
++    const html = icon(i || t)
++    if (i && !html) ctx.error(L(`门户：「${t}」的图标「${i}」在游戏里不存在`, `Portal: the icon "${i}" of "${t}" is not in the game`))
++    return html
++  }
++  return `<div class="portal">${conf.门户.map((s) => `<section class="portal-box"><h3>${esc(s.标题)}</h3><ul>${s.条目.map(([t, i]) => `<li><span class="ico">${named(t, i)}</span>${ctx.link(t)}</li>`).join('')}</ul></section>`).join('')}</div>`
+ }
+ 
+ /** Where a new file for a page starts on GitHub: a Chinese page, or (in the English edition) a page's translation. */
+diff --git a/games/openworld/wiki/src/templates.ts b/games/openworld/wiki/src/templates.ts
+index 3315de3e..690ed200 100644
+--- a/games/openworld/wiki/src/templates.ts
++++ b/games/openworld/wiki/src/templates.ts
+@@ -8,6 +8,7 @@ import {
+   EFFICIENCY, ELEMENT_NAMES, ELEMENTS, LEGENDARY_ARMS, MATERIALS, QUALITIES, RELICS, VOWS, enOf, groupName, isAccessory, kindName, say, zh,
+   type BossEnt, type CreatureEnt, type Ent, type Game, type ItemEnt, type MapEnt, type PersonEnt, type QuestEnt, type Sprite,
+ } from './game.ts'
++import { fitScale } from './fit.ts'
+ import { L, lang, linkHref } from './lang.ts'
+ import { escapeAttr, escapeHtml, type TemplateCall } from './markup.ts'
+ 
+@@ -52,14 +53,13 @@ const T = (ctx: Ctx, section: string, key: string): string => {
+ /** A sprite, scaled, as a CSS-cropped span. */
+ export function spr(s: Sprite | undefined, scale = 2, cls = ''): string {
+   if (!s) return ''
+-  const k = scale
+-  return `<span class="spr ${cls}${s.smooth ? ' smooth' : ''}" style="width:${s.w * k}px;height:${s.h * k}px;background-image:url('${s.url}');background-position:-${s.x * k}px -${s.y * k}px;background-size:${s.iw * k}px ${s.ih * k}px"></span>`
++  const px = (n: number) => +(n * scale).toFixed(2)
++  return `<span class="spr ${cls}${s.smooth ? ' smooth' : ''}" style="width:${px(s.w)}px;height:${px(s.h)}px;background-image:url('${s.url}');background-position:-${px(s.x)}px -${px(s.y)}px;background-size:${px(s.iw)}px ${px(s.ih)}px"></span>`
+ }
+-/** Fit a sprite into a box of `box` pixels (whole multiples where possible). */
++/** Fit a sprite into a box of `box` pixels. */
+ export function fit(s: Sprite | undefined, box: number, cls = ''): string {
+   if (!s) return ''
+-  const k = Math.max(0.5, Math.min(8, Math.floor((box / Math.max(s.w, s.h)) * 2) / 2))
+-  return spr(s, k, cls)
++  return spr(s, fitScale(s, box), cls)
+ }
+ 
+ function table(head: string[], rows: string[][], cls = 'wikitable'): string {
+@@ -319,7 +319,7 @@ function personInfobox(ctx: Ctx, p: PersonEnt): string {
+   if (qs.length) rows.push([L('任务', 'Quests'), qs.map((q) => entLink(ctx, q, { icon: 0 })).join('<br>')])
+   rows.push(otherName(p))
+   rows.push([L('编号', 'ID'), `<code>${esc(p.id)}</code>`])
+-  return infobox(ctx, p.name, fit(p.face, 96, 'face'), rows)
++  return infobox(ctx, p.name, fit(p.face, 192, 'face'), rows)
+ }
+ 
+ /** A minor monster's role, as the infobox says it (content levels.ts). */
+@@ -721,7 +721,7 @@ function dialogue(ctx: Ctx, p: PersonEnt): string {
+   for (const l of d.lines) { if (!groups.has(l.key)) groups.set(l.key, []); groups.get(l.key)!.push(l) }
+   const rank = (k: string) => (k === 'greeting:first' ? 0 : k === 'default' ? 1 : k.startsWith('hour:') ? 2 : k.startsWith('weather:') ? 3 : k.startsWith('fact:') ? 4 : k.startsWith('topic:') ? 5 : 6)
+   return [...groups].sort(([a], [b]) => rank(a) - rank(b)).map(([k, lines]) =>
+-    `<div class="dlg"><div class="dlg-key">${esc(T(ctx, '条件', k))}</div>${lines.map((l) => `<blockquote class="line">${fit(p.face, 32, 'face')}<span>${quot(esc(say(l.text)))}${l.mood && MOOD[l.mood] ? `<span class="mood">${MOOD[l.mood]}</span>` : ''}${l.once ? `<span class="once">${L('只说一次', 'said once')}</span>` : ''}</span></blockquote>`).join('')}</div>`,
++    `<div class="dlg"><div class="dlg-key">${esc(T(ctx, '条件', k))}</div>${lines.map((l) => `<blockquote class="line">${fit(p.sprite, 32, 'face')}<span>${quot(esc(say(l.text)))}${l.mood && MOOD[l.mood] ? `<span class="mood">${MOOD[l.mood]}</span>` : ''}${l.once ? `<span class="once">${L('只说一次', 'said once')}</span>` : ''}</span></blockquote>`).join('')}</div>`,
+   ).join('')
+ }
+ 
+@@ -808,7 +808,7 @@ function mapView(ctx: Ctx, m: MapEnt): string {
+ function mapPeople(ctx: Ctx, m: MapEnt): string {
+   const ids = [...(idx(ctx.g).mapPeople.get(m.id) ?? [])]
+   if (!ids.length) return `<p class="empty">${L('没有人住在这里。', 'No one lives here.')}</p>`
+-  return `<ul class="gallery">${ids.map((id) => { const p = ctx.g.byId.get(id) as PersonEnt; return `<li>${fit(p.face, 48, 'face')}${ctx.link(p.title, p.name)}<small>${p.home === m.id ? L('住在这里', 'lives here') : L('按日程来这里', 'comes by on schedule')}</small></li>` }).join('')}</ul>`
++  return `<ul class="gallery">${ids.map((id) => { const p = ctx.g.byId.get(id) as PersonEnt; return `<li>${fit(p.sprite, 48, 'face')}${ctx.link(p.title, p.name)}<small>${p.home === m.id ? L('住在这里', 'lives here') : L('按日程来这里', 'comes by on schedule')}</small></li>` }).join('')}</ul>`
+ }
+ 
+ function mapCreatures(ctx: Ctx, m: MapEnt): string {
+@@ -885,7 +885,7 @@ function questTalk(ctx: Ctx, q: QuestEnt): string {
+   const giverId = questGiver(d)
+   const giver = ctx.g.byId.get(giverId ?? '') as PersonEnt | undefined
+   const person = (alias?: string) => (ctx.g.byId.get(d.aliases?.[alias ?? '']?.id ?? '') as PersonEnt | undefined) ?? giver
+-  const line = (label: string, t?: Text, who = giver) => (t && say(t) ? `<div class="dlg"><div class="dlg-key">${label}</div><blockquote class="line">${fit(who?.face, 32, 'face')}<span>${quot(esc(fill(ctx, d, t)))}</span></blockquote></div>` : '')
++  const line = (label: string, t?: Text, who = giver) => (t && say(t) ? `<div class="dlg"><div class="dlg-key">${label}</div><blockquote class="line">${fit(who?.sprite, 32, 'face')}<span>${quot(esc(fill(ctx, d, t)))}</span></blockquote></div>` : '')
+   const talks = (d.objectives ?? []).filter((o) => o.say).map((o) => {
+     const a = typeof o.target === 'string' ? o.target : undefined
+     const whom = a ? fill(ctx, d, `{${a}}`) : giver?.name ?? ''
+@@ -945,7 +945,7 @@ function lists(ctx: Ctx, name: string, args: string[], written: string): string
+   switch (name) {
+     case '物品表': return itemTable(ctx, argOf(name, args[0]) || '全部', written, args[0] ?? '')
+     case '地区物产': return regionalGoods(ctx, args[0])
+-    case '居民表': return table(['', L('名字', 'Name'), L('身份', 'Role'), L('年龄', 'Age'), L('住在', 'Lives in'), L('任务', 'Quests')], g.people.map((p) => [fit(p.face, 40, 'face'), ctx.link(p.title, p.name), esc(p.roleName), p.age ? String(p.age) : '—', p.home ? mapLink(ctx, p.home) : p.kind === 'companion' ? L('跟着玩家', 'Follows the player') : L('只在剧情中', 'Story only'), String((idx(g).personQuests.get(p.id) ?? []).length || '—')]), 'wikitable sortable')
++    case '居民表': return table(['', L('名字', 'Name'), L('身份', 'Role'), L('年龄', 'Age'), L('住在', 'Lives in'), L('任务', 'Quests')], g.people.map((p) => [fit(p.sprite, 40, 'face'), ctx.link(p.title, p.name), esc(p.roleName), p.age ? String(p.age) : '—', p.home ? mapLink(ctx, p.home) : p.kind === 'companion' ? L('跟着玩家', 'Follows the player') : L('只在剧情中', 'Story only'), String((idx(g).personQuests.get(p.id) ?? []).length || '—')]), 'wikitable sortable')
+     case '怪物表': return table(['', L('名字', 'Name'), L('类别', 'Family'), L('生命', 'Health'), L('攻击', 'Attack'), L('防御', 'Defence'), L('元素', 'Element'), L('出没', 'Found in')], g.creatures.map((c) => {
+       const where = join([...whereCreature(ctx, c.id).map((m) => mapLink(ctx, m)), ...bornOf(ctx, c.id).short])
+       return [fit(c.sprite, 32), ctx.link(c.title, c.name), esc(c.groupName), String(c.props.maxHp ?? '—'), String(c.props.atk ?? '—'), String(c.props.def ?? 0), c.props.element ? T(ctx, '元素', String(c.props.element)) : '—', where === '—' ? `<span class="muted">${L('游戏里目前不会出现', 'Not in the game yet')}</span>` : where]

@@ -33,39 +33,6 @@
   ]
  },
  {
-  "id": "armor-rosary",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "armor-scabbard",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "armor-tome",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "clothing-belt",
   "track": "art",
   "oracle": true,
@@ -110,138 +77,6 @@
   ]
  },
  {
-  "id": "food-egg-boiled",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-egg-raw",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-fish-carp",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-fish-catfish",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-fish-dawnscale",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-fish-eel",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-fish-perch",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-fish-pike",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-fish-sunfish",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-fruit-wine",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-meat-cooked",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "food-meat-raw",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "key-granary",
   "track": "art",
   "oracle": true,
@@ -276,39 +111,6 @@
  },
  {
   "id": "material-fertilizer",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "material-slime-gel",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "material-steel-bar",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "material-venom-sac",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -396,28 +198,6 @@
   ]
  },
  {
-  "id": "relic-post-chain",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "relic-scale-of-hunger",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "set-crop-blueberry",
   "track": "art",
   "oracle": true,
@@ -484,128 +264,7 @@
   ]
  },
  {
-  "id": "set-crop-pepper",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-crop-potato",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-crop-pumpkin",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-crop-strawberry",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-crop-tomato",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-crop-turnip",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-crop-wheat",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-gear-ashenwatch",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 12,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-gear-ashguard",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 12,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-gear-blackbalance",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 12,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "set-gear-chalkstair",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 12,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-gear-elect",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -627,29 +286,7 @@
   ]
  },
  {
-  "id": "set-gear-lightened",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 12,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "set-gear-pilgrims",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 12,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-gear-reinholder",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -737,39 +374,6 @@
   ]
  },
  {
-  "id": "set-walk-storm-wisp",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "set-walk-zombie",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 13,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tall-bearer-statue",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 8,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-fixture-tall-dead-wheat",
   "track": "art",
   "oracle": true,
@@ -792,17 +396,6 @@
   ]
  },
  {
-  "id": "sprite-fixture-tall-planted-sword",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-fixture-tall-red-standard",
   "track": "art",
   "oracle": true,
@@ -814,40 +407,7 @@
   ]
  },
  {
-  "id": "sprite-fixture-tall-reeds",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tall-robe-pole",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-fixture-tall-scarecrow",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tall-scourging-post",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -870,28 +430,6 @@
  },
  {
   "id": "sprite-fixture-tall-standing-a",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tall-standing-b",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tall-standing-c",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -990,106 +528,7 @@
   ]
  },
  {
-  "id": "sprite-fixture-tile-channel-white",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-fixture-tile-dust-heap",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-flame-wall",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-grave-hands",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-holy-ground",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-miasma",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-night-pool",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-red-channel",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-snare",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-spikes",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -1111,40 +550,7 @@
   ]
  },
  {
-  "id": "sprite-fixture-tile-web",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-tile-weight-of-sin",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-fixture-wide-apple-fruiting",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-wide-apple-tree",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -1177,29 +583,7 @@
   ]
  },
  {
-  "id": "sprite-fixture-wide-fish-rack",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-fixture-wide-great-scale",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 8,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-wide-hanging-pan",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -1227,28 +611,6 @@
   "nop": true,
   "missed": [],
   "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-wide-nets",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-fixture-wide-washing-line",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 8,
   "notes": [
    "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
   ]
@@ -1408,17 +770,6 @@
   ]
  },
  {
-  "id": "sprite-skill-atonement",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-skill-bait-saver",
   "track": "art",
   "oracle": true,
@@ -1431,17 +782,6 @@
  },
  {
   "id": "sprite-skill-beekeeper",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-binding-sigil",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -1485,17 +825,6 @@
   ]
  },
  {
-  "id": "sprite-skill-blessed-hands",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-skill-blizzard",
   "track": "art",
   "oracle": true,
@@ -1507,150 +836,7 @@
   ]
  },
  {
-  "id": "sprite-skill-blood-for-blood",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-blur",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-bone-ward",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-brand-heretic",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-burn-the-heretic",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-burnout",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-call-the-faithful",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-chains-of-binding",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-skill-cleave",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-cleric-renew",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-cold-wave",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-combustion",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-confess",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-conflagration",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -1683,28 +869,6 @@
   ]
  },
  {
-  "id": "sprite-skill-deadeye",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-deadly-grace",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-skill-death-mark",
   "track": "art",
   "oracle": true,
@@ -1716,73 +880,7 @@
   ]
  },
  {
-  "id": "sprite-skill-deep-chill",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-dies-irae",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-dominion-of-hell",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-endless-winter",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "sprite-skill-envenom",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-exorcist",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-fade",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -1805,72 +903,6 @@
  },
  {
   "id": "sprite-skill-gale-step",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-gate-of-the-styx",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-hawks-sight",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-heavens-might",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-high-voltage",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-judgement-bolt",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "sprite-skill-lightning-bolt",
   "track": "art",
   "oracle": true,
   "nop": true,
@@ -1947,50 +979,6 @@
   ]
  },
  {
-  "id": "valuable-kite",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "valuable-left-banner",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "valuable-novice-scourge",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "valuable-war-drum",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
   "id": "vessel-bucket-milk",
   "track": "art",
   "oracle": true,
@@ -2025,17 +1013,6 @@
  },
  {
   "id": "weapon-polearm-spear-holy-lance",
-  "track": "art",
-  "oracle": true,
-  "nop": true,
-  "missed": [],
-  "breaks": 9,
-  "notes": [
-   "pending: the checklist needs a judge model (BENCH_JUDGE_URL, BENCH_JUDGE_KEY, BENCH_JUDGE_MODEL)"
-  ]
- },
- {
-  "id": "weapon-ranged-bow",
   "track": "art",
   "oracle": true,
   "nop": true,

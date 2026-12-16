@@ -1,0 +1,75 @@
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index c3b2257a..f7945cfe 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -789,12 +789,22 @@ export class Controls {
+   }
+ 
+   private bagSig = ''
++  /** What is carried, each by its stack key: a thing that became another where it is (cooked, spoiled, filled) is a change too. */
+   private bagNow(): string {
+-    const p = this.w.state.player ? this.w.get(this.w.state.player) : undefined
+-    return p ? `${(p.contents ?? []).join(',')}|${p.held ?? ''}` : ''
++    const w = this.w
++    const p = w.state.player ? w.get(w.state.player) : undefined
++    if (!p) return ''
++    const sig = (id: Id) => {
++      const e = w.get(id)
++      return e ? `${id}=${this.key(e)}` : id
++    }
++    return `${(p.contents ?? []).map(sig).join(',')}|${p.held ? sig(p.held) : ''}`
+   }
+ 
+-  /** What reached the bag without an input (a scene's gift, a reward, a trade someone else began) takes its slot (each tick). */
++  /**
++   * What reached the bag without an input (a scene's gift, a reward, a trade someone else began), or changed in it
++   * without one (food spoiled, a held thing an outcome turned into another), takes its slot (each tick).
++   */
+   keep(): void {
+     const now = this.bagNow()
+     if (now && now !== this.bagSig) this.sync()
+diff --git a/packages/runtime/src/game.ts b/packages/runtime/src/game.ts
+index 7734474d..c9cff40f 100644
+--- a/packages/runtime/src/game.ts
++++ b/packages/runtime/src/game.ts
+@@ -221,9 +221,12 @@ export function game(): ClientGame {
+   return current
+ }
+ 
+-/** The cache key for item icons: changes only when an item's game-owned overlay changes. */
++/**
++ * The cache key for item icons: changes when an item becomes another while it stays the same thing (a fish cooked in
++ * the hand, a bucket filled: the same id, another type, its stack key with it) or its game-owned overlay changes.
++ */
+ export function itemIconSignature(items: readonly ItemInfo[]): string {
+-  return JSON.stringify(items.map((item) => [item.id, game().itemIconDecoration?.(item) ?? null]))
++  return JSON.stringify(items.map((item) => [item.id, item.stackKey ?? item.type, game().itemIconDecoration?.(item) ?? null]))
+ }
+ 
+ /** The game's worker entry, which hands the game over in the worker too: the page that plays the game sets it. */
+diff --git a/packages/runtime/src/ui/menu.ts b/packages/runtime/src/ui/menu.ts
+index 5ab30720..40049b22 100644
+--- a/packages/runtime/src/ui/menu.ts
++++ b/packages/runtime/src/ui/menu.ts
+@@ -1021,7 +1021,7 @@ export class Menu {
+     const c = f.container
+     if (!c) return
+     const moving = this.containerTransfer
+-    const sig = `${locale.value}|${c.id}|${c.capacity}|${c.contents.map((i) => i.id + keyOf(i)).join(',')}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${JSON.stringify(moving)}`
++    const sig = `${locale.value}|${c.id}|${c.capacity}|${c.contents.map((i) => i.id + keyOf(i)).join(',')}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.item.stackKey, s.count]))}|${JSON.stringify(moving)}`
+     if (sig === this.chestSig) return
+     this.chestSig = sig
+     const stacks = stackItems(c.contents)
+diff --git a/packages/runtime/src/ui/people.ts b/packages/runtime/src/ui/people.ts
+index df13dc59..b73e96f7 100644
+--- a/packages/runtime/src/ui/people.ts
++++ b/packages/runtime/src/ui/people.ts
+@@ -140,7 +140,7 @@ export class PeoplePanels {
+   private renderPockets(f: Frame): void {
+     const p = f.pockets
+     const mine = f.player.inventory.filter((i) => !i.tags.includes('important') && !i.tags.includes('bound'))
+-    const sig = p ? `${locale.value}|${JSON.stringify(p)}|${mine.map((i) => `${i.id}×${i.count}`).join(',')}` : ''
++    const sig = p ? `${locale.value}|${JSON.stringify(p)}|${mine.map((i) => `${i.id}:${i.stackKey}×${i.count}`).join(',')}` : ''
+     if (sig === this.pocketsSig) return
+     this.pocketsSig = sig
+     $('#pocketsPanel').classList.toggle('hidden', !p)

@@ -1,0 +1,1658 @@
+type	name	blocks	footprint	reach
+actor	creature	yes		
+actor/companion	companion	no		2
+actor/companion/fairy	fairy	no		2
+actor/creature	creature	yes		
+actor/creature/animal	animal	yes		
+actor/creature/animal/calf	calf	yes		
+actor/creature/animal/chick	chick	yes		
+actor/creature/animal/chicken	chicken	yes		
+actor/creature/animal/cow	cow	yes		
+actor/creature/animal/lamb	lamb	yes		
+actor/creature/animal/sheep	sheep	yes		
+actor/creature/beast	beast	yes		
+actor/creature/beast/bat	bat	yes		
+actor/creature/beast/boar	boar	yes		
+actor/creature/beast/frost_wolf	frost wolf	yes		
+actor/creature/beast/wolf	wolf	yes		
+actor/creature/crab	giant crab	yes		
+actor/creature/cyclops	cyclops	yes		
+actor/creature/dragon	the dragon of Cinder Peak	yes	2x2	
+actor/creature/fungus	fungus	yes		
+actor/creature/fungus/sporecap	sporecap	yes		
+actor/creature/golem	golem	yes		
+actor/creature/golem/ice_golem	ice golem	yes		
+actor/creature/golem/stone_golem	stone golem	yes		
+actor/creature/imp	imp	yes		
+actor/creature/imp/fire_imp	fire imp	yes		
+actor/creature/sin	Sin sovereign	yes		
+actor/creature/sin/alberic	The White Knight Alberic · First Seal	yes	3x2	
+actor/creature/sin/astra	Astra, the First Martyr	yes	3x2	
+actor/creature/sin/ele	Ele, Priest of the Black Scales · Third Seal	yes	3x2	
+actor/creature/sin/envy	The Face Thief · Envy	yes		
+actor/creature/sin/lust	The Velvet Lure · Lust	yes	5x3	
+actor/creature/sin/matthias	Matthias the War-Giver · Second Seal	yes	3x2	
+actor/creature/sin/nacht	Nacht, Reinholder of Death · Fourth Seal	yes	3x2	
+actor/creature/sin/pride	The Crown Without a King · Pride	yes	5x4	
+actor/creature/sin/witnesses	The White-Robed Witnesses Beneath the Altar · Fifth Seal	yes	3x2	
+actor/creature/slime	slime	yes		
+actor/creature/slime/fire_slime	fire slime	yes		
+actor/creature/slime/frost_slime	frost slime	yes		
+actor/creature/slime/green_slime	green slime	yes		
+actor/creature/slime/king_slime	Slime King	yes		
+actor/creature/slime/spark_slime	spark slime	yes		
+actor/creature/slime/water_slime	water slime	yes		
+actor/creature/spider	cave spider	yes		
+actor/creature/undead	undead	yes		
+actor/creature/undead/clerk	Hollow Clerk	yes		
+actor/creature/undead/ghost	ghost	yes		
+actor/creature/undead/restless	Restless	yes		
+actor/creature/undead/skeleton	skeleton	yes		
+actor/creature/undead/warden	barrow warden	yes		
+actor/creature/undead/zombie	zombie	yes		
+actor/creature/whelp	dragon whelp	yes		
+actor/creature/wisp	wisp	yes		
+actor/creature/wisp/bog_wisp	bog wisp	yes		
+actor/creature/wisp/storm_wisp	storm wisp	yes		
+actor/person	person	yes		
+actor/person/bard	bard	yes		
+actor/person/beggar	beggar	yes		
+actor/person/child	child	yes		
+actor/person/elder	village elder	yes		
+actor/person/farmer	farmer	yes		
+actor/person/ferrykeeper	ferrykeeper	yes		
+actor/person/fisher	fisher	yes		
+actor/person/guard	guard	yes		
+actor/person/herbalist	herbalist	yes		
+actor/person/hunter	hunter	yes		
+actor/person/innkeeper	innkeeper	yes		
+actor/person/mage	mage	yes		
+actor/person/merchant	merchant	yes		
+actor/person/miner	miner	yes		
+actor/person/noble	noble	yes		
+actor/person/peddler	peddler	yes		
+actor/person/player	you	yes		
+actor/person/priest	priest	yes		
+actor/person/sailor	sailor	yes		
+actor/person/scholar	scholar	yes		
+actor/person/smith	blacksmith	yes		
+actor/person/soldier	soldier	yes		
+actor/person/trainer	profession trainer	yes		
+actor/person/traveler	traveler	yes		
+actor/person/villager	villager	yes		
+actor/summon	called beast	yes		
+actor/summon/disciple	one of the faithful	yes		
+actor/summon/hell_guard	guard of hell	yes		
+actor/summon/hound	hound	yes		
+actor/summon/phantom	shadow double	yes		
+actor/summon/seraph	angel	yes		
+actor/summon/skeleton	raised skeleton	yes		
+actor/summon/wolf	wolf of the pack	yes		
+fixture	thing	no		
+fixture/boat	rowboat	yes		
+fixture/build	unfinished work	yes		
+fixture/build/frame	wooden frame	yes		
+fixture/build/plot	staked plot	no		
+fixture/build/plot/apothecary	plot for a apothecary	no		
+fixture/build/plot/arcane	plot for a arcane workshop	no		
+fixture/build/plot/kitchen	plot for a kitchen hearth	no		
+fixture/build/plot/lodge1	plot for a residents' tent	no		
+fixture/build/plot/lodge2	plot for a second residents' tent	no		
+fixture/build/plot/lodge3	plot for a third residents' tent	no		
+fixture/build/plot/loom	plot for a weaving shed	no		
+fixture/build/plot/storehouse	plot for a storehouse	no		
+fixture/build/plot/workshop	plot for a workshop	no		
+fixture/build/post	sign post	yes		
+fixture/build/ring	stone ring	yes		
+fixture/build/stakes	stakes	yes		
+fixture/chalk	chalk drawing	no		1
+fixture/chalk/bridge	chalk drawing of a bridge	no		1
+fixture/chalk/door	chalk drawing of a door	no		1
+fixture/chalk/man	chalk drawing of a grey man	no		1
+fixture/chalk/stone	chalk drawing of a stone	no		1
+fixture/container	container	yes		
+fixture/container/barrel	barrel	yes		
+fixture/container/bookcase	tall bookcase	yes	2x1	
+fixture/container/bookshelf	bookshelf	yes		
+fixture/container/chest	chest	yes		
+fixture/container/crate	crate	yes		
+fixture/container/cupboard	cupboard	yes	2x1	
+fixture/container/drawers	chest of drawers	yes		
+fixture/container/pot	clay pot	yes		
+fixture/container/sack	sack	no		
+fixture/container/shelf	shelf	yes		
+fixture/container/storehouse	storehouse	yes		
+fixture/container/wardrobe	wardrobe	yes		
+fixture/container/woodpile	wood pile	yes		
+fixture/craft	workstation	yes		
+fixture/craft/anvil	anvil	yes		
+fixture/craft/anvil/smith	smith's anvil	yes		
+fixture/craft/arcane	arcane workbench	yes		
+fixture/craft/cauldron	cauldron	yes		
+fixture/craft/forge	forge	yes		
+fixture/craft/forge/smith	smith's forge	yes		
+fixture/craft/loom	loom	yes		
+fixture/craft/sewing_frame	a sewing frame	yes		
+fixture/craft/workbench	workbench	yes		
+fixture/crop	crop	no		
+fixture/crop/berry	berry bush	no		
+fixture/crop/berry/ripe	berry bush in fruit	no		
+fixture/crop/berry/sprout	berry bush sprout	no		
+fixture/crop/berry/young	berry bush	no		
+fixture/crop/blueberry	blueberries	no		
+fixture/crop/blueberry/ripe	ripe blueberries	no		
+fixture/crop/blueberry/sprout	blueberries sprout	no		
+fixture/crop/blueberry/young	young blueberries	no		
+fixture/crop/carrot	carrot	no		
+fixture/crop/carrot/ripe	ripe carrot	no		
+fixture/crop/carrot/sprout	carrot sprout	no		
+fixture/crop/carrot/young	young carrot	no		
+fixture/crop/cauliflower	cauliflower	no		
+fixture/crop/cauliflower/ripe	ripe cauliflower	no		
+fixture/crop/cauliflower/sprout	cauliflower sprout	no		
+fixture/crop/cauliflower/young	young cauliflower	no		
+fixture/crop/corn	corn	no		
+fixture/crop/corn/ripe	ripe corn	no		
+fixture/crop/corn/sprout	corn sprout	no		
+fixture/crop/corn/young	young corn	no		
+fixture/crop/eggplant	eggplant	no		
+fixture/crop/eggplant/ripe	ripe eggplant	no		
+fixture/crop/eggplant/sprout	eggplant sprout	no		
+fixture/crop/eggplant/young	young eggplant	no		
+fixture/crop/herb	herb	no		
+fixture/crop/herb/ripe	ripe herbs	no		
+fixture/crop/herb/sprout	herb sprout	no		
+fixture/crop/herb/young	herb plant	no		
+fixture/crop/melon	melon	no		
+fixture/crop/melon/ripe	ripe melon	no		
+fixture/crop/melon/sprout	melon sprout	no		
+fixture/crop/melon/young	young melon	no		
+fixture/crop/oak	oak	no		
+fixture/crop/oak/sapling	oak sapling	no		
+fixture/crop/orchid	orchid	no		
+fixture/crop/orchid/ripe	blooming orchid	no		
+fixture/crop/orchid/sprout	orchid sprout	no		
+fixture/crop/orchid/young	young orchid	no		
+fixture/crop/parsnip	parsnip	no		
+fixture/crop/parsnip/ripe	ripe parsnip	no		
+fixture/crop/parsnip/sprout	parsnip sprout	no		
+fixture/crop/parsnip/young	young parsnip	no		
+fixture/crop/pepper	hot pepper	no		
+fixture/crop/pepper/ripe	ripe hot pepper	no		
+fixture/crop/pepper/sprout	hot pepper sprout	no		
+fixture/crop/pepper/young	young hot pepper	no		
+fixture/crop/potato	potato	no		
+fixture/crop/potato/ripe	ripe potato	no		
+fixture/crop/potato/sprout	potato sprout	no		
+fixture/crop/potato/young	young potato	no		
+fixture/crop/pumpkin	pumpkin	no		
+fixture/crop/pumpkin/ripe	ripe pumpkin	no		
+fixture/crop/pumpkin/sprout	pumpkin sprout	no		
+fixture/crop/pumpkin/young	young pumpkin	no		
+fixture/crop/radish	radish	no		
+fixture/crop/radish/ripe	ripe radish	no		
+fixture/crop/radish/sprout	radish sprout	no		
+fixture/crop/radish/young	young radish	no		
+fixture/crop/rose	rose	no		
+fixture/crop/rose/ripe	blooming rose	no		
+fixture/crop/rose/sprout	rose sprout	no		
+fixture/crop/rose/young	young rose	no		
+fixture/crop/strawberry	strawberry	no		
+fixture/crop/strawberry/ripe	ripe strawberry	no		
+fixture/crop/strawberry/sprout	strawberry sprout	no		
+fixture/crop/strawberry/young	young strawberry	no		
+fixture/crop/sunflower	sunflower	no		
+fixture/crop/sunflower/ripe	blooming sunflower	no		
+fixture/crop/sunflower/sprout	sunflower sprout	no		
+fixture/crop/sunflower/young	young sunflower	no		
+fixture/crop/sunrose	sunrose	no		
+fixture/crop/sunrose/ripe	blooming sunrose	no		
+fixture/crop/sunrose/sprout	sunrose sprout	no		
+fixture/crop/sunrose/young	young sunrose	no		
+fixture/crop/tomato	tomato	no		
+fixture/crop/tomato/ripe	ripe tomato	no		
+fixture/crop/tomato/sprout	tomato sprout	no		
+fixture/crop/tomato/young	young tomato	no		
+fixture/crop/tulip	tulip	no		
+fixture/crop/tulip/ripe	blooming tulip	no		
+fixture/crop/tulip/sprout	tulip sprout	no		
+fixture/crop/tulip/young	young tulip	no		
+fixture/crop/turnip	turnip	no		
+fixture/crop/turnip/ripe	ripe turnip	no		
+fixture/crop/turnip/sprout	turnip sprout	no		
+fixture/crop/turnip/young	young turnip	no		
+fixture/crop/wheat	wheat	no		
+fixture/crop/wheat/ripe	ripe wheat	no		
+fixture/crop/wheat/sprout	wheat sprout	no		
+fixture/crop/wheat/young	young wheat	no		
+fixture/door/granary	the granary doors	yes		
+fixture/dummy	training dummy	yes		
+fixture/farm	farm fixture	yes		
+fixture/farm/rain_barrel	rain barrel	yes		
+fixture/farm/sprinkler	sprinkler	yes		
+fixture/fence	fence	yes		
+fixture/ferry	ferry	yes		
+fixture/ferry/raft	ferry raft	yes		
+fixture/ferry/winch	ferry winch	yes		
+fixture/fog	wall of fog	yes		
+fixture/furniture	furniture	yes		
+fixture/furniture/bed	bed	no		0
+fixture/furniture/bench	bench	no		
+fixture/furniture/bench/log	log bench	yes	3x1	
+fixture/furniture/bookstand	bookstand	yes		
+fixture/furniture/cart	handcart	yes		
+fixture/furniture/cart/flowers	flower cart	yes		
+fixture/furniture/chair	chair	no		
+fixture/furniture/counter	counter	yes		
+fixture/furniture/counter/store	general store counter	yes		
+fixture/furniture/desk	copyist's desk	yes		
+fixture/furniture/ledger	a ledger	yes		
+fixture/furniture/mirror	standing mirror	yes		
+fixture/furniture/pavilion	garden pavilion	no	4x3	
+fixture/furniture/pew	pew	yes	3x1	
+fixture/furniture/pew/old	old pew	yes	3x1	
+fixture/furniture/rack	cooking rack	yes		
+fixture/furniture/rack/arms	weapon rack	yes		
+fixture/furniture/rack/fish	fish-drying rack	yes		
+fixture/furniture/rack/nets	drying nets	yes		
+fixture/furniture/stall	market stall	yes		
+fixture/furniture/stall/trade	trading stall	yes		
+fixture/furniture/table	table	yes		
+fixture/furniture/table/long	long table	yes	3x1	
+fixture/furniture/throne	throne	yes		
+fixture/furniture/washing_line	washing line	yes		
+fixture/garden	garden ornament	yes		
+fixture/garden/balustrade	balustrade	yes		
+fixture/garden/bench	stone bench	yes	2x1	
+fixture/garden/cypress	clipped cypress	yes		
+fixture/garden/topiary	box topiary	yes		
+fixture/garden/urn	urn of flowers	yes		
+fixture/hazard	hazard	no		
+fixture/hazard/binding_sigil	binding sigil	no		
+fixture/hazard/blast_trap	blast trap	no		
+fixture/hazard/briar_line	briars	no		
+fixture/hazard/caltrops	caltrops	no		
+fixture/hazard/embers	embers	no		
+fixture/hazard/flame_wall	wall of flame	no		
+fixture/hazard/frozen_ground	frozen ground	no		
+fixture/hazard/grave_hands	the dead's hands	no		
+fixture/hazard/holy_ground	holy ground	no		
+fixture/hazard/miasma	miasma	no		
+fixture/hazard/night_pool	the Night	no		
+fixture/hazard/snare	snare	no		
+fixture/hazard/spikes	spikes	no		
+fixture/light	light	no		
+fixture/light/brazier	brazier	yes		
+fixture/light/campfire	campfire	yes		
+fixture/light/candelabrum	candelabrum	yes		
+fixture/light/candles	candles	yes		
+fixture/light/fireplace	fireplace	yes		
+fixture/light/lamppost	lamp post	yes		
+fixture/light/lamppost/street	street lamp	yes		
+fixture/light/lantern	lantern post	yes		
+fixture/machine	machine	yes		
+fixture/machine/cask	cask	yes		
+fixture/machine/millstone	millstone	yes		
+fixture/nature	natural feature	yes		
+fixture/nature/beehive	beehive	yes		
+fixture/nature/beehive/box	bee box	yes		
+fixture/nature/boulder	boulder	yes		
+fixture/nature/briar	briar	yes		
+fixture/nature/briar/sprout	briar sprout	no		
+fixture/nature/briar/sprout/hedge	the knight's hedge	no		
+fixture/nature/burrow	slime burrow	yes	3x3	
+fixture/nature/dead_tree	dead tree	yes		
+fixture/nature/dead_wheat	dead wheat	no		
+fixture/nature/ferns	ferns	no		
+fixture/nature/flowers	wildflowers	no		
+fixture/nature/haystack	haystack	yes		
+fixture/nature/leaves	fallen leaves	no		
+fixture/nature/logpile	log pile	yes		
+fixture/nature/logpile/stack	firewood	yes		
+fixture/nature/mist	bank of mist	yes		
+fixture/nature/moss	moss	no		
+fixture/nature/mushroom_ring	mushroom ring	no		
+fixture/nature/pebbles	pebbles	no		
+fixture/nature/plant	potted plant	yes		
+fixture/nature/reeds	reeds	no		
+fixture/nature/salt_pan	salt pan	no		
+fixture/nature/soot	soot	no		
+fixture/nature/spentvein	spent vein	yes		
+fixture/nature/spentvein/coal	spent coal seam	yes		
+fixture/nature/spentvein/gold	spent gold vein	yes		
+fixture/nature/spentvein/iron	spent iron vein	yes		
+fixture/nature/stump	stump	yes		
+fixture/nature/tuft	grass tuft	no		
+fixture/nature/vein	ore vein	yes		
+fixture/nature/vein/coal	coal seam	yes		
+fixture/nature/vein/gold	gold vein	yes		
+fixture/nature/vein/iron	iron vein	yes		
+fixture/nature/waterfall	waterfall	no		3
+fixture/nature/web	cobweb	no		
+fixture/orchard	orchard tree	yes		
+fixture/orchard/apple_fruiting	apple tree in fruit	yes		
+fixture/orchard/apple_sapling	apple sapling	no		
+fixture/orchard/apple_tree	apple tree	yes		
+fixture/remains	remains	no		
+fixture/remains/body	body	no		
+fixture/remains/bones	bones	no		
+fixture/remains/dust	a heap of grey dust	no		
+fixture/remains/robed	one of the white-robed	no		
+fixture/remains/robed/kneeling	one of the white-robed, kneeling	no		
+fixture/remains/standing	one of the Standing	yes		
+fixture/remains/standing/a	one of the Standing	yes		
+fixture/remains/standing/b	one of the Standing	yes		
+fixture/remains/standing/c	one of the Standing	yes		
+fixture/sacred	sacred place	yes		
+fixture/sacred/altar	altar	yes		
+fixture/sacred/altar/hearth	stone hearth	yes	3x1	
+fixture/sacred/altar/high	high altar	yes	3x1	
+fixture/sacred/bearer_statue	a statue of a Seal-bearer	yes		
+fixture/sacred/bier	Astra's bier	yes	3x1	
+fixture/sacred/cross	processional cross	yes		
+fixture/sacred/font	font	yes		
+fixture/sacred/grave_post	a grave-post	yes		
+fixture/sacred/gravestone	gravestone	yes		
+fixture/sacred/hanging_pan	a pan of the Black Balance	yes	2x1	
+fixture/sacred/holy_wood	The Holy Wood	yes		
+fixture/sacred/instrument_niche	a niche of the Holiest	yes		
+fixture/sacred/lance_altar	The altar of the Lance	yes	2x1	
+fixture/sacred/lectern	lectern	yes		
+fixture/sacred/nail_post	a nailed doorpost	yes		
+fixture/sacred/niche	a niche of the white-robed	yes		
+fixture/sacred/niche/empty	an empty niche	yes		
+fixture/sacred/organ	organ	yes	3x1	
+fixture/sacred/pulpit	pulpit	yes		
+fixture/sacred/rail	altar rail	yes		
+fixture/sacred/red_channel	red channel	no		
+fixture/sacred/red_channel/black	black channel	no		
+fixture/sacred/red_channel/dust	grey channel	no		
+fixture/sacred/red_channel/thorn	thorn-grown channel	no		
+fixture/sacred/red_channel/white	white channel	no		
+fixture/sacred/reliquary	reliquary	yes		
+fixture/sacred/robe_pole	a robe on a pole	yes		
+fixture/sacred/saint	statue of a saint	yes		
+fixture/sacred/sarcophagus	sarcophagus	yes	1x2	
+fixture/sacred/scourging_post	The Scourging Post	yes		
+fixture/sacred/seal_stone	five-wound shrine stone	yes		
+fixture/sacred/shroud	The Shroud of the Translation	yes		
+fixture/sacred/statue	statue	yes		
+fixture/sacred/statue/martyr	statue of Astra the First Martyr	yes		
+fixture/sacred/sword	planted sword	yes		
+fixture/sacred/tomb	tomb	yes	1x2	
+fixture/sacred/waypoint	waypoint statue	yes		
+fixture/sacred/wayshrine	wayside shrine	yes		1
+fixture/sacred/wayshrine/crown	Shrine of the Crown	yes		1
+fixture/sacred/wayshrine/lance	Shrine of the Lance	yes		1
+fixture/sacred/wayshrine/nails	Shrine of the Nails	yes		1
+fixture/sacred/wayshrine/scales	Shrine of the Scales	yes		1
+fixture/sacred/wayshrine/scourge	Shrine of the Pillar	yes		1
+fixture/sacred/weight_of_sin	the Weight of Sin	yes		
+fixture/sacred/whipping_post	whipping post	yes		
+fixture/scale/great	the great scale of Fairweight	yes	3x1	
+fixture/scale/wayside	a wayside scale	yes		
+fixture/scarecrow	scarecrow	yes		
+fixture/sign	sign	yes		2
+fixture/sign/noticeboard	notice board	yes		2
+fixture/sign/questboard	commission board	yes		2
+fixture/standard	standard	yes		
+fixture/standard/red	standard of the Red Host	yes		
+fixture/tent	tent	yes	3x3	
+fixture/tent/pavilion	pavilion	yes	3x3	
+fixture/tent/torn	torn tent	yes	3x3	
+fixture/water	water source	yes		
+fixture/water/fountain	fountain	yes		
+fixture/water/trough	trough	yes		
+fixture/water/well	well	yes		
+fixture/water/well/dug	dug well	yes		
+fixture/water/well/square	well head	yes	2x1	
+item	item	no		
+item/armor	armor	no		
+item/armor/breastplate	Breastplate	no		
+item/armor/breastplate/altar_highland_breastplate	Highland Breastplate	no		
+item/armor/breastplate/altar_reliquary_cuirass	Reliquary Cuirass	no		
+item/armor/breastplate/altar_white_plate	White Plate	no		
+item/armor/breastplate/ashguard	Ashguard Plate	no		
+item/armor/breastplate/carapace	Carapace Plate	no		
+item/armor/breastplate/frostfang_coastwatch_cuirass	Coastwatch Cuirass	no		
+item/armor/breastplate/frostfang_frostfang_breastplate	Frostfang Breastplate	no		
+item/armor/breastplate/frostfang_thorn_knight_s_cuirass	Thorn Knight's Cuirass	no		
+item/armor/breastplate/holy_gilt_cuirass	Gilt Cuirass	no		
+item/armor/breastplate/holy_hallowed_breastplate	Hallowed Breastplate	no		
+item/armor/breastplate/palefen_bog_iron_cuirass	Bog-Iron Cuirass	no		
+item/armor/breastplate/palefen_fenland_breastplate	Fenland Breastplate	no		
+item/armor/breastplate/redmarch_lamellar_cuirass	Lamellar Cuirass	no		
+item/armor/breastplate/redmarch_redmarch_breastplate	Redmarch Breastplate	no		
+item/armor/breastplate/redmarch_scale_hauberk	Scale Hauberk	no		
+item/armor/breastplate/redorder	Red Order Plate	no		
+item/armor/breastplate/reinholder	Reinholder's Plate	no		
+item/armor/breastplate/stoneheart	Stoneheart Plate	no		
+item/armor/breastplate/thornward	Thornward Plate	no		
+item/armor/breastplate/tithe_brigandine	Brigandine	no		
+item/armor/breastplate/tithe_vale_breastplate	Vale Breastplate	no		
+item/armor/breastplate/wardens	Warden's Hauberk	no		
+item/armor/breastplate/watch	Rowan's Old Hauberk	no		
+item/armor/helmet	Helmet	no		
+item/armor/helmet/altar_highland_helmet	Highland Helmet	no		
+item/armor/helmet/altar_white_helm	White Helm	no		
+item/armor/helmet/ashguard	Ashguard Helm	no		
+item/armor/helmet/frostfang_frostfang_helmet	Frostfang Helmet	no		
+item/armor/helmet/frostfang_fur_lined_helm	Fur-Lined Helm	no		
+item/armor/helmet/frostfang_thorn_knight_s_helm	Thorn Knight's Helm	no		
+item/armor/helmet/holy_gilded_sallet	Gilded Sallet	no		
+item/armor/helmet/holy_hallowed_helmet	Hallowed Helmet	no		
+item/armor/helmet/lashmark	Company Helm	no		
+item/armor/helmet/palefen_fenland_helmet	Fenland Helmet	no		
+item/armor/helmet/palefen_rusted_barbute	Rusted Barbute	no		
+item/armor/helmet/redmarch_banded_helm	Banded Helm	no		
+item/armor/helmet/redmarch_horsehair_crested_helm	Horsehair-Crested Helm	no		
+item/armor/helmet/redmarch_redmarch_helmet	Redmarch Helmet	no		
+item/armor/helmet/reinholder	Reinholder's Helm	no		
+item/armor/helmet/thornward	Thornward Helm	no		
+item/armor/helmet/tithe_kettle_hat	Kettle Hat	no		
+item/armor/helmet/tithe_vale_helmet	Vale Helmet	no		
+item/armor/helmet/wardenhelm	The Warden's Helm	no		
+item/armor/helmet/wardens	Warden's Helm	no		
+item/armor/helmet/watch	Watch Kettle Hat	no		
+item/armor/jerkin	Jerkin	no		
+item/armor/jerkin/altar_goatskin_jerkin	Goatskin Jerkin	no		
+item/armor/jerkin/altar_highland_jerkin	Highland Jerkin	no		
+item/armor/jerkin/ashenwatch	Ashen Watch Jerkin	no		
+item/armor/jerkin/fenwalker	Fenwalker's Eelskin	no		
+item/armor/jerkin/frostfang_elkhide_jerkin	Elkhide Jerkin	no		
+item/armor/jerkin/frostfang_frostfang_jerkin	Frostfang Jerkin	no		
+item/armor/jerkin/frostfang_sealskin_jerkin	Sealskin Jerkin	no		
+item/armor/jerkin/gelhide	Gelhide Vest	no		
+item/armor/jerkin/holy_hallowed_jerkin	Hallowed Jerkin	no		
+item/armor/jerkin/holy_pilgrim_s_jerkin	Pilgrim's Jerkin	no		
+item/armor/jerkin/palefen_eelskin_jerkin	Eelskin Jerkin	no		
+item/armor/jerkin/palefen_fenland_jerkin	Fenland Jerkin	no		
+item/armor/jerkin/redmarch_redmarch_jerkin	Redmarch Jerkin	no		
+item/armor/jerkin/redmarch_saddle_leather_jerkin	Saddle-Leather Jerkin	no		
+item/armor/jerkin/tithe_dust_rider_s_jerkin	Dust-Rider's Jerkin	no		
+item/armor/jerkin/tithe_vale_jerkin	Vale Jerkin	no		
+item/armor/parrying_dagger	Parrying Dagger	no		
+item/armor/parrying_dagger/palefen_nail_parrier	Nail Parrier	no		
+item/armor/parrying_dagger/redmarch_main_gauche	Main-Gauche	no		
+item/armor/pauldrons	Pauldrons	no		
+item/armor/pauldrons/altar_highland_pauldrons	Highland Pauldrons	no		
+item/armor/pauldrons/altar_snow_goat_spaulders	Snow-Goat Spaulders	no		
+item/armor/pauldrons/ashguard	Ashguard Pauldrons	no		
+item/armor/pauldrons/frostfang_frostfang_pauldrons	Frostfang Pauldrons	no		
+item/armor/pauldrons/frostfang_wolfskin_spaulders	Wolfskin Spaulders	no		
+item/armor/pauldrons/holy_hallowed_pauldrons	Hallowed Pauldrons	no		
+item/armor/pauldrons/holy_halo_spaulders	Halo Spaulders	no		
+item/armor/pauldrons/lashmark	Captain's Pauldrons	no		
+item/armor/pauldrons/palefen_crow_feather_mantle	Crow-Feather Mantle	no		
+item/armor/pauldrons/palefen_fenland_pauldrons	Fenland Pauldrons	no		
+item/armor/pauldrons/redmarch_redmarch_pauldrons	Redmarch Pauldrons	no		
+item/armor/pauldrons/redmarch_riveted_spaulders	Riveted Spaulders	no		
+item/armor/pauldrons/redorder	Red Order Pauldrons	no		
+item/armor/pauldrons/reinholder	Reinholder's Pauldrons	no		
+item/armor/pauldrons/thornward	Thornward Pauldrons	no		
+item/armor/pauldrons/tithe_copper_spaulders	Copper Spaulders	no		
+item/armor/pauldrons/tithe_vale_pauldrons	Vale Pauldrons	no		
+item/armor/pauldrons/wardens	Warden's Pauldrons	no		
+item/armor/pauldrons/watch	Militia Pauldrons	no		
+item/armor/quiver	Quiver	no		
+item/armor/quiver/frostfang_birchbark_quiver	Birchbark Quiver	no		
+item/armor/quiver/holy_hall_archer_s_quiver	Hall Archer's Quiver	no		
+item/armor/quiver/palefen_reed_quiver	Reed Quiver	no		
+item/armor/quiver/redmarch_horse_archer_s_quiver	Horse-Archer's Quiver	no		
+item/armor/quiver/tithe_toll_guard_s_quiver	Toll-Guard's Quiver	no		
+item/armor/rosary	Rosary	no		
+item/armor/scabbard	Scabbard	no		
+item/armor/tome	Tome	no		
+item/armor/tome/altar_antiphoner	Antiphoner	no		
+item/armor/tome/altar_psalter	Psalter	no		
+item/armor/tome/frostfang_book_of_rime	Book of Rime	no		
+item/armor/tome/holy_breviary	Breviary	no		
+item/armor/tome/palefen_book_of_the_unquiet	Book of the Unquiet	no		
+item/armor/tome/redmarch_field_manual_of_the_march	Field Manual of the March	no		
+item/armor/tome/tithe_ledger_of_weights	Ledger of Weights	no		
+item/clothing	clothing	no		
+item/clothing/belt	Belt	no		
+item/clothing/belt/almoner	Miller's Apron	no		
+item/clothing/belt/altar_cincture	Cincture	no		
+item/clothing/belt/altar_highland_belt	Highland Belt	no		
+item/clothing/belt/ashenwatch	Ashen Watch Belt	no		
+item/clothing/belt/ashguard	Ashguard Belt	no		
+item/clothing/belt/blackbalance	Black Balance Cincture	no		
+item/clothing/belt/chalkstair	Novice's Rope	no		
+item/clothing/belt/curia	Cincture of the Curia	no		
+item/clothing/belt/elect	Cincture of the Elect	no		
+item/clothing/belt/fenwalker	Fenwalker's Rope	no		
+item/clothing/belt/fiveseals	Cord of the Second Seal	no		
+item/clothing/belt/frostfang_frostfang_belt	Frostfang Belt	no		
+item/clothing/belt/frostfang_netmender_s_belt	Netmender's Belt	no		
+item/clothing/belt/gravelamp	Lamp-hook Belt	no		
+item/clothing/belt/holy_hallowed_belt	Hallowed Belt	no		
+item/clothing/belt/holy_scrip_belt	Scrip Belt	no		
+item/clothing/belt/lastdoor	Belt Left at the Door	no		
+item/clothing/belt/lightened	Lightened Cord	no		
+item/clothing/belt/palefen_fenland_belt	Fenland Belt	no		
+item/clothing/belt/palefen_rosary_belt	Rosary Belt	no		
+item/clothing/belt/pilgrims	Pilgrim's Rope Belt	no		
+item/clothing/belt/pitman	Pitman's Belt	no		
+item/clothing/belt/redmarch_lash_cord_girdle	Lash-Cord Girdle	no		
+item/clothing/belt/redmarch_redmarch_belt	Redmarch Belt	no		
+item/clothing/belt/redmarch_sword_belt	Sword Belt	no		
+item/clothing/belt/redorder	Red Order Cincture	no		
+item/clothing/belt/reinholder	Reinholder's Girdle	no		
+item/clothing/belt/sparkcord	Sparkcord Sash	no		
+item/clothing/belt/thornward	Thornward Girdle	no		
+item/clothing/belt/tithe_moneybelt	Moneybelt	no		
+item/clothing/belt/tithe_vale_belt	Vale Belt	no		
+item/clothing/belt/tuskbelt	Tusked Belt	no		
+item/clothing/belt/wardens	Warden's Belt	no		
+item/clothing/belt/watch	Watch Belt	no		
+item/clothing/belt/whiterobed	Girdle of the White-Robed	no		
+item/clothing/boots	Boots	no		
+item/clothing/boots/altar_climbing_boots	Climbing Boots	no		
+item/clothing/boots/altar_highland_boots	Highland Boots	no		
+item/clothing/boots/ashenwatch	Ashen Watch Boots	no		
+item/clothing/boots/ashguard	Ashguard Greaves	no		
+item/clothing/boots/batwing	Batwing Slippers	no		
+item/clothing/boots/blackbalance	Black Balance Slippers	no		
+item/clothing/boots/chalkstair	Stair Sandals	no		
+item/clothing/boots/curia	Shoes of the Curia	no		
+item/clothing/boots/elect	Slippers of the Elect	no		
+item/clothing/boots/fenwalker	Fenwalker's Stilt-boots	no		
+item/clothing/boots/fiveseals	Spur of the Fourth Seal	no		
+item/clothing/boots/frostfang_ford_wader_boots	Ford-Wader Boots	no		
+item/clothing/boots/frostfang_frostfang_boots	Frostfang Boots	no		
+item/clothing/boots/frostfang_sealskin_boots	Sealskin Boots	no		
+item/clothing/boots/holy_hallowed_boots	Hallowed Boots	no		
+item/clothing/boots/holy_pilgrim_sandals	Pilgrim Sandals	no		
+item/clothing/boots/lastdoor	Boots Left at the Door	no		
+item/clothing/boots/lightened	Lightened Shoes	no		
+item/clothing/boots/palefen_bog_waders	Bog Waders	no		
+item/clothing/boots/palefen_fenland_boots	Fenland Boots	no		
+item/clothing/boots/pilgrims	Pilgrim's Road-boots	no		
+item/clothing/boots/pitman	Pitman's Boots	no		
+item/clothing/boots/redmarch_hobnailed_boots	Hobnailed Boots	no		
+item/clothing/boots/redmarch_redmarch_boots	Redmarch Boots	no		
+item/clothing/boots/redmarch_riding_boots	Riding Boots	no		
+item/clothing/boots/redorder	Red Order Greaves	no		
+item/clothing/boots/reinholder	Reinholder's Greaves	no		
+item/clothing/boots/rimejelly	Rimejelly Boots	no		
+item/clothing/boots/second	Slippers of the Second	no		
+item/clothing/boots/thornward	Thornward Greaves	no		
+item/clothing/boots/tithe	Tithe Rider's Boots	no		
+item/clothing/boots/tithe_salt_crusted_boots	Salt-Crusted Boots	no		
+item/clothing/boots/tithe_vale_boots	Vale Boots	no		
+item/clothing/boots/turnedback	Boots of One Who Turned Back	no		
+item/clothing/boots/vigil	Vigil Shoes	no		
+item/clothing/boots/wardens	Warden's Greaves	no		
+item/clothing/boots/watch	Watch Boots	no		
+item/clothing/boots/whiterobed	Foot-wrappings of the White-Robed	no		
+item/clothing/boots/wildwood	Coppice Boots	no		
+item/clothing/cloak	Cloak	no		
+item/clothing/cloak/almoner	Almoner's Shawl	no		
+item/clothing/cloak/altar_alb_mantle	Alb Mantle	no		
+item/clothing/cloak/altar_highland_cloak	Highland Cloak	no		
+item/clothing/cloak/altar_storm_cloak	Storm Cloak	no		
+item/clothing/cloak/ashenwatch	Ashen Watch Cloak	no		
+item/clothing/cloak/blackbalance	Black Balance Stole	no		
+item/clothing/cloak/chalkstair	Bearer's Mantle	no		
+item/clothing/cloak/curia	Cope of the Curia	no		
+item/clothing/cloak/elect	Stole of the Elect	no		
+item/clothing/cloak/fenwalker	Fenwalker's Reed Cape	no		
+item/clothing/cloak/ferryman	Hedda's Shawl	no		
+item/clothing/cloak/frostfang_fisher_s_oilcloak	Fisher's Oilcloak	no		
+item/clothing/cloak/frostfang_frostfang_cloak	Frostfang Cloak	no		
+item/clothing/cloak/frostfang_thornweave_cloak	Thornweave Cloak	no		
+item/clothing/cloak/frostfang_wolf_fur_cloak	Wolf-Fur Cloak	no		
+item/clothing/cloak/gravelamp	Gravelamp Mantle	no		
+item/clothing/cloak/holy_cope	Cope	no		
+item/clothing/cloak/holy_hallowed_cloak	Hallowed Cloak	no		
+item/clothing/cloak/holy_pilgrim_s_cloak	Pilgrim's Cloak	no		
+item/clothing/cloak/lightened	Lightened Shawl	no		
+item/clothing/cloak/palefen_fenland_cloak	Fenland Cloak	no		
+item/clothing/cloak/palefen_fogweave_cloak	Fogweave Cloak	no		
+item/clothing/cloak/palefen_mourning_shroud	Mourning Shroud	no		
+item/clothing/cloak/pilgrims	Pilgrim's Mantle	no		
+item/clothing/cloak/redmarch_felt_saddle_cloak	Felt Saddle-Cloak	no		
+item/clothing/cloak/redmarch_red_campaign_cloak	Red Campaign Cloak	no		
+item/clothing/cloak/redmarch_redmarch_cloak	Redmarch Cloak	no		
+item/clothing/cloak/second	Shawl of the Second	no		
+item/clothing/cloak/tidecloak	Tideslick Cloak	no		
+item/clothing/cloak/tithe	Tithe Rider's Mantle	no		
+item/clothing/cloak/tithe_dust_veil	Dust Veil	no		
+item/clothing/cloak/tithe_sackcloth_mantle	Sackcloth Mantle	no		
+item/clothing/cloak/tithe_vale_cloak	Vale Cloak	no		
+item/clothing/cloak/turnedback	Cloak of One Who Turned Back	no		
+item/clothing/cloak/vigil	Cloak of the Dawn Vigil	no		
+item/clothing/cloak/whiterobed	Mantle of the White-Robed	no		
+item/clothing/cloak/wildwood	Hilde's Oilskin	no		
+item/clothing/cloak/wolfpelt	Wolfpelt Mantle	no		
+item/clothing/gloves	Gloves	no		
+item/clothing/gloves/almoner	Almoner's Mittens	no		
+item/clothing/gloves/altar_highland_gloves	Highland Gloves	no		
+item/clothing/gloves/altar_vestment_gloves	Vestment Gloves	no		
+item/clothing/gloves/ashenwatch	Ashen Watch Gloves	no		
+item/clothing/gloves/ashguard	Ashguard Gauntlets	no		
+item/clothing/gloves/blackbalance	Black Balance Gloves	no		
+item/clothing/gloves/chalkstair	Bearer's Gloves	no		
+item/clothing/gloves/curia	Gloves of the Curia	no		
+item/clothing/gloves/elect	Gloves of the Elect	no		
+item/clothing/gloves/emberjelly	Emberjelly Gloves	no		
+item/clothing/gloves/fenwalker	Fenwalker's Grips	no		
+item/clothing/gloves/frostfang_frostfang_gloves	Frostfang Gloves	no		
+item/clothing/gloves/frostfang_northern_mittens	Northern Mittens	no		
+item/clothing/gloves/gravelamp	Sexton's Gloves	no		
+item/clothing/gloves/holy_hall_silk_gloves	Hall Silk Gloves	no		
+item/clothing/gloves/holy_hallowed_gloves	Hallowed Gloves	no		
+item/clothing/gloves/lashmark	Surgeon's Gloves	no		
+item/clothing/gloves/lastdoor	Gloves Left at the Door	no		
+item/clothing/gloves/lightened	Lightened Gloves	no		
+item/clothing/gloves/palefen_fenland_gloves	Fenland Gloves	no		
+item/clothing/gloves/palefen_gravedigger_s_gloves	Gravedigger's Gloves	no		
+item/clothing/gloves/pilgrims	Pilgrim's Gloves	no		
+item/clothing/gloves/pitman	Pitman's Mitts	no		
+item/clothing/gloves/redmarch_archer_s_glove	Archer's Glove	no		
+item/clothing/gloves/redmarch_redmarch_gloves	Redmarch Gloves	no		
+item/clothing/gloves/redmarch_rider_s_gauntlets	Rider's Gauntlets	no		
+item/clothing/gloves/redorder	Red Order Gauntlets	no		
+item/clothing/gloves/reinholder	Reinholder's Gauntlets	no		
+item/clothing/gloves/reliquary	Keeper's Linen Gloves	no		
+item/clothing/gloves/silkspinner	Silkspinner Gloves	no		
+item/clothing/gloves/thornward	Thornward Gauntlets	no		
+item/clothing/gloves/tithe	Tithe Rider's Bracers	no		
+item/clothing/gloves/tithe_reaper_s_gloves	Reaper's Gloves	no		
+item/clothing/gloves/tithe_vale_gloves	Vale Gloves	no		
+item/clothing/gloves/vigil	Vigil Mittens	no		
+item/clothing/gloves/wardens	Warden's Gauntlets	no		
+item/clothing/gloves/watch	Watch Gauntlets	no		
+item/clothing/gloves/whiterobed	Wrappings of the White-Robed	no		
+item/clothing/hat	Hat	no		
+item/clothing/hat/altar_abbot_s_mitre	Abbot's Mitre	no		
+item/clothing/hat/altar_highland_bonnet	Highland Bonnet	no		
+item/clothing/hat/altar_highland_hat	Highland Hat	no		
+item/clothing/hat/frostfang_frostfang_hat	Frostfang Hat	no		
+item/clothing/hat/frostfang_fur_cap	Fur Cap	no		
+item/clothing/hat/holy_cardinal_s_biretta	Cardinal's Biretta	no		
+item/clothing/hat/holy_hallowed_hat	Hallowed Hat	no		
+item/clothing/hat/holy_pilgrim_s_hat	Pilgrim's Hat	no		
+item/clothing/hat/jellycrown	Crown of the Slime King	no		
+item/clothing/hat/lightened	Lightened Kerchief	no		
+item/clothing/hat/palefen_fenland_hat	Fenland Hat	no		
+item/clothing/hat/palefen_mourning_veil	Mourning Veil	no		
+item/clothing/hat/palefen_reed_hat	Reed Hat	no		
+item/clothing/hat/pilgrims	Pilgrim's Wide Hat	no		
+item/clothing/hat/pitman	Pitman's Lamp Cap	no		
+item/clothing/hat/redmarch_felt_steppe_cap	Felt Steppe Cap	no		
+item/clothing/hat/redmarch_redmarch_hat	Redmarch Hat	no		
+item/clothing/hat/sporecap	Sporecap Hat	no		
+item/clothing/hat/tithe_merchant_s_cap	Merchant's Cap	no		
+item/clothing/hat/tithe_straw_sunhat	Straw Sunhat	no		
+item/clothing/hat/tithe_vale_hat	Vale Hat	no		
+item/clothing/hat/wildwood	Burner's Felt Cap	no		
+item/clothing/hood	Hood	no		
+item/clothing/hood/altar_cowl	Cowl	no		
+item/clothing/hood/altar_highland_hood	Highland Hood	no		
+item/clothing/hood/ashenwatch	Ashen Watch Hood	no		
+item/clothing/hood/blackbalance	Black Balance Cowl	no		
+item/clothing/hood/curia	Cowl of the Curia	no		
+item/clothing/hood/fenwalker	Fenwalker's Hood	no		
+item/clothing/hood/frostfang	Frostfang Hood	no		
+item/clothing/hood/frostfang_snow_hood	Snow Hood	no		
+item/clothing/hood/gravelamp	Lamplighter's Hood	no		
+item/clothing/hood/holy_hallowed_hood	Hallowed Hood	no		
+item/clothing/hood/holy_penitent_s_hood	Penitent's Hood	no		
+item/clothing/hood/lastdoor	Hood Left at the Door	no		
+item/clothing/hood/palefen_fenland_hood	Fenland Hood	no		
+item/clothing/hood/palefen_sexton_s_hood	Sexton's Hood	no		
+item/clothing/hood/redmarch_redmarch_hood	Redmarch Hood	no		
+item/clothing/hood/redmarch_scout_s_hood	Scout's Hood	no		
+item/clothing/hood/redorder	Red Order Hood	no		
+item/clothing/hood/reliquary	Reliquary Cowl	no		
+item/clothing/hood/tithe	Tithe Rider's Hood	no		
+item/clothing/hood/tithe_gleaner_s_hood	Gleaner's Hood	no		
+item/clothing/hood/tithe_vale_hood	Vale Hood	no		
+item/clothing/hood/turnedback	Hood of One Who Turned Back	no		
+item/clothing/hood/vigil	Vigil Hood	no		
+item/clothing/hood/whiterobed	Veil of the White-Robed	no		
+item/clothing/robe	Robe	no		
+item/clothing/robe/altar_alb	Alb	no		
+item/clothing/robe/altar_highland_robe	Highland Robe	no		
+item/clothing/robe/altar_novice_s_robe	Novice's Robe	no		
+item/clothing/robe/blackbalance	Black Balance Cassock	no		
+item/clothing/robe/curia	Robe of the Curia	no		
+item/clothing/robe/elect	Robe Cut to Your Measure	no		
+item/clothing/robe/frostfang_frostfang_robe	Frostfang Robe	no		
+item/clothing/robe/frostfang_wool_habit	Wool Habit	no		
+item/clothing/robe/holy_chasuble	Chasuble	no		
+item/clothing/robe/holy_dalmatic	Dalmatic	no		
+item/clothing/robe/holy_hallowed_robe	Hallowed Robe	no		
+item/clothing/robe/lightened	Lightened Smock	no		
+item/clothing/robe/palefen_fenland_robe	Fenland Robe	no		
+item/clothing/robe/palefen_ossuary_keeper_s_robe	Ossuary Keeper's Robe	no		
+item/clothing/robe/pilgrims	Pilgrim's Habit	no		
+item/clothing/robe/redmarch_penitent_s_sackrobe	Penitent's Sackrobe	no		
+item/clothing/robe/redmarch_redmarch_robe	Redmarch Robe	no		
+item/clothing/robe/reliquary	Reliquary Robe	no		
+item/clothing/robe/tithe_tithe_collector_s_gown	Tithe-Collector's Gown	no		
+item/clothing/robe/tithe_vale_robe	Vale Robe	no		
+item/clothing/robe/whiterobed	Robe of the White-Robed	no		
+item/document	document	no		
+item/document/almanac	Almanac of the First Night	no		
+item/document/book	Book	no		
+item/document/book/altar_lives_of_the_saints	Lives of the Saints	no		
+item/document/book/altar_martyrology	Martyrology	no		
+item/document/book/altar_rule_of_the_abbey	Rule of the Abbey	no		
+item/document/book/frostfang_book_of_sea_shanties	Book of Sea Shanties	no		
+item/document/book/frostfang_saga_of_the_fords	Saga of the Fords	no		
+item/document/book/frostfang_tide_almanac	Tide Almanac	no		
+item/document/book/holy_book_of_the_five_sufferings	Book of the Five Sufferings	no		
+item/document/book/holy_hymnal	Hymnal	no		
+item/document/book/holy_pilgrim_s_guide_to_the_city	Pilgrim's Guide to the City	no		
+item/document/book/holy_psalms_of_the_dawn	Psalms of the Dawn	no		
+item/document/book/palefen_book_of_hours	Book of Hours	no		
+item/document/book/palefen_register_of_the_dead	Register of the Dead	no		
+item/document/book/redmarch_chronicle_of_the_long_war	Chronicle of the Long War	no		
+item/document/book/redmarch_drill_book	Drill-Book	no		
+item/document/book/redmarch_roll_of_the_fallen	Roll of the Fallen	no		
+item/document/book/tithe_almanac_of_harvests	Almanac of Harvests	no		
+item/document/book/tithe_book_of_tolls	Book of Tolls	no		
+item/document/book/tithe_ledger	Ledger	no		
+item/document/letter	Letter	no		
+item/document/letter/altar_indulgence	Indulgence	no		
+item/document/letter/frostfang_fisherman_s_letter	Fisherman's Letter	no		
+item/document/letter/holy_letter_of_safe_conduct	Letter of Safe Conduct	no		
+item/document/letter/holy_pilgrim_s_testimonial	Pilgrim's Testimonial	no		
+item/document/letter/palefen_death_notice	Death Notice	no		
+item/document/letter/palefen_unsent_letter	Unsent Letter	no		
+item/document/letter/redmarch_dispatch	Dispatch	no		
+item/document/letter/redmarch_letter_from_the_front	Letter from the Front	no		
+item/document/letter/tithe_bill_of_sale	Bill of Sale	no		
+item/document/letter/tithe_promissory_note	Promissory Note	no		
+item/document/map	Map	no		
+item/document/map/altar_map_of_the_catacombs	Map of the Catacombs	no		
+item/document/map/frostfang_chart_of_the_fjords	Chart of the Fjords	no		
+item/document/map/frostfang_pine_road_map	Pine-Road Map	no		
+item/document/map/holy_map_of_the_holy_city	Map of the Holy City	no		
+item/document/map/palefen_chart_of_the_mires	Chart of the Mires	no		
+item/document/map/redmarch_campaign_map	Campaign Map	no		
+item/document/map/tithe_caravan_route_map	Caravan Route Map	no		
+item/document/proclamation	Proclamation of the Pilgrimage	no		
+item/document/road_pass	A Road Pass	no		
+item/document/scroll	Scroll	no		
+item/document/scroll/altar_illuminated_scroll	Illuminated Scroll	no		
+item/document/scroll/frostfang_scroll_of_rime	Scroll of Rime	no		
+item/document/scroll/holy_bull_of_the_holy_see	Bull of the Holy See	no		
+item/document/scroll/palefen_litany_of_rest	Litany of Rest	no		
+item/document/scroll/redmarch_muster_scroll	Muster Scroll	no		
+item/document/scroll/tithe_writ_of_tithe	Writ of Tithe	no		
+item/document/skillbook	Skill Book	no		
+item/document/writ_of_relief	Writ of Relief	no		
+item/flower/orchid	Orchid	no		
+item/flower/rose	Rose	no		
+item/flower/sunflower	Sunflower	no		
+item/flower/sunrose	Sunrose	no		
+item/flower/tulip	Tulip	no		
+item/food	food	no		
+item/food/ale	Mug of Ale	no		
+item/food/ale/altar_monk_s_ale	Monk's Ale	no		
+item/food/ale/frostfang_juniper_ale	Juniper Ale	no		
+item/food/ale/holy_pilgrim_s_ale	Pilgrim's Ale	no		
+item/food/ale/palefen_peat_ale	Peat Ale	no		
+item/food/ale/redmarch_kumis	Kumis	no		
+item/food/ale/tithe_small_beer	Small Beer	no		
+item/food/apple	Apple	no		
+item/food/apple/altar_highland_pear	Highland Pear	no		
+item/food/apple/frostfang_crab_apple	Crab Apple	no		
+item/food/apple/holy_candied_apple	Candied Apple	no		
+item/food/apple/palefen_medlar	Medlar	no		
+item/food/apple/redmarch_sun_dried_apricot	Sun-Dried Apricot	no		
+item/food/apple/tithe_dried_apple_rings	Dried Apple Rings	no		
+item/food/berries	Berries	no		
+item/food/berries/altar_juniper_berries	Juniper Berries	no		
+item/food/berries/frostfang_cloudberries	Cloudberries	no		
+item/food/berries/frostfang_lingonberries	Lingonberries	no		
+item/food/berries/holy_candied_cherries	Candied Cherries	no		
+item/food/berries/palefen_cranberries	Cranberries	no		
+item/food/berries/palefen_sloes	Sloes	no		
+item/food/berries/redmarch_rosehips	Rosehips	no		
+item/food/berries/tithe_dried_currants	Dried Currants	no		
+item/food/blueberry	Blueberries	no		
+item/food/bread	Bread	no		
+item/food/bread/altar_monastery_loaf	Monastery Loaf	no		
+item/food/bread/altar_wafer	Wafer	no		
+item/food/bread/frostfang_rye_bannock	Rye Bannock	no		
+item/food/bread/frostfang_seed_crispbread	Seed Crispbread	no		
+item/food/bread/holy_pilgrim_s_loaf	Pilgrim's Loaf	no		
+item/food/bread/holy_saffron_bun	Saffron Bun	no		
+item/food/bread/palefen_funeral_bread	Funeral Bread	no		
+item/food/bread/palefen_soul_cake	Soul Cake	no		
+item/food/bread/redmarch_ash_baked_flatbread	Ash-Baked Flatbread	no		
+item/food/bread/redmarch_hardtack	Hardtack	no		
+item/food/bread/tithe_barley_loaf	Barley Loaf	no		
+item/food/bread/tithe_chaff_bread	Chaff Bread	no		
+item/food/bread/tithe_millet_cake	Millet Cake	no		
+item/food/carrot	Carrot	no		
+item/food/cauliflower	Cauliflower	no		
+item/food/cheese	Cheese	no		
+item/food/cheese/altar_highland_goat_cheese	Highland Goat Cheese	no		
+item/food/cheese/frostfang_ewe_s_whey_cheese	Ewe's Whey Cheese	no		
+item/food/cheese/frostfang_smoked_goat_cheese	Smoked Goat Cheese	no		
+item/food/cheese/holy_pilgrim_s_cheese	Pilgrim's Cheese	no		
+item/food/cheese/redmarch_mare_s_curd	Mare's Curd	no		
+item/food/cheese/tithe_salted_curd	Salted Curd	no		
+item/food/chicken/cooked	Roast Chicken	no		
+item/food/chicken/cooked/frostfang_roast_grouse	Roast Grouse	no		
+item/food/chicken/cooked/holy_roast_capon	Roast Capon	no		
+item/food/chicken/cooked/redmarch_bustard_roast	Bustard Roast	no		
+item/food/chicken/cooked/tithe_market_fowl	Market Fowl	no		
+item/food/chicken/raw	Raw Chicken	no		
+item/food/cider	Cider	no		
+item/food/corn	Corn	no		
+item/food/egg	Egg	no		
+item/food/egg/boiled	Boiled Egg	no		
+item/food/egg/raw	Egg	no		
+item/food/eggplant	Eggplant	no		
+item/food/fish	Fish	no		
+item/food/fish/carp	Golden Carp	no		
+item/food/fish/catfish	Catfish	no		
+item/food/fish/cooked	Grilled Fish	no		
+item/food/fish/cooked/altar_smoked_trout	Smoked Trout	no		
+item/food/fish/cooked/frostfang_smoked_herring	Smoked Herring	no		
+item/food/fish/cooked/frostfang_stockfish	Stockfish	no		
+item/food/fish/cooked/palefen_jellied_eel	Jellied Eel	no		
+item/food/fish/cooked/palefen_smoked_eel	Smoked Eel	no		
+item/food/fish/cooked/tithe_salted_mullet	Salted Mullet	no		
+item/food/fish/dawnscale	Dawnscale	no		
+item/food/fish/eel	Eel	no		
+item/food/fish/perch	Perch	no		
+item/food/fish/pike	Pike	no		
+item/food/fish/raw	Raw Fish	no		
+item/food/fish/raw/altar_mountain_trout	Mountain Trout	no		
+item/food/fish/raw/frostfang_arctic_char	Arctic Char	no		
+item/food/fish/raw/frostfang_cod	Cod	no		
+item/food/fish/raw/frostfang_herring	Herring	no		
+item/food/fish/raw/palefen_bream	Bream	no		
+item/food/fish/raw/palefen_tench	Tench	no		
+item/food/fish/raw/tithe_salt_lake_mullet	Salt-Lake Mullet	no		
+item/food/fish/sunfish	Sunfish	no		
+item/food/fruit_wine	Fruit Wine	no		
+item/food/honey	Honey Jar	no		
+item/food/honey/altar_abbey_honey	Abbey Honey	no		
+item/food/honey/frostfang_heather_honey	Heather Honey	no		
+item/food/honey/holy_honeycomb	Honeycomb	no		
+item/food/honey/palefen_fen_honey	Fen Honey	no		
+item/food/honey/redmarch_thistle_honey	Thistle Honey	no		
+item/food/honey/tithe_clover_honey	Clover Honey	no		
+item/food/meat	Meat	no		
+item/food/meat/cooked	Steak	no		
+item/food/meat/cooked/frostfang_roast_elk	Roast Elk	no		
+item/food/meat/cooked/redmarch_saddle_jerky	Saddle Jerky	no		
+item/food/meat/cooked/redmarch_spit_roast_mutton	Spit-Roast Mutton	no		
+item/food/meat/raw	Raw Beef	no		
+item/food/melon	Melon	no		
+item/food/mushroom	Mushroom	no		
+item/food/mushroom/raw	Mushroom	no		
+item/food/mushroom/raw/altar_snow_puffball	Snow Puffball	no		
+item/food/mushroom/raw/frostfang_chanterelle	Chanterelle	no		
+item/food/mushroom/raw/palefen_gravemoss_morel	Gravemoss Morel	no		
+item/food/mushroom/raw/palefen_pale_bonnet	Pale Bonnet	no		
+item/food/mushroom/roasted	Roasted Mushroom	no		
+item/food/parsnip	Parsnip	no		
+item/food/pepper	Hot Pepper	no		
+item/food/pie	Pie	no		
+item/food/pie/altar_lenten_pie	Lenten Pie	no		
+item/food/pie/frostfang_fish_pie	Fish Pie	no		
+item/food/pie/frostfang_lingonberry_tart	Lingonberry Tart	no		
+item/food/pie/holy_feast_day_pie	Feast-Day Pie	no		
+item/food/pie/palefen_eel_pie	Eel Pie	no		
+item/food/pie/redmarch_mutton_pie	Mutton Pie	no		
+item/food/pie/tithe_turnip_pasty	Turnip Pasty	no		
+item/food/potato	Potato	no		
+item/food/pumpkin	Pumpkin	no		
+item/food/radish	Radish	no		
+item/food/strawberry	Strawberry	no		
+item/food/tomato	Tomato	no		
+item/food/turnip	Turnip	no		
+item/food/wine	Wine Bottle	no		
+item/food/wine/altar_altar_wine	Altar Wine	no		
+item/food/wine/frostfang_crowberry_wine	Crowberry Wine	no		
+item/food/wine/holy_spiced_wine	Spiced Wine	no		
+item/food/wine/palefen_elderberry_wine	Elderberry Wine	no		
+item/food/wine/redmarch_bloodwine	Bloodwine	no		
+item/food/wine/tithe_raisin_wine	Raisin Wine	no		
+item/gem	Gem	no		
+item/gem/altar_white_opal	White Opal	no		
+item/gem/frostfang_sea_amber	Sea Amber	no		
+item/gem/holy_sunstone	Sunstone	no		
+item/gem/palefen_bog_pearl	Bog Pearl	no		
+item/gem/palefen_mourning_jet	Mourning Jet	no		
+item/gem/redmarch_bloodstone	Bloodstone	no		
+item/gem/redmarch_fire_agate	Fire Agate	no		
+item/gem/tithe_fool_s_gold	Fool's Gold	no		
+item/gem/tithe_salt_crystal	Salt Crystal	no		
+item/key	Key	no		
+item/key/altar_catacomb_key	Catacomb Key	no		
+item/key/altar_reliquary_key	Reliquary Key	no		
+item/key/frostfang_boathouse_key	Boathouse Key	no		
+item/key/granary	The Grain Guild's Key	no		
+item/key/holy_vestry_key	Vestry Key	no		
+item/key/palefen_crypt_key	Crypt Key	no		
+item/key/palefen_ossuary_key	Ossuary Key	no		
+item/key/redmarch_fort_gate_key	Fort Gate Key	no		
+item/key/tithe_granary_key	Granary Key	no		
+item/key/tithe_strongbox_key	Strongbox Key	no		
+item/light	light	no		
+item/light/candle	Candle	no		
+item/light/candle/altar_beeswax_taper	Beeswax Taper	no		
+item/light/candle/altar_vigil_candle	Vigil Candle	no		
+item/light/candle/frostfang_tallow_candle	Tallow Candle	no		
+item/light/candle/holy_dawn_candle	Dawn Candle	no		
+item/light/candle/holy_votive_candle	Votive Candle	no		
+item/light/candle/palefen_corpse_light_candle	Corpse-Light Candle	no		
+item/light/candle/palefen_mourning_candle	Mourning Candle	no		
+item/light/candle/redmarch_hour_candle	Hour Candle	no		
+item/light/candle/tithe_tithe_candle	Tithe Candle	no		
+item/light/lantern	Lantern	no		
+item/light/lantern/altar_cloister_lantern	Cloister Lantern	no		
+item/light/lantern/frostfang_storm_lantern	Storm Lantern	no		
+item/light/lantern/holy_gilt_lantern	Gilt Lantern	no		
+item/light/lantern/palefen_fen_lantern	Fen Lantern	no		
+item/light/lantern/palefen_ferryman_s_lantern	Ferryman's Lantern	no		
+item/light/lantern/redmarch_picket_lantern	Picket Lantern	no		
+item/light/lantern/tithe_weighhouse_lantern	Weighhouse Lantern	no		
+item/light/torch	Torch	no		
+item/light/torch/altar_catacomb_torch	Catacomb Torch	no		
+item/light/torch/frostfang_pitch_pine_torch	Pitch-Pine Torch	no		
+item/light/torch/holy_procession_torch	Procession Torch	no		
+item/light/torch/palefen_rushlight	Rushlight	no		
+item/light/torch/redmarch_signal_torch	Signal Torch	no		
+item/light/torch/tithe_chaff_torch	Chaff Torch	no		
+item/material	material	no		
+item/material/ash	Ash	no		
+item/material/bone	Bone	no		
+item/material/cloth	Bolt of Cloth	no		
+item/material/cloth/altar_white_linen	White Linen	no		
+item/material/cloth/frostfang_homespun	Homespun	no		
+item/material/cloth/holy_cloth_of_gold	Cloth of Gold	no		
+item/material/cloth/holy_vestment_silk	Vestment Silk	no		
+item/material/cloth/palefen_shroud_linen	Shroud Linen	no		
+item/material/cloth/redmarch_red_felt	Red Felt	no		
+item/material/cloth/tithe_market_linen	Market Linen	no		
+item/material/cloth/tithe_sackcloth	Sackcloth	no		
+item/material/coal	Coal	no		
+item/material/ectoplasm	Ectoplasm	no		
+item/material/feather	Feather	no		
+item/material/feather/altar_eyrie_feather	Eyrie Feather	no		
+item/material/feather/frostfang_gull_feather	Gull Feather	no		
+item/material/feather/palefen_crow_feather	Crow Feather	no		
+item/material/feather/redmarch_hawk_feather	Hawk Feather	no		
+item/material/feed	Animal Feed	no		
+item/material/fertilizer	Fertilizer	no		
+item/material/fireweed	Fireweed	no		
+item/material/flour	Flour	no		
+item/material/flower	Wildflower	no		
+item/material/frostcap	Frostcap	no		
+item/material/gold_ingot	Gold Ingot	no		
+item/material/gold_ore	Gold Ore	no		
+item/material/grass	Cut Grass	no		
+item/material/herb	Herb	no		
+item/material/herb/altar_hyssop	Hyssop	no		
+item/material/herb/altar_snow_lily	Snow Lily	no		
+item/material/herb/frostfang_angelica	Angelica	no		
+item/material/herb/frostfang_sea_wormwood	Sea Wormwood	no		
+item/material/herb/holy_frankincense	Frankincense	no		
+item/material/herb/holy_myrrh_resin	Myrrh Resin	no		
+item/material/herb/palefen_bog_myrtle	Bog Myrtle	no		
+item/material/herb/palefen_grave_nettle	Grave Nettle	no		
+item/material/herb/redmarch_steppe_sage	Steppe Sage	no		
+item/material/herb/tithe_saltwort	Saltwort	no		
+item/material/iron_ingot	Iron Ingot	no		
+item/material/iron_ore	Iron Ore	no		
+item/material/leather	Leather Hide	no		
+item/material/leather/altar_goatskin	Goatskin	no		
+item/material/leather/altar_vellum	Vellum	no		
+item/material/leather/frostfang_seal_hide	Seal Hide	no		
+item/material/leather/palefen_eelskin	Eelskin	no		
+item/material/leather/redmarch_horsehide	Horsehide	no		
+item/material/leather/tithe_mule_hide	Mule Hide	no		
+item/material/log	Log	no		
+item/material/log/frostfang_pine_log	Pine Log	no		
+item/material/log/palefen_bog_oak	Bog Oak	no		
+item/material/plank	Plank	no		
+item/material/salt	Salt	no		
+item/material/salt/altar_chalk_salt	Chalk Salt	no		
+item/material/salt/frostfang_sea_salt	Sea Salt	no		
+item/material/salt/palefen_grave_salt	Grave Salt	no		
+item/material/salt/redmarch_red_salt	Red Salt	no		
+item/material/salt/tithe_flat_salt	Flat Salt	no		
+item/material/salt/tithe_rock_salt	Rock Salt	no		
+item/material/salt/tithe_salt_bloom	Salt Bloom	no		
+item/material/slime_gel	Slime Gel	no		
+item/material/steel_bar	Steel Bar	no		
+item/material/stick	Stick	no		
+item/material/stone	Stone	no		
+item/material/venom_sac	Venom Sac	no		
+item/material/wax	Wax	no		
+item/material/wax/altar_abbey_beeswax	Abbey Beeswax	no		
+item/material/wax/frostfang_bayberry_wax	Bayberry Wax	no		
+item/material/wax/holy_votive_wax	Votive Wax	no		
+item/material/wax/palefen_moth_wax	Moth Wax	no		
+item/material/wax/redmarch_sealing_wax	Sealing Wax	no		
+item/material/wax/tithe_tally_wax	Tally Wax	no		
+item/material/wheat	Wheat	no		
+item/material/wool	Wool	no		
+item/material/wool/altar_highland_wool	Highland Wool	no		
+item/material/wool/frostfang_island_fleece	Island Fleece	no		
+item/material/wool/redmarch_fat_tail_fleece	Fat-Tail Fleece	no		
+item/material/wool/tithe_dust_grey_fleece	Dust-Grey Fleece	no		
+item/misc	misc	no		
+item/misc/bait	Bait	no		
+item/misc/bell	Bell	no		
+item/misc/bell/altar_choir_bell	Choir Bell	no		
+item/misc/bell/frostfang_ship_s_bell	Ship's Bell	no		
+item/misc/bell/holy_sanctus_bell	Sanctus Bell	no		
+item/misc/bell/palefen_ferry_bell	Ferry Bell	no		
+item/misc/bell/palefen_grave_bell	Grave Bell	no		
+item/misc/bell/redmarch_alarm_bell	Alarm Bell	no		
+item/misc/bell/tithe_market_bell	Market Bell	no		
+item/misc/bomb	Blackpowder Bomb	no		
+item/misc/bouquet	Bouquet	no		
+item/misc/bundle	Lost Belongings	no		
+item/misc/bundle/loose	Loose Thing	no		
+item/misc/crate_calf	Crated Calf	no		
+item/misc/crate_hen	Crated Hen	no		
+item/misc/crate_sheep	Crated Sheep	no		
+item/misc/dice	Dice	no		
+item/misc/dice/frostfang_knucklebones	Knucklebones	no		
+item/misc/dice/frostfang_walrus_ivory_dice	Walrus-Ivory Dice	no		
+item/misc/dice/holy_gilt_dice	Gilt Dice	no		
+item/misc/dice/palefen_finger_bone_dice	Finger-Bone Dice	no		
+item/misc/dice/redmarch_barrack_dice	Barrack Dice	no		
+item/misc/dice/tithe_loaded_dice	Loaded Dice	no		
+item/misc/doll	Rag Doll	no		
+item/misc/doll/altar_saint_s_figurine	Saint's Figurine	no		
+item/misc/doll/frostfang_pinecone_doll	Pinecone Doll	no		
+item/misc/doll/holy_saint_doll	Saint Doll	no		
+item/misc/doll/palefen_reed_poppet	Reed Poppet	no		
+item/misc/doll/redmarch_tin_soldier	Tin Soldier	no		
+item/misc/doll/tithe_corn_dolly	Corn Dolly	no		
+item/misc/feather_quill	Quill	no		
+item/misc/feather_quill/altar_scriptorium_quill	Scriptorium Quill	no		
+item/misc/feather_quill/frostfang_gull_quill	Gull Quill	no		
+item/misc/feather_quill/holy_gilded_quill	Gilded Quill	no		
+item/misc/feather_quill/palefen_crow_quill	Crow Quill	no		
+item/misc/feather_quill/redmarch_hawk_quill	Hawk Quill	no		
+item/misc/feather_quill/tithe_clerk_s_quill	Clerk's Quill	no		
+item/misc/firework	Firecracker	no		
+item/misc/flute	Flute	no		
+item/misc/flute/frostfang_bone_whistle	Bone Whistle	no		
+item/misc/flute/holy_processional_shawm	Processional Shawm	no		
+item/misc/flute/palefen_reed_pipe	Reed Pipe	no		
+item/misc/flute/redmarch_signal_horn	Signal Horn	no		
+item/misc/flute/tithe_shepherd_s_pipe	Shepherd's Pipe	no		
+item/misc/ink	Ink Pot	no		
+item/misc/ink/altar_illuminator_s_gold_ink	Illuminator's Gold Ink	no		
+item/misc/ink/frostfang_squid_ink	Squid Ink	no		
+item/misc/ink/holy_vermilion_ink	Vermilion Ink	no		
+item/misc/ink/palefen_soot_ink	Soot Ink	no		
+item/misc/ink/redmarch_ochre_ink	Ochre Ink	no		
+item/misc/ink/tithe_iron_gall_ink	Iron-Gall Ink	no		
+item/misc/lute	Lute	no		
+item/misc/lute/altar_psaltery	Psaltery	no		
+item/misc/lute/frostfang_coast_fiddle	Coast Fiddle	no		
+item/misc/lute/holy_cittern	Cittern	no		
+item/misc/lute/palefen_mourner_s_viol	Mourner's Viol	no		
+item/misc/lute/redmarch_steppe_fiddle	Steppe Fiddle	no		
+item/misc/lute/tithe_hurdy_gurdy	Hurdy-Gurdy	no		
+item/misc/mirror	Hand Mirror	no		
+item/misc/mirror/altar_reliquary_glass	Reliquary Glass	no		
+item/misc/mirror/frostfang_ice_clear_mirror	Ice-Clear Mirror	no		
+item/misc/mirror/holy_pilgrim_s_mirror	Pilgrim's Mirror	no		
+item/misc/mirror/palefen_veiled_mirror	Veiled Mirror	no		
+item/misc/mirror/redmarch_polished_shield_boss	Polished Shield-Boss	no		
+item/misc/mirror/tithe_peddler_s_mirror	Peddler's Mirror	no		
+item/misc/ninth_nail	The Ninth Nail	no		
+item/misc/old_boot	Soggy Boot	no		
+item/misc/skull	Skull	no		
+item/misc/snowball	Snowball	no		
+item/misc/soap	Soap	no		
+item/misc/soap/frostfang_pine_tar_soap	Pine-Tar Soap	no		
+item/misc/soap/holy_rose_soap	Rose Soap	no		
+item/misc/soap/palefen_mortician_s_lye	Mortician's Lye	no		
+item/misc/soap/redmarch_lye_soap	Lye Soap	no		
+item/misc/soap/tithe_ash_soap	Ash Soap	no		
+item/misc/thornmark	Dawnmark	no		
+item/misc/warm_ember	Warm Ember	no		
+item/potion	potion	no		
+item/potion/antidote	Antidote	no		
+item/potion/antidote/altar_hyssop_draught	Hyssop Draught	no		
+item/potion/antidote/frostfang_birch_sap_draught	Birch-Sap Draught	no		
+item/potion/antidote/holy_theriac	Theriac	no		
+item/potion/antidote/palefen_bog_myrtle_draught	Bog-Myrtle Draught	no		
+item/potion/antidote/redmarch_steppe_wormwood_tonic	Steppe Wormwood Tonic	no		
+item/potion/antidote/tithe_salt_purge	Salt Purge	no		
+item/potion/fire_resist	Fireproof Draught	no		
+item/potion/fire_resist/frostfang_seal_oil_draught	Seal-Oil Draught	no		
+item/potion/fire_resist/redmarch_ember_ward_draught	Ember-Ward Draught	no		
+item/potion/healing	Healing Potion	no		
+item/potion/healing/altar_abbey_elixir	Abbey Elixir	no		
+item/potion/healing/frostfang_spruce_tonic	Spruce Tonic	no		
+item/potion/healing/holy_myrrh_elixir	Myrrh Elixir	no		
+item/potion/healing/holy_pilgrim_s_draught	Pilgrim's Draught	no		
+item/potion/healing/palefen_gravemoss_tincture	Gravemoss Tincture	no		
+item/potion/healing/redmarch_field_surgeon_s_draught	Field Surgeon's Draught	no		
+item/potion/healing/tithe_gleaner_s_cordial	Gleaner's Cordial	no		
+item/potion/mystery	Murky Potion	no		
+item/relic	relic	no		
+item/relic/crown_of_thorns	Crown of Thorns	no		
+item/relic/holy_wood	The Holy Wood of the Nails	no		
+item/relic/oath_thorn	The Oath-Thorn	no		
+item/relic/post_chain	Chain of the Scourging Post	no		
+item/relic/scale_of_hunger	Scale of Hunger	no		
+item/seed	Seeds	no		
+item/seed/acorn	Acorn	no		
+item/seed/apple	Apple Seedling	no		
+item/seed/berry	Berry Seeds	no		
+item/seed/blueberry	Blueberries Seeds	no		
+item/seed/carrot	Carrot Seeds	no		
+item/seed/cauliflower	Cauliflower Seeds	no		
+item/seed/corn	Corn Seeds	no		
+item/seed/eggplant	Eggplant Seeds	no		
+item/seed/herb	Herb Seeds	no		
+item/seed/melon	Melon Seeds	no		
+item/seed/orchid	Orchid Seeds	no		
+item/seed/parsnip	Parsnip Seeds	no		
+item/seed/pepper	Hot Pepper Seeds	no		
+item/seed/potato	Potato Seeds	no		
+item/seed/pumpkin	Pumpkin Seeds	no		
+item/seed/radish	Radish Seeds	no		
+item/seed/rose	Rose Seeds	no		
+item/seed/strawberry	Strawberry Seeds	no		
+item/seed/sunflower	Sunflower Seeds	no		
+item/seed/sunrose	Sunrose Seeds	no		
+item/seed/tomato	Tomato Seeds	no		
+item/seed/tulip	Tulip Seeds	no		
+item/seed/turnip	Turnip Seeds	no		
+item/seed/wheat	Wheat Seeds	no		
+item/tool	tool	no		
+item/tool/broom	Broom	no		
+item/tool/broom/altar_cloister_broom	Cloister Broom	no		
+item/tool/broom/frostfang_birch_besom	Birch Besom	no		
+item/tool/broom/holy_nave_broom	Nave Broom	no		
+item/tool/broom/palefen_crypt_broom	Crypt Broom	no		
+item/tool/broom/redmarch_barrack_broom	Barrack Broom	no		
+item/tool/broom/tithe_threshing_floor_broom	Threshing-Floor Broom	no		
+item/tool/fishing_rod	Fishing Rod	no		
+item/tool/fishing_rod/frostfang_ice_fishing_rod	Ice-Fishing Rod	no		
+item/tool/fishing_rod/palefen_eel_line	Eel Line	no		
+item/tool/fishing_rod/tithe_canal_rod	Canal Rod	no		
+item/tool/flint	Flint and Steel	no		
+item/tool/hoe	Hoe	no		
+item/tool/hoe/altar_highland_hoe	Highland Hoe	no		
+item/tool/hoe/frostfang_frostfang_hoe	Frostfang Hoe	no		
+item/tool/hoe/holy_hallowed_hoe	Hallowed Hoe	no		
+item/tool/hoe/palefen_fenland_hoe	Fenland Hoe	no		
+item/tool/hoe/redmarch_redmarch_hoe	Redmarch Hoe	no		
+item/tool/hoe/tithe_dry_field_hoe	Dry-Field Hoe	no		
+item/tool/hoe/tithe_vale_hoe	Vale Hoe	no		
+item/tool/knife	Knife	no		
+item/tool/knife/altar_highland_knife	Highland Knife	no		
+item/tool/knife/altar_vellum_knife	Vellum Knife	no		
+item/tool/knife/frostfang_flensing_knife	Flensing Knife	no		
+item/tool/knife/frostfang_frostfang_knife	Frostfang Knife	no		
+item/tool/knife/frostfang_gutting_knife	Gutting Knife	no		
+item/tool/knife/holy_bread_knife	Bread Knife	no		
+item/tool/knife/holy_hallowed_knife	Hallowed Knife	no		
+item/tool/knife/palefen_eel_knife	Eel Knife	no		
+item/tool/knife/palefen_fenland_knife	Fenland Knife	no		
+item/tool/knife/redmarch_camp_knife	Camp Knife	no		
+item/tool/knife/redmarch_redmarch_knife	Redmarch Knife	no		
+item/tool/knife/tithe_sack_knife	Sack Knife	no		
+item/tool/knife/tithe_vale_knife	Vale Knife	no		
+item/tool/lockpick	Lockpick	no		
+item/tool/pickaxe	Pickaxe	no		
+item/tool/pickaxe/altar_highland_pickaxe	Highland Pickaxe	no		
+item/tool/pickaxe/altar_quarry_pick	Quarry Pick	no		
+item/tool/pickaxe/frostfang_frost_pick	Frost Pick	no		
+item/tool/pickaxe/frostfang_frostfang_pickaxe	Frostfang Pickaxe	no		
+item/tool/pickaxe/holy_hallowed_pickaxe	Hallowed Pickaxe	no		
+item/tool/pickaxe/palefen_fenland_pickaxe	Fenland Pickaxe	no		
+item/tool/pickaxe/redmarch_redmarch_pickaxe	Redmarch Pickaxe	no		
+item/tool/pickaxe/redmarch_sapper_s_pick	Sapper's Pick	no		
+item/tool/pickaxe/tithe_salt_pick	Salt Pick	no		
+item/tool/pickaxe/tithe_vale_pickaxe	Vale Pickaxe	no		
+item/tool/rope	Rope	no		
+item/tool/rope/altar_climbing_rope	Climbing Rope	no		
+item/tool/rope/frostfang_mooring_line	Mooring Line	no		
+item/tool/rope/frostfang_tarred_rope	Tarred Rope	no		
+item/tool/rope/holy_bell_ringer_s_rope	Bell-Ringer's Rope	no		
+item/tool/rope/palefen_bell_rope	Bell Rope	no		
+item/tool/rope/palefen_reed_rope	Reed Rope	no		
+item/tool/rope/redmarch_horsehair_rope	Horsehair Rope	no		
+item/tool/rope/redmarch_picket_rope	Picket Rope	no		
+item/tool/rope/tithe_sack_twine	Sack Twine	no		
+item/tool/shovel	Shovel	no		
+item/tool/shovel/altar_highland_shovel	Highland Shovel	no		
+item/tool/shovel/frostfang_frostfang_shovel	Frostfang Shovel	no		
+item/tool/shovel/frostfang_snow_shovel	Snow Shovel	no		
+item/tool/shovel/holy_hallowed_shovel	Hallowed Shovel	no		
+item/tool/shovel/palefen_fenland_shovel	Fenland Shovel	no		
+item/tool/shovel/palefen_grave_spade	Grave Spade	no		
+item/tool/shovel/palefen_peat_spade	Peat Spade	no		
+item/tool/shovel/redmarch_redmarch_shovel	Redmarch Shovel	no		
+item/tool/shovel/redmarch_trench_spade	Trench Spade	no		
+item/tool/shovel/tithe_vale_shovel	Vale Shovel	no		
+item/tool/shovel/tithe_winnowing_shovel	Winnowing Shovel	no		
+item/tool/sickle	Sickle	no		
+item/tool/sickle/altar_highland_sickle	Highland Sickle	no		
+item/tool/sickle/frostfang_frostfang_sickle	Frostfang Sickle	no		
+item/tool/sickle/frostfang_rye_sickle	Rye Sickle	no		
+item/tool/sickle/holy_hallowed_sickle	Hallowed Sickle	no		
+item/tool/sickle/palefen_fenland_sickle	Fenland Sickle	no		
+item/tool/sickle/palefen_reed_sickle	Reed Sickle	no		
+item/tool/sickle/redmarch_redmarch_sickle	Redmarch Sickle	no		
+item/tool/sickle/tithe_barley_sickle	Barley Sickle	no		
+item/tool/sickle/tithe_gleaner_s_sickle	Gleaner's Sickle	no		
+item/tool/sickle/tithe_vale_sickle	Vale Sickle	no		
+item/tool/smith_hammer	Smith Hammer	no		
+item/tool/smith_hammer/altar_highland_smith_hammer	Highland Smith Hammer	no		
+item/tool/smith_hammer/altar_mason_s_hammer	Mason's Hammer	no		
+item/tool/smith_hammer/frostfang_frostfang_smith_hammer	Frostfang Smith Hammer	no		
+item/tool/smith_hammer/frostfang_shipwright_s_mallet	Shipwright's Mallet	no		
+item/tool/smith_hammer/holy_goldsmith_s_hammer	Goldsmith's Hammer	no		
+item/tool/smith_hammer/holy_hallowed_smith_hammer	Hallowed Smith Hammer	no		
+item/tool/smith_hammer/palefen_coffin_maker_s_hammer	Coffin-Maker's Hammer	no		
+item/tool/smith_hammer/palefen_fenland_smith_hammer	Fenland Smith Hammer	no		
+item/tool/smith_hammer/redmarch_farrier_s_hammer	Farrier's Hammer	no		
+item/tool/smith_hammer/redmarch_redmarch_smith_hammer	Redmarch Smith Hammer	no		
+item/tool/smith_hammer/tithe_cooper_s_hammer	Cooper's Hammer	no		
+item/tool/smith_hammer/tithe_vale_smith_hammer	Vale Smith Hammer	no		
+item/valuable	valuable	no		
+item/valuable/amulet	Amulet	no		
+item/valuable/amulet/almoner	Elsie's Ribbon	no		
+item/valuable/amulet/altar_highland_amulet	Highland Amulet	no		
+item/valuable/amulet/altar_lily_medal	Lily Medal	no		
+item/valuable/amulet/altar_reliquary_pendant	Reliquary Pendant	no		
+item/valuable/amulet/cyclopseye	The Cyclops' Eye	no		
+item/valuable/amulet/ferryman	Ferry Coin on a Cord	no		
+item/valuable/amulet/fiveseals	Weight of the Third Seal	no		
+item/valuable/amulet/fivewounds	Amulet of the Five Wounds	no		
+item/valuable/amulet/frostfang_briar_rosary	Briar Rosary	no		
+item/valuable/amulet/frostfang_ford_saint_s_medal	Ford Saint's Medal	no		
+item/valuable/amulet/frostfang_frostfang_amulet	Frostfang Amulet	no		
+item/valuable/amulet/frostfang_wolf_tooth_necklace	Wolf-Tooth Necklace	no		
+item/valuable/amulet/grainguild	Guild Chain	no		
+item/valuable/amulet/hoard	Cinder-glass Amulet	no		
+item/valuable/amulet/holy_dawn_icon_pendant	Dawn Icon Pendant	no		
+item/valuable/amulet/holy_five_wound_medal	Five-Wound Medal	no		
+item/valuable/amulet/holy_hallowed_amulet	Hallowed Amulet	no		
+item/valuable/amulet/lashmark	Drummer's Cord	no		
+item/valuable/amulet/palefen_coffin_nail_charm	Coffin-Nail Charm	no		
+item/valuable/amulet/palefen_fenland_amulet	Fenland Amulet	no		
+item/valuable/amulet/palefen_moth_locket	Moth Locket	no		
+item/valuable/amulet/redmarch_arrowhead_pendant	Arrowhead Pendant	no		
+item/valuable/amulet/redmarch_redmarch_amulet	Redmarch Amulet	no		
+item/valuable/amulet/redmarch_scar_ward_charm	Scar-Ward Charm	no		
+item/valuable/amulet/restless	Locket of the Restless	no		
+item/valuable/amulet/rimeheart	Rimeheart Amulet	no		
+item/valuable/amulet/tithe_scale_charm	Scale Charm	no		
+item/valuable/amulet/tithe_vale_amulet	Vale Amulet	no		
+item/valuable/amulet/whiterobe	White-Robe Clasp	no		
+item/valuable/amulet/wraithlocket	Wraith Locket	no		
+item/valuable/ancient_ring_shard	Ring Shard	no		
+item/valuable/band	Wedding Band	no		
+item/valuable/blue_scarf	A Blue Scarf	no		
+item/valuable/coin_pouch	Coin Pouch	no		
+item/valuable/coin_pouch/altar_alms_purse	Alms Purse	no		
+item/valuable/coin_pouch/frostfang_sealskin_purse	Sealskin Purse	no		
+item/valuable/coin_pouch/holy_pilgrim_s_scrip	Pilgrim's Scrip	no		
+item/valuable/coin_pouch/palefen_ferryman_s_purse	Ferryman's Purse	no		
+item/valuable/coin_pouch/palefen_grave_coin_purse	Grave-Coin Purse	no		
+item/valuable/coin_pouch/redmarch_pay_pouch	Pay Pouch	no		
+item/valuable/coin_pouch/tithe_moneylender_s_purse	Moneylender's Purse	no		
+item/valuable/coin_pouch/tithe_tithe_purse	Tithe Purse	no		
+item/valuable/crown	Circlet	no		
+item/valuable/crown/elect	Circlet of the Elect	no		
+item/valuable/crown/second	Circlet of the Second	no		
+item/valuable/earring	Earring	no		
+item/valuable/earring/altar_chalk_pearl_earring	Chalk-Pearl Earring	no		
+item/valuable/earring/altar_highland_earring	Highland Earring	no		
+item/valuable/earring/cindertear	Cindertear Earring	no		
+item/valuable/earring/fenlight	Fenlight Earring	no		
+item/valuable/earring/ferryman	Oar-pin Earring	no		
+item/valuable/earring/fiveseals	Murmur of the Fifth Seal	no		
+item/valuable/earring/fivewounds	Star-glass Earring	no		
+item/valuable/earring/frostfang_frostfang_earring	Frostfang Earring	no		
+item/valuable/earring/frostfang_gull_bone_earring	Gull-Bone Earring	no		
+item/valuable/earring/grainguild	Factor's Earring	no		
+item/valuable/earring/gravebell	Gravebell Earring	no		
+item/valuable/earring/hoard	Old-crown Earring	no		
+item/valuable/earring/holy_gilt_drop_earring	Gilt Drop Earring	no		
+item/valuable/earring/holy_hallowed_earring	Hallowed Earring	no		
+item/valuable/earring/palefen_crow_bone_earring	Crow-Bone Earring	no		
+item/valuable/earring/palefen_fenland_earring	Fenland Earring	no		
+item/valuable/earring/redmarch_iron_hoop_earring	Iron Hoop Earring	no		
+item/valuable/earring/redmarch_redmarch_earring	Redmarch Earring	no		
+item/valuable/earring/reliquary	Bone-bead Earring	no		
+item/valuable/earring/restless	Restless Earring	no		
+item/valuable/earring/second	Earring of the Second	no		
+item/valuable/earring/stormspark	Stormspark Earring	no		
+item/valuable/earring/tithe_coin_earring	Coin Earring	no		
+item/valuable/earring/tithe_vale_earring	Vale Earring	no		
+item/valuable/earring/wildwood	Fowler's Earring	no		
+item/valuable/ferry_coin	A Ferryman's Coin	no		
+item/valuable/goblet	Goblet	no		
+item/valuable/goblet/altar_altar_chalice	Altar Chalice	no		
+item/valuable/goblet/frostfang_ford_feast_goblet	Ford-Feast Goblet	no		
+item/valuable/goblet/holy_gilded_chalice	Gilded Chalice	no		
+item/valuable/goblet/redmarch_victor_s_goblet	Victor's Goblet	no		
+item/valuable/goblet/tithe_guildmaster_s_goblet	Guildmaster's Goblet	no		
+item/valuable/kite	Jory's Kite	no		
+item/valuable/left_banner	The Left Company's Banner	no		
+item/valuable/novice_scourge	Odran's Scourge	no		
+item/valuable/order_seal	The Order's Seal	no		
+item/valuable/ring	Ring	no		
+item/valuable/ring/altar_abbot_s_ring	Abbot's Ring	no		
+item/valuable/ring/altar_highland_ring	Highland Ring	no		
+item/valuable/ring/altar_vigil_ring	Vigil Ring	no		
+item/valuable/ring/bonering	Ossuary Ring	no		
+item/valuable/ring/ferryman	A Sister's Bracelet	no		
+item/valuable/ring/fiveseals	Signet of the First Seal	no		
+item/valuable/ring/fivewounds	Surveyor's Ring	no		
+item/valuable/ring/frostfang_amber_ring	Amber Ring	no		
+item/valuable/ring/frostfang_frostfang_ring	Frostfang Ring	no		
+item/valuable/ring/frostfang_thorn_signet	Thorn Signet	no		
+item/valuable/ring/grainguild	Guild Signet	no		
+item/valuable/ring/hoard	Ember Signet	no		
+item/valuable/ring/holy_bishop_s_ring	Bishop's Ring	no		
+item/valuable/ring/holy_hallowed_ring	Hallowed Ring	no		
+item/valuable/ring/holy_pilgrim_s_ring	Pilgrim's Ring	no		
+item/valuable/ring/impember	Imp's Ember Ring	no		
+item/valuable/ring/ledgerring	Ledger Ring	no		
+item/valuable/ring/palefen_fenland_ring	Fenland Ring	no		
+item/valuable/ring/palefen_mourning_ring	Mourning Ring	no		
+item/valuable/ring/palefen_nailhead_ring	Nailhead Ring	no		
+item/valuable/ring/redmarch_bloodstone_ring	Bloodstone Ring	no		
+item/valuable/ring/redmarch_redmarch_ring	Redmarch Ring	no		
+item/valuable/ring/redmarch_veteran_s_signet	Veteran's Signet	no		
+item/valuable/ring/restless	Ring of the Niches	no		
+item/valuable/ring/tithe_copper_ring	Copper Ring	no		
+item/valuable/ring/tithe_vale_ring	Vale Ring	no		
+item/valuable/ring/tithe_weight_seal_ring	Weight-Seal Ring	no		
+item/valuable/ring/turnedback	Ysolde's Ring	no		
+item/valuable/ring/whelpfang	Whelpfang Ring	no		
+item/valuable/scallop	Pilgrim's Scallop	no		
+item/valuable/scallop/sworn	Sworn Scallop	no		
+item/valuable/war_drum	Wil's Drum	no		
+item/vessel	vessel	no		
+item/vessel/bucket	Bucket	no		
+item/vessel/bucket/empty	Bucket	no		
+item/vessel/bucket/milk	Bucket of Milk	no		
+item/vessel/bucket/oil	Oil Bucket	no		
+item/vessel/bucket/water	Water Bucket	no		
+item/vessel/cup	Cup	no		
+item/vessel/cup/altar_novice_s_cup	Novice's Cup	no		
+item/vessel/cup/frostfang_drinking_horn	Drinking Horn	no		
+item/vessel/cup/holy_pilgrim_s_cup	Pilgrim's Cup	no		
+item/vessel/cup/palefen_wake_cup	Wake Cup	no		
+item/vessel/cup/redmarch_campaign_cup	Campaign Cup	no		
+item/vessel/cup/tithe_copper_cup	Copper Cup	no		
+item/vessel/cup/tithe_measure_cup	Measure Cup	no		
+item/vessel/flask	Flask	no		
+item/vessel/flask/empty	Empty Flask	no		
+item/vessel/flask/holy_water	Holy Water	no		
+item/vessel/flask/oil	Flask of Oil	no		
+item/vessel/flask/water	Flask of Water	no		
+item/vessel/plate	Plate	no		
+item/vessel/plate/altar_paten	Paten	no		
+item/vessel/plate/frostfang_birch_trencher	Birch Trencher	no		
+item/vessel/plate/holy_gilt_plate	Gilt Plate	no		
+item/vessel/plate/palefen_funeral_platter	Funeral Platter	no		
+item/vessel/plate/redmarch_mess_bowl	Mess Bowl	no		
+item/vessel/plate/tithe_alms_bowl	Alms Bowl	no		
+item/vessel/pot	Cooking Pot	no		
+item/vessel/pot/altar_abbey_cauldron	Abbey Cauldron	no		
+item/vessel/pot/frostfang_fish_kettle	Fish Kettle	no		
+item/vessel/pot/palefen_peat_kettle	Peat Kettle	no		
+item/vessel/pot/redmarch_soldier_s_kettle	Soldier's Kettle	no		
+item/vessel/pot/tithe_gruel_pot	Gruel Pot	no		
+item/vessel/waterskin	Waterskin	no		
+item/vessel/waterskin/empty	Empty Waterskin	no		
+item/vessel/waterskin/full	Waterskin	no		
+item/weapon	weapon	no		
+item/weapon/blade	blade	no		
+item/weapon/blade/axe	Axe	no		
+item/weapon/blade/axe/altar_highland_axe	Highland Axe	no		
+item/weapon/blade/axe/altar_quarryman_s_axe	Quarryman's Axe	no		
+item/weapon/blade/axe/frostfang_bearded_axe	Bearded Axe	no		
+item/weapon/blade/axe/frostfang_frostfang_axe	Frostfang Axe	no		
+item/weapon/blade/axe/frostfang_pinecutter_axe	Pinecutter Axe	no		
+item/weapon/blade/axe/holy_hallowed_axe	Hallowed Axe	no		
+item/weapon/blade/axe/holy_headsman_s_axe	Headsman's Axe	no		
+item/weapon/blade/axe/palefen_fenland_axe	Fenland Axe	no		
+item/weapon/blade/axe/palefen_peat_cutter_s_axe	Peat-Cutter's Axe	no		
+item/weapon/blade/axe/redmarch_redmarch_axe	Redmarch Axe	no		
+item/weapon/blade/axe/redmarch_steppe_hatchet	Steppe Hatchet	no		
+item/weapon/blade/axe/tithe_vale_axe	Vale Axe	no		
+item/weapon/blade/axe/tithe_vale_hatchet	Vale Hatchet	no		
+item/weapon/blade/dagger	Dagger	no		
+item/weapon/blade/dagger/altar_cliff_hunter_s_dirk	Cliff-Hunter's Dirk	no		
+item/weapon/blade/dagger/altar_highland_dagger	Highland Dagger	no		
+item/weapon/blade/dagger/frostfang_briar_dirk	Briar Dirk	no		
+item/weapon/blade/dagger/frostfang_frostfang_dagger	Frostfang Dagger	no		
+item/weapon/blade/dagger/frostfang_rime_stiletto	Rime Stiletto	no		
+item/weapon/blade/dagger/holy_cutpurse_s_blade	Cutpurse's Blade	no		
+item/weapon/blade/dagger/holy_hallowed_dagger	Hallowed Dagger	no		
+item/weapon/blade/dagger/holy_pilgrim_s_dirk	Pilgrim's Dirk	no		
+item/weapon/blade/dagger/mirrorshard	Mirrorshard	no		
+item/weapon/blade/dagger/nightfang	Nightfang	no		
+item/weapon/blade/dagger/palefen_coffin_nail_dagger	Coffin-Nail Dagger	no		
+item/weapon/blade/dagger/palefen_fenland_dagger	Fenland Dagger	no		
+item/weapon/blade/dagger/palefen_misericorde	Misericorde	no		
+item/weapon/blade/dagger/redmarch_black_glass_dagger	Black-Glass Dagger	no		
+item/weapon/blade/dagger/redmarch_redmarch_dagger	Redmarch Dagger	no		
+item/weapon/blade/dagger/redmarch_rust_dirk	Rust Dirk	no		
+item/weapon/blade/dagger/tithe_moneylender_s_stiletto	Moneylender's Stiletto	no		
+item/weapon/blade/dagger/tithe_saltpan_dirk	Saltpan Dirk	no		
+item/weapon/blade/dagger/tithe_vale_dagger	Vale Dagger	no		
+item/weapon/blade/dragonsbane	Dragonsbane	no		
+item/weapon/blade/katana	Katana	no		
+item/weapon/blade/scimitar	Scimitar	no		
+item/weapon/blade/scimitar/altar_highland_scimitar	Highland Scimitar	no		
+item/weapon/blade/scimitar/frostfang_frostfang_scimitar	Frostfang Scimitar	no		
+item/weapon/blade/scimitar/holy_hallowed_scimitar	Hallowed Scimitar	no		
+item/weapon/blade/scimitar/palefen_fenland_scimitar	Fenland Scimitar	no		
+item/weapon/blade/scimitar/redmarch_hawkwing	Hawkwing	no		
+item/weapon/blade/scimitar/redmarch_red_talwar	Red Talwar	no		
+item/weapon/blade/scimitar/redmarch_redmarch_scimitar	Redmarch Scimitar	no		
+item/weapon/blade/scimitar/redmarch_steppe_sabre	Steppe Sabre	no		
+item/weapon/blade/scimitar/tithe_caravan_scimitar	Caravan Scimitar	no		
+item/weapon/blade/scimitar/tithe_vale_scimitar	Vale Scimitar	no		
+item/weapon/blade/sword	Sword	no		
+item/weapon/blade/sword/altar_altar_guard_sword	Altar-Guard Sword	no		
+item/weapon/blade/sword/altar_choir_knight_s_sword	Choir-Knight's Sword	no		
+item/weapon/blade/sword/altar_highland_sword	Highland Sword	no		
+item/weapon/blade/sword/altar_martyr_s_blade	Martyr's Blade	no		
+item/weapon/blade/sword/frostfang_fjord_broadsword	Fjord Broadsword	no		
+item/weapon/blade/sword/frostfang_ford_warden_s_sword	Ford-Warden's Sword	no		
+item/weapon/blade/sword/frostfang_frostfang_sword	Frostfang Sword	no		
+item/weapon/blade/sword/frostfang_thornguard_blade	Thornguard Blade	no		
+item/weapon/blade/sword/holy_blessed_sword	Blessed Sword	no		
+item/weapon/blade/sword/holy_hall_guard_sword	Hall-Guard Sword	no		
+item/weapon/blade/sword/holy_hallowed_sword	Hallowed Sword	no		
+item/weapon/blade/sword/holy_sword_of_the_five	Sword of the Five	no		
+item/weapon/blade/sword/palefen_bog_iron_sword	Bog-Iron Sword	no		
+item/weapon/blade/sword/palefen_fenland_sword	Fenland Sword	no		
+item/weapon/blade/sword/palefen_gravewarden_s_blade	Gravewarden's Blade	no		
+item/weapon/blade/sword/redmarch_banner_captain_s_sword	Banner-Captain's Sword	no		
+item/weapon/blade/sword/redmarch_marcher_longsword	Marcher Longsword	no		
+item/weapon/blade/sword/redmarch_redmarch_sword	Redmarch Sword	no		
+item/weapon/blade/sword/redmarch_scarblade	Scarblade	no		
+item/weapon/blade/sword/tithe_copper_hilt_sword	Copper-Hilt Sword	no		
+item/weapon/blade/sword/tithe_toll_warden_s_sword	Toll-Warden's Sword	no		
+item/weapon/blade/sword/tithe_vale_sword	Vale Sword	no		
+item/weapon/blunt	blunt	no		
+item/weapon/blunt/club	Club	no		
+item/weapon/blunt/club/altar_highland_club	Highland Club	no		
+item/weapon/blunt/club/frostfang_driftwood_cudgel	Driftwood Cudgel	no		
+item/weapon/blunt/club/frostfang_frostfang_club	Frostfang Club	no		
+item/weapon/blunt/club/holy_beadle_s_rod	Beadle's Rod	no		
+item/weapon/blunt/club/holy_hallowed_club	Hallowed Club	no		
+item/weapon/blunt/club/palefen_bog_oak_cudgel	Bog-Oak Cudgel	no		
+item/weapon/blunt/club/palefen_fenland_club	Fenland Club	no		
+item/weapon/blunt/club/redmarch_knotted_cudgel	Knotted Cudgel	no		
+item/weapon/blunt/club/redmarch_redmarch_club	Redmarch Club	no		
+item/weapon/blunt/club/tithe_threshing_flail	Threshing Flail	no		
+item/weapon/blunt/club/tithe_vale_club	Vale Club	no		
+item/weapon/blunt/cross	Cross	no		
+item/weapon/blunt/mace	Mace	no		
+item/weapon/blunt/mace/altar_abbey_mace	Abbey Mace	no		
+item/weapon/blunt/mace/altar_highland_mace	Highland Mace	no		
+item/weapon/blunt/mace/altar_vigil_mace	Vigil Mace	no		
+item/weapon/blunt/mace/frostfang_frostfang_mace	Frostfang Mace	no		
+item/weapon/blunt/mace/frostfang_thorn_knot_mace	Thorn-Knot Mace	no		
+item/weapon/blunt/mace/holy_bishop_s_mace	Bishop's Mace	no		
+item/weapon/blunt/mace/holy_censer_mace	Censer Mace	no		
+item/weapon/blunt/mace/holy_hallowed_mace	Hallowed Mace	no		
+item/weapon/blunt/mace/palefen_fenland_mace	Fenland Mace	no		
+item/weapon/blunt/mace/palefen_nail_studded_mace	Nail-Studded Mace	no		
+item/weapon/blunt/mace/redmarch_flanged_mace	Flanged Mace	no		
+item/weapon/blunt/mace/redmarch_iron_morningstar	Iron Morningstar	no		
+item/weapon/blunt/mace/redmarch_redmarch_mace	Redmarch Mace	no		
+item/weapon/blunt/mace/tithe_vale_mace	Vale Mace	no		
+item/weapon/blunt/mace/tithe_weigher_s_mace	Weigher's Mace	no		
+item/weapon/blunt/warhammer	Warhammer	no		
+item/weapon/blunt/warhammer/altar_highland_warhammer	Highland Warhammer	no		
+item/weapon/blunt/warhammer/altar_stonemason_s_maul	Stonemason's Maul	no		
+item/weapon/blunt/warhammer/frostfang_frostfang_warhammer	Frostfang Warhammer	no		
+item/weapon/blunt/warhammer/frostfang_icebreaker	Icebreaker	no		
+item/weapon/blunt/warhammer/holy_bell_founder_s_maul	Bell-Founder's Maul	no		
+item/weapon/blunt/warhammer/holy_hallowed_warhammer	Hallowed Warhammer	no		
+item/weapon/blunt/warhammer/palefen_fenland_warhammer	Fenland Warhammer	no		
+item/weapon/blunt/warhammer/palefen_sexton_s_maul	Sexton's Maul	no		
+item/weapon/blunt/warhammer/redmarch_fortbreaker	Fortbreaker	no		
+item/weapon/blunt/warhammer/redmarch_redmarch_warhammer	Redmarch Warhammer	no		
+item/weapon/blunt/warhammer/redmarch_siege_maul	Siege Maul	no		
+item/weapon/blunt/warhammer/tithe_millstone_maul	Millstone Maul	no		
+item/weapon/blunt/warhammer/tithe_vale_warhammer	Vale Warhammer	no		
+item/weapon/magic	magic	no		
+item/weapon/magic/staff	Staff	no		
+item/weapon/magic/staff/altar_abbot_s_crozier	Abbot's Crozier	no		
+item/weapon/magic/staff/altar_goatherd_s_crook	Goatherd's Crook	no		
+item/weapon/magic/staff/altar_hermit_s_staff	Hermit's Staff	no		
+item/weapon/magic/staff/altar_highland_staff	Highland Staff	no		
+item/weapon/magic/staff/emberheart	Emberheart	no		
+item/weapon/magic/staff/frostfang_driftwood_staff	Driftwood Staff	no		
+item/weapon/magic/staff/frostfang_frostfang_staff	Frostfang Staff	no		
+item/weapon/magic/staff/frostfang_shepherd_s_thornstaff	Shepherd's Thornstaff	no		
+item/weapon/magic/staff/holy_archdeacon_s_staff	Archdeacon's Staff	no		
+item/weapon/magic/staff/holy_hallowed_staff	Hallowed Staff	no		
+item/weapon/magic/staff/holy_pilgrim_s_staff	Pilgrim's Staff	no		
+item/weapon/magic/staff/palefen_fen_witch_s_staff	Fen-Witch's Staff	no		
+item/weapon/magic/staff/palefen_fenland_staff	Fenland Staff	no		
+item/weapon/magic/staff/palefen_ossuary_staff	Ossuary Staff	no		
+item/weapon/magic/staff/redmarch_redmarch_staff	Redmarch Staff	no		
+item/weapon/magic/staff/redmarch_war_chaplain_s_staff	War-Chaplain's Staff	no		
+item/weapon/magic/staff/rimecrown	Rimecrown	no		
+item/weapon/magic/staff/tithe_balance_staff	Balance Staff	no		
+item/weapon/magic/staff/tithe_tithe_reeve_s_staff	Tithe-Reeve's Staff	no		
+item/weapon/magic/staff/tithe_vale_staff	Vale Staff	no		
+item/weapon/magic/wand	Wand	no		
+item/weapon/magic/wand/altar_alabaster_wand	Alabaster Wand	no		
+item/weapon/magic/wand/altar_highland_wand	Highland Wand	no		
+item/weapon/magic/wand/frostfang_frostfang_wand	Frostfang Wand	no		
+item/weapon/magic/wand/frostfang_rimewood_wand	Rimewood Wand	no		
+item/weapon/magic/wand/holy_dawn_wand	Dawn Wand	no		
+item/weapon/magic/wand/holy_hallowed_wand	Hallowed Wand	no		
+item/weapon/magic/wand/palefen_fenland_wand	Fenland Wand	no		
+item/weapon/magic/wand/palefen_wisp_light_wand	Wisp-Light Wand	no		
+item/weapon/magic/wand/redmarch_brand_wand	Brand Wand	no		
+item/weapon/magic/wand/redmarch_redmarch_wand	Redmarch Wand	no		
+item/weapon/magic/wand/tithe_assayer_s_rod	Assayer's Rod	no		
+item/weapon/magic/wand/tithe_vale_wand	Vale Wand	no		
+item/weapon/polearm	polearm	no		
+item/weapon/polearm/halberd	Halberd	no		
+item/weapon/polearm/halberd/altar_abbey_halberd	Abbey Halberd	no		
+item/weapon/polearm/halberd/altar_highland_halberd	Highland Halberd	no		
+item/weapon/polearm/halberd/frostfang_ford_bill	Ford Bill	no		
+item/weapon/polearm/halberd/frostfang_frostfang_halberd	Frostfang Halberd	no		
+item/weapon/polearm/halberd/holy_cathedral_halberd	Cathedral Halberd	no		
+item/weapon/polearm/halberd/holy_hallowed_halberd	Hallowed Halberd	no		
+item/weapon/polearm/halberd/palefen_fenland_halberd	Fenland Halberd	no		
+item/weapon/polearm/halberd/palefen_mire_glaive	Mire Glaive	no		
+item/weapon/polearm/halberd/redmarch_glaive	Glaive	no		
+item/weapon/polearm/halberd/redmarch_pike_of_the_march	Pike of the March	no		
+item/weapon/polearm/halberd/redmarch_redmarch_halberd	Redmarch Halberd	no		
+item/weapon/polearm/halberd/tithe_tollgate_halberd	Tollgate Halberd	no		
+item/weapon/polearm/halberd/tithe_vale_halberd	Vale Halberd	no		
+item/weapon/polearm/spear	Spear	no		
+item/weapon/polearm/spear/altar_eyrie_spear	Eyrie Spear	no		
+item/weapon/polearm/spear/altar_highland_spear	Highland Spear	no		
+item/weapon/polearm/spear/altar_pilgrim_lance	Pilgrim Lance	no		
+item/weapon/polearm/spear/frostfang_elk_spear	Elk Spear	no		
+item/weapon/polearm/spear/frostfang_frostfang_spear	Frostfang Spear	no		
+item/weapon/polearm/spear/frostfang_whaling_harpoon	Whaling Harpoon	no		
+item/weapon/polearm/spear/holy_gilded_partisan	Gilded Partisan	no		
+item/weapon/polearm/spear/holy_hallowed_spear	Hallowed Spear	no		
+item/weapon/polearm/spear/holy_lance	The Lance That Pierced the Heart	no		
+item/weapon/polearm/spear/palefen_eel_gig	Eel Gig	no		
+item/weapon/polearm/spear/palefen_fenland_spear	Fenland Spear	no		
+item/weapon/polearm/spear/palefen_reed_shafted_spear	Reed-Shafted Spear	no		
+item/weapon/polearm/spear/redmarch_lancer_s_spear	Lancer's Spear	no		
+item/weapon/polearm/spear/redmarch_ochre_shafted_spear	Ochre-Shafted Spear	no		
+item/weapon/polearm/spear/redmarch_redmarch_spear	Redmarch Spear	no		
+item/weapon/polearm/spear/tithe_granary_guard_s_spear	Granary Guard's Spear	no		
+item/weapon/polearm/spear/tithe_vale_spear	Vale Spear	no		
+item/weapon/ranged	ranged	no		
+item/weapon/ranged/bow	Bow	no		
+item/weapon/ranged/bow/altar_cliff_bow	Cliff Bow	no		
+item/weapon/ranged/bow/altar_highland_bow	Highland Bow	no		
+item/weapon/ranged/bow/frostfang_elkhorn_bow	Elkhorn Bow	no		
+item/weapon/ranged/bow/frostfang_frostfang_bow	Frostfang Bow	no		
+item/weapon/ranged/bow/frostfang_pine_longbow	Pine Longbow	no		
+item/weapon/ranged/bow/galestring	Galestring	no		
+item/weapon/ranged/bow/holy_gilded_bow	Gilded Bow	no		
+item/weapon/ranged/bow/holy_hallowed_bow	Hallowed Bow	no		
+item/weapon/ranged/bow/palefen_fenland_bow	Fenland Bow	no		
+item/weapon/ranged/bow/palefen_yew_bow	Yew Bow	no		
+item/weapon/ranged/bow/redmarch_horn_recurve	Horn Recurve	no		
+item/weapon/ranged/bow/redmarch_horse_archer_s_bow	Horse-Archer's Bow	no		
+item/weapon/ranged/bow/redmarch_redmarch_bow	Redmarch Bow	no		
+item/weapon/ranged/bow/starfall	Starfall	no		
+item/weapon/ranged/bow/tithe_caravan_bow	Caravan Bow	no		
+item/weapon/ranged/bow/tithe_vale_bow	Vale Bow	no		
+region	an area	no		
+region/room	a room	no		
+site	a place	no		0
+site/place	a place	no		0
+site/place/barrow	a place	no		0
+site/place/battlefield	a place	no		0
+site/place/camp	a place	no		0
+site/place/cathedral	a place	no		0
+site/place/cave	a place	no		0
+site/place/city	a place	no		0
+site/place/crossing	a crossing	no		1
+site/place/farm	a place	no		0
+site/place/fort	a place	no		0
+site/place/graveyard	a place	no		0
+site/place/hollow	a place	no		0
+site/place/lair	a place	no		0
+site/place/mill	a place	no		0
+site/place/mine	a place	no		0
+site/place/pass	a place	no		0
+site/place/ruin	a place	no		0
+site/place/seat	a place	no		0
+site/place/shrine	a place	no		0
+site/place/summit	a place	no		0
+site/place/tower	a place	no		0
+site/place/town	a place	no		0
+site/place/village	a place	no		0
+site/place/watermill	a place	no		0
+site/place/waystone	a place	no		0
+site/place/woods	a place	no		0
+site/wild	the wild	no		0
+structure	structure	no		
+structure/door	Door	yes		
+structure/door/open	Open Door	no		
+structure/floor	Floor	no		
+structure/stairs	Stairs	no		
+structure/wall	Wall	yes		

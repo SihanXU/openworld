@@ -1,0 +1,559 @@
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index 5322bde7..7a016f1a 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -517,6 +517,8 @@ const PEOPLE: Rule[] = [
+ 
+ /** A person, with nothing drawn against them: what is in hand is not a blow on them (the AI says what it is). */
+ const UNDRAWN_ON_PERSON: Cond = all(is('target', PERSON), not(has('actor', 'drawn')))
++// Putting a weapon on oneself is still dressing while drawn; an explicit attack remains a blow.
++const HANDLE_WEAPON: Cond = any(all({ same: ['actor', 'target'] }, not(param('attack', true))), UNDRAWN_ON_PERSON)
+ 
+ const USE: Selector[] = []
+ void USE
+@@ -689,28 +691,28 @@ const INSTRUMENTS: Rule[] = [
+     doc: 'A blade used on something strikes it with a cutting edge — on a person only with the blade drawn (X: a blow on a person is meant).',
+     host: { type: 'item/weapon/blade' },
+     on: 'act/use',
+-    tree: IF(UNDRAWN_ON_PERSON, 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'cut', ...WOUND }))),
++    tree: IF(HANDLE_WEAPON, 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'cut', ...WOUND }))),
+   }),
+   rule({
+     id: 'use/polearm',
+     doc: 'A spear or a halberd used on something strikes it with a point — on a person only with it drawn.',
+     host: { type: 'item/weapon/polearm' },
+     on: 'act/use',
+-    tree: IF(UNDRAWN_ON_PERSON, 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'pierce', ...WOUND }))),
++    tree: IF(HANDLE_WEAPON, 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'pierce', ...WOUND }))),
+   }),
+   rule({
+     id: 'use/weapon',
+     doc: 'A weapon used on something strikes it — on a person only with it drawn.',
+     host: { type: 'item/weapon' },
+     on: 'act/use',
+-    tree: IF(UNDRAWN_ON_PERSON, 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND }))),
++    tree: IF(HANDLE_WEAPON, 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND }))),
+   }),
+   rule({
+     id: 'use/spell',
+     doc: 'A wand cast at something strikes it with its element — at a person only with it drawn.',
+     host: { type: 'item/weapon/magic' },
+     on: 'act/use',
+-    tree: IF(UNDRAWN_ON_PERSON, 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'magic', ...WOUND }))),
++    tree: IF(HANDLE_WEAPON, 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'magic', ...WOUND }))),
+   }),
+   ...(
+     [
+@@ -817,7 +819,7 @@ const PLACING: Rule[] = [
+   rule({
+     id: 'core/receive-store',
+     label: L('Put {instrument} in {target}', '把{instrument}放进{target}'),
+-    doc: 'An open container takes what is put in it, up to its capacity; a closed one takes nothing.',
++    doc: 'An open container takes what is put in it, up to its capacity — the capacity is its slots, not its things: a slot holds a stack of one kind (what a kind already there takes no new slot, so a stack with room still takes one more); a closed one takes nothing.',
+     host: CONTAINER,
+     on: 'impulse/receive',
+     tree: IF(
+@@ -825,7 +827,12 @@ const PLACING: Rule[] = [
+       'inherit',
+       IF(
+         has('host', 'open'),
+-        IF({ count: { role: 'host', in: 'contents', cmp: { gte: { prop: 'capacity', of: 'host' } } } }, DO(say('It is full.', '已经装满了。', 'actor')), DO(taken('contents'), log('You put {item} into {host}.', '你把{item}放进了{host}。'))),
++        IF(
++          // the slots it would take with this one in, against the capacity it names: over it, there is no room
++          { count: { role: 'host', in: 'contents', stacks: true, adding: 'item', cmp: { gt: { prop: 'capacity', of: 'host' } } } },
++          DO(say('It is full.', '已经装满了。', 'actor')),
++          DO(taken('contents'), log('You put {item} into {host}.', '你把{item}放进了{host}。')),
++        ),
+         DO(say('It is closed.', '它是关着的。', 'actor')),
+       ),
+     ),
+diff --git a/games/openworld/content/src/social.ts b/games/openworld/content/src/social.ts
+index e70908db..1fd714cc 100644
+--- a/games/openworld/content/src/social.ts
++++ b/games/openworld/content/src/social.ts
+@@ -387,7 +387,7 @@ const GUARD_TREE: Tree = IF(
+         all(says('bribe'), WANTED),
+         IF(all(not({ unpardonable: 'actor' }), { canPay: { role: 'actor', mul: 1.5 } }), DO({ op: 'fine', mul: 1.5, keep: true }, say("I didn't see a thing. Neither did you.", '我什么也没看见。你也是。')), DO(say("That won't cover it.", '这点钱可不够。'))),
+       ],
+-      [says('resist'), DO(say('Then you pay in blood!', '那就拿血来偿！'), emote('angry'), { op: 'foe' }, emit('notify', { around: 10 }, { what: 'help' }, { filter: { tags: ['watchman'] } }))],
++      [says('resist'), DO(say('Then you pay in blood!', '那就拿血来偿！'), emote('angry'), emit('notify', 'actor', { what: 'resist' }), { op: 'foe' }, emit('notify', { around: 10 }, { what: 'help' }, { filter: { tags: ['watchman'] } }))],
+       [says('turnin'), IF(WANTED, DO(emit('handle', 'actor', { say: 'arrest' })), DO(say('You owe the watch nothing.', '你不欠守卫队什么。')))],
+     ],
+     'inherit',
+@@ -405,6 +405,8 @@ const MERCHANT_TREE: Tree = IF(
+ 
+ /** What a person is told (impulse/notify), beside what body/stage keeps (rules.ts folds these in there). */
+ export const PERSON_NEWS = (rest: Tree): Tree =>
++  // Choosing to fight the watch takes a fighting stance; putting it away again yields to arrest.
++  IF(what('resist'), DO(add('drawn')),
+   IF(what('pay'), DO({ op: 'pay', amount: { param: 'amount' }, to: 'source' }),
+   // a quest's reward (docs/quests.md): what one makes of the one who did it (the actor)
+   IF(what('regard'), DO({ op: 'regard', delta: { param: 'delta' } }),
+@@ -416,7 +418,7 @@ export const PERSON_NEWS = (rest: Tree): Tree =>
+   IF(what('calm'), DO({ op: 'calm' }),
+   // a cry for help: one who fights (a guard, the smith) takes the attacker as its foe; the rest keep away from them
+   IF(what('help'), IF(any({ prop: { role: 'host', key: 'fights', cmp: true } }, tag('host', 'watchman')), DO({ op: 'foe' }), DO({ op: 'fear' })),
+-  rest)))))))))
++  rest))))))))))
+ 
+ export const SOCIAL_RULES: Rule[] = [
+   rule({
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 5e7fbd72..82785958 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -26,6 +26,7 @@
+ 
+ import { isPatch, isRoot } from './rules.ts'
+ import { categoryOf } from './quality.ts'
++import { splitStacks, stackKey } from './stacks.ts'
+ import { parseCellId } from './cells.ts'
+ import type { Engine } from './engine.ts'
+ import { NO_EXPIRY, type Writer } from './world.ts'
+@@ -626,9 +627,9 @@ export class Controls {
+ 
+   // ---------------------------------------------------------------- inventory slots
+ 
+-  /** What makes items the same stack: type, name, tags, statuses. */
++  /** What makes items the same stack: type, name, tags, statuses (stacks.ts — a chest counts its slots by the same). */
+   key(e: Entity): string {
+-    return JSON.stringify([e.type, e.name ?? null, [...(e.tags ?? [])].sort(), Object.keys(e.statuses ?? {}).sort()])
++    return stackKey(e)
+   }
+ 
+   /** What the player wears (its `wear:` props), whether or not it works for them now: it is on them, not in the bag. */
+@@ -824,7 +825,11 @@ export class Controls {
+     if (!box || !it || !w.hasStatus({ e: box.id }, 'open')) return
+     const k = this.key(it)
+     const pool = from === 'chest' ? (box.contents ?? []).map((id) => w.get(id)!).filter((e) => e && this.key(e) === k) : this.carried(true).get(k) ?? []
+-    for (const e of all ? pool : pool.slice(0, 1)) {
++    const chunks = from === 'chest' ? splitStacks(pool) : [pool]
++    // A panel may still name the representative just moved; the remaining first slot is then its kind.
++    const slot = chunks.find((s) => s.some((e) => e.id === item)) ?? chunks[0] ?? []
++    const one = slot.find((e) => e.id === item) ?? slot[0]
++    for (const e of all ? slot : one ? [one] : []) {
+       if (from === 'chest') eng.act('take', p.id, { e: e.id }, { instrument: null })
+       else eng.act('put', p.id, { e: box.id }, { instrument: { e: e.id } })
+     }
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index 1f935f15..351220a0 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -1,4 +1,5 @@
+ export * from './types.ts'
++export * from './stacks.ts'
+ export * from './calendar.ts'
+ export * from './ontology.ts'
+ export * from './rng.ts'
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index e527f364..77974a3d 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -299,7 +299,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+       '{chance:p}',
+       '{hour:{from,to}}',
+       "{night: true|false} — it is night (or day), as long as the story's night has grown (it lengthens as the seals fall)",
+-      "{count:{role, in: contents|tile|map, match?: Selector, cmp: Bounds}} — how many things are in a role's contents (or on its tile besides itself, or lie anywhere on its map besides itself)",
++      "{count:{role, in: contents|tile|map, match?: Selector, cmp: Bounds, stacks?: boolean, adding?: RoleName}} — how many things are in a role's contents (or on its tile besides itself, or lie anywhere on its map besides itself); with stacks: true, how many slots they take instead (a slot holds STACK_MAX of one kind), and with adding, counted as if one more of that role's thing were among them (whether the one at hand still fits)",
+       '{topic:id} — something that happened is still fresh',
+       '{weather:[sun|cloud|rain|storm|fog]} — the weather now',
+       '{exists: Selector} — something matching it exists anywhere in the world',
+@@ -1223,6 +1223,10 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       role(k.role, `${where}.count.role`)
+       if (k.in !== 'contents' && k.in !== 'tile' && k.in !== 'map') errors.push(`${where}.count.in must be contents|tile|map`)
+       checkSel(k.match, `${where}.count.match`)
++      if (k.adding) {
++        role(k.adding, `${where}.count.adding`)
++        if (!k.stacks) errors.push(`${where}.count.adding needs stacks: it counts the one at hand into the slots`)
++      }
+       if (!Object.keys(k.cmp ?? {}).length) errors.push(`${where}.count.cmp needs a bound`)
+       for (const b of Object.keys(k.cmp ?? {})) if (!BOUNDS.has(b)) errors.push(`${where}.count.cmp.${b}: a bound is eq|gt|gte|lt|lte`)
+       return
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index ad5a4775..7c3ea485 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -7,6 +7,7 @@
+ 
+ import { isA, typeDepth } from './ontology.ts'
+ import { ruleTier, tiersFrom } from './quality.ts'
++import { slotsOf, stackKey } from './stacks.ts'
+ import { FIGHT_TICKS } from './types.ts'
+ import type { Bounds, Cmp, Cond, GameEvent, Leaf, Operand, PropValue, Reader, RoleName, Rule, Selector, StatusDef, Tier, Tree, TypeDef } from './types.ts'
+ import type { View, World } from './world.ts'
+@@ -91,7 +92,9 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+   if ('night' in c) return world.isNight() === c.night
+   if ('count' in c) {
+     const v = roles[c.count.role]
+-    return !!v && within(countAt(v, c.count.in, c.count.match, world), c.count.cmp, roles, ev)
++    if (!v) return false
++    const adding = c.count.adding ? roles[c.count.adding] : undefined
++    return within(countAt(v, c.count.in, c.count.match, world, { stacks: c.count.stacks, adding }), c.count.cmp, roles, ev)
+   }
+   if ('topic' in c) return world.topicFresh(c.topic)
+   if ('weather' in c) return c.weather.includes(world.calendar().weather)
+@@ -135,7 +138,13 @@ export function sameRef(a: View, b: View): boolean {
+ }
+ 
+ /** Things in a role's contents, or lying on its tile besides the role itself (not the ground there), that match a selector. */
+-export function countAt(v: View, where: 'contents' | 'tile' | 'map', match: Selector | undefined, world: World): number {
++export function countAt(
++  v: View,
++  where: 'contents' | 'tile' | 'map',
++  match: Selector | undefined,
++  world: World,
++  opts?: { stacks?: boolean; adding?: View },
++): number {
+   let ids: Iterable<string>
+   if (where === 'contents') ids = v.entity?.contents ?? []
+   else {
+@@ -143,9 +152,21 @@ export function countAt(v: View, where: 'contents' | 'tile' | 'map', match: Sele
+     // its cell, or everything lying on its map (in the open: not what is carried or held)
+     ids = !p ? [] : where === 'map' ? world.entitiesOnMap(p.map).filter((e) => e.place.on === 'tile').map((e) => e.id) : world.placedAt(p.map, p.x, p.y).map((e) => e.id)
+   }
++  const keys: string[] = []
+   let n = 0
+-  for (const id of ids) if (id !== v.id && matchSelector(match, world.view({ e: id }))) n++
+-  return n
++  for (const id of ids) {
++    if (id === v.id) continue
++    const w = world.view({ e: id })
++    if (w && matchSelector(match, w)) {
++      n++
++      if (opts?.stacks) keys.push(stackKey(w.entity ?? w))
++    }
++  }
++  // as things (the default): one apiece. As slots: one per kind, and one more for each STACK_MAX
++  // beyond the first — with the one at hand counted in, so a stack that still has room takes it.
++  if (!opts?.stacks) return n
++  if (opts.adding) keys.push(stackKey(opts.adding.entity ?? opts.adding))
++  return slotsOf(keys)
+ }
+ 
+ export function operand(o: Operand, roles: Roles, ev?: GameEvent): number | undefined {
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 253e75ef..041759fa 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -10,6 +10,8 @@ import { OFFHAND, offhandOf, weaponOf } from './blows.ts'
+ import type { JournalQuest, QuestOffer, QuestTarget } from './quests.ts'
+ 
+ export interface ItemInfo {
++  /** The entity's bag identity, before display names and inherited tags are filled in. */
++  stackKey?: string
+   id: Id
+   type: string
+   sprite: string
+@@ -351,6 +353,7 @@ export function itemInfo(eng: Engine, id: Id): ItemInfo | undefined {
+     type: e.type,
+     sprite: r.sprite ?? e.type,
+     name: e.name ?? r.name ?? e.type.split('/').pop()!,
++    stackKey: eng.controls.key(e),
+     tags: [...r.tags, ...(e.tags ?? [])],
+     statuses: Object.keys(e.statuses ?? {}),
+     props: { ...r.props, ...(e.props ?? {}) },
+diff --git a/packages/engine/src/stacks.ts b/packages/engine/src/stacks.ts
+new file mode 100644
+index 00000000..75fd2505
+--- /dev/null
++++ b/packages/engine/src/stacks.ts
+@@ -0,0 +1,61 @@
++// The bag's existing stack identity, shared with containers. A container splits a kind into
++// slots of at most STACK_MAX; its panel, transfers and capacity check use that same grouping.
++//
++// A module of its own because both world.ts and rules.ts need it, and they import each other.
++
++/** How many of one kind fit one container slot. */
++export const STACK_MAX = 999
++
++/** Whatever a stack key is read off: an entity, a view of one, or the frame's own item. */
++export interface StackShape {
++  type: string
++  /** Frames carry the entity's identity rather than reconstructing it from display defaults. */
++  stackKey?: string
++  name?: unknown
++  /** A view keeps the thing it is of here (a view names itself nothing). */
++  entity?: { name?: unknown }
++  tags?: readonly string[] | ReadonlySet<string> | Record<string, unknown>
++  statuses?: readonly string[] | ReadonlySet<string> | Record<string, unknown>
++}
++
++/** The names of tags or statuses, sorted, however they were kept (a list, a set, or an object's keys). */
++function names(v: StackShape['tags']): string[] {
++  if (!v) return []
++  const list = Array.isArray(v) ? v : v instanceof Set ? [...v] : Object.keys(v)
++  return [...list].sort()
++}
++
++/**
++ * What makes things one stack: the same kind, the same name, the same tags and the same statuses —
++ * how the bag's rows are drawn and how a container's slots are counted (`count … stacks`).
++ *
++ * Deliberately not in the key: props. Two things of a kind that differ only in what they carry
++ * (durability, an affix) share a row — the bag's behaviour since it was built.
++ */
++export function stackKey(e: StackShape): string {
++  if (e.stackKey !== undefined) return e.stackKey
++  return JSON.stringify([e.type, (e.name ?? e.entity?.name) ?? null, names(e.tags), names(e.statuses)])
++}
++
++/** Stable groups for the container panel and the input that transfers one displayed slot. */
++export function splitStacks<T extends StackShape>(items: Iterable<T>): T[][] {
++  const by = new Map<string, T[]>()
++  for (const item of items) {
++    const key = stackKey(item)
++    const group = by.get(key)
++    if (group) group.push(item)
++    else by.set(key, [item])
++  }
++  return [...by.values()].flatMap((group) =>
++    Array.from({ length: Math.ceil(group.length / STACK_MAX) }, (_, i) => group.slice(i * STACK_MAX, (i + 1) * STACK_MAX)),
++  )
++}
++
++/** The slots a list of stack keys takes: one per kind, and one more for each STACK_MAX beyond the first. */
++export function slotsOf(keys: Iterable<string>): number {
++  const by = new Map<string, number>()
++  for (const k of keys) by.set(k, (by.get(k) ?? 0) + 1)
++  let n = 0
++  for (const c of by.values()) n += Math.ceil(c / STACK_MAX)
++  return n
++}
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 20f315a5..1c8ffc13 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -1473,7 +1473,11 @@ export type Cond =
+   /** It is night (true) or day (false), however long the story's night has grown (World.isNight). */
+   | { night: boolean }
+   /** How many entities (matching `match`) are in a role's contents, or on its tile besides itself. */
+-  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map'; match?: Selector; cmp: Bounds } }
++  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map'; match?: Selector; cmp: Bounds
++      /** Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key. */
++      stacks?: boolean
++      /** Count as if one more of this role's thing were among them (does the one at hand still fit). */
++      adding?: RoleName } }
+   /** Something that happened is still fresh. */
+   | { topic: string }
+   /** The weather now. */
+diff --git a/packages/format/schema/game.schema.json b/packages/format/schema/game.schema.json
+index c9548f4e..7b9e0211 100644
+--- a/packages/format/schema/game.schema.json
++++ b/packages/format/schema/game.schema.json
+@@ -1124,6 +1124,14 @@
+                 },
+                 "cmp": {
+                   "$ref": "#/definitions/Bounds"
++                },
++                "stacks": {
++                  "type": "boolean",
++                  "description": "Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key."
++                },
++                "adding": {
++                  "$ref": "#/definitions/RoleName",
++                  "description": "Count as if one more of this role's thing were among them (does the one at hand still fit)."
+                 }
+               },
+               "required": [
+diff --git a/packages/format/schema/learned.schema.json b/packages/format/schema/learned.schema.json
+index 0e0f2ffe..4079f61b 100644
+--- a/packages/format/schema/learned.schema.json
++++ b/packages/format/schema/learned.schema.json
+@@ -2460,6 +2460,14 @@
+                 },
+                 "cmp": {
+                   "$ref": "#/definitions/Bounds"
++                },
++                "stacks": {
++                  "type": "boolean",
++                  "description": "Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key."
++                },
++                "adding": {
++                  "$ref": "#/definitions/RoleName",
++                  "description": "Count as if one more of this role's thing were among them (does the one at hand still fit)."
+                 }
+               },
+               "required": [
+diff --git a/packages/format/schema/map.schema.json b/packages/format/schema/map.schema.json
+index 144ad15f..e0ca2d62 100644
+--- a/packages/format/schema/map.schema.json
++++ b/packages/format/schema/map.schema.json
+@@ -1514,6 +1514,14 @@
+                 },
+                 "cmp": {
+                   "$ref": "#/definitions/Bounds"
++                },
++                "stacks": {
++                  "type": "boolean",
++                  "description": "Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key."
++                },
++                "adding": {
++                  "$ref": "#/definitions/RoleName",
++                  "description": "Count as if one more of this role's thing were among them (does the one at hand still fit)."
+                 }
+               },
+               "required": [
+diff --git a/packages/format/schema/ontology.schema.json b/packages/format/schema/ontology.schema.json
+index a2b030e8..581b34a9 100644
+--- a/packages/format/schema/ontology.schema.json
++++ b/packages/format/schema/ontology.schema.json
+@@ -766,6 +766,14 @@
+                 },
+                 "cmp": {
+                   "$ref": "#/definitions/Bounds"
++                },
++                "stacks": {
++                  "type": "boolean",
++                  "description": "Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key."
++                },
++                "adding": {
++                  "$ref": "#/definitions/RoleName",
++                  "description": "Count as if one more of this role's thing were among them (does the one at hand still fit)."
+                 }
+               },
+               "required": [
+diff --git a/packages/format/schema/person.schema.json b/packages/format/schema/person.schema.json
+index 88fedba5..71a1e273 100644
+--- a/packages/format/schema/person.schema.json
++++ b/packages/format/schema/person.schema.json
+@@ -733,6 +733,14 @@
+                 },
+                 "cmp": {
+                   "$ref": "#/definitions/Bounds"
++                },
++                "stacks": {
++                  "type": "boolean",
++                  "description": "Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key."
++                },
++                "adding": {
++                  "$ref": "#/definitions/RoleName",
++                  "description": "Count as if one more of this role's thing were among them (does the one at hand still fit)."
+                 }
+               },
+               "required": [
+diff --git a/packages/format/schema/rules.schema.json b/packages/format/schema/rules.schema.json
+index 578e8999..6433bdac 100644
+--- a/packages/format/schema/rules.schema.json
++++ b/packages/format/schema/rules.schema.json
+@@ -2441,6 +2441,14 @@
+                 },
+                 "cmp": {
+                   "$ref": "#/definitions/Bounds"
++                },
++                "stacks": {
++                  "type": "boolean",
++                  "description": "Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key."
++                },
++                "adding": {
++                  "$ref": "#/definitions/RoleName",
++                  "description": "Count as if one more of this role's thing were among them (does the one at hand still fit)."
+                 }
+               },
+               "required": [
+diff --git a/packages/format/schema/story.schema.json b/packages/format/schema/story.schema.json
+index 89bd78df..19f8049d 100644
+--- a/packages/format/schema/story.schema.json
++++ b/packages/format/schema/story.schema.json
+@@ -938,6 +938,14 @@
+                 },
+                 "cmp": {
+                   "$ref": "#/definitions/Bounds"
++                },
++                "stacks": {
++                  "type": "boolean",
++                  "description": "Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key."
++                },
++                "adding": {
++                  "$ref": "#/definitions/RoleName",
++                  "description": "Count as if one more of this role's thing were among them (does the one at hand still fit)."
+                 }
+               },
+               "required": [
+diff --git a/packages/modules/src/society/conduct.ts b/packages/modules/src/society/conduct.ts
+index 35969308..9689ad7f 100644
+--- a/packages/modules/src/society/conduct.ts
++++ b/packages/modules/src/society/conduct.ts
+@@ -146,7 +146,7 @@ export class Conduct {
+       return true
+     }
+     rt.quiet ??= t
+-    if (t - rt.quiet >= CALM_AFTER) {
++    if (keepsWatch || t - rt.quiet >= CALM_AFTER) {
+       rt.quiet = undefined
+       eng.queue({ kind: 'impulse/notify', host: { e: e.id }, roles: {}, params: { what: 'calm' }, origin: 'world' })
+     }
+@@ -158,7 +158,8 @@ export class Conduct {
+   /** The social goal: fear, the law, a debt (docs/npc-sandbox.md §2.6–2.7). */
+   social(e: Entity, sc: Scene): boolean {
+     if (!e.npc || e.place.on !== 'tile' || e.ai) return false
+-    return this.afraid(e, sc) || this.pursue(e, sc) || this.confront(e, sc)
++    // A guard who has stopped fighting resumes the arrest before a witness's fear takes it away.
++    return this.pursue(e, sc) || this.afraid(e, sc) || this.confront(e, sc)
+   }
+ 
+   /** One afraid of someone near keeps away from them. */
+diff --git a/packages/modules/src/society/social.ts b/packages/modules/src/society/social.ts
+index de590749..b0248699 100644
+--- a/packages/modules/src/society/social.ts
++++ b/packages/modules/src/society/social.ts
+@@ -371,7 +371,12 @@ export class Social {
+     const defs = [...(w.onto.data.deeds ?? [])].sort((a, b) => a.rank - b.rank)
+     if (!defs.length) return undefined
+     const roles: Roles = { host: w.view(seen.host), actor: w.view(seen.roles.actor), target: w.view(seen.roles.target), instrument: w.view(seen.roles.instrument) }
+-    return defs.find((d) => evalCond(d.when, roles, w, seen))
++    const deed = defs.find((d) => evalCond(d.when, roles, w, seen))
++    const actor = roles.actor?.entity, target = roles.target?.entity
++    // A responding person's explicit foes come from being struck or called to help. Counting
++    // that response as a fresh assault makes witnesses recruit everyone against the defenders.
++    if (deed?.violent && actor?.npc && target && actor.ai?.foes?.includes(target.id)) return undefined
++    return deed
+   }
+ 
+   /** A deed's key: the same deed known by many is one (the watch charges it once). */
+diff --git a/packages/runtime/src/ui/menu.ts b/packages/runtime/src/ui/menu.ts
+index 75a38819..2f79f0ad 100644
+--- a/packages/runtime/src/ui/menu.ts
++++ b/packages/runtime/src/ui/menu.ts
+@@ -4,6 +4,7 @@
+ // grid above the bag, a click moving a stack to the other side.
+ 
+ import type { AiQuality, CodexEntry, CodexView, Frame, ItemInfo, Look, Plan, Recipe, Rule, Text, Tree } from '@openworld/engine'
++import { splitStacks, stackKey } from '@openworld/engine'
+ import { catalog, game, hasModule, ontology, professionById, type ShopDef } from '../game.ts'
+ import { personLook } from '../assets/looks.ts'
+ import { FH, FW, composeSprite } from '../assets/figure/sprite.ts'
+@@ -828,7 +829,7 @@ export class Menu {
+   private renderChest(f: Frame): void {
+     const c = f.container
+     if (!c) return
+-    const sig = `${locale.value}|${c.id}|${c.contents.map((i) => i.id + i.type + i.statuses.join()).join(',')}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}`
++    const sig = `${locale.value}|${c.id}|${c.capacity}|${c.contents.map((i) => i.id + keyOf(i)).join(',')}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}`
+     if (sig === this.chestSig) return
+     this.chestSig = sig
+     const stacks = stackItems(c.contents)
+@@ -840,7 +841,7 @@ export class Menu {
+     const bag = f.player.slots
+     const zh = locale.value === 'zh'
+     $('#chestSheet').innerHTML = `
+-      <div class="jhead"><b>${esc(tx(c.name))}</b><span class="muted small">${c.contents.length} / ${c.capacity ?? '∞'}</span><button class="x" id="cClose">✕</button></div>
++      <div class="jhead"><b>${esc(tx(c.name))}</b><span class="muted small">${stacks.length} / ${c.capacity ?? '∞'}</span><button class="x" id="cClose">✕</button></div>
+       <div class="inv chest-grid">${chunk(chestCells, ROW).map((r) => `<div class="grid-row">${r.join('')}</div>`).join('')}</div>
+       <div class="inv-foot"><button id="cFill">⇣ ${t('fillStacks')}</button><button id="cOrg">⇅ ${t('organize')}</button><span class="muted small">${zh ? '点击：整堆移到另一边 · Shift+点击：移一个 · 右键：更多' : 'Click: the stack across · Shift+click: one · right click: more'}</span></div>
+       <div class="inv bag-grid">${chunk(
+@@ -900,13 +901,12 @@ function toolForm(tag: string): string | undefined {
+ }
+ 
+ function keyOf(it: ItemInfo): string {
+-  return JSON.stringify([it.type, it.name, [...it.tags].sort(), [...it.statuses].sort()])
++  return stackKey(it)
+ }
+ 
++/** What one slot holds: a stack of one kind, up to STACK_MAX (a kind beyond that takes the next slot). */
+ function stackItems(items: ItemInfo[]): ItemInfo[][] {
+-  const by = new Map<string, ItemInfo[]>()
+-  for (const it of items) by.set(keyOf(it), [...(by.get(keyOf(it)) ?? []), it])
+-  return [...by.values()]
++  return splitStacks(items)
+ }
+ 
+ function chunk<T>(a: T[], n: number): T[][] {

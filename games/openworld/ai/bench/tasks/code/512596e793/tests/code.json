@@ -1,0 +1,13 @@
+{
+ "tests": [
+  "games/openworld/wiki/test/fit.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/wiki/test/fit.test.ts::a picture fitted into a box draws a painted portrait at the size of the box",
+  "games/openworld/wiki/test/fit.test.ts::a picture fitted into a box keeps pixels even: whole halves where one fits",
+  "games/openworld/wiki/test/fit.test.ts::a picture fitted into a box never comes out larger than the box",
+  "games/openworld/wiki/test/fit.test.ts::a picture fitted into a box shrinks a sheet too big for the box even at half size"
+ ],
+ "PASS_TO_PASS": []
+}

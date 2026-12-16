@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "boneisle.reliquary",
  "name": "The Reliquary",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 21
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Reliquary\" (kind interior, lit dark, a peaceful zone, in the region The Pale Fens) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 16 to 28 cells wide and 16 to 28 high and to hold at least: 3 x bones (objects), 2 x sarcophagus (objects), 1 x candelabrum (objects), 1 x candles (objects), 1 x chest (objects), 50 x stone floor (cells), 21 x stone wall (cells).",

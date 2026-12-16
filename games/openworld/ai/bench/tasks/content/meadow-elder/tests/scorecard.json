@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "meadow.elder",
  "name": "The Elder's House",
  "kind": "interior",
@@ -54,6 +55,24 @@
    "id": "wall",
    "name": "stone wall",
    "min": 21
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Elder's House\" (kind interior, lit indoor, a peaceful zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 16 to 28 cells wide and 13 to 23 high and to hold at least: 1 x bookshelf (objects), 1 x potted plant (objects), 1 x chest (objects), 1 x chest of drawers (objects), 1 x bed (objects), 38 x parquet (cells), 21 x stone wall (cells).",

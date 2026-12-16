@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "sanctum",
  "name": "The Warden's Sanctum",
  "kind": "dungeon",
@@ -54,6 +55,28 @@
    "id": "floor_stone",
    "name": "stone floor",
    "min": 60
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.33
+  },
+  {
+   "id": "touching",
+   "limit": 0.52
+  },
+  {
+   "id": "empty",
+   "limit": 0.39
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  },
+  {
+   "id": "doorways",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Warden's Sanctum\" (kind dungeon, lit dark, a combat zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 18 to 30 cells wide and 13 to 23 high and to hold at least: 2 x brazier (objects), 1 x undead (objects), 1 x candles (objects), 1 x wall of fog (objects), 1 x altar (objects), 81 x cave wall (cells), 60 x stone floor (cells).",

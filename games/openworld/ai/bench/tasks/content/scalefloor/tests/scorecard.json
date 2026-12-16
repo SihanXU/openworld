@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "scalefloor",
  "name": "The Scale Floor",
  "kind": "field",
@@ -60,6 +61,20 @@
    "id": "wall",
    "name": "stone wall",
    "min": 66
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.45
+  },
+  {
+   "id": "parts",
+   "limit": 4
+  },
+  {
+   "id": "floors",
+   "limit": 2
   }
  ],
  "brief": "A map of \"The Scale Floor\" (kind field, lit dark, a combat zone, in the region The Vale of Scales) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 22 to 32 cells wide and 22 to 32 high and to hold at least: 2 x brazier (objects), 2 x a heap of grey dust (objects), 1 x wall of fog (objects), 1 x bones (objects), 1 x a pan of the Black Balance (objects), 124 x flagstones (cells), 90 x plaza (cells), 66 x stone wall (cells).",

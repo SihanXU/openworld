@@ -1,0 +1,290 @@
+diff --git a/packages/ai/src/modder/research.ts b/packages/ai/src/modder/research.ts
+index 03993fb7..8680d807 100644
+--- a/packages/ai/src/modder/research.ts
++++ b/packages/ai/src/modder/research.ts
+@@ -13,7 +13,7 @@ Look first at what the player can make already (below).
+ Make what the player asked for, or nothing. Fill in what they left open (the wood of a haft, a material when they named none) from what they carry, but never put something else in place of what they named: no steel hoe for a gold one they have no gold for, no steel sword for a diamond one, no plain sword for one that never misses, no weaker copy of a legend, no more sticks than the one they offered. Suggest no other item, material or recipe in its place; design the other one only when the player asks for it. When you cannot tell what they want, ask one useful question (design null).
+ 
+ # A variant
+-One to six distinct ingredients, counts 1–64, ids exactly as listed below. The FIRST ingredient gives the finished thing its material and the properties that follow from it: for a stone axe put stone first and wood second, whatever order the player said them in. It must be a material (wood, stone, metal, cloth, leather, bone and the like), never a food. Choose a prototype whose behaviour fits: a variant does only what its prototype does, and describing magic adds none. The ingredients' count times value, summed, must reach the prototype's least cost, within what the player carries; when their goods cannot reach it, say what to gather instead.
++One to six distinct ingredients, counts 1–64, ids exactly as listed below. The FIRST ingredient gives the finished thing its material and the properties that follow from it: for a stone axe put stone first and wood second, whatever order the player said them in. It must be a material (wood, stone, metal, cloth, leather, bone and the like), never a food. Choose a prototype whose behaviour fits: a variant does only what its prototype does, and describing magic adds none. The ingredients' count times value, summed, must reach the prototype's least cost, within what the player carries; when their goods cannot reach it, say what to gather instead. A craft that names a tool (with hammer) is made only with that tool carried: when the player carries none, tell them to bring one (and how they make one, when they can).
+ 
+ # A draft on the table
+ "draft" in the next message is your last proposal. When the player asks to change it, change only what they ask and keep the rest: the same thing, its other materials and counts, its name unless the change makes it wrong.
+@@ -43,20 +43,22 @@ export function gameOf(c: ResearchCatalogue): string {
+   const value = new Map(c.guidance?.materials.map((m) => [m.type, m]))
+   const least = new Map(c.guidance?.prototypes.map((p) => [p.type, p]))
+   const stations = (c.stations ?? ['hands']).filter((s) => /^[a-z][a-z0-9 _-]{0,40}$/i.test(s))
++  const where = (station: string, tools?: string[]) => `${station}${tools?.length ? `, with ${tools.join(' and ')}` : ''}`
+   const makes = new Map<string, string[]>()
+-  for (const m of c.makes ?? []) makes.set(m.type, [...(makes.get(m.type) ?? []), `${m.needs.map((n) => `${n.count} ${short(n.type)}`).join(' + ')} (${m.station})`])
++  for (const m of c.makes ?? []) makes.set(m.type, [...(makes.get(m.type) ?? []), `${m.needs.map((n) => `${n.count} ${short(n.type)}`).join(' + ')} (${where(m.station, m.tools)})`])
+   return [
+     '# The game now',
+     'From the game, not the player.',
+     `Stations within reach: ${stations.join(', ') || 'hands'}`,
++    ...(c.tools ? [`Tools the player carries: ${c.tools.join(', ') || 'none'}`] : []),
+     '',
+     `Materials the player carries${c.guidance ? ' (id: value each, how many)' : ''}:`,
+     ...(c.materials.length ? c.materials.map((t) => (value.has(t) ? `- ${t}: ${value.get(t)!.value}, ${value.get(t)!.available}` : `- ${t}`)) : ['(none)']),
+     '',
+-    `Prototypes${c.guidance ? ' (id: least cost, station)' : ''}:`,
+-    ...(c.prototypes.length ? c.prototypes.map((t) => (least.has(t) ? `- ${t}: ${least.get(t)!.minCost}, ${least.get(t)!.station}` : `- ${t}`)) : ['(none)']),
++    `Prototypes${c.guidance ? ' (id: least cost, station and tools)' : ''}:`,
++    ...(c.prototypes.length ? c.prototypes.map((t) => (least.has(t) ? `- ${t}: ${least.get(t)!.minCost}, ${where(least.get(t)!.station, least.get(t)!.tools)}` : `- ${t}`)) : ['(none)']),
+     '',
+-    'What the player can make already (thing: what goes in, and where; one make per "|"):',
++    'What the player can make already (thing: what goes in, and where, with which tools; one make per "|"):',
+     ...(makes.size ? [...makes].map(([t, ways]) => `- ${t}: ${ways.join(' | ')}`) : ['(nothing)']),
+   ].join('\n')
+ }
+diff --git a/packages/engine/src/research.ts b/packages/engine/src/research.ts
+index be3c5ef6..b96396da 100644
+--- a/packages/engine/src/research.ts
++++ b/packages/engine/src/research.ts
+@@ -21,13 +21,15 @@ export interface ResearchCatalogue {
+   /** Every kind an ordinary craft of the game makes, open to the player or not: no new kind is one's child. */
+   crafted?: string[]
+   /** What the player can make already (the crafting panel's offer): asked for as it is, nothing is new. */
+-  makes?: { type: string; needs: { type: string; count: number }[]; station: string }[]
++  makes?: { type: string; needs: { type: string; count: number }[]; station: string; tools?: string[] }[]
++  /** The tools the player carries, by their tags (`hammer` for `tool:hammer`): a craft that needs one is made only with it. */
++  tools?: string[]
+   /** The prototypes' icons as the game draws them (the page has the pictures): a variant's icon is one of these, edited. */
+   icons?: Record<string, PixelArt>
+   /** Planning hints only; confirmation recomputes all costs from the current game. */
+   guidance?: {
+     materials: { type: string; value: number; available: number }[]
+-    prototypes: { type: string; minCost: number; station: string }[]
++    prototypes: { type: string; minCost: number; station: string; tools?: string[] }[]
+   }
+ }
+ 
+@@ -94,7 +96,12 @@ export function readResearchOutcome(value: unknown): ResearchOutcome {
+ export function readResearchRequest(value: unknown): ResearchRequest {
+   if (!record(value) || !keys(value, ['npc', 'message', 'history', 'catalogue', 'draft']) || !words(value.npc, 100) || !words(value.message, 1000)) throw new Error('Invalid research request')
+   const c = value.catalogue
+-  if (!record(c) || !keys(c, ['prototypes', 'materials', 'stations', 'crafted', 'makes', 'icons', 'guidance'])) throw new Error('Invalid research catalogue')
++  if (!record(c) || !keys(c, ['prototypes', 'materials', 'stations', 'tools', 'crafted', 'makes', 'icons', 'guidance'])) throw new Error('Invalid research catalogue')
++  // a tool's tag (`hammer`): plain words, read into the craftsperson's system prompt
++  const toolTags = (x: unknown): string[] => {
++    if (!Array.isArray(x) || x.length > 40 || !x.every((t) => typeof t === 'string' && /^[a-z][a-z0-9_-]{0,40}$/.test(t))) throw new Error('Invalid research catalogue entries')
++    return [...new Set(x as string[])]
++  }
+   const ids = (x: unknown): string[] => {
+     if (!Array.isArray(x) || x.length > 80 || !x.every((s) => typeof s === 'string' && s.length <= 160 && /^item\/[a-zA-Z0-9_/-]+$/.test(s))) throw new Error('Invalid research catalogue entries')
+     return [...new Set(x as string[])]
+@@ -109,6 +116,7 @@ export function readResearchRequest(value: unknown): ResearchRequest {
+     if (!Array.isArray(c.stations) || c.stations.length > 40 || !c.stations.every((x) => words(x, 60))) throw new Error('Invalid research catalogue entries')
+     catalogue.stations = [...new Set(c.stations as string[])]
+   }
++  if (c.tools !== undefined) catalogue.tools = toolTags(c.tools)
+   if (c.crafted !== undefined) {
+     if (!Array.isArray(c.crafted) || c.crafted.length > 400 || !c.crafted.every((s) => typeof s === 'string' && s.length <= 160 && /^item\/[a-zA-Z0-9_/-]+$/.test(s))) throw new Error('Invalid research catalogue entries')
+     catalogue.crafted = [...new Set(c.crafted as string[])]
+@@ -118,12 +126,12 @@ export function readResearchRequest(value: unknown): ResearchRequest {
+     const count = (x: unknown) => typeof x === 'number' && Number.isSafeInteger(x) && x >= 1 && x <= 999
+     if (!Array.isArray(c.makes) || c.makes.length > 160) throw new Error('Invalid research catalogue entries')
+     catalogue.makes = c.makes.map((m) => {
+-      if (!record(m) || !keys(m, ['type', 'needs', 'station']) || !id(m.type) || !words(m.station, 60) || !Array.isArray(m.needs) || m.needs.length < 1 || m.needs.length > 8) throw new Error('Invalid research catalogue entries')
++      if (!record(m) || !keys(m, ['type', 'needs', 'station', 'tools']) || !id(m.type) || !words(m.station, 60) || !Array.isArray(m.needs) || m.needs.length < 1 || m.needs.length > 8) throw new Error('Invalid research catalogue entries')
+       const needs = m.needs.map((n) => {
+         if (!record(n) || !keys(n, ['type', 'count']) || !id(n.type) || !count(n.count)) throw new Error('Invalid research catalogue entries')
+         return { type: n.type, count: n.count as number }
+       })
+-      return { type: m.type, needs, station: m.station as string }
++      return { type: m.type, needs, station: m.station as string, ...(m.tools !== undefined && { tools: toolTags(m.tools) }) }
+     })
+   }
+   if (c.icons !== undefined) {
+@@ -139,8 +147,8 @@ export function readResearchRequest(value: unknown): ResearchRequest {
+       return { type: m.type, value: m.value, available: m.available }
+     })
+     const prototypes = g.prototypes.map((p) => {
+-      if (!record(p) || !keys(p, ['type', 'minCost', 'station']) || typeof p.type !== 'string' || !catalogue.prototypes.includes(p.type) || !positive(p.minCost) || !words(p.station, 100)) throw new Error('Invalid craft guidance')
+-      return { type: p.type, minCost: p.minCost, station: p.station }
++      if (!record(p) || !keys(p, ['type', 'minCost', 'station', 'tools']) || typeof p.type !== 'string' || !catalogue.prototypes.includes(p.type) || !positive(p.minCost) || !words(p.station, 100)) throw new Error('Invalid craft guidance')
++      return { type: p.type, minCost: p.minCost, station: p.station, ...(p.tools !== undefined && { tools: toolTags(p.tools) }) }
+     })
+     catalogue.guidance = { materials, prototypes }
+   }
+diff --git a/packages/engine/src/researchCraft.ts b/packages/engine/src/researchCraft.ts
+index 1592619d..c5d85a6c 100644
+--- a/packages/engine/src/researchCraft.ts
++++ b/packages/engine/src/researchCraft.ts
+@@ -13,12 +13,39 @@ export const CRAFTSPERSON = 'craftsperson'
+ /** Why a recipe was refused, as a code: the panel says it in the player's language (runtime ui/research.ts). */
+ export type ResearchProblemCode = 'locked' | 'identity' | 'cheap' | 'material' | 'refused' | 'station' | 'needs' | 'unmade'
+ 
++/** What a trial still lacks: goods (how many more), tools to carry (their tags, `hammer`), a skill. */
++export interface ResearchMissing {
++  needs?: { type: string; count: number }[]
++  tools?: string[]
++  skill?: string
++}
++
+ export class ResearchProblem extends Error {
+-  constructor(readonly code: ResearchProblemCode, message: string) {
++  constructor(readonly code: ResearchProblemCode, message: string, readonly missing?: ResearchMissing) {
+     super(message)
+   }
+ }
+ 
++/** The tools a player carries, as their tags say (`tool:hammer` → `hammer`). */
++function toolsCarried(eng: Engine): Set<string> {
++  const w = eng.world
++  const out = new Set<string>()
++  for (const id of [w.player.held, ...(w.player.contents ?? [])]) {
++    const e = w.get(id)
++    if (e && !e.frozenBy) for (const t of [...(e.tags ?? []), ...w.onto.resolve(e.type).tags]) if (t.startsWith('tool:')) out.add(t.slice(5))
++  }
++  return out
++}
++
++/** What the player lacks for a recipe, as canCraft judges it (the story's unlock is `locked`, not a lack). */
++function lacking(eng: Engine, r: Recipe): ResearchMissing {
++  const w = eng.world
++  const tools = toolsCarried(eng)
++  const needs = r.needs.flatMap((n) => { const have = eng.controls.count(n.type); return have < n.count ? [{ type: n.type, count: n.count - have }] : [] })
++  const lackTools = (r.tools ?? []).filter((t) => !tools.has(t.replace(/^tool:/, ''))).map((t) => t.replace(/^tool:/, ''))
++  return { ...(needs.length && { needs }), ...(lackTools.length && { tools: lackTools }), ...(r.skill && !w.hasTag(w.player, `skill:${r.skill}`) && { skill: r.skill }) }
++}
++
+ const form = /^(item\/(tool|weapon|armor|clothing|food|light))\//
+ /** The families a new kind may join: what a craftsperson makes, never a key, a relic, a document or a valuable. */
+ const NEW_FAMILIES = /^item\/(tool|weapon|armor|clothing|food|potion|vessel|light|misc)(\/|$)/
+@@ -60,7 +87,7 @@ function makesOf(eng: Engine, known?: Iterable<Recipe>): NonNullable<ResearchCat
+   const seen = new Set<string>()
+   return recipesOf(eng, known).filter((r) => /^item\//.test(r.make.type) && open(eng, r) && r.needs.length > 0 && !r.make.props && !r.make.tags && !r.bonus &&
+     r.needs.every((n) => onto.data.types[n.type] && !onto.resolve(n.type).tags.includes('currency')))
+-    .map((r) => ({ type: r.make.type, needs: r.needs.map((n) => ({ type: n.type, count: n.count })), station: r.station ?? 'hands' }))
++    .map((r) => ({ type: r.make.type, needs: r.needs.map((n) => ({ type: n.type, count: n.count })), station: r.station ?? 'hands', ...(r.tools?.length && { tools: r.tools.map((t) => t.replace(/^tool:/, '')) }) }))
+     .filter((m) => !seen.has(JSON.stringify(m)) && !!seen.add(JSON.stringify(m)))
+     .slice(0, 160)
+ }
+@@ -75,11 +102,11 @@ export function researchCatalogue(eng: Engine, known?: Iterable<Recipe>): Resear
+   const prototypes = [...new Set(recipesOf(eng, known).map((r) => r.make.type))].filter((id) => reference(eng, id, known)).slice(0, 80)
+   // every kind an ordinary craft makes, open to the player or not: a new kind is never one's child (it is made at that craft)
+   const crafted = [...new Set(recipesOf(eng, known).filter(ordinary).map((r) => r.make.type))].filter((t) => /^item\//.test(t)).slice(0, 400)
+-  return { materials, prototypes, stations: ['hands', ...w.stationsNear(w.player)], crafted, makes: makesOf(eng, known), guidance: {
++  return { materials, prototypes, stations: ['hands', ...w.stationsNear(w.player)], tools: [...toolsCarried(eng)].slice(0, 40), crafted, makes: makesOf(eng, known), guidance: {
+     materials: materials.map((type) => ({ type, value: price(eng, type), available: eng.controls.count(type) })),
+     prototypes: prototypes.map((type) => {
+       const r = reference(eng, type, known)!
+-      return { type, minCost: Math.max(price(eng, type), r.needs.reduce((n, m) => n + price(eng, m.type) * m.count, 0) / (r.count ?? 1)), station: r.station ?? 'hands' }
++      return { type, minCost: Math.max(price(eng, type), r.needs.reduce((n, m) => n + price(eng, m.type) * m.count, 0) / (r.count ?? 1)), station: r.station ?? 'hands', ...(r.tools?.length && { tools: r.tools.map((t) => t.replace(/^tool:/, '')) }) }
+     }),
+   } }
+ }
+@@ -229,7 +256,10 @@ export function trialResearch(eng: Engine, port: ModPort, proposed: unknown, id:
+   if (!checked.ok) throw new ResearchProblem('refused', checked.errors.join('; '))
+   const r = trial.recipes.get(id)!
+   if (!stationReady(trial, r)) throw new ResearchProblem('station', 'Stand beside the required crafting station to try this recipe')
+-  if (!trial.controls.canCraft(r)) throw new ResearchProblem('needs', 'You need the recipe materials, tools and skills before trying it')
++  if (!trial.controls.canCraft(r)) {
++    const missing = lacking(trial, r)
++    throw new ResearchProblem('needs', `You need the recipe materials, tools and skills before trying it${Object.keys(missing).length ? `: ${JSON.stringify(missing)}` : ''}`, missing)
++  }
+   if (!trial.controls.craft(r) || !madeOne(trial, id)) throw new ResearchProblem('unmade', 'The trial did not produce an item; nothing was consumed')
+   // No await between replay and real submission/craft: inventory and unlocks cannot race.
+   const committed = port.submit(undefined, patch)
+diff --git a/packages/runtime/src/protocol.ts b/packages/runtime/src/protocol.ts
+index 927472ee..0cc1d569 100644
+--- a/packages/runtime/src/protocol.ts
++++ b/packages/runtime/src/protocol.ts
+@@ -1,6 +1,6 @@
+ // Messages between the main thread (render + UI) and the engine Worker.
+ 
+-import type { ResearchDesign, ResearchProblemCode, AiQuality, Aim, CodexView, Difficulty, Dir, Frame, Key, LibraryData, Look, MapData, ModSpec, Patch, PixelArt, Plan, PlacementPreview, Pos, Recipe, RegionLook, Rule, SceneCmd, StatusDef, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@openworld/engine'
++import type { ResearchDesign, ResearchMissing, ResearchProblemCode, AiQuality, Aim, CodexView, Difficulty, Dir, Frame, Key, LibraryData, Look, MapData, ModSpec, Patch, PixelArt, Plan, PlacementPreview, Pos, Recipe, RegionLook, Rule, SceneCmd, StatusDef, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@openworld/engine'
+ import type { TransferProgress } from './transferQueue.ts'
+ import type { SaveWithQuestions } from './saves.ts'
+ 
+@@ -234,7 +234,7 @@ export type FromWorker =
+   /** A talk over a new recipe: the craftsperson's words (`reply`), a draft, or why not (`problem`: the panel says it in the player's language). */
+   /** The icons of these kinds, please (the page has the pictures; a research request carries them). */
+   | { t: 'researchIcons'; types: string[] }
+-  | { t: 'research'; who: string; reply?: Text; design?: ResearchDesign; token?: string; problem?: ResearchProblemCode | 'away' | 'busy' | 'off' | 'offline' | 'unreachable' | 'design'; made?: boolean; sketching?: boolean }
++  | { t: 'research'; who: string; reply?: Text; design?: ResearchDesign; token?: string; problem?: ResearchProblemCode | 'away' | 'busy' | 'off' | 'offline' | 'unreachable' | 'design'; missing?: ResearchMissing; made?: boolean; sketching?: boolean }
+   /** The picture of the draft on the table is drawn (or could not be: the draft as it was). */
+   | { t: 'researchSketched'; who: string; token?: string; design: ResearchDesign }
+   /** The modder is making things the world does not have yet; the act waits for them. */
+diff --git a/packages/runtime/src/ui/research.ts b/packages/runtime/src/ui/research.ts
+index 8ee69d67..86da620a 100644
+--- a/packages/runtime/src/ui/research.ts
++++ b/packages/runtime/src/ui/research.ts
+@@ -1,4 +1,4 @@
+-import type { Frame, ItemInfo, PixelArt, ResearchDesign } from '@openworld/engine'
++import type { Frame, ItemInfo, PixelArt, ResearchDesign, ResearchMissing } from '@openworld/engine'
+ import type { FromWorker } from '../protocol.ts'
+ import { game, ontology } from '../game.ts'
+ import { locale, tx } from './common.ts'
+@@ -23,6 +23,35 @@ const PROBLEM: Record<NonNullable<Extract<FromWorker, { t: 'research' }>['proble
+   design: ['This plan will not do as it stands. Try another idea.', '这张图纸还不能用。换个想法，再试一次吧。'],
+ }
+ 
++/** What a trial still lacks, said plainly: "You still need: 1 Iron Ingot, a Smith Hammer to carry." (else the general line) */
++export function missingLine(m: ResearchMissing | undefined): string | undefined {
++  const types = ontology().types as Record<string, { name?: unknown; tags?: string[] } | undefined>
++  const name = (id: string) => tx(types[id]?.name as never) || id.split('/').pop()!.replace(/_/g, ' ')
++  // a tool by its tag: the plainest thing that carries it (a smith's hammer, not a warhammer)
++  const tool = (tag: string) => {
++    const ids = Object.keys(types).filter((id) => types[id]?.tags?.includes(`tool:${tag}`)).sort((a, b) => +!a.startsWith('item/tool/') - +!b.startsWith('item/tool/') || a.length - b.length)
++    return ids.length ? name(ids[0]) : tag
++  }
++  const parts = [
++    ...(m?.needs ?? []).map((n) => `${n.count} ${name(n.type)}`),
++    ...(m?.tools ?? []).map((t) => say(`a ${tool(t)} to carry`, `随身带一把${tool(t)}`)),
++    ...(m?.skill ? [say(`the ${m.skill} skill`, `${m.skill}手艺`)] : []),
++  ]
++  return parts.length ? say(`You still need: ${parts.join(', ')}. Once you have everything, we try again.`, `还缺：${parts.join('、')}。准备齐了，我们再试。`) : undefined
++}
++
++/**
++ * Where a sprite sits in the 16x16 grid: as it is, centred, when it fits; else scaled down whole. Never stretched
++ * (a 7x21 spear stretched to 16x16 is a hammer, and the artist keeps the shape it is given).
++ */
++export function fitIcon(w: number, h: number): { x: number; y: number; w: number; h: number } {
++  if (!(w > 0 && h > 0)) return { x: 0, y: 0, w: 16, h: 16 }
++  const k = Math.min(1, 16 / w, 16 / h)
++  const dw = Math.max(1, Math.round(w * k))
++  const dh = Math.max(1, Math.round(h * k))
++  return { x: Math.floor((16 - dw) / 2), y: Math.floor((16 - dh) / 2), w: dw, h: dh }
++}
++
+ /**
+  * An icon as a 16x16 pixel grid of at most 8 colours (the most used; the rest go to the nearest of them): what a
+  * variant's icon is edited from. Undefined for a picture with too little drawn in it.
+@@ -32,7 +61,9 @@ export function pixelArtOf(src: CanvasImageSource): PixelArt | undefined {
+   canvas.width = canvas.height = 16
+   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+   ctx.imageSmoothingEnabled = false
+-  ctx.drawImage(src, 0, 0, 16, 16)
++  const { width, height } = src as { width: number; height: number }
++  const at = fitIcon(width, height)
++  ctx.drawImage(src, at.x, at.y, at.w, at.h)
+   const px = ctx.getImageData(0, 0, 16, 16).data
+   const hex = (i: number) => `#${[px[i], px[i + 1], px[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`
+   const count = new Map<string, number>()
+@@ -259,7 +290,7 @@ export class ResearchWindow {
+       }
+       return
+     }
+-    this.setLine(() => (m.made ? say('There! Your new creation is in your bag. I’ve written down the recipe for you.', '成了！东西收好，配方也给你记下了。') : m.problem ? say(...PROBLEM[m.problem]) : tx(m.reply)))
++    this.setLine(() => (m.made ? say('There! Your new creation is in your bag. I’ve written down the recipe for you.', '成了！东西收好，配方也给你记下了。') : m.problem ? (m.problem === 'needs' && missingLine(m.missing)) || say(...PROBLEM[m.problem]) : tx(m.reply)))
+     this.line.classList.toggle('research-error', !!m.problem)
+     this.token = m.token
+     this.design = m.design
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index 471c0186..00556295 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -155,7 +155,7 @@ function confirmResearch(token: string): void {
+   } catch (err) {
+     researchCame(s, 'refused', err instanceof ResearchProblem ? err.code : 'design')
+     s.token = crypto.randomUUID()
+-    post({ t: 'research', who: s.who, problem: err instanceof ResearchProblem ? err.code : 'design', design, token: s.token })
++    post({ t: 'research', who: s.who, problem: err instanceof ResearchProblem ? err.code : 'design', ...(err instanceof ResearchProblem && err.missing && { missing: err.missing }), design, token: s.token })
+   }
+ }
+ let trade: string | undefined

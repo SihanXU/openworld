@@ -1,0 +1,21 @@
+{
+ "tests": [
+  "packages/runtime/test/own-modder.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/runtime/test/own-modder.test.ts::the player's own modder keeps the key to the service chosen a model this browser kept answers the first probe, however the page and the engine race at the start"
+ ],
+ "PASS_TO_PASS": [
+  "packages/runtime/test/own-modder.test.ts::the options' Your model shows the kept key by its hint for its own service only, and every service offered",
+  "packages/runtime/test/own-modder.test.ts::the player's own modder keeps the key to the service chosen answers the engine's worker over its port as a service answers, and says nothing of the key there",
+  "packages/runtime/test/own-modder.test.ts::the player's own modder keeps the key to the service chosen never sends a key kept for one service to another",
+  "packages/runtime/test/own-modder.test.ts::the player's own modder keeps the key to the service chosen opens again with a key this browser kept, and forgets it when told",
+  "packages/runtime/test/own-modder.test.ts::the player's own modder keeps the key to the service chosen shows the page only the hint, and keeps the key in this browser only when asked",
+  "packages/runtime/test/own-modder.test.ts::the player's own modder keeps the key to the service chosen takes the key out of what a service says back",
+  "packages/runtime/test/own-modder.test.ts::the title's first offer of a model is drawn without a heading of its own (the panel names it)",
+  "packages/runtime/test/own-modder.test.ts::the title's first offer of a model remembers a player who chose to play without AI, and nothing else of them",
+  "packages/runtime/test/own-modder.test.ts::what the modder spends a new day begins with nothing spent, the total kept",
+  "packages/runtime/test/own-modder.test.ts::what the modder spends counts each call's cost, and stops calling once the day's cap is spent"
+ ]
+}

@@ -1,4 +1,5 @@
 {
+ "split": "map",
  "map": "barrow",
  "name": "Longsleep Barrow",
  "kind": "dungeon",
@@ -60,6 +61,28 @@
    "id": "cave_floor",
    "name": "cave floor",
    "min": 31
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.33
+  },
+  {
+   "id": "touching",
+   "limit": 0.52
+  },
+  {
+   "id": "empty",
+   "limit": 0.39
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  },
+  {
+   "id": "doorways",
+   "limit": 2
   }
  ],
  "brief": "A map of \"Longsleep Barrow\" (kind dungeon, lit dark, a combat zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 22 to 32 cells wide and 18 to 30 high and to hold at least: 5 x bones (objects), 2 x brazier (objects), 2 x boulder (objects), 1 x undead (objects), 1 x chalk drawing of a door (objects), 130 x cave wall (cells), 72 x stone floor (cells), 31 x cave floor (cells).",

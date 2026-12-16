@@ -1,18 +1,19 @@
-// The benchmark's command line (docs/bench.md §8):
+// The benchmark's command line (docs/bench.md §9):
 //
-//   build     --track <t> [--limit n]      make the track's tasks under tasks/<t>/ (and print the funnel)
-//   lint      [--track <t>]                the format of every task directory
+//   build     --track <t> --root <dir> [--limit n]      make the track's tasks under <dir>/<t>/ (and print the funnel)
+//   list      [--track <t>]                print one task path per line
+//   lint      [--track <t>]                the format of each selected task
 //   validate  [--track <t>] [--id <id>] [--report <file> [--resume 1]]    the reference passes, nothing fails, the breaks are caught
 //   workspace --track <t> --env <dir> --out <dir>     the agent's starting directory (a Dockerfile runs this)
 //   grade     --track <t> --tests <dir> --work <dir> --out <dir>     the verifier (tests/test.sh runs this)
 //   stats                                   the tasks by track, system, source and difficulty
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, relative, resolve, sep } from 'node:path'
 import { trackBuilder, trackModule, validateTask, type Validity } from './harness.ts'
 import { judgeFromEnv } from './judge.ts'
-import { BENCH, REPO, TASKS, TRACKS, lintTask, loadTasks, writeGrade, type Track } from './task.ts'
+import { REPO, TASKS, TRACKS, lintTask, loadTasks, writeGrade, type Track } from './task.ts'
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]
@@ -25,13 +26,15 @@ async function main(): Promise<void> {
   if (cmd === 'build') {
     const t = track() ?? (console.error('--track is required'), process.exit(2))
     const commit = opt('commit') ?? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()
-    const root = opt('root') ?? TASKS
-    // a full build replaces the track's tasks: one the funnel no longer keeps does not stay behind
-    if (!opt('limit')) rmSync(join(root, t), { recursive: true, force: true })
+    const root = resolve(need('root'))
+    if (root === TASKS || root.startsWith(TASKS + sep)) throw new Error('Build into a separate scratch directory')
+    if (existsSync(join(root, t))) throw new Error('Choose a fresh build directory for this track')
     const report = await (await trackBuilder(t))({ commit, root, limit: opt('limit') ? Number(opt('limit')) : undefined })
-    mkdirSync(join(BENCH, 'reports'), { recursive: true })
-    writeFileSync(join(BENCH, 'reports', `funnel-${t}.json`), JSON.stringify({ ...report, commit }, null, 1) + '\n')
+    mkdirSync(root, { recursive: true })
+    writeFileSync(join(root, `funnel-${t}.json`), JSON.stringify({ ...report, commit }, null, 1) + '\n')
     for (const s of report.funnel) console.log(`${String(s.n).padStart(6)}  ${s.stage}`)
+  } else if (cmd === 'list') {
+    for (const t of loadTasks(opt('root') ?? TASKS, track())) console.log(relative(REPO, t.dir))
   } else if (cmd === 'lint') {
     let bad = 0
     for (const t of loadTasks(opt('root') ?? TASKS, track())) { const p = lintTask(t); if (p.length) { bad++; console.log(`${t.meta.track}/${t.meta.id}: ${p.join('; ')}`) } }
@@ -39,10 +42,15 @@ async function main(): Promise<void> {
     process.exit(bad ? 1 : 0)
   } else if (cmd === 'validate') {
     const judge = judgeFromEnv()
-    const tasks = loadTasks(opt('root') ?? TASKS, track()).filter((t) => !opt('id') || t.meta.id === opt('id'))
+    // --shard i/n: every n-th task from the i-th, so a long track is validated by several processes, a report each
+    const [si, sn] = (opt('shard') ?? '0/1').split('/').map(Number)
+    if (!Number.isInteger(si) || !Number.isInteger(sn) || si < 0 || si >= sn) throw new Error('Expected --shard i/n with 0 <= i < n')
+    const tasks = loadTasks(opt('root') ?? TASKS, track()).filter((t) => !opt('id') || t.meta.id === opt('id')).filter((_, k) => k % sn === si)
+    if (opt('id') && !tasks.length) throw new Error('Task is outside the selection')
     // a long run keeps what it has: the report is written after every task, and --resume takes up where one stopped
     const report = opt('report')
     const out: Validity[] = report && opt('resume') && existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) : []
+    if (out.some((v) => !tasks.some((t) => t.meta.track === v.track && t.meta.id === v.id))) throw new Error('Resume report contains tasks outside the selection')
     for (const t of tasks) {
       if (out.some((v) => v.track === t.meta.track && v.id === t.meta.id)) continue
       let v: Validity
@@ -65,7 +73,7 @@ async function main(): Promise<void> {
     const tasks = loadTasks(opt('root') ?? TASKS, track())
     console.log(JSON.stringify({ tasks: tasks.length, track: tally(tasks, (t) => t.meta.track), source: tally(tasks, (t) => t.meta.source), difficulty: tally(tasks, (t) => `${t.meta.track}:${t.meta.difficulty}`), system: tally(tasks, (t) => `${t.meta.track}:${t.meta.system}`) }, null, 1))
   } else {
-    console.error('usage: bench <build|lint|validate|workspace|grade|stats> [--track rule|code|content|art] ...')
+    console.error('usage: bench <build|list|lint|validate|workspace|grade|stats> [--track rule|code|content|art] ...')
     process.exit(2)
   }
 }

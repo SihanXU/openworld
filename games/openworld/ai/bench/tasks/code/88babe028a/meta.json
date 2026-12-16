@@ -1,0 +1,22 @@
+{
+ "id": "88babe028a",
+ "track": "code",
+ "system": "runtime",
+ "source": "history",
+ "difficulty": "easy",
+ "commit": "c9f71780e7db435efff78522d4da5de38aeeaf8a",
+ "tags": [
+  "R1",
+  "runtime",
+  "tools",
+  "19-lines",
+  "2026-10-29"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network"
+}

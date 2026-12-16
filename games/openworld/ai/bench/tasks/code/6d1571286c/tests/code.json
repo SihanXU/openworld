@@ -1,0 +1,20 @@
+{
+ "tests": [
+  "games/openworld/content/test/research.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/research.test.ts::research in the actual game is talked over with those who make things: a smith, an innkeeper, a herbalist; not a guard or a child"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/research.test.ts::research in the actual game cannot learn the same invention twice or spend its materials a second time",
+  "games/openworld/content/test/research.test.ts::research in the actual game does not bypass a tutorial that permits only one named recipe",
+  "games/openworld/content/test/research.test.ts::research in the actual game does not spend materials or learn a recipe when the proposal bypasses price or unlock checks",
+  "games/openworld/content/test/research.test.ts::research in the actual game finds unlocked crafts and trial-crafts a persistent new recipe through normal events",
+  "games/openworld/content/test/research.test.ts::research in the actual game keeps a workshop requirement even when the proposed ingredients are carried",
+  "games/openworld/content/test/research.test.ts::research in the actual game keeps the ordinary crafting material effects when log is first",
+  "games/openworld/content/test/research.test.ts::research in the actual game keeps the ordinary crafting material effects when stone is first",
+  "games/openworld/content/test/research.test.ts::research in the actual game rechecks a skill lost between proposing and confirming",
+  "games/openworld/content/test/research.test.ts::research in the actual game rejects an unaffordable trial without spending or learning anything"
+ ]
+}

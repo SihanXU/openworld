@@ -1,0 +1,467 @@
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 261574ba..8c8ca0f5 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -34,8 +34,8 @@ import type { Aim, Dir, Entity, Id, LessonInput, Place, Plan, Pos, PropValue, Re
+ import { cannotLearn, skillsOf } from './progression.ts'
+ import { OFFHAND, isTool, weaponOf } from './blows.ts'
+ 
+-/** The inputs (design.md §5.2): the acts' own (a plan's key) and the action, which makes one of them. */
+-export type Key = Plan['key'] | 'action'
++/** The inputs (design.md §5.2): the acts' own (a plan's key) and the two that make one of them, the action (the right click) and the left click's `primary`. */
++export type Key = Plan['key'] | 'action' | 'primary'
+ 
+ /** Slots per row (the toolbar is row 1) and in all: three rows, Stardew's bag. */
+ export const ROW = 10
+@@ -265,7 +265,7 @@ export class Controls {
+     // crown over the tree beside one) is not what the key meets: the next layer is. What stands on
+     // the spot itself stays, reached or not (a bed pointed at from beside it is not its floor).
+     if (!key || key === 'self') return all
+-    const held = this.w.player.held
++    const held = this.bare ? undefined : this.w.player.held
+     const elsewhere = (r: Ref) => { const p = this.w.refPos(r); return !!p && (p.x !== at.x || p.y !== at.y) }
+     return all.filter((r) => !elsewhere(r) || this.reaches(key, r, key === 'use' && held ? { e: held } : undefined))
+   }
+@@ -295,8 +295,8 @@ export class Controls {
+   private planOn(key: Plan['key'], at: Pos, target: Ref, chosen = false): Plan | undefined {
+     const w = this.w
+     const p = w.player
+-    // the thing in hand — or the one the build palette sets down from the bag
+-    const held = this.using ? { e: this.using } : p.held ? { e: p.held } : undefined
++    // the thing in hand — or the one the build palette sets down from the bag; none for the left click's blow (`bare`)
++    const held = this.bare ? undefined : this.using ? { e: this.using } : p.held ? { e: p.held } : undefined
+     const heldE = this.entity(held)
+     if (key === 'hands') return this.reaches('hands', target) ? this.make(key, at, 'hands', target, undefined) : undefined
+     if (key === 'take' || key === 'put') {
+@@ -406,6 +406,8 @@ export class Controls {
+    */
+   plan(key: Key, aim?: Aim, layer?: number): Plan | undefined {
+     if (key === 'action') return this.action(aim, layer)
++    // the left click has no chooser: R's is the exact use's
++    if (key === 'primary') return layer === undefined ? this.primary(aim) : undefined
+     const a = this.aim(aim, key)
+     if (!a) return undefined
+     // the ceiling, chosen (never a default): a floor laid in it, or taken down — the one drawn at the
+@@ -443,11 +445,18 @@ export class Controls {
+     if (!shown || !('e' in shown) || (p && 'e' in p.target && p.target.e === shown.e)) return p
+     const e = this.w.get(shown.e)
+     const at = e && this.w.isAgent(e) && e.id !== this.w.state.player ? this.w.posOf(e) : undefined
+-    return (at && (key === 'action' ? this.actionOn(at, shown, false) : this.planOn(key, at, shown))) || p
++    if (!at) return p
++    if (key === 'action') return this.actionOn(at, shown, false) || p
++    if (key === 'primary') {
++      const q = this.primary({ x: at.x, y: at.y, stack: [shown] })
++      return q && 'e' in q.target && q.target.e === shown.e ? q : p
++    }
++    return this.planOn(key, at, shown) || p
+   }
+ 
+   /** The chooser's list: every layer at the aim the key reaches, with what it would do there. */
+   choices(key: Key, aim?: Aim): { layer: number; name: Text; plan?: Plan }[] {
++    if (key === 'primary') return []
+     const a = this.aim(aim, key)
+     if (!a) return []
+     const me = this.w.state.player
+@@ -462,19 +471,91 @@ export class Controls {
+     return list.filter((c) => c.plan)
+   }
+ 
++  // ---------------------------------------------------------------- the left click
++
++  /** Planning the left click's blow: the hand is as empty, whatever it holds (the main hand's weapon, else the fist, strikes). */
++  private bare = false
++
++  /**
++   * The left click (design.md §5.2): what is held works as it is meant to — a tool its work, a weapon its
++   * blow (the exact use, R's), a built thing is set down (it builds) —; with anything else in hand, or
++   * nothing, a blow with the weapon kept in the main hand, else the fist: what was picked up is never
++   * what the click uses (it is the right click's, or R's). The blow lands on what is struck — someone
++   * first, then what cannot be carried, never a loose thing lying there (F's, or the right click's) —,
++   * and on someone one talks to (a person, a companion) only with the blade drawn (X: the blow is
++   * meant, docs/npc-sandbox.md). Never on oneself, never a chooser: R chooses.
++   */
++  private primary(aim?: Aim): Plan | undefined {
++    const w = this.w
++    const a = this.aim(aim, 'primary')
++    const pos = w.posOf(w.player)
++    // one's own place: what is held used on oneself is the right click's (and R's), never a swing's
++    if (!a || !pos || (a.at.x === pos.x && a.at.y === pos.y)) return undefined
++    const held = w.get(w.player.held)
++    if (held && (isTool(held.type) || Controls.placeable(held.type))) return this.plan('use', aim)
++    const drawn = w.hasStatus({ e: w.state.player }, 'drawn')
++    this.bare = true
++    try {
++      const struck = this.targets(a.at, a.stack, 'use').filter((r) => {
++        const e = w.get(r.e)
++        return !e || (w.isAgent(e) ? drawn || !this.talksTo(r) : !w.isPortable(e))
++      })
++      const bodies = struck.filter((r) => { const e = w.get(r.e); return !!e && w.isAgent(e) })
++      for (const r of [...bodies, ...struck.filter((r) => !bodies.includes(r))]) {
++        const plan = this.planOn('use', a.at, r)
++        if (plan) return plan
++      }
++      return undefined
++    } finally {
++      this.bare = false
++    }
++  }
++
++  /**
++   * The left click's plan made at the pace of a swing: a blow at the attack's (Engine.playerAttack), a
++   * tool's work at the same beat — so the button held works on as a held Space strikes.
++   */
++  swing(plan: Plan): { panel?: Id } {
++    const p = this.w.player
++    if (plan.attack) return this.run(plan)
++    if (!this.eng.ready('atk:' + p.id)) return {}
++    const out = this.run(plan)
++    this.eng.setCooldown('atk:' + p.id, this.eng.combat.delay(p, 5, 'attack'))
++    return out
++  }
++
++  /**
++   * The left click held: the act it began again at the aim, as the swing's pace allows — a blow wherever
++   * the aim meets one, or the same work (the rule that answered: one tree after another, a row of soil
++   * tilled) — and only what the world knows and what changes something: holding the button never asks the
++   * world anything, never asks first, and never undoes what it did (a bucket filled is not poured back).
++   */
++  again(first: Plan, aim?: Aim): void {
++    const plan = this.plan('primary', aim)
++    if (!plan || plan.unknown || plan.confirm || !plan.changes || !!plan.attack !== !!first.attack) return
++    if (!plan.attack && plan.rule !== first.rule) return
++    this.swing(plan)
++  }
++
+   // ---------------------------------------------------------------- the action (the right click)
+ 
+   /**
+    * The action (the right click), as Stardew's action button: the act the thing aimed at calls for, made
+-   * by one of the other inputs (design.md §5.2). It chooses as the base rules answer — a learned answer
+-   * counts as none here — so the world learning never changes which act it is (a hand on a stone that the
+-   * modder answered does not stop the click picking stones up):
+-   * - someone: a word (a hand; what is held is handed over with G alone);
+-   * - a thing the bare hands do something with: that (open, read, sleep, pick);
++   * by one of the other inputs (design.md §5.2): the thing aimed at first, then what is held. It chooses as
++   * the base rules answer — a learned answer counts as none here — so the world learning never changes
++   * which act it is (a hand on a stone that the modder answered does not stop the click picking stones up):
++   * - someone to talk to: a word (a hand; what is held is handed over with G, used on them with R);
++   * - a creature: what is held used on it where it does something (fed, tied), else as any other thing;
++   * - a thing the bare hands change something of: that (open, read, sleep, pick);
++   * - a thing the held object does something to: that use (a key turned in its lock, raw meat cooked over a
++   *   lit fire, ore smelted in a lit forge);
++   *   only an object's — never a tool's or a weapon's (the left click's), nor a built thing's;
++   * - a thing whose answer to the bare hands changes nothing: that hand (it is locked, it says why);
+    * - a thing that can be taken: taken — never what is another's (F's alone: there the action does nothing);
+-   * - the ground: a hand where it does something there, else a built thing or a fixture in hand set down
+-   *   (G's act, where it would rest), else the held thing used on oneself where it does something (eat,
+-   *   drink, put on); pointed at oneself, any use of it (the modder's where it is unknown);
++   * - the ground: a hand where it does something there, else the held object's use there where it does
++   *   something, else a built thing or a fixture in hand set down (G's act, where it would rest), else the
++   *   held thing used on oneself where it does something (eat, drink, put on); pointed at oneself, any use
++   *   of it (the modder's where it is unknown);
+    * - any other thing: the bare hands try it (an experiment, the modder's where the world has never seen it);
+    * - the bare ground with nothing to set down or use: nothing.
+    * A lesson that lets only some inputs work is kept: the action is the first of them that answers.
+@@ -521,7 +602,14 @@ export class Controls {
+     if (ref.e === me.id) return self(pointed)
+     const ground = this.ground(ref)
+     const hands = this.permits('hands') ? this.planOn('hands', at, ref, chosen) : undefined
+-    if (hands && (ground ? known(hands) && hands.changes : this.talksTo(ref) || known(hands))) return hands
++    if (hands && this.talksTo(ref)) return hands
++    // what an object in hand does to it (never a tool's work or a weapon's blow: the left click's; nor a built thing set down)
++    const object = held && !isTool(held.type) && !Controls.placeable(held.type) && this.permits('use') && !this.talksTo(ref) ? this.planOn('use', at, ref, chosen) : undefined
++    const use = known(object) && object.changes && !object.attack ? object : undefined
++    if (use && this.isCreature(ref)) return use
++    if (known(hands) && hands.changes) return hands
++    if (use) return use
++    if (!ground && known(hands)) return hands
+     const take = !ground && this.permits('take') ? this.planOn('take', at, ref, chosen) : undefined
+     if (take) return take.steal ? undefined : take
+     if (ground || !this.permits('hands')) {
+@@ -1057,6 +1145,7 @@ export class Controls {
+ 
+   /** What is in hand is set down by the left click (it builds): it meets the open air and the ceiling, as G does. */
+   private buildsInHand(): boolean {
++    if (this.bare) return false
+     const held = this.w.get(this.w.player.held)
+     return !!held && Controls.placeable(held.type)
+   }
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 28262ec2..c790e96c 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -195,7 +195,7 @@ export interface Frame {
+    */
+   telegraphs?: { who: Id; tiles: [number, number][]; progress: number; color: number; boss?: boolean; pose?: WindupPose }[]
+   /** What each input would do right now, the action (the right click) among them (filled by the host, not by snapshot()). */
+-  keys?: { hands?: KeyView; take?: KeyView; put?: KeyView; use?: KeyView; self?: KeyView; action?: KeyView }
++  keys?: { hands?: KeyView; take?: KeyView; put?: KeyView; use?: KeyView; self?: KeyView; action?: KeyView; primary?: KeyView }
+   /** The open container panel (the host names it): its contents. */
+   container?: {
+     id: Id
+diff --git a/packages/runtime/src/main.ts b/packages/runtime/src/main.ts
+index 7ba60d05..da2d857f 100644
+--- a/packages/runtime/src/main.ts
++++ b/packages/runtime/src/main.ts
+@@ -4,7 +4,7 @@
+ // inventory, J journal, M map.
+ 
+ import Phaser from 'phaser'
+-import { CEILING, type Dir, type Frame, type FxEvent, type ItemInfo, type Key, type LibraryData, type Mood, type SaveData, type Text } from '@openworld/engine'
++import { CEILING, Controls, type Dir, type Frame, type FxEvent, type ItemInfo, type Key, type LibraryData, type Mood, type SaveData, type Text } from '@openworld/engine'
+ import { catalog, game, hasModule, libraryKey, newWorker, savesKey, worldBase } from './game.ts'
+ import { FishingInputLatch, routeFishingEscape, routeSpaceKeyDown, type FromWorker, type Tile, type ToWorker } from './protocol.ts'
+ import { cssAssetUrl, registerArt } from './render/assets.ts'
+@@ -576,6 +576,13 @@ const setAttack = (on: boolean) => {
+   attacking = on
+   send({ t: 'attack', on })
+ }
++/** The left button is down on the world for its primary act (a blow, a tool's work): held, the act goes on. */
++let swingingNow = false
++const setSwing = (on: boolean, tile?: Tile) => {
++  if (on === swingingNow) return
++  swingingNow = on
++  send({ t: 'primary', on, tile })
++}
+ const fishingInputs = new FishingInputLatch()
+ let fishingWasActive = false
+ let fishingEscapeHeld = false
+@@ -603,6 +610,7 @@ const stopMoving = () => {
+   held.length = 0
+   syncMove()
+   setAttack(false)
++  setSwing(false)
+   clearFishingInputs()
+ }
+ 
+@@ -611,14 +619,17 @@ const typing = () => {
+   return !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')
+ }
+ 
+-// The inputs (design.md §5.2): E a hand, F takes, G puts or hands over, the left click uses the held thing (or a
+-// bare blow), and the right click is the action, as Stardew's action button: what the thing aimed at calls for
+-// (talk, open, pick up, set down a bed, eat — the engine's Controls chooses it from the others, the cursor shows
+-// it). A short press acts on the top of what is drawn where the pointer is; a long press opens the chooser of all
+-// of it the input reaches (people, things, items, the ground, oneself), so every event is reachable.
++// The inputs (design.md §5.2): E a hand, F takes, G puts or hands over, R uses the held thing (or a bare blow); the
++// left click swings — a tool's work or a weapon's blow, with anything else in hand the main hand's weapon or the
++// fist, a built thing in hand set down (it builds) —, and the right click is the action, as Stardew's action
++// button: what the thing aimed at calls for (talk, open, pick up, unlock, cook, set down a bed, eat — the engine's Controls
++// chooses both from the others, the cursor shows them). A short press acts on the top of what is drawn where the
++// pointer is; a long press of E, F, G, R or the right click opens the chooser of all of it the input reaches
++// (people, things, items, the ground, oneself), so every event is reachable. The left click acts on the press
++// and goes on while held (no chooser: R's).
+ const LONG_MS = 380
+-const KEY_OF: Record<string, Key> = { KeyE: 'hands', KeyF: 'take', KeyG: 'put' }
+-const KEY_NAME: Record<Key, string> = { hands: 'E', take: 'F', put: 'G', use: 'L', self: 'R', action: 'R' }
++const KEY_OF: Record<string, Key> = { KeyE: 'hands', KeyF: 'take', KeyG: 'put', KeyR: 'use' }
++const KEY_NAME: Record<Key, string> = { hands: 'E', take: 'F', put: 'G', use: 'R', self: 'R', action: 'R', primary: 'L' }
+ /** A press under way: what made it (a key's code, or `mouse0`/`mouse2`), the key it is, where the pointer aimed. */
+ let pressing: { by: string; key: Key; tile?: Tile; timer: ReturnType<typeof setTimeout>; long: boolean } | undefined
+ /** What opened the chooser (its title). */
+@@ -836,7 +847,7 @@ document.addEventListener('visibilitychange', () => {
+ })
+ 
+ 
+-// ------------------------------------------------------------------ mouse: aim at the pointed tile (as far as an input reaches); left = use, right = the action
++// ------------------------------------------------------------------ mouse: aim at the pointed tile (as far as an input reaches); left = the primary act, right = the action
+ 
+ let mouseTile: Tile | undefined
+ /** The pointer's screen point while it is over the world. */
+@@ -919,12 +930,16 @@ gameEl.addEventListener('mousedown', (e) => {
+     handDrag = handCell(tile)
+     return send({ t: 'key', key: 'use', tile, ...(handUp && { layer: CEILING }) })
+   }
+-  if (e.button === 0) press('mouse0', 'use', tile)
++  // a built thing in hand elsewhere: the left click is still its use (an experiment), the chooser on a long press
++  const held = lastFrame?.player.held
++  if (e.button === 0 && held && Controls.placeable(held.type)) press('mouse0', 'use', tile)
++  else if (e.button === 0) setSwing(true, tile)
+   if (e.button === 2) press('mouse2', 'action', tile)
+ })
+ window.addEventListener('mouseup', (e) => {
+   if (e.button === 0) building.release()
+   if (e.button === 0) handDrag = undefined
++  if (e.button === 0) setSwing(false)
+   if (e.button === 0 && !fishingRelease('mouse')) release('mouse0')
+   if (e.button === 2) release('mouse2')
+ })
+diff --git a/packages/runtime/src/protocol.ts b/packages/runtime/src/protocol.ts
+index 689bfc0a..00442ab9 100644
+--- a/packages/runtime/src/protocol.ts
++++ b/packages/runtime/src/protocol.ts
+@@ -54,8 +54,10 @@ export type ToWorker =
+   | { t: 'attack'; on: boolean }
+   /** A fishing minigame button edge; release/cancel are accepted while paused to clear held input. */
+   | { t: 'fishing'; action: FishingAction }
+-  /** One of the four inputs (design.md §5.2): E hands, F take, left click use, right click put; on a chosen layer of the tile. */
++  /** One of the inputs (design.md §5.2): E hands, F take, G put, R use, the right click's action; on a chosen layer of the tile. */
+   | { t: 'key'; key: Key; tile?: Tile; layer?: number; /** the left button dragged over a new cell: only if it sets something down */ drag?: boolean }
++  /** The left button pressed (its act at once) or let go; held, its act again at the aim as a swing's pace allows (Controls.again). */
++  | { t: 'primary'; on: boolean; tile?: Tile }
+   | { t: 'handUp'; up: boolean }
+   /** The same on an item in the bag or in the open chest (the inventory's context menu). */
+   | { t: 'keyOnItem'; key: Plan['key']; item: string }
+@@ -152,7 +154,7 @@ export function routeFishingWorkerInput(
+ ): { kind: 'fishing'; action: FishingAction } | { kind: 'ignore' } | { kind: 'game' } {
+   if (!active) return { kind: 'game' }
+   if (input.t === 'attack') return { kind: 'fishing', action: input.on ? 'press' : 'release' }
+-  return input.key === 'use' ? { kind: 'ignore' } : { kind: 'game' }
++  return input.key === 'use' || input.key === 'primary' ? { kind: 'ignore' } : { kind: 'game' }
+ }
+ 
+ /** A fishing Space press remains consumed through keyup, even if its session ends on a stale frame. */
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 5ac2563a..49af1fd3 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -686,7 +686,7 @@ export class WorldScene extends Phaser.Scene {
+   focusOn(f: Frame): void {
+     // a frame made before the worker saw the latest aim tells the old spot: the frame waits for the new
+     if (!this.keysFresh()) return
+-    const k = f.keys?.hands ?? f.keys?.take ?? f.keys?.put ?? f.keys?.use ?? f.keys?.self ?? f.keys?.action
++    const k = f.keys?.hands ?? f.keys?.take ?? f.keys?.put ?? f.keys?.use ?? f.keys?.primary ?? f.keys?.self ?? f.keys?.action
+     const [dx, dy] = STEP[f.player.facing]
+     const tx = k ? k.x : f.player.x + dx
+     const ty = k ? k.y : f.player.y + dy
+diff --git a/packages/runtime/src/ui/common.ts b/packages/runtime/src/ui/common.ts
+index 1f648941..b2b43be1 100644
+--- a/packages/runtime/src/ui/common.ts
++++ b/packages/runtime/src/ui/common.ts
+@@ -362,15 +362,15 @@ export function controlsTable(dev: boolean): string {
+     ['E', 'hands: talk, open, read, push', '空手：说话、打开、阅读、推'],
+     ['F', 'take: pick up, take down, take out', '拿：捡起、取下、取出'],
+     ['G', 'put the held thing there: set down, put in, hand it over', '放：把手上的东西放下、放进去、交给别人'],
+-    [['left click', '左键'], 'use the held thing on it; with empty hands, a blow (never on yourself, nor a fist on the bare ground the world has never seen struck: hold to choose it); weapons strike; a wall, a floor or a bed in hand is set down there (hold and drag for a row)', '用手上的东西作用于它；空手就是一拳（不会打自己，也不会对世界没见过的空地挥拳：要的话长按选择）；武器就是攻击；拿着墙、地板、床这类东西就放在那里（按住拖动放一排）'],
+-    [['right click', '右键'], 'the action, as the cursor shows: talk, open, read, pick up, set down a bed; on the ground, eat, drink or put on what you hold (pointed at yourself, any use of it)', '行动，光标显示要做什么：说话、打开、阅读、捡起、放下床这类东西；对着地面时，吃、喝、穿戴手上的东西（指着自己时，任何用法都行）'],
+-    ['R', 'a floor in hand: the left click lays it in the ceiling (and back)', '手上拿着地板：左键改为铺天花板（再按切回）'],
++    [['left click', '左键'], 'swing: a weapon strikes, a tool works (chop, till, fill); with anything else in hand, or nothing, the weapon in your main hand or a fist — never what you picked up, never a loose thing lying there, and a person only with your weapon drawn (X); hold to keep going; a wall, a floor or a bed in hand is set down there (hold and drag for a row)', '挥：武器就是攻击，工具就是干活（砍、锄、舀水）；拿着别的东西或者空手，用主手武器或拳头打——不会拿捡来的东西打，不打地上散落的东西，打人要先按 X 拔出武器；按住连续；拿着墙、地板、床这类东西就放在那里（按住拖动放一排）'],
++    [['right click', '右键'], 'the action, as the cursor shows: talk, open, read, pick up; what you hold where it does something (turn a key, cook over a fire, feed a beast, set down a bed); on the ground, eat, drink or put on what you hold (pointed at yourself, any use of it)', '行动，光标显示要做什么：说话、打开、阅读、捡起；手上的东西能派上用场就用它（用钥匙开锁、在火上烤肉、喂牲口、放下床这类东西）；对着地面时，吃、喝、穿戴手上的东西（指着自己时，任何用法都行）'],
++    ['R', 'use the held thing on it, exactly (feed or dress a person, any experiment; with empty hands, a blow); a floor in hand: the left click lays it in the ceiling (and back)', '把手上的东西用在它上面，不做别的判断（喂人、给人穿上、任何试验；空手就是一拳）；手上拿着地板时：左键改为铺天花板（再按切回）'],
+     [['Space', '空格'], 'attack: strike ahead (hold to keep striking)', '攻击：朝面前挥击（按住连续攻击）'],
+     ...(skills ? [['Q', 'dash, once learned (swiftness)', '冲刺（学会迅捷分支的冲刺后）'] as [string, string, string]] : []),
+     ['X', 'draw your weapon or put it away: drawn, a blow on a person is meant', '拔出或收起武器：拔出时，对人挥击才算真的动手'],
+     ['V', 'sneak: slower, seen only up close and from the front; F on a person picks their pocket', '潜行：走得慢，只有近处、正面的人才看得见你；潜行时对人按 F 是扒窃'],
+     ...(skills ? [['Shift+1–6', 'cast the skill in that slot of the skill bar (over the skill tree: put the skill there)', '施放技能栏那一格的技能（在技能树上：把指着的技能放进那一格）'] as [string, string, string]] : []),
+-    [['hold any of these', '长按以上任一'], 'choose which of the things drawn there', '选那个位置叠着的哪一样'],
++    [['hold E · F · G · R · right click', '长按 E · F · G · R · 右键'], 'choose which of the things drawn there', '选那个位置叠着的哪一样'],
+     [['1–0 · wheel', '1–0 · 滚轮'], 'choose what to hold', '选择拿在手里的东西'],
+     ['Tab · Shift+Tab', 'the next (previous) row of the bag becomes the toolbar', '把背包的下一行（上一行）换到快捷栏'],
+     skills
+diff --git a/packages/runtime/src/ui/cursor.ts b/packages/runtime/src/ui/cursor.ts
+index 844625ad..00bc4b2d 100644
+--- a/packages/runtime/src/ui/cursor.ts
++++ b/packages/runtime/src/ui/cursor.ts
+@@ -6,8 +6,8 @@
+ // within reach (the act goes to the spot the scene frames instead). The pictures are the game's own (its
+ // catalogue's `ui.cursorHand` and `ui.emoteDots`): without them, the arrow.
+ // The tip says what each input would do at the framed spot, in the answering rules' own labels (foreseeable,
+-// design.md §5.2): with the pointer, the action, the left click and E, F, G where they do something else; without it
+-// (the keys walked last), E, F and G in front. It stands over the frame (render/scene.ts focusRect) once the player
++// design.md §5.2): with the pointer, the action, the left click and E, F, G, R where they do something else; without
++// it (the keys walked last), E, F, G and R in front. It stands over the frame (render/scene.ts focusRect) once the player
+ // has stopped and the frame has rested a moment, so it never lurches with the steps nor flickers as the pointer sweeps.
+ 
+ import type { Frame, KeyView } from '@openworld/engine'
+@@ -103,7 +103,7 @@ async function picture(d: SpriteDef | undefined): Promise<HTMLCanvasElement | un
+ 
+ /** The keys' spot: where the act would be done. */
+ function spotOf(k: Keys): { x: number; y: number } | undefined {
+-  const v = k && (k.hands ?? k.take ?? k.put ?? k.use ?? k.action)
++  const v = k && (k.hands ?? k.take ?? k.put ?? k.use ?? k.primary ?? k.action)
+   return v && { x: v.x, y: v.y }
+ }
+ 
+@@ -119,8 +119,8 @@ function lookOf(k: Keys): Look {
+ const same = (a: KeyView, b: KeyView | undefined) => !!b && a.x === b.x && a.y === b.y && JSON.stringify(a.label) === JSON.stringify(b.label)
+ 
+ /**
+- * The tip's lines: what each input would do. With the pointer, the action and the left click, then E, F and G
+- * where each does something the action does not (and F where only it would take: a theft); without it, E, F and G
++ * The tip's lines: what each input would do. With the pointer, the action and the left click, then E, F, G and R
++ * where each does something the clicks do not (and F where only it would take: a theft); without it, E, F, G and R
+  * in front. A bare hand on the bare ground goes unsaid unless it does something there (touching the floor, or a
+  * touch the world has never seen, would be said at every step: the frame's faint corners and amber say it).
+  */
+@@ -131,7 +131,9 @@ function linesOf(k: Keys, pointer: boolean): string {
+   const hands = k.hands?.ground && (k.hands.unknown || k.hands.idle) ? undefined : k.hands
+   const act = k.action
+   const other = (v: KeyView | undefined) => (pointer && act && v && same(act, v) ? undefined : v)
+-  return (pointer ? line(t('rmb'), act) + line(t('lmb'), k.use) : '') + line('E', other(hands)) + line('F', other(k.take)) + line('G', other(k.put))
++  // R where it is not what the left click already does (a tool's work, a weapon's blow)
++  const use = pointer && k.use && same(k.use, k.primary) ? undefined : other(k.use)
++  return (pointer ? line(t('rmb'), act) + line(t('lmb'), k.primary) : '') + line('E', other(hands)) + line('F', other(k.take)) + line('G', other(k.put)) + line('R', use)
+ }
+ 
+ export class Cursor {
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index 035cf9c4..19544e22 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -31,6 +31,8 @@ let moveDir: Dir | null = null
+ let walk = false
+ /** Space is held: the player strikes whenever the last blow's cooldown allows. */
+ let attacking = false
++/** The left button is held: the act its press made, made again at the aim as a swing's pace allows (Controls.again). */
++let swinging: Plan | undefined
+ /** Where the mouse points, the open chest panel, and whether time is stopped (a menu or a dialogue is open). */
+ let aimTile: Tile | undefined
+ /** The left click lays what is held in the ceiling (R with a floor in hand), not on one's storey. */
+@@ -304,7 +306,7 @@ async function ensureMaps(): Promise<void> {
+ }
+ 
+ /**
+- * What each input would do now, foreseeable (design.md §5.2; the page's tip says it): E, F, G and the left
++ * What each input would do now, foreseeable (design.md §5.2; the page's tip says it): E, F, G, R and the left
+  * click at the aim (or in front); the action (the right click) there; the held thing used on oneself when it is
+  * something to do, or the player points at themself. An experiment with something in hand starts a prefetch.
+  */
+@@ -328,8 +330,8 @@ function keyViews(): Frame['keys'] {
+   const stand = w.posOf(w.player)
+   if (!moveDir && stand && aimTile && Math.abs(aimTile.x - stand.x) + Math.abs(aimTile.y - stand.y) === 1) c.face({ ...stand, x: aimTile.x, y: aimTile.y })
+   const out: NonNullable<Frame['keys']> = {}
+-  // E, F, G, the left click (a press: no layer chosen) and the action (the right click), which makes one of the others' acts
+-  for (const k of ['hands', 'take', 'put', 'use', 'action'] as Key[]) {
++  // E, F, G, R (a press: no layer chosen), the left click and the action (the right click), which make one of the others' acts
++  for (const k of ['hands', 'take', 'put', 'use', 'primary', 'action'] as Key[]) {
+     const pl = c.plan(k, aimTile, k === 'use' && handUp ? CEILING : undefined)
+     shownTarget[k] = pl?.target
+     const v = view(pl)
+@@ -563,8 +565,12 @@ function loop(): void {
+   const stopped = timeStopped(game)
+   if (!stopped) {
+     if (moveDir) eng.movePlayer(moveDir, walk)
+-    if (fishingActive(eng)) attacking = false
+-    else if (attacking) eng.controls.strike()
++    if (fishingActive(eng)) (attacking = false), (swinging = undefined)
++    else {
++      if (attacking) eng.controls.strike()
++      // the left button held: its act again at the aim, as a swing's pace allows
++      if (swinging) eng.controls.again(swinging, aimTile)
++    }
+     eng.tick()
+   }
+   if (game.neededMaps().length) void ensureMaps()
+@@ -744,6 +750,22 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         if (m.dir && game && !timeStopped(game)) cancelFishing(game)
+         if (m.dir && !paused && !panel && !game?.engine.world.state.question) game?.engine.movePlayer(m.dir, walk) // a quick tap still moves one tile
+         break
++      case 'primary': {
++        if (!m.on) {
++          swinging = undefined
++          break
++        }
++        if (!game || routeFishingWorkerInput(fishingActive(game.engine), { t: 'key', key: 'primary' }).kind === 'ignore') break
++        if (paused || panel || game.engine.world.state.question) break
++        const c = game.engine.controls
++        // the target the left click's label named (one who walked a step off since stays it)
++        const plan = c.planFor('primary', m.tile, undefined, shownTarget.primary)
++        swinging = plan
++        if (!plan) break
++        const out = c.swing(plan)
++        if (out.panel) panel = out.panel
++        break
++      }
+       case 'key': {
+         if (!game) break
+         if (routeFishingWorkerInput(fishingActive(game.engine), m).kind === 'ignore') break
