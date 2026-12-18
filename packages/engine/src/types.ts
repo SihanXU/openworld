@@ -2129,7 +2129,8 @@ export type Effect =
   /** A boss whole again (the kits module; docs/boss-rooms.md): its health full, its fight begun again from the first phase, back at its post. */
   | { op: 'rally' }
   /** Open one of the panels the game's client shows, by its id (profession, board, haven, …), for the one at the keys who spoke to the host. */
-  | { op: 'panel'; panel: string }
+  /** `only`: a notice board's panel lists only the offers of these quests (their definitions' ids: docs/logs/0025). */
+  | { op: 'panel'; panel: string; only?: string[] }
   | { op: 'scene'; id: string }
   | { op: 'craft' }
   | { op: 'lightning'; power: number }
@@ -2364,7 +2365,7 @@ export type FxEvent =
   /** An actor the player controls reached a new level. */
   | { t: 'levelup'; level: number }
   /** A rule opened one of the player's panels ('profession'). */
-  | { t: 'panel'; panel: string; by?: Id }
+  | { t: 'panel'; panel: string; by?: Id; only?: string[] }
   /** One spoke to someone (docs/npc-sandbox.md §2.9): their talk opens for the one at the keys (`arrest`: a guard stops them). */
   | { t: 'talk'; who: Id; arrest?: boolean }
   /** A lesson (docs/prologue.md, the drills): done (its id), or an input it does not allow tried (the key shakes). */

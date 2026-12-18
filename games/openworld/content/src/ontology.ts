@@ -623,6 +623,8 @@ const fixtureTypes: TypeDef[] = [
   F('fixture/sign/noticeboard', 'notice board', '布告栏', ['paper']),
   // the village's board of favours (docs/quests.md §3): what people want done, to take on
   F('fixture/sign/questboard', 'commission board', '委托板', ['paper']),
+  // the Held Ground's (docs/logs/0025): the same board, listing only the commissions (content rules.ts board/read)
+  F('fixture/sign/questboard/commissions', "the ground's commission board", '领地委托板', ['board:commissions'], { sprite: 'fixture:questboard' }),
   F('fixture/craft', 'workstation', '工作台', [], { solid: true }),
   // the smith's stations (content life.ts): ore smelted at a forge, ingots worked on an anvil — each opened by a hand on it
   // (its panel: `station/<x>` rules), nothing made beside it; a smith who has learned to build them (Forge Builder) can

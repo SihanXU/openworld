@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { Game, MAINHAND, OFFHAND, RuleLibrary, type Entity } from '@openworld/engine'
 import { socialOf } from '@openworld/modules'
 import { BASE_RULES, GAME, PLOTS_LAYOUT, PROFESSIONS_LAYOUT, RANGER_LAYOUT, SET_DEFS, SOCIAL, STOCK_LAYOUT, STORY_RULES, buildOntology, decodeChunk, migratePlots, migrateProfessions, migrateStock } from '@openworld-game/content'
+import { CLIENT_GAME } from '../../client/src/game.ts'
 import { buildFord } from '../src/demo/world.ts'
 
 const onto = buildOntology()
@@ -60,6 +61,81 @@ describe('the Held Ground\'s plots and Firstlight\'s loom in an older save', () 
     eng.author(() => w.destroy(w.get('haven.plot.loom')!))
     eng.author(() => migratePlots(g, [chunk('haven')]))
     expect(w.get('haven.plot.loom')).toBeUndefined()
+  })
+
+  it('brings the new board and tables into a Held Ground kept whole by an old save', async () => {
+    const { g, index, chunk, eng, w } = game()
+    const ids = ['haven.table.1', 'haven.table.2', 'haven.table.3']
+    eng.author(() => {
+      w.transform(w.get('haven.board')!, 'fixture/sign/questboard')
+      for (const id of ids) w.destroy(w.get(id)!)
+      w.setFact('content.haven-plots-v2', true)
+    })
+    const saved = structuredClone(g.save({ whole: true }))
+    delete saved.state.chunks?.haven
+    const previousLoad = Game.load(structuredClone(saved), index, onto, lib(), GAME.upgradeSave)
+    previousLoad.loadChunk(chunk('haven'))
+    const savedAgain = structuredClone(previousLoad.save())
+    expect(savedAgain.state.chunks?.haven?.gone).toEqual(expect.arrayContaining(ids))
+    const occupied = chunk('haven').entities.find((e) => e.id === ids[0])!.place
+    previousLoad.engine.author(() => previousLoad.engine.world.create('fixture/craft/workbench', occupied, { id: 'player.bench' }))
+    const withWorkbench = structuredClone(previousLoad.save())
+    expect(withWorkbench.state.chunks?.haven?.things?.some((e) => e.id === 'player.bench')).toBe(true)
+    for (const [old, blocked] of [[saved, false], [savedAgain, false], [withWorkbench, true]] as const) {
+      const loaded = Game.load(old, index, onto, lib(), GAME.upgradeSave)
+      const world = loaded.engine.world
+      await CLIENT_GAME.upgrade!(loaded, { index, chunk: async (id) => chunk(id) })
+      loaded.loadChunk(chunk('haven'))
+      expect(world.get('haven.board')?.type).toBe('fixture/sign/questboard/commissions')
+      const restored = blocked ? ids.slice(1) : ids
+      if (blocked) {
+        expect(world.get('player.bench')?.place).toEqual(occupied)
+        expect(world.get(ids[0])).toBeUndefined()
+      }
+      for (const id of restored) {
+        expect(world.get(id)?.type).toBe('fixture/furniture/table')
+        expect(world.state.chunks?.haven?.gone ?? []).not.toContain(id)
+      }
+      const again = Game.load(structuredClone(loaded.save()), index, onto, lib(), GAME.upgradeSave)
+      again.loadChunk(chunk('haven'))
+      expect(again.engine.world.get('haven.board')?.type).toBe('fixture/sign/questboard/commissions')
+      for (const id of restored) expect(again.engine.world.get(id)?.type).toBe('fixture/furniture/table')
+      if (blocked) {
+        expect(again.engine.world.get('player.bench')?.place).toEqual(occupied)
+        expect(again.engine.world.get(ids[0])).toBeUndefined()
+      }
+    }
+  })
+
+  it('keeps a wide fixture when a sparse save predates the new table sites', async () => {
+    const { index, chunk } = game()
+    const old = Game.create(index, onto, lib())
+    const haven = chunk('haven')
+    old.loadChunk(chunk('ford'))
+    old.loadChunk({ ...haven, entities: haven.entities
+      .filter((e) => !e.id.startsWith('haven.table.'))
+      .map((e) => e.id === 'haven.board' ? { ...e, type: 'fixture/sign/questboard' } : e) })
+    const at = { on: 'tile', map: 'haven', x: 22, y: 22 } as const
+    old.engine.author(() => old.engine.world.add({ id: 'player.long-table', type: 'fixture/furniture/table/long', place: at }))
+    const saved = structuredClone(old.save())
+    expect(saved.state.chunks?.haven?.away).toBe(true)
+    expect(saved.state.chunks?.haven?.gone ?? []).not.toContain('haven.table.1')
+    const loaded = Game.load(saved, index, onto, lib(), GAME.upgradeSave)
+    await CLIENT_GAME.upgrade!(loaded, { index, chunk: async (id) => chunk(id) })
+    loaded.loadChunk(haven)
+    const world = loaded.engine.world
+    expect(world.get('player.long-table')?.place).toEqual(at)
+    expect(world.get('haven.table.1')).toBeUndefined()
+    expect(world.get('haven.table.2')?.type).toBe('fixture/furniture/table')
+    expect(world.get('haven.table.3')?.type).toBe('fixture/furniture/table')
+    loaded.engine.author(() => world.destroy(world.get('haven.table.2')!))
+    const again = Game.load(structuredClone(loaded.save()), index, onto, lib(), GAME.upgradeSave)
+    await CLIENT_GAME.upgrade!(again, { index, chunk: async (id) => chunk(id) })
+    again.loadChunk(haven)
+    expect(again.engine.world.get('player.long-table')?.place).toEqual(at)
+    expect(again.engine.world.get('haven.table.1')).toBeUndefined()
+    expect(again.engine.world.get('haven.table.2')).toBeUndefined()
+    expect(again.engine.world.get('haven.table.3')?.type).toBe('fixture/furniture/table')
   })
 })
 

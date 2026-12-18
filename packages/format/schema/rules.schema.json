@@ -1092,6 +1092,12 @@
             },
             "panel": {
               "type": "string"
+            },
+            "only": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": [

@@ -24,4 +24,5 @@ verified, and what is left or waits for the team.
 | 0016 | [Gisela's boots, and an art brief for the round's placeholders](0016-gisela-boots-and-the-art-brief.md) | fix |
 | 0017 | [Round two: the ground runs itself (plan)](0017-round-two-plan-the-ground-runs-itself.md) | plan |
 | 0021 | [R1b: residents tend the herd (milk and eggs)](0021-residents-tend-the-herd.md) | change (shearing deferred) |
+| 0022 | [A9: the Held Ground's table, on the map](0022-the-held-ground-s-table.md) | change |
 | 0023 | [D3: Gisela's pack grows with the road](0023-gisela-s-pack-grows-with-the-road.md) | change |

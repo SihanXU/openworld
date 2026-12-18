@@ -12,6 +12,7 @@ import { PROCESSING_RULES } from './processing.ts'
 import { ORCHARD_RULES } from './orchard.ts'
 import { MARKET_RULES } from './market.ts'
 import { LIFE_RULES } from './life.ts'
+import { COMMISSIONS } from './quests/commissions.ts'
 import { CROP_GROWTH_RULE, waterCrop } from './farming.ts'
 import { ELITE_RULES, KIN_RULES, KIT_RULES, WEB_RULES } from './kits.ts'
 import { DROP_RULES } from './drops.ts'
@@ -1835,10 +1836,10 @@ const JOURNEY: Rule[] = [
   rule({
     id: 'board/read',
     label: L('Look at {target}', '看看{target}'),
-    doc: 'The commission board (docs/quests.md §3): read with a hand, it shows the favours people want done (its panel); asked to take one on (say quest), the quest named is taken on.',
+    doc: 'The commission board (docs/quests.md §3): read with a hand, it shows the favours people want done (its panel); asked to take one on (say quest), the quest named is taken on. A board tagged `board:commissions` (the Held Ground\'s) lists only the commissions (docs/logs/0025).',
     host: { type: 'fixture/sign/questboard' },
     on: 'impulse/handle',
-    tree: IF(param('say', 'quest'), DO({ op: 'quest' }), DO({ op: 'panel', panel: 'board' })),
+    tree: IF(param('say', 'quest'), DO({ op: 'quest' }), IF(tag('host', 'board:commissions'), DO({ op: 'panel', panel: 'board', only: COMMISSIONS.map((c) => c.id) }), DO({ op: 'panel', panel: 'board' }))),
   }),
   rule({
     id: 'creature/not-taken',
