@@ -22,6 +22,7 @@ import { FIN_TYPES } from './finale.ts'
 import { FOG, FOG_EVERY } from './bossrooms.ts'
 import { FAITH_STATUSES } from './faith.ts'
 import { FLOWER_CROPS, GARDEN_SPECIES, VEGETABLE_CROPS, cropHours } from './crops.ts'
+import { HAS_WATER } from './farming.ts'
 import { BOSSES, BOSS_ENCOUNTERS, BOSS_KITS, BOSS_TYPES } from './bosses.ts'
 import { CREATURE_TACTICS, ELITE_KITS, KIN_STATUSES, KIT_TYPES, KITS } from './kits.ts'
 import { CREATURE_DROPS } from './drops.ts'
@@ -111,6 +112,8 @@ export const TERRAIN_CHARS: Record<string, string> = {
   j: 'runner',
   // the Vale's salt pans (docs/chapter-3.md §11)
   v: 'salt',
+  // an irrigation ditch (docs/logs/0019)
+  _: 'ditch',
 }
 export const CHAR_OF: Record<string, string> = Object.fromEntries(Object.entries(TERRAIN_CHARS).map(([c, t]) => [t, c]))
 
@@ -249,6 +252,9 @@ export const TERRAINS: TerrainDef[] = [
   T('bridge', '木桥', 'wooden bridge', ['wooden', 'flammable', 'road'], { color: '#a07a4a' }),
   T('farmland', '农田', 'farmland', ['ground', 'diggable', 'soil'], { color: '#7a5634' }),
   T('mud', '泥潭', 'mud', ['ground', 'wet-ground'], { color: '#5e4a33' }),
+  // an irrigation ditch (docs/logs/0019): dug with a shovel from water, a water source itself (a bucket fills there, and
+  // another ditch is dug from it); a crop right beside it has water at every stage. Narrow: one steps across it.
+  T('ditch', '水渠', 'irrigation ditch', ['ditch', 'water-source'], { color: '#4f8fd0' }),
   // the crust of the Vale's salt pans (docs/chapter-3.md §11): white, dry, crunching underfoot
   T('salt', '盐壳', 'salt crust', ['ground', 'salty', 'diggable'], { color: '#efece4' }),
   // a warm spring, shallow enough to wade into and sit in: soaking mends (content rules.ts, spring/soak)
@@ -341,6 +347,7 @@ export const STATUSES: StatusDef[] = [
   { id: 'shorn', name: { en: 'shorn', zh: '剪过毛' }, duration: 2 * TICKS_PER_DAY },
   // a sealed cask at work on what was put in it (processing.ts): its clock's end is when what it makes is done
   { id: 'brewing', name: { en: 'brewing', zh: '正在酿' } },
+  { id: 'grinding', name: { en: 'grinding', zh: '正在磨' } },
   // forced to one's knees (the Crown of Thorns' power: none cross that do not kneel)
   { id: 'knelt', name: { en: 'kneeling', zh: '跪地' }, duration: 10, immobilize: true },
   { id: 'adrenaline', name: { en: 'adrenaline', zh: '肾上腺素' }, duration: 50, every: 10 },
@@ -496,8 +503,8 @@ function crop(id: string, en: string, zh: string, yieldType: string, young: [str
   return [
     F(base, en, zh, tags, { props: { yieldType, seedType: `item/seed/${id}`, growHours: cropHours(id), ...(aliases && { mapAliases: aliases }), ...(tags.includes('perennial') && { regrowType: `${base}/young` }) } }),
     // Water starts a full stage; a dry plant waits. Irrigation supplies another stage without slowing either one.
-    F(`${base}/sprout`, `${en} sprout`, `${zh}嫩芽`, ['growing'], { sprite: `fixture:${id}_sprout`, stage: { into: `${base}/young`, lasts: cropHours(id) * 600, needs: { all: [LIGHT, { has: { role: 'host', status: 'watered' } }] }, wait: 600, fx: 'leaves' } }),
-    F(`${base}/young`, young[0], young[1], ['growing', 'ripening'], { sprite: `fixture:${id}_young`, stage: { into: `${base}/ripe`, lasts: cropHours(id) * 600, needs: { all: [LIGHT, { has: { role: 'host', status: 'watered' } }] }, wait: 600, fx: 'leaves' } }),
+    F(`${base}/sprout`, `${en} sprout`, `${zh}嫩芽`, ['growing'], { sprite: `fixture:${id}_sprout`, stage: { into: `${base}/young`, lasts: cropHours(id) * 600, needs: { all: [LIGHT, HAS_WATER] }, wait: 600, fx: 'leaves' } }),
+    F(`${base}/young`, young[0], young[1], ['growing', 'ripening'], { sprite: `fixture:${id}_young`, stage: { into: `${base}/ripe`, lasts: cropHours(id) * 600, needs: { all: [LIGHT, HAS_WATER] }, wait: 600, fx: 'leaves' } }),
     F(`${base}/ripe`, ripe[0], ripe[1], ['ripe', ...ripeTags], { sprite: `fixture:${id}_ripe` }),
   ]
 }
@@ -754,7 +761,10 @@ const fixtureTypes: TypeDef[] = [
   // (a hand on it opens its panel); a cask, which works by itself — fruit put in, sealed, and two days later cider or
   // fruit wine comes out beside it
   F('fixture/machine', 'machine', '机具', ['portable', 'machine'], { solid: true }),
-  F('fixture/machine/millstone', 'millstone', '石磨', ['stone', 'station:mill'], { sprite: 'fixture:millstone', props: { material: 'stone' }, makeup: [{ type: 'item/material/stone', count: 8 }, { type: 'item/material/plank', count: 2 }], station: 'hands' }),
+  F('fixture/machine/millstone', 'millstone', '石磨', ['stone', 'station:mill'], { sprite: 'fixture:millstone', props: { material: 'stone', batch: 0, holds: 20 }, makeup: [{ type: 'item/material/stone', count: 8 }, { type: 'item/material/plank', count: 2 }], station: 'hands' }),
+  // a waterwheel (docs/logs/0020): set right beside a millstone with water near, it turns the stone, which then grinds
+  // the wheat put into it by itself
+  F('fixture/machine/waterwheel', 'waterwheel', '水车', ['wooden', 'flammable', 'waterwheel'], { sprite: 'fixture:waterwheel', props: { material: 'wood' }, makeup: [{ type: 'item/material/plank', count: 8 }, { type: 'item/material/iron_ingot', count: 1 }], station: 'hands' }),
   F('fixture/machine/cask', 'cask', '酒桶', ['wooden', 'flammable'], { props: { material: 'wood', makes: '', batch: 0, holds: 12 }, makeup: [{ type: 'item/material/plank', count: 6 }, { type: 'item/material/iron_ingot', count: 1 }], station: 'hands' }),
   // an orchard (orchard.ts, docs/logs/0006): a seedling planted grows into a tree in two days, and the tree bears every day
   // after; its fruit picked by hand, it is bare again until the next. Three kinds side by side, not a stage tree under one

@@ -1956,8 +1956,14 @@ export type Cond =
   | { hour: { from: number; to: number } }
   /** It is night (true) or day (false), however long the story's night has grown (World.isNight). */
   | { night: boolean }
-  /** How many entities (matching `match`) are in a role's contents, or on its tile besides itself. */
-  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map'; match?: Selector; cmp: Bounds
+  /**
+   * How many entities (matching `match`) are in a role's contents, or on its tile besides itself, or anywhere on its
+   * map; or, `in: 'area'`, in the cells around it within `radius` (1–3, steps along the grid: the diamond an `{area}`
+   * emit reaches, its own cell left out), the ground of those cells included (a `tile` selector finds water beside it).
+   */
+  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map' | 'area'; match?: Selector; cmp: Bounds
+      /** For `in: 'area'`: how far around, 1–3 cells. */
+      radius?: number
       /** Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key. */
       stacks?: boolean
       /** Count as if one more of this role's thing were among them (does the one at hand still fit). */

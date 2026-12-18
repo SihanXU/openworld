@@ -8,7 +8,7 @@
 import { HOMESTEAD_RULES } from './homestead.ts'
 import { BUCKET_DRAUGHTS } from './items.ts'
 import { WATER_RULES } from './water.ts'
-import { PROCESSING_RULES } from './processing.ts'
+import { PROCESSING_RULES, wakeMills } from './processing.ts'
 import { ORCHARD_RULES } from './orchard.ts'
 import { MARKET_RULES } from './market.ts'
 import { LIFE_RULES } from './life.ts'
@@ -49,6 +49,8 @@ const param = (key: string, value: PropValue): Cond => ({ param: { key, cmp: val
 const is = (role: RoleName, sel: Selector): Cond => ({ is: { role, sel } })
 const has = (role: RoleName, status: string): Cond => ({ has: { role, status } })
 const tag = (role: RoleName, t: string): Cond => ({ has: { role, tag: t } })
+/** Water right beside the host (a ditch is dug from it): water, deep water, a ditch, any ground a bucket fills at. */
+const WATER_BESIDE: Cond = { count: { role: 'host', in: 'area', radius: 1, match: { type: 'tile', tags: ['water-source'] }, cmp: { gte: 1 } } }
 const not = (c: Cond): Cond => ({ not: c })
 const all = (...c: Cond[]): Cond => ({ all: c })
 const any = (...c: Cond[]): Cond => ({ any: c })
@@ -1115,11 +1117,24 @@ const GROUND: Rule[] = [
   rule({
     id: 'farm/till',
     label: L('Till {target}', '翻{target}的土'),
-    doc: 'A hoe turns diggable ground into farmland.',
+    doc: 'A hoe turns diggable ground into farmland. A shovel digs an irrigation ditch there, if water lies right beside it (water, or a ditch already dug): a ditch is dug from the water out, a cell at a time.',
     host: { type: 'tile', tags: ['diggable'] },
     on: 'impulse/strike',
     // (a Wide Hoe tills the diggable ground around too: life.ts farm/tilled)
-    tree: IF(tag('instrument', 'tool:hoe'), IF(tag('actor', 'skill:wide-hoe'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'), emit('notify', { area: { radius: 1 } }, { what: 'till' }, { filter: { type: 'tile', tags: ['diggable'] } })), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust')))),
+    tree: IF(tag('instrument', 'tool:hoe'), IF(tag('actor', 'skill:wide-hoe'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'), emit('notify', { area: { radius: 1 } }, { what: 'till' }, { filter: { type: 'tile', tags: ['diggable'] } })), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'))),
+      // the irrigation ditch (docs/logs/0019)
+      IF(tag('instrument', 'tool:shovel'), IF(WATER_BESIDE,
+        AS(L('Dig a ditch in {target}', '在{target}上挖水渠'), DO({ op: 'transform', into: 'tile/ditch' }, wakeMills(2), vfx('splash'), log('You dig a ditch, and the water runs into it.', '你挖开一段水渠，水流了进来。'))),
+        AS(L('Dig a ditch in {target}', '在{target}上挖水渠'), DO(log('No water would come here. A ditch starts at the water\'s edge, or at the end of another ditch.', '水到不了这里。水渠得从水边挖起，或者接着另一段水渠挖。'))))),
+    ),
+  }),
+  rule({
+    id: 'farm/fill-ditch',
+    label: L('Fill in {target}', '填平{target}'),
+    doc: 'A shovel fills an irrigation ditch in again: plain dirt.',
+    host: { type: 'tile/ditch' },
+    on: 'impulse/strike',
+    tree: IF(tag('instrument', 'tool:shovel'), DO({ op: 'transform', into: 'tile/dirt' }, vfx('dust'), log('You fill the ditch in.', '你把水渠填平了。'))),
   }),
   rule({
     id: 'core/fish',

@@ -104,6 +104,15 @@ a tool knocks it loose again):
 - **Millstone** (`fixture/machine/millstone`, a station `mill`; the workshop; content `processing.ts`): five wheat
   ground into two flour (`mill/flour`). Flour cooked over a lit fire is bread (`use/cook`, its `cookedType`), so a
   loaf is still worth six.
+- **Irrigation ditch** (terrain `ditch`; 2026-11-26, docs/logs/0019): a shovel swung at diggable ground with water right
+  beside it (water, deep water, another ditch) digs a ditch, so it is dug from the water out a cell at a time. It is a
+  water source (a bucket fills there), and a crop right beside it (radius 1) has water at every stage (`farming.ts`
+  `HAS_WATER`). A shovel fills it in (dirt). One steps across it.
+- **Waterwheel** (`fixture/machine/waterwheel`; the workshop; 2026-11-26, docs/logs/0020): set right beside a millstone
+  with water within two steps of the stone, it turns it. A turned stone takes wheat put into it (a hopper of 20) and
+  grinds five into two flour each hour by itself (`mill/load-wheat`, `mill/load`, `mill/ground`), the hand's ratio. A
+  stone with no wheel stays the hand-turned station. A stopped stone keeps its wheat. Rebuilding the stone or
+  wheel or digging a ditch lets a powered stone start a new batch without an hourly poll.
 - **Cask** (`fixture/machine/cask`; the storehouse): apples or berries put in one at a time (one kind, up to twelve),
   a hand seals it (`brewing`, two days), and then one cider (apples) or fruit wine (berries) for each comes out beside
   it. Priced from what it takes (`prices.ts` ruleWays).
@@ -114,8 +123,9 @@ a tool knocks it loose again):
   without a wound, every two days (`home/shear`, `shorn`); two fed sheep breed a lamb as cows do. Wool weaves into
   cloth one to one (`weave/wool`, the weaving shed). The stall buys wool, flour, cider and fruit wine.
 
-Deferred (docs/logs/0005, 0006): an irrigation ditch and a waterwheel (an engine condition for what lies next to a
-thing), soil fertility (a quality on what `spawn` makes), preservation (the world has no spoilage yet).
+Deferred (docs/logs/0005, 0006): soil fertility (a quality on what `spawn` makes), preservation (the world has no
+spoilage yet). (The irrigation ditch and the waterwheel, deferred there for want of a "next to" condition, came with
+round two: docs/logs/0018–0020.)
 
 ## Fishing
 

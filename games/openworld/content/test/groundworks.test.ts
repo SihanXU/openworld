@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { OntologyIndex, RuleLibrary, SANDBOX_MAP, TICKS_PER_DAY, buildSandbox, madeOf, type Engine, type ScenarioEntity } from '@openworld/engine'
-import { BASE_RULES, BREWS_FOR, RECIPE_BY_ID, TREE_GROWS, buildOntology, priceOf } from '../src/index.ts'
+import { BASE_RULES, BREWS_FOR, MILLS_FOR, RECIPE_BY_ID, TREE_GROWS, buildOntology, priceOf } from '../src/index.ts'
 
 const onto = buildOntology()
 const index = new OntologyIndex(onto)
@@ -144,6 +144,111 @@ describe('the cask', () => {
     expect(lying(eng, 'item/food/cider')).toBe(3)
     expect(w.num(get(eng, 'cask'), 'batch')).toBe(0)
     expect(w.prop(get(eng, 'cask'), 'makes')).toBe('')
+  })
+})
+
+describe('the waterwheel turns the millstone', () => {
+  // water at (0,0); the wheel at (1,0) beside the water and the stone; the stone at (1,1), the water two steps from it
+  const mill = (wheel = true, wheat = 10) => patch([
+    { key: 'mill', type: 'fixture/machine/millstone', x: 1, y: 1 },
+    ...(wheel ? [{ key: 'wheel', type: 'fixture/machine/waterwheel', x: 1, y: 0 }] : []),
+    ...Array.from({ length: wheat }, (_, i) => ({ key: `wheat${i}`, type: 'item/material/wheat', x: 2, y: 1, inside: 'actor' })),
+  ], 'grass', [2, 1])
+  const put = (eng: Engine, n: number) => {
+    for (let i = 0; i < n; i++) eng.act('use', 'actor', { e: 'mill' }, { instrument: { e: `wheat${i}` } })
+  }
+
+  it('takes wheat put into it, and grinds five into two of flour an hour, as long as five more are in it', () => {
+    const eng = mill()
+    const w = eng.world
+    put(eng, 4)
+    expect(w.num(get(eng, 'mill'), 'batch')).toBe(4)
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(false)
+    put(eng, 10)
+    expect(w.num(get(eng, 'mill'), 'batch')).toBe(10)
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(true)
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(2)
+    expect(w.num(get(eng, 'mill'), 'batch')).toBe(5)
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(4)
+    expect(w.num(get(eng, 'mill'), 'batch')).toBe(0)
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(false)
+  })
+
+  it('without a wheel, or with no water near, the millstone takes nothing put into it: it is turned by hand', () => {
+    const bare = mill(false)
+    put(bare, 1)
+    expect(bare.world.get('wheat0')).toBeDefined()
+    expect(bare.world.num(get(bare, 'mill'), 'batch')).toBe(0)
+    // the stone and the wheel moved off, away from the water
+    const dry = mill()
+    dry.author(() => {
+      dry.relocate(get(dry, 'mill'), { map: SANDBOX_MAP, x: 3, y: 3 })
+      dry.relocate(get(dry, 'wheel'), { map: SANDBOX_MAP, x: 3, y: 4 })
+      dry.relocate(get(dry, 'actor'), { map: SANDBOX_MAP, x: 2, y: 3 })
+    })
+    put(dry, 1)
+    expect(dry.world.get('wheat0')).toBeDefined()
+  })
+
+  it('stops with a full hopper and restarts when the wheel is set up again', () => {
+    const eng = mill(true, 20)
+    put(eng, 20)
+    expect(eng.world.hasStatus({ e: 'mill' }, 'grinding')).toBe(true)
+    const wheel = get(eng, 'wheel')
+    eng.author(() => eng.world.create('item/tool/pickaxe', { on: 'hand', holder: 'actor' }, { id: 'pick' }))
+    eng.act('use', 'actor', { e: 'wheel' }, { instrument: { e: 'pick' } })
+    if (wheel.place.on !== 'inside') throw new Error('Expected a packed wheel')
+    eng.act('take', 'actor', { e: wheel.place.holder }, { instrument: null, params: { into: 'contents' } })
+    expect(wheel.place).toMatchObject({ on: 'inside', holder: 'actor' })
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(0)
+    expect(eng.world.hasStatus({ e: 'mill' }, 'grinding')).toBe(false)
+    expect(eng.world.num(get(eng, 'mill'), 'batch')).toBe(20)
+    eng.act('use', 'actor', eng.world.cellRef(SANDBOX_MAP, 1, 0), { instrument: { e: 'wheel' } })
+    expect(wheel.place.on).toBe('tile')
+    expect(eng.world.hasStatus({ e: 'mill' }, 'grinding')).toBe(true)
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(2)
+    expect(eng.world.num(get(eng, 'mill'), 'batch')).toBe(15)
+  })
+
+  it('does not grind inside a loose pack on the powered tile and resumes after rebuilding', () => {
+    const eng = mill()
+    const w = eng.world
+    put(eng, 5)
+    eng.author(() => w.create('item/tool/pickaxe', { on: 'hand', holder: 'actor' }, { id: 'pick' }))
+    eng.act('use', 'actor', { e: 'mill' }, { instrument: { e: 'pick' } })
+    const stone = get(eng, 'mill')
+    if (stone.place.on !== 'inside') throw new Error('Expected a packed millstone')
+    const pack = stone.place.holder
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(0)
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(false)
+    expect(w.num(stone, 'batch')).toBe(5)
+    eng.act('take', 'actor', { e: pack }, { instrument: null, params: { into: 'contents' } })
+    expect(stone.place).toMatchObject({ on: 'inside', holder: 'actor' })
+    eng.act('use', 'actor', w.cellRef(SANDBOX_MAP, 1, 1), { instrument: { e: 'mill' } })
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(true)
+  })
+
+  it('waits without a timer until a ditch brings water back', () => {
+    const eng = mill()
+    const w = eng.world
+    put(eng, 5)
+    eng.author(() => {
+      w.transform(w.get(w.cellRef(SANDBOX_MAP, 0, 0).e)!, 'tile/dirt')
+      w.transform(w.get(w.cellRef(SANDBOX_MAP, 4, 1).e)!, 'tile/water')
+      w.create('item/tool/shovel', { on: 'hand', holder: 'actor' }, { id: 'shovel' })
+    })
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(false)
+    eng.act('use', 'actor', w.cellRef(SANDBOX_MAP, 3, 1), { instrument: { e: 'shovel' } })
+    expect(w.terrainAt(SANDBOX_MAP, 3, 1)).toBe('ditch')
+    expect(w.hasStatus({ e: 'mill' }, 'grinding')).toBe(true)
+    for (let i = 0; i <= MILLS_FOR; i++) eng.tick()
+    expect(lying(eng, 'item/material/flour')).toBe(2)
   })
 })
 

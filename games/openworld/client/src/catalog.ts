@@ -255,6 +255,9 @@ export const CATALOG: Catalog = {
     water: { img: WATER, col: 0, row: 6 },
     // Same block as water (the pack has no darker water on grass). Outside: grass.
     deepwater: { img: WATER, col: 0, row: 6 },
+    // An irrigation ditch (docs/logs/0019): the same block as water for now, so it joins the pond it is dug from with no
+    // bank between. A placeholder (register 0007 A10): a narrow channel of its own is wanted.
+    ditch: { img: WATER, col: 0, row: 6 },
     // Darker furrowed soil. Outside: the DARK green grass of TilesetFloor (11,12) — on the
     // yellow-green grass this shows as a thin darker-green hedge ring around the field.
     farmland: { img: FLOOR, col: 11, row: 7 },
@@ -812,6 +815,9 @@ export const CATALOG: Catalog = {
     'fixture:rain_barrel': { base: t(ELEM, 6, 1) },
     'fixture:sprinkler': { base: px('lsw/Fixtures/Sprinkler.png', 0, 0, 16, 16, 8, 15) },
     'fixture:millstone': { base: px('lsw/Fixtures/Millstones.png', 0, 0, 32, 32, 16, 31) },
+    // the waterwheel (docs/logs/0020): the Millbrook mill's wheel (tools/src/art/mill.ts) at its full 48×48, wider than its
+    // one cell — a placeholder (register 0007 A11)
+    'fixture:waterwheel': { base: px('lsw/Fixtures/WaterWheel.png', 0, 0, 48, 48, 24, 47) },
     'fixture:cask': { base: t(ELEM, 9, 1) },
     'fixture:apple_sapling': { base: t(NATURE, 5, 9) },
     'fixture:apple_tree': { base: px('lsw/Fixtures/AppleTree.png', 0, 0, 32, 32, 16, 31) },
