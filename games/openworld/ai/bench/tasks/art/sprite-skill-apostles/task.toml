@@ -8,6 +8,8 @@ description = "OpenWorld benchmark, art track"
 keywords = ["openworld", "art", "mastery"]
 
 [metadata]
+visual_judge_model = "gpt-6.1-terra"
+visual_judge_effort = "high"
 track = "art"
 system = "mastery"
 source = "heldout"

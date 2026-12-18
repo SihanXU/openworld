@@ -1,4 +1,5 @@
 {
+  "visual_judge": {"model": "gpt-6.1-terra", "effort": "high"},
   "included": {
     "Art": [
       {

@@ -39,6 +39,9 @@ if (!program.pending) {
   } catch (error) {
     if (error !== captured) throw error
   }
+  const review = { model: 'gpt-6.1-terra', effort: 'high' }
+  save('visual-judge.json', review)
+  console.log(`Visual review pending: ${review.model} (${review.effort}). On the trusted host, run games/openworld/ai/bench/judge/terra.py on visual.json. See docs/bench.md.`)
   save('program.json', { checks: program.checks, metrics: program.metrics })
   save('reward.json', { program_pass: 1, visual_pending: 1 })
 }

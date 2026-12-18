@@ -73,7 +73,7 @@ def check_cli(packet):
         target, body, auth = server.requests[0]
         assert target == '/v1/responses' and not auth
         assert body['model'] == terra.MODEL and not body.get('tools') and not body.get('store')
-        assert body['reasoning']['effort'] == 'low'
+        assert body['reasoning']['effort'] == terra.EFFORT == 'high'
         assert not body.get('previous_response_id') and body['text']['format']['type'] == 'json_schema'
         encoded = json.dumps(body)
         for forbidden in ('never-share-this-sentinel', str(Path.home()), str(Path.cwd()), 'OpenWorld-Atlas'):
@@ -82,7 +82,7 @@ def check_cli(packet):
         images = [part for part in parts if part.get('type') == 'input_image']
         assert len(images) == len(packet['images'])
         assert any(packet['prompt'] in part.get('text','') for part in parts)
-        print('CLI mock', body['model'], len(images), 'images, zero tools')
+        print('CLI mock', body['model'], body['reasoning']['effort'], len(images), 'images, zero tools')
 
 
 if __name__ == '__main__':

@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { trackBuilder, trackModule, validateTask, type Validity } from './harness.ts'
 import { judgeFromEnv } from './judge.ts'
-import { REPO, TASKS, TRACKS, lintTask, loadTasks, writeGrade, type Track } from './task.ts'
+import { BENCH, REPO, TASKS, TRACKS, lintTask, loadTasks, writeGrade, type Track } from './task.ts'
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]
@@ -66,12 +66,17 @@ async function main(): Promise<void> {
   } else if (cmd === 'workspace') {
     await (await trackModule(track()!)).workspace(need('env'), need('out'))
   } else if (cmd === 'grade') {
+    if (existsSync(join(need('tests'), 'capture.mjs'))) {
+      throw new Error('Deferred visual task. Run the package tests/test.sh in the verifier, then use the host judge in docs/bench.md (gpt-6.1-terra, high).')
+    }
     const g = await (await trackModule(track()!)).grade({ tests: need('tests'), work: need('work'), judge: judgeFromEnv() })
     writeGrade(need('out'), g)
     console.log(`reward ${g.reward}${g.pending ? ` (pending: ${g.pending})` : ''}\n${g.checks.map((c) => `${c.ok ? 'pass' : 'FAIL'} ${c.id}${c.observed ? `: ${c.observed}` : ''}`).join('\n')}`)
   } else if (cmd === 'stats') {
     const tasks = loadTasks(opt('root') ?? TASKS, track())
-    console.log(JSON.stringify({ tasks: tasks.length, track: tally(tasks, (t) => t.meta.track), source: tally(tasks, (t) => t.meta.source), difficulty: tally(tasks, (t) => `${t.meta.track}:${t.meta.difficulty}`), system: tally(tasks, (t) => `${t.meta.track}:${t.meta.system}`) }, null, 1))
+    const visual = tasks.filter(t => t.meta.judge).length
+    const judge = visual && !opt('root') ? JSON.parse(readFileSync(join(BENCH, 'openworld-bench-shortlist.json'), 'utf8')).visual_judge : undefined
+    console.log(JSON.stringify({ tasks: tasks.length, visual_tasks: visual, visual_judge: judge, track: tally(tasks, (t) => t.meta.track), source: tally(tasks, (t) => t.meta.source), difficulty: tally(tasks, (t) => `${t.meta.track}:${t.meta.difficulty}`), system: tally(tasks, (t) => `${t.meta.track}:${t.meta.system}`) }, null, 1))
   } else {
     console.error('usage: bench <build|list|lint|validate|workspace|grade|stats> [--track rule|code|content|art] ...')
     process.exit(2)

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+import shlex
 import tomllib
 
 BENCH = Path(__file__).resolve().parent
@@ -18,6 +19,8 @@ ARTIFACTS = {
 sys.path.insert(0, str(BENCH / 'judge'))
 import terra  # noqa: E402
 
+VISUAL_JUDGE = dict(model=terra.MODEL, effort=terra.EFFORT)
+
 
 def check(ok, path):
     if not ok:
@@ -26,7 +29,9 @@ def check(ok, path):
 
 def load_roster():
     manifest = BENCH / 'openworld-bench-shortlist.json'
-    included = json.loads(manifest.read_text())['included']
+    config = terra.parse(manifest.read_bytes())
+    check(config['visual_judge'] == VISUAL_JUDGE, manifest)
+    included = config['included']
     roster = {}
     check(set(included) == {k.title() for k in TRACKS}, manifest)
     for track, count in TRACKS.items():
@@ -45,6 +50,9 @@ def load_roster():
             check(spec['verifier']['environment_mode'] == 'separate', path)
             visual = track == 'art' or (track == 'content' and 'map' in meta['tags'])
             check(bool(meta.get('judge')) == visual == (path / 'tests/capture.mjs').exists(), path)
+            declared = {k.removeprefix('visual_judge_'): v for k, v in spec['metadata'].items()
+                        if k.startswith('visual_judge_')}
+            check(declared == (VISUAL_JUDGE if visual else {}), path)
             ids = []
             if visual:
                 card = json.loads((path / 'tests/scorecard.json').read_text())
@@ -75,6 +83,10 @@ def reward(folder, ids):
         return terra.evaluate(packet)['reward']
     terra.validate(packet)
     check(packet['ids'] == ids and result['program_pass'] == 1, path)
+    # Older verifier bundles do not include a separate judge declaration.
+    declaration = folder / 'visual-judge.json'
+    if declaration.exists():
+        check(terra.parse(declaration.read_bytes()) == VISUAL_JUDGE, declaration)
     review = folder / 'terra.json'
     if not review.exists():
         return None
@@ -82,7 +94,7 @@ def reward(folder, ids):
     if score['status'] == 'pending':
         return None
     check(score['status'] == 'scored' and score['model'] == terra.MODEL, review)
-    check(score['effort'] == 'low', review)
+    check(score['effort'] == terra.EFFORT, review)
     check(score['packet_sha256'] == sha256(data).hexdigest(), review)
     answers = terra.verdict(json.dumps({'answers': score['answers']}), ids)
     value = sum(q['pass'] for q in answers) / len(ids)
@@ -96,14 +108,26 @@ def main():
     args = parser.parse_args()
     roster = load_roster()
     print('294 tasks verified. 191 program only, 103 with deferred visual scoring.')
+    print(f'Visual judge: {terra.MODEL} ({terra.EFFORT}), after program checks on 93 Art and 10 Content maps.')
     if args.results is None:
         return 0
     scores = defaultdict(list)
+    pending = []
     for path, ids in roster.items():
         track = path.parent.name
-        value = reward(args.results / track / path.name, ids)
+        folder = args.results / track / path.name
+        value = reward(folder, ids)
+        if (value is None and ids and (folder / 'reward.json').is_file()
+                and (folder / 'visual.json').is_file() and not (folder / 'terra.json').exists()):
+            pending.append(folder)
         if value is not None:
             scores[track].append(value)
+    if pending:
+        print(f'{len(pending)} visual packets awaiting review. No model called.')
+        print('Run on a trusted host with authorization for model usage:')
+        for folder in pending:
+            print(shlex.join(['python3', 'games/openworld/ai/bench/judge/terra.py',
+                              str(folder / 'visual.json'), '--live', '--out', str(folder / 'terra.json')]))
     for track, count in TRACKS.items():
         values = scores[track]
         mean = f'{100 * sum(values) / len(values):.2f}' if values else 'pending'

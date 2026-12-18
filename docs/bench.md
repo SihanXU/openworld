@@ -2,6 +2,10 @@
 
 Use the [active shortlist](../games/openworld/ai/bench/openworld-bench-shortlist.json) for every new run. The original [324-task release](bench-324.md) at `0531895b` used different instructions, different task selection and binary visual grading. Report its results separately.
 
+**Visual judge: GPT-6.1 Terra (`gpt-6.1-terra`), High effort.** Use this judge for every candidate, including DeepSeek. Only the 93 Art tasks and 10 Content maps require it, and only after program checks pass. The other 191 tasks use program checks alone.
+
+The shortlist declares `visual_judge`. Each visual task declares `metadata.visual_judge_model` and `metadata.visual_judge_effort` in `task.toml`. The verifier writes `visual-judge.json` beside each pending `visual.json`. Keep these files on the verifier side. A worker without access to Terra can return the private verifier directory for review on a separate host.
+
 ## 1. Get the tasks
 
 Check out `feat/benchmark`, record its full SHA and pin the same commit for every candidate. Install the repository dependencies with the project's supported Node version. Use Python 3.11 or newer for the release checker. Run these commands from the root.
@@ -49,7 +53,7 @@ python3 games/openworld/ai/bench/check_release.py --results "$RUN"
 
 Before aggregation, inspect Code tasks with no reported tests in `grade.json`. The verifier emits zero for both a broken submission and an interrupted runner. Keep submission errors at zero. If the runner failed, withhold the reward and verify the same submitted files on a healthy runner.
 
-The checker prints per-track coverage and scores. Missing or pending results prevent a complete score. For repeated runs, publish all attempts and the sampling protocol.
+The checker prints the required judge, per-track coverage and scores. For each packet missing a review it prints a host command. The checker never calls a model. Only run the printed commands with authorization to spend account quota, then repeat the check. If an existing review has status `pending`, investigate the failed request before retrying. Keep valid scores. When switching judge effort, preserve the previous results separately. For unchanged tasks and submissions, copy the original verifier files into a fresh run directory and review the saved visual packets with High. Do not relabel old verdicts or mix efforts. Missing or pending results prevent a complete score. For repeated runs, publish all attempts and the sampling protocol.
 
 ## 4. What earns points
 
@@ -66,7 +70,7 @@ Scores range from 0 to 1. Program checks run first. A failed required check give
 
 ## Who grades the images
 
-Use **GPT-6.1 Terra, Low** for every candidate model. Each submission gets a fresh, isolated session with tools disabled. The host supplies the short visual brief, numbered images and the task's checklist. It withholds the candidate model name, conversation, terminal transcript, source files and previous scores.
+Use **GPT-6.1 Terra, High** for every candidate model. Each submission gets a fresh, isolated session with tools disabled. The host supplies the short visual brief, numbered images and the task's checklist. It withholds the candidate model name, conversation, terminal transcript, source files and previous scores.
 
 - For an icon, sprite or set, Terra sees the rendered submission, style examples and one accepted reference. A quiver icon has four questions covering recognition, style, silhouette and craft. A walking set has five covering recognition, identity across frames, motion, style and craft.
 - For a map, Terra sees two top-down plans, the submission and the reference. It checks the requested place, layout, object placement and finish.

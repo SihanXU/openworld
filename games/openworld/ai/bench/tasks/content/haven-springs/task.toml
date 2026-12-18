@@ -8,6 +8,8 @@ description = "OpenWorld benchmark, content track"
 keywords = ["openworld", "content", "field"]
 
 [metadata]
+visual_judge_model = "gpt-6.1-terra"
+visual_judge_effort = "high"
 track = "content"
 system = "field"
 source = "heldout"

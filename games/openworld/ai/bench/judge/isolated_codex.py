@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from terra import MODEL, GUARD, schema, require, validate
+from terra import MODEL, EFFORT, GUARD, schema, require, validate
 
 DISABLE = ('hooks', 'plugins', 'apps', 'memories', 'shell_tool', 'unified_exec',
            'multi_agent', 'multi_agent_v2', 'image_generation', 'shell_snapshot')
@@ -33,11 +33,11 @@ def profile(binary, root, local):
 def run(packet, *, mock_port=None):
     validate(packet)
     result, _ = generate(MODEL, '\n\n'.join([packet['system'], GUARD, packet['prompt']]),
-                         schema(packet['ids']), packet['images'], mock_port=mock_port)
+                         schema(packet['ids']), packet['images'], mock_port=mock_port, effort=EFFORT)
     return result, None
 
 
-def generate(model, prompt, output_schema, images=(), *, mock_port=None, check_login=False, effort="low"):
+def generate(model, prompt, output_schema, images=(), *, mock_port=None, check_login=False, effort=EFFORT):
     require(effort in ("low","medium","high") or (effort=="xhigh" and model=="gpt-6-luna"))
     require(model in ('gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna'))
     require(sys.platform == 'darwin' and Path(SANDBOX).is_file())
