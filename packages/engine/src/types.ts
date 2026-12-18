@@ -1049,8 +1049,10 @@ export interface ResidenceWorkDef {
   unfed?: Selector
   /** Animals that can be milked now, including maturity and daily state. */
   milkable?: Selector
-  /** Loose gatherable eggs on the home ground. */
+  /** Loose gatherable eggs on the home ground (a feed order gathers them into its warehouse: docs/logs/0021). */
   egg?: Selector
+  /** The empty vessel a feed order takes from its warehouse to milk an authorized milkable animal (docs/logs/0021). */
+  milkPail?: Selector
   /** Real storage entities eligible to hold work supplies. */
   warehouse?: Selector
   /** The real feed item a future feeding job will draw from storage. */

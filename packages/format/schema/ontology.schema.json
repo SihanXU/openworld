@@ -1892,7 +1892,11 @@
         },
         "egg": {
           "$ref": "#/definitions/Selector",
-          "description": "Loose gatherable eggs on the home ground."
+          "description": "Loose gatherable eggs on the home ground (a feed order gathers them into its warehouse: docs/logs/0021)."
+        },
+        "milkPail": {
+          "$ref": "#/definitions/Selector",
+          "description": "The empty vessel a feed order takes from its warehouse to milk an authorized milkable animal (docs/logs/0021)."
         },
         "warehouse": {
           "$ref": "#/definitions/Selector",
