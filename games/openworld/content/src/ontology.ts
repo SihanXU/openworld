@@ -752,10 +752,8 @@ const fixtureTypes: TypeDef[] = [
     [], [...(c.perennial ? ['perennial'] : []), `crop:${CROP_KIND[c.id] ?? 'fruit'}`])),
   F('fixture/crop/oak', 'oak', '橡树', [], { props: { seedType: 'item/seed/acorn' } }),
   F('fixture/crop/oak/sapling', 'oak sapling', '橡树苗', ['sapling'], { sprite: 'fixture:oak_sapling', stage: GROWS_INTO_TREE }),
-  // the Held Ground's water (water.ts, docs/logs/0005): a barrel that catches the rain (three bucketfuls), a sprinkler that
-  // waters the crops round it each morning from the water poured into it (ten mornings). Made from the bag, set up where wanted.
+  // A sprinkler waters nearby crops every morning with the water poured into it (water.ts, docs/logs/0005).
   F('fixture/farm', 'farm fixture', '农事设施', ['wooden', 'flammable', 'portable'], { solid: true, props: { material: 'wood' } }),
-  F('fixture/farm/rain_barrel', 'rain barrel', '雨水桶', ['cistern'], { props: { material: 'wood', stored: 0, holds: 3 }, makeup: [{ type: 'item/material/plank', count: 4 }, { type: 'item/material/stick', count: 2 }], station: 'hands' }),
   F('fixture/farm/sprinkler', 'sprinkler', '洒水器', ['reservoir', 'metal'], { props: { material: 'wood', fill: 0, draughts: 10 }, makeup: [{ type: 'item/vessel/bucket/empty', count: 1 }, { type: 'item/material/iron_ingot', count: 1 }, { type: 'item/material/plank', count: 2 }], station: 'hands' }),
   // the Held Ground's machines (processing.ts, docs/logs/0006): a millstone, a station where wheat is ground into flour
   // (a hand on it opens its panel); a cask, which works by itself — fruit put in, sealed, and two days later cider or
@@ -892,9 +890,10 @@ export function buildOntology(): Ontology {
       // provisions (store/morning): kept, so one away at six o'clock has it when next seen
       { name: 'morning', every: TICKS_PER_DAY, kept: true, host: { type: 'actor/person' } },
       { name: 'morning', every: TICKS_PER_DAY, kept: true, host: { type: 'fixture/container', tags: ['larder'] } },
-      // the Held Ground's water (water.ts): a rain barrel looks each hour whether it rains on it; a sprinkler sprays each
-      // morning (kept: one on a ground one was away from sprays once on one's return)
-      { name: 'rain', every: TICKS_PER_DAY / 24, host: { type: 'fixture/farm/rain_barrel' } },
+      // a bucket left out in the rain catches it, an hour at a time (water.ts, docs/logs/0026), and while one is away too:
+      // each complete hour starts from placement and is caught up with its own weather (docs/logs/0027)
+      { name: 'rain', every: TICKS_PER_HOUR, kept: true, fromPlacement: true, host: { type: 'item/vessel/bucket/empty' } },
+      { name: 'rain', every: TICKS_PER_HOUR, kept: true, fromPlacement: true, host: { type: 'item/vessel/bucket/water' } },
       // the story counts at midnight (market.ts), since the daily clock's own beat falls at dawn
       { name: 'market', every: TICKS_PER_HOUR, host: 'story' },
       { name: 'morning', every: TICKS_PER_DAY, kept: true, host: { type: 'fixture/farm/sprinkler' } },

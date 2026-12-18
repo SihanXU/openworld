@@ -81,9 +81,6 @@ const filled = (label: Text | undefined, into: Effect[], ...after: Effect[]): Tr
 }
 const FILL_UP: Effect[] = [{ op: 'transform', into: '@prop:waterType' }]
 const TOP_UP: Effect[] = [{ op: 'transform', into: '@prop:emptyType' }, { op: 'transform', into: '@prop:waterType' }]
-/** A rain barrel with rain in it (water.ts): a bucket is filled from it, and it is told it gave one (`draw`). */
-const RAIN_WATER: Selector = { tags: ['cistern'], props: { stored: { gt: 0 } } }
-const DRAWN: Effect = { op: 'emit', impulse: 'notify', to: 'target', params: { what: 'draw' } }
 /** What takes water poured into it (a sprinkler, water.ts): it is told how many draughts came (`pour`, n). */
 const RESERVOIR: Selector = { tags: ['reservoir'] }
 const POUR = L('Pour {instrument} into {target}', '把{instrument}倒进{target}')
@@ -768,7 +765,7 @@ const INSTRUMENTS: Rule[] = [
   }),
   rule({
     id: 'use/water',
-    doc: 'Water poured on something (or drunk, if it is oneself): water reaches it, and a draught of it is spent — a vessel that holds several (a bucket: ten) keeps the rest, the last leaves it empty. Poured into what keeps water (a sprinkler), all of it goes in. A vessel not full held to water, or to a rain barrel with rain in it, is topped up. Putting a vessel down only sets it down.',
+    doc: 'Water poured on something (or drunk, if it is oneself): water reaches it, and a draught of it is spent — a vessel that holds several (a bucket: ten) keeps the rest, the last leaves it empty. Poured into what keeps water (a sprinkler), all of it goes in. A vessel not full held to water is topped up. Putting a vessel down only sets it down.',
     host: { tags: ['liquid:water'] },
     on: 'act/use',
     tree: IF(
@@ -785,11 +782,7 @@ const INSTRUMENTS: Rule[] = [
         IF(
           all(is('target', { tags: ['water-source'] }), NOT_FULL),
           filled(L('Top up {instrument}', '把{instrument}装满'), TOP_UP, vfx('splash', 'target'), log('Filled with water.', '你装满了水。')),
-          IF(
-            all(is('target', RAIN_WATER), NOT_FULL),
-            filled(L('Top up {instrument} from {target}', '从{target}里把{instrument}装满'), TOP_UP, DRAWN, vfx('splash', 'target'), log('You fill {instrument} from {target}.', '你从{target}里舀满了{instrument}。')),
-            IF(is('target', { tags: ['water'] }), 'inherit', draught((spend) => AS(L('Splash {target}', '泼向{target}'), DO(emit('element', 'target', { element: 'water', power: 1 }), spend, log('You pour water on {target}.', '你把水泼在了{target}上。'))))),
-          ),
+          IF(is('target', { tags: ['water'] }), 'inherit', draught((spend) => AS(L('Splash {target}', '泼向{target}'), DO(emit('element', 'target', { element: 'water', power: 1 }), spend, log('You pour water on {target}.', '你把水泼在了{target}上。'))))),
         ),
       ),
     ),
@@ -805,18 +798,10 @@ const INSTRUMENTS: Rule[] = [
   rule({
     id: 'use/fill',
     label: L('Fill {instrument}', '装满{instrument}'),
-    doc: 'An empty vessel at water (a well, a fountain, a lake) fills: as many draughts as it holds (a master\'s bucket more). A rain barrel with rain in it fills it too, and has a bucketful less; an empty one gives nothing.',
+    doc: 'An empty vessel at water (a well, a fountain, a lake, a ditch) fills: as many draughts as it holds (a master\'s bucket more).',
     host: { tags: ['empty-vessel'] },
     on: 'act/use',
-    tree: IF(
-      is('target', { tags: ['water-source'] }),
-      filled(undefined, FILL_UP, vfx('splash', 'target'), log('Filled with water.', '你装满了水。')),
-      IF(
-        is('target', RAIN_WATER),
-        filled(undefined, FILL_UP, DRAWN, vfx('splash', 'target'), log('You fill {instrument} from {target}.', '你从{target}里舀满了{instrument}。')),
-        IF(is('target', { tags: ['cistern'] }), AS(L('Look into {target}', '看看{target}里面'), DO(log('{target} is dry. Rain will fill it.', '{target}里是干的。下雨会把它接满。')))),
-      ),
-    ),
+    tree: IF(is('target', { tags: ['water-source'] }), filled(undefined, FILL_UP, vfx('splash', 'target'), log('Filled with water.', '你装满了水。'))),
   }),
   rule({
     id: 'use/fire',

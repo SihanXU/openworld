@@ -29,3 +29,7 @@ verified, and what is left or waits for the team.
 | 0021 | [R1b: residents tend the herd (milk and eggs)](0021-residents-tend-the-herd.md) | change (shearing deferred) |
 | 0022 | [A9: the Held Ground's table, on the map](0022-the-held-ground-s-table.md) | change |
 | 0023 | [D3: Gisela's pack grows with the road](0023-gisela-s-pack-grows-with-the-road.md) | change |
+| 0024 | [Round two closed: what was checked](0024-round-two-closed.md) | checks (full suite not run) |
+| 0025 | [Small items: shoes, the Held Ground's board, Gisela's gift, rain while away](0025-small-items.md) | change |
+| 0026 | [The rain barrel goes; a bucket left out catches the rain](0026-the-rain-barrel-goes-a-bucket-catches-the-rain.md) | change (removal) |
+| 0027 | [A bucket out in the rain while one is away; the buckets' icons](0027-a-bucket-out-in-the-rain-while-one-is-away-and-its-icons.md) | change (engine) |

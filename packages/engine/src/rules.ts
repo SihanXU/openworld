@@ -101,7 +101,8 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
     return within(countAt(v, c.count.in, c.count.match, world, { stacks: c.count.stacks, adding, radius: c.count.radius }), c.count.cmp, roles, ev)
   }
   if ('topic' in c) return world.topicFresh(c.topic)
-  if ('weather' in c) return c.weather.includes(world.calendar().weather)
+  // (a clock's event caught up after an absence stands for the hour it was due: the weather then, docs/logs/0025)
+  if ('weather' in c) return c.weather.includes(world.calendar(ev?.kind === 'time/period' && typeof ev.params?.at === 'number' ? ev.params.at : undefined).weather)
   if ('exists' in c) {
     // (read by kind where it names one)
     const pool = c.exists.type ? world.ofType(c.exists.type) : Object.values(world.state.entities)

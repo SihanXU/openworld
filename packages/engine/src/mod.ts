@@ -319,7 +319,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
       "{night: true|false} — it is night (or day), as long as the story's night has grown (it lengthens as the seals fall)",
       "{count:{role, in: contents|tile|map|area, radius?: 1-3, match?: Selector, cmp: Bounds, stacks?: boolean, adding?: RoleName}} — how many things are in a role's contents (or on its tile besides itself, or lie anywhere on its map besides itself, or — in: area — stand in the cells around it within radius steps along the grid, the ground of those cells included: {type:'tile', tags:['water']} finds water beside it); with stacks: true, how many slots they take instead (a slot holds STACK_MAX of one kind), and with adding, counted as if one more of that role's thing were among them (whether the one at hand still fits)",
       '{topic:id} — something that happened is still fresh',
-      '{weather:[sun|cloud|rain|storm|fog]} — the weather now',
+      '{weather:[sun|cloud|rain|storm|fog]} — the weather now (in a clock\'s event caught up after an absence, its param at: the weather of the hour it stands for)',
       '{exists: Selector} — something matching it exists anywhere in the world',
       '{outdoors:true} — the host is out under the sky',
       "{makeup: role} — the role's type says what it is made of (its makeup: what it leaves when it breaks)",

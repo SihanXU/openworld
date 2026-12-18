@@ -442,9 +442,13 @@ export interface PeriodDef {
   paceBy?: Record<string, number>
   /**
    * Kept for each host as a paced one is: a host off the active map when it came has it once it is seen again (a
-   * merchant away at six o'clock still has its morning). The rules guard what must come once a day.
+   * merchant away at six o'clock still has its morning). The rules guard what must come once a day. A thing taken into a
+   * hand or a holder, or out of one, begins its clocks again (`World.place`): a bucket left out catches the rain of the
+   * hours it lay there while one was away, never of those it was carried (docs/logs/0027).
    */
   kept?: boolean
+  /** For an entity clock, start the first full interval when placed on the ground. A new or held thing starts at placement. */
+  fromPlacement?: boolean
   /**
    * The want a slot of a host's day sees to that this clock brings (hunger: `hungry`, ScheduleEntry.tends): when the
    * host comes back to the active map, its time away runs from the last such slot it passed there (it had its meal),

@@ -809,10 +809,9 @@ export const CATALOG: Catalog = {
     'fixture:berry_ripe': { base: t(NATURE, 4, 14) },
     'fixture:oak': { base: t(NATURE, 5, 9) },
     'fixture:oak_sapling': { base: t(NATURE, 5, 9) },
-    // the Held Ground's water and machines (docs/logs/0005, 0006): the pack's tub for a rain barrel and its tall barrel for a
-    // cask; the mill's own millstones (tools/src/art/mill.ts); a sprinkler and an apple tree drawn for them (the tree is the
-    // pack's small tree, in fruit with apples on it)
-    'fixture:rain_barrel': { base: t(ELEM, 6, 1) },
+    // the Held Ground's water and machines (docs/logs/0005, 0006): the pack's tall barrel for a cask; the mill's own
+    // millstones (tools/src/art/mill.ts); a sprinkler and an apple tree drawn for them (the tree is the pack's small tree,
+    // in fruit with apples on it). (The rain barrel, the pack's tub, went in docs/logs/0026.)
     'fixture:sprinkler': { base: px('lsw/Fixtures/Sprinkler.png', 0, 0, 16, 16, 8, 15) },
     'fixture:millstone': { base: px('lsw/Fixtures/Millstones.png', 0, 0, 32, 32, 16, 31) },
     // the waterwheel (docs/logs/0020): the Millbrook mill's wheel (tools/src/art/mill.ts) at its full 48×48, wider than its
@@ -901,9 +900,10 @@ export const CATALOG: Catalog = {
     'item:torch': px('FX/Particle/Fire.png', 0, 0, 8, 12),
     'item:candle': t(CAMP, 13, 7),
     'item:lantern': t(HOUSE, 30, 17),
-    'item:bucket': t(ELEM, 4, 0),
-    'item:bucket_water': t(ELEM, 5, 0),
-    'item:bucket_oil': t(ELEM, 4, 1),
+    // the wooden bucket, one for all it holds (tools/src/art/homestead.ts, docs/logs/0027; the pack's orange pot before)
+    'item:bucket': icon('lsw/Items/Bucket.png', 16, 16),
+    'item:bucket_water': icon('lsw/Items/BucketWater.png', 16, 16),
+    'item:bucket_oil': icon('lsw/Items/BucketOil.png', 16, 16),
     'item:flask': icon('Items/Potion/EmptyPot.png', 9, 11),
     'item:flask_water': icon('Items/Potion/WaterPot.png', 9, 11),
     'item:flask_oil': icon('Items/Potion/MilkPot.png', 9, 11),

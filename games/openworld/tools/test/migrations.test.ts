@@ -4,9 +4,9 @@
 // forged sets' pieces, the professions' skills that went.
 
 import { describe, expect, it } from 'vitest'
-import { Game, MAINHAND, OFFHAND, RuleLibrary, type Entity } from '@openworld/engine'
+import { Game, LOOSE, MAINHAND, OFFHAND, RuleLibrary, type Entity } from '@openworld/engine'
 import { socialOf } from '@openworld/modules'
-import { BASE_RULES, GAME, PLOTS_LAYOUT, PROFESSIONS_LAYOUT, RANGER_LAYOUT, SET_DEFS, SOCIAL, STOCK_LAYOUT, STORY_RULES, buildOntology, decodeChunk, migratePlots, migrateProfessions, migrateStock } from '@openworld-game/content'
+import { BASE_RULES, GAME, PLOTS_LAYOUT, PROFESSIONS_LAYOUT, RANGER_LAYOUT, SET_DEFS, SOCIAL, STOCK_LAYOUT, STORY_RULES, buildOntology, decodeChunk, migratePlots, migrateProfessions, migrateRainBarrels, migrateStock } from '@openworld-game/content'
 import { CLIENT_GAME } from '../../client/src/game.ts'
 import { buildFord } from '../src/demo/world.ts'
 
@@ -136,6 +136,84 @@ describe('the Held Ground\'s plots and Firstlight\'s loom in an older save', () 
     expect(again.engine.world.get('haven.table.1')).toBeUndefined()
     expect(again.engine.world.get('haven.table.2')).toBeUndefined()
     expect(again.engine.world.get('haven.table.3')?.type).toBe('fixture/furniture/table')
+  })
+})
+
+describe('the rain barrel of an older save (docs/logs/0026)', () => {
+  it('comes apart where it stands into its four planks and two sticks, once', () => {
+    const { eng, w } = game()
+    eng.author(() => {
+      w.add({ id: 'old.barrel', type: 'fixture/farm/rain_barrel', props: { stored: 2, holds: 3 }, place: { on: 'tile', map: 'haven', x: 20, y: 20 } })
+    })
+    const at = (type: string) => w.placedAt('haven', 20, 20).filter((e) => e.type === type).length
+    const planks = at('item/material/plank'), sticks = at('item/material/stick')
+    eng.author(() => migrateRainBarrels(w))
+    expect(w.get('old.barrel')).toBeUndefined()
+    expect([at('item/material/plank') - planks, at('item/material/stick') - sticks]).toEqual([4, 2])
+    eng.author(() => migrateRainBarrels(w))
+    expect(at('item/material/plank') - planks).toBe(4)
+  })
+
+  it('puts a held barrel\'s materials in the holder\'s inventory and frees their hand', () => {
+    const { eng, w } = game()
+    const player = w.player
+    const prior = new Set(player.contents)
+    eng.author(() => {
+      w.add({ id: 'old.held-barrel', type: 'fixture/farm/rain_barrel', place: { on: 'hand', holder: player.id } })
+    })
+    expect(player.held).toBe('old.held-barrel')
+
+    eng.author(() => migrateRainBarrels(w))
+
+    expect(player.held).toBeUndefined()
+    expect(w.get('old.held-barrel')).toBeUndefined()
+    const recovered = (player.contents ?? []).filter((id) => !prior.has(id)).map((id) => w.get(id))
+    expect(recovered.map((item) => item?.type).sort()).toEqual([
+      ...Array<string>(4).fill('item/material/plank'),
+      ...Array<string>(2).fill('item/material/stick'),
+    ])
+    for (const item of recovered) expect(item?.place).toEqual({ on: 'inside', holder: player.id })
+  })
+
+  it('leaves a packed barrel as loose materials with the same owner', () => {
+    const { eng, w } = game()
+    const at = { on: 'tile', map: 'haven', x: 20, y: 20 } as const
+    const before = new Set(w.placedAt(at.map, at.x, at.y).map((e) => e.id))
+    eng.author(() => {
+      w.add({ id: 'old.pack', type: LOOSE, place: at, props: { owner: 'player' } })
+      w.add({ id: 'old.packed-barrel', type: 'fixture/farm/rain_barrel', place: { on: 'inside', holder: 'old.pack' } })
+      migrateRainBarrels(w)
+    })
+    expect(w.get('old.pack')).toBeUndefined()
+    expect(w.get('old.packed-barrel')).toBeUndefined()
+    const recovered = w.placedAt(at.map, at.x, at.y).filter((e) => !before.has(e.id))
+    expect(recovered.filter((e) => e.type === 'item/material/plank')).toHaveLength(4)
+    expect(recovered.filter((e) => e.type === 'item/material/stick')).toHaveLength(2)
+    for (const item of recovered) expect(w.prop(item, 'owner')).toBe('player')
+  })
+
+  it('converts a barrel when restoring a map put away in a save already marked as upgraded', () => {
+    const { g, index, chunk, eng, w } = game()
+    const barrel = 'old.away-barrel'
+    const at = { map: 'haven', x: 20, y: 20 }
+    const materials = (g: Game, type: string) => g.engine.world.placedAt(at.map, at.x, at.y).filter((e) => e.type === `item/material/${type}`).length
+    const before = ['plank', 'stick'].map((type) => materials(g, type))
+    eng.author(() => {
+      w.add({ id: barrel, type: 'fixture/farm/rain_barrel', place: { on: 'tile', ...at } })
+      w.setFact('content.rain-barrels-gone', true)
+    })
+    const saved = structuredClone(g.save())
+    expect(saved.state.chunks?.haven?.things?.some((e) => e.id === barrel)).toBe(true)
+    const loaded = Game.load(saved, index, onto, lib(), GAME.upgradeSave)
+    loaded.loadChunk(chunk('ford'))
+    loaded.loadChunk(chunk('haven'))
+    expect(loaded.engine.world.get(barrel)).toBeUndefined()
+    expect(['plank', 'stick'].map((type, i) => materials(loaded, type) - before[i])).toEqual([4, 2])
+
+    const again = Game.load(structuredClone(loaded.save()), index, onto, lib(), GAME.upgradeSave)
+    again.loadChunk(chunk('haven'))
+    expect(again.engine.world.get(barrel)).toBeUndefined()
+    expect(['plank', 'stick'].map((type, i) => materials(again, type) - before[i])).toEqual([4, 2])
   })
 })
 

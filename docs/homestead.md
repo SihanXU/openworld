@@ -93,9 +93,11 @@ What the ground's own buildings let one make and set up (each made from the bag,
 a tool knocks it loose again):
 
 - **Dug well** (`fixture/water/well/dug`; the workshop): a well where it is wanted, water that never runs out.
-- **Rain barrel** (`fixture/farm/rain_barrel`; the workshop; content `water.ts`): out under the sky it catches a
-  bucketful in each hour of rain or storm (the `rain` period, only while one is on its map), up to three. An empty
-  bucket is filled from it and a part-spent one topped up; each takes a bucketful (`draw`). Dry, it gives nothing.
+- **A bucket left out in the rain** (2026-11-26, docs/logs/0026; content `water.ts`): an empty bucket or a bucket of
+  water not full, lying on the ground under the sky, catches a draught in each hour of rain or storm (the `rain` period,
+  kept: caught up while one is away, each hour with its own weather, counted from when it was set down), up to what it
+  holds. Carried, stored, or of milk, it catches nothing. (It replaced the
+  rain barrel, which the dug well outdid: the same workshop, water without end.)
 - **Sprinkler** (`fixture/farm/sprinkler`; Workshop II): a bucket poured into it gives it that many mornings of
   water, up to ten (what does not fit runs off). Each morning (the `morning` period, kept) it waters the growing crops
   two steps round it that still want water this stage, and spends a day. A crop watered only by it grows a stage a day.
