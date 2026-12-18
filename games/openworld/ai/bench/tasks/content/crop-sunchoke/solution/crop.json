@@ -1,0 +1,144 @@
+{
+  "artifacts": [
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/sunchoke",
+        "name": {
+          "en": "sunchoke",
+          "zh": "\u83ca\u828b"
+        },
+        "tags": [
+          "crop:root"
+        ],
+        "sprite": "fixture:sunchoke",
+        "props": {
+          "yieldType": "item/food/sunchoke",
+          "seedType": "item/seed/sunchoke",
+          "growHours": 4
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/sunchoke/sprout",
+        "name": {
+          "en": "sunchoke sprout",
+          "zh": "\u83ca\u828b\u5ae9\u82bd"
+        },
+        "tags": [
+          "growing"
+        ],
+        "sprite": "fixture:sunchoke_sprout",
+        "stage": {
+          "into": "fixture/crop/sunchoke/young",
+          "lasts": 2400,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/sunchoke/young",
+        "name": {
+          "en": "young sunchoke",
+          "zh": "\u83ca\u828b\u5e7c\u682a"
+        },
+        "tags": [
+          "growing",
+          "ripening"
+        ],
+        "sprite": "fixture:sunchoke_young",
+        "stage": {
+          "into": "fixture/crop/sunchoke/ripe",
+          "lasts": 2400,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/sunchoke/ripe",
+        "name": {
+          "en": "ripe sunchoke",
+          "zh": "\u6210\u719f\u7684\u83ca\u828b"
+        },
+        "tags": [
+          "ripe"
+        ],
+        "sprite": "fixture:sunchoke_ripe"
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/food/sunchoke",
+        "name": {
+          "en": "Sunchoke",
+          "zh": "\u83ca\u828b"
+        },
+        "sprite": "item:sunchoke",
+        "tags": [
+          "edible",
+          "plant",
+          "vegetable"
+        ],
+        "props": {
+          "value": 16,
+          "heal": 2,
+          "food": 7
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/seed/sunchoke",
+        "name": {
+          "en": "Sunchoke Seeds",
+          "zh": "\u83ca\u828b\u79cd\u5b50"
+        },
+        "sprite": "item:sunchoke_seed",
+        "tags": [
+          "plantable"
+        ],
+        "props": {
+          "value": 1.6,
+          "cropType": "fixture/crop/sunchoke/sprout",
+          "growHours": 4
+        }
+      }
+    }
+  ]
+}

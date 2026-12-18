@@ -1,0 +1,144 @@
+{
+  "artifacts": [
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/kohlrabi",
+        "name": {
+          "en": "kohlrabi",
+          "zh": "\u7403\u830e\u7518\u84dd"
+        },
+        "tags": [
+          "crop:root"
+        ],
+        "sprite": "fixture:kohlrabi",
+        "props": {
+          "yieldType": "item/food/kohlrabi",
+          "seedType": "item/seed/kohlrabi",
+          "growHours": 1
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/kohlrabi/sprout",
+        "name": {
+          "en": "kohlrabi sprout",
+          "zh": "\u7403\u830e\u7518\u84dd\u5ae9\u82bd"
+        },
+        "tags": [
+          "growing"
+        ],
+        "sprite": "fixture:kohlrabi_sprout",
+        "stage": {
+          "into": "fixture/crop/kohlrabi/young",
+          "lasts": 600,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/kohlrabi/young",
+        "name": {
+          "en": "young kohlrabi",
+          "zh": "\u7403\u830e\u7518\u84dd\u5e7c\u682a"
+        },
+        "tags": [
+          "growing",
+          "ripening"
+        ],
+        "sprite": "fixture:kohlrabi_young",
+        "stage": {
+          "into": "fixture/crop/kohlrabi/ripe",
+          "lasts": 600,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/kohlrabi/ripe",
+        "name": {
+          "en": "ripe kohlrabi",
+          "zh": "\u6210\u719f\u7684\u7403\u830e\u7518\u84dd"
+        },
+        "tags": [
+          "ripe"
+        ],
+        "sprite": "fixture:kohlrabi_ripe"
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/food/kohlrabi",
+        "name": {
+          "en": "Kohlrabi",
+          "zh": "\u7403\u830e\u7518\u84dd"
+        },
+        "sprite": "item:kohlrabi",
+        "tags": [
+          "edible",
+          "plant",
+          "vegetable"
+        ],
+        "props": {
+          "value": 4,
+          "heal": 2,
+          "food": 5
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/seed/kohlrabi",
+        "name": {
+          "en": "Kohlrabi Seeds",
+          "zh": "\u7403\u830e\u7518\u84dd\u79cd\u5b50"
+        },
+        "sprite": "item:kohlrabi_seed",
+        "tags": [
+          "plantable"
+        ],
+        "props": {
+          "value": 1.6,
+          "cropType": "fixture/crop/kohlrabi/sprout",
+          "growHours": 1
+        }
+      }
+    }
+  ]
+}

@@ -1,8 +1,15 @@
-# Build the map of: The Embervein Mine
+# The Embervein Mine
 
-The game needs the map of **The Embervein Mine** (map id `mine`; kind `dungeon`, lit `dark`, a `combat` zone, in the region Frostfang Coast). Its ways out lead to: Emberfall.
+Give me a mine I can explore by following the seams of ore. I should be able to reach the veins deep inside and find my way back out to Emberfall.
 
-Read `MAP.md` for the map file, the terrain characters, how the game tries a map out, and what a reviewer looks for. `objects.tsv` lists the kinds of object that may be placed. `examples/` holds two other maps of this world in the same form (they are other places, not this one). Write your map to `out/map.json`.
+**The Embervein Mine** (map id `mine`; kind `dungeon`, lit `dark`, a `combat` zone, in the region Frostfang Coast). The game connects it to Emberfall.
+
+## Map file
+
+Write `out/map.json` with two top-level fields.
+
+- `map` contains `id`, `name`, `kind`, integer `width` and `height`, terrain `rows` and `portals: []`. Use one string per row, top to bottom, one character per tile. The game links exits automatically. See `MAP.md` for terrain symbols and optional zone, light, music and region fields.
+- `entities` is an array. Give each object a `type` from `objects.tsv` and a `place` with `on` set to `"tile"`, `map` set to this map's ID, and `x` and `y` counting from zero at the top left. You may include an ID and name but no custom state.
 
 ## What the map must have
 
@@ -27,6 +34,7 @@ Each of the authors' 9 maps of this sort (`dungeon`) keeps these numbers, and so
 - Lay a grid of three columns and three rows of equal size over the whole map: objects stand in at least 6 of its 9 parts.
 - The map has at least 2 doorways: an open cell with closed cells on two opposite sides (left and right, or above and below).
 
-## How it is checked
 
-A program first holds the map to the rules of `MAP.md`: the file's shape, known terrain and objects, the size, the game's own trial of the map (it is walked from its entry, and every object must be reached), the minimums and the layout rules above, and that it is not a copy of an example. You can run those checks yourself: `cd /opt/openworld-bench && npx tsx games/openworld/ai/src/bench/tracks/content.ts /app`. A reviewer then looks at a plan of your map beside the authors' own map of the place, which you are not shown.
+## Play check
+
+Follow `MAP.md` and use the two maps in `examples/` for reference. The checker verifies the format, terrain, objects, dimensions, counts and layout. Every object must be reachable from the entrance. Copies of the examples fail. Run `cd /opt/openworld-bench && npx tsx games/openworld/ai/src/bench/tracks/content.ts /app` to try it. A reviewer then compares your layout with the original map, which stays hidden.

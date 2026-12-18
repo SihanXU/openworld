@@ -1,0 +1,10 @@
+{
+ "artifacts": [
+  {"kind":"type","type":{"id":"fixture/crop/melon","name":{"en":"melon","zh":"甜瓜"},"tags":["crop:gourd"],"sprite":"fixture:melon","props":{"yieldType":"item/food/melon","seedType":"item/seed/melon","growHours":4}}},
+  {"kind":"type","type":{"id":"fixture/crop/melon/sprout","name":{"en":"melon sprout","zh":"甜瓜嫩芽"},"tags":["growing"],"sprite":"fixture:melon_sprout","stage":{"into":"fixture/crop/melon/young","lasts":2400,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/melon/young","name":{"en":"young melon","zh":"甜瓜幼株"},"tags":["growing","ripening"],"sprite":"fixture:melon_young","stage":{"into":"fixture/crop/melon/ripe","lasts":2400,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/melon/ripe","name":{"en":"ripe melon","zh":"成熟的甜瓜"},"tags":["ripe"],"sprite":"fixture:melon_ripe"}},
+  {"kind":"type","type":{"id":"item/food/melon","name":{"en":"Melon","zh":"甜瓜"},"sprite":"item:melon","tags":["edible","plant","vegetable"],"props":{"value":44,"heal":4,"food":6}}},
+  {"kind":"type","type":{"id":"item/seed/melon","name":{"en":"Melon Seeds","zh":"甜瓜种子"},"sprite":"item:melon_seed","tags":["plantable"],"props":{"value":6.4,"cropType":"fixture/crop/melon/sprout","growHours":4}}}
+ ]
+}

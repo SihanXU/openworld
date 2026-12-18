@@ -58,7 +58,8 @@ export interface TaskMeta {
   /** The part of the game it is about (taxonomy.json: systems). */
   system: string
   /** How it was made: `heldout` (an authored thing removed, the authors' own as the reference), `history` (a commit), `authored` (written for the benchmark). */
-  source: 'heldout' | 'history' | 'authored'
+  source: 'heldout' | 'history' | 'authored' | 'commission'
+  edition?: 'v2' | 'v3'
   difficulty: 'easy' | 'medium' | 'hard'
   /** The commit the environment is built from. */
   commit: string
@@ -181,7 +182,7 @@ function releaseTasks(track?: Track): Task[] {
   const { included } = JSON.parse(readFileSync(path, 'utf8')) as {
     included: Record<string, { id: string; task_dir: string }[]>
   }
-  const counts = { rule: 61, code: 99, content: 71, art: 93 }
+  const counts = { rule: 61, code: 40, content: 100, art: 93 }
   if (Object.keys(included).length !== TRACKS.length) throw new Error('Unexpected shortlist tracks')
   const tasks: Task[] = []
   for (const tr of TRACKS) {
@@ -230,7 +231,8 @@ export function lintTask(t: Task): string[] {
   const instruction = text('instruction.md') ?? ''
   if (instruction.trim().length < 80) problems.push('instruction.md says too little')
   const toml = text('task.toml') ?? ''
-  for (const key of ['schema_version = "1.4"', 'environment_mode = "separate"', `name = "openworld/${t.meta.track}-${t.meta.id}"`]) if (!toml.includes(key)) problems.push(`task.toml lacks ${key}`)
+  const suffix = t.meta.edition ? `-${t.meta.edition}` : ''
+  for (const key of ['schema_version = "1.4"', 'environment_mode = "separate"', `name = "openworld/${t.meta.track}-${t.meta.id}${suffix}"`]) if (!toml.includes(key)) problems.push(`task.toml lacks ${key}`)
   if (!t.meta.artifacts.length) problems.push('no artifacts: the verifier would see nothing of the agent')
   // the answer must not be in what the agent is given
   const docker = text('environment/Dockerfile') ?? ''

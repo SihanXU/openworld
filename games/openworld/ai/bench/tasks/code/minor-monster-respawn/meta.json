@@ -1,0 +1,22 @@
+{
+ "id": "minor-monster-respawn",
+ "track": "code",
+ "system": "tools",
+ "source": "history",
+ "difficulty": "easy",
+ "commit": "7be89613aad9d904b0ade1cc1f10266f1d85b082",
+ "tags": [
+  "R1",
+  "tools",
+  "24-lines",
+  "2026-11-28"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "a0dc200ef1"
+}

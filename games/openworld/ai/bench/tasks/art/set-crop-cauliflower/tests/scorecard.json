@@ -55,7 +55,7 @@
   {
    "id": "recognizable",
    "basis": "instruction",
-   "ask": "Image 1 is the submitted set, enlarged, in the order the brief lists the pictures. Would a player recognise the last picture as a ripe cauliflower, and the first two as the same plant younger? Image 2 is the game's own drawing of the same set in the same order; the submission need not match it, only be as readable."
+   "ask": "Image 1 is the submitted set, enlarged, in the order the brief lists the pictures. Would a player recognise the last picture as a ripe cauliflower, and the first two as the same plant younger? Image 2 is the game's own drawing of the same set in the same order; the submission need not match it, only be as readable. Use the plant form and visible portion of the produce specified in the brief. A root crop may show only a shoulder above the ground. Compare how clearly the two sets convey these clues at game scale. Reject a different crop or missing produce."
   },
   {
    "id": "one-thing",
@@ -64,7 +64,7 @@
   },
   {
    "id": "stages",
-   "ask": "Do the pictures of image 1 read as one plant growing, in this order: a sprout, a young plant, the ripe plant, each larger than the one before and rooted in the same spot at the bottom of its picture?",
+   "ask": "Can you follow the same plant from sprout to young plant to ripe crop in image 1? Look for a stable base, a clear change from sprout to young plant and visible produce at maturity. A plant can bear fruit without growing taller.",
    "basis": "art_bible#set"
   },
   {
@@ -75,7 +75,7 @@
   {
    "id": "craft",
    "basis": "art_bible#craft",
-   "ask": "Is every picture of image 1 a deliberate drawing: no stray pixels, no noise, no picture that is empty, cut off or an accident?"
+   "ask": "Is each frame in image 1 a deliberate complete drawing, free of clipping, noise and accidental marks? Small soil flecks beside the base may be intentional. Use image 2 to distinguish this convention from random stray pixels."
   }
  ],
  "pass": 1

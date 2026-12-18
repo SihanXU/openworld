@@ -1,0 +1,30 @@
+[
+  {
+    "action": "catalogue",
+    "balance": 5
+  },
+  {
+    "action": "variant",
+    "balance": 3
+  },
+  {
+    "action": "invent",
+    "balance": 0
+  },
+  {
+    "action": "defer",
+    "balance": 0
+  },
+  {
+    "action": "decline",
+    "balance": 0
+  },
+  {
+    "action": "defer",
+    "balance": 0
+  },
+  {
+    "action": "escalate",
+    "balance": 0
+  }
+]

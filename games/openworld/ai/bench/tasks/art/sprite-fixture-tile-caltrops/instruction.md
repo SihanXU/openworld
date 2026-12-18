@@ -1,14 +1,13 @@
-# Draw the fixture: caltrops
+# caltrops
 
-The game needs a 16x16 pixel picture of **caltrops** (type `fixture/hazard/caltrops`: fixture > hazard; tags: hazard, sharp). It is a fixture: a thing that stands in the world, whose tiles are 16 pixels square. Its picture fills one tile at most.
+Show the assassin's caltrops scattered flat on the ground where someone might step on them.
 
-What the authors wrote where they drew it (the note may cover other pictures drawn with it):
+Draw a 16x16 pixel picture of **caltrops** (type `fixture/hazard/caltrops`: fixture > hazard; tags: hazard, sharp). Each tile is 16 pixels square. Its picture fills one tile at most.
 
-> What the advancements' skills lay on the ground (docs/advancement.md, content advancement.ts HAZARDS): a Necromancer's
-> miasma, a Trapper's snare, spikes and blast trap, a Pyromancer's wall of flame, a Cryomancer's frozen ground, an
-> assassin's caltrops, a Demon Hunter's binding sigil, and holy ground (the Dawnbringer's once; no skill lays it now),
-> 16×16, lying flat under whoever walks into them. (The briar line's picture is the White Knight's own briars.)
+## File format and review
 
-Read `ART.md` (how these pictures are drawn, the two file formats) and `RULES.md` (every rule and number a program checks for this picture). Look at the pictures in `style/`: they are other fixtures of the game (other things, not this one). Write your picture to `out/caltrops.png`, or to `out/caltrops.json` as a pixel-art record.
+Save one file, either `out/caltrops.png` or `out/caltrops.json`. Use a transparent background. PNG files must be non-interlaced 8-bit RGBA. For JSON, use a `grid` array of strings, one per row and one character per pixel. Use `.` for transparency and a `palette` object mapping each other character to a `#rrggbb` color.
+
+Match the pixel art in `style/` and follow `ART.md` and `RULES.md`.
 
 Your picture is first held to the rules in `RULES.md`: exactly 16x16 pixels, between 19 and 215 of them drawn, 2 to 11 colours, and the rest of that file. A reviewer then compares it with the pictures in `style/` and with the game's own drawing of the same thing, which you are not shown.

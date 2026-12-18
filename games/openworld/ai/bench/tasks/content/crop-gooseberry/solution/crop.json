@@ -1,0 +1,147 @@
+{
+  "artifacts": [
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/gooseberry",
+        "name": {
+          "en": "gooseberry",
+          "zh": "\u918b\u6817"
+        },
+        "tags": [
+          "perennial",
+          "crop:fruit"
+        ],
+        "sprite": "fixture:gooseberry",
+        "props": {
+          "yieldType": "item/food/gooseberry",
+          "seedType": "item/seed/gooseberry",
+          "growHours": 1,
+          "regrowType": "fixture/crop/gooseberry/young"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/gooseberry/sprout",
+        "name": {
+          "en": "gooseberry sprout",
+          "zh": "\u918b\u6817\u5ae9\u82bd"
+        },
+        "tags": [
+          "growing"
+        ],
+        "sprite": "fixture:gooseberry_sprout",
+        "stage": {
+          "into": "fixture/crop/gooseberry/young",
+          "lasts": 600,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/gooseberry/young",
+        "name": {
+          "en": "young gooseberry",
+          "zh": "\u918b\u6817\u5e7c\u682a"
+        },
+        "tags": [
+          "growing",
+          "ripening"
+        ],
+        "sprite": "fixture:gooseberry_young",
+        "stage": {
+          "into": "fixture/crop/gooseberry/ripe",
+          "lasts": 600,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/gooseberry/ripe",
+        "name": {
+          "en": "ripe gooseberry",
+          "zh": "\u6210\u719f\u7684\u918b\u6817"
+        },
+        "tags": [
+          "ripe"
+        ],
+        "sprite": "fixture:gooseberry_ripe"
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/food/gooseberry",
+        "name": {
+          "en": "Gooseberry",
+          "zh": "\u918b\u6817"
+        },
+        "sprite": "item:gooseberry",
+        "tags": [
+          "edible",
+          "plant",
+          "vegetable"
+        ],
+        "props": {
+          "value": 4,
+          "heal": 3,
+          "food": 4
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/seed/gooseberry",
+        "name": {
+          "en": "Gooseberry Seeds",
+          "zh": "\u918b\u6817\u79cd\u5b50"
+        },
+        "sprite": "item:gooseberry_seed",
+        "tags": [
+          "plantable"
+        ],
+        "props": {
+          "value": 1.92,
+          "cropType": "fixture/crop/gooseberry/sprout",
+          "growHours": 1,
+          "regrows": true
+        }
+      }
+    }
+  ]
+}

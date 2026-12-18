@@ -1,0 +1,10 @@
+{
+ "artifacts": [
+  {"kind":"type","type":{"id":"fixture/crop/cauliflower","name":{"en":"cauliflower","zh":"花椰菜"},"tags":["crop:gourd"],"sprite":"fixture:cauliflower","props":{"yieldType":"item/food/cauliflower","seedType":"item/seed/cauliflower","growHours":4}}},
+  {"kind":"type","type":{"id":"fixture/crop/cauliflower/sprout","name":{"en":"cauliflower sprout","zh":"花椰菜嫩芽"},"tags":["growing"],"sprite":"fixture:cauliflower_sprout","stage":{"into":"fixture/crop/cauliflower/young","lasts":2400,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/cauliflower/young","name":{"en":"young cauliflower","zh":"花椰菜幼株"},"tags":["growing","ripening"],"sprite":"fixture:cauliflower_young","stage":{"into":"fixture/crop/cauliflower/ripe","lasts":2400,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/cauliflower/ripe","name":{"en":"ripe cauliflower","zh":"成熟的花椰菜"},"tags":["ripe"],"sprite":"fixture:cauliflower_ripe"}},
+  {"kind":"type","type":{"id":"item/food/cauliflower","name":{"en":"Cauliflower","zh":"花椰菜"},"sprite":"item:cauliflower","tags":["edible","plant","vegetable"],"props":{"value":36,"heal":3,"food":5}}},
+  {"kind":"type","type":{"id":"item/seed/cauliflower","name":{"en":"Cauliflower Seeds","zh":"花椰菜种子"},"sprite":"item:cauliflower_seed","tags":["plantable"],"props":{"value":5.33,"cropType":"fixture/crop/cauliflower/sprout","growHours":4}}}
+ ]
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "action": "invent",
+    "balance": 2
+  },
+  {
+    "action": "decline",
+    "balance": 2
+  },
+  {
+    "action": "use",
+    "balance": 1
+  },
+  {
+    "action": "defer",
+    "balance": 1
+  },
+  {
+    "action": "defer",
+    "balance": 1
+  },
+  {
+    "action": "escalate",
+    "balance": 1
+  },
+  {
+    "action": "describe",
+    "balance": 1
+  },
+  {
+    "action": "catalogue",
+    "balance": 1
+  },
+  {
+    "action": "defer",
+    "balance": 1
+  }
+]

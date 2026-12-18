@@ -23,7 +23,9 @@ describe('the released benchmark', () => {
     const { included } = JSON.parse(readFileSync(join(REPO, 'games/openworld/ai/bench/openworld-bench-shortlist.json'), 'utf8'))
     const entries = Object.values(included).flat() as { task_dir: string }[]
     expect(tasks.map((t) => t.dir).sort()).toEqual(entries.map((e) => join(REPO, e.task_dir)).sort())
-    expect(new Set(tasks.map((t) => t.dir)).size).toBe(324)
+    expect(new Set(tasks.map((t) => t.dir)).size).toBe(294)
+    expect(tasks.filter((t) => t.meta.judge)).toHaveLength(103)
+    expect(tasks.filter((t) => t.meta.source === 'commission')).toHaveLength(85)
     for (const track of ['rule', 'code', 'content', 'art'] as const) {
       expect(loadTasks(undefined, track)).toEqual(tasks.filter((t) => t.meta.track === track))
     }

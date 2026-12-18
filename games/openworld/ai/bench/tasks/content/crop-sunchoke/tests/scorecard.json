@@ -1,0 +1,48 @@
+{
+  "split": "crop",
+  "crop": "sunchoke",
+  "name": {
+    "en": "Sunchoke",
+    "zh": "\u83ca\u828b"
+  },
+  "seed": "item/seed/sunchoke",
+  "produce": "item/food/sunchoke",
+  "plant": "fixture/crop/sunchoke",
+  "perennial": false,
+  "waterings": [
+    2,
+    2
+  ],
+  "hours": [
+    7,
+    9
+  ],
+  "harvest": {
+    "produce": [
+      2,
+      2
+    ],
+    "seeds": [
+      2,
+      2
+    ]
+  },
+  "food": [
+    6,
+    8
+  ],
+  "worth": {
+    "perHour": [
+      0.75,
+      5.5
+    ],
+    "seed": [
+      0.8,
+      6.4
+    ]
+  },
+  "tools": {
+    "water": "item/vessel/bucket/water",
+    "sickle": "item/tool/sickle"
+  }
+}

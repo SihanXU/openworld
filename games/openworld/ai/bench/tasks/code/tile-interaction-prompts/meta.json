@@ -1,0 +1,24 @@
+{
+ "id": "tile-interaction-prompts",
+ "track": "code",
+ "system": "content",
+ "source": "history",
+ "difficulty": "hard",
+ "commit": "ba4bc30cc90af40d662336b38503e5d72c32e906",
+ "tags": [
+  "R3",
+  "content",
+  "engine",
+  "runtime",
+  "28-lines",
+  "2026-10-28"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "a7e7557acd"
+}

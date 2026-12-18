@@ -22,7 +22,9 @@
 // characters come from world.json, which the builder wrote into the workspace: the engine that trials the map
 // is made from that file alone.
 
-import { cpSync, existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { RuleLibrary, buildSandbox, trialCreationMap, type Engine, type Entity, type Ontology, type RawChunk, type Scenario } from '@openworld/engine'
@@ -283,7 +285,22 @@ export const judgeImages = (raw: RawChunk, reference: RawChunk, world: MapWorld)
 
 // ---------------------------------------------------------------- the verifier
 
+// Only the trusted, packaged verifier is executable. Agent output is JSON data.
+function gradeCommission({ tests, work }: GradeInput): Grade {
+  const logs = mkdtempSync(join(tmpdir(), 'ow-commission-'))
+  try {
+    execFileSync(process.execPath, ['--import', 'tsx', join(tests, 'verify.ts'),
+      join(tests, 'card.json'), join(work, 'out/build.json'), logs], { timeout: 600_000 })
+    const score = readFileSync(join(logs, 'reward.txt'), 'utf8').trim()
+    if (score !== '0' && score !== '1') throw new Error('Invalid commission reward')
+    return gradeOf([{ id: 'commission', basis: 'instruction', ok: score === '1', observed: score }])
+  } finally {
+    rmSync(logs, { recursive: true, force: true })
+  }
+}
+
 export async function grade(i: GradeInput): Promise<Grade> {
+  if (existsSync(join(i.tests, 'card.json'))) return gradeCommission(i)
   const card = readJson<AnyScorecard>(join(i.tests, 'scorecard.json'))
   if (isCrop(card)) return gradeCrop(i, card)
   const { raw, error } = readMap(join(i.work, 'out', 'map.json'))
@@ -304,6 +321,12 @@ export async function grade(i: GradeInput): Promise<Grade> {
 
 /** environment/workspace/ is the agent's starting directory as it is. */
 export function workspace(env: string, out: string): void {
+  // NPC commissions provide the entire input in instruction.md.
+  if (!existsSync(join(env, 'workspace')) && existsSync(join(env, '../tests/card.json')) &&
+      readJson<{ kind: string }>(join(env, '../tests/card.json')).kind === 'npc') {
+    mkdirSync(out, { recursive: true })
+    return
+  }
   cpSync(join(env, 'workspace'), out, { recursive: true })
 }
 
@@ -360,6 +383,9 @@ export function boxFor(like: RawChunk, card: MapBrief, booted: { world: MapWorld
 }
 
 export function breaks(task: Task): BreakCase[] {
+  if (existsSync(join(task.dir, 'tests/card.json'))) {
+    return [{ id: 'empty-build', expect: 'commission', apply: (work) => writeFileSync(join(work, 'out/build.json'), '{}') }]
+  }
   const card = readJson<AnyScorecard>(join(task.dir, 'tests', 'scorecard.json'))
   if (isCrop(card)) return cropBreaks(card)
   const wanted = card.requires.filter((r) => r.kind === 'object').map((r) => r.id)

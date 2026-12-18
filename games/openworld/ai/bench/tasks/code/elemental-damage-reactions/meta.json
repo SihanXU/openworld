@@ -1,0 +1,23 @@
+{
+ "id": "elemental-damage-reactions",
+ "track": "code",
+ "system": "content",
+ "source": "history",
+ "difficulty": "medium",
+ "commit": "990d0ef556659460cd7a88b0e248a083a7b46ede",
+ "tags": [
+  "R2",
+  "content",
+  "engine",
+  "10-lines",
+  "2026-11-20"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "70acf48adc"
+}

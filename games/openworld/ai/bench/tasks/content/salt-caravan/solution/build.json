@@ -1,0 +1,20 @@
+{
+  "east": {
+    "reach": "push",
+    "force": "frozen",
+    "light": "electrified"
+  },
+  "west": {
+    "reach": "burning",
+    "force": "wet",
+    "light": "stunned"
+  },
+  "order": [
+    "burning",
+    "stunned",
+    "wet",
+    "frozen",
+    "push",
+    "electrified"
+  ]
+}

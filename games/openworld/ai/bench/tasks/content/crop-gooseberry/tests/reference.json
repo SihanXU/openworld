@@ -1,0 +1,10 @@
+{
+ "artifacts": [
+  {"kind":"type","type":{"id":"fixture/crop/tomato","name":{"en":"tomato","zh":"番茄"},"tags":["perennial","crop:fruit"],"sprite":"fixture:tomato","props":{"yieldType":"item/food/tomato","seedType":"item/seed/tomato","growHours":2,"regrowType":"fixture/crop/tomato/young"}}},
+  {"kind":"type","type":{"id":"fixture/crop/tomato/sprout","name":{"en":"tomato sprout","zh":"番茄嫩芽"},"tags":["growing"],"sprite":"fixture:tomato_sprout","stage":{"into":"fixture/crop/tomato/young","lasts":1200,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/tomato/young","name":{"en":"young tomato","zh":"番茄幼株"},"tags":["growing","ripening"],"sprite":"fixture:tomato_young","stage":{"into":"fixture/crop/tomato/ripe","lasts":1200,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/tomato/ripe","name":{"en":"ripe tomato","zh":"成熟的番茄"},"tags":["ripe"],"sprite":"fixture:tomato_ripe"}},
+  {"kind":"type","type":{"id":"item/food/tomato","name":{"en":"Tomato","zh":"番茄"},"sprite":"item:tomato","tags":["edible","plant","vegetable"],"props":{"value":12,"heal":3,"food":2}}},
+  {"kind":"type","type":{"id":"item/seed/tomato","name":{"en":"Tomato Seeds","zh":"番茄种子"},"sprite":"item:tomato_seed","tags":["plantable"],"props":{"value":1.92,"cropType":"fixture/crop/tomato/sprout","growHours":2,"regrows":true}}}
+ ]
+}

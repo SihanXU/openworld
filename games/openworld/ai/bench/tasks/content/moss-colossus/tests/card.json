@@ -1,0 +1,59 @@
+{
+  "habitat": [
+    [
+      "wind",
+      "water",
+      "water",
+      "wind",
+      "water"
+    ],
+    [
+      "fire",
+      "lightning",
+      "wind",
+      "wind"
+    ],
+    [
+      "water",
+      "earth",
+      "water",
+      "ice"
+    ]
+  ],
+  "hunts": [
+    [
+      "ice",
+      "fire",
+      "wind",
+      "wind"
+    ],
+    [
+      "wind",
+      "wind",
+      "water",
+      "ice"
+    ]
+  ],
+  "kind": "monster",
+  "elements": [
+    "fire",
+    "water",
+    "ice",
+    "lightning",
+    "wind",
+    "earth"
+  ],
+  "traits": [
+    "fiery",
+    "icy",
+    "charged",
+    "watery",
+    "stone",
+    "construct",
+    "flammable",
+    "bone",
+    "spectral",
+    "furry",
+    "dragon"
+  ]
+}

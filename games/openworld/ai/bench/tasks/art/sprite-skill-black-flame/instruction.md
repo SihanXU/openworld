@@ -1,13 +1,15 @@
-# Draw the skill emblem: Black Flame
+# Black Flame
 
-The game needs a 64x64 pixel emblem for the skill **Black Flame** (`black-flame`; cleric > avenger > path). It is shown in the skill tree and on the skill bar: one bold emblem on a transparent ground.
+Draw a flame of black and violet, its heart crimson. This is the emblem players will look for on the skill bar and in the skill tree.
+
+Black Flame · 64×64 pixels · `black-flame`; cleric > avenger > path
 
 What the skill does: A black flame at the first foe ahead within 5 cells (×1.4): it burns for 4 s. Cooldown 10 s.
 
-What the authors meant the emblem to show:
+## File format and review
 
-> Black Flame: a flame of black and violet, its heart crimson
+Save one file, either `out/black-flame.png` or `out/black-flame.json`. Use a transparent background. PNG files must be non-interlaced 8-bit RGBA. For JSON, use a `grid` array of strings, one per row and one character per pixel. Use `.` for transparency and a `palette` object mapping each other character to a `#rrggbb` color.
 
-Read `ART.md` (how these pictures are drawn, the two file formats) and `RULES.md` (every rule and number a program checks for this picture). Look at the pictures in `style/`: they are other skill emblems of the game (other things, not this one). Write your picture to `out/black-flame.png`, or to `out/black-flame.json` as a pixel-art record.
+Match the pixel art in `style/` and follow `ART.md` and `RULES.md`.
 
 Your picture is first held to the rules in `RULES.md`: exactly 64x64 pixels, between 280 and 3184 of them drawn, 3 to 22 colours, and the rest of that file. A reviewer then compares it with the pictures in `style/` and with the game's own drawing of the same thing, which you are not shown.

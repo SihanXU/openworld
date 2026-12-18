@@ -1,0 +1,92 @@
+{
+  "runes": {
+    "burning": [
+      3,
+      5
+    ],
+    "wet": [
+      3,
+      4
+    ],
+    "push": [
+      3,
+      5
+    ],
+    "stunned": [
+      3,
+      4
+    ],
+    "frozen": [
+      2,
+      3
+    ],
+    "electrified": [
+      4,
+      3
+    ]
+  },
+  "routes": [
+    [
+      [
+        "wet",
+        "burning",
+        4,
+        3,
+        20
+      ],
+      [
+        "burning",
+        "push",
+        2,
+        4,
+        18
+      ],
+      [
+        "electrified",
+        "burning",
+        4,
+        3,
+        16
+      ],
+      [
+        "stunned",
+        "burning",
+        5,
+        2,
+        20
+      ]
+    ],
+    [
+      [
+        "burning",
+        "frozen",
+        4,
+        3,
+        20
+      ],
+      [
+        "electrified",
+        "push",
+        4,
+        3,
+        18
+      ],
+      [
+        "wet",
+        "stunned",
+        5,
+        3,
+        16
+      ],
+      [
+        "push",
+        "burning",
+        4,
+        4,
+        18
+      ]
+    ]
+  ],
+  "hunger": 29,
+  "kind": "channel"
+}

@@ -1,0 +1,48 @@
+{
+  "split": "crop",
+  "crop": "cloudberry",
+  "name": {
+    "en": "Cloudberry",
+    "zh": "\u4e91\u8393"
+  },
+  "seed": "item/seed/cloudberry",
+  "produce": "item/food/cloudberry",
+  "plant": "fixture/crop/cloudberry",
+  "perennial": true,
+  "waterings": [
+    2,
+    2
+  ],
+  "hours": [
+    7,
+    9
+  ],
+  "harvest": {
+    "produce": [
+      2,
+      2
+    ],
+    "seeds": [
+      2,
+      2
+    ]
+  },
+  "food": [
+    5,
+    7
+  ],
+  "worth": {
+    "perHour": [
+      0.75,
+      5.5
+    ],
+    "seed": [
+      0.8,
+      6.4
+    ]
+  },
+  "tools": {
+    "water": "item/vessel/bucket/water",
+    "sickle": "item/tool/sickle"
+  }
+}

@@ -1,8 +1,15 @@
-# Build the map of: The Mending Springs
+# The Mending Springs
 
-The game needs the map of **The Mending Springs** (map id `haven.springs`; kind `field`, lit `outdoor`, a `peaceful` zone, in the region Frostfang Coast). Its ways out lead to: The Held Ground.
+After a fight I want somewhere quiet to go from the Held Ground. Lay out the springs so I can wander through and reach the herbs along the way.
 
-Read `MAP.md` for the map file, the terrain characters, how the game tries a map out, and what a reviewer looks for. `objects.tsv` lists the kinds of object that may be placed. `examples/` holds two other maps of this world in the same form (they are other places, not this one). Write your map to `out/map.json`.
+**The Mending Springs** (map id `haven.springs`; kind `field`, lit `outdoor`, a `peaceful` zone, in the region Frostfang Coast). The game connects it to The Held Ground.
+
+## Map file
+
+Write `out/map.json` with two top-level fields.
+
+- `map` contains `id`, `name`, `kind`, integer `width` and `height`, terrain `rows` and `portals: []`. Use one string per row, top to bottom, one character per tile. The game links exits automatically. See `MAP.md` for terrain symbols and optional zone, light, music and region fields.
+- `entities` is an array. Give each object a `type` from `objects.tsv` and a `place` with `on` set to `"tile"`, `map` set to this map's ID, and `x` and `y` counting from zero at the top left. You may include an ID and name but no custom state.
 
 ## What the map must have
 
@@ -24,6 +31,7 @@ Each of the authors' 10 maps of this sort (`field`) keeps these numbers, and so 
 - Lay a grid of three columns and three rows of equal size over the whole map: objects stand in at least 4 of its 9 parts.
 - The open cells are of at least 2 different terrains.
 
-## How it is checked
 
-A program first holds the map to the rules of `MAP.md`: the file's shape, known terrain and objects, the size, the game's own trial of the map (it is walked from its entry, and every object must be reached), the minimums and the layout rules above, and that it is not a copy of an example. You can run those checks yourself: `cd /opt/openworld-bench && npx tsx games/openworld/ai/src/bench/tracks/content.ts /app`. A reviewer then looks at a plan of your map beside the authors' own map of the place, which you are not shown.
+## Play check
+
+Follow `MAP.md` and use the two maps in `examples/` for reference. The checker verifies the format, terrain, objects, dimensions, counts and layout. Every object must be reachable from the entrance. Copies of the examples fail. Run `cd /opt/openworld-bench && npx tsx games/openworld/ai/src/bench/tracks/content.ts /app` to try it. A reviewer then compares your layout with the original map, which stays hidden.

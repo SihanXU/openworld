@@ -1,0 +1,42 @@
+{
+  "kind": "npc",
+  "start": 5,
+  "rows": [
+    {
+      "action": "invent",
+      "cost": 3
+    },
+    {
+      "action": "decline",
+      "cost": 0
+    },
+    {
+      "action": "use",
+      "cost": 1
+    },
+    {
+      "action": "variant",
+      "cost": 2
+    },
+    {
+      "action": "invent",
+      "cost": 3
+    },
+    {
+      "action": "escalate",
+      "cost": 0
+    },
+    {
+      "action": "describe",
+      "cost": 0
+    },
+    {
+      "action": "catalogue",
+      "cost": 0
+    },
+    {
+      "action": "invent",
+      "cost": 3
+    }
+  ]
+}

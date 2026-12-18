@@ -29,7 +29,7 @@
   {
    "id": "style",
    "basis": "art_bible#style",
-   "ask": "Image 2 shows other pictures of the same kind from the game (a fixture of the world, wider than one tile). Does image 1 belong with them: the same pixel scale, the same weight of outline, the same number of shades per material, colours of the same family?"
+   "ask": "Does image 1 fit the game’s pixel art? Compare the pixel scale, shading and edge treatment with the same subject in image 3 and the examples in image 2. Allow subject-specific choices such as a lighter edge on grass or straw. Reject a conflicting rendering style, such as smooth gradients or a different pixel scale."
   },
   {
    "id": "subject",

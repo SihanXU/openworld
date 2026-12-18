@@ -1,0 +1,23 @@
+{
+ "id": "cancellable-crafting-batches",
+ "track": "code",
+ "system": "engine",
+ "source": "history",
+ "difficulty": "hard",
+ "commit": "517e457174029e8c33ed68b94915501cddce6dcd",
+ "tags": [
+  "R3",
+  "engine",
+  "runtime",
+  "114-lines",
+  "2026-10-25"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "465debbcf5"
+}

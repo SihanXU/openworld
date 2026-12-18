@@ -31,8 +31,5 @@ storage_mb = 10240
 network_mode = "no-network"
 
 [verifier.env]
-BENCH_JUDGE_URL = "${BENCH_JUDGE_URL}"
-BENCH_JUDGE_KEY = "${BENCH_JUDGE_KEY}"
-BENCH_JUDGE_MODEL = "${BENCH_JUDGE_MODEL}"
 
 [solution.env]

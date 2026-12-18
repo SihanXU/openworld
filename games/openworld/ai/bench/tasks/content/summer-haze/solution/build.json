@@ -1,0 +1,11 @@
+{
+  "A": [
+    "rose",
+    "thorn"
+  ],
+  "B": [
+    "moss",
+    "reed"
+  ],
+  "doses": "-A-B-A--"
+}

@@ -1,0 +1,23 @@
+{
+ "id": "hungry-residents-resell-food",
+ "track": "code",
+ "system": "modules",
+ "source": "history",
+ "difficulty": "medium",
+ "commit": "e0bd9996500d47614f2efe903093d3872567d1a1",
+ "tags": [
+  "R2",
+  "modules",
+  "tools",
+  "14-lines",
+  "2026-10-13"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "5bfdecc2d7"
+}

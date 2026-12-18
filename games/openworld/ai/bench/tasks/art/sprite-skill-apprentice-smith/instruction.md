@@ -1,13 +1,15 @@
-# Draw the skill emblem: Apprentice Smith
+# Apprentice Smith
 
-The game needs a 64x64 pixel emblem for the skill **Apprentice Smith** (`apprentice-smith`; smithing). It is shown in the skill tree and on the skill bar: one bold emblem on a transparent ground.
+Draw a smith's hammer raised over an anvil. This is the emblem players will look for on the skill bar and in the skill tree.
+
+Apprentice Smith · 64×64 pixels · `apprentice-smith`; smithing
 
 What the skill does: What you forge on an anvil is made as by a smith one level higher (its quality).
 
-What the authors meant the emblem to show:
+## File format and review
 
-> Apprentice Smith: a smith's hammer raised over an anvil
+Save one file, either `out/apprentice-smith.png` or `out/apprentice-smith.json`. Use a transparent background. PNG files must be non-interlaced 8-bit RGBA. For JSON, use a `grid` array of strings, one per row and one character per pixel. Use `.` for transparency and a `palette` object mapping each other character to a `#rrggbb` color.
 
-Read `ART.md` (how these pictures are drawn, the two file formats) and `RULES.md` (every rule and number a program checks for this picture). Look at the pictures in `style/`: they are other skill emblems of the game (other things, not this one). Write your picture to `out/apprentice-smith.png`, or to `out/apprentice-smith.json` as a pixel-art record.
+Match the pixel art in `style/` and follow `ART.md` and `RULES.md`.
 
 Your picture is first held to the rules in `RULES.md`: exactly 64x64 pixels, between 280 and 3184 of them drawn, 3 to 22 colours, and the rest of that file. A reviewer then compares it with the pictures in `style/` and with the game's own drawing of the same thing, which you are not shown.
