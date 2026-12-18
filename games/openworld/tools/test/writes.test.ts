@@ -46,7 +46,7 @@ const WRITES: RegExp[] = [
  * outcome) write; loading and building write as the author (Game, the sandbox) and so do the
  * content's migrations of older saves.
  */
-const MAY_WRITE = ['packages/engine/src/world.ts', 'packages/engine/src/effects.ts', 'packages/engine/src/game.ts', 'packages/engine/src/sandbox.ts', 'packages/engine/src/sparse.ts', 'games/openworld/content/src/migrateFirstlight.ts', 'games/openworld/content/src/migrateBosses.ts']
+const MAY_WRITE = ['packages/engine/src/world.ts', 'packages/engine/src/effects.ts', 'packages/engine/src/game.ts', 'packages/engine/src/sandbox.ts', 'packages/engine/src/sparse.ts', 'games/openworld/content/src/migrateFirstlight.ts', 'games/openworld/content/src/migrateBosses.ts', 'games/openworld/content/src/migrateCloak.ts']
 const MAY_AUTHOR = ['packages/engine/src/engine.ts', 'packages/engine/src/game.ts', 'packages/engine/src/sandbox.ts']
 const MAY_GRANT = ['packages/engine/src/engine.ts', 'packages/engine/src/world.ts']
 

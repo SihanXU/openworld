@@ -1,0 +1,372 @@
+{
+ "01": {
+  "name": "单支蜡烛·素",
+  "drawing": {
+   "sheet": "tools/src/art/lights/sheet-a.png",
+   "box": [
+    189,
+    640,
+    439,
+    878
+   ]
+  },
+  "uses": [
+   {
+    "where": "普通房间的蜡烛（默认）",
+    "size_px": "12x11",
+    "pack": "client/src/lights.json",
+    "img": "lsw/Fixtures/Lights.png",
+    "pieces": [
+     "candles_plain_lit",
+     "candles_plain"
+    ]
+   }
+  ]
+ },
+ "02": {
+  "name": "单支蜡烛·华丽",
+  "drawing": {
+   "sheet": "tools/src/art/lights/sheet-a.png",
+   "box": [
+    568,
+    595,
+    860,
+    922
+   ]
+  },
+  "uses": [
+   {
+    "where": "富人房间；至圣所",
+    "size_px": "14x15",
+    "pack": "client/src/lights.json",
+    "img": "lsw/Fixtures/Lights.png",
+    "pieces": [
+     "candles_rich_lit",
+     "candles_rich"
+    ]
+   }
+  ]
+ },
+ "03": {
+  "name": "小烛台",
+  "drawing": {
+   "sheet": "tools/src/art/lights/sheet-a.png",
+   "box": [
+    1021,
+    540,
+    1216,
+    931
+   ]
+  },
+  "uses": [
+   {
+    "where": "富人房间；至圣所（与 #02 成套）",
+    "size_px": "9x18",
+    "pack": "client/src/lights.json",
+    "img": "lsw/Fixtures/Lights.png",
+    "pieces": [
+     "candelabrum_lit",
+     "candelabrum"
+    ]
+   }
+  ]
+ },
+ "04": {
+  "name": "木座三烛",
+  "drawing": {
+   "sheet": "tools/src/art/firstlight-chapel/sheet.png",
+   "box": [
+    1221,
+    293,
+    1333,
+    394
+   ]
+  },
+  "uses": [
+   {
+    "where": "初原村礼拜堂；修道院地下墓室；院长墓穴",
+    "size_px": "19x17",
+    "pack": "client/src/firstlight-chapel.json",
+    "img": "lsw/Fixtures/FirstlightChapel.png",
+    "pieces": [
+     "candles",
+     "candles_cold"
+    ]
+   }
+  ]
+ },
+ "05": {
+  "name": "初曙蜡烛 A",
+  "drawing": {
+   "sheet": "tools/src/art/first-dawn-chapel/extras.png",
+   "box": [
+    362,
+    206,
+    551,
+    701
+   ]
+  },
+  "uses": [
+   {
+    "where": "初曙礼拜堂",
+    "size_px": "11x29",
+    "pack": "client/src/first-dawn-chapel.json",
+    "img": "lsw/Fixtures/FirstDawnChapel.png",
+    "pieces": [
+     "candle_a"
+    ]
+   }
+  ]
+ },
+ "06": {
+  "name": "初曙蜡烛 B",
+  "drawing": {
+   "sheet": "tools/src/art/first-dawn-chapel/extras.png",
+   "box": [
+    713,
+    219,
+    902,
+    701
+   ]
+  },
+  "uses": [
+   {
+    "where": "初曙礼拜堂",
+    "size_px": "11x28",
+    "pack": "client/src/first-dawn-chapel.json",
+    "img": "lsw/Fixtures/FirstDawnChapel.png",
+    "pieces": [
+     "candle_b"
+    ]
+   }
+  ]
+ },
+ "07": {
+  "name": "三头金烛台",
+  "drawing": {
+   "sheet": "tools/src/art/rest-chapel/sheet.png",
+   "box": [
+    1193,
+    144,
+    1323,
+    402
+   ]
+  },
+  "uses": [
+   {
+    "where": "歇息礼拜堂",
+    "size_px": "14x28",
+    "pack": "client/src/rest-chapel.json",
+    "img": "lsw/Fixtures/RestChapel.png",
+    "pieces": [
+     "candelabrum"
+    ]
+   },
+   {
+    "where": "钉门村礼拜堂",
+    "size_px": "14x28",
+    "pack": "client/src/nailgate-chapel.json",
+    "img": "lsw/Fixtures/NailgateChapel.png",
+    "pieces": [
+     "candelabrum"
+    ]
+   },
+   {
+    "where": "鞭笞院地下室",
+    "size_px": "13x26",
+    "pack": "client/src/scourge-undercroft.json",
+    "img": "lsw/Fixtures/ScourgeUndercroft.png",
+    "pieces": [
+     "candelabrum"
+    ]
+   },
+   {
+    "where": "公秤镇礼拜堂",
+    "size_px": "13x26",
+    "pack": "client/src/fairweight-chapel.json",
+    "img": "lsw/Fixtures/FairweightChapel.png",
+    "pieces": [
+     "candelabrum"
+    ]
+   },
+   {
+    "where": "白纱修道院教堂",
+    "size_px": "19x38",
+    "pack": "client/src/whiteveil-church.json",
+    "img": "lsw/Fixtures/WhiteveilChurch.png",
+    "pieces": [
+     "candelabrum_w",
+     "candelabrum_e"
+    ]
+   },
+   {
+    "where": "白纱修道院教堂小礼拜堂",
+    "size_px": "12x24",
+    "pack": "client/src/whiteveil-church.json",
+    "img": "lsw/Fixtures/WhiteveilChurch.png",
+    "pieces": [
+     "candles"
+    ]
+   }
+  ]
+ },
+ "08": {
+  "name": "鞭笞院高烛台",
+  "drawing": {
+   "sheet": "tools/src/art/scourge-chapel/sheet.png",
+   "box": [
+    1035,
+    118,
+    1111,
+    426
+   ]
+  },
+  "uses": [
+   {
+    "where": "鞭笞院礼拜堂",
+    "size_px": "11x44",
+    "pack": "client/src/scourge-chapel.json",
+    "img": "lsw/Fixtures/ScourgeChapel.png",
+    "pieces": [
+     "candle"
+    ]
+   }
+  ]
+ },
+ "09": {
+  "name": "至圣大殿三头高烛台",
+  "drawing": {
+   "sheet": "tools/src/art/holyhall-nave/rail.png",
+   "box": [
+    937,
+    53,
+    1113,
+    525
+   ]
+  },
+  "uses": [
+   {
+    "where": "至圣大殿祭坛两侧",
+    "size_px": "17x46",
+    "pack": "client/src/holyhall-nave.json",
+    "img": "lsw/Fixtures/HolyNave.png",
+    "pieces": [
+     "candelabrum_w",
+     "candelabrum_e"
+    ]
+   },
+   {
+    "where": "圣髑室",
+    "size_px": "10x27",
+    "pack": "client/src/boneisle-reliquary.json",
+    "img": "lsw/Fixtures/Reliquary.png",
+    "pieces": [
+     "candelabrum"
+    ]
+   },
+   {
+    "where": "坛下",
+    "size_px": "14x38",
+    "pack": "client/src/beneath-altar.json",
+    "img": "lsw/Fixtures/BeneathAltar.png",
+    "pieces": [
+     "candelabrum"
+    ]
+   }
+  ]
+ },
+ "10": {
+  "name": "至圣大殿五头烛台",
+  "drawing": {
+   "sheet": "tools/src/art/holyhall-nave/rail.png",
+   "box": [
+    396,
+    22,
+    642,
+    525
+   ]
+  },
+  "uses": [
+   {
+    "where": "至圣大殿侧廊",
+    "size_px": "24x49",
+    "pack": "client/src/holyhall-nave.json",
+    "img": "lsw/Fixtures/HolyNave.png",
+    "pieces": [
+     "candelabrum_aisle_w",
+     "candelabrum_aisle_e"
+    ]
+   },
+   {
+    "where": "日泉修道院（主题）",
+    "size_px": "24x49",
+    "pack": "client/src/holyhall-nave.json",
+    "img": "lsw/Fixtures/HolyNave.png",
+    "pieces": [
+     "candelabrum_tall"
+    ]
+   },
+   {
+    "where": "日泉修道院中殿侧廊",
+    "size_px": "31x64",
+    "pack": "client/src/sunwell-nave.json",
+    "img": "lsw/Fixtures/SunwellNave.png",
+    "pieces": [
+     "candelabrum"
+    ]
+   }
+  ]
+ },
+ "11": {
+  "name": "金盘三烛",
+  "drawing": {
+   "sheet": "tools/src/art/holyhall-nave/windows.png",
+   "box": [
+    78,
+    873,
+    216,
+    1027
+   ]
+  },
+  "uses": [
+   {
+    "where": "至圣大殿",
+    "size_px": "18x20",
+    "pack": "client/src/holyhall-nave.json",
+    "img": "lsw/Fixtures/HolyNave.png",
+    "pieces": [
+     "candles_w",
+     "candles_e"
+    ]
+   },
+   {
+    "where": "圣髑室地上",
+    "size_px": "11x12",
+    "pack": "client/src/boneisle-reliquary.json",
+    "img": "lsw/Fixtures/Reliquary.png",
+    "pieces": [
+     "candles"
+    ]
+   }
+  ]
+ },
+ "12": {
+  "name": "壁挂火把",
+  "drawing": {
+   "sheet": "tools/src/art/scourge-undercroft/sheet.png",
+   "box": [
+    529,
+    1052,
+    623,
+    1251
+   ]
+  },
+  "uses": [
+   {
+    "where": "鞭笞院地下室、修道院地下墓室、院长墓穴、圣髑室的墙上（画在各自的墙图里）",
+    "size_px": "8 × 17",
+    "pack": null
+   }
+  ]
+ }
+}

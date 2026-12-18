@@ -1,0 +1,1187 @@
+{
+  "license": "CC0-1.0",
+  "scriptRoot": "games/openworld/tools/src/art/",
+  "files": [
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/AbbeyCryptWalls.png",
+      "kind": "game asset",
+      "relatedScript": "abbey-crypt.py",
+      "sha256": "b82f29edb560375eb1b5c7f3acbb6270f6f4c271e174541c186f97c7d2e47391"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/AbbeyTombWalls.png",
+      "kind": "game asset",
+      "relatedScript": "abbey-tomb.py",
+      "sha256": "27114455a55735eb32701e8041f08f4118fea0dd9dfd1bfa28fa50e268338d7c"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/BeneathAltar.png",
+      "kind": "game asset",
+      "relatedScript": "beneath-altar.py",
+      "sha256": "223fd7010007a7289e72de5e1f042f544eed879bd951326f491469aae64a8b2b"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/FairweightChapelWalls.png",
+      "kind": "game asset",
+      "relatedScript": "fairweight-chapel.py",
+      "sha256": "769031d92c4240de78d14032330cdd447f67c5b144a9af9127de6ebf0ca7d98d"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/FirstDawnChapelWalls.png",
+      "kind": "game asset",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "19d4f14ccf3068f93c0b37712ca12302873e47cf43b7b94062f804f4d888f262"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/FirstlightChapelWalls.png",
+      "kind": "game asset",
+      "relatedScript": "firstlight-chapel.py",
+      "sha256": "de61f72e34c20deb7455ac19ee47f41eac563ba76c96531b6ca6dcea848c03f5"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/Holiest.png",
+      "kind": "game asset",
+      "relatedScript": "holiest.py",
+      "sha256": "a63df5aab2e7d3b5ad6f1a8f2f96848f90825a19b2611e83a6cb9cef90ee4ee6"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/HolyNaveWalls.png",
+      "kind": "game asset",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "7b4086c2ed30d60ca939979e98f6e7feb81a0a4c0dd2d552e065e578f7379e2b"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/NailgateChapelWalls.png",
+      "kind": "game asset",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "e927e633e1bbf1d574a71b89c662e59a658abd2877e5571006a3d8312ed98e5f"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/Ossuary.png",
+      "kind": "game asset",
+      "relatedScript": "ossuary.py",
+      "sha256": "3b3ff17117727accbc045c082d8fa891ce1e038403e877feb61fd79c5ea61245"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/ReliquaryWalls.png",
+      "kind": "game asset",
+      "relatedScript": "boneisle-reliquary.py",
+      "sha256": "19d9348d033dcfbb265db47bc067acffe0236ce198b1c36d0c3b458da8f40ae9"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/RestChapelWalls.png",
+      "kind": "game asset",
+      "relatedScript": "rest-chapel.py",
+      "sha256": "59980dfb29fa9d56aa568d3fe382f8e69141ad167a6858cd275b07f9c1d36529"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/Sanctum.png",
+      "kind": "game asset",
+      "relatedScript": "sanctum.py",
+      "sha256": "3b760879b4285f1a32bc6cec3ac9a5efce3ac8e7bf293b0522e8422edafba42b"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/ScourgeChapelWalls.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "4a60c5b3ee2674570827783212018ee51e66de325a92101d169c4b77095fcfec"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/ScourgeUndercroftWalls.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-undercroft.py",
+      "sha256": "537f9d6ede372669d23679b337b3e44212080cca995c6787f8789bf96fd56435"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/SunwellNavePier.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "996fd0a5065f7a4576fcf336fd69384d076923f98674d9297690d00511503f09"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/SunwellNaveWalls.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "43c9a472e9fac229df8e6e5eb071bffead0e72b2b4c55848e433e50a5e047d9b"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/WhiteveilChurchWalls.png",
+      "kind": "game asset",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "82bd5f4b4dddfe137e915ecbc529e58ef4038c12b19bdf417d98755c17f45011"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/cloudtop-arch.png",
+      "kind": "direct artwork",
+      "sha256": "9232fe4f0b8059c4576e50f1bc84f6b82dfa25b25c09761cdd90b17faf79a657"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/cloudtop-bridge.png",
+      "kind": "direct artwork",
+      "sha256": "af13c5e74b7979cfd72ebdb852716514e38f69b16638b7e3d32fc1edc83a57b2"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/cloudtop-courtyard.png",
+      "kind": "direct artwork",
+      "sha256": "9221a780610cccf7e5b69be942ea653b2f393a9be805542a6f5718f5a2f1d54f"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/cloudtop-sign-gate.png",
+      "kind": "direct artwork",
+      "sha256": "fc513a74724c51865286eeaa788a0fc9ab71db2e1f752672ac7f5774a10a823d"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/cloudtop-sign-se.png",
+      "kind": "direct artwork",
+      "sha256": "e72dfb6f44d25971b572503603e1b43bd607484164d49e75c4f368658769b34a"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/cloudtop-sign-sw.png",
+      "kind": "direct artwork",
+      "sha256": "581c44350ff497f773980912805a8c6756144172100f0e87d02be5faeb875ae8"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/cloudtop-signal-tower.png",
+      "kind": "direct artwork",
+      "sha256": "b076096be335e08a67a2e56d80c4644ac79cf9515fca8ac21930baece9026d12"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/ct_shelter_waymark.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/prologue.ts",
+      "sha256": "eff9af28b0649b0dfab40114f45ed0477a5cc0aca3b1c5a34c2dff7291bba4e2"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/dhchapel_shell.png",
+      "kind": "game asset",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "a0e9e52a7e6426710e54b2f107acb3cc95720f951e465693a6cc39f80965e908"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/fenreliq_shell.png",
+      "kind": "game asset",
+      "relatedScript": "boneisle-reliquary.py",
+      "sha256": "67a921c91ece97e02bfa093d2908331de7a0a6a8d1dd7a65453707b87ecbe439"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/flchurch_shell.png",
+      "kind": "game asset",
+      "relatedScript": "firstlight-chapel.py",
+      "sha256": "c088fbd35d0f50c8f85161714a65faff3c442c75b2b3cbe91c284d021202d825"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_column_broken.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "60181f35a0f08a5c2bc34c2edc8b4234bbdfb184f60e04fef8e92f13f4048f2e"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_column_low.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "1d0eebcaedee98a60a9ed751c14cc866107e0c53bc7df375ffc2f8451bee4c78"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_column_tall.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "7f4cf620214320a8694006b00203528d653bc7d045f3fef0249e3117dcf87c3b"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_east.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "b33b926bf602fb9b4f6416c8705cf98e4d9bd7ec317a04ed52fc14d6036c6239"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_north_east.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "df37dfaca64960e57581424e1605dbcaa2fe68bed785ee6f979f9ff8ac3f66a6"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_north_west.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "a4e5b48d4d1df1de6234f0473fcd525f0e10a7b477be7a79dbc01730738cb6bb"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_south_east.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "63e6425e5e93d39026601c832783a246f3c9fa8c628df064b34832e3ae512d5c"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_south_west.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "392a02cc707b7bf2f74d0f29abf3d622f1b938db02162dbd63190074aa48b3b2"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_tower.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "3ce1e169d8453d5a65489c8454df07280ae5eebf83bd5477e60fad1a22089627"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/foot_court_west.png",
+      "kind": "game asset",
+      "relatedScript": "arch/buildings/foot.ts",
+      "sha256": "93d34686b55a1c4ce65ebf39d5e7f21c205c8baefd25e7ebb7d9c638d56fecfd"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/fwchapel_shell.png",
+      "kind": "game asset",
+      "relatedScript": "fairweight-chapel.py",
+      "sha256": "c1492777fe0436add2b7f9c4b810a7a4e85b4004a79a814fd4b426a1c883acba"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/holynave_shell.png",
+      "kind": "game asset",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "c7d9e5544e2c7305b534b3dac3c537122204c9e905d6f4dbf60e102e06470f76"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/nave_pier.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "9dcf8d41d4aaf2156e72021ae013b6d2f431a7149514c332038eb4a290a18ce8"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/nave_shell.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "415041d56e076701e4ec593c504c407162c6621bdd961383b74203461e5898f3"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/ngchapel_shell.png",
+      "kind": "game asset",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "6a11f237d0108901ec2f27c52299e249e89a0d9ce07d56890b7df2b9e53c476d"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/scchapel_shell.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "417c3dc36a41d62a4d95e2f7b60d80a897897c6b69fab4575aa8c9f5fe316f67"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/scundercroft_shell.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-undercroft.py",
+      "sha256": "d395928888f8abe10b95fa351a922cf1b090b5ce521d7deac70e669ab1c944e2"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/wschapel_shell.png",
+      "kind": "game asset",
+      "relatedScript": "rest-chapel.py",
+      "sha256": "de5f33c1533f0e137719e193029bd28b02d675ae9d25bafbac2c7abdf1be7dbe"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Buildings/wvchurch_shell.png",
+      "kind": "game asset",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "8626bc341b1e30b7445e45bc2c2a9641e73e36b0708b8abd49b402d3fd88a071"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/AbbeyCrypt.png",
+      "kind": "game asset",
+      "relatedScript": "abbey-crypt.py",
+      "sha256": "b1962a3894f76a898585ad1b954ea059ef90183f20467156064927435346f13d"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/AbbeyTomb.png",
+      "kind": "game asset",
+      "relatedScript": "abbey-tomb.py",
+      "sha256": "540638cf7808e02f968923969af676445dfad1e1c997e40cbfafc421f8765d54"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/BeneathAltar.png",
+      "kind": "game asset",
+      "relatedScript": "beneath-altar.py",
+      "sha256": "181ea93f3ed6c45e5f846dbb8c505b8328ef9b5a046579314c6df39787e8f92b"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ChapelAltars.png",
+      "kind": "game asset",
+      "relatedScript": "chapel-altars.py",
+      "sha256": "073ffe3c744673cc9428a727bec2ab6039f45b4efd78eeeeb41b664ff436b29c"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/Containers.png",
+      "kind": "game asset",
+      "relatedScript": "containers.py",
+      "sha256": "24da9f37822eede2fea59092d3359518dafb3eb4a31a7d04fd94979a9e4be7ef"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FairweightChapel.png",
+      "kind": "game asset",
+      "relatedScript": "fairweight-chapel.py",
+      "sha256": "8f707a32d2a988c2f240709b117f833d535100c00c0fba69968cf914aaf2d80d"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FairweightChapelSteps.png",
+      "kind": "game asset",
+      "relatedScript": "fairweight-chapel.py",
+      "sha256": "cffe8e643f804a3c13100bbd903e4404377adcd5d8a8225e22336d34b0274c30"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FerryCamp.png",
+      "kind": "game asset",
+      "relatedScript": "ferry-camp.py",
+      "sha256": "57d75ce26b7b032d4570cee4bcc32599ea5854084c68f541a417f58193f0f916"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FirstDawnChapel.png",
+      "kind": "game asset",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "d2f60ca6537be9cc216e2b59090b2fcacef2d100cad4e880e054e343e53a3c9e"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FirstDawnChapelBell.png",
+      "kind": "game asset",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "ed1e6e677140903a42d457a74279272e254f6cd256caa9791574d948316fe8a1"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FirstDawnChapelFloor.png",
+      "kind": "game asset",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "66d009594919d56846820f208075245594daa5740ca0e73934ef4726ac05f5a5"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FirstlightChapel.png",
+      "kind": "game asset",
+      "relatedScript": "firstlight-chapel.py",
+      "sha256": "831be05d1ae1f638c110b3909bc86b5361a4ee7b7dbd7f50a41bf24c7459e69a"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FirstlightChapelRunner.png",
+      "kind": "game asset",
+      "relatedScript": "firstlight-chapel.py",
+      "sha256": "9e765c3da73dc02ba96769eae04c2eeb377a328ea18a8a988cbaeb229a380869"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FirstlightGraves.png",
+      "kind": "game asset",
+      "relatedScript": "firstlight-graves.py",
+      "sha256": "1ebdb7ff02a04144236eeec9977b7bfb80a7dadf457c80ec0d2d8c2975989fda"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FootCourtyard.png",
+      "kind": "game asset",
+      "relatedScript": "foot-shrine.ts",
+      "sha256": "180ae874e13127def2b391a282f2f80928f06761e61489abdad87c6d5ae6fe09"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FootShrine.png",
+      "kind": "game asset",
+      "relatedScript": "foot-shrine.ts",
+      "sha256": "8408d3b54fde36d97a7273e9641216221785761e2a2dd592520957a817ccc5be"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FootWaycross.png",
+      "kind": "game asset",
+      "relatedScript": "generic-props.py",
+      "sha256": "39b727a0a2f9f40040215f3145d71c9aa050abb17f81547d5e6537f6b94bb798"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FootWayside.png",
+      "kind": "game asset",
+      "relatedScript": "foot-wayside.ts",
+      "sha256": "6e674eb67f7844ae46d77a03a21493f8a3808811fa559a6c9df62f1a1ed177af"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FordCrossing.png",
+      "kind": "game asset",
+      "relatedScript": "ford-crossing.py",
+      "sha256": "f3bc580419986656f6ce2414a95956473b349b17fa49d2c526c69b08e60202bd"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/FordFalls.png",
+      "kind": "game asset",
+      "relatedScript": "ford-falls.ts",
+      "sha256": "76a06ffc26b382bcfebde36f6a7dc45785da62cf7c3c3ef4f0b5fd95a08ef8e6"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/GenericProps.png",
+      "kind": "game asset",
+      "relatedScript": "generic-props.py",
+      "sha256": "390c1a0f8f22054b4c9bf6b84b041703b081e36c33a0ebe7ad8ad42b22a0a526"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/Holiest.png",
+      "kind": "game asset",
+      "relatedScript": "holiest.py",
+      "sha256": "3875c16193c39292114ef94daf269621c99482de722da89585b2fb240d7dccc5"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/HolyNave.png",
+      "kind": "game asset",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "141fcba199a3d73172c858d6b0412bdc0df95d6bb5393cc5dcab237ef0ce5049"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/HolyNaveFloor.png",
+      "kind": "game asset",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "79031b3cae2a669b56a8c28b60acc649e0c4305f7bc772b97eee89b4db4147fb"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/HolyNavePier.png",
+      "kind": "game asset",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "938f234ccc8f2cf7f612840c07a74cdff572488b2a4b72c12b10caaa890684a9"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/HunterInterior.png",
+      "kind": "game asset",
+      "relatedScript": "hunter-interior.ts",
+      "sha256": "848dfc7129acc124e9bca29d7ed02e15795c62dd142387f3447083df043686a9"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/HunterYard.png",
+      "kind": "game asset",
+      "relatedScript": "hunter-yard.ts",
+      "sha256": "36f29ab0a1e3d1b5511ef2dcaafdcab913df6254791e0534c7a28a847b2a73e0"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/InteriorFurniture.png",
+      "kind": "game asset",
+      "relatedScript": "interior-furniture.py",
+      "sha256": "d7c87942e298232ce89a22539cb5f7b79dc784020cd7b96e060aff5aff3108c0"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/Lights.png",
+      "kind": "game asset",
+      "relatedScript": "lights.py",
+      "sha256": "aea5d78d076be99bde8ccb94265897311011aa456397c23cf92a5ce09566147a"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/NailgateChapel.png",
+      "kind": "game asset",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "fa00da8b359d3bd1c77d1212b3554f545d9d05f255b58e2631bd43a9a637a389"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/NailgateChapelFloor.png",
+      "kind": "game asset",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "2048ba9e1bf696dfd7db3d38fe37534ae1d2e978e9989e799cc7f832ad6cc07f"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/NailgateChapelPostE.png",
+      "kind": "game asset",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "66f6893bff02c4e760d60416de6f56f3bf8e7f90f6f2577c064891749da0f590"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/NailgateChapelPostW.png",
+      "kind": "game asset",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "f7186d5a576a683bd0fa475ccee4a178451f541a8242db5ac28f5cda541bc517"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/Ossuary.png",
+      "kind": "game asset",
+      "relatedScript": "ossuary.py",
+      "sha256": "de2b5db8d0e4846f2a2383192f9b60b98b6fbbe9101e5bbcd026e0d9a4acf7ef"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/Outdoor.png",
+      "kind": "game asset",
+      "relatedScript": "outdoor.py",
+      "sha256": "3ec6cd79dac385318dd7c14152f5bdbd985c99cf6aabf7e282328d15535e7952"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/Reliquary.png",
+      "kind": "game asset",
+      "relatedScript": "boneisle-reliquary.py",
+      "sha256": "bda1975d505b2c44443e45e35f5797b0ed72bf59731dd4578059947e21930b56"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/RestChapel.png",
+      "kind": "game asset",
+      "relatedScript": "rest-chapel.py",
+      "sha256": "69f8773dda656671867fd3c9b53500acab3b3bb1a7577dcb0de803f62f046482"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/RestChapelFirewood.png",
+      "kind": "game asset",
+      "relatedScript": "rest-chapel.py",
+      "sha256": "3d612afe1c511168470f0bfcfef03910e72ade56faa41146afc1004eba0fbe15"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/RestChapelRug.png",
+      "kind": "game asset",
+      "relatedScript": "rest-chapel.py",
+      "sha256": "811ef74d3faaf892d8f7e1083dffc7d19c4dc2795d65b85594b02aabf6463be9"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/RestChapelRunner.png",
+      "kind": "game asset",
+      "relatedScript": "rest-chapel.py",
+      "sha256": "7a95689a019f725f4cf0eba0742ac108b72950c5a1cf336a96b57372dae3579d"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/RiverRock.png",
+      "kind": "game asset",
+      "relatedScript": "ford-falls.ts",
+      "sha256": "b14bc1a70500faf892bf0768fd4ea91e6575ba90f12da75f48d636fe168d5298"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/Sanctum.png",
+      "kind": "game asset",
+      "relatedScript": "sanctum.py",
+      "sha256": "7a022b21dcfd0d2f8fa47dbbed7ef351e10f13f5bc2c22e471eb5f2751b43a09"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ScourgeChapel.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "ad1811417ea6eaf4d3c6b906bfddf2b15c15d6350f6870d9bf3d19f2db1fbb1e"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ScourgeChapelRug.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "ab65e6c5a0597eaad9464d3af1440aeade8d3be54cbb000da49f3c37d9776e5c"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ScourgeChapelRugSmall.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "79163620d7afcbde0a6a65e23929ee47c774caa47a854f88932077791c48bc06"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ScourgeChapelStair.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "ce5462daf04a9f931e0c51220e494a0c285ea0b2e58f6132aa57639920ae27d6"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ScourgeChapelSteps.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "bac7e3f954b71605f216e62a9ab72e38377b788eaa23a60687f792018d0d887c"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ScourgeUndercroft.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-undercroft.py",
+      "sha256": "fee7e01c5a823bd79f6974c572a66c10f2a282efecf7988699e16f22a7ffb309"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ScourgeUndercroftFloor.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-undercroft.py",
+      "sha256": "4e53a24c0fc0dc106e275845825a6c5dbe51dd8bb659234358355f0175a9cb85"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/ScourgeUndercroftFont.png",
+      "kind": "game asset",
+      "relatedScript": "scourge-undercroft.py",
+      "sha256": "e0aedb6dc89b999e90151658658ec308fd3eea6eec7def07e95353d78c8491be"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/SunwellNave.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "8697f07e967d874f4af359daec74d0fc0abb17827520636d2784a08416ec3d21"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/SunwellNave_floor.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "a6d20672c255362fcd4bd2028c08b2dcb8a7184ad485ac1cda4fb78483b4c513"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/SunwellNave_labyrinth.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "aeec8773742187424d2217ad04d8dcb2aa8d5f44381707b6773bff89ded7070f"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/SunwellNave_pier.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "e31c4628bdc80aa09d65e4f79cee3937a6661a012334263d5ea41f47bf7fee14"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/SunwellNave_slab.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "a42fde6a3fffebbcca8d400cc3d8d9567b6c91618cb41833217703a3e6370499"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/SunwellNave_stair.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "6c6b5748286bc973b90858f16587186c01c13800ae7ce767a35f985db5e8b50b"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/SunwellNave_steps.png",
+      "kind": "game asset",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "7b3417a2f82ef4248f23fbf4882079fc6144db049269c011d6a344fdbadc666d"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/WatchShelter.png",
+      "kind": "game asset",
+      "relatedScript": "watch-shelter.ts",
+      "sha256": "d239e73341c720101409b081b3d09ce77b2031d3f6d0b8e718961ff3e68beb78"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/WhiteveilChurch.png",
+      "kind": "game asset",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "98a95f90bb2cf2eef2665c411a63f790a5bb8955be20362854f2b4161df182e2"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/WhiteveilChurchFloor.png",
+      "kind": "game asset",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "f85ed4489ae96b93a4e6d5f6a09c59faa5829dadeba51d34df792e774bafa319"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Fixtures/WhiteveilChurchStair.png",
+      "kind": "game asset",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "b4e8336cd8e8157cf4086ac0684d4f84604cff10b0c3a4d615eb9d7e6c928d43"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Tiles/Crypt.png",
+      "kind": "game asset",
+      "relatedScript": "crypt_kit.py",
+      "sha256": "bb951c5446488ce1f9aa25dc65be999455db4a8ece5b5da7483a25dc610b2adb"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Tiles/CryptSlate.png",
+      "kind": "game asset",
+      "relatedScript": "boneisle-reliquary.py",
+      "sha256": "00a5c592d495b019595b1b793ed69c9f020853a30a61906a22ad257d95899970"
+    },
+    {
+      "path": "games/openworld/public/assets/lsw/Tiles/HolyMarble.png",
+      "kind": "game asset",
+      "relatedScript": "holiest.py",
+      "sha256": "8652d87b8af1379ad66565a51614eb03ed93ff16887005d65b0d41fa6a3e9a8e"
+    },
+    {
+      "path": "games/openworld/tools/src/art/abbey-crypt/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "abbey-crypt.py",
+      "sha256": "6b72d7b496d0e5772e8bbe3a503234a1d2b17b6991b6d047e18bcf9c122480fc"
+    },
+    {
+      "path": "games/openworld/tools/src/art/abbey-crypt/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "abbey-crypt.py",
+      "sha256": "a07b8e18345b4c8075207bae4fe7c7331755d5c83e9bf55c5db9b698580ae493"
+    },
+    {
+      "path": "games/openworld/tools/src/art/abbey-tomb/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "abbey-tomb.py",
+      "sha256": "e781f906dea9b4b7e042b56ab708c8527ef53fcbdd15f57df33af99038baac47"
+    },
+    {
+      "path": "games/openworld/tools/src/art/abbey-tomb/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "abbey-tomb.py",
+      "sha256": "4c202a29463d0d9de7807c6d5280c1ccfef661a9f888e1773d2a757dffd64827"
+    },
+    {
+      "path": "games/openworld/tools/src/art/beneath-altar/arcade.png",
+      "kind": "source artwork",
+      "relatedScript": "beneath-altar.py",
+      "sha256": "d60bda6b6607fc528fff341c468c643cc74597909ba2328fa8fe9de9349c083b"
+    },
+    {
+      "path": "games/openworld/tools/src/art/beneath-altar/kneeling.png",
+      "kind": "source artwork",
+      "relatedScript": "beneath-altar.py",
+      "sha256": "5bb75aaa7d94b9a7dfdcaf4187d17b66eb85d94a5d94a688a4869bc5b3e82bf3"
+    },
+    {
+      "path": "games/openworld/tools/src/art/beneath-altar/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "beneath-altar.py",
+      "sha256": "355e28998e3a83838550bad7c6c30287cc032319b8954df68cb3613314e349e0"
+    },
+    {
+      "path": "games/openworld/tools/src/art/beneath-altar/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "beneath-altar.py",
+      "sha256": "4fccc149cf1643d69895ca670c60bf9f572b750558a890a173d16671fee60fba"
+    },
+    {
+      "path": "games/openworld/tools/src/art/boneisle-reliquary/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "boneisle-reliquary.py",
+      "sha256": "ed568e8446ef12362ae3353e44529871a039da4cb12da3b4c215b584695f8cbb"
+    },
+    {
+      "path": "games/openworld/tools/src/art/boneisle-reliquary/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "boneisle-reliquary.py",
+      "sha256": "cef9ecb8844be03df703ce65d06a8b1ca7351b570d93acdbe771425de5ff53fc"
+    },
+    {
+      "path": "games/openworld/tools/src/art/containers/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "containers.py",
+      "sha256": "cb61f3d5c5ed38b38fd3608dae140480dcc70e1dc6915488cac2fecdba6fd5e3"
+    },
+    {
+      "path": "games/openworld/tools/src/art/fairweight-chapel/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "fairweight-chapel.py",
+      "sha256": "84d3a42f4f915e6f92a228b5e1bd83be9b4ba970ce1c46ebcc0e030aee347247"
+    },
+    {
+      "path": "games/openworld/tools/src/art/fairweight-chapel/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "fairweight-chapel.py",
+      "sha256": "b29bc54189d5a69a961d1524942bab12ef94a3cf4ae9aa23fc2d9473fe987a29"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ferry-camp/pack.png",
+      "kind": "source artwork",
+      "relatedScript": "ferry-camp.py",
+      "sha256": "2b12a648a462d4529a6c5a78f49210322b7ef8cc4fa341b3ec0819286f3522e6"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ferry-camp/wood_sign.png",
+      "kind": "source crop",
+      "relatedScript": "ferry-camp.py",
+      "sha256": "8a34e85cfdcf3de6ad22d1e38aa85a14e383bbebcd9a97024120a71098d3e9cd"
+    },
+    {
+      "path": "games/openworld/tools/src/art/first-dawn-chapel/extras.png",
+      "kind": "source artwork",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "7cdfceb93bc92a93a07de91a9c9f1aaba4f9ba5e425a861ca20a6a27ac4b6e90"
+    },
+    {
+      "path": "games/openworld/tools/src/art/first-dawn-chapel/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "c35e1a88e48b42ea4abc2c40ff5e0216c6aa6aad56e38917a67425b7b32db1d4"
+    },
+    {
+      "path": "games/openworld/tools/src/art/first-dawn-chapel/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "8303ddae5dea9f92fadcb08b24c5d3b6a096a48c83fe9bda8131d217dfa60055"
+    },
+    {
+      "path": "games/openworld/tools/src/art/first-dawn-chapel/stones.png",
+      "kind": "source artwork",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "2ce00d01a9e9a136119e091fcf47fd8abb45d9cbaac0871fb6a58cac24dab68e"
+    },
+    {
+      "path": "games/openworld/tools/src/art/first-dawn-chapel/windows.png",
+      "kind": "source artwork",
+      "relatedScript": "first-dawn-chapel.py",
+      "sha256": "5a411d175ad12d537d5ce793f57ca3f1a6126a73fe86556110f877a75d77c8f3"
+    },
+    {
+      "path": "games/openworld/tools/src/art/firstlight-chapel/pew.png",
+      "kind": "source artwork",
+      "relatedScript": "firstlight-chapel.py",
+      "sha256": "db8f1a96c160063db6ca05af20b510e854c63368dbcc980a56091c18115e55fc"
+    },
+    {
+      "path": "games/openworld/tools/src/art/firstlight-chapel/ref-layout.png",
+      "kind": "layout mock-up",
+      "relatedScript": "firstlight-chapel.py",
+      "sha256": "87021efaefb21f1ff1616500ec9cd1c255f1d0d63580d415ce23e6999eecc7d9"
+    },
+    {
+      "path": "games/openworld/tools/src/art/firstlight-chapel/ref-walls.png",
+      "kind": "layout mock-up",
+      "relatedScript": "firstlight-chapel.py",
+      "sha256": "96898907137e1e5935f025e5e62ea99a4454b834ddc1819449d0cae40b7d39dd"
+    },
+    {
+      "path": "games/openworld/tools/src/art/firstlight-chapel/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "firstlight-chapel.py",
+      "sha256": "bc5fda8477ce4f84669fcd662d15b0e43ed2b8bf2c0e219496c1fad55471278a"
+    },
+    {
+      "path": "games/openworld/tools/src/art/firstlight-graves/cross.png",
+      "kind": "source artwork",
+      "relatedScript": "firstlight-graves.py",
+      "sha256": "adf480e3379c678bc92046f8a8f2c4b7c942082cdf62f1046fa78397d5946db4"
+    },
+    {
+      "path": "games/openworld/tools/src/art/firstlight-graves/gothic.png",
+      "kind": "source artwork",
+      "relatedScript": "firstlight-graves.py",
+      "sha256": "3be2b9a8e7e1dd9ffe2fc3ec63186570e5955d903fb452183426d2e95a9da202"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ford-crossing/bridge.png",
+      "kind": "source artwork",
+      "relatedScript": "ford-crossing.py",
+      "sha256": "881c9edcbd41b60398329e7804fafb91dad3b5fa0e5ae5947162064c1286fc4f"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ford-crossing/broken.png",
+      "kind": "source artwork",
+      "relatedScript": "ford-crossing.py",
+      "sha256": "ee964ac9a7de0218171a8833b18702b11bc4754dbc2030c77f357568bd4a0b93"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ford-crossing/deadtree.png",
+      "kind": "source artwork",
+      "relatedScript": "ford-crossing.py",
+      "sha256": "9fa2733fabbcd87fc7a854b87fdffa7c36ab9b0b4ea3d9adea74f64a25599f0d"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ford-crossing/ferry.png",
+      "kind": "source artwork",
+      "relatedScript": "ford-crossing.py",
+      "sha256": "1625e721f7b1d4a21203f2bda8846f1b745dd9e31ac7214e9f29a43336a5bbf3"
+    },
+    {
+      "path": "games/openworld/tools/src/art/generic-props/props.png",
+      "kind": "source artwork",
+      "relatedScript": "generic-props.py",
+      "sha256": "d954691dcf39e9cd7a3630c61d36cd2c30fecd6d9e70c452d249fd04a388a0b6"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holiest/channels.png",
+      "kind": "source artwork",
+      "relatedScript": "holiest.py",
+      "sha256": "913a2abd51ad910539ca348c8961adaff66195ca2e513a6869ec3a91c1d5f300"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holiest/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "holiest.py",
+      "sha256": "dd474d7e37973726ef2755d8b575daf8c5e8c3dc2cf54986e6bb605b4d5cd615"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holiest/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "holiest.py",
+      "sha256": "ceba4839da3a8c1b216868b276a8e40588e0a7d75f7195c1f66f4206d87a58ab"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/altar.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "ec89d3187ef72829e764c6f8cd517d1b2a9fc4181bad7869393e3b20a856d329"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/chapels.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "4ec30dadc510f43e4df76a9daf839bc976c7516e12f747093fc4f9bacb411f58"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/crossing.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "b67e8b1ce62940a521aa36dec7eeb54d438262c859f031468cad38d44cdc0346"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/extras.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "ef7f61433e52deddead326d756b8c58e9ef5d8edce36ff532612e313c5d06ded"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/pew.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "43ac26c548c686bab731f356b3e468b0f599491a50d0167e62f4e58761a477c4"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/rail.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "15a40d5bf753979ea9470d6065f3f6345417b49fcd7614e7b83c5515b5846d1f"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/ref-first.png",
+      "kind": "layout mock-up",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "b457c2e037e35d1d53a5ce244b889b31da747348cd165be6f9d5a2ea042e977d"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "d5ff77ecc2b492066958147191d15dea4c04ce7f22fe0813ea1af0c4721fd3db"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/side-altar.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "95d5f359ccae998f042a06a2af08037e885e74e6477a25a05ae611c12ba44dca"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/stalls.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "b9e933dc2031a65d7b2ccf946d692840b9de1386de2373a1f3ba8ca99cf7cb5e"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/vestry.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "d2220834b5fafbb544e4a83f0565faa2979da38168abf89d9f1a7702009ec761"
+    },
+    {
+      "path": "games/openworld/tools/src/art/holyhall-nave/windows.png",
+      "kind": "source artwork",
+      "relatedScript": "holyhall-nave.py",
+      "sha256": "e03ab6f1790932ccd2cc2f66c7611cbe2071acc3916b5ddf80487d73d5cad4ff"
+    },
+    {
+      "path": "games/openworld/tools/src/art/interior-furniture/sheet-a.png",
+      "kind": "source artwork",
+      "relatedScript": "interior-furniture.py",
+      "sha256": "fac399a4f3dad8a620f7aa93e495a5725b4bef4910c974a5fe45ea10fb8883b9"
+    },
+    {
+      "path": "games/openworld/tools/src/art/interior-furniture/sheet-b.png",
+      "kind": "source artwork",
+      "relatedScript": "interior-furniture.py",
+      "sha256": "17456e441c7e000bb0ed8e567181bb74667aa6145b0888d61ae296cdfb04e20d"
+    },
+    {
+      "path": "games/openworld/tools/src/art/interior-furniture/sheet-c.png",
+      "kind": "source crop",
+      "relatedScript": "interior-furniture.py",
+      "sha256": "361d8d3c9648cfb1be37b506c739cf88ce2609b9e8b69e0b3b2edab4cd7a677b"
+    },
+    {
+      "path": "games/openworld/tools/src/art/interior-furniture/sheet-d.png",
+      "kind": "source artwork",
+      "relatedScript": "interior-furniture.py",
+      "sha256": "9acfa2d84ac85f60e5b171cbff9b76c21b3ef0f6b7a310bc8ef8e978a787a6de"
+    },
+    {
+      "path": "games/openworld/tools/src/art/interior-furniture/sheet-e.png",
+      "kind": "source crop",
+      "relatedScript": "interior-furniture.py",
+      "sha256": "b7018665defbaafcddb2677fe0ce7b022064f9a8c4998aa3948f67d30071f71f"
+    },
+    {
+      "path": "games/openworld/tools/src/art/library/candles.png",
+      "kind": "generated contact sheet",
+      "relatedScript": "candle-library.py",
+      "sha256": "465017442b84c44a4b21f7761075a75de4c50e3c6f42ab1340a93ba4ed1f8652"
+    },
+    {
+      "path": "games/openworld/tools/src/art/lights/sheet-a.png",
+      "kind": "source artwork",
+      "relatedScript": "lights.py",
+      "sha256": "2934cefd6ca4cf88e1070c0e854aa4e959f2579adc329663e022efb6e978a624"
+    },
+    {
+      "path": "games/openworld/tools/src/art/lights/sheet-b.png",
+      "kind": "source artwork",
+      "relatedScript": "lights.py",
+      "sha256": "7ccec87e694b0e3227a234bbdd7d73e9b25ec70143f3d4c91386af3099fe5a7a"
+    },
+    {
+      "path": "games/openworld/tools/src/art/nailgate-chapel/anvil.png",
+      "kind": "source artwork",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "b7999acaafd45a4c726585fc112b6cf5a8bf8348146d4864e15f3fc8d83af37a"
+    },
+    {
+      "path": "games/openworld/tools/src/art/nailgate-chapel/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "8bc9eee398332190e43c620e8520b6b6aeecae7eb76a46ab6ce2544d5b01a9a4"
+    },
+    {
+      "path": "games/openworld/tools/src/art/nailgate-chapel/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "nailgate-chapel.py",
+      "sha256": "709c026c3ae07d555407db044a1a18eabb33d48c53e50b75b53f54c2c8fd8665"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ossuary/niches.png",
+      "kind": "source artwork",
+      "relatedScript": "ossuary.py",
+      "sha256": "a7b8703210a3f0d26da8b6bad41ba3b08ac84ef228af163540ffe0c327b84178"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ossuary/pilaster.png",
+      "kind": "source artwork",
+      "relatedScript": "ossuary.py",
+      "sha256": "a40a5a8e79fec99658784f6b7fabbd490cb804973adf5264b47bd7b863a21a4d"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ossuary/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "ossuary.py",
+      "sha256": "c4b93985a62da767c35d7d67915e6c24f7e50d434920e776c49e27fafbe9528b"
+    },
+    {
+      "path": "games/openworld/tools/src/art/ossuary/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "ossuary.py",
+      "sha256": "8dca3f2289196afe816d785d720cf5fce26a451c099515a3d4289026cadbcc50"
+    },
+    {
+      "path": "games/openworld/tools/src/art/outdoor/sheet-a.png",
+      "kind": "source artwork",
+      "relatedScript": "outdoor.py",
+      "sha256": "d3b03c5b56c59eb6c178c918156511393dedc7fa95c5486b610b60c1c746b24f"
+    },
+    {
+      "path": "games/openworld/tools/src/art/outdoor/sheet-b.png",
+      "kind": "source artwork",
+      "relatedScript": "outdoor.py",
+      "sha256": "5c70829ce969db8dae80456e1439215c1ad3cdec90a82662f0f90c99c91bc709"
+    },
+    {
+      "path": "games/openworld/tools/src/art/rest-chapel/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "rest-chapel.py",
+      "sha256": "a40b0227070e21ad37b08662cd9e17fe5122bdb344cb835b14a59949bcd4a565"
+    },
+    {
+      "path": "games/openworld/tools/src/art/rest-chapel/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "rest-chapel.py",
+      "sha256": "f28f0ab8ea558e24efaf29029d57cdeda6dd98c33d4e8f4a3726019806454260"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sanctum/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "sanctum.py",
+      "sha256": "efdb809a8baee1eb3b78ed74868c2537d0e93e1b5d3b8aec010c99705119af85"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sanctum/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "sanctum.py",
+      "sha256": "fed0caf01585eee7474141de6cae16f1c5ceb1de366a579639427c20fe4442fd"
+    },
+    {
+      "path": "games/openworld/tools/src/art/scourge-chapel/extras.png",
+      "kind": "source artwork",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "a063d20255052c317e968550081dd0088955a5c6ab01257eec7a7c8fdff00891"
+    },
+    {
+      "path": "games/openworld/tools/src/art/scourge-chapel/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "9b6cae97e265647496789d3c0ce2eac6e8fd49e74f30d2f51a0181d91ecf30d4"
+    },
+    {
+      "path": "games/openworld/tools/src/art/scourge-chapel/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "5af8254b0c6abb776d82f1be4555d6154ffb245cc32f325d56f0be30b15eb2f3"
+    },
+    {
+      "path": "games/openworld/tools/src/art/scourge-chapel/steps.png",
+      "kind": "source crop",
+      "relatedScript": "scourge-chapel.py",
+      "sha256": "c2a60fb90041b1c0b6022ab85323ea096bad1dc58463fdc1f654ffaed0959bbb"
+    },
+    {
+      "path": "games/openworld/tools/src/art/scourge-undercroft/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "scourge-undercroft.py",
+      "sha256": "94c9f3bca904b48128ad2a05b33a95539efa70125075c6e912d0d44215323398"
+    },
+    {
+      "path": "games/openworld/tools/src/art/scourge-undercroft/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "scourge-undercroft.py",
+      "sha256": "f7d465666776a6bcf41ce0344a4c57a7ed9ca6014bceac9558646be3c3729baf"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/apse-wall.png",
+      "kind": "source artwork",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "eba44845ff6a73f90081780e0877d1077dd651bda7c4755118e2b39ff428c687"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/arms.png",
+      "kind": "source artwork",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "07dff1a8bd426cff6314516e585791eb3a286c1f85845a8e310b20be0a7a20b2"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/chapel.png",
+      "kind": "source artwork",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "02fa7699cf7c5067b25a0b50ea5e863be211829075bf787159792676475e479f"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/crossing.png",
+      "kind": "source artwork",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "dc5a31bc19687fc413deeba840a8cb2223f2427905236cb7abbc62961e2cfc76"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/medallion.png",
+      "kind": "source artwork",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "7b9c53929c104596469590d6b037dff473e0c930b94c3ef5680f8784c2514edf"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/organ.png",
+      "kind": "source artwork",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "4aef2fe79581ae390554342068d47c62abafba21d3ffc590184e3b180072b669"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/rail.png",
+      "kind": "source artwork",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "e6471ecc2f40277095f416764410cf14ca02a0b4e5f36170d91ca043cc20d97c"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "acf989c1e6d3c85c5d85bece9521bbb0c25465a688cc776e63009f66f5fbec98"
+    },
+    {
+      "path": "games/openworld/tools/src/art/sunwell-nave/tomb.png",
+      "kind": "source artwork",
+      "relatedScript": "sunwell-nave.py",
+      "sha256": "0aa701f7336c499018a5b15e9df1055ccae27d6de75ce3f83d2076d21e496f3b"
+    },
+    {
+      "path": "games/openworld/tools/src/art/whiteveil-church/drapes.png",
+      "kind": "source artwork",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "26d030d3e47e9deaa5f466c526bc0c7c43f2318bd405b338754c0cb5411bb8dd"
+    },
+    {
+      "path": "games/openworld/tools/src/art/whiteveil-church/ref.png",
+      "kind": "layout mock-up",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "58ec7c5ad83ee9a1296c57459e5c74365a19fa407c607dc0334493979fadc580"
+    },
+    {
+      "path": "games/openworld/tools/src/art/whiteveil-church/sheet.png",
+      "kind": "source artwork",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "730f277963d62f5ef5ff54c89e110c8966f769d143b247bca2751ebf547cfb17"
+    },
+    {
+      "path": "games/openworld/tools/src/art/whiteveil-church/windows.png",
+      "kind": "source artwork",
+      "relatedScript": "whiteveil-church.py",
+      "sha256": "b78be2421438af3e8ad1cad090dba0aeb9bc0d1fe7332035767a7c36fdb773c5"
+    }
+  ]
+}
