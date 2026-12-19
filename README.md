@@ -3,7 +3,7 @@
 [![check](https://github.com/SihanXU/openworld/actions/workflows/check.yml/badge.svg)](https://github.com/SihanXU/openworld/actions/workflows/check.yml)
 [![wiki](https://github.com/SihanXU/openworld/actions/workflows/wiki.yml/badge.svg)](https://github.com/SihanXU/openworld/actions/workflows/wiki.yml)
 
-**[Run OpenWorld Bench](games/openworld/ai/bench/README.md)** · 294 tasks · [Scoring and visual review](docs/bench.md)
+**[Run OpenWorld Bench](games/openworld/ai/bench/README.md)** · 294 tasks · macOS `sandbox-exec` by default · Linux Docker · [Scoring and visual review](docs/bench.md)
 
 ![A cathedral in the game's capital city](docs/figures/readme/sunwell-abbey.webp)
 

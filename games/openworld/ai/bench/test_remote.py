@@ -1,6 +1,8 @@
 """Offline controller checks. No network, Docker or model account required."""
 
 import json
+import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,7 +16,7 @@ from openai.types.chat.chat_completion_message_function_tool_call import (
 )
 
 from openworld_agent import play
-from run_remote import BENCH, collect, validate_result
+from run_remote import BENCH, collect, default_backend, validate_result
 
 
 def reply(n):
@@ -27,6 +29,36 @@ def reply(n):
 
 
 class TestRemote(unittest.IsolatedAsyncioTestCase):
+    def test_defaults(self):
+        self.assertEqual(default_backend("darwin"), "sandbox-exec")
+        self.assertEqual(default_backend("linux"), "docker")
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("rg") and
+                         Path("/usr/bin/sandbox-exec").exists(), "macOS native terminal")
+    async def test_native_terminal(self):
+        from native_runner import Terminal, terminal
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            app = root / "sandbox/app"
+            app.mkdir(parents=True)
+            (root / "private").write_text("private marker")
+            terminal.prepare_shell(app)
+            env = Terminal(app)
+            async def bash(command):
+                return await env.exec(command, "/app", 60)
+            self.assertEqual((await bash("echo hello > visible")).return_code, 0)
+            self.assertEqual((await bash("cat visible")).stdout, "hello\n")
+            denied = await bash("cat ../../private")
+            self.assertNotEqual(denied.return_code, 0)
+            self.assertNotIn("private marker", denied.stdout)
+            self.assertNotEqual((await bash("echo bad > ../../private")).return_code, 0)
+            self.assertEqual((root / "private").read_text(), "private marker")
+            model = AsyncMock()
+            model.chat.completions.create.side_effect = [reply(1), reply(0)]
+            await play(model, "fixture", None, "Test", env, AgentContext())
+            request = model.chat.completions.create.call_args.kwargs
+            self.assertIn(str(app), request["messages"][2]["content"])
+
     async def test_limits(self):
         model = AsyncMock()
         model.chat.completions.create.side_effect = [reply(1), reply(24)]

@@ -1,6 +1,6 @@
 # OpenWorld Bench · 294 tasks
 
-[Start a remote evaluation](../games/openworld/ai/bench/README.md) with a free preflight, a Docker oracle check and the optional host-side chat adapter.
+[Start a remote evaluation](../games/openworld/ai/bench/README.md) with the same command on either host. The controller selects **sandbox-exec on macOS** and **Docker on Linux**. The plan prints the backend before execution. Use `--backend docker` on a Mac for Harbor container trials.
 
 Use the [active shortlist](../games/openworld/ai/bench/openworld-bench-shortlist.json) for every new run. The original [324-task release](bench-324.md) at `0531895b` used different instructions, different task selection and binary visual grading. Report its results separately.
 
@@ -39,12 +39,12 @@ Report the exact revision used. The [archived results](../games/openworld/ai/ben
 
 ## 2. Terminal protocol
 
-Use the same agent adapter and tool description for each model. The controller authenticates the model outside the task container. For each task, start a fresh conversation, an empty history and the task's pinned image. Keep the environment offline during the trial. Image construction may require GitHub and npm access.
+Use the same agent adapter and tool description for each model. The controller authenticates the model outside the task sandbox. For each task, start a fresh conversation, an empty history and a workspace at the task's pinned game revision. Keep the environment offline during the trial. Image construction may require GitHub and npm access.
 
-- Offer one Bash tool on all tracks. Start every command in the writable `/app` workspace. Files persist between calls. The agent may read, search, write scripts, edit files, and run visible checks and tests. It may not read hidden materials, access a network, call other agents or use a second model.
+- Offer one Bash tool on all tracks. Start every command in the writable `/app` workspace. On macOS this denotes the current task directory. Use relative paths there. Files persist between calls. The agent may read, search, write scripts, edit files, and run visible checks and tests. It may not read hidden materials, access a network, call other agents or use a second model.
 - The short terminal comparison permits 24 Bash calls, 60 seconds per call, 24,000 characters of output per call and 900 seconds for the entire attempt, subject to any smaller task limits. Count calls even when they fail. One call can execute a script. Record model ID, effort, adapter, call count, time, input and output tokens and any cost estimate. Report missing usage as unknown. Keep different budgets and adapters in separate tables.
 - Collect the final disk state once when the agent finishes or exhausts the budget. Do not grade the final message as a patch. No verifier feedback or revisions are allowed. Keep a valid submission even if the agent reaches the limit. Record infrastructure failures separately. Never choose among several valid runs.
-- Each task declares 2 CPUs, 4 GiB memory and 10 GiB storage. Build from its own Dockerfile. The native development harness is useful for smoke tests but cannot establish container equivalence.
+- Each task declares 2 CPUs, 4 GiB memory and 10 GiB storage. Harbor builds the task Dockerfile for container trials. The macOS backend uses separate native workspaces, with no container resource quotas. Report the backend and adapter with each score and keep their results separate.
 
 | Track | Starter material | Paths collected from /app |
 |---|---|---|
@@ -57,7 +57,7 @@ The host copies only the declared artifacts into a fresh verifier environment. E
 
 ## 3. Run and check
 
-For each listed task, run the terminal adapter against the package using Harbor or a runner implementing the same isolation and artifact contract. Use the package's `tests/test.sh` in the separate verifier. For visual packages, finish the host-side step below before aggregating. The generic native `bench grade` command and historical provider flags do not implement the deferred Terra step. The native `bench validate` command checks trusted fixtures for development. It is not the model evaluation command.
+For each listed task, run the terminal adapter against the package using Harbor or a runner implementing the same isolation and artifact contract. Harbor runs `tests/test.sh` in the separate verifier. The macOS runner calls the pinned grading code in a fresh workspace after copying only the declared outputs. For Code it uses the package's hidden tests, Vitest and original test labels. For visual packages, finish the host-side step below before aggregating. The generic native `bench grade` command and historical provider flags do not implement the deferred Terra step. The native `bench validate` command checks trusted fixtures for development. It is not the model evaluation command.
 
 Keep each task's output in a private directory named by track and ID. An example is `$RUN/art/armor-quiver/` containing the verifier files and, after review, `terra.json`. Use a fresh run root for every model and effort. After grading, run:
 

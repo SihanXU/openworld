@@ -246,12 +246,12 @@ def starter(parent, app):
             shutil.rmtree(p)
 
 
-def submit(d, t, parent, model, effort):
+def submit(d, t, parent, model, effort, initialize=starter):
     a = d / "sandbox" / "app"
     a.parent.mkdir()
     chan = d / "channel"
     chan.mkdir()
-    starter(parent, a)
+    initialize(parent, a)
     prepare_shell(a)
     stop = threading.Event()
     th = threading.Thread(
@@ -294,19 +294,15 @@ def submit(d, t, parent, model, effort):
     print("Output tokens:", usage.get("output_tokens"))
 
 
-def grade(d, t, parent):
-    a = d / "sandbox/app"
-    ver = d / "ver"
-    w = ver / "app"
-    ver.mkdir()
-    starter(parent, w)
+def transfer(a, w, t):
     for sub in read(t / "meta.json")["artifacts"]:
         rel = sub.removeprefix("/app/")
         p = a / rel
         if p.resolve() != p:
             raise ValueError("Unexpected artifact link")
         if not p.is_dir():
-            shutil.rmtree(w / rel)
+            if (w / rel).exists():
+                shutil.rmtree(w / rel)
             continue
         for f in p.rglob("*"):
             if (
@@ -321,6 +317,14 @@ def grade(d, t, parent):
         dest.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["cp", "-cR", p, dest], check=True)
 
+
+def grade(d, t, parent):
+    a = d / "sandbox/app"
+    ver = d / "ver"
+    w = ver / "app"
+    ver.mkdir()
+    starter(parent, w)
+    transfer(a, w, t)
     result = verify(w, t, ver)
     save(d / "result.json", result)
     counts, changed = audit(d, read(t / "tests/code.json"), t.name)

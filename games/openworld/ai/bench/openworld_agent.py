@@ -108,6 +108,7 @@ class OpenWorldAgent(BaseAgent):
         pass
 
     async def run(self, instruction, environment, context):
+        instruction += getattr(environment, "path_note", "")
         endpoint = api_base()
         async with AsyncOpenAI(base_url=endpoint, api_key=os.environ["OW_API_KEY"],
                                max_retries=0) as client:
