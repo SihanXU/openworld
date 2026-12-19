@@ -95,4 +95,6 @@ Read `terra.json.reward` for a scored or program-failed task. A pending task has
 
 ## Report results
 
+The [results directory](../games/openworld/ai/bench/results) contains the bilingual offline Fieldbook, the nine-model terminal comparison, the Terra High Art reviews and per-task CSVs. It also documents the native adapter and the distinction between raw and reviewed Code scores. Keep these files outside all candidate environments.
+
 Report each track as 100 times the mean of its task rewards, with measured and expected counts. For a complete run the Fieldbook also displays 100 times the sum of the 294 rewards divided by 294. Content includes the ten maps. Do not average the four track means. Mark partial coverage and keep pending tasks out of the denominator. Never treat a partial mean as a complete run.
