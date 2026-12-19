@@ -1,7 +1,7 @@
 // Base ontology: terrains, statuses, elements, visual effects and the type tree
 // for actors and fixtures. Item types come from the catalogue in items.ts.
 
-import { APPEAR_TICK, CRAFTSPERSON, TICKS_PER_DAY, type Cond, type Ontology, type StageDef, type StatusDef, type TerrainDef, type TypeDef } from '@openworld/engine'
+import { APPEAR_TICK, CRAFTSPERSON, TICKS_PER_DAY, TICKS_PER_HOUR, type Cond, type Ontology, type StageDef, type StatusDef, type TerrainDef, type TypeDef } from '@openworld/engine'
 import { HUNGER_EFFECT_EVERY, HUNGER_EVERY, HUNGRY_BELOW, HUNGRY_PACE } from '@openworld/modules'
 // the engine's official modules this game uses (docs/engine-split.md S3): loading them registers them
 import '@openworld/modules'
@@ -883,8 +883,8 @@ export function buildOntology(): Ontology {
       // the Held Ground's water (water.ts): a rain barrel looks each hour whether it rains on it; a sprinkler sprays each
       // morning (kept: one on a ground one was away from sprays once on one's return)
       { name: 'rain', every: TICKS_PER_DAY / 24, host: { type: 'fixture/farm/rain_barrel' } },
-      // the story counts the days to the Held Ground's market day (market.ts: the pilgrim pedlar every third day)
-      { name: 'market', every: TICKS_PER_DAY, host: 'story' },
+      // the story counts at midnight (market.ts), since the daily clock's own beat falls at dawn
+      { name: 'market', every: TICKS_PER_HOUR, host: 'story' },
       { name: 'morning', every: TICKS_PER_DAY, kept: true, host: { type: 'fixture/farm/sprinkler' } },
       // the night's walkers crumble at dawn (their own)
       { name: 'dawn', every: 5, host: { type: 'actor', tags: ['nightborn'] } },

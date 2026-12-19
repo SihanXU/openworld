@@ -11,7 +11,8 @@ export const ezra: PersonDef = {
   tags: ['devout'],
   name: { en: 'Brother Ezra', zh: '以斯拉修士' },
   gender: 'male',
-  look: { parts: { hair: 'hair.thin', face: 'face.weary', outfit: 'outfit.travel', beard: 'beard.stubble' }, colors: { hair: 'umber', eyes: 'hazel', skin: 'warm', 'outfit.1': 'undyed', 'outfit.2': 'linen', 'outfit.3': 'leather' } },
+  // barefoot on purpose (docs/logs/0025): a penitent walks the road unshod; the generator had already drawn him so
+  look: { parts: { hair: 'hair.thin', face: 'face.weary', outfit: 'outfit.travel', beard: 'beard.stubble', shoes: null }, colors: { hair: 'umber', eyes: 'hazel', skin: 'warm', 'outfit.1': 'undyed', 'outfit.2': 'linen', 'outfit.3': 'leather' } },
   age: 37,
   temperament: { personality: 'earnest', manner: 'plain', social: 'reserved', outlook: 'hopeful' },
   ties: {},

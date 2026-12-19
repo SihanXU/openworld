@@ -21,3 +21,6 @@ verified, and what is left or waits for the team.
 | 0013 | [E: a ground for each Seal (design)](0013-design-a-ground-for-each-seal.md) | design, for discussion |
 | 0014 | [F: the Hall of the Bearers (design)](0014-design-the-hall-of-the-bearers.md) | design, for discussion |
 | 0015 | [Round one reviewed: fixes after the first real test run](0015-round-one-review-fixes.md) | fixes |
+| 0016 | [Gisela's boots, and an art brief for the round's placeholders](0016-gisela-boots-and-the-art-brief.md) | fix |
+| 0017 | [Round two: the ground runs itself (plan)](0017-round-two-plan-the-ground-runs-itself.md) | plan |
+| 0023 | [D3: Gisela's pack grows with the road](0023-gisela-s-pack-grows-with-the-road.md) | change |

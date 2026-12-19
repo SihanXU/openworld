@@ -477,6 +477,17 @@ export const HAVEN_STORY: StepDef[] = [
     ],
   },
   {
+    // Gisela's first market day (docs/logs/0009, 0025): the first time one comes near her, she says who she is, and gives
+    // a seedling from her pack, the road's gift
+    id: 'gisela_first',
+    when: { map: HAVEN_MAP, near: { type: 'actor/person/peddler', r: 3 }, after: 'haven_first' },
+    script: [
+      say('npc.gisela', "You must be the one the old knight holds this ground for. I am Gisela. I walk the pilgrim roads, all of them, and I have since I was a girl behind my father. He showed me the way in. I come every third day. Salt, honey, seedlings, news. Whatever you grow here, I will buy, if the road can use it.", '你就是那位老骑士替他守着这片地的人吧。我叫吉瑟拉，走朝圣路的，哪条路都走，从小跟在我父亲后头走到现在。是他给我指了进来的路。我每三天来一趟。盐、蜂蜜、树苗、消息都有。你这里种出来的东西，路上用得着的，我都收。', 'happy'),
+      say('npc.gisela', 'Here. The first seedling is the road\'s, not mine to sell. Plant it where nobody walks.', '拿着。头一棵树苗是路上送的，不算我卖的。种在没人踩的地方。'),
+      { give: 'item/seed/apple' },
+    ],
+  },
+  {
     // The first time in the Held Ground: the knight, unhelmed, keeps it.
     id: 'haven_first',
     when: { map: HAVEN_MAP },

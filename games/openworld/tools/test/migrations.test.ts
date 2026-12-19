@@ -64,6 +64,44 @@ describe('the Held Ground\'s plots and Firstlight\'s loom in an older save', () 
 })
 
 describe('the merchants of an older save', () => {
+  it('restores Gisela\'s rain tolerance when a save keeps her older tags', () => {
+    const { g, index, eng, w } = game()
+    eng.author(() => w.removeTag(w.get('npc.gisela')!, 'endures:wet'))
+    const saved = structuredClone(g.save())
+    expect(saved.state.chunks?.['@people']?.changed?.['npc.gisela']?.tags).not.toContain('endures:wet')
+    const loaded = Game.load(saved, index, onto, lib(), GAME.upgradeSave)
+    expect(loaded.engine.world.hasTag(loaded.engine.world.get('npc.gisela')!, 'endures:wet')).toBe(true)
+  })
+
+  it('a pedlar\'s goods that wait for the road come into her pack the morning after their chapter opens, an older save\'s list taking them in (docs/logs/0023)', () => {
+    const { g, index, eng, w } = game()
+    const gisela = w.get('npc.gisela')!
+    const now = String(w.prop(gisela, 'stock'))
+    expect(now).toContain('item/material/salt/redmarch_red_salt*2@world.ch2')
+    // carried from the start: only what waits for nothing
+    const has = (type: string) => (gisela.contents ?? []).filter((id) => w.get(id)?.type === type).length
+    expect(has('item/material/salt/frostfang_sea_salt')).toBe(2)
+    expect(has('item/material/salt/redmarch_red_salt')).toBe(0)
+    // as a save from before kept it (round one's list: nothing that waits), and its layout fact unset
+    eng.author(() => {
+      w.setProp(gisela, 'stock', now.split('|').filter((part) => !part.includes('@')).join('|'))
+      w.setFact(STOCK_LAYOUT, false)
+    })
+    eng.author(() => migrateStock(g, index))
+    expect(String(w.prop(gisela, 'stock')).split('|').sort()).toEqual(now.split('|').sort())
+    const morning = () => {
+      eng.author(() => w.setProp(gisela, 'restocked', -1))
+      eng.queue({ kind: 'time/period', host: { e: 'npc.gisela' }, roles: {}, params: { name: 'morning' }, origin: 'world' })
+    }
+    morning()
+    expect(has('item/material/salt/redmarch_red_salt')).toBe(0)
+    eng.author(() => w.setFact('world.ch2', true))
+    morning()
+    expect(has('item/material/salt/redmarch_red_salt')).toBe(2)
+    expect(has('item/material/wool/redmarch_fat_tail_fleece')).toBe(2)
+    expect(has('item/material/salt/tithe_rock_salt')).toBe(0)
+  })
+
   it('one who traded before keeps what it sold and sells what it sells now (every kind, at least as many); its next restock brings them', () => {
     const { g, index, eng, w } = game()
     const marta = w.get('npc.marta')!

@@ -5012,20 +5012,44 @@ req('H8', "the Held Ground's market day: every third day, once the ground is one
   expect(def.trade!.fence).toBeUndefined()
   const gisela = w.get('npc.gisela')!
   expect(w.hasTag(gisela, 'merchant')).toBe(true)
-  // the story counts the days: nothing before the knight falls; then every third midnight is a market day
-  const midnight = () => f.eng.queue({ kind: 'time/period', host: { e: 'story' }, roles: {}, params: { name: 'market' }, origin: 'world' })
-  midnight()
+  // Use the clock itself: midnight changes the count, and dawn of the same day never changes it again.
+  const crossHour = (day: number, hour: number) => {
+    w.state.tick = tickAt(day, hour) - 1
+    f.eng.tick()
+  }
+  const firstDay = w.calendar().day + 1
+  crossHour(firstDay, 0)
   expect(w.fact('haven.market') ?? 0).toBe(0)
+  expect(w.fact('haven.marketDays')).toBeUndefined()
   author(f, () => w.setFact('sins.defeated.alberic', 1))
   const days: number[] = []
-  for (let i = 0; i < 6; i++) (midnight(), days.push(Number(w.fact('haven.market') ?? 0)))
-  expect(days).toEqual([0, 0, 1, 0, 0, 1])
-  // a market day's morning on the Held Ground: she is there, by the stall
-  author(f, () => w.setFact('haven.market', 1))
-  setHour(f, w.calendar().day + 1, 7.5)
+  for (let day = firstDay + 1; day <= firstDay + 6; day++) {
+    crossHour(day, 0)
+    days.push(Number(w.fact('haven.market') ?? 0))
+    const count = w.fact('haven.marketDays')
+    crossHour(day, 6)
+    expect.soft(w.fact('haven.marketDays')).toBe(count)
+  }
+  expect.soft(days).toEqual([0, 0, 1, 0, 0, 1])
+  // Wait in the camp through opening time. Entering after seven would skip the scheduled arrival.
+  expect(w.fact('haven.market')).toBe(1)
+  const marketDay = w.calendar().day
+  w.weather = [{ day: marketDay, weather: 'rain' }]
+  setHour(f, marketDay, 6.5)
   stand(f, HAVEN.heart[0] + 3, HAVEN.heart[1] + 3, 'up', 'haven')
-  ticks(f, 1300, () => w.posOf(gisela)?.map === 'haven')
+  ticks(f, 2)
+  expect(w.posOf(gisela)?.map).toBe('offstage')
+  crossHour(marketDay, 7)
+  ticks(f, 60, () => w.posOf(gisela)?.map === 'haven')
   expect(w.posOf(gisela)?.map).toBe('haven')
+  // the first time one comes near her (after the knight's welcome), she says who she is and gives a seedling (docs/logs/0025)
+  author(f, () => w.setFact('seen.haven_first', 1))
+  const seeds = () => (w.player.contents ?? []).filter((id) => w.get(id)?.type === 'item/seed/apple').length
+  const before = seeds()
+  const at = w.posOf(gisela)!
+  stand(f, at.x, at.y + 1, 'up', 'haven')
+  expect(ticks(f, 600, () => { f.eng.story.advance(); return !!w.fact('seen.gisela_first') && !w.scene })).toBe(true)
+  expect(seeds()).toBe(before + 1)
 })
 
 req('H2', "the homestead: Alberic's stall sells seeds, fertilizer, feed, beasts in crates and bait for Dawnmarks and buys back what one grows, raises and catches; a fed cow gives milk to a bucket once a day; a crated hen set down walks out; a rod made at hand, baited, fishes the pond", [

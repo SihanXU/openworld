@@ -12,11 +12,12 @@ export const gisela: PersonDef = {
   id: 'npc.gisela',
   role: 'peddler',
   essential: true,
-  // she walks the roads: never asked to move to a home ground (content social.ts residence)
-  tags: ['storybound'],
+  // She keeps the market in the rain and cannot be invited to settle away from her road.
+  tags: ['storybound', 'endures:wet'],
   name: { en: 'Gisela', zh: '吉瑟拉' },
   gender: 'female',
-  look: { parts: { hair: 'hair.tied', face: 'face.bright', outfit: 'outfit.travel', hat: null, beard: null }, colors: { hair: 'chestnut', eyes: 'leaf', skin: 'warm', 'outfit.1': 'russet' } },
+  // ankle boots pinned: she walks the roads, and the generator's small chance of none left her barefoot (docs/logs/0016)
+  look: { parts: { hair: 'hair.tied', face: 'face.bright', outfit: 'outfit.travel', shoes: 'shoes.boots', hat: null, beard: null }, colors: { hair: 'chestnut', eyes: 'leaf', skin: 'warm', 'outfit.1': 'russet' } },
   age: 46,
   temperament: { personality: 'warm', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
   ties: { 'npc.alberic': 'the old knight who showed her the way in' },
@@ -31,6 +32,20 @@ export const gisela: PersonDef = {
       ['item/material/wool/frostfang_island_fleece', 2],
       ['item/food/wine/holy_spiced_wine', 1],
       ['item/food/apple/holy_candied_apple', 2],
+      // the road grows (docs/logs/0023): as each chapter's end opens the next region, its salt, honey and the like come
+      // into her pack from the next morning
+      ['item/material/salt/redmarch_red_salt', 2, 'world.ch2'],
+      ['item/food/honey/redmarch_thistle_honey', 1, 'world.ch2'],
+      ['item/material/wool/redmarch_fat_tail_fleece', 2, 'world.ch2'],
+      ['item/material/salt/tithe_rock_salt', 2, 'world.ch3'],
+      ['item/food/honey/tithe_clover_honey', 1, 'world.ch3'],
+      ['item/food/apple/tithe_dried_apple_rings', 2, 'world.ch3'],
+      ['item/food/honey/palefen_fen_honey', 1, 'world.ch4'],
+      ['item/material/herb/palefen_bog_myrtle', 2, 'world.ch4'],
+      ['item/material/wax/palefen_moth_wax', 2, 'world.ch4'],
+      ['item/food/honey/altar_abbey_honey', 1, 'world.ch5'],
+      ['item/material/wool/altar_highland_wool', 2, 'world.ch5'],
+      ['item/material/herb/altar_hyssop', 2, 'world.ch5'],
     ],
   },
   purse: 120,
@@ -45,7 +60,7 @@ export const gisela: PersonDef = {
     ],
   },
   lines: [
-    line('greeting:first', "You must be the one the old knight holds this ground for. I am Gisela. I walk the pilgrim roads, all of them, and I have since I was a girl behind my father. He showed me the way in. I come every third day. Salt, honey, seedlings, news. Whatever you grow here, I will buy, if the road can use it.", '你就是那位老骑士替他守着这片地的人吧。我叫吉瑟拉，走朝圣路的，哪条路都走，从小跟在我父亲后头走到现在。是他给我指了进来的路。我每三天来一趟。盐、蜂蜜、树苗、消息都有。你这里种出来的东西，路上用得着的，我都收。', { once: true, mood: 'happy' }),
+    // (her first words are the scene of her first market day, with a seedling: tools/src/demo/quest/chapter1.ts gisela_first, docs/logs/0025)
     line('chat', 'On the north road there is a widow who leaves a lamp in her window for whoever is still walking after dark. I have never once needed it. I am glad of it every time.', '北边那条路上有个寡妇，天黑以后总在窗口留一盏灯，给还在赶路的人。我一次也没用上过，可每回看见都觉得心里暖。'),
     line('chat', 'I carry more letters than goods some months. Nobody pays for a letter. I carry them anyway. Somebody is waiting at the other end.', '有几个月，我背的信比货还多。送信是没人给钱的，我照样背着。另一头总有人在等。'),
     line('chat', 'When someone cannot pay, I write their name in this book and tell them to pay me next time. Most of them do. The ones who do not, I stop writing down.', '有人付不起钱，我就把名字记在这本子上，跟他说下回再给。大多数人都会给。那些没给的，我后来也就不记了。'),
