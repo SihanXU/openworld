@@ -3,6 +3,8 @@
 [![check](https://github.com/SihanXU/openworld/actions/workflows/check.yml/badge.svg)](https://github.com/SihanXU/openworld/actions/workflows/check.yml)
 [![wiki](https://github.com/SihanXU/openworld/actions/workflows/wiki.yml/badge.svg)](https://github.com/SihanXU/openworld/actions/workflows/wiki.yml)
 
+**[Run OpenWorld Bench](games/openworld/ai/bench/README.md)** · 294 tasks · [Scoring and visual review](docs/bench.md)
+
 ![A cathedral in the game's capital city](docs/figures/readme/sunwell-abbey.webp)
 
 OpenWorld is a pixel-art open-world RPG that runs in the browser, together with the engine and editor it is built

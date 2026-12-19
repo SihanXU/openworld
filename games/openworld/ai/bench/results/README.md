@@ -2,6 +2,8 @@
 
 [Evaluation protocol](../../../../../docs/bench.md) · [Task snapshot](https://github.com/SihanXU/openworld/tree/5d1c71e43f22aefa36b567613447ec4d11a2e43c/games/openworld/ai/bench/tasks)
 
+The Fieldbook and scores preserve the linked task snapshot. The active Rule, Art and Content instructions have since changed.
+
 Download either HTML file and open it locally. Each works offline. The [bilingual Fieldbook](OpenWorld-Fieldbook.html) covers 294 tasks. The [Code and Art report](OpenWorld-Code-Art-High.html) lets you inspect each score, the terminal comparison, submitted artwork and individual visual decisions. Both reports are for readers. Keep the entire results directory outside every candidate workspace.
 
 ## Sol and Luna

@@ -2,6 +2,8 @@
 
 Follow the working agreements and architecture in `CLAUDE.md`. Converse in Chinese; keep repository code, comments, and documentation in English. Do not commit, push, or open a PR unless the user asks.
 
+For OpenWorld Bench evaluations, start with [the controller guide](games/openworld/ai/bench/README.md). Run the offline checks first. Keep the checkout and credentials outside the candidate sandbox.
+
 ## Find the right layer first
 
 - Runtime state, events, rules, save/load, admission and replay: `packages/engine`.

@@ -4,10 +4,24 @@ Hang the Red Host's red banner from a crossbar on its pole. Show a white pillar 
 
 Draw a 16x32 pixel picture of **standard of the Red Host** (type `fixture/standard/red`: fixture > standard; tags: readable). Each tile is 16 pixels square. Its picture is one tile wide and 32 pixels tall, with its foot on the bottom edge and the rest standing up over the tiles behind it.
 
-## File format and review
+## What to submit
 
-Save one file, either `out/red-standard.png` or `out/red-standard.json`. Use a transparent background. PNG files must be non-interlaced 8-bit RGBA. For JSON, use a `grid` array of strings, one per row and one character per pixel. Use `.` for transparency and a `palette` object mapping each other character to a `#rrggbb` color.
+Save one file, either `out/red-standard.png` or `out/red-standard.json`. Use a transparent background. If both formats exist, the PNG takes precedence. PNG files must be non-interlaced 8-bit RGBA. For JSON, use a `grid` array of strings, one per row and one character per pixel. Use `.` for transparency and a `palette` object mapping each other character to a `#rrggbb` color.
 
-Match the pixel art in `style/` and follow `ART.md` and `RULES.md`.
+## Pixel requirements
 
-Your picture is first held to the rules in `RULES.md`: exactly 16x32 pixels, between 104 and 460 of them drawn, 5 to 14 colours, and the rest of that file. A reviewer then compares it with the pictures in `style/` and with the game's own drawing of the same thing, which you are not shown.
+- Size: exactly 16x32 pixels.
+- Alpha: every pixel is fully transparent or fully opaque. A pixel is drawn when it is opaque.
+- Ground: between 104 and 460 of the 512 pixels are drawn. The rest is transparent: no frame, no backdrop.
+- Palette: between 5 and 14 colours among the drawn pixels.
+- Silhouette: the largest connected part (pixels that touch, corners included) holds at least 90% of the drawn pixels.
+- Your own drawing: a copy of a picture in `style/` is refused. A picture is a copy when 90% or more of the pixels drawn in it or in the shown picture are drawn in both, in the same colour.
+
+## How it should look
+
+Use the examples in `style/` to match the game. After the file checks, a reviewer compares your work with those examples and the hidden original.
+
+- The thing is recognisable at this size without its name.
+- It belongs with the pictures in `style/`: the same pixel scale, the same weight of outline, the same number of shades per material, colours of the same family.
+- Only the thing asked for, on an empty ground: no frame, no badge, no backdrop, no lettering.
+- A deliberate drawing: no stray pixels or noise.

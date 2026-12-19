@@ -1,5 +1,7 @@
 # OpenWorld Bench · 294 tasks
 
+[Start a remote evaluation](../games/openworld/ai/bench/README.md) with a free preflight, a Docker oracle check and the optional host-side chat adapter.
+
 Use the [active shortlist](../games/openworld/ai/bench/openworld-bench-shortlist.json) for every new run. The original [324-task release](bench-324.md) at `0531895b` used different instructions, different task selection and binary visual grading. Report its results separately.
 
 **Visual judge: GPT-6.1 Terra (`gpt-6.1-terra`), High effort.** Use this judge for every candidate, including DeepSeek. Only the 93 Art tasks and 10 Content maps require it, and only after program checks pass. The other 191 tasks use program checks alone.
@@ -23,6 +25,18 @@ The [tasks directory](../games/openworld/ai/bench/tasks) contains 61 Rule, 40 Co
 
 Each listed path is a standalone Harbor package. Give the runner the path and give the candidate only the English `instruction.md` and that task's starter environment. Never mount the checkout in the candidate container. This is a public repository, so runtime isolation cannot exclude prior exposure.
 
+### Self-contained instructions
+
+Use the English instruction once. It already includes the relevant writing or drawing rules. Art and Content starter directories omit duplicate Markdown guides. Give the model the same terminal access as before. There is no required search or self-test.
+
+- Rule uses the game's no-tool `briefOf` selection with the held-out rule removed. The instruction includes the event, current roles and properties, missing branch, up to four related rules, a short patch guide and the required replay outcomes. Large examples omit their trees. The benchmark still collects rule files and grades one submission. It does not run the live game's repair loop.
+- Art includes the file format, pixel limits, set constraints and review criteria. Candidates can inspect `style/` for visual examples.
+- Content includes the design constraints, tables and file format. Maps and crops keep their examples and data files available for lookup. Code still uses the historical game checkout.
+
+To verify the embedded Rule context against the game, run `node --import tsx games/openworld/ai/bench/rule_brief.mjs` from the repository root. Pass `--write` to refresh just those context sections. Keep the game inputs aligned with the task pin when regenerating.
+
+Report the exact revision used. The [archived results](../games/openworld/ai/bench/results/README.md) predate this instruction change. Do not attribute those scores to the new prompts.
+
 ## 2. Terminal protocol
 
 Use the same agent adapter and tool description for each model. The controller authenticates the model outside the task container. For each task, start a fresh conversation, an empty history and the task's pinned image. Keep the environment offline during the trial. Image construction may require GitHub and npm access.
@@ -36,8 +50,8 @@ Use the same agent adapter and tool description for each model. The controller a
 |---|---|---|
 | Rule | Incident, rule format, cases, ontology, existing data and validator | `rules/patch`, `types`, `statuses` |
 | Code | Historical source tree, visible tests and installed dependencies at the task's parent revision | `packages`, `games` |
-| Content | Task-specific handbook, crop files, map examples or empty workspace as specified | `out` |
-| Art | Art guide and style samples | `out` |
+| Content | Maps and crops include examples and game data. The 70 design tasks start with an output directory. NPC tasks start empty. | `out` |
+| Art | Style samples in `style/` and an output directory | `out` |
 
 The host copies only the declared artifacts into a fresh verifier environment. Extra files outside those roots do not invalidate collected code. Only the verifier gets `tests/` after submission. Only the reference agent gets `solution/`. Keep the verifier logs private. The reference images and evaluation credentials must never enter the agent environment.
 

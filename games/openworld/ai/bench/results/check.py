@@ -17,6 +17,9 @@ from code_terminal import prompt_for
 from code_review import stable, SUITE
 
 RELEASE = "5d1c71e43f22aefa36b567613447ec4d11a2e43c"
+# SHA-256 of sorted task paths and stripped English instructions at RELEASE.
+# The archived Fieldbook must match that revision even as active prompts evolve.
+RELEASE_TEXT = "951a84c33a3b63ec7432f9231d8c5b9ce7f3ea32da44da70465e5681d771b1f6"
 EFFORTS = ("low", "medium", "high", "xhigh")
 
 
@@ -42,19 +45,18 @@ def fieldbook(roster):
         == {p.relative_to(BENCH).as_posix() for p in roster}
     )
     used = set()
-    for card in cards:
+    digest = hashlib.sha256()
+    manuals = hashlib.sha256()
+    for card in sorted(cards, key=lambda c: c["path"]):
         task = BENCH / card["path"]
         assert card["path"] == "tasks/" + card["key"]
-        assert (
-            card["en"].strip() == (task / "instruction.md").read_text().strip()
-            and card["zh"].strip()
-        )
+        assert card["zh"].strip()
+        digest.update((card["path"] + "\0" + card["en"].strip() + "\0").encode())
         starter = task / "environment/workspace"
         if card.get("manual"):
-            assert (
-                card["manual"]["en"].strip()
-                == (starter / "HANDBOOK.md").read_text().strip()
-            )
+            # The historical handbook files are no longer in agent workspaces.
+            body = card["manual"]["en"].strip()
+            manuals.update((card["path"] + "\0" + body + "\0").encode())
         for name, value, *_ in card["refs"]:
             source = starter / name
             assert source.resolve().is_relative_to(starter.resolve())
@@ -65,6 +67,8 @@ def fieldbook(roster):
                 used.add(value)
             else:
                 assert value == json.loads(source.read_text())["map"]["rows"]
+    assert digest.hexdigest() == RELEASE_TEXT
+    assert manuals.hexdigest() == "5c783421ebd0e4bdbab53bd89208308920c27f2d874e2503155740ffe6e2b2cb"
     assert used == set(range(len(images)))
     return scores
 
