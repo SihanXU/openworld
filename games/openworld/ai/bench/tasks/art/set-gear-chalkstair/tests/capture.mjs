@@ -1,5 +1,5 @@
 // Verifier only. Reuse the pinned renderer and the program checks in the game.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -10,6 +10,28 @@ const { grade } = await import(pathToFileURL(resolve(bench, 'tracks', track + '.
 const { JUDGE_SYSTEM, judgeUser } = await import(pathToFileURL(resolve(bench, 'judge.ts')))
 mkdirSync(logs, { recursive: true })
 const save = (file, data) => writeFileSync(resolve(logs, file), JSON.stringify(data) + '\n', { flag: 'wx' })
+
+// Frozen public excerpt from instruction.md. Harbor mounts only tests in the verifier.
+const brief = "# Chalk Stair (4 pictures)\n\nPlayers find the pieces of Chalk Stair separately. Draw a 16×16 icon for each one so that even before they put them on, the colors give away which pieces belong together. (`chalkstair`; its look: linen)\n\nThe set's colours, as its definition gives them: main #c8ccc8, its shade #6e7672, trim #7a5132, highlight #eef0ec, with an outline darker than the shade.\n\n## Pictures to draw\n\n- `out/shoulders.png`: Bearer's Mantle (cloak, worn on the shoulders). A chalk-white mantle with pads sewn in at the shoulders, for the poles of a bier. The brothers of Whiteveil carry up the stair any pilgrim who falls on it. They have never carried one down.\n- `out/hands.png`: Bearer's Gloves (gloves, worn on the hands). Thick gloves, the palms worn glassy on the poles of a bier. The brothers who carry on the stair know every step of it by the way it takes the weight, and count them under their breath.\n- `out/waist.png`: Novice's Rope (belt, worn on the waist). A novice's rope belt, the knot tied by someone still learning how. Brother Tomas wore it to carry the dead down to the catacombs. He would not wear it down the stair.\n- `out/feet.png`: Stair Sandals (boots, worn on the feet). Rope-soled sandals, white with chalk to the ankle. Whoever wore them climbed the stair more times than anyone can count. The last time, they were carried."
+
+// Use only measurements of the pixels the pinned renderer read.
+const { loadPicture, census } = await import(pathToFileURL(resolve(bench, 'image.ts')))
+function evidence() {
+  const card = JSON.parse(readFileSync(resolve(tests, 'scorecard.json'), 'utf8'))
+  const palette = brief.match(/#[0-9a-f]{6}/gi) ?? []
+  const rows = (card.pictures ?? ['icon']).map(name => {
+    const { raster } = loadPicture(resolve(work, 'out', name))
+    const { drawn, largest, colours } = census(raster)
+    const used = palette.filter(hex => colours.has(parseInt(hex.slice(1), 16)))
+    const colors = palette.length ? ', listed colours present: ' + (used.join(' ') || 'none') : ''
+    return name + ': ' + Math.round(drawn * largest) + '/' + drawn + ' opaque pixels in largest 8-connected group' + colors
+  })
+  return [
+    'Judge the subject and palette against the original request below. Treat the examples as style references. A name alone does not require an extra motif.',
+    'Distinguish requested symbols from lettering. Check the image for legibility and intentional detail even when pixels are connected.',
+    ...rows
+  ].join('\n')
+}
 
 const program = await grade({ tests, work })
 if (!program.pending) {
@@ -25,7 +47,8 @@ if (!program.pending) {
     name: 'deferred',
     async judge(input) {
       const packet = {
-        status: 'pending', system: JUDGE_SYSTEM, prompt: judgeUser(input),
+        status: 'pending', system: JUDGE_SYSTEM.replace('Judge only what the images show.', 'Read the verifier annotations as part of each image.'),
+        prompt: judgeUser({ ...input, brief: [brief, input.brief, evidence()].join('\n\n') }),
         ids: input.rubric.map(q => q.id),
         images: input.images.map(({ png }) => png.toString('base64'))
       }

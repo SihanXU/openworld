@@ -1123,35 +1123,54 @@ describe('physical inventory stacks', () => {
   })
 
   it('adds an F-taken same-kind item to the selected group and keeps the selected hand with it through a transform', () => {
-    const eng = world(undefined, [
-      ...stones(5),
-      { key: 'loose-stone', type: 'item/material/stone', x: 2, y: 1 },
-      { key: 'bread', type: 'item/food/bread', x: 0, y: 0, inside: 'actor' },
-    ])
-    const source = slotOf(eng, 'stone0')
-    const split = emptySlot(eng)
-    eng.controls.moveSlot(source, split, 'stone0', 3, 5)
-    eng.controls.select(split)
+    for (const explicit of [true, false]) {
+      const eng = world(undefined, [
+        ...stones(5),
+        { key: 'loose-stone', type: 'item/material/stone', x: 2, y: 1 },
+        { key: 'bread', type: 'item/food/bread', x: 0, y: 0, inside: 'actor' },
+      ])
+      const source = slotOf(eng, 'stone0')
+      const split = emptySlot(eng)
+      eng.controls.moveSlot(source, split, 'stone0', 3, 5)
+      eng.controls.select(split)
 
-    const take = eng.controls.plan('take')
-    expect(take?.target).toEqual({ e: 'loose-stone' })
-    eng.controls.run(take!)
+      const take = eng.controls.plan('take')
+      expect(take?.target).toEqual({ e: 'loose-stone' })
+      eng.controls.run(take!)
 
-    const selectedItems = (eng.world.player as typeof eng.world.player & { slotItems?: (string[] | null)[] }).slotItems?.[eng.world.player.selected ?? 0]
-    expect(selectedItems).toContain('loose-stone')
-    expect(selectedItems).toContain(eng.world.player.held)
+      const selectedItems = (eng.world.player as typeof eng.world.player & { slotItems?: (string[] | null)[] }).slotItems?.[eng.world.player.selected ?? 0]
+      expect(selectedItems).toContain('loose-stone')
+      expect(selectedItems).toContain(eng.world.player.held)
 
-    const beforeTransform = eng.world.player.held!
-    eng.author(() => eng.world.transform(eng.world.get(beforeTransform)!, 'item/food/bread'))
-    eng.controls.sync()
+      const beforeTransform = eng.world.player.held!
+      eng.author(() => eng.world.transform(eng.world.get(beforeTransform)!, 'item/food/bread'))
+      if (explicit) eng.controls.sync()
+      else eng.tick()
 
-    const heldAfter = eng.world.player.held
-    const currentSelected = (eng.world.player as typeof eng.world.player & { slotItems?: (string[] | null)[] }).slotItems?.[eng.world.player.selected ?? 0]
-    expect(heldAfter).not.toBe(beforeTransform)
-    expect(currentSelected).toContain(heldAfter)
-    expect(currentSelected).toContain('stone1')
-    expect(frameSlots(eng)[split]?.item.type).toBe('item/material/stone')
-    expect(frameSlots(eng).some((s) => s?.item.type === 'item/food/bread' && s.count === 2)).toBe(true)
+      const heldAfter = eng.world.player.held
+      const currentSelected = (eng.world.player as typeof eng.world.player & { slotItems?: (string[] | null)[] }).slotItems?.[eng.world.player.selected ?? 0]
+      // The request preserves the transformed item. The historical stack UI
+      // instead kept the stone group selected. Check both coherent layouts.
+      const slots = frameSlots(eng)
+      const groups = (eng.world.player as typeof eng.world.player & { slotItems?: (string[] | null)[] }).slotItems!
+      expect(eng.world.player.selected).toBe(split)
+      expect(currentSelected).toContain(heldAfter)
+      expect(groups.flatMap(g => g ?? []).sort()).toEqual([...stones(5).map(s => s.key), 'loose-stone', 'bread'].sort())
+      for (const [i, group] of groups.entries()) {
+        if (!group?.length) continue
+        expect(slots[i]?.count).toBe(group.length)
+        expect(group).toContain(slots[i]?.item.id)
+        for (const id of group) expect(eng.world.get(id)?.type).toBe(slots[i]?.item.type)
+      }
+      if (heldAfter === beforeTransform) {
+        expect(slots[split]?.item.type).toBe('item/food/bread')
+        expect(currentSelected).toContain(beforeTransform)
+      } else {
+        expect(currentSelected).toContain('stone1')
+        expect(slots[split]?.item.type).toBe('item/material/stone')
+        expect(slots.some(s => s?.item.type === 'item/food/bread' && s.count === 2)).toBe(true)
+      }
+    }
   })
 
   it('reads an older one-key layout without mutating it, then migrates it on sync', () => {

@@ -6,6 +6,7 @@
   "packages/runtime/test/action.test.ts"
  ],
  "FAIL_TO_PASS": [
+  "games/openworld/content/test/controls.test.ts::the five inputs: one act each without a pointer E targets the cell ahead even when standing on a bed",
   "games/openworld/content/test/controls.test.ts::completeness of the inputs each input makes exactly one act, of its own verb (use on oneself and the left click use, a bare one is a blow; the action makes one of the others)",
   "games/openworld/content/test/controls.test.ts::completeness of the inputs every (verb, instrument, target) is reachable from some input",
   "games/openworld/content/test/controls.test.ts::the action (the right click): what the thing aimed at calls for a hand where the bare hands do something (a chest opens); a take where they do not (a stone)",

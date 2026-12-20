@@ -1,8 +1,16 @@
 diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
-index 0691820f..bb3caade 100644
+index 0691820..7bf08cf 100644
 --- a/games/openworld/content/src/rules.ts
 +++ b/games/openworld/content/src/rules.ts
-@@ -358,7 +358,7 @@ const BODIES: Rule[] = [
+@@ -351,14 +351,14 @@ const BODIES: Rule[] = [
+       DO(remove('frozen'), { op: 'hurt', amount: { param: 'power', mul: 1.5 }, blow: true }, { op: 'foe' }, vfx('shatter')),
+       IF(
+         { param: { key: 'element', cmp: { ne: '' } } },
+-        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
++        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER, strikeApplied: true })),
+         DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit')),
+       ),
+     ),
    }),
    rule({
      id: 'element/actor',
@@ -11,21 +19,29 @@ index 0691820f..bb3caade 100644
      host: ACTOR,
      on: 'impulse/element',
      tree: IF(
-@@ -379,7 +379,7 @@ const BODIES: Rule[] = [
+@@ -379,7 +379,13 @@ const BODIES: Rule[] = [
        ),
        IF(
          param('element', 'water'),
 -        IF(tag('host', 'fiery'), IF({ param: { key: 'power', cmp: { gt: 0 } } }, DO({ op: 'hurt', amount: { param: 'power', mul: 1.2 } }, add('wet'), vfx('steam')), DO(add('wet'), vfx('steam'))), 'inherit'),
-+        IF(tag('host', 'fiery'), IF({ param: { key: 'power', cmp: { gt: 0 } } }, DO({ op: 'hurt', amount: { param: 'power' } }, add('wet'), vfx('steam')), DO(add('wet'), vfx('steam'))), 'inherit'),
++        // A strike already applied resistance to the full hit. Standalone
++        // element events still need to deal their own damage.
++        IF(tag('host', 'fiery'),
++          IF(all(not(param('strikeApplied', true)), { param: { key: 'power', cmp: { gt: 0 } } }),
++            DO({ op: 'hurt', amount: POWER }, add('wet'), vfx('steam')),
++            DO(add('wet'), vfx('steam'))),
++          'inherit'),
          IF(
            param('element', 'ice'),
            IF(tag('host', 'icy'), DO({ op: 'heal', amount: 2 }, vfx('frost')), 'inherit'),
-@@ -388,7 +388,7 @@ const BODIES: Rule[] = [
+@@ -388,7 +394,9 @@ const BODIES: Rule[] = [
              IF(
                has('host', 'wet'),
                DO(remove('wet'), add('electrified'), { op: 'hurt', amount: { param: 'power', mul: 0.8 } }, emit('element', { area: { radius: 2 } }, { element: 'lightning', power: 4 }, { chance: 0.9, filter: { status: ['wet'] } }), vfx('sparks')),
 -              IF(tag('host', 'charged'), NOTHING, IF(tag('host', 'construct'), DO({ op: 'hurt', amount: { param: 'power', mul: 0.5 } }, vfx('sparks')), DO(add('electrified'), vfx('sparks')))),
-+              IF(tag('host', 'charged'), NOTHING, IF(tag('host', 'construct'), DO({ op: 'hurt', amount: { param: 'power' } }, vfx('sparks')), DO(add('electrified'), vfx('sparks')))),
++              IF(tag('host', 'charged'), NOTHING, IF(tag('host', 'construct'),
++                IF(param('strikeApplied', true), DO(vfx('sparks')), DO({ op: 'hurt', amount: POWER }, vfx('sparks'))),
++                DO(add('electrified'), vfx('sparks')))),
              ),
              IF(param('element', 'wind'), DO({ op: 'step', away: 'source', tiles: 2 }, vfx('gust')), 'inherit'),
            ),

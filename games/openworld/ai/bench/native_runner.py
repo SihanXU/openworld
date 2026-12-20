@@ -134,6 +134,11 @@ def trial(job, path, task, info):
     terminal.transfer(app, work, path)
     if (tests / "capture.mjs").is_file():
         run([*node, tests / "capture.mjs", track, tests, work, logs], game)
+    elif track == "rule" and path.name in {"farm-harvest--berry-ripe", "farm-pick--berry-ripe"}:
+        # These portable package verifiers check inherited crop yield at both
+        # ticks. The historical CLI alone only checks explicit property writes.
+        run(["/bin/bash", tests / "test.sh"], game, BENCH_ROOT=str(game),
+            TESTS_DIR=str(tests), APP_DIR=str(work), LOG_DIR=str(logs))
     elif (tests / "card.json").is_file():
         with tempfile.NamedTemporaryFile(dir=game, suffix=".ts") as script:
             shutil.copyfile(tests / "verify.ts", script.name)

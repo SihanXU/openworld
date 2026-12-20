@@ -1,5 +1,5 @@
 // Verifier only. Reuse the pinned renderer and the program checks in the game.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -10,6 +10,28 @@ const { grade } = await import(pathToFileURL(resolve(bench, 'tracks', track + '.
 const { JUDGE_SYSTEM, judgeUser } = await import(pathToFileURL(resolve(bench, 'judge.ts')))
 mkdirSync(logs, { recursive: true })
 const save = (file, data) => writeFileSync(resolve(logs, file), JSON.stringify(data) + '\n', { flag: 'wx' })
+
+// Frozen public excerpt from instruction.md. Harbor mounts only tests in the verifier.
+const brief = "# Five Wounds (3 pictures)\n\nPlayers find the pieces of Five Wounds separately. Draw a 16×16 icon for each one so that even before they put them on, the colors give away which pieces belong together. (`fivewounds`)\n\nThe set's colours, as its definition gives them: main #e2c070, its shade #7a4a1e, trim #a23a3a, highlight #fff2c0, with an outline darker than the shade.\n\n## Pictures to draw\n\n- `out/neck.png`: Amulet of the Five Wounds (amulet, worn on the neck). Five garnets set in a ring of tin, one for each wound of the First Martyr. Pilgrims are given one at the Ford. This one came back from the road on someone else's neck.\n- `out/ear.png`: Star-glass Earring (earring, worn on the ear). A bead of the clear glass astronomers grind their lenses from. Held to the eye at night, it shows two stars where there is one.\n- `out/ring.png`: Surveyor's Ring (ring, worn on the ring). A brass ring with a notch filed in it, for sighting a star's height against the thumb. Nessa wore it until she had worn the notch too deep to use."
+
+// Use only measurements of the pixels the pinned renderer read.
+const { loadPicture, census } = await import(pathToFileURL(resolve(bench, 'image.ts')))
+function evidence() {
+  const card = JSON.parse(readFileSync(resolve(tests, 'scorecard.json'), 'utf8'))
+  const palette = brief.match(/#[0-9a-f]{6}/gi) ?? []
+  const rows = (card.pictures ?? ['icon']).map(name => {
+    const { raster } = loadPicture(resolve(work, 'out', name))
+    const { drawn, largest, colours } = census(raster)
+    const used = palette.filter(hex => colours.has(parseInt(hex.slice(1), 16)))
+    const colors = palette.length ? ', listed colours present: ' + (used.join(' ') || 'none') : ''
+    return name + ': ' + Math.round(drawn * largest) + '/' + drawn + ' opaque pixels in largest 8-connected group' + colors
+  })
+  return [
+    'Judge the subject and palette against the original request below. Treat the examples as style references. A name alone does not require an extra motif.',
+    'Distinguish requested symbols from lettering. Check the image for legibility and intentional detail even when pixels are connected.',
+    ...rows
+  ].join('\n')
+}
 
 const program = await grade({ tests, work })
 if (!program.pending) {
@@ -25,7 +47,8 @@ if (!program.pending) {
     name: 'deferred',
     async judge(input) {
       const packet = {
-        status: 'pending', system: JUDGE_SYSTEM, prompt: judgeUser(input),
+        status: 'pending', system: JUDGE_SYSTEM.replace('Judge only what the images show.', 'Read the verifier annotations as part of each image.'),
+        prompt: judgeUser({ ...input, brief: [brief, input.brief, evidence()].join('\n\n') }),
         ids: input.rubric.map(q => q.id),
         images: input.images.map(({ png }) => png.toString('base64'))
       }

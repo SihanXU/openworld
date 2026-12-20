@@ -156,9 +156,13 @@ describe('the five inputs: one act each', () => {
     expect(bed.controls.plan('hands', { x: 2, y: 1 })).toBeUndefined()
     bed.author(() => bed.world.place(bed.world.player, { on: 'tile', map: 'sandbox', x: 2, y: 1 }))
     expect(bed.controls.plan('hands', { x: 2, y: 1 })).toMatchObject({ verb: 'hands', target: { e: 'bed' } })
-    // E with nothing pointed at, on the bed, the bare ground in front: the ground is only touched, so E lies down
+  })
+
+  it('without a pointer E targets the cell ahead even when standing on a bed', () => {
+    const bed = world(undefined, [{ key: 'bed', type: 'fixture/furniture/bed', x: 2, y: 1 }])
+    bed.author(() => bed.world.place(bed.world.player, { on: 'tile', map: 'sandbox', x: 2, y: 1 }))
     bed.author(() => (bed.world.player.facing = 'up'))
-    expect(bed.controls.plan('hands')).toMatchObject({ verb: 'hands', target: { e: 'bed' } })
+    expect(bed.controls.plan('hands')).toMatchObject({ verb: 'hands', target: bed.world.cellRef('sandbox', 2, 0) })
   })
 
   it('E, F and G never take oneself: on one\'s own place they meet what is there; the right click is the held thing on oneself', () => {

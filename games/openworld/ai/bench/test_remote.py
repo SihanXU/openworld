@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as Obj
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from harbor.models.agent.context import AgentContext
 from harbor.models.task.task import Task
@@ -83,6 +83,28 @@ class TestRemote(unittest.IsolatedAsyncioTestCase):
         env.exec.side_effect = RuntimeError("Docker unavailable")
         with self.assertRaises(RuntimeError):
             await play(model, "fixture", None, "Test", env, AgentContext())
+
+    def test_native_berry_verifier(self):
+        from native_runner import trial
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for name in ("farm-harvest--berry-ripe", "farm-pick--berry-ripe"):
+                path = BENCH / "tasks/rule" / name
+                job = root / "jobs" / name
+                game = root / "game"
+                with patch("native_runner.source", return_value=game), \
+                     patch("native_runner.terminal.submit"), patch("native_runner.terminal.transfer"), \
+                     patch("native_runner.run") as run:
+                    def stub(argv, cwd, **env):
+                        if "workspace" in argv:
+                            work = Path(argv[-1])
+                            work.mkdir(exist_ok=True)
+                            (work / "validate.mjs").touch()
+                    run.side_effect = stub
+                    trial(job, path, Task(path), dict(adapter="codex", model="mock", effort="medium"))
+                    run.assert_called_with(["/bin/bash", path / "tests/test.sh"], game,
+                                           BENCH_ROOT=str(game), TESTS_DIR=str(path / "tests"),
+                                           APP_DIR=str(job / "ver/app"), LOG_DIR=str(job / "verifier"))
 
     def test_missing_packet(self):
         with tempfile.TemporaryDirectory() as tmp:

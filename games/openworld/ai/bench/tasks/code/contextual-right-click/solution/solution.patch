@@ -39,7 +39,7 @@ index bae3505f..799ac6c2 100644
    "music": { "village": "Audio/Musics/4 - Village.ogg", "interior": "Audio/Musics/5 - Peaceful.ogg" },
    "sfx": {
 diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
-index fcaac429..5e7fbd72 100644
+index fcaac42..58119ac 100644
 --- a/packages/engine/src/controls.ts
 +++ b/packages/engine/src/controls.ts
 @@ -6,8 +6,12 @@
@@ -226,7 +226,7 @@ index fcaac429..5e7fbd72 100644
      const a = this.aim(aim, key)
      if (!a) return undefined
      // the ceiling, chosen (never a default): a floor laid in it, or taken down — the one drawn at the
-@@ -397,16 +413,16 @@ export class Controls {
+@@ -397,16 +413,14 @@ export class Controls {
      // does not matter; the act's reach is the engine's)
      if (layer === CEILING) {
        const at = this.spot(aim && (aim.over ?? aim)) ?? a.at
@@ -234,19 +234,21 @@ index fcaac429..5e7fbd72 100644
 +      return key === 'put' || key === 'take' || (key === 'use' && this.buildsInHand()) ? this.planOn(key, at, this.ceilingOf(at), true) : undefined
      }
      const p = this.planAt(key, a.at, a.stack, layer)
-     // E with no spot pointed at (or the pointer beyond reach): the spot in front or toward the
-     // pointer — unless what is there has no answer of its own, or is only the ground touched, and
-     // what one stands on has one that does something (the bed one lies on, a place of the
-     // overworld; never the ground's "touched" itself)
+-    // E with no spot pointed at (or the pointer beyond reach): the spot in front or toward the
+-    // pointer — unless what is there has no answer of its own, or is only the ground touched, and
+-    // what one stands on has one that does something (the bed one lies on, a place of the
+-    // overworld; never the ground's "touched" itself)
 -    if (key === 'hands' && layer === 0 && !a.pointed && (!p || p.unknown || (!p.changes && this.ground(p.target)))) {
-+    if (key === 'hands' && !layer && !a.pointed && (!p || p.unknown || (!p.changes && this.ground(p.target)))) {
++    // With no pointer, E always acts in front. Only an out-of-reach pointer
++    // may fall back to an interaction underfoot.
++    if (aim && key === 'hands' && layer === undefined && !a.pointed && (!p || p.unknown || (!p.changes && this.ground(p.target)))) {
        const pos = this.w.posOf(this.w.player)
 -      const own = pos && this.planAt(key, pos, undefined, 0)
 +      const own = pos && this.planAt(key, pos, undefined)
        // what one stands on answers even when its answer changes nothing (a place the story has not opened
        // says why), where in front there is only the ground
        if (own && !own.unknown && (own.changes || ((!p || this.ground(p.target)) && !this.ground(own.target)))) return own
-@@ -419,25 +435,112 @@ export class Controls {
+@@ -419,25 +433,112 @@ export class Controls {
     * person on their round, a creature) stays the target while the key still reaches them. What the
     * label said is what happens; a bread offered to the merchant is not set down where he stood.
     */
@@ -363,7 +365,7 @@ index fcaac429..5e7fbd72 100644
    // ---------------------------------------------------------------- running
  
    /** Answering a question: its plan passed the lesson's gate when it was asked. */
-@@ -513,12 +616,12 @@ export class Controls {
+@@ -513,12 +614,12 @@ export class Controls {
    }
  
    /** The inventory's context menu: a key's act on an item in the bag (or in an open chest). */

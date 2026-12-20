@@ -70,9 +70,11 @@ describe('elemental affinities', () => {
   })
 
   it('a reaction is weighed once: water on a fire slime, lightning on a golem, each by its resistance alone', () => {
+    // Measure the total HP loss from one strike, including its reaction.
     const plain = strike(`${C}/slime/green_slime`).lost
-    expect(strike(`${C}/slime/fire_slime`, 'water').lost).toBe(Math.round(plain * 1.5) * 2)
-    expect(strike(`${C}/golem/stone_golem`, 'lightning').lost).toBe(Math.round(plain * 0.5) * 2)
+    expect(plain).toBeGreaterThan(0)
+    expect(strike(`${C}/slime/fire_slime`, 'water').lost).toBe(Math.round(plain * 1.5))
+    expect(strike(`${C}/golem/stone_golem`, 'lightning').lost).toBe(Math.round(plain * 0.5))
   })
 
   it('every minor kind is immune to its own element and to no more than two, weak to at most two, and some to none', () => {

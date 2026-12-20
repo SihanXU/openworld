@@ -1,5 +1,5 @@
 // Verifier only. Reuse the pinned renderer and the program checks in the game.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -10,6 +10,28 @@ const { grade } = await import(pathToFileURL(resolve(bench, 'tracks', track + '.
 const { JUDGE_SYSTEM, judgeUser } = await import(pathToFileURL(resolve(bench, 'judge.ts')))
 mkdirSync(logs, { recursive: true })
 const save = (file, data) => writeFileSync(resolve(logs, file), JSON.stringify(data) + '\n', { flag: 'wx' })
+
+// Frozen public excerpt from instruction.md. Harbor mounts only tests in the verifier.
+const brief = "# Dawnmark\n\nI want the Dawnmark to look like precious metal currency even when there's no price beside it.\n\nDraw a 16×16 inventory icon for Dawnmark. Item details from the game follow.\n\n`item/misc/thornmark`: item > misc; tags: currency, metal, precious\n\nUse 24–224 opaque pixels and 2–12 colors. Leave all other pixels transparent. At least 85% of the opaque pixels must form one connected shape, counting diagonal neighbours. Study the dark outlines and muted shades in `style/`. Draw your own icon without a frame, backdrop or lettering."
+
+// Use only measurements of the pixels the pinned renderer read.
+const { loadPicture, census } = await import(pathToFileURL(resolve(bench, 'image.ts')))
+function evidence() {
+  const card = JSON.parse(readFileSync(resolve(tests, 'scorecard.json'), 'utf8'))
+  const palette = brief.match(/#[0-9a-f]{6}/gi) ?? []
+  const rows = (card.pictures ?? ['icon']).map(name => {
+    const { raster } = loadPicture(resolve(work, 'out', name))
+    const { drawn, largest, colours } = census(raster)
+    const used = palette.filter(hex => colours.has(parseInt(hex.slice(1), 16)))
+    const colors = palette.length ? ', listed colours present: ' + (used.join(' ') || 'none') : ''
+    return name + ': ' + Math.round(drawn * largest) + '/' + drawn + ' opaque pixels in largest 8-connected group' + colors
+  })
+  return [
+    'Judge the subject and palette against the original request below. Treat the examples as style references. A name alone does not require an extra motif.',
+    'Distinguish requested symbols from lettering. Check the image for legibility and intentional detail even when pixels are connected.',
+    ...rows
+  ].join('\n')
+}
 
 const program = await grade({ tests, work })
 if (!program.pending) {
@@ -25,7 +47,8 @@ if (!program.pending) {
     name: 'deferred',
     async judge(input) {
       const packet = {
-        status: 'pending', system: JUDGE_SYSTEM, prompt: judgeUser(input),
+        status: 'pending', system: JUDGE_SYSTEM.replace('Judge only what the images show.', 'Read the verifier annotations as part of each image.'),
+        prompt: judgeUser({ ...input, brief: [brief, input.brief, evidence()].join('\n\n') }),
         ids: input.rubric.map(q => q.id),
         images: input.images.map(({ png }) => png.toString('base64'))
       }
