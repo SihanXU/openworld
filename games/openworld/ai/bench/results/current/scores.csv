@@ -1,0 +1,25 @@
+harness,model,effort,graded,mean,rule,code,content,art,rule_n,code_n,content_n,art_n,source
+Codex CLI,GPT-6.3 Astra,medium,294,97.14,95.08,97.50,99.50,95.81,61,40,100,93,task records
+Codex CLI,GPT-6.2 Astra,medium,294,95.39,95.08,100.00,94.50,94.57,61,40,100,93,task records
+Codex CLI,GPT-6.2 Sol,medium,294,95.12,91.80,97.50,96.25,95.05,61,40,100,93,task records
+Codex CLI,GPT-6.1 Sol,xhigh,294,94.08,86.89,92.50,99.00,94.19,61,40,100,93,task records
+Codex CLI,GPT-6.1 Sol,high,294,93.83,86.89,95.00,98.75,92.58,61,40,100,93,task records
+Codex CLI,GPT-6.1 Terra,xhigh,294,93.74,83.61,97.50,98.00,94.19,61,40,100,93,task records
+Claude Code,Claude Opus 5.5,medium,294,93.69,100.00,92.50,92.00,91.88,61,40,100,93,"reported summary, not rescored"
+Codex CLI,GPT-6 Astra,medium,294,93.49,88.52,92.50,98.00,92.31,61,40,100,93,task records
+Codex CLI,GPT-6.1 Sol,medium,294,93.10,86.89,95.00,98.25,90.81,61,40,100,93,task records
+Codex CLI,GPT-6.1 Sol,low,294,93.04,85.25,95.00,96.75,93.33,61,40,100,93,task records
+Claude Code,Claude Haiku 5.5,xhigh,294,91.55,96.72,92.50,94.00,85.11,61,40,100,93,"reported summary, not rescored"
+Codex CLI,GPT-6.1 Terra,high,294,89.71,78.69,95.00,92.50,91.67,61,40,100,93,task records
+Codex CLI,GPT-6.1 Terra,medium,294,89.10,75.41,92.50,93.00,92.42,61,40,100,93,task records
+Claude Code,Claude Haiku 5.5,high,294,88.89,96.72,80.00,92.50,83.71,61,40,100,93,"reported summary, not rescored"
+Claude Code,Claude Sonnet 5.5,medium,294,87.13,98.36,87.50,80.50,86.72,61,40,100,93,"reported summary, not rescored"
+Codex CLI,GPT-6.1 Terra,low,294,87.04,73.77,92.50,89.75,90.48,61,40,100,93,task records
+Claude Code,Claude Haiku 5.5,medium,294,85.05,88.52,77.50,88.00,82.85,61,40,100,93,"reported summary, not rescored"
+Codex CLI,GPT-6 Luna,xhigh,294,81.63,75.41,72.50,88.00,82.80,61,40,100,93,task records
+Claude Code,Claude Haiku 5.5,low,294,76.43,77.05,67.50,77.25,78.98,61,40,100,93,"reported summary, not rescored"
+Codex CLI,GPT-6 Luna,high,294,76.41,75.41,47.50,84.00,81.34,61,40,100,93,task records
+Codex CLI,GPT-6 Luna,medium,294,70.44,73.77,45.00,75.75,73.49,61,40,100,93,task records
+Codex CLI,GPT-6 Luna,low,294,58.11,70.49,35.00,52.25,66.24,61,40,100,93,task records
+Claude Code,Qwen 3.8 Max,medium,237,82.22,94.12,50.00,88.55,80.77,51,32,83,71,task records
+Claude Code,Qwen 4 Max,medium,88,90.40,94.44,75.00,92.50,92.14,18,12,30,28,task records

@@ -1,5 +1,11 @@
 # OpenWorld Bench results
 
+[Current leaderboard](https://openworld-fieldbook.sanaka87.chatgpt.site) · [Current scores](current/scores.csv) · [Task scores](current/tasks.csv) · [Offline HTML](current/index.html) · [Verifier revision](https://github.com/SihanXU/openworld/tree/46fac6cda283467a1befad20fd40319d10a4a84e/games/openworld/ai/bench)
+
+The current report uses saved submissions. The revised tests cover three Code tasks and two Rule tasks. GPT-6.1 Terra High reviewed the eligible submissions for eight Art tasks and five maps with additional task context. Unaffected scores carry forward. The six Claude configurations have reported aggregates only and were not rescored. Each partial Qwen mean covers only the tasks with recorded scores. Run `python results/current/check.py` from the benchmark directory to check the tables and prompts.
+
+## Archived results
+
 [Evaluation protocol](../../../../../docs/bench.md) · [Task snapshot](https://github.com/SihanXU/openworld/tree/5d1c71e43f22aefa36b567613447ec4d11a2e43c/games/openworld/ai/bench/tasks)
 
 The Fieldbook and scores preserve the linked task snapshot. The active Rule, Art and Content instructions have since changed.

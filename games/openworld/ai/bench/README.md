@@ -1,6 +1,6 @@
 # Run OpenWorld Bench
 
-Start here on a **trusted controller**. The active release has 294 tasks across Rule (61), Code (40), Content (100) and Art (93). The root `bench/` directory serves a different experiment. The HTML and scores under `results/` describe an older release.
+Start here on a **trusted controller**. The active release has 294 tasks across Rule (61), Code (40), Content (100) and Art (93). The root `bench/` directory serves a different experiment. See the [current leaderboard](https://openworld-fieldbook.sanaka87.chatgpt.site) and [downloadable results](results/current/). The files directly under `results/` describe an older release.
 
 **macOS defaults to `sandbox-exec`. Linux defaults to Docker.** Run `python "$B/run_remote.py" --task rule/body-fireproof` after setup to print the selection without starting a trial. Both backends support all four tracks. Choose the backend on the machine that runs the controller.
 
