@@ -2,7 +2,7 @@
 
 [Current leaderboard](https://openworld-fieldbook.sanaka87.chatgpt.site) · [Current scores](current/scores.csv) · [Task scores](current/tasks.csv) · [Offline HTML](current/index.html) · [Verifier revision](https://github.com/SihanXU/openworld/tree/46fac6cda283467a1befad20fd40319d10a4a84e/games/openworld/ai/bench)
 
-The current report uses saved submissions. The revised tests cover three Code tasks and two Rule tasks. GPT-6.1 Terra High reviewed the eligible submissions for eight Art tasks and five maps with additional task context. Unaffected scores carry forward. The six Claude configurations have reported aggregates only and were not rescored. Each partial Qwen mean covers only the tasks with recorded scores. Run `python results/current/check.py` from the benchmark directory to check the tables and prompts.
+The current report uses saved submissions. The revised tests cover three Code tasks and two Rule tasks. GPT-6.1 Terra High reviewed the eligible submissions for eight Art tasks and five maps with additional task context. Unaffected scores carry forward. `Gemini 4 Neon` (Medium, Antigravity CLI) covers all 294 active tasks with single-attempt offline workspaces and GPT-6.1 Terra High visual review on all 103 visual tasks. The six Claude configurations have reported aggregates only and were not rescored. Each partial Qwen mean covers only the tasks with recorded scores. Run `python results/current/check.py` from the benchmark directory to check the tables and prompts.
 
 ## Archived results
 

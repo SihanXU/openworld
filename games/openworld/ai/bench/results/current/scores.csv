@@ -1,5 +1,6 @@
 harness,model,effort,graded,mean,rule,code,content,art,rule_n,code_n,content_n,art_n,source
 Codex CLI,GPT-6.3 Astra,medium,294,97.14,95.08,97.50,99.50,95.81,61,40,100,93,task records
+Antigravity CLI,Gemini 4 Neon,medium,294,96.46,100.00,95.00,99.00,92.04,61,40,100,93,task records
 Codex CLI,GPT-6.2 Astra,medium,294,95.39,95.08,100.00,94.50,94.57,61,40,100,93,task records
 Codex CLI,GPT-6.2 Sol,medium,294,95.12,91.80,97.50,96.25,95.05,61,40,100,93,task records
 Codex CLI,GPT-6.1 Sol,xhigh,294,94.08,86.89,92.50,99.00,94.19,61,40,100,93,task records
