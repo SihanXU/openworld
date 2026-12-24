@@ -10,6 +10,9 @@ export const ITEM_ICONS: Record<string, SpriteDef> = Object.fromEntries(rows.fla
   row.map((key, x) => [key, { img: 'lsw/Items/Inventory.png', x: size * x, y: size * y, w: size, h: size, ax: 0, ay: 0 }]),
 ))
 
+// The wheel has a separate 16px drawing. The placed fixture uses the full-size mill artwork.
+ITEM_ICONS['fixture:waterwheel'] = { img: 'lsw/Items/WaterWheel.png', x: 0, y: 0, w: size, h: size, ax: 0, ay: 0 }
+
 // Regional versions inherit a base's specific picture (e.g. a scimitar shares the sword's map sprite).
 for (const f of FORMS) {
   if (f.base && ITEM_ICONS[f.base] && !ITEM_ICONS[f.id]) ITEM_ICONS[f.id] = ITEM_ICONS[f.base]

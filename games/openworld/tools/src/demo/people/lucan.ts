@@ -11,7 +11,8 @@ export const lucan: PersonDef = {
   tags: ['storybound', 'devout'],
   name: { en: 'Prior Lucan', zh: '卢坎院长' },
   gender: 'male',
-  look: { parts: { hair: 'hair.thin', face: 'face.stern', outfit: 'outfit.vestment', hat: null }, colors: { hair: 'steelgrey', eyes: 'bark', skin: 'light', 'outfit.1': 'madder', 'outfit.2': 'charcoal', 'outfit.3': 'gold' } },
+  // sandals pinned, a priest's (docs/logs/0025): the generator's small chance of none had left him barefoot
+  look: { parts: { hair: 'hair.thin', face: 'face.stern', outfit: 'outfit.vestment', hat: null, shoes: 'shoes.sandals' }, colors: { hair: 'steelgrey', eyes: 'bark', skin: 'light', 'outfit.1': 'madder', 'outfit.2': 'charcoal', 'outfit.3': 'gold' } },
   age: 60,
   favourite: 'item/light/candle',
   temperament: { personality: 'devout', manner: 'polite', social: 'reserved', outlook: 'hopeful' },

@@ -8,7 +8,8 @@ export const roderick: PersonDef = {
   role: 'soldier',
   name: { en: 'Sergeant Roderick', zh: '罗德里克军士' },
   gender: 'male',
-  look: { parts: { hair: 'hair.short', face: 'face.stern', outfit: 'outfit.gambeson', beard: 'beard.moustache', hat: 'hat.helm' }, colors: { hair: 'raven', eyes: 'storm', skin: 'light', 'outfit.1': 'madder', 'outfit.2': 'undyed', 'outfit.3': 'iron', 'hat.1': 'steel' } },
+  // riding boots pinned, a soldier's (docs/logs/0025): the generator's small chance of none had left him barefoot
+  look: { parts: { hair: 'hair.short', face: 'face.stern', outfit: 'outfit.gambeson', beard: 'beard.moustache', hat: 'hat.helm', shoes: 'shoes.tall' }, colors: { hair: 'raven', eyes: 'storm', skin: 'light', 'outfit.1': 'madder', 'outfit.2': 'undyed', 'outfit.3': 'iron', 'hat.1': 'steel', 'legs.1': 'umber' } },
   age: 49,
   favourite: 'item/food/ale',
   temperament: { personality: 'stubborn', manner: 'rough', social: 'reserved', outlook: 'wary' },

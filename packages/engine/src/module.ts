@@ -115,6 +115,8 @@ export interface EngineHooks {
   tick: { phase: TickPhase; run: (active: string) => void }[]
   /** The player has come onto a map (after the map is the active one). */
   enterMap: ((map: string) => void)[]
+  /** A chunk's entities have been loaded. Runs with the loader's writer before the map starts. */
+  afterLoadChunk: ((map: string) => void)[]
   /** The residents a world needs beyond the world and the story (made on a new game, and for older saves). */
   residents: (() => Entity[])[]
   /** An act of learning that names what the kernel does not learn (a profession): true when the module took it. */
@@ -131,7 +133,7 @@ export interface EngineHooks {
   telegraphs: ((map: string) => NonNullable<Frame['telegraphs']>)[]
 }
 
-export const noHooks = (): EngineHooks => ({ tick: [], enterMap: [], residents: [], learn: [], learned: [], frame: [], woke: [], seat: {}, telegraphs: [] })
+export const noHooks = (): EngineHooks => ({ tick: [], enterMap: [], afterLoadChunk: [], residents: [], learn: [], learned: [], frame: [], woke: [], seat: {}, telegraphs: [] })
 
 /**
  * A blow as the striker's talents shape it: its power, and what the act carries beyond it (a critical, a

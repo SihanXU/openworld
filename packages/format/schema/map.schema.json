@@ -478,6 +478,10 @@
           ],
           "description": "The window's shape it takes: a tall pointed light, a round rose, a soft round glow."
         },
+        "aboveScenery": {
+          "type": "boolean",
+          "description": "Draw above the scenery and ambient darkness, as light around a mounted lamp."
+        },
         "when": {
           "type": "string",
           "enum": [
@@ -502,7 +506,7 @@
         "when"
       ],
       "additionalProperties": false,
-      "description": "A pool of coloured light on a map's floor (MapData.lights)."
+      "description": "An authored patch of coloured light on a map (MapData.lights)."
     },
     "PropValue": {
       "type": [
@@ -563,6 +567,14 @@
           "items": {
             "type": "string"
           }
+        },
+        "afterRain": {
+          "type": "boolean",
+          "description": "Only the first dry appearance period after rain or a storm."
+        },
+        "openGround": {
+          "type": "boolean",
+          "description": "Only outdoors, clear of walls, roofs, areas, exits and the edges of the map."
         },
         "where": {
           "type": "object",
@@ -685,6 +697,14 @@
             },
             "cooldown": {
               "type": "number"
+            },
+            "forageAfter": {
+              "type": "number",
+              "description": "The next world tick at which this creature may forage after a meal."
+            },
+            "drinkAfter": {
+              "type": "number",
+              "description": "The next world tick at which this creature may drink at a bank."
             },
             "loot": {
               "type": "array",
@@ -892,6 +912,14 @@
             },
             "cooldown": {
               "type": "number"
+            },
+            "forageAfter": {
+              "type": "number",
+              "description": "The next world tick at which this creature may forage after a meal."
+            },
+            "drinkAfter": {
+              "type": "number",
+              "description": "The next world tick at which this creature may drink at a bank."
             },
             "loot": {
               "type": "array",
@@ -1794,7 +1822,8 @@
                   "enum": [
                     "contents",
                     "tile",
-                    "map"
+                    "map",
+                    "area"
                   ]
                 },
                 "match": {
@@ -1802,6 +1831,10 @@
                 },
                 "cmp": {
                   "$ref": "#/definitions/Bounds"
+                },
+                "radius": {
+                  "type": "number",
+                  "description": "For `in: 'area'`: how far around, 1–3 cells."
                 },
                 "stacks": {
                   "type": "boolean",
@@ -2821,6 +2854,14 @@
         },
         "cooldown": {
           "type": "number"
+        },
+        "forageAfter": {
+          "type": "number",
+          "description": "The next world tick at which this creature may forage after a meal."
+        },
+        "drinkAfter": {
+          "type": "number",
+          "description": "The next world tick at which this creature may drink at a bank."
         },
         "loot": {
           "type": "array",

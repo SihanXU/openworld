@@ -811,7 +811,8 @@
                   "enum": [
                     "contents",
                     "tile",
-                    "map"
+                    "map",
+                    "area"
                   ]
                 },
                 "match": {
@@ -819,6 +820,10 @@
                 },
                 "cmp": {
                   "$ref": "#/definitions/Bounds"
+                },
+                "radius": {
+                  "type": "number",
+                  "description": "For `in: 'area'`: how far around, 1–3 cells."
                 },
                 "stacks": {
                   "type": "boolean",
@@ -2322,6 +2327,14 @@
         },
         "cooldown": {
           "type": "number"
+        },
+        "forageAfter": {
+          "type": "number",
+          "description": "The next world tick at which this creature may forage after a meal."
+        },
+        "drinkAfter": {
+          "type": "number",
+          "description": "The next world tick at which this creature may drink at a bank."
         },
         "loot": {
           "type": "array",

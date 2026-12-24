@@ -397,6 +397,10 @@ export interface AppearDef {
   /** When: at night, however long the story's night has grown (World.isNight; instead of hours). */
   night?: boolean
   weather?: string[]
+  /** Only the first dry appearance period after rain or a storm. */
+  afterRain?: boolean
+  /** Only outdoors, clear of walls, roofs, areas, exits and the edges of the map. */
+  openGround?: boolean
   /** Which maps (for the world's own): by the map's zone and light. */
   where?: { zone?: 'peaceful' | 'combat'; light?: 'outdoor' | 'indoor' | 'dark' }
   /** A tag what appears carries (counted by `max`). */
@@ -442,9 +446,13 @@ export interface PeriodDef {
   paceBy?: Record<string, number>
   /**
    * Kept for each host as a paced one is: a host off the active map when it came has it once it is seen again (a
-   * merchant away at six o'clock still has its morning). The rules guard what must come once a day.
+   * merchant away at six o'clock still has its morning). The rules guard what must come once a day. A thing taken into a
+   * hand or a holder, or out of one, begins its clocks again (`World.place`): a bucket left out catches the rain of the
+   * hours it lay there while one was away, never of those it was carried (docs/logs/0027).
    */
   kept?: boolean
+  /** For an entity clock, start the first full interval when placed on the ground. A new or held thing starts at placement. */
+  fromPlacement?: boolean
   /**
    * The want a slot of a host's day sees to that this clock brings (hunger: `hungry`, ScheduleEntry.tends): when the
    * host comes back to the active map, its time away runs from the last such slot it passed there (it had its meal),
@@ -1049,8 +1057,10 @@ export interface ResidenceWorkDef {
   unfed?: Selector
   /** Animals that can be milked now, including maturity and daily state. */
   milkable?: Selector
-  /** Loose gatherable eggs on the home ground. */
+  /** Loose gatherable eggs on the home ground (a feed order gathers them into its warehouse: docs/logs/0021). */
   egg?: Selector
+  /** The empty vessel a feed order takes from its warehouse to milk an authorized milkable animal (docs/logs/0021). */
+  milkPail?: Selector
   /** Real storage entities eligible to hold work supplies. */
   warehouse?: Selector
   /** The real feed item a future feeding job will draw from storage. */
@@ -1321,6 +1331,10 @@ export interface AiData {
   /** A goal no way led to (one shut in a house): it does not look for a way there again until then. */
   noWay?: { x: number; y: number; until: number }
   cooldown?: number
+  /** The next world tick at which this creature may forage after a meal. */
+  forageAfter?: number
+  /** The next world tick at which this creature may drink at a bank. */
+  drinkAfter?: number
   loot?: string[] // item type ids
   /** Where it roams at night (creatures come out after dark); by day it keeps to `home`. */
   night?: Pos
@@ -1438,7 +1452,7 @@ export interface Vista {
   share?: number
 }
 
-/** A pool of coloured light on a map's floor (MapData.lights). */
+/** An authored patch of coloured light on a map (MapData.lights). */
 export interface LightPool {
   /** Its middle at noon, in cells (fractions allowed). */
   x: number
@@ -1450,6 +1464,8 @@ export interface LightPool {
   color: string
   /** The window's shape it takes: a tall pointed light, a round rose, a soft round glow. */
   shape: 'lancet' | 'rose' | 'glow'
+  /** Draw above the scenery and ambient darkness, as light around a mounted lamp. */
+  aboveScenery?: boolean
   /**
    * When it shows: `sun` while the sun is up, moving with it (east in the morning, west in the evening) and gone at night;
    * `night` after dark (a hearth, a chandelier); `always`.
@@ -1958,8 +1974,14 @@ export type Cond =
   | { hour: { from: number; to: number } }
   /** It is night (true) or day (false), however long the story's night has grown (World.isNight). */
   | { night: boolean }
-  /** How many entities (matching `match`) are in a role's contents, or on its tile besides itself. */
-  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map'; match?: Selector; cmp: Bounds
+  /**
+   * How many entities (matching `match`) are in a role's contents, or on its tile besides itself, or anywhere on its
+   * map; or, `in: 'area'`, in the cells around it within `radius` (1–3, steps along the grid: the diamond an `{area}`
+   * emit reaches, its own cell left out), the ground of those cells included (a `tile` selector finds water beside it).
+   */
+  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map' | 'area'; match?: Selector; cmp: Bounds
+      /** For `in: 'area'`: how far around, 1–3 cells. */
+      radius?: number
       /** Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key. */
       stacks?: boolean
       /** Count as if one more of this role's thing were among them (does the one at hand still fit). */
@@ -2131,7 +2153,8 @@ export type Effect =
   /** A boss whole again (the kits module; docs/boss-rooms.md): its health full, its fight begun again from the first phase, back at its post. */
   | { op: 'rally' }
   /** Open one of the panels the game's client shows, by its id (profession, board, haven, …), for the one at the keys who spoke to the host. */
-  | { op: 'panel'; panel: string }
+  /** `only`: a notice board's panel lists only the offers of these quests (their definitions' ids: docs/logs/0025). */
+  | { op: 'panel'; panel: string; only?: string[] }
   | { op: 'scene'; id: string }
   | { op: 'craft' }
   | { op: 'lightning'; power: number }
@@ -2423,7 +2446,7 @@ export type FxEvent =
   /** An actor the player controls reached a new level. */
   | { t: 'levelup'; level: number }
   /** A rule opened one of the player's panels ('profession'). */
-  | { t: 'panel'; panel: string; by?: Id }
+  | { t: 'panel'; panel: string; by?: Id; only?: string[] }
   /** One spoke to someone (docs/npc-sandbox.md §2.9): their talk opens for the one at the keys (`arrest`: a guard stops them). */
   | { t: 'talk'; who: Id; arrest?: boolean }
   /** A lesson (docs/prologue.md, the drills): done (its id), or an input it does not allow tried (the key shakes). */

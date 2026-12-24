@@ -5,7 +5,8 @@
 // - the tag `pack`: one of a pack goes round to the foe's far side from a packmate already beside it (a flank), even
 //   past the foe's other sides;
 // - `harry` (cells): its blow struck, it falls back that far until it may strike again (hit and run);
-// - `rally` (cells): seeing no foe itself, it comes on toward the foe of one of its kind that near already in a fight.
+// - `rally` (cells): seeing no foe itself, it comes on toward the foe of one of its kind that near already in a fight;
+// - the status `routed` (one of its kin felled, content kits.ts KIN_FALL): it runs from its foe while it lasts.
 // Taking nothing up, it leaves the fight to the kit and threat goals as before.
 
 import { fireSafety, homeNow, type Dir, type Engine, type Entity, type Pos, type Scene } from '@openworld/engine'
@@ -30,29 +31,31 @@ function stepBy(eng: Engine, e: Entity, score: (x: number, y: number) => number)
   return !!best && eng.step(e, best)
 }
 
-/** The first step of a short way (at most `limit` cells searched) to `goal` over the cells `e` fits and `may` allows. */
-function wayRound(eng: Engine, e: Entity, from: Pos, goal: { x: number; y: number }, limit: number, may: (x: number, y: number) => boolean): Dir | undefined {
+/** Nearby cells in walking order, with the first step to each. A flank seeks one cell, a forager the nearest meal. */
+export function* shortWays(eng: Engine, e: Entity, from: Pos,
+  may: (x: number, y: number, fromX: number, fromY: number) => boolean,
+  { cells = Infinity, steps = Infinity }: { cells?: number; steps?: number }) {
   const w = eng.world
-  const queue: { x: number; y: number; first?: Dir }[] = [{ x: from.x, y: from.y }]
+  const queue: { x: number; y: number; first?: Dir; distance: number }[] = [{ x: from.x, y: from.y, distance: 0 }]
   const seen = new Set([`${from.x},${from.y}`])
-  for (let i = 0; i < queue.length && i < limit; i++) {
+  for (let i = 0; i < queue.length && i < cells; i++) {
     const c = queue[i]
-    if (c.x === goal.x && c.y === goal.y) return c.first
+    yield c
+    if (c.distance >= steps) continue
     for (const [d, dx, dy] of DIRS) {
       const x = c.x + dx, y = c.y + dy, k = `${x},${y}`
-      if (seen.has(k) || !w.inBounds(from.map, x, y) || !w.fits(e, from.map, x, y, from.z ?? 0) || !may(x, y)) continue
+      if (seen.has(k) || !w.inBounds(from.map, x, y) || !w.fits(e, from.map, x, y, from.z ?? 0) || !may(x, y, c.x, c.y)) continue
       seen.add(k)
-      queue.push({ x, y, first: c.first ?? d })
+      queue.push({ x, y, first: c.first ?? d, distance: c.distance + 1 })
     }
   }
-  return undefined
 }
 
 /**
  * Where a wary step may go: never past its leash from where it lives now (after dark, where it roams), and, for one that
  * fears fire, never into a fire's reach — the bounds the threat goal keeps (creatures.ts).
  */
-function mayStand(eng: Engine, e: Entity, sc: Scene): (x: number, y: number) => boolean {
+export function mayStand(eng: Engine, e: Entity, sc: Scene): (x: number, y: number) => boolean {
   const home = e.ai ? homeNow(e, sc) : undefined
   const safe = fireSafety(eng, e, sc)
   return (x, y) => (!home || Math.abs(home.x - x) + Math.abs(home.y - y) <= (e.ai?.leash ?? 8)) && safe(x, y)
@@ -72,7 +75,8 @@ export function tacticsGoal(eng: Engine, e: Entity, sc: Scene, mode: 'rout' | 'p
   const pack = mode === 'place' && w.hasTag(e, 'pack')
   const harry = mode === 'place' ? w.num(e, 'harry', 0) : 0
   const rally = mode === 'place' ? w.num(e, 'rally', 0) : 0
-  if (!keepAway && !fleeBelow && !pack && !harry && !rally) return false
+  const routed = mode === 'rout' && w.hasStatus({ e: e.id }, 'routed')
+  if (!keepAway && !fleeBelow && !pack && !harry && !rally && !routed) return false
   const pos = w.posOf(e)!
   const pace = () => eng.setCooldown(e.id, eng.combat.delay(e, w.num(e, 'speed', 6), 'move'))
   const may = mayStand(eng, e, sc)
@@ -86,7 +90,7 @@ export function tacticsGoal(eng: Engine, e: Entity, sc: Scene, mode: 'rout' | 'p
     return true
   }
   // hurt past its line: it runs, as far from its foe as each step takes it (within its leash)
-  if (fleeBelow && w.num(e, 'hp') <= w.num(e, 'maxHp', 1) * fleeBelow) {
+  if (routed || (fleeBelow && w.num(e, 'hp') <= w.num(e, 'maxHp', 1) * fleeBelow)) {
     if (stepBy(eng, e, (x, y) => (may(x, y) ? manhattan(seen.at, { x, y }) : -1))) {
       e.ai.state = 'flee'
       pace()
@@ -120,7 +124,10 @@ export function tacticsGoal(eng: Engine, e: Entity, sc: Scene, mode: 'rout' | 'p
     e.ai.state = 'chase'
     ;(seen.foe.combat ??= {}).fightTick = w.state.tick
     // the way round: a short search over the cells it fits (round its foe and its packmate), its first step taken
-    const first = wayRound(eng, e, pos, goal, 80, may)
+    let first: Dir | undefined
+    for (const cell of shortWays(eng, e, pos, may, { cells: 80 })) {
+      if (cell.x === goal.x && cell.y === goal.y) { first = cell.first; break }
+    }
     if (first && eng.step(e, first)) {
       pace()
       return true

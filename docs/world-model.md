@@ -710,6 +710,13 @@ ground — in its ring around the one at the keys, or anywhere not within two of
 where it appears. The night's walkers are the world's one appearance (combat zones out of doors,
 21–5, six to ten cells off, four at most, tagged `nightborn`); `forage.ts` and `nightspawn.ts` are
 gone, and an older rule's `forage` or `appear {types, ring, cap, tag}` is read as the new one.
+An appearance with `afterRain` needs a dry sky now and at least one rainy or stormy tick in
+the preceding 30 ticks. One clearing gives one attempt on the active map, even across midnight.
+The calendar includes scripted weather. A visit never replays a missed attempt. With `openGround`
+the cell must also be outside, off the edges and portals, outside rooms and marked areas.
+In wild forests outside the valley scenes and the Grey Woods, a clearing can return one raw
+mushroom to grass, up to four on the ground. Mushroom rings keep their own picking cycle.
+
 Reachability with renewables (`economy.test.ts`): from what appears by itself, the wilderness's
 things and grounds, and every stage on a cycle (a stump to a tree, a seed to a plant that gives
 seed, a hen), every recipe's and building's input comes back without end.

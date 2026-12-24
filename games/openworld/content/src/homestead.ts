@@ -93,7 +93,7 @@ export const SHOP_RECIPES: Recipe[] = [
   sell('item/food/fruit_wine', 'sell:farm'),
 ]
 
-const ANIMAL = { type: 'actor/creature/animal' }
+const ANIMAL = { type: 'actor/creature/animal', tags: ['livestock'] }
 /** What is said as young are born: one, and twins. */
 const BORN: Record<'cow' | 'chicken' | 'sheep', [Text, Text]> = {
   cow: [L('A calf is born!', '一头小牛出生了！'), L('Twin calves are born!', '一对双胞胎小牛出生了！')],

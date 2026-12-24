@@ -74,6 +74,17 @@ describe('OpenWorld item pixel art', () => {
     }
   })
 
+  it('shares a native 16px icon between the waterwheel recipe and the packed wheel', () => {
+    const recipe = RECIPES.find((r) => r.id === 'fixture/machine/waterwheel')!
+    const icon = icons[recipe.sprite]
+    const packed = { type: 'item/misc/bundle/loose', sprite: recipe.sprite, name: 'Waterwheel', loose: true }
+    expect(itemPicture(packed)).toBe(icon)
+    expect(icon).toMatchObject({ x: 0, y: 0, w: 16, h: 16 })
+    const { w, h, rgba } = readPng(icon.img.slice('lsw/'.length))
+    expect([w, h]).toEqual([16, 16])
+    expect(new Set(rgba.filter((_, i) => i % 4 === 3))).toEqual(new Set([0, 255]))
+  })
+
   it('draws the contents of loose furniture instead of its wrapper', () => {
     const loose = { type: 'item/misc/bundle/loose', sprite: 'fixture:bed', name: 'Loose Thing', loose: true }
     expect(itemPicture(loose)).toBe(icons['fixture:bed'])

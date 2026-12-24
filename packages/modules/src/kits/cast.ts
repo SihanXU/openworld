@@ -4,7 +4,7 @@
 // carrying the skill and the locked origin and aim — which its own rule answers (usually with `unleash`). A wind-up is
 // behaviour memory, kept here beside the state (docs/creatures.md §4): a save taken mid wind-up only loses the wind-up.
 
-import type { EncounterDef, Engine, Entity, Id, KitSkill, Pos } from '@openworld/engine'
+import type { Dir, EncounterDef, Engine, Entity, Id, KitSkill, Pos } from '@openworld/engine'
 import { axis, cellsOf, originOf } from './pattern.ts'
 
 /** The warning red, for a skill that names no colour of its own. */
@@ -40,6 +40,8 @@ export function nearest<T>(table: Record<string, T> | undefined, type: string): 
 /** The kits' memory: who is winding up what (behaviour memory, never the world's state). */
 export class Kits {
   pending = new Map<Id, Pending>()
+  sipping = new WeakMap<Entity, { at: Pos; face: Dir; last: number; began: number }>()
+  lookAgain = new WeakMap<Entity, number>()
   constructor(private eng: Engine) {}
 
   /** The kit of a thing: the nearest its type or an ancestor names. */

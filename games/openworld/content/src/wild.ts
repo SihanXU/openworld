@@ -3,7 +3,7 @@
 // give the same map, so only what changed there is kept (D20). Its edges are open: whichever way
 // one walks out, one is back on the overworld (§5.1).
 
-import { APPEAR_EVERY, Rng, type AiData, type Entity, type MapChunk, type MapData, type Text, type World } from '@openworld/engine'
+import { APPEAR_EVERY, APPEAR_TICK, Rng, TICKS_PER_HOUR, type AiData, type Entity, type MapChunk, type MapData, type Text, type World } from '@openworld/engine'
 import { VALLEY, layValley } from './valley.ts'
 
 export const WILD_W = 40
@@ -29,7 +29,20 @@ export function wildChunkFor(w: World, id: string): MapChunk | undefined {
   const size = w.onto.resolve(site.type).footprint[0]
   const ground = String(site.props?.ground ?? 'ow_plain')
   const region = typeof site.props?.region === 'string' ? site.props.region : undefined
-  return wildChunk(w.state.seed, cell.cx, cell.cy, ground, { map: site.place.map, x: site.place.x - Math.floor((size - 1) / 2), y: site.place.y - (size - 1), size }, region)
+  const chunk = wildChunk(w.state.seed, cell.cx, cell.cy, ground, { map: site.place.map, x: site.place.x - Math.floor((size - 1) / 2), y: site.place.y - (size - 1), size }, region)
+  // A quiet edge of the plains. Add an appearance, keeping the old map's placements and IDs.
+  if (region === 'frostfang' && ground === 'ow_plain' && !VALLEY[`${cell.cx},${cell.cy}`]) {
+    const wooded = (x: number, y: number) => w.withProp('map', wildId(x, y)).some(s => s.type === 'site/wild' && s.props?.ground === 'ow_forest')
+    const { cx, cy } = cell
+    if (wooded(cx - 1, cy) || wooded(cx + 1, cy) || wooded(cx, cy - 1) || wooded(cx, cy + 1)) {
+      chunk.map.appear!.push({
+        types: { 'actor/creature/animal/hare': 1 }, on: ['grass', 'drygrass'], openGround: true,
+        every: 4 * TICKS_PER_HOUR, hours: [6, 20], max: 1,
+        ai: { behaviour: 'passive', temper: 'wary', sight: 4, leash: 6 },
+      })
+    }
+  }
+  return chunk
 }
 
 /** A number from the world's seed and a cell (and a salt): the cell's own randomness. */
@@ -272,6 +285,10 @@ export function wildChunk(seed: number, cx: number, cy: number, ground: string, 
     zone: 'combat',
     site,
     appear: [
+      // A clearing shower brings back one cap in living woods, never in a valley scene.
+      ...(!place && ground === 'ow_forest' && region !== 'palefen' ? [{
+        types: { 'item/food/mushroom/raw': 1 }, on: ['grass'], max: 4, every: APPEAR_TICK, afterRain: true, openGround: true,
+      }] : []),
       { types: { 'item/material/stick': 1 }, on: ['grass', 'snow', 'drygrass', 'mud'], max: 4, every: APPEAR_EVERY },
       { types: { 'item/material/stone': 1 }, on: ['grass', 'snow', 'dirt', 'sand', 'gravel'], max: 3, every: APPEAR_EVERY },
       { types: { 'item/material/grass': 1 }, on: ['grass', 'drygrass'], max: 4, every: APPEAR_EVERY },

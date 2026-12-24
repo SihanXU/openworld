@@ -76,7 +76,7 @@ export const PRIMITIVES: Record<Exclude<Effect['op'], ModuleOp>, string> = {
   news: 'news {kind} — tells the quests what this event is (docs/quests.md §2.3): give (the actor handed the item to the host), deed, hungry, talk (the actor spoke to the host: a quest may begin on it)',
   learn: 'learn {book?} — book: from the book it holds (the event\'s item: its param skill), no points, but only its profession and only once the skills before it in the tree are learned, the book used up; else the host learns what its act names: param skill (spending its skill points) or param profession (at a trainer; a change gives back the profession branch)',
   appear: "appear {what?} — the world's: what appears by itself on the active map now (the map's own appearances and the world's that fit it, each at its pace, hours and weather, up to its max), or only the appearance given (world-model.md §6.9)",
-  panel: "panel {panel} — the host opens one of the panels the game's client shows, by its id (e.g. profession, board, haven), for the one at the keys when they are the actor who spoke to it",
+  panel: "panel {panel, only?: [quest id]} — the host opens one of the panels the game's client shows, by its id (e.g. profession, board, haven), for the one at the keys when they are the actor who spoke to it; a board's with only lists just the offers of those quests",
 }
 
 /** Primitives only the story's and the world's rules may use. */
@@ -787,7 +787,7 @@ export class EffectRunner {
       case 'panel': {
         // a panel is the player's: only when the player is the one who spoke
         const a = ev.roles.actor
-        if (host && a && 'e' in a && a.e === w.state.player) w.fx.push({ t: 'panel', panel: eff.panel, by: host.id })
+        if (host && a && 'e' in a && a.e === w.state.player) w.fx.push({ t: 'panel', panel: eff.panel, by: host.id, ...(eff.only && { only: [...eff.only] }) })
         return
       }
       case 'scene':

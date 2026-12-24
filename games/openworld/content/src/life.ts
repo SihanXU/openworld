@@ -173,6 +173,13 @@ const PICK_RULES: Rule[] = PICKED.map(([type, gives, en, zh, forage]) =>
 
 export const LIFE_RULES: Rule[] = [
   ...PICK_RULES,
+  rule({
+    id: 'forage/graze',
+    doc: 'A grazer nips the tuft down. Only picking by hand gives cut grass.',
+    host: { type: 'fixture/nature/tuft' },
+    on: 'impulse/notify',
+    tree: IF({ all: [param('what', 'grazed'), tag('actor', 'grazer')] }, DO({ op: 'destroy' }), 'inherit'),
+  }),
   // a station opened: its panel (what the world learned to make there shows beside the game's own recipes for it)
   ...STATIONS.map(([type, station, label]) =>
     rule({

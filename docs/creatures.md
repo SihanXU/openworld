@@ -520,3 +520,107 @@ Quest's and Zelda's chuchus do: the blob you hit comes apart and the halves come
 Checks: `tools/test/split.test.ts` holds that every minor slime has the rule and the King none; and, on the real
 Ford, that a fire slime of 11 health and 6 attack felled leaves two fire slimes of 6 health and 6 attack, split off,
 with no chance of a piece and a mind of their own, and that felling those two leaves none.
+## 25. Asleep (2026-11-29)
+
+A monster was always awake: the only way to come at one was head on. Now the living ones sleep at their hour, as
+Breath of the Wild's camps sleep through the night and Monster Hunter's monsters curl up in their nests, and one
+crept up on can be struck before it knows, as a sneak strike is in Breath of the Wild, Skyrim and Dishonored.
+
+- **Who, and when.** A kind's `dozes` (content kits.ts `CREATURE_TACTICS`, a prop of its type): the wolves, the boar,
+  the crab, the whelp and the five minor slimes at night; the bat and the cave spider by day. The dead, the golems,
+  the wisps, the imp and the sporecap never sleep, nor do the elites and the bosses.
+- **Lying down.** The kits module's `doze` goal (doze.ts), tried after `danger` and before the fight's goals: at its
+  hour, within two cells of where it lives and with no foe in its sight, it asks itself to settle (the `settle`
+  impulse every actor answers) into the status `dozing`, a posture drawn curled up (`sit`) that ends as soon as it
+  moves. While it lasts it holds still and takes nothing up.
+- **Waking.** A foe within three cells that is not sneaking, one that struck it, one of its kind fighting within
+  four cells, or the end of its hour: the goals after `doze` then take it up, and its first step gets it up. So the
+  player who sneaks (V) can come right up to it; one who walks up wakes it at three cells and sees the "!" (§18).
+- **The sneak strike.** The first blow on one dozing is twice its power, and it wakes (content rules.ts
+  `combat/struck`, with a log line). A blow's element still reaches it as before.
+- **Looks.** The page draws a "z" rising over one dozing (scene.ts), and the posture curls the body down.
+
+Checks: `tools/test/doze.test.ts` holds that ten or more minor kinds doze and none of them is an elite, a dead one,
+a golem or a wisp; that a bat by day settles down dozing at home with the player out of its sight, stays asleep as the
+player sneaks up beside it, takes 6 from a blow of 3 and 3 from the next; that one walking up beside it wakes it and
+it comes on; and that a wolf by day does not doze. Without the struck rule's change the second check fails.
+
+## 26. Kin fallen (2026-11-30)
+
+A monster made nothing of one of its own felled beside it: a pack fought on as before, one at a time. Now its kin about
+answer as their kind does. Monster Hunter's monsters rage when hurt and harried, and pack beasts in many games turn
+savage when one of them falls; Diablo's Fallen break and scatter when one of their number drops, and a broken line
+running is the morale of Total War and Mount & Blade.
+
+- **Who tells them.** A thing felled (content rules.ts `combat/defeat`, the shared `DEFEAT` effects) sends news,
+  `notify` with `what: kin-fell` and its own kind, to every creature within six cells of it (`around: 6`, never a boss).
+- **Who answers, and how.** Content kits.ts `KIN_FALL`: a list of kins, each with what its kind does, and a rule per
+  kind made from it (`kin/<rage|rout>/<kind>`, host the kind, on `impulse/notify`; anything else it hears it leaves to
+  the rules above it).
+  - *Rage*: the wolf and the frost wolf (one kin), the boar, the cave spider, the crab. The status `enraged` for
+    twenty seconds: +2 attack, +30% to its pace of moving and of striking. It wakes one dozing (§25).
+  - *Rout*: the bat, the fire imp, the whelp. The status `routed` for eight seconds: the kits module's rout goal
+    (tactics.ts) has it run from its foe as one past its `fleeBelow` does, and, cornered, it fights. It wakes one dozing.
+  - The dead, the golems, the spirits and the slimes make nothing of it; nor does a kind of another kin.
+- **Looks.** An angry emote over one that rages, a sad one over one that runs, and a log line each.
+
+Checks: `tools/test/kinfall.test.ts` holds that a wolf felled beside a frost wolf leaves the frost wolf `enraged` with
+its attack two higher, and a boar beside them not; that a bat felled leaves the bat beside it `routed` and further from
+the one who felled it after three seconds; and that a wolf felled nine cells off goes unseen by its kin.
+
+## 27. Foraging (2026-12-13)
+
+Stand back in the woods by day and a boar may walk up to a loose raw mushroom. It turns towards
+the mushroom, leaves scatter, a heart appears and the mushroom is gone. Approaching an aggressive
+boar draws it away from its meal.
+
+- The kits module's paced `forage` goal comes after sleep, combat and needs, before home and idle.
+  Only the boar names a `forageFood` type. This preference adds no hunger clock or starvation.
+- Each turn it checks ground cells within six steps for unclaimed food. If there is any, the same
+  short search used for flanking finds the nearest reachable bite within six walking steps, clear
+  of fire and within the animal's leash. It remembers no target between steps.
+- On the same or a neighbouring cell it sends the food the same notice as a hand-fed creature
+  (`food/eaten`). Only after the food is gone does it remember the next feeding time in
+  `ai.forageAfter`, one game hour later. Both changes travel with the map's ordinary save data.
+  Animals on dormant maps do not forage.
+
+Checks in `games/openworld/content/test/forage.test.ts` include a generated forest, competing
+boars, an interrupted approach and a second meal after unloading and reloading the map.
+
+## 28. Drinking at the brook (2026-12-13)
+
+By day the wolf east of the brook on the Pilgrim's Road can now walk to the bank, face the water
+and pause for a drink. A small splash marks a finished sip. Move close during the pause and the
+wolf turns on you. The brook stays as it was.
+
+- The wolf's `drinksAt` and `drinksFrom` pick the map and the natural shallow water there. Only
+  that habitat is enabled. The other wolf on the road is too far from the brook to reach it.
+- The paced forage goal tries food first. When a drink is due it searches for a safe bank within
+  five steps, with water one step beyond. A failed search waits 30 ticks before another attempt.
+- The wolf needs six uninterrupted ticks facing the same water from the same cell. A loaded game
+  starts an unfinished pause afresh. A completed drink sets `ai.drinkAfter` two game hours ahead.
+  This deadline is independent of a meal and of ordinary movement.
+
+Checks in `games/openworld/content/test/drink.test.ts` cover shore access, changing water,
+interruption, household water supplies, competing goals, save/load and a second drink.
+
+## 29. A hare at the woodland edge (2026-12-13)
+
+On the Frostfang Coast, visit a wild plain that shares a side with wild forest. Stand more than
+four steps away and watch for a hare. When it nips a tuft of grass a few leaves scatter, and a
+heart appears. You can get there first and gather the grass yourself.
+
+- `wildChunkFor` reads the neighbouring sites. It adds a daytime appearance to that plain,
+  leaving the seeded placements and their IDs alone. The active map can gain one hare at 06:00,
+  10:00, 14:00 or 18:00 if none is present. A dormant map misses its turn.
+- The hare's `fleesFrom` names the tag for folk. It wakes and flees when someone approaches
+  without marking itself as an enemy or delaying autosave. It sleeps at night.
+  Only animals tagged `livestock` accept feed and household claims.
+- Its `grazePlant` preference uses the boar's short search, safeguards and one-hour interval.
+  The tuft answers the grazer's notice itself. Only hand picking gives cut grass. The ground
+  keeps its usual supply of tufts, one attempt every two game hours up to three per map.
+- The project's original four-direction sheet comes from `tools/src/art/animals.ts`. Rebuild it
+  from the repository root with `node --import tsx games/openworld/tools/src/art/animals.ts`.
+
+See `content/test/hare.test.ts` for grazing, competition, interruption and saves, and
+`tools/test/hare-art.test.ts` for the sixteen frames.

@@ -132,13 +132,12 @@ img { display: block; max-width: 100%; }
     position: absolute; bottom: 5vh; left: 50%; transform: translateX(-50%);
     width: max(5vw, 60px); height: max(1vh, 8px);
     display: flex; align-items: center; justify-content: center;
-    background: rgba(0, 0, 0, 0.12); border-radius: 50px; cursor: pointer;
+    border-radius: 50px; cursor: pointer;
 }
 .scroll-bar::after {
     content: ""; width: max(3vw, 40px); height: max(0.5vh, 3px);
     background: rgba(0, 0, 0, 0.7); border-radius: 50px; animation: pulse 1.8s var(--motion-ease-standard) infinite;
 }
-.scroll-bar.light { background: rgba(255, 255, 255, 0.18); }
 .scroll-bar.light::after { background: rgba(255, 255, 255, 0.85); }
 @keyframes pulse { 0%, 100% { opacity: 1; transform: translateY(0); } 50% { opacity: 0.5; transform: translateY(max(0.8vh, 8px)); } }
 

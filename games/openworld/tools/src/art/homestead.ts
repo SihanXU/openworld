@@ -1,6 +1,7 @@
 // The homestead's own icons (16x16, the pack's look), drawn by code: the Dawnmark coin (its file keeps the coin's old
 // name, Thornmark, as its type id does), a sack of fertilizer, a sack
-// of feed, an animal crate, a bucket of milk, a golden carp. (Bait is the pack's shrimp.)
+// of feed, an animal crate, a wooden bucket — empty, of water, of oil, of milk: one bucket for all four (docs/logs/0027;
+// the empty, water and oil ones were the pack's orange pot) —, a golden carp. (Bait is the pack's shrimp.)
 //
 //   npx tsx games/openworld/tools/src/art/homestead.ts
 
@@ -21,6 +22,11 @@ const PAL: Palette = {
   O: [214, 120, 40, 255],
   w: [120, 84, 52, 255],
   A: [178, 116, 28, 255],
+  // water (a bucket's: blue, its glint), oil (dark amber, its sheen)
+  U: [70, 136, 206, 255],
+  u: [168, 214, 246, 255],
+  E: [150, 96, 24, 255],
+  e: [214, 168, 70, 255],
 }
 
 const draw = (name: string, f: (r: Raster) => void) => {
@@ -65,15 +71,35 @@ draw('Crate', (r) => {
   for (const x of [2, 13]) r.line(x, 4, x, 13, 'd')
   r.rect(6, 6, 4, 1, 'w')
 })
-// a bucket of milk
-draw('Milk', (r) => {
+// a wooden bucket: staves, a dark hoop, an iron handle; what is in it shows at its mouth
+const bucket = (surface: (r: Raster) => void) => (r: Raster) => {
   r.rect(4, 6, 8, 8, 'B')
   r.rect(5, 7, 6, 6, 'b')
   r.line(4, 9, 11, 9, 'd')
-  r.ellipse(8, 6, 4, 1.2, 'W')
+  surface(r)
   r.line(3, 5, 7, 2, 'D')
   r.line(12, 5, 9, 2, 'D')
-})
+}
+// a bucket of milk
+draw('Milk', bucket((r) => r.ellipse(8, 6, 4, 1.2, 'W')))
+// an empty bucket: the dark wood inside it
+draw('Bucket', bucket((r) => {
+  r.ellipse(8, 6, 4, 1.2, 'w')
+  r.line(6, 6, 10, 6, 'd')
+}))
+// a bucket of water: blue at the mouth, a glint
+draw('BucketWater', bucket((r) => {
+  r.ellipse(8, 6, 4, 1.2, 'U')
+  r.set(6, 6, 'u')
+  r.set(7, 6, 'u')
+  r.set(10, 6, 's')
+}))
+// a bucket of oil: dark amber, a sheen
+draw('BucketOil', bucket((r) => {
+  r.ellipse(8, 6, 4, 1.2, 'E')
+  r.set(6, 6, 'e')
+  r.set(7, 6, 'e')
+}))
 // a golden carp
 draw('Carp', (r) => {
   r.ellipse(7, 8, 5, 3, 'Y')

@@ -8,12 +8,13 @@
 import { HOMESTEAD_RULES } from './homestead.ts'
 import { BUCKET_DRAUGHTS } from './items.ts'
 import { WATER_RULES } from './water.ts'
-import { PROCESSING_RULES } from './processing.ts'
+import { PROCESSING_RULES, wakeMills } from './processing.ts'
 import { ORCHARD_RULES } from './orchard.ts'
 import { MARKET_RULES } from './market.ts'
 import { LIFE_RULES } from './life.ts'
+import { COMMISSIONS } from './quests/commissions.ts'
 import { CROP_GROWTH_RULE, waterCrop } from './farming.ts'
-import { ELITE_RULES, KIT_RULES, WEB_RULES } from './kits.ts'
+import { ELITE_RULES, KIN_RULES, KIT_RULES, WEB_RULES } from './kits.ts'
 import { DROP_RULES } from './drops.ts'
 import { AFFLICTION_RULES } from './afflictions.ts'
 import { BOSS_KIT_RULES } from './bosses.ts'
@@ -48,6 +49,8 @@ const param = (key: string, value: PropValue): Cond => ({ param: { key, cmp: val
 const is = (role: RoleName, sel: Selector): Cond => ({ is: { role, sel } })
 const has = (role: RoleName, status: string): Cond => ({ has: { role, status } })
 const tag = (role: RoleName, t: string): Cond => ({ has: { role, tag: t } })
+/** Water right beside the host (a ditch is dug from it): water, deep water, a ditch, any ground a bucket fills at. */
+const WATER_BESIDE: Cond = { count: { role: 'host', in: 'area', radius: 1, match: { type: 'tile', tags: ['water-source'] }, cmp: { gte: 1 } } }
 const not = (c: Cond): Cond => ({ not: c })
 const all = (...c: Cond[]): Cond => ({ all: c })
 const any = (...c: Cond[]): Cond => ({ any: c })
@@ -78,9 +81,6 @@ const filled = (label: Text | undefined, into: Effect[], ...after: Effect[]): Tr
 }
 const FILL_UP: Effect[] = [{ op: 'transform', into: '@prop:waterType' }]
 const TOP_UP: Effect[] = [{ op: 'transform', into: '@prop:emptyType' }, { op: 'transform', into: '@prop:waterType' }]
-/** A rain barrel with rain in it (water.ts): a bucket is filled from it, and it is told it gave one (`draw`). */
-const RAIN_WATER: Selector = { tags: ['cistern'], props: { stored: { gt: 0 } } }
-const DRAWN: Effect = { op: 'emit', impulse: 'notify', to: 'target', params: { what: 'draw' } }
 /** What takes water poured into it (a sprinkler, water.ts): it is told how many draughts came (`pour`, n). */
 const RESERVOIR: Selector = { tags: ['reservoir'] }
 const POUR = L('Pour {instrument} into {target}', '把{instrument}倒进{target}')
@@ -90,6 +90,7 @@ const POWER: Amount = { param: 'power' }
 /** The tools that knock a built thing loose whole (core/strike): it can be picked up and set up again elsewhere. */
 const KNOCKS_LOOSE = ['tool:axe', 'tool:pickaxe', 'tool:hammer']
 const ELEMENT = { param: 'element' }
+const SNEAK_STRIKE: Effect[] = [remove('dozing'), { op: 'hurt', amount: { param: 'power', mul: 2 }, blow: true }, { op: 'foe' }, vfx('hit'), log('{host} is struck in its sleep!', '{host}在睡梦中挨了一记偷袭！')]
 /** What a blow carries beyond its power, passed on to the strike (combat.ts): a bleed it opens, health it draws back, a relic's affliction, a status it ends (Shatter, a detonation). */
 const WOUND = { bleed: { param: 'bleed' }, drain: { param: 'drain' }, afflict: { param: 'afflict' }, afflictFor: { param: 'afflictFor' }, ends: { param: 'ends' } }
 /** What burning takes from a thing with durability (nothing from one without: it cannot break). */
@@ -325,6 +326,8 @@ const DEFEAT: Effect[] = [
   emit('notify', 'actor', { what: 'defeat', xp: { prop: 'maxHp', of: 'host' }, trophy: { prop: 'trophy', of: 'host' }, trophyChance: { prop: 'trophyChance', of: 'host' } }),
   // the story hears what fell, and to whom (quests count it)
   vfx('poof', 'tileOf:host'),
+  // its kin about see it fall, and rage or run as their kind does (kits.ts KIN_FALL)
+  emit('notify', { around: 6 }, { what: 'kin-fell', kind: { typeOf: 'host' } }, { filter: { type: 'actor/creature', notTags: ['boss'] } }),
   log('{host} is defeated.', '{host}被打倒了。'),
   { op: 'breakdown', still: true },
 ]
@@ -385,16 +388,20 @@ const BODIES: Rule[] = [
   }),
   rule({
     id: 'combat/struck',
-    doc: 'An actor struck takes the blow as anything with durability does — as well as what struck works on what it is made of (world-model.md §6.1, §6.8; a frozen one shatters under a blunt or earthen blow); the one who struck becomes its foe; the element of the blow reaches it.',
+    doc: 'An actor struck takes the blow as anything with durability does — as well as what struck works on what it is made of (world-model.md §6.1, §6.8; a frozen one shatters under a blunt or earthen blow; one dozing takes the first blow twice over, a sneak strike, and wakes: docs/creatures.md §25); the one who struck becomes its foe; the element of the blow reaches it.',
     host: ACTOR,
     on: 'impulse/strike',
     tree: IF(
       all(has('host', 'frozen'), any(param('edge', 'blunt'), param('element', 'earth'))),
       DO(remove('frozen'), { op: 'hurt', amount: { param: 'power', mul: 1.5 }, blow: true }, { op: 'foe' }, vfx('shatter')),
       IF(
-        { param: { key: 'element', cmp: { ne: '' } } },
-        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
-        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit')),
+        has('host', 'dozing'),
+        IF({ param: { key: 'element', cmp: { ne: '' } } }, DO(...SNEAK_STRIKE, emit('element', 'host', { element: ELEMENT, power: POWER })), DO(...SNEAK_STRIKE)),
+        IF(
+          { param: { key: 'element', cmp: { ne: '' } } },
+          DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
+          DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit')),
+        ),
       ),
     ),
   }),
@@ -758,7 +765,7 @@ const INSTRUMENTS: Rule[] = [
   }),
   rule({
     id: 'use/water',
-    doc: 'Water poured on something (or drunk, if it is oneself): water reaches it, and a draught of it is spent — a vessel that holds several (a bucket: ten) keeps the rest, the last leaves it empty. Poured into what keeps water (a sprinkler), all of it goes in. A vessel not full held to water, or to a rain barrel with rain in it, is topped up. Putting a vessel down only sets it down.',
+    doc: 'Water poured on something (or drunk, if it is oneself): water reaches it, and a draught of it is spent — a vessel that holds several (a bucket: ten) keeps the rest, the last leaves it empty. Poured into what keeps water (a sprinkler), all of it goes in. A vessel not full held to water is topped up. Putting a vessel down only sets it down.',
     host: { tags: ['liquid:water'] },
     on: 'act/use',
     tree: IF(
@@ -775,11 +782,7 @@ const INSTRUMENTS: Rule[] = [
         IF(
           all(is('target', { tags: ['water-source'] }), NOT_FULL),
           filled(L('Top up {instrument}', '把{instrument}装满'), TOP_UP, vfx('splash', 'target'), log('Filled with water.', '你装满了水。')),
-          IF(
-            all(is('target', RAIN_WATER), NOT_FULL),
-            filled(L('Top up {instrument} from {target}', '从{target}里把{instrument}装满'), TOP_UP, DRAWN, vfx('splash', 'target'), log('You fill {instrument} from {target}.', '你从{target}里舀满了{instrument}。')),
-            IF(is('target', { tags: ['water'] }), 'inherit', draught((spend) => AS(L('Splash {target}', '泼向{target}'), DO(emit('element', 'target', { element: 'water', power: 1 }), spend, log('You pour water on {target}.', '你把水泼在了{target}上。'))))),
-          ),
+          IF(is('target', { tags: ['water'] }), 'inherit', draught((spend) => AS(L('Splash {target}', '泼向{target}'), DO(emit('element', 'target', { element: 'water', power: 1 }), spend, log('You pour water on {target}.', '你把水泼在了{target}上。'))))),
         ),
       ),
     ),
@@ -795,18 +798,10 @@ const INSTRUMENTS: Rule[] = [
   rule({
     id: 'use/fill',
     label: L('Fill {instrument}', '装满{instrument}'),
-    doc: 'An empty vessel at water (a well, a fountain, a lake) fills: as many draughts as it holds (a master\'s bucket more). A rain barrel with rain in it fills it too, and has a bucketful less; an empty one gives nothing.',
+    doc: 'An empty vessel at water (a well, a fountain, a lake, a ditch) fills: as many draughts as it holds (a master\'s bucket more).',
     host: { tags: ['empty-vessel'] },
     on: 'act/use',
-    tree: IF(
-      is('target', { tags: ['water-source'] }),
-      filled(undefined, FILL_UP, vfx('splash', 'target'), log('Filled with water.', '你装满了水。')),
-      IF(
-        is('target', RAIN_WATER),
-        filled(undefined, FILL_UP, DRAWN, vfx('splash', 'target'), log('You fill {instrument} from {target}.', '你从{target}里舀满了{instrument}。')),
-        IF(is('target', { tags: ['cistern'] }), AS(L('Look into {target}', '看看{target}里面'), DO(log('{target} is dry. Rain will fill it.', '{target}里是干的。下雨会把它接满。')))),
-      ),
-    ),
+    tree: IF(is('target', { tags: ['water-source'] }), filled(undefined, FILL_UP, vfx('splash', 'target'), log('Filled with water.', '你装满了水。'))),
   }),
   rule({
     id: 'use/fire',
@@ -1107,11 +1102,24 @@ const GROUND: Rule[] = [
   rule({
     id: 'farm/till',
     label: L('Till {target}', '翻{target}的土'),
-    doc: 'A hoe turns diggable ground into farmland.',
+    doc: 'A hoe turns diggable ground into farmland. A shovel digs an irrigation ditch there, if water lies right beside it (water, or a ditch already dug): a ditch is dug from the water out, a cell at a time.',
     host: { type: 'tile', tags: ['diggable'] },
     on: 'impulse/strike',
     // (a Wide Hoe tills the diggable ground around too: life.ts farm/tilled)
-    tree: IF(tag('instrument', 'tool:hoe'), IF(tag('actor', 'skill:wide-hoe'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'), emit('notify', { area: { radius: 1 } }, { what: 'till' }, { filter: { type: 'tile', tags: ['diggable'] } })), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust')))),
+    tree: IF(tag('instrument', 'tool:hoe'), IF(tag('actor', 'skill:wide-hoe'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'), emit('notify', { area: { radius: 1 } }, { what: 'till' }, { filter: { type: 'tile', tags: ['diggable'] } })), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'))),
+      // the irrigation ditch (docs/logs/0019)
+      IF(tag('instrument', 'tool:shovel'), IF(WATER_BESIDE,
+        AS(L('Dig a ditch in {target}', '在{target}上挖水渠'), DO({ op: 'transform', into: 'tile/ditch' }, wakeMills(2), vfx('splash'), log('You dig a ditch, and the water runs into it.', '你挖开一段水渠，水流了进来。'))),
+        AS(L('Dig a ditch in {target}', '在{target}上挖水渠'), DO(log('No water would come here. A ditch starts at the water\'s edge, or at the end of another ditch.', '水到不了这里。水渠得从水边挖起，或者接着另一段水渠挖。'))))),
+    ),
+  }),
+  rule({
+    id: 'farm/fill-ditch',
+    label: L('Fill in {target}', '填平{target}'),
+    doc: 'A shovel fills an irrigation ditch in again: plain dirt.',
+    host: { type: 'tile/ditch' },
+    on: 'impulse/strike',
+    tree: IF(tag('instrument', 'tool:shovel'), DO({ op: 'transform', into: 'tile/dirt' }, vfx('dust'), log('You fill the ditch in.', '你把水渠填平了。'))),
   }),
   rule({
     id: 'core/fish',
@@ -1828,10 +1836,10 @@ const JOURNEY: Rule[] = [
   rule({
     id: 'board/read',
     label: L('Look at {target}', '看看{target}'),
-    doc: 'The commission board (docs/quests.md §3): read with a hand, it shows the favours people want done (its panel); asked to take one on (say quest), the quest named is taken on.',
+    doc: 'The commission board (docs/quests.md §3): read with a hand, it shows the favours people want done (its panel); asked to take one on (say quest), the quest named is taken on. A board tagged `board:commissions` (the Held Ground\'s) lists only the commissions (docs/logs/0025).',
     host: { type: 'fixture/sign/questboard' },
     on: 'impulse/handle',
-    tree: IF(param('say', 'quest'), DO({ op: 'quest' }), DO({ op: 'panel', panel: 'board' })),
+    tree: IF(param('say', 'quest'), DO({ op: 'quest' }), IF(tag('host', 'board:commissions'), DO({ op: 'panel', panel: 'board', only: COMMISSIONS.map((c) => c.id) }), DO({ op: 'panel', panel: 'board' }))),
   }),
   rule({
     id: 'creature/not-taken',
@@ -2193,4 +2201,4 @@ const GENERAL: Rule[] = [
   }),
 ]
 
-export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...SOCIAL_RULES, ...FAITH_RULES, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...TENTS, ...BUILDING, ...HOMESTEAD_RULES, ...WATER_RULES, ...PROCESSING_RULES, ...ORCHARD_RULES, ...MARKET_RULES, ...GENERAL, ...LIFE_RULES, ...AFFLICTION_RULES, ...KIT_RULES, ...ELITE_RULES, ...WEB_RULES, ...DROP_RULES, ...BOSS_KIT_RULES, ...ADVANCEMENT_RULES, ...VILLAGE_SHOP_RULES, ...FISHING_RULES, ...DRESSER_RULES]
+export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...SOCIAL_RULES, ...FAITH_RULES, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...TENTS, ...BUILDING, ...HOMESTEAD_RULES, ...WATER_RULES, ...PROCESSING_RULES, ...ORCHARD_RULES, ...MARKET_RULES, ...GENERAL, ...LIFE_RULES, ...AFFLICTION_RULES, ...KIT_RULES, ...ELITE_RULES, ...WEB_RULES, ...KIN_RULES, ...DROP_RULES, ...BOSS_KIT_RULES, ...ADVANCEMENT_RULES, ...VILLAGE_SHOP_RULES, ...FISHING_RULES, ...DRESSER_RULES]

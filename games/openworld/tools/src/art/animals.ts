@@ -1,5 +1,5 @@
 // The project's own pixel art for what the Ninja Adventure subset lacks: the meadow's cow and
-// chicken (sheets in the pack's layout: 16x16 frames, columns down/up/left/right, rows the walk).
+// chicken and the woodland hare (sheets in the pack's layout: 16x16 frames, columns down/up/left/right, rows the walk).
 // Drawn from character grids, written as PNGs to public/assets/lsw/ (the food icons: food.ts).
 //
 //   npx tsx games/openworld/tools/src/art/animals.ts
@@ -16,6 +16,9 @@ const PAL: Record<string, RGBA> = {
   p: [236, 160, 160, 255], // pink muzzle / raw meat
   P: [200, 110, 110, 255], // darker pink
   h: [150, 110, 70, 255], // horn / hoof
+  t: [203, 147, 89, 255], // tawny coat
+  j: [244, 201, 128, 255], // ear and shoulder highlights
+  u: [106, 69, 48, 255], // undercoat
   r: [214, 52, 44, 255], // comb
   y: [244, 178, 52, 255], // beak / legs
   e: [20, 20, 20, 255], // eye
@@ -159,6 +162,76 @@ const HEN_UP = [
   '......y..y......',
   '................',
 ]
+
+// ---------------------------------------------------------------- the woodland hare
+// Long black-tipped ears, a pale muzzle and a white scut. The hind feet tuck in on the rise.
+const HARE_DOWN = [
+  '................',
+  '...kk.....kk....',
+  '..ktpk...kptk...',
+  '..ktpk...kptk...',
+  '...ktpk.kptk....',
+  '...ktthkhttk....',
+  '....ktttttk.....',
+  '...ktjtttjtk....',
+  '..khtetttethk...',
+  '..khtewwwethk...',
+  '..khtwwpwwthk...',
+  '...khgwwwghk....',
+  '...kuhgwghuk....',
+  '...ktwk.kwtk....',
+  '....kk...kk.....',
+  '................',
+]
+const HARE_UP = [
+  '................',
+  '...kk.....kk....',
+  '..khtk...kthk...',
+  '..khtk...kthk...',
+  '...khtk.kthk....',
+  '...khtkkkthk....',
+  '....ktttttk.....',
+  '...khttttthk....',
+  '...khuuuuuhk....',
+  '...khttttthk....',
+  '..khttttttthk...',
+  '..khttkwwkthk...',
+  '..kuhkwwwgkhuk..',
+  '...kukgggkuk....',
+  '....kkhkhkk.....',
+  '................',
+]
+const HARE_SIDE = [
+  '................',
+  '......kk..kk....',
+  '.....ktk.kkk....',
+  '....ktpkkphk....',
+  '....ktpkphk.....',
+  '...kttthhk......',
+  '..kjttttkkkk....',
+  '.kttttttttttk...',
+  '.ktetttthjtttk..',
+  'kwwettthhtttthkk',
+  'kpwwwhhhttttthwk',
+  '.kkggwghtttthgk.',
+  '...kuwwhuuuhhk..',
+  '...kwkggkwttk...',
+  '....kk..kkkk....',
+  '................',
+]
+const bound = (g: string[], feet: string[]) => [...g.slice(1, 13), ...feet, '................']
+const HARE_FRONT = ['...kukhwhkuk....', '....kk...kk.....', '................']
+const HARE_BACK = ['...khkgggkhk....', '..kwk.kkk.kwk...', '...k.......k....']
+const HARE_FEET = ['..kwkkgggkhtthk.', '.kwk..kkk.kwwk..', '..k........kk...']
+function hop(g: string[], feet: string[]) {
+  const leap = bound(g, feet)
+  // Shorten the ears by one row at the top of the hop, keeping the outline of both tips.
+  const peak = [...leap.slice(0, 2), ...leap.slice(3), '................']
+  return [g, leap, peak, bob(g)]
+}
+writePng('Animal/Hare/SpriteSheet.png', 64, 64, sheet({
+  down: hop(HARE_DOWN, HARE_FRONT), up: hop(HARE_UP, HARE_BACK), side: hop(HARE_SIDE, HARE_FEET),
+}))
 
 writePng('Animal/Cow/SpriteSheet.png', 64, 64, sheet({ down: [COW_DOWN, bob(COW_DOWN)], up: [COW_UP, bob(COW_UP)], side: [COW_SIDE, COW_SIDE2] }))
 writePng('Animal/Chicken/SpriteSheet.png', 64, 64, sheet({ down: [HEN_DOWN, bob(HEN_DOWN)], up: [HEN_UP, bob(HEN_UP)], side: [HEN_SIDE, HEN_SIDE2] }))
