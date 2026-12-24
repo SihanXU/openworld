@@ -337,23 +337,41 @@ describe('the advancements (docs/advancement.md)', () => {
     expect(eng.cooldown(`skill:raise-dead:${p.id}`) - w.state.tick).toBeLessThanOrEqual(90)
   })
 
-  it('a skill\'s effects are drawn in its colours: the cast\'s ring, the ground opening for the raised, a shockwave, its blows landing', () => {
+  it('a cast is told as it resolved, for its show: its colours, what it called, whom its blows struck, their harm marked as its own', () => {
     const { eng, x, y } = field()
     const w = eng.world
-    const drawn = () => w.fx.flatMap((f) => (f.t === 'vfx' ? [f.fx] : []))
+    const casts = () => w.fx.flatMap((f) => (f.t === 'cast' ? [f] : []))
     expect(SKILL_BY_ID['raise-dead'].active?.look).toBe('necro')
     expect(SKILL_BY_ID['hell-guard'].active?.look).toBe('hell')
     expect(SKILL_BY_ID.miasma.active?.look).toBe('poison')
     know(eng, 'raise-dead')
     w.fx.length = 0
     expect(cast(eng, 0)).toBe(true)
-    expect(drawn().filter((f) => f === 'cast:necro')).toHaveLength(1)
-    expect(drawn().filter((f) => f === 'rise:necro')).toHaveLength(2)
-    slime(eng, x + 1, y + 1)
+    expect(casts()).toHaveLength(1)
+    expect(casts()[0]).toMatchObject({ skill: 'raise-dead', kind: 'summon', look: 'necro', who: w.player.id, x, y })
+    // the two it raised: each named, where it stands, and not yet acting (it rises first)
+    expect(casts()[0].made).toHaveLength(2)
+    for (const m of casts()[0].made!) {
+      expect(w.get(m.id!)?.props?.summoner).toBe(w.player.id)
+      expect(eng.ready(m.id!)).toBe(false)
+    }
+    const foe = slime(eng, x + 1, y + 1)
     know(eng, 'army-of-the-dead')
     w.fx.length = 0
     expect(cast(eng, 0)).toBe(true)
-    expect(drawn()).toEqual(expect.arrayContaining(['cast:necro', 'burst:necro:2', 'impact:necro', 'rise:necro']))
+    const army = casts()[0]
+    expect(army).toMatchObject({ skill: 'army-of-the-dead', look: 'necro', radius: 2 })
+    expect(army.hits).toEqual([expect.objectContaining({ id: foe.id, x: x + 1, y: y + 1 })])
+    // the harm of that blow carries the cast's number and the blow's place in it, and comes after the cast among the events
+    const harm = w.fx.find((f) => f.t === 'damage' && f.who === foe.id)
+    expect(harm).toMatchObject({ cast: army.seq, hit: 0 })
+    expect(w.fx.indexOf(harm!)).toBeGreaterThan(w.fx.indexOf(army))
+    // a cast that comes to nothing is not told (a doom with no one in reach to pronounce it on)
+    eng.author(() => w.destroy(foe))
+    know(eng, 'doom')
+    w.fx.length = 0
+    expect(cast(eng, 0)).toBe(false)
+    expect(casts()).toHaveLength(0)
   })
 
   it('Phantom: a shadow double fights at one\'s side, a dodge fades one into the dark; Ghostwail: a hexed foe felled spreads its hex', () => {
@@ -507,6 +525,12 @@ describe('the advancements (docs/advancement.md)', () => {
     expect(cast(eng, 0)).toBe(true)
     expect(w.num(b, 'hp') <= 0 || !w.get(b.id)).toBe(true)
     expect([w.hasStatus({ e: c.id }, 'burning'), castLeft(eng, p, 'combustion')]).toEqual([true, 80])
+    // (the spreading is told as the talent's own cast, and names the blow that felled: its show waits for that blow)
+    const told = w.fx.flatMap((f) => (f.t === 'cast' ? [f] : []))
+    const pyro = told.filter((f) => f.skill === 'pyroblast').pop()!
+    const spread = told.filter((f) => f.skill === 'wildfire').pop()!
+    expect(spread).toMatchObject({ kind: 'proc', beat: 'spread', after: { cast: pyro.seq, hit: pyro.hits!.findIndex((h) => h.id === b.id) } })
+    expect(pyro.hits!.findIndex((h) => h.id === b.id)).toBeGreaterThanOrEqual(0)
     // Immolate, a Thunder Shroud: who strikes the caster hand to hand catches fire, is electrified
     eng.author(() => w.destroy(c))
     const d = slime(eng, x + 1, y)

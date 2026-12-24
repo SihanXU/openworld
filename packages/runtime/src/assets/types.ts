@@ -130,6 +130,8 @@ export interface ActorDef {
   /** Optional tint (0xRRGGBB) to recolour a monster for an element variant. */
   tint?: number
   tone?: number
+  /** What rises off it while it stands: motes in a look's colours (render/fx/pixels.ts LOOKS) — a thing of hell, of light. */
+  aura?: string
 }
 
 export interface FxDef {

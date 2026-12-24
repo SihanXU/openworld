@@ -299,14 +299,14 @@ the next 30% of your health in harm, 6 s), Focus (cooldowns −5%), Spell Power 
   who stands in it of the caster's side), the binding sigil (hexes: the status `hexed`, attack −2, defence −3, slower)
   — each with its own rule.
 - **Icons**: each new skill its own 64×64, drawn by code in the look of the others (tools/src/art/skill-paths-*.ts).
-- **Effects** (runtime `render/skillfx.ts`, drawn by code, not sheets): every cast a ring at the caster's feet; a
-  shockwave for a burst, a nova, a taunt, a leap's landing; a sigil flaring on each cell a field lays; the ground opening
-  for what is summoned; an afterimage and a streak along every dash (a leap of the caster's or a beast's); a mark closing
-  on its foe; an aura breathing round one who takes a buff, a ward, a rest; a plague's drops; a skill's blows landing; a
-  soul flown home (Soul Harvest). Each in the skill's colours, `ActiveDef.look` — necro, poison, hell, shadow, hex,
-  holy, fire, frost, storm, blood, steel, war, thorn, beast, wind, earth, arcane —, set by path in content
+- **Effects** (docs/skill-shows.md; drawn by code, not sheets): a cast is told to the page as one record of what it
+  did (`FxEvent` `cast`: its blows in order, its cells, shafts, legs, what it called), and the page stages the skill's
+  own show from it — every skill one of its own (`games/openworld/client/src/shows/`), each blow's flinch, number and
+  fall waiting for the moment the show lands it. Each in the skill's colours, `ActiveDef.look` — necro, poison, hell,
+  shadow, hex, holy, fire, frost, storm, blood, steel, war, thorn, beast, wind, earth, arcane —, set by path in content
   (advancement.ts: a path's, a skill's own over it, the Necromancer's third hellfire), else by element, kind or
-  profession (actives.ts `lookOf`). The worker names them as vfx (`cast:necro`, `burst:hell:2`, `trail:shadow:3:0`).
+  profession (actives.ts `lookOf`). (Until 2026-12 the worker named generic effects as vfx — `cast:necro`,
+  `burst:hell:2` — drawn by `render/skillfx.ts`, which still draws the monsters' kits'.)
 
 ## 5. As built (2026-11-01)
 

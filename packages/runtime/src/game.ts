@@ -7,6 +7,7 @@ import type { Engine, Entity, Game, GameDef, ItemInfo, Look, LookBodyDef, LookCo
 import type { ProfessionDef } from '@openworld/modules'
 import type { Catalog } from './assets/types.ts'
 import type { PanelFactory } from './ui/panels.ts'
+import type { Show } from './render/fx/shows.ts'
 
 type Words = { en: string; zh: string }
 
@@ -234,6 +235,13 @@ export interface ClientGame extends GameDef {
    * for it (the boons module's `boons`). Code, not data: a bundle's game gets them from its plugin.
    */
   panels?: Record<string, PanelFactory>
+  /**
+   * The game's own shows of its active skills (render/fx/shows.ts, docs/skill-shows.md): by the skill's id — a later
+   * part of a cast by `<id>:<beat>` (a rain's `volley`, a doom's `fall`), a talent's part by its own id and beat. A
+   * skill with none is staged by its kind's. Code, not data: a bundle's game gets them from its plugin. Loaded by the
+   * page as its scene starts, never by the engine's worker (they draw).
+   */
+  skillShows?: () => Promise<Record<string, Show>>
   looks: {
     table: LookTable
     slots: readonly string[]

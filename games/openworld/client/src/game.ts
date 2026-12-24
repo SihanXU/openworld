@@ -294,6 +294,8 @@ export const CLIENT_GAME: ClientGame = {
   boons: BOON_BY_ID,
   // the companion's panel and the Held Ground's (its steward's: the land, its grounds, its buildings, the stock)
   panels: PANELS,
+  // the skills' shows (src/shows/): what each cast looks like, skill by skill
+  skillShows: () => import('./shows/index.ts').then((m) => m.SKILL_SHOWS),
   looks: {
     table: LOOK_TABLE,
     slots: LOOK_SLOTS,
