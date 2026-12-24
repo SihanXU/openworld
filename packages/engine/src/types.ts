@@ -745,9 +745,9 @@ export interface CombatState {
   /** Envenom: so many more blows open a bleed. */
   envenomHits?: number
   /** Arrow Rain: volleys still to fall on a 3×3 around (x, y), the next at tick `next`. */
-  rain?: { map: string; x: number; y: number; next: number; left: number; power: number; element?: string; look?: string; missile?: string; radius?: number; afflict?: string; ticks?: number }
+  rain?: { map: string; x: number; y: number; next: number; left: number; power: number; element?: string; look?: string; missile?: string; radius?: number; afflict?: string; ticks?: number; /** the skill it is of, and its volleys so far (its show's) */ skill?: string; shown?: string; n?: number }
   /** A doom pronounced (an Inquisitor's): on whom, when its blow falls, how hard, in what colours. */
-  doom?: { target: string; at: number; power: number; look: string }
+  doom?: { target: string; at: number; power: number; look: string; /** the skill it is of (its show's) */ skill?: string }
   /** The Five Sufferings laid in turn (an Avenger's third): on whom, and how many so far. */
   sufferTarget?: string
   sufferN?: number
@@ -1614,6 +1614,10 @@ export interface ActiveDef {
   sure?: boolean
   /** How far its blow drives the struck back (a Wind Arrow). */
   push?: number
+  /** Ticks a `summon`'s creature takes to arrive before it acts (it rises out of the ground, steps out of a gate): 6 when none. */
+  arrive?: number
+  /** Cells off the caster a `summon`'s creatures stand, to either side of the facing first (a great body needs the room): beside the caster when none. */
+  apart?: number
   /** The colours its effects are drawn in (the renderer's skill effects: necro, poison, hell, shadow, hex, holy, fire,
    * frost, storm, blood, steel, war, thorn, beast, wind, earth, arcane, blade, pain, penance, doom); by its element or
    * profession when none. */
@@ -2342,8 +2346,63 @@ export interface Rule {
 
 // ------------------------------------------------------------------ outputs to the client
 
+/**
+ * One cast of an active skill as it resolved (the classes module; docs/skill-shows.md §3): who cast what, from where,
+ * and the shape of what happened — whom its blows struck and in what order, the cells it covered, the shafts it loosed,
+ * the way its caster went, what it made. The renderer stages the cast's show from it; nothing in the world reads it.
+ */
+export interface CastFx {
+  t: 'cast'
+  /** Its number in this run of the engine: its blows' `damage` events carry it (`cast`), with their place in `hits` (`hit`). */
+  seq: number
+  /** The skill's id; a talent's, for what it adds off a blow (`kind: 'proc'`). */
+  skill: string
+  /** The ActiveDef's kind, or `proc`. */
+  kind: string
+  look: string
+  who: Id
+  map: string
+  /** Where the caster stood as it cast (a later beat, a talent's: where it happens), and the way it faced. */
+  x: number
+  y: number
+  dir: Dir
+  /** A later part of a cast (`volley`: a rain's, `fall`: a doom's), or what a talent adds off a felling (`burst`, `spread`, `pass`, `soul`, `glory`). */
+  beat?: string
+  /** Which of them (a rain's volley, from 0). */
+  n?: number
+  /** The blow of a cast that brought this about (a talent's answer to a felling: that cast's `seq`, the blow's place in its `hits`): its show waits for that blow to land. */
+  after?: { cast: number; hit: number }
+  /** Its blows in order: whom, where they stood, which of its cuts or shafts (`n`), and who dealt it when not the caster. */
+  hits?: { id: Id; x: number; y: number; n?: number; by?: Id }[]
+  /** The cells it covers (a blast's, a wide cut's, a quake's). */
+  cells?: { x: number; y: number }[]
+  /** Where it is aimed: a blast's centre, the one marked. */
+  at?: { x: number; y: number; id?: Id }
+  /** The cells its caster went by, in order, from where it stood (a dash, a leap, a blink; a shadow strike from foe to foe). */
+  path?: { x: number; y: number }[]
+  /** Others it moved (a beast sent at a foe): who, from where, to where. */
+  moves?: { id: Id; x: number; y: number; tx: number; ty: number }[]
+  /** The shafts it loosed: from a cell, a way, so many cells; which of them (`n`), in what element when each has its own. */
+  lines?: { x: number; y: number; dir: Dir; len: number; n?: number; element?: string }[]
+  /** What it made: creatures called (their ids), hazards laid (their cells). */
+  made?: { id?: Id; x: number; y: number }[]
+  /** Those it was laid on that it did not strike (the mended, the blessed). */
+  on?: { id: Id; x: number; y: number }[]
+  /** Its numbers as cast. */
+  range?: number
+  radius?: number
+  count?: number
+  ticks?: number
+  element?: string
+  missile?: string
+  pattern?: string
+  /** What its blows leave (a status), what it ends. */
+  afflict?: string
+  status?: string
+}
+
 export type FxEvent =
-  | { t: 'vfx'; fx: string; map: string; x: number; y: number; angle?: number; span?: number; /** Identity of a persistent effect, such as a thrown inventory instance. */ instance?: Id; /** Simulation-aligned duration supplied by trusted engine code. */ durationMs?: number; /** Fixed contact tick, allowing the renderer to account for snapshot delivery. */ untilTick?: number; /** who made it (a blow's swing, a bolt loosed): drawn wielding it wherever they are drawn now */ who?: Id }
+  | { t: 'vfx'; fx: string; map: string; x: number; y: number; angle?: number; span?: number; /** Identity of a persistent effect, such as a thrown inventory instance. */ instance?: Id; /** Simulation-aligned duration supplied by trusted engine code. */ durationMs?: number; /** Fixed contact tick, allowing the renderer to account for snapshot delivery. */ untilTick?: number; /** who made it (a blow's swing, a bolt loosed): drawn wielding it wherever they are drawn now */ who?: Id; /** Of a cast's blow (the cast's `seq`, which of its `hits`): it waits for the blow to land in the cast's show, and a plain `hit` is left to the show. */ cast?: number; hit?: number }
   | { t: 'say'; who: Id; text: Text; mood?: Mood; scene?: boolean; /** said to another (one person telling another): heard in passing, not a talk with the one at the keys */ to?: Id; /** called out (a companion leading the way): a bubble, never the talk's box */ aside?: boolean }
   | { t: 'emote'; who: Id; mood: Mood }
   /** a monster that was after a foe has lost it (out of sight, or past its leash) while that foe is still about: a "?" over its head */
@@ -2353,7 +2412,9 @@ export type FxEvent =
   | { t: 'strike'; map: string; x: number; y: number }
   /** dev: for the developer (a rejected patch, a rule set aside): the console's, never a player's toast. */
   | { t: 'log'; text: Text; tone?: 'info' | 'warn' | 'ai' | 'good' | 'bad' | 'dev' }
-  | { t: 'damage'; who: Id; amount: number; element?: string; affinity?: 'weak' | 'resisted' | 'immune'; by?: Id; fell?: boolean }
+  /** (`cast`, `hit`: a blow of a cast — the cast's number and the blow's place among its `hits`, so its show lands it.) */
+  | { t: 'damage'; who: Id; amount: number; element?: string; affinity?: 'weak' | 'resisted' | 'immune'; by?: Id; fell?: boolean; cast?: number; hit?: number }
+  | CastFx
   | { t: 'undefined'; request: string; summary: string; /** someone (a provider) is working it out */ asked?: boolean }
   | { t: 'patched'; request: string; rule: string }
   | { t: 'mapChanged'; map: string }

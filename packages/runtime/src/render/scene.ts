@@ -26,6 +26,8 @@ import type { ActorDef, Catalog, SpriteDef } from '../assets/types.ts'
 import { DIR_COL, actorFrames, assetUrl, composeCatalog, fxAnim, preloadCatalog, spriteFrames } from './assets.ts'
 import { BossAnimationClock, bossAnimationFrame } from './boss-animation.ts'
 import { SkillFx } from './skillfx.ts'
+import { FxKit } from './fx/kit.ts'
+import { Shows } from './fx/shows.ts'
 import { isStripBoss } from '../assets/bosses.ts'
 import { previewBoss, type BossPreviewMode } from '../boss-preview.ts'
 
@@ -55,6 +57,10 @@ interface EView {
   overlayName?: string
   /** How far a posture sets the body down from where it stands (drawPose): seated, it sinks onto the seat. */
   poseDy?: number
+  /** How far an effect sets the body down this moment (fx/kit.ts: a hop lifts it, one risen out of the ground comes up). */
+  lift?: number
+  /** The health its bar shows while blows of a cast are still on their way to it (fx/shows.ts): what it had before them. */
+  hpHeld?: { hp: number; pending: number }
   hp: Phaser.GameObjects.Graphics
   /** What shows over its head (the health bar, the quest mark, a sign of what it is): drawn over the world, following the body. */
   head: Phaser.GameObjects.Container
@@ -72,7 +78,8 @@ interface EView {
   phase: number
   /** Drawn in a wind-up's pose this moment (windupPose): set back when it ends. */
   posed?: boolean
-  jolt?: { at: number; dx: number; dy: number; lunge?: boolean }
+  /** (`soft`: an effect's own push — a bow's kick —, never the white of a blow taken.) */
+  jolt?: { at: number; dx: number; dy: number; lunge?: boolean; soft?: boolean }
   bossAnimation?: BossAnimationClock
   /** The quest mark over a person ('!' a quest to give, '?' one to take back). */
   quest?: { mark: string; text: Phaser.GameObjects.Text }
@@ -82,7 +89,9 @@ interface EView {
   walker?: { x: number; y: number; t: number }
   /** A flyer (a companion): where it heads; it is drawn gliding there, not stepped tile by tile. */
   flyer?: { x: number; y: number; t: number }
-  actor?: { key: string; rows: number; cols: number; tint?: number; tone?: number; scale?: number; idleRow?: number; dir: string; clips?: ActorDef['clips'] }
+  actor?: { key: string; rows: number; cols: number; tint?: number; tone?: number; scale?: number; idleRow?: number; dir: string; clips?: ActorDef['clips']; aura?: string; sheet?: string }
+  /** When its aura's motes next rise (ActorDef.aura). */
+  auraAt?: number
   /** The dragon's parts round its head: wings on the head's container, body and tail trailing it in the world. */
   dragon?: { wings: Phaser.GameObjects.Image[]; segments: Phaser.GameObjects.Image[]; trail: { x: number; y: number }[] }
   /** A built thing's second picture: a wall block's top (one storey up), a raised floor's edge. */
@@ -212,6 +221,27 @@ export class WorldScene extends Phaser.Scene {
   private flash?: Phaser.GameObjects.Rectangle
   /** The skills' own effects, drawn by code (skillfx.ts). */
   private skillFx = new SkillFx({ scene: this, viewOf: (id) => (id ? this.views.get(id) : undefined), sfx: (name, volume) => this.sfx(name, volume) })
+  /**
+   * The casts' shows (fx/shows.ts, docs/skill-shows.md): the kit they are made with, and the views of those felled by a
+   * blow still on its way — kept as they stood until it lands.
+   */
+  private held = new Map<string, EView>()
+  private kit = new FxKit({
+    scene: this,
+    viewOf: (id) => (id ? this.views.get(id) ?? this.held.get(id) : undefined),
+    sfx: (name, volume, rate) => this.sfx(name, volume, rate),
+    flash: () => this.flash,
+    jolt: (id, dx, dy, lunge) => {
+      const v = this.views.get(id) ?? this.held.get(id)
+      if (v && !v.snap.boss) v.jolt = { at: this.time.now, dx, dy, ...(lunge ? { lunge: true } : { soft: true }) }
+    },
+    swing: (id, dir) => {
+      const v = this.views.get(id)
+      if (v) this.swingWeapon(v.snap.x, v.snap.y, dir, id)
+    },
+  })
+  private ownShows?: Record<string, import('./fx/shows.ts').Show>
+  private shows = new Shows(this.kit, () => this.ownShows)
   private drops: { x: number; y: number; v: number; len: number }[] = []
   private weather = 'sun'
   private playerId = 'player'
@@ -296,6 +326,8 @@ export class WorldScene extends Phaser.Scene {
     this.fogR = this.add.rectangle(-4000, -4000, 8000, 8000, 0xd8e2ea, 0).setOrigin(0, 0).setScrollFactor(0).setDepth(1e7 - 2)
     this.rainG = this.add.graphics().setScrollFactor(0).setDepth(1e7 - 1)
     this.flash = this.add.rectangle(-4000, -4000, 8000, 8000, 0xf4f8ff, 0).setOrigin(0, 0).setScrollFactor(0).setDepth(1e7 + 1)
+    // the game's own shows of its skills (ClientGame.skillShows), loaded once; until then each kind's own
+    void game().skillShows?.().then((shows) => (this.ownShows = shows), (err) => console.warn(`[shows] ${String(err)}`))
     this.lookFilter()
     this.ready = true
     this.hooks.onReady?.()
@@ -403,6 +435,8 @@ export class WorldScene extends Phaser.Scene {
     this.views.clear()
     for (const v of this.dying) (this.tweens.killTweensOf([v.body, ...(v.shadow ? [v.shadow] : [])]), this.destroyView(v))
     this.dying.clear()
+    for (const v of this.held.values()) this.destroyView(v)
+    this.held.clear()
     for (const mote of this.dyingMotes) {
       this.tweens.killTweensOf(mote)
       mote.destroy()
@@ -758,14 +792,52 @@ export class WorldScene extends Phaser.Scene {
       if (w.pose === 'slam') this.sfx('impact', 0.4, 0.8)
     }
     const seen = new Set<string>()
+    // (the health each one struck by a cast had before this frame: its bar holds it until the blow lands)
+    const hpBefore = new Map<string, number>()
+    for (const x of f.fx) if (x.t === 'damage' && x.cast !== undefined && !hpBefore.has(x.who)) {
+      const v = this.views.get(x.who)
+      if (v?.snap.hp !== undefined) hpBefore.set(x.who, v.hpHeld?.hp ?? v.snap.hp)
+    }
     for (const e of f.entities) {
       seen.add(e.id)
       const v = this.views.get(e.id)
       if (!v) this.views.set(e.id, this.makeView(e))
       else this.updateView(v, e)
     }
-    const felled = new Set(f.fx.flatMap((x) => (x.t === 'damage' && x.fell ? [x.who] : [])))
-    for (const [id, v] of this.views) if (!seen.has(id)) (felled.has(id) && v.snap.tags.includes('creature') && !v.snap.boss ? this.fell(v) : this.destroyView(v), this.views.delete(id))
+    // the casts of this frame are staged (fx/shows.ts): each show says when each of its blows lands, and what a blow
+    // brings — the flinch, the number, the fall — waits for that moment
+    const lands = new Map<string, number>()
+    // (a talent's answer to a felling begins as the blow that felled lands)
+    for (const x of f.fx) if (x.t === 'cast' && x.map === this.base?.id) for (const [k, ms] of this.shows.stage(x, x.after ? lands.get(`${x.after.cast}:${x.after.hit}`) ?? 0 : 0)) if (ms > 0) lands.set(`${x.seq}:${k}`, ms)
+    const waitOf = (x: FxEvent): number => ((x.t === 'damage' || x.t === 'vfx') && x.cast !== undefined ? lands.get(`${x.cast}:${x.hit}`) ?? 0 : 0)
+    for (const x of f.fx) {
+      const wait = waitOf(x)
+      if (x.t !== 'damage' || wait <= 0 || x.amount <= 0) continue
+      const v = this.views.get(x.who)
+      const before = hpBefore.get(x.who)
+      if (!v || before === undefined || !seen.has(x.who)) continue
+      v.hpHeld = { hp: v.hpHeld?.hp ?? before, pending: (v.hpHeld?.pending ?? 0) + 1 }
+      this.drawHp(v)
+      this.shows.after(wait, () => {
+        if (!v.hpHeld) return
+        v.hpHeld = v.hpHeld.pending > 1 ? { hp: v.hpHeld.hp - x.amount, pending: v.hpHeld.pending - 1 } : undefined
+        if (v.root.active) this.drawHp(v)
+      })
+    }
+    const felled = new Map<string, number>()
+    for (const x of f.fx) if (x.t === 'damage' && x.fell) felled.set(x.who, Math.max(felled.get(x.who) ?? 0, waitOf(x)))
+    for (const [id, v] of this.views) {
+      if (seen.has(id)) continue
+      this.views.delete(id)
+      const wait = felled.get(id)
+      if (wait === undefined || !v.snap.tags.includes('creature') || v.snap.boss) this.destroyView(v)
+      else if (wait <= 0) this.fell(v)
+      else {
+        // felled by a blow still on its way: it stands as it stood until the blow lands
+        this.held.set(id, v)
+        this.shows.after(wait, () => void (this.held.get(id) === v && (this.held.delete(id), this.fell(v))))
+      }
+    }
     this.drawQuestMarks(f)
     // (placed again every animation frame, as the camera glides: update)
     this.questFrame = f
@@ -787,12 +859,22 @@ export class WorldScene extends Phaser.Scene {
     }
     this.focusOn(f)
     this.drawMarks()
-    for (const fx of f.fx) this.playFx(fx, f.tick)
+    for (const fx of f.fx) {
+      // (a cast's blow is drawn by its show: the plain mark of a hit is left out)
+      if (fx.t === 'vfx' && fx.cast !== undefined && fx.fx === 'hit') continue
+      const wait = waitOf(fx)
+      if (wait > 0) this.shows.after(wait, () => this.playFx(fx, f.tick))
+      else this.playFx(fx, f.tick)
+    }
     this.weather = (this.base.light ?? 'outdoor') === 'outdoor' ? f.calendar.weather : 'sun'
     this.updateNight(f)
     this.hearFrame(f)
     this.hooks.onFrame(f)
-    for (const fx of f.fx) this.hooks.onFx(fx, f)
+    for (const fx of f.fx) {
+      const wait = waitOf(fx)
+      if (wait > 0) this.shows.after(wait, () => this.hooks.onFx(fx, f))
+      else this.hooks.onFx(fx, f)
+    }
   }
 
   /** A yellow "!" over people with a quest to give, "?" over those to hand one back to (bobbing). */
@@ -1341,7 +1423,7 @@ export class WorldScene extends Phaser.Scene {
       if (a) {
         const { img, fw, fh } = actorFrames(this, a.key, a.def)
         const col = (e.boss && a.def.rows >= 5) || a.def.rows === 1 ? 0 : (DIR_COL[e.facing] ?? 0)
-        return { img, frame: `${a.key}:${col},${a.def.idleRow ?? 0}`, ax: a.def.anchorX ?? fw / 2, ay: a.def.anchorY ?? fh, actor: { key: a.key, rows: a.def.rows, cols: a.def.cols, tint: a.def.tint, tone: a.def.tone, scale: a.def.scale, idleRow: a.def.idleRow, dir: a.def.dir, clips: a.def.clips } }
+        return { img, frame: `${a.key}:${col},${a.def.idleRow ?? 0}`, ax: a.def.anchorX ?? fw / 2, ay: a.def.anchorY ?? fh, actor: { key: a.key, rows: a.def.rows, cols: a.def.cols, tint: a.def.tint, tone: a.def.tone, scale: a.def.scale, idleRow: a.def.idleRow, dir: a.def.dir, clips: a.def.clips, aura: a.def.aura, sheet: a.def.sheet } }
       }
     }
     // a thing set in its cell (a built wall, a laid floor) is drawn as part of the place; a fixture
@@ -1599,6 +1681,8 @@ export class WorldScene extends Phaser.Scene {
     }
     const body = this.add.sprite(0, 0, t.img, t.frame)
     body.setOrigin(t.ax / body.width, t.ay / body.height)
+    // (a great body that is no boss — a thing called up — casts a shadow its own size)
+    if (shadow && !e.boss && body.width > 40) shadow.setSize(Math.round(body.width * 0.34), 9).setPosition(0, -3)
     if (t.actor?.scale || t.scale) body.setScale(t.actor?.scale ?? t.scale!)
     if (!t.scale && e.type.startsWith('item/') && !e.spaces) body.setScale(0.8)
     if (!t.scale && e.loose) body.setScale(Math.min(0.8, 14 / Math.max(body.width, body.height)))
@@ -1766,16 +1850,22 @@ export class WorldScene extends Phaser.Scene {
     const lit = e.statuses.includes('lit') || e.statuses.includes('burning') || e.statuses.includes('attuned') || (e.id === this.playerId && e.heldTags?.includes('light'))
     if (lit && !v.glow) v.glow = this.add.image(px, py - 8, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 + 1).setTint(0xffb050)
     if (!lit && v.glow) (v.glow.destroy(), (v.glow = undefined))
-    // hp bar
+    this.drawHp(v)
+  }
+
+  /** The bar over one's head: a body's health, or what a thing has left of its durability once struck (world-model.md §6.3). */
+  private drawHp(v: EView): void {
+    const e = v.snap
     v.hp.clear()
-    // a body's health, or what a thing has left of its durability once struck (world-model.md §6.3)
     if (!e.boss && e.maxHp && e.hp !== undefined && (e.hp < e.maxHp || (e.tags.includes('agent') && e.hostile)) && e.id !== this.playerId) {
       const w = 14
       const top2 = -v.body.displayHeight - 3
+      // (while blows of a cast are on their way to it, what it had before them: the bar falls as each lands)
+      const hp = v.hpHeld ? Math.max(e.hp, Math.min(e.maxHp, v.hpHeld.hp)) : e.hp
       v.hp.fillStyle(0x000000, 0.6).fillRect(-w / 2, top2, w, 2)
       // red: would attack you; green: a person or a companion; amber: anything else (a creature at peace, a thing)
       const friend = e.tags.includes('person') || e.tags.includes('companion')
-      v.hp.fillStyle(e.hostile ? 0xe04848 : friend ? 0x6ad06a : 0xd8b060, 1).fillRect(-w / 2, top2, Math.max(1, (w * e.hp) / e.maxHp), 2)
+      v.hp.fillStyle(e.hostile ? 0xe04848 : friend ? 0x6ad06a : 0xd8b060, 1).fillRect(-w / 2, top2, Math.max(1, (w * hp) / e.maxHp), 2)
     }
   }
 
@@ -1790,11 +1880,11 @@ export class WorldScene extends Phaser.Scene {
     // winding up a skill, it flashes white as the blow nears
     const wound = this.windup.get(e.id)?.progress
     if (wound !== undefined && wound > 0.5 && Math.floor(wound * 10) % 2 === 0) v.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
-    if (v.jolt && !v.jolt.lunge && this.time.now - v.jolt.at < 90) v.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
+    if (v.jolt && !v.jolt.lunge && !v.jolt.soft && this.time.now - v.jolt.at < 90) v.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
   }
 
   private struck(fx: Extract<FxEvent, { t: 'damage' }>): void {
-    const v = this.views.get(fx.who)
+    const v = this.views.get(fx.who) ?? this.held.get(fx.who)
     if (!v || fx.who === this.playerId || fx.amount <= 0 || v.snap.boss || !v.snap.tags.includes('agent')) return
     const from = fx.by && this.views.get(fx.by)
     const [ax, ay] = from ? [v.root.x - from.root.x, v.root.y - from.root.y] : [0, 0]
@@ -2041,7 +2131,10 @@ export class WorldScene extends Phaser.Scene {
     this.bossPreview = mode === 'live' ? undefined : { id, mode }
   }
 
-  update(time: number): void {
+  update(time: number, delta = 16): void {
+    this.kit.step(delta)
+    // (one held as it stood for a blow still on its way: its flinch alone is drawn)
+    for (const v of this.held.values()) if (v.jolt) ((v.body.y = v.poseDy ?? 0), this.jolt(v, time))
     if (this.base) this.environmentView.update(this.base, [...this.views.values()].map(v => v.snap), time)
     if (this.cinema) this.driftCinema(time)
     this.drawWeather(time)
@@ -2079,7 +2172,13 @@ export class WorldScene extends Phaser.Scene {
         v.body.setFlipX(flipX ?? e.facing === 'left')
       } else if (v.actor && v.actor.rows === 1) {
         // single-row strips (bosses): animate across the columns
-        v.body.setFrame(`${v.actor.key}:${Math.floor((time + v.phase) / 140) % v.actor.cols},0`)
+        // (one with a walk of its own — a great thing called up — is drawn walking as it goes, turned the way it heads)
+        const walk = time < v.movingUntil ? v.actor.clips?.walk : undefined
+        if (walk) v.body.setTexture(`${v.actor.dir}/${walk.sheet}`, `${v.actor.key}:walk:${Math.floor((time + v.phase) / walk.frameMs) % walk.frames}`)
+        else if (v.actor.clips?.walk && v.actor.sheet) v.body.setTexture(`${v.actor.dir}/${v.actor.sheet}`, `${v.actor.key}:${Math.floor((time + v.phase) / 140) % v.actor.cols},0`)
+        else v.body.setFrame(`${v.actor.key}:${Math.floor((time + v.phase) / 140) % v.actor.cols},0`)
+        if (v.actor.clips?.walk && (e.facing === 'left' || e.facing === 'right')) v.body.setFlipX(e.facing === 'left')
+        if (v.lift !== undefined) v.body.y = (v.poseDy ?? 0) + v.lift
       } else if (v.actor) {
         const moving = time < v.movingUntil
         const col = DIR_COL[e.facing] ?? 0
@@ -2093,7 +2192,13 @@ export class WorldScene extends Phaser.Scene {
         if (run && row !== v.runRow && (row - RUN_ROW) % 2 === 0) this.kickDust(v, e.facing)
         v.runRow = run ? row : undefined
         v.body.setFrame(`${v.actor.key}:${col},${row}`)
-        v.body.y = (working ? -Math.abs(Math.sin(time / 95)) * 1.5 : 0) + (v.poseDy ?? 0)
+        v.body.y = (working ? -Math.abs(Math.sin(time / 95)) * 1.5 : 0) + (v.poseDy ?? 0) + (v.lift ?? 0)
+      }
+      // what rises off one of hell or of light while it stands (ActorDef.aura)
+      if (v.actor?.aura && v.root.alpha > 0 && time > (v.auraAt ?? 0)) {
+        v.auraAt = time + 90 + Math.random() * 90
+        const wide = Math.max(5, v.body.displayWidth * 0.22)
+        this.kit.spray(v.root.x + (Math.random() - 0.5) * 2 * wide, v.root.y - 2 - Math.random() * v.body.displayHeight * 0.5, { look: v.actor.aura, n: 1, angle: [-Math.PI * 0.6, -Math.PI * 0.4], speed: [10, 26], gravity: -24, life: [420, 820], size: [1, 2], depth: v.root.depth + (Math.random() < 0.5 ? 0.5 : -0.5) })
       }
       if (v.dragon) this.updateDragon(v, time)
       if (!e.boss) this.windupPose(v, time)

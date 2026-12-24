@@ -2611,6 +2611,15 @@
             },
             "ticks": {
               "type": "number"
+            },
+            "skill": {
+              "type": "string"
+            },
+            "shown": {
+              "type": "string"
+            },
+            "n": {
+              "type": "number"
             }
           },
           "required": [
@@ -2637,6 +2646,9 @@
               "type": "number"
             },
             "look": {
+              "type": "string"
+            },
+            "skill": {
               "type": "string"
             }
           },
