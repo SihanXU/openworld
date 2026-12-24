@@ -2,31 +2,24 @@
 
 import '@openworld/modules'
 import { describe, expect, it } from 'vitest'
-import { Game, RuleLibrary, type Entity } from '@openworld/engine'
-import { BASE_RULES, STORY_RULES, buildOntology, decodeChunk } from '@openworld-game/content'
-import { buildFord } from '../src/demo/world.ts'
+import { buildSandbox, RuleLibrary, type Entity } from '@openworld/engine'
+import { BASE_RULES, STORY_RULES, buildOntology } from '@openworld-game/content'
 
 const onto = buildOntology()
-const { index, chunks } = buildFord()
 const GAP = 6
 
 function duel(kind: string, behaviour: 'melee' | 'ranged', shots: number, away = false) {
-  const g = Game.create(index, onto, new RuleLibrary([...BASE_RULES, ...STORY_RULES]))
-  for (const c of chunks) g.loadChunk(decodeChunk(c))
-  g.mods.provider = { resolve: () => new Promise<null>(() => {}) }
-  const eng = g.engine, w = eng.world, p = w.player, map = w.posOf(p)!.map, m = w.map(map)!
-  const open = (x: number, y: number) => w.passable(map, x, y) && w.entitiesAt(map, x, y).every((e) => w.isTerrain(e))
-  let row: { x: number; y: number } | undefined
-  for (let y = 4; y < m.height - 4 && !row; y++)
-    for (let x = 4; x < m.width - GAP - 6 && !row; x++) if ([...Array(GAP + 4).keys()].every((i) => [-1, 0, 1].every((dy) => open(x + i, y + dy)))) row = { x, y }
-  if (!row) throw new Error('no open ground')
+  // A fixed meadow with eight cells of retreat behind the archer and space beyond the monster.
+  const row = { x: 10, y: 6 }
+  const eng = buildSandbox({
+    terrain: Array.from({ length: 13 }, () => Array(25).fill('grass')),
+    entities: [{ key: 'actor', type: 'actor/person/player', ...row }],
+    event: {},
+  }, onto, new RuleLibrary([...BASE_RULES, ...STORY_RULES]))
+  const w = eng.world, p = w.player, map = eng.activeMap
   const home = { map, x: row.x + GAP, y: row.y }
   let foe!: Entity
   eng.author(() => {
-    for (const e of w.entitiesOnMap(map)) if (e !== p && w.isAgent(e) && e.place.on === 'tile') w.destroy(e)
-    w.place(p, { on: 'tile', map, x: row.x, y: row.y })
-    eng.quests.put('descent', 'done')
-    w.setFact('seen.arrival', true)
     const bow = w.create('item/weapon/ranged/bow', { on: 'inside', holder: p.id })
     w.setProp(p, 'profession', 'ranger')
     foe = w.create(`actor/creature/${kind}`, { on: 'tile', ...home }, { props: { hp: 5000, maxHp: 5000 }, ai: { behaviour, temper: 'aggressive', sight: 4, leash: GAP + 1, home } })

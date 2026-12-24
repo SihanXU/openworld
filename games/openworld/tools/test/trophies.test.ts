@@ -24,6 +24,8 @@ function game(ontology: Ontology = onto) {
   const fell = (type: string, props: Record<string, number> = {}) => {
     let s!: Entity
     eng.author(() => {
+      // Earlier kills can leave split slimes on the aiming tile. Keep the next swing on the new target.
+      for (const e of w.entitiesAt('ford', 16, 18)) if (e.statuses?.split_off) w.destroy(e)
       s = w.create(type, { on: 'tile', map: 'ford', x: 16, y: 18 }, { props: { hp: 1, ...props } })
       w.place(p, { on: 'tile', map: 'ford', x: 16, y: 17 })
       p.facing = 'down'
@@ -31,6 +33,7 @@ function game(ontology: Ontology = onto) {
     eng.setCooldown('atk:player', 0)
     const plan = eng.controls.plan('use', { x: 16, y: 18 }, 0)
     if (!plan) throw new Error('no blow')
+    expect(plan.target).toEqual({ e: s.id })
     w.fx = []
     eng.controls.run(plan, true)
     expect(w.get(s.id)).toBeUndefined()
