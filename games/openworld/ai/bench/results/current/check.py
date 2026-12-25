@@ -40,9 +40,9 @@ def main():
         values[task] = value
     scores = records("scores.csv")
     board = {(r["h"], r["m"], r["e"].lower()): r for r in runs}
-    assert len(board) == len(scores) == len(runs) == 25
-    assert sum(len(p) for p in points.values()) == 5323
-    assert len(points) == 19
+    assert len(board) == len(scores) == len(runs) == 27
+    assert sum(len(p) for p in points.values()) == 5911
+    assert len(points) == 21
     for row in scores:
         key = identity(row)
         item = board.pop(key)
@@ -60,7 +60,7 @@ def main():
         assert s[0] == round(mean(values.values()), 2)
         for t, expected in zip(TRACKS, s[1:]):
             assert expected == round(mean(v for k, v in values.items() if k.startswith(t + "/")), 2)
-    print("Verified 294 prompts, 5,323 task scores and 25 configurations including six summaries.")
+    print("Verified 294 prompts, 5,911 task scores and 27 configurations including six summaries.")
 
 
 if __name__ == "__main__":

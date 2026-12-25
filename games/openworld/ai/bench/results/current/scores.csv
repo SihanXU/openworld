@@ -10,10 +10,12 @@ Claude Code,Claude Opus 5.5,medium,294,93.69,100.00,92.50,92.00,91.88,61,40,100,
 Codex CLI,GPT-6 Astra,medium,294,93.49,88.52,92.50,98.00,92.31,61,40,100,93,task records
 Codex CLI,GPT-6.1 Sol,medium,294,93.10,86.89,95.00,98.25,90.81,61,40,100,93,task records
 Codex CLI,GPT-6.1 Sol,low,294,93.04,85.25,95.00,96.75,93.33,61,40,100,93,task records
+Antigravity CLI,Gemini 4 Hydrogen,medium,294,92.67,96.72,95.00,97.75,83.55,61,40,100,93,task records
 Claude Code,Claude Haiku 5.5,xhigh,294,91.55,96.72,92.50,94.00,85.11,61,40,100,93,"reported summary, not rescored"
 Codex CLI,GPT-6.1 Terra,high,294,89.71,78.69,95.00,92.50,91.67,61,40,100,93,task records
 Codex CLI,GPT-6.1 Terra,medium,294,89.10,75.41,92.50,93.00,92.42,61,40,100,93,task records
 Claude Code,Claude Haiku 5.5,high,294,88.89,96.72,80.00,92.50,83.71,61,40,100,93,"reported summary, not rescored"
+Antigravity CLI,Gemini 4 Carbon,medium,294,87.23,100.00,95.00,98.75,63.12,61,40,100,93,task records
 Claude Code,Claude Sonnet 5.5,medium,294,87.13,98.36,87.50,80.50,86.72,61,40,100,93,"reported summary, not rescored"
 Codex CLI,GPT-6.1 Terra,low,294,87.04,73.77,92.50,89.75,90.48,61,40,100,93,task records
 Claude Code,Claude Haiku 5.5,medium,294,85.05,88.52,77.50,88.00,82.85,61,40,100,93,"reported summary, not rescored"
