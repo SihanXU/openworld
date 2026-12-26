@@ -285,6 +285,7 @@ export const CHAPTER1_STORY: StepDef[] = [
     id: 'fennick_memory',
     when: { map: 'meadow', objectives: ['pilgrim.fennick'] },
     script: [
+      { music: 'fennick_memory' },
       say('npc.fennick', 'I carried his lance for six years, when I was young. He had worn the crown two hundred and fifty years by then, and still he would stop the whole column to kneel down and talk to children by the road. Knights don\'t do that. He did.', '我年轻的时候给他扛过六年长枪。那时候他戴那顶冠已经两百五十年了，可走在路上，他还会让整支队伍停下来，自己单膝跪下，跟路边的孩子说话。骑士是不会这样做的。他会。'),
       say('npc.fennick', 'But the crown kept taking. Every year I was with him, there was a little less of him. One morning he looked at me and asked me my name.', '可那顶冠一直在拿走他的东西。我在他身边的那几年，他一年比一年少一点。有一天早上，他看着我，问我叫什么名字。'),
       say('npc.fennick', 'I left that night. ...If he asks your name, pilgrim, tell him. Somebody should.', '我当天夜里就走了。……朝圣者，要是他问你叫什么，告诉他。总得有人告诉他。', 'sad'),

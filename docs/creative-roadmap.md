@@ -75,6 +75,18 @@ Cross-media references were explicitly deferred by the user and are outside the 
 
 ## 6. Checkpoints
 
+- **POLISH-03, fire** — Use a soft ignition cue for fire bursts. Check a fire slime touching dry hay at Vesper Ford and repeated fire spread against the independent campfire and explosion sounds.
+
+- **POLISH-03, weather audio** — Rain and drops measured 45% of their former RMS in eight offline browser checks covering indoor and outdoor rain and storms. Lightning now uses a gradual roll alone. Check the balance with nearby rivers during play.
+
+- **POLISH-03, travel and combat** — Village Afterglow accompanies Dawn Hill and the Wayside. The overworld and ordinary fights use The Long Road and Crossed Blades respectively. Music tests check both daytime and nighttime selection, the scripted battle and the quiet rain cue. Compare an overworld crossing, a fight and the return to exploration in play.
+
+- **POLISH-03, west-bank music** — Added the pasture, woods, Reed Bend rain and Fennick's memory cues. Music tests cover their selection, gain and night rules. Listen for water over track 05 during a storm.
+
+- **POLISH-03, valley encounters** — Ordinary fights leave the local music in place in the ten generated west-bank clearings and at Millbrook, Charcoal Dell and Reed Bend. Browser checks covered fighting by day and night on 24 protected maps, with a mine and a distant wild cell as controls. Compare the forest forks with the overworld road on a live walk.
+
+- **POLISH-03, daytime descent** — Cloudtop, Woundstone Foot and Vesper Ford use tracks 43, 37 and 39 at reduced gain. The music tests check weather, rests and night handoff. Listen for balance with wind and water on the walk down.
+
 | Checkpoint | Deliverable | Completion evidence |
 |---|---|---|
 | C0: grounded creation | Understand the code, fix stock/trial issues, run three real-model examples | Verified jam eating/feeding, pick mining, hat wearing, exact cost, private scope, save/reload and recraft; retain the local workbench records |

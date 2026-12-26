@@ -648,7 +648,7 @@ export const CHAPTER2_STORY: StepDef[] = [
     id: 'dusk_battle',
     when: { map: 'lashmarks', hour: { from: 18, to: 20 }, facts: { [CH2.camp]: 1 } },
     script: [
-      { music: 'battle' },
+      { music: 'lashmarks_battle' },
       say('player', '(A drum starts up on the near side of the middle ravine. The Left Company forms its line along the edge.)', '（中间那道沟的这一边响起了鼓声。左营沿着沟沿排开了队列。）'),
       { place: 'npc.brannoc', map: 'lashmarks', x: D.left[0][0], y: D.left[0][1] },
       { place: 'npc.kell', map: 'lashmarks', x: D.left[1][0], y: D.left[1][1] },
