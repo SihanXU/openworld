@@ -107,6 +107,11 @@ export class Creator {
         this.look = { ...this.look, parts }
       }
     }
+    // A removed part must not leave its dyes behind: the engine validates the entire look.
+    const colors = Object.fromEntries(Object.entries(this.look.colors).filter(([key]) =>
+      !key.includes('.') || this.look.parts[key.split('.')[0]],
+    ))
+    this.look = { ...this.look, colors }
     this.onChange?.(this.look)
     this.render()
   }
