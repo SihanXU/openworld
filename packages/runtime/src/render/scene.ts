@@ -2584,7 +2584,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.muted) return
     const key = `sfx:${name}`
     const last = this.sfxAt.get(key)
-    if (last !== undefined && this.time.now - last < 70) return
+    // Fire can spread across a cluster of tiles in successive frames.
+    if (last !== undefined && this.time.now - last < (name === 'ignite' ? 700 : 70)) return
     this.sfxAt.set(key, this.time.now)
     if (this.cache.audio.exists(key)) return void this.sound.play(key, { volume, rate })
     // first use: fetch it in the background; this one plays when it arrives (if still recent)
@@ -2924,7 +2925,7 @@ export class WorldScene extends Phaser.Scene {
       this.tweens.add({ targets: this.flash, alpha: 0, duration: 320 })
       this.oneShot('sparks', fx.x * T + 8, fx.y * T + 8)
       this.audio?.ambience.thunder()
-      return this.sfx('thunder', 0.7)
+      return
     }
     if (fx.t === 'vfx') {
       const x = fx.x * T + 8
@@ -2995,7 +2996,7 @@ export class WorldScene extends Phaser.Scene {
       if (s && definition?.beam && fx.span !== undefined) s.setDisplaySize(fx.span * T, 3 * T)
       if (!s) this.oneShot('poof', x, y, { tint: ELEMENT_COLOR[kind] })
       if (kind === 'explosion') this.cameras.main.shake(160, 0.004)
-      const snd = WorldScene.SFX_OF[kind]
+      const snd = kind === 'fire_burst' && catalog().sfx.ignite ? 'ignite' : WorldScene.SFX_OF[kind]
       if (snd) this.sfx(snd, 0.4)
       return
     }

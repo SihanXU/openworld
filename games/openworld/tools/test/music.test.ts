@@ -4,6 +4,7 @@
 
 // the game handed to the runtime first, as its pages do (client/src/register.ts)
 import '../../client/src/register.ts'
+import { VALLEY, wildChunk } from '@openworld-game/content'
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { MusicCue } from '@openworld/runtime/src/assets/types.ts'
@@ -20,11 +21,11 @@ const MOMENTS: Moment[] = [
 ]
 
 describe('music', () => {
-  it('plays Firstlight’s own daytime pieces in all weather and keeps its evening cue', () => {
+  it('plays Firstlight’s own daytime theme in all weather and keeps its evening cue', () => {
     const { chunks } = buildFord()
     const village = chunks.find((c) => c.map.id === 'meadow')!.map
     const day = { hour: 12, dusk: 19, dawn: 6, weather: 'sun' }
-    const theme = ['own/Audio/Musics/depersonalization-40.m4a', 'own/Audio/Musics/depersonalization-39.m4a']
+    const theme = ['lsw/Audio/Musics/che-shui-ma-long.ogg']
     for (const weather of ['sun', 'cloud', 'rain', 'storm', 'fog']) {
       expect(resolveCue(cues, village.music!, { ...day, hour: 6.17, weather })?.cue.tracks).toEqual(theme)
       expect(resolveCue(cues, village.music!, { ...day, weather })?.cue.tracks).toEqual(theme)
@@ -41,7 +42,7 @@ describe('music', () => {
     const haven = chunks.find((c) => c.map.id === 'haven')!.map
     for (const moment of [day, { ...day, hour: 23 }, { ...day, weather: 'rain' }]) {
       const cue = resolveCue(cues, haven.music!, moment)?.cue
-      expect(cue?.tracks).toEqual(['own/Audio/Musics/depersonalization-40.m4a', 'own/Audio/Musics/depersonalization-18.m4a'])
+      expect(cue?.tracks).toEqual(['lsw/Audio/Musics/che-shui-ma-long.ogg'])
       expect(cue?.rest).toEqual([5, 5])
     }
   })
@@ -52,20 +53,20 @@ describe('music', () => {
     for (const mood of [...new Set(['title', 'outdoor', 'indoor', 'dark', ...chunks.map((c) => c.map.music ?? c.map.light ?? 'outdoor')])]) {
       for (const m of MOMENTS) {
         const r = resolveCue(cues, mood, m)
-        for (const t of r?.cue.tracks ?? []) if (!t.startsWith('own/')) loud.push(`${mood} (${r?.name}) at ${m.hour}h ${m.weather}: ${t}`)
+        for (const t of r?.cue.tracks ?? []) if (!t.startsWith('own/') && t !== 'lsw/Audio/Musics/che-shui-ma-long.ogg') loud.push(`${mood} (${r?.name}) at ${m.hour}h ${m.weather}: ${t}`)
       }
     }
     expect(loud).toEqual([])
   })
 
-  it('chooses the original dry-weather daytime cues and the selected night themes in every weather', () => {
+  it('keeps the descent quiet by day and selects the shared night themes in every weather', () => {
     const { chunks } = buildFord()
     const themes = [
       {
-        maps: { ford: 'ford', meadow: 'firstlight', 'meadow.store': 'firstlight', dawnhill: 'field', foot: 'field', summit: 'cloudtop' },
+        maps: { ford: 39, meadow: 'firstlight', 'meadow.store': 'firstlight', dawnhill: 'village_afterglow', foot: 37, summit: 43 },
         track: 'own/Audio/Musics/depersonalization-22.ogg',
       },
-      { maps: { pasture: 'field', forest: 'forest', hollow: 'hollow' }, track: 'own/Audio/Musics/depersonalization-23.ogg' },
+      { maps: { pasture: 18, forest: 'forest', hollow: 'hollow' }, track: 'own/Audio/Musics/depersonalization-23.ogg' },
     ]
     for (const { maps, track } of themes) {
       for (const [id, originalCue] of Object.entries(maps)) {
@@ -79,18 +80,94 @@ describe('music', () => {
             expect(cue?.enterImmediately, id).toBe(true)
           }
           for (const hour of [6, 12, 18.99]) {
-            expect(resolveCue(cues, map.music!, { ...moment, hour }), id).toEqual(resolveCue(cues, originalCue, { ...moment, hour, weather: 'sun' }))
+            const current = resolveCue(cues, map.music!, { ...moment, hour })
+            if (typeof originalCue === 'number') {
+              expect(current?.cue.tracks, id).toEqual([`own/Audio/Musics/depersonalization-${originalCue}.m4a`])
+              expect(current?.cue.volume, id).toBeLessThanOrEqual(0.4)
+              expect(current?.cue.rest, id).toEqual([60, 120])
+            } else expect(current, id).toEqual(resolveCue(cues, originalCue, { ...moment, hour, weather: 'sun' }))
           }
         }
       }
     }
   })
 
-  it('keeps the mill’s weather music outside the selected areas', () => {
+  it('plays Village Afterglow on the Wayside and Dawn Hill, leaving the field fallback intact', () => {
+    const wayside = wildChunk(1517, 5, 6, 'ow_plain', undefined).map
+    const hill = buildFord().chunks.find((c) => c.map.id === 'dawnhill')!.map
+    const day = { hour: 12, dawn: 6, dusk: 19, weather: 'sun' }
+    for (const hour of [6, 12, 18.5]) {
+      for (const map of [wayside, hill]) {
+        expect(resolveCue(cues, map.music!, { ...day, hour })?.cue).toMatchObject({
+          tracks: ['own/Audio/Musics/village-afterglow.ogg'], volume: 0.45, rest: [45, 90],
+        })
+      }
+    }
+    expect(resolveCue(cues, wayside.music!, { ...day, hour: 23 })?.name).toBe('field_night')
+    expect(resolveCue(cues, 'outdoor', day)?.name).toBe('field')
+  })
+
+  it('keeps rain low at the Reed Bend, with the river themes in dry weather', () => {
+    const { chunks } = buildFord()
+    const bend = chunks.find((c) => c.map.id === 'reedbend')!.map.music!
+    for (const hour of [6, 12, 18, 23]) {
+      const clear = { hour, dawn: 6, dusk: 19, weather: 'sun' }
+      expect(resolveCue(cues, bend, clear)).toEqual(resolveCue(cues, 'river', clear))
+      for (const weather of ['rain', 'storm']) {
+        expect(resolveCue(cues, bend, { ...clear, weather })?.cue).toMatchObject({
+          tracks: ['own/Audio/Musics/depersonalization-05.m4a'], volume: 0.18, rest: [90, 150], enterImmediately: true,
+        })
+      }
+    }
+  })
+
+  it('opens Fennick’s recollection with the music box', () => {
+    const memory = buildFord().index.steps?.find((s) => s.id === 'fennick_memory')
+    expect(memory?.script?.[0]).toEqual({ music: 'fennick_memory' })
+    expect(resolveCue(cues, 'fennick_memory')?.cue.tracks).toEqual(['own/Audio/Musics/depersonalization-17.m4a'])
+  })
+
+  it('links the fields and west woods to their nearby daytime themes without changing their nights', () => {
+    const { chunks } = buildFord()
+    const dell = chunks.find((c) => c.map.id === 'charcoal')!.map.music!
+    const dusk = { hour: 18, dawn: 6, dusk: 19, weather: 'sun' }
+    const night = { ...dusk, hour: 23 }
+    for (const [x, y] of [[4, 5], [4, 6], [4, 7], [4, 8], [5, 8], [5, 9]]) {
+      const mood = wildChunk(1517, x, y, 'ow_plain', undefined).map.music!
+      const other = y === 5 ? 'dusklea' : dell
+      expect(resolveCue(cues, mood, dusk)).toEqual(resolveCue(cues, other, dusk))
+      expect(resolveCue(cues, mood, dusk)?.cue.tracks).toEqual([`own/Audio/Musics/depersonalization-${y === 5 ? 18 : 38}.m4a`])
+      expect(resolveCue(cues, mood, night)?.name).toBe('field_night')
+    }
+    expect(resolveCue(cues, dell, night)?.name).toBe('dark_forest')
+  })
+
+  it('plays the same soft rain across exposed towns, roads and woodland in rain and storms', () => {
     const { chunks } = buildFord()
     const mill = chunks.find((c) => c.map.id === 'mill')!.map
-    const noon = { hour: 12, dusk: 19, dawn: 6, weather: 'rain' }
-    expect(resolveCue(cues, mill.music!, noon)?.name).toBe('village_rain')
+    for (const mood of [mill.music!, 'village', 'field', 'forest', 'river', 'outdoor']) {
+      for (const hour of [12, 23]) for (const weather of ['rain', 'storm']) {
+        const rain = resolveCue(cues, mood, { hour, dusk: 19, dawn: 6, weather })
+        expect(rain?.name, mood).toBe('soft_rain')
+        expect(rain?.cue.volume, mood).toBe(0.18)
+      }
+    }
+  })
+
+  it('uses separate tracks for travel and combat without bringing back the old night battle playlist', () => {
+    const { index, chunks } = buildFord()
+    const world = chunks.find((c) => c.map.id === 'overworld')!.map
+    for (const moment of MOMENTS) {
+      expect(resolveCue(cues, world.music!, moment)?.cue).toMatchObject({
+        tracks: ['own/Audio/Musics/the-long-road.ogg'], volume: 0.56, rest: [25, 50],
+      })
+      const fight = resolveCue(cues, 'battle', moment)?.cue
+      expect(fight?.tracks).toEqual(['own/Audio/Musics/crossed-blades.ogg'])
+      expect(fight?.volume).toBe(0.75)
+      expect(fight?.rest).toBeUndefined()
+    }
+    expect(index.steps?.find((s) => s.id === 'dusk_battle')?.script?.[0]).toEqual({ music: 'lashmarks_battle' })
+    expect(resolveCue(cues, 'lashmarks_battle')?.cue.tracks).toEqual(['Audio/Musics/17 - Fight.ogg', 'Audio/Musics/34  - Fight.ogg'])
   })
 
   it('shares a looping track 26 across all three barrow floors', () => {
@@ -113,15 +190,22 @@ describe('music', () => {
     expect(CATALOG.noCrickets).toEqual(['pasture', 'forest', 'hollow'])
   })
 
-  it('suppresses ordinary fight music only in the selected areas', () => {
-    expect(CATALOG.noBattleMusic).toEqual(['ford', 'meadow', 'meadow.store', 'dawnhill', 'foot', 'summit', 'pasture', 'forest', 'hollow', 'barrow', 'ossuary'])
+  it('keeps exploration music in ordinary fights on the valley paths and their generated clearings', () => {
+    const clearings = Object.keys(VALLEY).map((cell) => {
+      const [x, y] = cell.split(',').map(Number)
+      return wildChunk(1517, x, y, 'ow_plain', undefined).map.id
+    })
+    expect(new Set(CATALOG.noBattleMusic)).toEqual(new Set([
+      'ford', 'meadow', 'meadow.store', 'dawnhill', 'foot', 'summit', 'pasture', 'forest', 'hollow', 'barrow', 'ossuary',
+      'mill', 'charcoal', 'reedbend', ...clearings,
+    ]))
+    for (const id of ['hillmine', 'chapel', 'sanctum', 'wild.40.40']) expect(CATALOG.noBattleMusic).not.toContain(id)
   })
 
-  it('gives the dragon Battle Thrill without replacing the other bosses or ordinary fights', () => {
+  it('keeps Battle Thrill and the White Knight’s phase changes separate from ordinary fights', () => {
     expect(resolveCue(cues, 'boss:dragon')?.cue.tracks).toEqual(['lsw/Audio/Musics/battle-thrill.ogg'])
     expect(resolveCue(cues, 'boss:alberic')?.cue.tracks).toEqual(['Audio/Musics/24 - Final Area.ogg'])
     expect(resolveCue(cues, 'boss:alberic:2')?.cue.tracks).toEqual(['Audio/Musics/10 - Dark Castle.ogg'])
-    expect(resolveCue(cues, 'battle')?.cue.tracks).toEqual(['Audio/Musics/17 - Fight.ogg', 'Audio/Musics/34  - Fight.ogg'])
   })
 
   it('every map plays a cue the client has, whatever the hour and the weather', () => {

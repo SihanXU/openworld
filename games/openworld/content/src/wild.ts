@@ -275,6 +275,7 @@ export function wildChunk(seed: number, cx: number, cy: number, ground: string, 
   const map: MapData = {
     id,
     name: r.name,
+    ...(place?.music && { music: place.music }),
     ...(region && { region }),
     kind: 'wild',
     width: W,

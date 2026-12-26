@@ -31,7 +31,7 @@ One director decides what plays, first to last:
    scene ends (`Frame.scene.music`);
 3. **a boss fight**: while the camera holds over the arena, `boss:<kind>:<phase>`, `boss:<kind>`, `boss` (the kind's last
    segment also: `boss:alberic:2`);
-4. **a fight**: `battle` (its `night` version by night) from the frame's `player.fighting` (the engine's `fightTick`,
+4. **a fight**: `battle` by day and night from the frame's `player.fighting` (the engine's `fightTick`,
    FIGHT_TICKS) and held 7 s past it, faded in in 0.6 s, out in 3 s. Maps in the catalogue's `noBattleMusic` list
    skip this cue and clear the fight's music hold on entry;
 5. **the place**: the map's mood (`MapData.music`; a map naming none: `outdoor`, `indoor`, `dark` by its light) in the
@@ -66,6 +66,13 @@ cells, the nearest thing `lit` or `burning`).
 
 ## 4. Levels (`audio/soundscape.ts`)
 
+Fire bursts use a short sound of tinder catching, with 700 ms between triggers as flames spread.
+Campfire ambience, direct skill sounds and explosions have separate paths.
+
+Rain, drops and the delayed thunder roll share a 0.45 gain after roof filtering (about −6.9 dB
+relative to the measurements below). Lightning uses the roll alone, rising over half a second.
+Wind, rivers and combat effects remain on their own paths.
+
 Two buses, music and ambience, at the player's levels (Options and the title's settings: Music, Ambience; 0.8 by
 default), into the sound manager's own way out, so its mute holds. A jingle (a level gained, a quest done, a seal's
 power taken up) ducks the music under it. Measured from the game's own output (2026-10-25, defaults, RMS): music
@@ -74,55 +81,69 @@ a fire up close −35.5, a cave −41.8 — the ambience sits under the music, l
 
 ## 5. OpenWorld's table
 
-Since 2026-12-12, at the user's request (some places' music was loud and busy), the title and every place play soft
-pieces from 喵法自然's music collection for the game *Depersonalization* (the README's credits). Their terms ask for the
-line 音乐由【喵法自然】提供 in the game: it stands in the title's settings (`cover.credit`). The pack's brisk 8-bit pieces
-are left to fights, bosses and scenes. `music.test.ts` holds that every place, at every hour and in every weather,
-resolves only to `own/` files. The catalogue names a piece by its number in the collection (`DP(n)`):
+Place music uses originals, 车水马龙 and tracks from 喵法自然’s *Depersonalization* collection.
+The title settings retain the credit 音乐由【喵法自然】提供. The catalogue references the collection by
+number with `DP(n)`. Tracks 22, 23 and 26 use Ogg Vorbis and the rest use the original AAC files.
+The pack’s 8-bit pieces remain available for scripted fights, bosses and scenes.
 
 | Number | The collection's tag (and its title) | Where |
 |---|---|---|
-| 3 | 蓝调_爵士_轻松_闲暇 (*Leisure Time*) | the shop |
-| 5 | 雨夜_淡淡悲伤 (*Dust Rain*) | rain in the wilds and the village, storms |
-| 11 | 极度悲伤的平静_回忆感_不可追 (*We Could Have...*) | dusk in the wilds and by the river, rain, ruins, Kneelfield |
-| 17 | 八音盒_孤独感 (*Lonely Musicbox*) | the title, dawn, the village's dusk, interiors |
-| 18 | 轻松_日常_静谧_空旷_巴赫风格 (*Relaxed Campus*) | the wilds, villages, the Held Ground, the mill, the river, the dell, the world map |
-| 22 | 最轻松_旮旯game的菜单 (*Menu*) | the night themes below, dawn, the village's night, the river, interiors |
-| 23 | 星夜_空旷_神远 (*Chrono Temple*) | the night themes below, Cloudtop, the forest, the temple |
-| 24 | 纯钢琴_葬礼 (*Sad Piano*) | night in the wilds, the village and indoors, storms, Kneelfield |
-| 26 | 心流_村庄夜晚_略鬼怪 (*Spiritual Moment*) | the barrow (below), the dark forest, the hollow, caves, crypts |
-| 37 | 结尾曲的淡然感 (结尾曲) | dusk in the wilds, the village and by the river, the village's rain, the Ford |
-| 38 | 找回记忆般却无可挽回的迷惘 (卡森德拉-回忆) | the title, Cloudtop, the forest, the dell |
-| 39 | 悠扬的小提琴_淡淡悲伤 (卡森德拉-轻松平常-1) | the wilds, villages, Firstlight, the mill, the Ford, the world map |
-| 40 | 都市蓝调 (卡森德拉-轻松平常-2) | villages, Firstlight, the Held Ground, the shop |
-| 43 | 冥想_内省 (思考内省-1) | night in the wilds, the temple, dungeons |
-| 47 | 下水道 | the hollow, ruins, caves, crypts, dungeons |
+| 3 | 蓝调_爵士_轻松_闲暇 (*Leisure Time*) | shops |
+| 5 | 雨夜_淡淡悲伤 (*Dust Rain*) | rain and storms |
+| 11 | 极度悲伤的平静_回忆感_不可追 (*We Could Have...*) | dusk, ruins, Kneelfield, crypts |
+| 17 | 八音盒_孤独感 (*Lonely Musicbox*) | title and Fennick’s memory |
+| 18 | 轻松_日常_静谧_空旷_巴赫风格 (*Relaxed Campus*) | fields, villages, mill, river, dell and interiors |
+| 22 | 最轻松_旮旯game的菜单 (*Menu*) | night themes, dawn, river and interiors |
+| 23 | 星夜_空旷_神远 (*Chrono Temple*) | night themes, Cloudtop, forest and temple |
+| 24 | 纯钢琴_葬礼 (*Sad Piano*) | night and Kneelfield |
+| 26 | 心流_村庄夜晚_略鬼怪 (*Spiritual Moment*) | barrow, dark forest, hollow and dungeons |
+| 37 | 结尾曲的淡然感 (结尾曲) | Woundstone Foot, fields, village dusk and ford |
+| 38 | 找回记忆般却无可挽回的迷惘 (卡森德拉-回忆) | title, Cloudtop, field dusk, woods and dell |
+| 39 | 悠扬的小提琴_淡淡悲伤 (卡森德拉-轻松平常-1) | fields, village dusk, mill, ford and river dusk |
+| 40 | 都市蓝调 (卡森德拉-轻松平常-2) | villages and shops |
+| 43 | 冥想_内省 (思考内省-1) | Cloudtop, field night and temple |
+| 47 | 下水道 | hollow, ruins, caves, crypts and dungeons |
 
-By cue (each keeps its rest as before): the title 17, 38; Cloudtop 23, 38; the wilds (`field`) 18, 39, at dawn 22, 17, at
-dusk 37, 11, at night 24, 43, in rain 5, 11, in a storm 5, 24; a village 39, 18, 40, at dusk 37, 17, at night 22, 24, in
-rain 5, 37; Firstlight 40, 39; the Held Ground (`haven`) 40, 18 throughout the day and weather, with a fixed five-second
-rest after each play; the mill 39, 18; the river 18, 22, at dusk 37, 11; the Ford 39, 37; the forest 38, 23; the dark
-forest 26; the hollow 26, 47; the dell 38, 18; ruins 47, 11; Kneelfield 24, 11; an interior 22, 17, at night 24, 22; the
-shop 3, 40; the temple 43, 23; a cave 47, 26; a crypt 26, 47; a dungeon 47, 43; the world map 39, 18.
-
-The first three taken (22, 23, 26) were encoded as Ogg Vorbis; the other twelve are kept as the AAC (`.m4a`) they came
-in, with no second lossy pass (every browser plays AAC), their loudness measured by BS.1770 as `npm run loudness`
-measures it. 车水马龙 (`lsw/Audio/Musics/che-shui-ma-long.ogg`), Firstlight's and the Held Ground's earlier theme, stays
-in the assets, unused; the pack's music copies no cue names any more were dropped from `public/assets/na`, as
-`npm run assets` drops them.
-
-Firstlight keeps the village's 15–40 second daytime rests and its dusk cue. Rain and storms change the ambience,
-while Firstlight's pieces still follow the hour. Firstlight's general store uses the same cue as the village: entering
-or leaving keeps the current piece and its position (or its rest), including the square's dusk and night versions.
-Weather-based cues use the world's weather indoors too, and the ambience follows the roof. The dragon uses `战斗爽.wav`,
+Firstlight's outdoor daytime cue (`firstlight`) uses the user-selected `车水马龙.wav`, encoded as
+`public/assets/lsw/Audio/Musics/che-shui-ma-long.ogg` (Vorbis quality 6, 44.1 kHz stereo, about 92 seconds).
+It keeps the village's 15–40 second daytime rests and its existing dusk cue. Rain and storms change the ambience,
+while the song still follows the hour. The Held Ground (`haven`)
+uses the same theme throughout the day and weather, with a fixed five-second rest after each play. Firstlight's
+general store uses the same cue as the village: entering or leaving keeps the current piece and its position (or its rest),
+including the square's dusk and night versions. Weather-based cues use the world's weather indoors too, and the
+ambience follows the roof. Other towns and interiors use separate playlists. The dragon uses `战斗爽.wav`,
 encoded as `public/assets/lsw/Audio/Musics/battle-thrill.ogg` (about 61.5 seconds), looping without a rest;
 the White Knight and other bosses keep their music. Rebuild the world after changing a map's cue; loaded saves fetch
 the map data again, so the new cue also applies to existing characters.
+
+From dawn until nightfall the descent uses Depersonalization tracks 43 (Cloudtop), 37 (Woundstone Foot)
+and 39 (Vesper Ford) at 38%, 40% and 35% gain respectively, with 60–120 seconds of ambience between plays.
+
+The original piece Village Afterglow plays on Dawn Hill and at the Wayside during daylight.
+It rests for 45–90 seconds between plays at 45% gain. Dawn Hill rejoins the Firstlight night theme
+and the Wayside uses the field night cue.
+
+The overworld uses the 44-second piece The Long Road (`the-long-road.ogg`)
+at 56% gain, with 25–50 seconds between plays. Ordinary combat uses the 30-second
+Crossed Blades (`crossed-blades.ogg`) at 75% gain without a rest. The scripted battle on the
+Lashmarks retains its two original playlists through `lashmarks_battle`.
+
+The common field, village and indoor playlists vary by time and location. Track 40 appears in shops
+and towns, track 24 in quiet rooms at night, and track 47 in caves and the crypts. The rain and
+storm variants of fields, villages and rivers resolve to the same `soft_rain` cue at 18% gain.
+
+Dusklea and Millbrook's Fields share track 18 by day (36% gain). Westwood's five clearings and the
+Charcoal Dell use track 38 through dusk (32%). Their usual night themes return at nightfall.
+At the Reed Bend, rain and storms crossfade into track 05 at 18% gain after loudness matching,
+leaving 90–150 seconds of ambience between plays. Clear weather uses the river cues.
+Track 17 (28%) accompanies Fennick's recollection of the knight in Firstlight.
 
 At night, Vesper Ford, Firstlight, Dawn Hill, Woundstone Foot and Cloudtop play Depersonalization track 22.
 Dusklea, Hushwood and Thornwood Hollow play track 23. These eight maps and Firstlight's general store select music
 by time alone at all hours. Both tracks crossfade in at nightfall and loop without a rest.
 Ordinary fights leave the place music playing in those locations. Scenes and bosses keep their priority.
+This also applies to Millbrook, the Charcoal Dell, the Reed Bend and the named west-bank wilderness
+cells in `VALLEY`. These places keep their own music and weather rules. Other wild cells still use battle music.
 Cricket chirps are disabled in Dusklea, Hushwood and Thornwood Hollow through the catalogue's `noCrickets` map list.
 
 All three floors of Longsleep Barrow share Depersonalization track 26. It loops at all hours and continues across
