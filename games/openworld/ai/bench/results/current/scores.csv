@@ -23,6 +23,7 @@ Claude Code,Claude Haiku 5.5,medium,294,85.05,88.52,77.50,88.00,82.85,61,40,100,
 Codex CLI,GPT-6 Luna,xhigh,294,81.63,75.41,72.50,88.00,82.80,61,40,100,93,task records
 Claude Code,Claude Haiku 5.5,low,294,76.43,77.05,67.50,77.25,78.98,61,40,100,93,"reported summary, not rescored"
 Codex CLI,GPT-6 Luna,high,294,76.41,75.41,47.50,84.00,81.34,61,40,100,93,task records
+Custom Bash,DeepSeek V4.1 Flash,high,294,70.48,83.61,25.00,89.00,61.51,61,40,100,93,task records
 Codex CLI,GPT-6 Luna,medium,294,70.44,73.77,45.00,75.75,73.49,61,40,100,93,task records
 Codex CLI,GPT-6 Luna,low,294,58.11,70.49,35.00,52.25,66.24,61,40,100,93,task records
 Claude Code,Qwen 3.8 Max,medium,237,82.22,94.12,50.00,88.55,80.77,51,32,83,71,task records
