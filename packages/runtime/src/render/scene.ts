@@ -28,6 +28,7 @@ import { DIR_COL, actorFrames, assetUrl, composeCatalog, fxAnim, preloadCatalog,
 import { BossAnimationClock, bossAnimationFrame } from './boss-animation.ts'
 import { SkillFx } from './skillfx.ts'
 import { FxKit } from './fx/kit.ts'
+import { Auras, type AuraShow } from './fx/auras.ts'
 import { Shows } from './fx/shows.ts'
 import { isStripBoss } from '../assets/bosses.ts'
 import { previewBoss, type BossPreviewMode } from '../boss-preview.ts'
@@ -247,6 +248,9 @@ export class WorldScene extends Phaser.Scene {
   })
   private ownShows?: Record<string, import('./fx/shows.ts').Show>
   private shows = new Shows(this.kit, () => this.ownShows)
+  /** What lies on those drawn for a while (fx/auras.ts): kept as the frames tell it. */
+  private ownAuras?: Record<string, AuraShow>
+  private auras = new Auras(this.kit, () => this.ownAuras)
   private drops: { x: number; y: number; v: number; len: number }[] = []
   private weather = 'sun'
   private playerId = 'player'
@@ -333,6 +337,7 @@ export class WorldScene extends Phaser.Scene {
     this.flash = this.add.rectangle(-4000, -4000, 8000, 8000, 0xf4f8ff, 0).setOrigin(0, 0).setScrollFactor(0).setDepth(1e7 + 1)
     // the game's own shows of its skills (ClientGame.skillShows), loaded once; until then each kind's own
     void game().skillShows?.().then((shows) => (this.ownShows = shows), (err) => console.warn(`[shows] ${String(err)}`))
+    void game().skillAuras?.().then((auras) => (this.ownAuras = auras), (err) => console.warn(`[auras] ${String(err)}`))
     this.lookFilter()
     this.ready = true
     this.hooks.onReady?.()
@@ -438,6 +443,7 @@ export class WorldScene extends Phaser.Scene {
     for (const finish of this.creationFlightViews.values()) finish()
     for (const v of this.views.values()) this.destroyView(v)
     this.views.clear()
+    this.auras.clear()
     for (const v of this.dying) (this.tweens.killTweensOf([v.body, ...(v.shadow ? [v.shadow] : [])]), this.destroyView(v))
     this.dying.clear()
     for (const v of this.held.values()) this.destroyView(v)
@@ -819,12 +825,19 @@ export class WorldScene extends Phaser.Scene {
       const v = this.views.get(e.id)
       if (!v) this.views.set(e.id, this.makeView(e))
       else this.updateView(v, e)
+      this.auras.sync(e.id, e.auras)
     }
     // the casts of this frame are staged (fx/shows.ts): each show says when each of its blows lands, and what a blow
     // brings — the flinch, the number, the fall — waits for that moment
     const lands = new Map<string, number>()
+    // (a cast nothing stages — an ordinary blow the game has no show for — is seen plainly, as it ever was: its swing or
+    // its missile, the mark of its hit)
+    const plain = new Set<number>()
     // (a talent's answer to a felling begins as the blow that felled lands)
-    for (const x of f.fx) if (x.t === 'cast' && x.map === this.base?.id) for (const [k, ms] of this.shows.stage(x, x.after ? lands.get(`${x.after.cast}:${x.after.hit}`) ?? 0 : 0)) if (ms > 0) lands.set(`${x.seq}:${k}`, ms)
+    for (const x of f.fx) if (x.t === 'cast' && x.map === this.base?.id) {
+      if (!this.shows.has(x)) plain.add(x.seq)
+      else for (const [k, ms] of this.shows.stage(x, x.after ? lands.get(`${x.after.cast}:${x.after.hit}`) ?? 0 : 0)) if (ms > 0) lands.set(`${x.seq}:${k}`, ms)
+    }
     const waitOf = (x: FxEvent): number => ((x.t === 'damage' || x.t === 'vfx') && x.cast !== undefined ? lands.get(`${x.cast}:${x.hit}`) ?? 0 : 0)
     for (const x of f.fx) {
       const wait = waitOf(x)
@@ -845,6 +858,7 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, v] of this.views) {
       if (seen.has(id)) continue
       this.views.delete(id)
+      this.auras.drop(id)
       const wait = felled.get(id)
       if (wait === undefined || !v.snap.tags.includes('creature') || v.snap.boss) this.destroyView(v)
       else if (wait <= 0) this.fell(v)
@@ -876,8 +890,12 @@ export class WorldScene extends Phaser.Scene {
     this.focusOn(f)
     this.drawMarks()
     for (const fx of f.fx) {
-      // (a cast's blow is drawn by its show: the plain mark of a hit is left out)
-      if (fx.t === 'vfx' && fx.cast !== undefined && fx.fx === 'hit') continue
+      if (fx.t === 'vfx' && fx.cast !== undefined && !plain.has(fx.cast)) {
+        // (a cast's blow is drawn by its show: the plain mark of a hit is left out, and of an ordinary blow staged the
+        // plain swing and missile; what a cast mends is seen in its own colours)
+        if (fx.fx === 'hit' || fx.fx.startsWith('swing:') || fx.fx.startsWith('bolt:')) continue
+        if (fx.fx === 'heal' && this.shows.mend(fx.cast, fx.who, fx.x, fx.y, waitOf(fx))) continue
+      }
       const wait = waitOf(fx)
       if (wait > 0) this.shows.after(wait, () => this.playFx(fx, f.tick))
       else this.playFx(fx, f.tick)
@@ -1931,6 +1949,8 @@ export class WorldScene extends Phaser.Scene {
     const tintStatus = e.statuses.find((s) => TINT_OF[s])
     // a body is grey (docs/npc-sandbox.md §2.8)
     if (e.tags.includes('body')) v.body.setTint(0x8a8a8a).setTintMode(Phaser.TintModes.MULTIPLY)
+    // a likeness of someone (a shadow left standing) is their shape gone dark
+    else if (e.tags.includes('likeness')) v.body.setTint(0x3a2e66).setTintMode(Phaser.TintModes.MULTIPLY)
     else if (tintStatus) v.body.setTint(TINT_OF[tintStatus]).setTintMode(Phaser.TintModes.MULTIPLY)
     else if (v.actor?.tint) v.body.setTint(v.actor.tint).setTintMode(Phaser.TintModes.OVERLAY)
     else v.body.clearTint()
@@ -2077,7 +2097,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** How opaque a thing's picture is: shimmering while an act waits on it, faded where it hides the player. */
   private alphaOf(v: EView): number {
-    return v.snap.frozen && !v.snap.tags.includes('agent') ? 0.75 : v.fadeFront ? 0.35 : v.over ? 0.45 : 1
+    // (one veiled — a module's aura, fx/auras.ts — is half seen for as long as the veil stays)
+    return v.snap.frozen && !v.snap.tags.includes('agent') ? 0.75 : v.fadeFront ? 0.35 : v.over || v.snap.auras?.includes('veil') ? 0.45 : 1
   }
 
   /**

@@ -2518,6 +2518,23 @@
         "wardUntil": {
           "type": "number"
         },
+        "wardOf": {
+          "type": "object",
+          "properties": {
+            "skill": {
+              "type": "string"
+            },
+            "look": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "skill",
+            "look"
+          ],
+          "additionalProperties": false,
+          "description": "The skill that laid the ward and its colours (what is drawn round the warded while it stands)."
+        },
         "sureNext": {
           "type": "boolean"
         },
@@ -2633,6 +2650,24 @@
             },
             "n": {
               "type": "number"
+            },
+            "every": {
+              "type": "number"
+            },
+            "beam": {
+              "type": "number"
+            },
+            "roll": {
+              "$ref": "#/definitions/Dir"
+            },
+            "follow": {
+              "$ref": "#/definitions/Id"
+            },
+            "bleed": {
+              "type": "number"
+            },
+            "push": {
+              "type": "number"
             }
           },
           "required": [
@@ -2663,6 +2698,15 @@
             },
             "skill": {
               "type": "string"
+            },
+            "radius": {
+              "type": "number"
+            },
+            "element": {
+              "type": "string"
+            },
+            "bleed": {
+              "type": "number"
             }
           },
           "required": [

@@ -91,11 +91,11 @@ describe('the skill tree', () => {
     expect(ranger.groups.filter((g) => g.branch === 'mastery').map((g) => g.key)).toEqual(['mastery:hunter', 'mastery:sharpshooter', 'mastery:skirmisher'])
     expect(ranger.panels.get('mastery:skirmisher')!.x + ranger.panels.get('mastery:skirmisher')!.w / 2).toBeCloseTo(ranger.panels.get('path:skirmisher')!.x + ranger.panels.get('path:skirmisher')!.w / 2, 5)
     const combat = skillsForProfession('assassin').filter((s) => layoutBranches('combat').has(s.branch) || s.branch === 'profession')
-    // the shared talents and the assassin's tree: the active skills are everyone's four and the profession's nine (actives.ts;
-    // two of its four more since docs/advancement.md §3)
+    // the shared talents and the assassin's tree: the active skills are everyone's four and the profession's eleven (actives.ts;
+    // two of its four more since docs/advancement.md §3, two more of 2026-12-25)
     expect(combat.filter((s) => !s.active && !s.profession)).toHaveLength(42)
-    expect(combat.filter((s) => s.profession)).toHaveLength(26)
-    expect(combat.filter((s) => s.active)).toHaveLength(13)
+    expect(combat.filter((s) => s.profession)).toHaveLength(28)
+    expect(combat.filter((s) => s.active)).toHaveLength(15)
     for (const b of [...layoutBranches('combat').keys(), 'profession']) expect(combat.some((s) => s.branch === b && (s.requires?.length ?? 0) > 1 && s.cost === 2)).toBe(true)
   })
 

@@ -36,13 +36,16 @@ number appeared the instant the key was pressed, long before anything seemed to 
   rings, sparks, cuts (crescents), smoke, flame, crystal spikes, sigils (`SIGILS`), marks on the ground (`decalStrip`:
   scorch, crack, pool, frost, water), a gate (`gateStrip`: the stone, and the beyond in its mouth). Small pictures
   (`ART`: arrow, knife, skull, hand, feather, chain …) are rows of digits, a digit a tone; a game adds its own with
-  `defineArt(name, rows)`.
+  `defineArt(name, rows)`. A strip is written as one block of pixels and its frames laid out in rows no wider than
+  2048: a large picture's first showing must not hold a frame.
 - `kit.ts` — `FxKit`, what a show is put together from, all in world pixels:
   - the screen: `shake`, `stop` (a held frame), `flash`, `dim`, `sfx`;
   - motes with weight: `spray` (speed, angle, gravity, drag, a floor to land on);
   - pictures: `ring`, `spark`, `slash`, `puff`, `flame`, `spike`, `sigil`, `decal`, `glow`, `show` (any small picture,
     moved, turned, faded), `gate`;
-  - what flies: `shot` (a picture flown, with a trail, an arc, a light), `beam`, `bolt` (a forked line), `pillar`;
+  - the hands' own forms (§6): `ink`, `stroke`, `cut`, `circle`, `shaft`, `gust`, `sonic`;
+  - what flies: `shot` (a picture flown, with a trail, an arc, a light, a wake of its own speed: `streak`), `beam`,
+    `bolt` (a forked line), `pillar`;
   - bodies: `ghost` (an afterimage), `lunge`, `recoil`, `hop`, `swing`, `fly` (one's body crossing a way: a dash, a
     leap, a stride out of somewhere dark), `tint`, `hide`, `rise` (one drawn up out of the ground).
   The kit knows the scene only through a small host (`KitHost`: a view by id, the sounds, the flash, a jolt, a swing).
@@ -55,7 +58,8 @@ before anything the cast does, and filled as it resolves (`actives.ts`: `begin`,
 
 - `hits`: every blow, in order — whom, where they stood, which cut or shaft (`n`), who struck when not the caster;
 - geometry by kind: `cells` (a burst, a cone), `at` (a target, a centre), `lines` (shafts: from, direction, length),
-  `path` (the caster's legs of a dash), `moves` (others moved), `made` (what was laid or called, with ids), `on` (who
+  `path` (the caster's legs of a dash), `moves` (others moved), `made` (what was laid or called, with ids: a summon's
+  body, a field's hazards — a show may keep one out of sight until what was thrown has landed), `on` (who
   was blessed), `radius`, `range`, `count`, `ticks`, `element`, `missile`, `pattern`, `afflict`, `status`.
 - A later part of a skill is a record of its own with a `beat`: a rain's `volley` each time it falls, a doom's `fall`,
   and a talent's answer to a felling (`spread`, `soul`, `burst`, `pass`, `glory`) under the talent's id. A talent's
@@ -68,6 +72,14 @@ place in `hits`); so does any effect the struck body answered with on its own ce
 Two fields of `ActiveDef` exist for the show's sake and change no number: `arrive` (ticks a summoned creature takes
 before it acts: it is still rising, still stepping out) and `apart` (cells off the caster a great body is called to
 stand, to either side of the facing first).
+
+What the kinds added on 2026-12-25 tell (docs/advancement.md §6): a blow that drives or draws the struck is a `move` of
+that one (`moves`: from where to where); what a cast drinks back or gives its own is a `heal` effect marked with the
+cast (`cast`, and `hit` for a blow drunk back), and those a rider mends are in `on`; a hazard a blast leaves is in
+`made`; a rain's volley says how it falls (`pattern` `beam`: `lines` from where the caster stands now, the way it
+faces now; `roll`: the centre a cell further along `dir`; `follow`: `at` the foe it keeps over); a `pierce` gone and
+come back and a `slam` of several waves number their passes (`n`); a doom with a `radius` tells the cells its fall
+covers; a `sacrifice` names each one given up in `on`, and the blows of its burst by `n`.
 
 ## 4. The stage, the acts, the timing (`fx/shows.ts`, `scene.ts`)
 
@@ -88,6 +100,11 @@ health it had is held and let down blow by blow), the fall (a felled creature's 
 that felled it lands), and the plain mark of a hit is left out altogether (the show draws the blow). A show that
 throws is dropped and its blows land at once.
 
+A cast nothing stages (`Shows.has`: no show of the game's, no default for its kind — an ordinary blow in a game with
+no show for it, §7) is seen plainly, as it ever was: its swing or missile, the mark of its hit, at once. What a staged
+cast mends is drawn in its own hand and colours, as its blow lands (`Shows.mend`, the hand's `mend`), in place of the
+plain mark of a mending.
+
 **One clock.** Everything a show schedules (`s.after`, the kit's delays, every tween) and everything the scene makes
 wait for a landing (`Shows.after`) runs on the tweens' clock: `FxKit.after` is a counter tween. The scene's own clock
 falls behind the tweens' over a long frame, and a blow timed on one would part from its picture on the other. A held
@@ -101,8 +118,9 @@ gate opens and then flown out of it).
 
 `ClientGame.skillShows` is a loader the page calls as its scene starts (never the worker: shows draw with Phaser). It
 returns one table, a show a skill id: `index.ts` joins `general.ts`, `ranger.ts`, `assassin.ts`, `mage.ts`,
-`swordsman.ts`, `cleric.ts`; `parts.ts` holds what they share (`onHits`: something done at each blow as it lands;
-a bow drawn, shafts loosed at the sky, a shaft left standing in the ground, a beast run in from the side).
+`swordsman.ts`, `cleric.ts`, each profession's staged in its hand (`hands.ts`, §6); `parts.ts` holds what they share
+(`onHits`: something done at each blow as it lands; shafts loosed at the sky, a shaft left standing in the ground, a
+beast run in from the side). A picture a profession needs and no other does is defined in its own file (`defineArt`).
 
 Two set pieces as models:
 
@@ -114,4 +132,135 @@ Two set pieces as models:
 - **One Shot** (`ranger.ts`): the world held dark, a sight line drawn to the mark and narrowing, one shaft of gold
   light through everything on the line, the ground cracked under each struck.
 
-To see one: the trial grounds (docs/trial.md) — any profession on any path, any creature called.
+To see one: the trial grounds (docs/trial.md) — any profession on any path, any creature called. See it from every
+facing: cast away from who looks (up the screen), a body covers the cell ahead of it and whoever stands there, so a
+blow at arm's length is judged from the side and from the front.
+
+## 6. A profession's hand
+
+A colour is not an identity. Five professions drawing the same ring, star and glow in five palettes are one profession
+five times. Each profession has a **hand**: forms that are its own and no other's, a way things move, a rhythm, what
+is left on the ground, and a place on the scale from black to white. A cast must be told for its profession from one
+frame of it, in grey.
+
+| | form | motion | rhythm | leaves | value |
+|---|---|---|---|---|---|
+| **Swordsman** | a brush's stroke of ink; a hair of light through what is cut | the body is the effect: it lunges, crosses, is elsewhere; strokes sweep across | at once, then a held frame | a cut in the floor, steel thrown off | black ink, a white edge |
+| **Ranger** | the bow, the shaft, feathers, leaves, a curl of wind | along the lane: things fly and are seen to fly | draw, flight, the thud | shafts standing in the ground, feathers settling, dust | wood and leaf, white fletching |
+| **Mage** | a circle drawn with letters; the element's own matter (flame, crystal, the forked line) | on the spot: a circle draws itself, then what it called erupts | a channel of 150–400 ms, then the burst | scorch, frost, letters going up | the element at full strength over a violet line |
+| **Assassin** | the dark: a body gone to shade, smoke, two hairs crossed | gone and come again; the cut is seen a beat after it is made | a blink, a beat of nothing, the cut | a stain, a pool, a shade thinning | near black, a violet edge, a little red |
+| **Cleric** | light let down: a shaft, a halo, wings, a star of four points, ground made holy | from above, downward; then outward along the ground | the call, the descent, a long afterglow | holy ground, motes going up, feathers of light | white and gold with an amber side |
+
+**Whose forms are whose.** A form in one row is not used in another:
+
+- crescents of a cut (`ink`, `slash`), straight strokes (`stroke`) and the hair of a cut after a crescent: the
+  swordsman's. An assassin's cuts are straight hairs only (`cut`, crossed), never a crescent; a cleric's weapon lands
+  as a star.
+- circles with letters (`circle`), and rings thrown out on the ground as a shock: the mage's. (Two paths of the
+  assassin keep a circle of their own kind, drawn dark: the Necromancer's ring of the dead, the Demonhunter's hex.)
+- light from above (`shaft`, `pillar`), `halo`, `pinion`, the `hallow` mark: the cleric's. A Stormcaller's lightning
+  comes from above as a forked line (`bolt`), never as a column.
+- the bow, a flown shaft's own line of speed (`streak`), the air broken across it (`sonic`), `gust`, feathers and
+  leaves: the ranger's.
+- a body tinted dark, its shade left behind (`ghost` in the dark), dark smoke, `stain`: the assassin's. A swordsman
+  crossing ground leaves a stroke of ink along the way, not shades of itself.
+- `glow` is a light under something else, small and brief, never the effect.
+
+**The hook** (`fx/shows.ts` `Hand`, `inHand`; the game's `shows/hands.ts`). A profession's whole table is staged in
+its hand (`index.ts`), which replaces four things wherever its shows use the common acts:
+
+- `tell` — what `gather` draws as a cast begins: the hand to the hilt and a glint (swordsman); the bow come up and
+  drawn, wind curled in (ranger); a circle drawn under the feet in the element's figure (mage); the body gone dark,
+  its shade a step behind, smoke at the heel (assassin); a halo and light let down on the caster (cleric);
+- `mark` — what a blow lands with (`Stage.pow`, so every `s.land`): a stroke of ink and a hair of light (`inkCut`); a
+  shaft standing in the struck, feathers, splinters; the element's matter (`matter`); two hairs crossed, then what
+  falls (`crossCut`), or a path's sign rising (a skull, a drop, a rune); a star of four points and a thread of light;
+- `slash` — the crescent of the act `cut`: a swordsman's is a brush's stroke, a size larger;
+- `shot` — the flight of the act `loose`: a ranger's shaft draws its speed out behind it; a mage's missile comes out
+  of a circle stood in the air before the hand;
+- `mend` — what a cast's mending is seen as on the mended one (a blow drunk back, a rider's good): in place of motes
+  risen in the cast's colours.
+
+A path within a profession is told by its look, inside the hand: the Sacrificer's ink is blood (`gore`), the
+Spellblade's is the element on the edge; the Avenger's light is black flame (`penance`), the Inquisitor's the last
+days (`doom`); the Necromancer's blows raise a skull, the Demonhunter's a rune.
+
+**The forms** (`pixels.ts`, `kit.ts`): `ink` (a crescent of ink: set down, pressed, lifted; black body, white rim,
+bristles running dry, drops flung off), `stroke` (the same drawn straight), `cut` (a hair's line that stands and then
+parts), `circle` (rings, letters lit by turns, a figure turning; drawn round from its top; flat or `upright`),
+`shaft` (light let down: opens, stands with brightness running down it, closes), `gust`, `sonic`, a shot's `streak`;
+marks on the ground `scar`, `stain`, `hallow`; pictures `bow`, `bowdrawn`, `pinion`, `glint`, `plume`, `petal`,
+`dagger`; looks `ink`, `gore`, `umbra`, `wood`, `grace`.
+
+**Size.** A basic skill's picture is two to three tiles across; a path's signature four to six; a last skill fills
+the view. A picture one tile across is a hit mark, not a skill.
+
+## 7. An ordinary blow
+
+The blow seen most is the plain one, and until 2026-12-25 it was the same for everyone: a white crescent, a star. An
+ordinary blow of one who has a profession, or of a creature a skill called, is now told as a cast too
+(`actives.ts` `attackShown`, from the combat slot's `struck`): kind `attack`, skill `attack:<profession>` — or
+`attack:<kind>` for a called creature (`attack:skeleton`, `attack:hound`) —, its `look` the element the weapon carries,
+else the colours of the striker's path (its third's once advanced so far: `Ontology.professions[…].looks`), else the
+profession's. A swing tells the cell ahead (`cells`), a bolt its shaft (`lines`, `range`, `missile`); `hits` is empty
+on a whiff and holds each one struck on a sweep. The engine's own `swing:` / `bolt:` effect is kept in the frame, marked
+with the cast: a game with no show for the key is drawn from it exactly as before.
+
+A game's show for the key takes the whole picture: the scene then draws neither the plain swing, the missile nor the
+mark of the hit, and what the blow brings waits for the show's landing as with any cast. Such a show is held to more
+than a skill's is, because it is seen three times a second:
+
+- it swings the body itself (`kit.swing`) and makes its own sound; it draws its stroke on a whiff too;
+- a melee blow lands within about 90 ms; a missile flies at 0.5 px/ms or faster and lands as it arrives;
+- few particles, no flash of the screen, no held frame but a short one on a finisher, a shake of 0.6 at most, nothing
+  left on the ground past about 400 ms;
+- it reads in all four facings, and tells the profession — and the path — in grey.
+
+Each profession's is its hand at its smallest (`shows/<profession>.ts`, the key `attack:<profession>`): the swordsman
+three strokes of ink in a row, the third the long one; the ranger the string's snap, the streak, the shaft standing in
+the struck; the mage a ring flicked open at the staff's tip and the element's own matter, each element a flight of its
+own; the assassin two dark hairs crossed by alternate hands, the body flickering to shade; the cleric a short arc from
+above, a four-pointed glint and a hair of light let down on the struck. The called creatures have their own
+(`attack:skeleton`, `attack:hell_guard`, `attack:phantom`, `attack:hound`, `attack:wolf`, `attack:disciple`,
+`attack:seraph`).
+
+Proof: `tools/test/advancement.test.ts` ("an ordinary blow is told as a cast of its own").
+
+## 8. Auras
+
+A show ends; what the skill laid on someone does not. A ward of twenty seconds, an enchanted blade, a mark on the
+prey, a body gone to shade: before 2026-12-25 none of them was drawn once the cast's own show was over, so nobody could
+see at a glance who was shielded, who was hidden, who was marked.
+
+**What is told.** The classes module adds to every body in the frame what lies on it now and is no status
+(`actives.ts` `aurasOf`, `EntitySnap.auras`, a list of keys in a fixed order):
+
+| key | what lies on it |
+|---|---|
+| `ward:<look>:<skill>` | a ward a skill laid (`CombatState.wardOf`: the skill and its look) |
+| `buff:<look>:<skill>` | a buff of a skill; a party's buff on each companion near too |
+| `mark:<look>:<skill>` | on the one a skill marked, for as long as the mark holds |
+| `veil` | hidden by a skill (the body is drawn at 0.45) |
+| `haste`, `rally`, `guard`, `aim`, `envenom` | the plain boons of the first skills |
+
+Nothing is stored for it: the keys are read from the combat state each frame, so a save, a map change or a dormant map
+never leaves an aura behind.
+
+**How it is drawn** (`fx/auras.ts`). `Auras.sync(who, keys)` starts an `AuraStage` when a key first appears on a body
+and ends it when the key is gone, the body leaves the view or the map changes. An aura is a function of its stage,
+as a show is: `every(ms, fn)` for what comes again and again, `frame(fn)` for what follows the body each frame,
+`image(art)` for a picture held, `onEnd` for what its end leaves. It is looked up as a show is: the game's own by
+skill id, then the game's by kind, then `AURA_DEFAULTS[kind]`.
+
+An aura is held to less than a show and to more: it is seen for twenty seconds, on someone the player is still
+steering, so
+
+- it never covers the body or what the body faces; it sits at the feet, over the head, or passes behind;
+- a handful of pixels at a time, nothing that flashes the screen, nothing that makes a sound;
+- it tells the profession in grey as its hand does (§6): the swordsman's is on the edge, the ranger's on the eye and the
+  wind, the mage's is lettered, the assassin's is the body itself, the cleric's comes from above;
+- two on one body must both read: each keeps to its own place (feet, orbit, overhead).
+
+A game's auras are `ClientGame.skillAuras` (this game's `client/src/shows/auras.ts`).
+
+Proof: `tools/test/actives.test.ts` ("what lies on one for a while is told to the page").

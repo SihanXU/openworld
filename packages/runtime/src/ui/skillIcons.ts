@@ -106,6 +106,17 @@ export const SKILL_ART_KEYS = [
   'apprentice-smith', 'forge-builder', 'efficient-smelting', 'weaponsmith', 'armorsmith', 'fine-craft', 'steelworking', 'goldsmith',
   'jeweler', 'ore-merchant', 'tool-smith', 'keen-edge', 'heavy-arms', 'master-weaponsmith', 'plate-work', 'reinforced',
   'master-armorsmith', 'masterwork', 'legendary-smith', 'grandmaster-smith',
+  // more of each profession (tools/src/art/skill-more-*.ts): eleven active skills a profession
+  'backstep', 'rupture', 'grasp-of-the-dead', 'bone-burst', 'soul-siphon', 'decoy', 'shadow-passage', 'phantom-flurry',
+  'demon-hook', 'exorcise', 'wailing-host',
+  'gale-arrow', 'fire-arrow', 'falcon-strike', 'bait', 'rootsnare', 'explosive-arrow', 'crippling-shot', 'skyfall',
+  'vault', 'cyclone-shot', 'swoop',
+  'arcane-torrent', 'kinetic-wave', 'comet', 'ice-barrier', 'absolute-zero', 'living-bomb', 'flamestrike',
+  'phoenix-flight', 'ball-lightning', 'magnetize', 'lightning-rod',
+  'deflect', 'withdrawing-cut', 'lingering-moon', 'kamaitachi', 'setsugekka', 'blood-lance', 'exsanguinate',
+  'blood-moon', 'prismatic-wave', 'frost-furrow', 'dawnbreak',
+  'holy-nova', 'purify', 'aegis', 'returning-cross', 'revelation', 'pyre-of-the-guilty', 'fallen-wing',
+  'road-of-sorrows', 'witch-hunt', 'excommunicate', 'last-trumpet',
 ] as const
 
 const known = new Set<string>(SKILL_ART_KEYS)

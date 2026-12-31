@@ -6,9 +6,9 @@
 // to the caster, who answers it (content body/stage). Content says the numbers (SkillDef.active); this
 // says what each kind does.
 
-import { DIRS, OPPOSITE, offhandOf, weaponOf, type ActiveDef, type CastFx, type Dir, type Engine, type Entity, type KnownActive, type Pos, type SkillDef } from '@openworld/engine'
+import { DIRS, OPPOSITE, offhandOf, weaponOf, type ActiveDef, type CastFx, type Dir, type Engine, type Entity, type FxEvent, type KnownActive, type Pos, type SkillDef } from '@openworld/engine'
 import { alone, combatStrike, finishCombatStrike, offhandsOf, paid, setPowersOf, summonerOf, type Strike } from './combat.ts'
-import { ownWeapon, professionOf } from './profession.ts'
+import { advancementOf, ownWeapon, pathOf, professionOf } from './profession.ts'
 
 /** How many slots the skill bar has. */
 export const SKILLBAR_SLOTS = 6
@@ -159,6 +159,7 @@ export function castSkill(eng: Engine, e: Entity, id: string): boolean {
   const shown = (rec = begin(eng, e, id, a.kind, look, from!, numbers(a)))
   cut = undefined
   const done = CAST[a.kind](eng, e, a)
+  if (done) riders(eng, e, a, shown)
   rec = undefined
   if (!done) {
     if (!shown.hits?.length) eng.world.fx.splice(eng.world.fx.indexOf(shown), 1)
@@ -205,9 +206,37 @@ export function afterBlow(eng: Engine, a: Entity, v: Entity | undefined, strike:
 }
 
 /** Tell one to mend by so much (its own outcome: a person's body/stage, a called creature's adv/summon-mends), if hurt. */
-function mendOf(eng: Engine, e: Entity, amount: number): void {
+function mendOf(eng: Engine, e: Entity, amount: number, hit?: number): void {
   const w = eng.world
-  if (amount > 0 && w.get(e.id) && w.num(e, 'hp') > 0 && w.num(e, 'hp') < w.num(e, 'maxHp')) eng.script([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'mend', amount } }], { target: { e: e.id } }, 'skill')
+  if (!(amount > 0 && w.get(e.id) && w.num(e, 'hp') > 0 && w.num(e, 'hp') < w.num(e, 'maxHp'))) return
+  const mark = w.fx.length
+  eng.script([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'mend', amount } }], { target: { e: e.id } }, 'skill')
+  // (a mending within a cast is that cast's — and that blow's, when a blow brought it: its show draws it)
+  if (rec) for (let i = mark; i < w.fx.length; i++) {
+    const f = w.fx[i]
+    if (f.t === 'vfx' && f.fx === 'heal' && f.cast === undefined) (f.cast = rec.seq), hit !== undefined && (f.hit = hit)
+  }
+}
+/**
+ * What any kind may bring as it is cast (ActiveDef `veil`, `mends`, `leaves`): its caster unseen a while, the caster and
+ * those who follow mended, the ground it struck left changed.
+ */
+function riders(eng: Engine, e: Entity, a: ActiveDef, shown: CastFx): void {
+  const w = eng.world
+  if (a.veil) {
+    const state = (e.combat ??= {})
+    state.veilUntil = Math.max(state.veilUntil ?? 0, w.state.tick + a.veil)
+  }
+  if (a.mends) {
+    const more = 1 + Math.max(0, paid(w, e, 'mend'))
+    for (const one of [e, ...companionsOf(eng, e, 6)]) {
+      if (w.num(one, 'hp') >= w.num(one, 'maxHp')) continue
+      mendOf(eng, one, Math.ceil(w.num(one, 'maxHp') * a.mends * more))
+      const q = at(one)
+      if (q) (shown.on ??= []).push({ id: one.id, x: q.x, y: q.y })
+    }
+  }
+  if (a.leaves && a.kind !== 'field' && shown.cells?.length) lay(eng, e, a.leaves, shown.cells)
 }
 /** Those who follow one (their `companion` names one) within so many cells, standing. */
 function companionsOf(eng: Engine, e: Entity, range: number): Entity[] {
@@ -293,6 +322,110 @@ export function onDefeat(eng: Engine, a: Entity): void {
   }
 }
 
+/**
+ * An ordinary blow of one with a profession, or of a creature one called, told as a cast of its own (kind `attack`,
+ * its skill `attack:<profession>` or `attack:<the creature's kind>`): the swing or the bolt the engine drew for it is
+ * marked as this cast's, and so is the harm it did — so a game may stage every profession's plain blow in its own hand
+ * (docs/skill-shows.md §7), the number and the flinch waiting for the blow as they do for a skill's. A game with no
+ * show for it sees the plain marks as before. The blow's place in the record, for what follows a felling.
+ */
+export function attackShown(eng: Engine, a: Entity, victim: Entity | undefined, element?: string): { cast: number; hit: number } | undefined {
+  const w = eng.world
+  const prof = professionOf(w, a)
+  if (!prof && typeof a.props?.summoner !== 'string') return undefined
+  const p = at(a)
+  if (!p) return undefined
+  // the swing or the bolt drawn for this blow: this actor's last among the frame's events
+  let i = w.fx.length - 1
+  for (; i >= 0; i--) {
+    const f = w.fx[i]
+    if (f.t === 'vfx' && f.who === a.id && (f.fx.startsWith('swing:') || f.fx.startsWith('bolt:'))) break
+  }
+  if (i < 0) return undefined
+  const drawn = w.fx[i] as Extract<FxEvent, { t: 'vfx' }>
+  let r: CastFx | undefined
+  if (drawn.cast !== undefined) r = w.fx.find((f): f is CastFx => f.t === 'cast' && f.seq === drawn.cast)
+  else {
+    const seq = (SEQ.get(eng) ?? 0) + 1
+    SEQ.set(eng, seq)
+    const dir = a.facing ?? 'down'
+    // (a bolt: `bolt:<element>:<dir>:<cells>[:<missile>]`)
+    const [kind, el, , len, missile] = drawn.fx.split(':')
+    const carried = element ?? (kind === 'bolt' && el !== 'none' ? el : undefined)
+    // its colours: the element it carries, else its path's (its third's, once advanced so far), else its profession's
+    const looks = prof ? w.onto.data.professions?.[prof]?.looks : undefined
+    const path = pathOf(w, a)
+    const colours = (carried && ELEMENT_LOOK[carried]) ?? (path && advancementOf(w, a) >= 3 ? looks?.[`${path}:3`] : undefined) ?? (path ? looks?.[path] : undefined) ?? looks?.[''] ?? PROFESSION_LOOK[prof ?? ''] ?? 'steel'
+    const [dx, dy] = DIRS[dir]
+    r = {
+      t: 'cast', seq, skill: `attack:${prof ?? a.type.split('/').pop()}`, kind: 'attack', look: colours, who: a.id, map: p.map, x: p.x, y: p.y, dir,
+      ...(carried && { element: carried }),
+      ...(kind === 'bolt' ? { lines: [{ x: p.x, y: p.y, dir, len: Math.max(1, Number(len) || 1) }], range: Math.max(1, Number(len) || 1), ...(missile && { missile }) } : { cells: [{ x: p.x + dx, y: p.y + dy }] }),
+    }
+    w.fx.splice(i, 0, r)
+    drawn.cast = seq
+  }
+  if (!r || !victim) return undefined
+  // where the struck stood (felled, it is gone: what its striker remembers of the felling)
+  const felled = a.combat?.felled
+  const q = at(victim) ?? (felled && felled.id === victim.id ? felled : undefined)
+  if (!q) return undefined
+  const k = (r.hits ??= []).length
+  r.hits.push({ id: victim.id, x: q.x, y: q.y })
+  for (let j = w.fx.indexOf(r) + 1; j < w.fx.length; j++) {
+    const f = w.fx[j]
+    if (f.t === 'damage' && f.who === victim.id && f.cast === undefined) (f.cast = r.seq), (f.hit = k)
+    else if (f.t === 'vfx' && f.cast === undefined && f.who === undefined && f.map === q.map && f.x === q.x && f.y === q.y) (f.cast = r.seq), (f.hit = k)
+  }
+  return { cast: r.seq, hit: k }
+}
+/**
+ * What lies on each of these for now that is no status, as the page draws it while it stays (EntitySnap.auras): a ward
+ * and the buffs up in their skills' colours, a veil, the plain skills' quickness, rally, guard and aim, a blade
+ * envenomed — and on one marked, the mark (its marker's).
+ */
+export function aurasOf(eng: Engine, ids: Iterable<string>): Map<string, string[]> {
+  const w = eng.world
+  const now = w.state.tick
+  const out = new Map<string, string[]>()
+  const add = (id: string, key: string) => void (out.get(id) ?? out.set(id, []).get(id)!).push(key)
+  for (const id of ids) {
+    const e = w.get(id)
+    const c = e?.combat
+    if (!e || !c) continue
+    if ((c.ward ?? 0) > 0 && (c.wardUntil ?? 0) > now) add(id, `ward:${c.wardOf?.look ?? 'arcane'}:${c.wardOf?.skill ?? ''}`)
+    for (const [skill, until] of Object.entries(c.buffs ?? {})) {
+      const def = eng.skills.get(skill)
+      if (until <= now || !def?.active) continue
+      add(id, `buff:${lookOf(def)}:${skill}`)
+      // (a buff shared with one's company lies on each of them near enough to have it)
+      if (def.active.buff?.party) for (const one of companionsOf(eng, e, 6)) add(one.id, `buff:${lookOf(def)}:${skill}`)
+    }
+    if ((c.veilUntil ?? 0) > now) add(id, 'veil')
+    if ((c.hasteUntil ?? 0) > now) add(id, 'haste')
+    if ((c.rallyUntil ?? 0) > now) add(id, 'rally')
+    if ((c.ironUntil ?? 0) > now) add(id, 'guard')
+    if ((c.aimUntil ?? 0) > now) add(id, 'aim')
+    if ((c.envenomHits ?? 0) > 0) add(id, 'envenom')
+    const def = c.mark && c.mark.until > now ? eng.skills.get(c.mark.skill) : undefined
+    if (c.mark && def?.active) add(c.mark.target, `mark:${lookOf(def)}:${c.mark.skill}`)
+  }
+  // (in one order whatever order they were found in: a frame tells a thing again only when it changed)
+  for (const keys of out.values()) keys.sort()
+  return out
+}
+
+/** What a felling brings its striker (onDefeat), as the answer to this blow of a cast: its shows wait for the blow. */
+export function onDefeatBy(eng: Engine, a: Entity, by: { cast: number; hit: number } | undefined): void {
+  const was = felling
+  felling = by
+  try {
+    onDefeat(eng, a)
+  } finally {
+    felling = was
+  }
+}
+
 /** Ticks a skill rests after a cast, as this caster casts it. */
 export function castCooldown(eng: Engine, e: Entity, id: string): number {
   const def = eng.skills.get(id)
@@ -313,7 +446,7 @@ const dist = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.
 function foe(eng: Engine, a: Entity, v: Entity | undefined): v is Entity {
   const w = eng.world
   if (!v || v.id === a.id || !w.isAgent(v) || w.hasStatus({ e: v.id }, 'down') || w.num(v, 'hp') <= 0) return false
-  if (v.props?.companion === a.id || v.npc) return false
+  if (v.props?.companion === a.id || v.props?.summoner === a.id || v.npc) return false
   return w.hasTag(v, 'creature') || eng.hostileTo(v, a)
 }
 
@@ -440,6 +573,11 @@ function blow(eng: Engine, a: Entity, v: Entity, def: ActiveDef, mult = def.powe
     }
   }
   if (def.sure && a.combat) delete a.combat.sureNext
+  // what else the blow brings: a share of its harm mended to the one who dealt it (a leech), the struck driven back from
+  // the caster or drawn in to it
+  const harm = before - (w.get(v.id) ? Math.max(0, w.num(v, 'hp')) : 0)
+  if (def.leech && harm > 0) mendOf(eng, a, Math.max(1, Math.round(harm * def.leech)), mine?.hit)
+  if (def.push && w.get(v.id) && w.num(v, 'hp') > 0) shove(eng, at(a) ?? p, v, def.push, a.facing ?? 'down')
   if (w.num(v, 'hp') < before || !w.get(v.id)) landed = true
   if (shattered && landed && has(a, 'still-time')) hasten(eng, a, 10)
   if ((a.combat?.defeats ?? 0) > defeats) {
@@ -454,6 +592,47 @@ function blow(eng: Engine, a: Entity, v: Entity, def: ActiveDef, mult = def.powe
 }
 
 const fx = (eng: Engine, name: string, map: string, x: number, y: number, who?: string) => eng.world.fx.push({ t: 'vfx', fx: name, map, x, y, ...(who && { who }) })
+
+/**
+ * Drive one struck back from a cell, so many cells — or, below zero, draw it toward that cell, never onto it. Each cell is
+ * a push told to the struck, which steps as it can (content core/push): a wall, a body or the map's edge stops it.
+ */
+function shove(eng: Engine, from: { x: number; y: number }, v: Entity, cells: number, facing: Dir): void {
+  const start = at(v)
+  // (a boss stands where it stands: its fight is laid out round it)
+  if (!start || eng.world.hasTag(v, 'boss')) return
+  for (let i = 0; i < Math.abs(cells); i++) {
+    const q = at(v)
+    if (!q) break
+    const [dx, dy] = [q.x - from.x, q.y - from.y]
+    // (drawn to one's side, not onto one)
+    if (cells < 0 && Math.abs(dx) + Math.abs(dy) <= 1) break
+    // along the greater of the two ways between them (the caster's facing when they share a cell)
+    const away: Dir = !dx && !dy ? facing : Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
+    eng.script([{ op: 'emit', impulse: 'push', to: 'target', params: { dir: cells < 0 ? OPPOSITE[away] : away } }], { target: { e: v.id } }, 'skill')
+    const now = at(v)
+    if (!now || (now.x === q.x && now.y === q.y)) break
+  }
+  const end = at(v)
+  if (rec && end && (end.x !== start.x || end.y !== start.y)) (rec.moves ??= []).push({ id: v.id, x: start.x, y: start.y, tx: end.x, ty: end.y })
+}
+
+/** Lay a hazard of the game's on cells (the open ones), the caster its owner; each told with the thing itself. How many were laid. */
+function lay(eng: Engine, a: Entity, type: string, cells: { x: number; y: number }[]): number {
+  const w = eng.world
+  const p = at(a)!
+  let laid = 0
+  for (const c of cells) {
+    if (!w.inBounds(p.map, c.x, c.y) || w.blocked(p.map, c.x, c.y, undefined, p.z ?? 0)) continue
+    const was = new Set(w.entitiesAt(p.map, c.x, c.y, p.z ?? 0).map((e) => e.id))
+    eng.script([{ op: 'spawn', type, at: 'target', owner: 'actor' }], { target: w.cellRef(p.map, c.x, c.y), actor: { e: a.id } }, 'skill')
+    // (told with the thing itself, so its show may keep it out of sight until what was thrown has landed)
+    const made = w.entitiesAt(p.map, c.x, c.y, p.z ?? 0).find((e) => e.type === type && !was.has(e.id))
+    if (rec) (rec.made ??= []).push({ ...(made && { id: made.id }), ...xy(c) })
+    laid++
+  }
+  return laid
+}
 
 /** Step the caster to a cell as a move (a dash's way): it lands there, or nowhere. */
 function leap(eng: Engine, a: Entity, to: { x: number; y: number }): boolean {
@@ -528,8 +707,15 @@ export function rainTick(eng: Engine, active: string): void {
       delete e.combat!.doom
       const v = w.get(doom.target)
       const q = v && at(v)
-      if (v && q && q.map === active && at(e)?.map === active && foe(eng, e, v))
-        part(eng, e, doom.skill ?? 'doom', 'doom', doom.look, q, { beat: 'fall', at: { x: q.x, y: q.y, id: v.id } }, () => blow(eng, e, v, { kind: 'doom', cooldown: 0, look: doom.look }, doom.power * (w.hasStatus({ e: v.id }, 'branded') ? 2 : 1)))
+      if (v && q && q.map === active && at(e)?.map === active && foe(eng, e, v)) {
+        const fall: ActiveDef = { kind: 'doom', cooldown: 0, look: doom.look, ...(doom.element && { element: doom.element }), ...(doom.bleed && { bleed: doom.bleed }) }
+        const twice = (u: Entity) => doom.power * (w.hasStatus({ e: u.id }, 'branded') ? 2 : 1)
+        part(eng, e, doom.skill ?? 'doom', 'doom', doom.look, q, { beat: 'fall', at: { x: q.x, y: q.y, id: v.id }, ...(doom.radius && { radius: doom.radius, cells: square(q, doom.radius).map(xy) }), ...(doom.element && { element: doom.element }) }, () => {
+          blow(eng, e, v, fall, twice(v))
+          // (a Living Bomb's: the burst takes those round the doomed as well)
+          if (doom.radius) for (const u of foesOn(eng, e, around(q, doom.radius))) blow(eng, e, u, fall, twice(u))
+        })
+      }
     }
     const r = e.combat?.rain
     if (!r || w.state.tick < r.next) continue
@@ -537,14 +723,41 @@ export function rainTick(eng: Engine, active: string): void {
       delete e.combat!.rain
       continue
     }
-    const area = square(r, r.radius ?? 1)
-    // (a volley, shown as its own: what falls is its element's, its missile's, its look's)
-    part(eng, e, r.skill ?? 'arrow-rain', 'rain', r.shown ?? r.look ?? 'steel', r, { beat: 'volley', n: r.n ?? 0, at: xy(r), cells: area.map(xy), radius: r.radius ?? 1, count: r.left, ...(r.element && { element: r.element }), ...(r.missile && { missile: r.missile }) }, () => {
-      for (const v of foesOn(eng, e, area)) blow(eng, e, v, { kind: 'rain', cooldown: 0, ...(r.element && { element: r.element }), ...(r.look && { look: r.look }), ...(r.afflict && { afflict: r.afflict, ticks: r.ticks }) }, r.power)
-    })
+    const here = at(e)!
+    const drop: ActiveDef = { kind: 'rain', cooldown: 0, ...(r.element && { element: r.element }), ...(r.look && { look: r.look }), ...(r.afflict && { afflict: r.afflict, ticks: r.ticks }), ...(r.bleed && { bleed: r.bleed }), ...(r.push && { push: r.push }) }
+    const told = { beat: 'volley', n: r.n ?? 0, count: r.left, ...(r.element && { element: r.element }), ...(r.missile && { missile: r.missile }) }
+    if (r.beam) {
+      // a beam: poured from its caster down the way it faces now, through every body to the first wall
+      const dir = e.facing ?? 'down'
+      const [dx, dy] = DIRS[dir]
+      const hit = line(eng, e, here, dir, r.beam)
+      const len = Math.max(1, hit.len)
+      part(eng, e, r.skill ?? 'arrow-rain', 'rain', r.shown ?? r.look ?? 'steel', here, { ...told, pattern: 'beam', dir, lines: [{ x: here.x, y: here.y, dir, len }], cells: Array.from({ length: len }, (_, i) => ({ x: here.x + dx * (i + 1), y: here.y + dy * (i + 1) })) }, () => {
+        for (const v of hit.foes) blow(eng, e, v, drop, r.power)
+      })
+    } else {
+      // one that follows keeps over its foe — over the nearest left within reach of where it was, once that one is gone
+      if (r.follow) {
+        let v = w.get(r.follow)
+        if (!foe(eng, e, v) || at(v)?.map !== active) v = w.entitiesOnMap(active).filter((u) => foe(eng, e, u) && dist({ ...here, x: r.x, y: r.y }, at(u) ?? here) <= 4).sort((u, k) => dist({ ...here, x: r.x, y: r.y }, at(u)!) - dist({ ...here, x: r.x, y: r.y }, at(k)!))[0]
+        const q = v && at(v)
+        if (v && q) (r.follow = v.id), (r.x = q.x), (r.y = q.y)
+      }
+      const area = square(r, r.radius ?? 1)
+      // (a volley, shown as its own: what falls is its element's, its missile's, its look's)
+      part(eng, e, r.skill ?? 'arrow-rain', 'rain', r.shown ?? r.look ?? 'steel', r, { ...told, at: { ...xy(r), ...(r.follow && { id: r.follow }) }, cells: area.map(xy), radius: r.radius ?? 1, ...(r.roll && { pattern: 'roll', dir: r.roll }), ...(r.follow && { pattern: 'follow' }) }, () => {
+        for (const v of foesOn(eng, e, area)) blow(eng, e, v, drop, r.power)
+      })
+      // one that rolls goes a cell on the way it was sent, until something solid stops it
+      if (r.roll) {
+        const [dx, dy] = DIRS[r.roll]
+        if (w.inBounds(active, r.x + dx, r.y + dy) && !w.blocked(active, r.x + dx, r.y + dy, undefined, here.z ?? 0)) (r.x += dx), (r.y += dy)
+        else r.left = 0
+      }
+    }
     r.n = (r.n ?? 0) + 1
     r.left -= 1
-    r.next = w.state.tick + 10
+    r.next = w.state.tick + (r.every ?? 10)
     if (r.left <= 0) delete e.combat!.rain
   }
 }
@@ -578,8 +791,15 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
     const w = eng.world
     // the caster, and with a `range` those who follow it within it (a Prayer, a Healing Light, a Psalm); one's mending a
     // share more (a Paladin's oath, an Evangelist's gospel), a rosary's litany a fifth more with the cross
-    const hurt = [a, ...(def.range ? companionsOf(eng, a, def.range) : [])].filter((e) => w.num(e, 'hp') < w.num(e, 'maxHp'))
-    if (!hurt.length) return false
+    const all = [a, ...(def.range ? companionsOf(eng, a, def.range) : [])]
+    const hurt = all.filter((e) => w.num(e, 'hp') < w.num(e, 'maxHp'))
+    // (a Purify: each is told to be clean of what ails it as well — its own answer —, hurt or not)
+    if (def.cleanse) for (const e of all) {
+      eng.script([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'cleanse' } }], { target: { e: e.id } }, 'skill')
+      const q = at(e)
+      if (q && !hurt.includes(e)) (rec!.on ??= []).push({ id: e.id, x: q.x, y: q.y })
+    }
+    if (!hurt.length) return !!def.cleanse
     const more = (1 + Math.max(0, paid(w, a, 'mend'))) * (offhandsOf(w, a).has('litany') && ownWeapon(w, a, weaponOf(w, a)) ? 1.2 : 1)
     // told to mend, each mends itself (its own outcome: content body/stage, adv/summon-mends)
     for (const e of hurt) {
@@ -723,21 +943,47 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
     // thrown off a blade, `wave`, flies as the wind)
     const hit = line(eng, a, p, dir, reach(eng, a, def))
     rec!.lines = [{ x: p.x, y: p.y, dir, len: Math.max(1, hit.len) }]
-    for (const v of hit.foes) blow(eng, a, v, def)
+    if (!def.count || def.count < 2) for (const v of hit.foes) blow(eng, a, v, def)
+    // (thrown out and come back: a Returning Cross strikes each on its way there, and again, the far ones first, on its way home)
+    else for (let i = 0; i < def.count; i++) {
+      cut = i
+      for (const v of i % 2 ? [...hit.foes].reverse() : hit.foes) if (foe(eng, a, v)) blow(eng, a, v, def)
+    }
     return true
   },
   rain: (eng, a, def) => {
     const p = at(a)!
     const dir = a.facing ?? 'down'
-    // round the first foe ahead, or (a Blizzard) round the caster
-    const line = def.pattern === 'around' ? undefined : ray(eng, a, p, dir, reach(eng, a, def))
-    const c = !line ? p : line.first ? at(line.first)! : line.end
-    if (!c) return false
+    const w = eng.world
+    const [dx, dy] = DIRS[dir]
     // (what falls: its element's, else arrows when it looses them, else its own look's — a Pestilence's poison —, else arrows)
-    ;(a.combat ??= {}).rain = { map: p.map, x: c.x, y: c.y, next: eng.world.state.tick, left: def.count ?? 3, power: def.power ?? 0.6, skill: casting, shown: look, ...(def.element && { element: def.element }), ...(def.look && def.missile !== 'arrow' && { look: def.look }), ...(def.missile && def.missile !== 'arrow' && { missile: def.missile }), ...(def.radius && { radius: def.radius }), ...(def.afflict && { afflict: def.afflict, ticks: def.ticks }) }
-    rec!.at = xy(c)
-    rec!.cells = square(c, def.radius ?? 1)
+    const falls = { map: p.map, next: w.state.tick, left: def.count ?? 3, power: def.power ?? 0.6, skill: casting, shown: look, ...(def.element && { element: def.element }), ...(def.look && def.missile !== 'arrow' && { look: def.look }), ...(def.missile && def.missile !== 'arrow' && { missile: def.missile }), ...(def.radius !== undefined && { radius: def.radius }), ...(def.afflict && { afflict: def.afflict, ticks: def.ticks }), ...(def.every && { every: def.every }), ...(def.bleed && { bleed: def.bleed }), ...(def.push && { push: def.push }) }
     rec!.count = def.count ?? 3
+    if (def.pattern === 'beam') {
+      // poured from the caster down the way it faces, volley after volley (rainTick), turning as its caster turns
+      const far = reach(eng, a, def)
+      ;(a.combat ??= {}).rain = { ...falls, x: p.x, y: p.y, beam: far }
+      rec!.lines = [{ x: p.x, y: p.y, dir, len: Math.max(1, line(eng, a, p, dir, far).len) }]
+      return true
+    }
+    let c: { x: number; y: number } | undefined
+    let follow: Entity | undefined
+    if (def.pattern === 'follow') {
+      // called over the nearest foe within reach, and kept over it
+      follow = w.entitiesOnMap(p.map).filter((u) => foe(eng, a, u) && dist(p, at(u) ?? p) <= (def.range ?? 6)).sort((u, k) => dist(p, at(u)!) - dist(p, at(k)!))[0]
+      c = follow && at(follow)
+    } else if (def.pattern === 'roll') {
+      // set rolling from the cell ahead
+      c = w.inBounds(p.map, p.x + dx, p.y + dy) && !w.blocked(p.map, p.x + dx, p.y + dy, undefined, p.z ?? 0) ? { x: p.x + dx, y: p.y + dy } : undefined
+    } else {
+      // round the first foe ahead, or (a Blizzard) round the caster
+      const line = def.pattern === 'around' ? undefined : ray(eng, a, p, dir, reach(eng, a, def))
+      c = !line ? p : line.first ? at(line.first)! : line.end
+    }
+    if (!c) return false
+    ;(a.combat ??= {}).rain = { ...falls, x: c.x, y: c.y, ...(def.pattern === 'roll' && { roll: dir }), ...(follow && { follow: follow.id }) }
+    rec!.at = { ...xy(c), ...(follow && { id: follow.id }) }
+    rec!.cells = square(c, def.radius ?? 1)
     // what the caster takes as it falls (Ten Thousand Feathers': quicker on one's feet, hard to strike)
     if (def.buff) ((a.combat ??= {}).buffs ??= {})[casting] = eng.world.state.tick + (def.ticks ?? 50)
     return true
@@ -837,7 +1083,14 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
     for (let i = 1; i <= (def.range ?? 5); i++) for (const o of [-1, 0, 1]) cells.push({ x: p.x + dx * i + dy * o, y: p.y + dy * i + dx * o })
     rec!.cells = cells
     rec!.range = def.range ?? 5
-    for (const v of foesOn(eng, a, cells)) blow(eng, a, v, def)
+    if (!def.count || def.count < 2) for (const v of foesOn(eng, a, cells)) blow(eng, a, v, def)
+    // (wave after wave: a Dawnbreak's three, fire, ice and lightning in turn when it carries `all`, each leaving its own)
+    else for (let i = 0; i < def.count; i++) {
+      const element = def.element === 'all' ? TRINITY[i % 3] : def.element
+      const wave = def.element === 'all' ? { ...def, element, ...(!def.afflict && TRINITY_AFFLICT[element!]) } : def
+      cut = i
+      for (const v of foesOn(eng, a, cells)) blow(eng, a, v, wave)
+    }
     return true
   },
 
@@ -849,6 +1102,8 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
     // (one enchantment on the blade at a time: a new one ends the one before)
     if (def.buff?.imbue) for (const id of Object.keys(buffs)) if (id !== casting && eng.skills.get(id)?.active?.buff?.imbue) delete buffs[id]
     buffs[casting] = w.state.tick + (def.ticks ?? 50)
+    // (a Deflect: the blow one answers with is a sure critical)
+    if (def.sure) a.combat!.sureNext = true
     return true
   },
   /** A hazard of the game's laid on a pattern (a line ahead, the 3×3 ahead, a ring round one, one cell ahead, round one). */
@@ -865,13 +1120,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
       : def.pattern === 'ring' ? around(p, 2).filter((c) => Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)) === 2)
       : def.pattern === 'around' ? square(p)
       : [{ x: p.x + dx, y: p.y + dy }]
-    let laid = 0
-    for (const c of cells) {
-      if (!w.inBounds(p.map, c.x, c.y) || w.blocked(p.map, c.x, c.y, undefined, p.z ?? 0)) continue
-      eng.script([{ op: 'spawn', type: def.leaves, at: 'target', owner: 'actor' }], { target: w.cellRef(p.map, c.x, c.y), actor: { e: a.id } }, 'skill')
-      ;(rec!.made ??= []).push(xy(c))
-      laid++
-    }
+    const laid = lay(eng, a, def.leaves, cells)
     // what the caster takes as it lays it (a Hunter's Sanctum's)
     if (def.buff) ((a.combat ??= {}).buffs ??= {})[casting] = w.state.tick + (def.ticks ?? 50)
     return laid > 0
@@ -942,12 +1191,36 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
     const hp = Math.round(Number(kind.maxHp ?? 20) * grow * (bond ? 1.5 : 1) * hell)
     const atk = Math.round(Number(kind.atk ?? 3) * grow * (bond ? 1.3 : 1) * hell)
     for (let i = 0; i < (def.count ?? 1); i++) {
-      const c = (def.apart && def.apart > 1 ? flanks(p, a.facing ?? 'down', def.apart).find((q) => q.every((k) => w.walkable(p.map, k.x, k.y, a.id)))?.at(-1) : undefined) ?? around(p, 1).find((q) => w.walkable(p.map, q.x, q.y, a.id)) ?? p
-      eng.script([{ op: 'spawn', type: def.creature, at: 'target', props: { companion: a.id, summoner: a.id, hp, maxHp: hp, atk } }], { target: w.cellRef(p.map, c.x, c.y) }, 'skill')
+      // (set down `range` cells ahead, as far as the ground is open: a Bait thrown; else to either side, a great body; else beside one)
+      const c = (def.pattern === 'cell' ? landing(eng, a, a.facing ?? 'down', def.range ?? 3, false) : undefined) ?? (def.apart && def.apart > 1 ? flanks(p, a.facing ?? 'down', def.apart).find((q) => q.every((k) => w.walkable(p.map, k.x, k.y, a.id)))?.at(-1) : undefined) ?? around(p, 1).find((q) => w.walkable(p.map, q.x, q.y, a.id)) ?? p
+      // (its caller's, and following them — unless it stays where it is set: a Decoy, a Bait)
+      eng.script([{ op: 'spawn', type: def.creature, at: 'target', props: { ...(!def.stays && { companion: a.id }), summoner: a.id, hp, maxHp: hp, atk } }], { target: w.cellRef(p.map, c.x, c.y) }, 'skill')
       // what was called, for its show; it takes a moment to arrive (rising, stepping out) before it acts
       const made = w.entitiesOnMap(p.map).find((m) => m.props?.summoner === a.id && !rec!.made?.some((k) => k.id === m.id) && at(m)?.x === c.x && at(m)?.y === c.y)
       ;(rec!.made ??= []).push({ ...(made && { id: made.id }), ...xy(c) })
-      if (made) eng.setCooldown(made.id, def.arrive ?? 6)
+      if (made) eng.setCooldown(made.id, def.stays ? 1e6 : def.arrive ?? 6)
+      // (what draws the foes onto itself: each within reach is struck lightly by it, and comes for it)
+      if (made && def.lure) for (const v of foesOn(eng, a, around(c, def.lure))) blow(eng, made, v, { kind: 'summon', cooldown: 0, look }, 0.1)
+    }
+    return true
+  },
+  /** Those the caster called (the nearest `count` of them) are spent where they stand: every foe within `radius` of each is
+   * struck by the caster's own blow, and the spent are told so (their own answer: content adv/summon-mends). */
+  sacrifice: (eng, a, def) => {
+    const w = eng.world
+    const p = at(a)!
+    const spent = w.entitiesOnMap(p.map).filter((h) => h.props?.summoner === a.id && w.num(h, 'hp') > 0 && !!at(h)).sort((h, k) => dist(at(h)!, p) - dist(at(k)!, p)).slice(0, def.count ?? 3)
+    if (!spent.length) return false
+    const r = def.radius ?? 1
+    rec!.cells = []
+    rec!.radius = r
+    for (const [i, h] of spent.entries()) {
+      const q = at(h)!
+      ;(rec!.on ??= []).push({ id: h.id, x: q.x, y: q.y })
+      for (const c of square(q, r)) if (!rec!.cells.some((k) => k.x === c.x && k.y === c.y)) rec!.cells.push(xy(c))
+      cut = i
+      for (const v of foesOn(eng, a, around(q, r))) blow(eng, a, v, def)
+      eng.script([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'spent' } }], { target: { e: h.id } }, 'skill')
     }
     return true
   },
@@ -999,9 +1272,15 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
   /** A ward that takes so much of one's health in harm before one does, a while (a Mana Ward). */
   ward: (eng, a, def) => {
     const w = eng.world
-    const state = (a.combat ??= {})
-    state.ward = Math.ceil(w.num(a, 'maxHp', 1) * (def.power ?? 0.3))
-    state.wardUntil = w.state.tick + (def.ticks ?? 60)
+    // (with a `range`, those who follow within it are warded as well, each by its own health: an Aegis)
+    for (const e of [a, ...(def.range ? companionsOf(eng, a, def.range) : [])]) {
+      const state = (e.combat ??= {})
+      state.ward = Math.ceil(w.num(e, 'maxHp', 1) * (def.power ?? 0.3))
+      state.wardUntil = w.state.tick + (def.ticks ?? 60)
+      state.wardOf = { skill: casting, look }
+      const q = at(e)
+      if (q && e.id !== a.id) (rec!.on ??= []).push({ id: e.id, x: q.x, y: q.y })
+    }
     return true
   },
   /** A doom on the nearest foe within reach: its blow falls `ticks` later (rainTick), twice as hard on one still branded. */
@@ -1010,7 +1289,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
     const p = at(a)!
     const v = w.entitiesOnMap(p.map).filter((u) => foe(eng, a, u) && dist(p, at(u) ?? p) <= (def.range ?? 6)).sort((u, k) => dist(p, at(u)!) - dist(p, at(k)!))[0]
     if (!v) return false
-    ;(a.combat ??= {}).doom = { target: v.id, at: w.state.tick + Math.max(0, def.ticks ?? 50), power: def.power ?? 4, look, skill: casting }
+    ;(a.combat ??= {}).doom = { target: v.id, at: w.state.tick + Math.max(0, def.ticks ?? 50), power: def.power ?? 4, look, skill: casting, ...(def.radius && { radius: def.radius }), ...(def.element && { element: def.element }), ...(def.bleed && { bleed: def.bleed }) }
     const q = at(v)!
     rec!.at = { x: q.x, y: q.y, id: v.id }
     return true

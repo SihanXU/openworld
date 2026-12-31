@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { Game, RuleLibrary, TICKS_PER_HOUR, snapshot, textOf, type Engine, type Entity, type MapData } from '@openworld/engine'
 import { castCooldown, castLeft, effectiveActive, knownActives, combatDamage, combatDelay, combatStrike, cast, setSkill, skillbar } from '@openworld/modules'
-import { BASE_RULES, HAZARDS, SKILLS, SKILL_BY_ID, STORY_RULES, SUMMONS, buildOntology, decodeChunk, skillBook } from '@openworld-game/content'
+import { BASE_RULES, HAZARDS, SKILLS, SKILL_BY_ID, STORY_RULES, SUMMONS, buildOntology, decodeChunk, generateLook, skillBook } from '@openworld-game/content'
 import { buildFord } from '../src/demo/world.ts'
 
 /** An open field of grass (an arena, as the boss tests have), the player in its middle facing right, every skill known to the engine. */
@@ -552,6 +552,284 @@ const ADVANCED_CASES: Record<string, (eng: Engine, p: Entity, x: number, y: numb
     const s = slime(eng, x + 5, y)
     return () => expect([hurt(eng, s), status(eng, s, 'branded')]).toEqual([true, true])
   },
+
+  // ---- more of each (2026-12-25): two of the first tree, two of each path, one of each third
+  // the assassin
+  backstep: (eng, p, x, y) => {
+    const s = slime(eng, x + 1, y)
+    return () => expect([eng.world.posOf(p)?.x, hurt(eng, s), status(eng, s, 'mired')]).toEqual([x - 2, true, true])
+  },
+  rupture: (eng, _p, x, y) => {
+    const s = slime(eng, x + 1, y)
+    eng.author(() => eng.applyStatus({ e: s.id }, 'bleeding', 50))
+    return () => expect([hurt(eng, s), status(eng, s, 'bleeding')]).toEqual([true, false])
+  },
+  'grasp-of-the-dead': (eng, _p, x, y) => {
+    const s = slime(eng, x + 2, y + 1)
+    return () => expect([hurt(eng, s), status(eng, s, 'webbed')]).toEqual([true, true])
+  },
+  'bone-burst': (eng, p, x, y) => {
+    // two of the dead, a foe beside one of them: both burst and are gone, the foe struck and poisoned
+    for (const [dx, dy] of [[3, 0], [0, 2]]) eng.author(() => eng.world.create(SUMMONS.skeleton, { on: 'tile', map: 'arena', x: x + dx, y: y + dy }, { props: { summoner: p.id, companion: p.id, hp: 20, maxHp: 20 } }))
+    const s = slime(eng, x + 4, y)
+    const far = slime(eng, x + 8, y)
+    return () => expect([hurt(eng, s), status(eng, s, 'poisoned'), hurt(eng, far), onArena(eng, SUMMONS.skeleton).length]).toEqual([true, true, false, 0])
+  },
+  'soul-siphon': (eng, p, x, y) => {
+    const two = [slime(eng, x + 3, y), slime(eng, x + 4, y + 1)]
+    wounded(eng, p)
+    return () => expect([two.every((s) => hurt(eng, s)), eng.world.num(p, 'hp') > 1]).toEqual([true, true])
+  },
+  decoy: (eng, p, x, y) => {
+    const s = slime(eng, x + 3, y)
+    return () => {
+      const [shadow] = onArena(eng, SUMMONS.decoy)
+      // the shadow stands where it was set, the caster is unseen, and the foe near it has been drawn onto it
+      expect([onArena(eng, SUMMONS.decoy).length, (p.combat?.veilUntil ?? 0) > eng.world.state.tick, s.combat?.lastHurtBy]).toEqual([1, true, shadow.id])
+      const stood = eng.world.posOf(shadow)
+      after(eng, 20)
+      expect(eng.world.posOf(shadow)).toEqual(stood)
+    }
+  },
+  'shadow-passage': (eng, p, x, y) => {
+    const s = slime(eng, x + 2, y)
+    return () => expect([eng.world.posOf(p)!.x > x + 2, hurt(eng, s), status(eng, s, 'bleeding')]).toEqual([true, true, true])
+  },
+  'phantom-flurry': (eng, p, x, y) => {
+    const s = slime(eng, x + 1, y + 1)
+    return () => {
+      after(eng, 8)
+      const lost = 200 - eng.world.num(s, 'hp')
+      after(eng, 14)
+      // cut again and again, quicker than once a second, and over in under two
+      expect([lost > 0, 200 - eng.world.num(s, 'hp') > lost, p.combat?.rain]).toEqual([true, true, undefined])
+    }
+  },
+  'demon-hook': (eng, _p, x, y) => {
+    const s = slime(eng, x + 5, y)
+    return () => expect([hurt(eng, s), status(eng, s, 'webbed'), eng.world.posOf(s)!.x <= x + 2]).toEqual([true, true, true])
+  },
+  exorcise: (eng, _p, x, y) => {
+    const s = slime(eng, x + 4, y)
+    eng.author(() => eng.applyStatus({ e: s.id }, 'hexed', 50))
+    return () => expect([hurt(eng, s), status(eng, s, 'hexed')]).toEqual([true, false])
+  },
+  'wailing-host': (eng, _p, x, y) => {
+    const s = slime(eng, x + 4, y + 1)
+    return () => expect([hurt(eng, s), status(eng, s, 'hexed')]).toEqual([true, true])
+  },
+  // the ranger
+  'gale-arrow': (eng, _p, x, y) => {
+    const s = slime(eng, x + 2, y)
+    return () => expect([hurt(eng, s), eng.world.posOf(s)!.x >= x + 4]).toEqual([true, true])
+  },
+  'fire-arrow': (eng, _p, x, y) => {
+    const two = [slime(eng, x + 3, y), slime(eng, x + 4, y + 1)]
+    return () => expect(two.every((s) => hurt(eng, s) && status(eng, s, 'burning'))).toBe(true)
+  },
+  'falcon-strike': (eng, _p, x, y) => {
+    const s = slime(eng, x + 5, y)
+    return () => expect([hurt(eng, s), status(eng, s, 'bleeding'), status(eng, s, 'mired')]).toEqual([true, true, true])
+  },
+  bait: (eng, p, x, y) => {
+    const s = slime(eng, x + 6, y)
+    return () => {
+      const [straw] = onArena(eng, SUMMONS.bait)
+      // set down four cells ahead, the caster's, and the foe near it drawn onto it
+      expect([onArena(eng, SUMMONS.bait).length, eng.world.posOf(straw)?.x, straw.props?.summoner, s.combat?.lastHurtBy]).toEqual([1, x + 4, p.id, straw.id])
+      // it stays where it was thrown, and the foe comes for it, not for the one who threw it
+      // it stays where it was thrown; a creature that hunts comes for it, not for the one who threw it
+      const hunter = eng.author(() => eng.world.create('actor/creature/slime/green_slime', { on: 'tile', map: 'arena', x: x + 8, y: y + 1 }, { props: { hp: 200, maxHp: 200 }, ai: { behaviour: 'melee', temper: 'aggressive', sight: 9, home: { map: 'arena', x: x + 8, y: y + 1 } } }))
+      const [hp, mine] = [eng.world.num(straw, 'hp'), eng.world.num(p, 'hp')]
+      after(eng, 60)
+      const [at, to] = [eng.world.posOf(hunter)!, eng.world.posOf(straw)!]
+      expect([to.x, Math.abs(at.x - to.x) + Math.abs(at.y - to.y), eng.world.num(straw, 'hp') < hp, eng.world.num(p, 'hp')]).toEqual([x + 4, 1, true, mine])
+    }
+  },
+  rootsnare: (eng, _p, x, y) => {
+    const s = slime(eng, x + 3, y + 2)
+    return () => expect([hurt(eng, s), status(eng, s, 'webbed')]).toEqual([true, true])
+  },
+  'explosive-arrow': (eng, _p, x, y) => {
+    const two = [slime(eng, x + 5, y), slime(eng, x + 6, y + 1)]
+    return () => expect(two.every((s) => hurt(eng, s))).toBe(true)
+  },
+  'crippling-shot': (eng, _p, x, y) => {
+    const s = slime(eng, x + 6, y)
+    return () => expect([hurt(eng, s), status(eng, s, 'mired'), status(eng, s, 'bleeding')]).toEqual([true, true, true])
+  },
+  skyfall: (eng, _p, x, y) => {
+    const two = [slime(eng, x + 10, y), slime(eng, x + 11, y + 1)]
+    return () => (after(eng, 3), expect(two.every((s) => hurt(eng, s) && status(eng, s, 'stunned'))).toBe(true))
+  },
+  vault: (eng, p, x, y) => {
+    const s = slime(eng, x + 2, y)
+    s.facing = 'left'
+    return () => expect([eng.world.posOf(p)?.x, hurt(eng, s)]).toEqual([x + 3, true])
+  },
+  'cyclone-shot': (eng, _p, x, y) => {
+    const [a, b] = [slime(eng, x + 1, y), slime(eng, x, y - 1)]
+    return () => expect([hurt(eng, a), hurt(eng, b), eng.world.posOf(a)!.x >= x + 2, eng.world.posOf(b)!.y <= y - 2]).toEqual([true, true, true, true])
+  },
+  swoop: (eng, p, x, y) => {
+    const s = slime(eng, x + 5, y)
+    return () => expect([eng.world.posOf(p)?.x, hurt(eng, s), status(eng, s, 'mired')]).toEqual([x + 4, true, true])
+  },
+  // the mage
+  'arcane-torrent': (eng, p, x, y) => {
+    const [ahead, below] = [slime(eng, x + 4, y), slime(eng, x, y + 3)]
+    return () => {
+      after(eng, 5)
+      expect([hurt(eng, ahead), hurt(eng, below)]).toEqual([true, false])
+      // turned, it turns with its caster
+      p.facing = 'down'
+      after(eng, 6)
+      expect(hurt(eng, below)).toBe(true)
+      after(eng, 12)
+      expect(p.combat?.rain).toBeUndefined()
+    }
+  },
+  'kinetic-wave': (eng, _p, x, y) => {
+    const s = slime(eng, x + 2, y)
+    return () => expect([hurt(eng, s), eng.world.posOf(s)!.x >= x + 4]).toEqual([true, true])
+  },
+  comet: (eng, _p, x, y) => {
+    const s = slime(eng, x + 4, y)
+    return () => expect([hurt(eng, s), status(eng, s, 'frozen'), onArena(eng, HAZARDS.frost).length]).toEqual([true, true, 9])
+  },
+  'ice-barrier': (eng, p) => () => expect([p.combat?.ward, (p.combat?.wardUntil ?? 0) > eng.world.state.tick]).toEqual([Math.ceil(eng.world.num(p, 'maxHp') * 0.4), true]),
+  'absolute-zero': (eng, _p, x, y) => {
+    const [iced, plain] = [slime(eng, x + 5, y), slime(eng, x + 3, y + 2)]
+    eng.author(() => eng.applyStatus({ e: iced.id }, 'frozen', 50))
+    return () => expect([hurt(eng, iced), status(eng, iced, 'frozen'), hurt(eng, plain)]).toEqual([true, false, false])
+  },
+  'living-bomb': (eng, _p, x, y) => {
+    const two = [slime(eng, x + 3, y), slime(eng, x + 4, y)]
+    return () => (expect(two.some((s) => hurt(eng, s))).toBe(false), after(eng, 35), expect(two.every((s) => hurt(eng, s))).toBe(true))
+  },
+  flamestrike: (eng, _p, x, y) => {
+    const s = slime(eng, x + 2, y)
+    return () => expect([hurt(eng, s), status(eng, s, 'burning'), onArena(eng, HAZARDS.flame).length]).toEqual([true, true, 9])
+  },
+  'phoenix-flight': (eng, p, x, y) => {
+    const s = slime(eng, x + 6, y + 1)
+    wounded(eng, p)
+    return () => expect([hurt(eng, s), status(eng, s, 'burning'), eng.world.num(p, 'hp') > 1]).toEqual([true, true, true])
+  },
+  'ball-lightning': (eng, p, x, y) => {
+    // it starts on the cell ahead and rolls on: a foe four cells out is struck only once it has rolled there
+    const s = slime(eng, x + 5, y + 1)
+    return () => (expect(hurt(eng, s)).toBe(false), after(eng, 22), expect(hurt(eng, s)).toBe(true), after(eng, 15), expect(p.combat?.rain).toBeUndefined())
+  },
+  magnetize: (eng, _p, x, y) => {
+    const s = slime(eng, x + 4, y)
+    return () => expect([hurt(eng, s), eng.world.posOf(s)!.x <= x + 2]).toEqual([true, true])
+  },
+  'lightning-rod': (eng, _p, x, y) => {
+    const s = slime(eng, x + 5, y + 2)
+    return () => {
+      after(eng, 12)
+      const lost = 200 - eng.world.num(s, 'hp')
+      expect(lost).toBeGreaterThan(0)
+      // wherever it goes, the sky follows
+      eng.author(() => eng.teleport(s, { map: 'arena', x: x - 8, y: y - 6 }))
+      after(eng, 22)
+      expect(200 - eng.world.num(s, 'hp')).toBeGreaterThan(lost)
+    }
+  },
+  // the swordsman
+  deflect: (eng, p) => () => expect([buffed(eng, p, 'deflect'), p.combat?.sureNext]).toEqual([true, true]),
+  'withdrawing-cut': (eng, p, x, y) => {
+    const s = slime(eng, x + 1, y)
+    return () => expect([eng.world.posOf(p)?.x, hurt(eng, s)]).toEqual([x - 2, true])
+  },
+  'lingering-moon': (eng, _p, x, y) => {
+    const s = slime(eng, x + 1, y)
+    return () => (expect(hurt(eng, s)).toBe(false), after(eng, 14), expect([hurt(eng, s), status(eng, s, 'bleeding')]).toEqual([true, true]))
+  },
+  kamaitachi: (eng, _p, x, y) => {
+    const three = [slime(eng, x + 2, y), slime(eng, x + 4, y), slime(eng, x + 3, y + 1)]
+    return () => expect(three.every((s) => hurt(eng, s))).toBe(true)
+  },
+  setsugekka: (eng, _p, x, y) => {
+    const s = slime(eng, x + 1, y)
+    return () => expect(200 - eng.world.num(s, 'hp')).toBeGreaterThanOrEqual(3)
+  },
+  'blood-lance': (eng, p, x, y) => {
+    const two = [slime(eng, x + 2, y), slime(eng, x + 4, y)]
+    const hp = eng.world.num(p, 'hp')
+    return () => expect([two.every((s) => hurt(eng, s) && status(eng, s, 'bleeding')), eng.world.num(p, 'hp') < hp]).toEqual([true, true])
+  },
+  exsanguinate: (eng, p, x, y) => {
+    const s = slime(eng, x + 2, y)
+    eng.author(() => eng.applyStatus({ e: s.id }, 'bleeding', 50))
+    wounded(eng, p)
+    return () => expect([hurt(eng, s), status(eng, s, 'bleeding'), eng.world.num(p, 'hp') > 1]).toEqual([true, false, true])
+  },
+  'blood-moon': (eng, _p, x, y) => {
+    const s = slime(eng, x + 2, y + 2)
+    return () => (after(eng, 3), expect([hurt(eng, s), status(eng, s, 'bleeding')]).toEqual([true, true]))
+  },
+  'prismatic-wave': (eng, _p, x, y) => {
+    const s = slime(eng, x + 3, y)
+    return () => expect(200 - eng.world.num(s, 'hp')).toBeGreaterThanOrEqual(3)
+  },
+  'frost-furrow': (eng, _p, x, y) => {
+    const s = slime(eng, x + 2, y + 1)
+    return () => expect([hurt(eng, s), status(eng, s, 'frozen'), onArena(eng, HAZARDS.frost).length]).toEqual([true, true, 9])
+  },
+  dawnbreak: (eng, _p, x, y) => {
+    const s = slime(eng, x + 3, y - 1)
+    return () => expect(200 - eng.world.num(s, 'hp')).toBeGreaterThanOrEqual(3)
+  },
+  // the cleric
+  'holy-nova': (eng, p, x, y) => {
+    const s = slime(eng, x + 2, y)
+    wounded(eng, p)
+    return () => expect([hurt(eng, s), eng.world.num(p, 'hp') > 1]).toEqual([true, true])
+  },
+  purify: (eng, p) => {
+    // at full health and poisoned: it is still cast, and the poison is gone
+    eng.author(() => (eng.applyStatus({ e: p.id }, 'poisoned', 80), eng.applyStatus({ e: p.id }, 'mired', 80)))
+    return () => expect([status(eng, p, 'poisoned'), status(eng, p, 'mired')]).toEqual([false, false])
+  },
+  aegis: (eng, p, x, y) => {
+    const friend = eng.author(() => eng.world.create(SUMMONS.disciple, { on: 'tile', map: 'arena', x, y: y + 1 }, { props: { summoner: p.id, companion: p.id } }))
+    return () => expect([(p.combat?.ward ?? 0) > 0, (friend.combat?.ward ?? 0) > 0]).toEqual([true, true])
+  },
+  'returning-cross': (eng, _p, x, y) => {
+    const s = slime(eng, x + 3, y)
+    return () => expect(200 - eng.world.num(s, 'hp')).toBeGreaterThanOrEqual(2)
+  },
+  revelation: (eng, p, x, y) => {
+    const s = slime(eng, x + 2, y - 2)
+    return () => (expect(buffed(eng, p, 'revelation')).toBe(true), after(eng, 3), expect(hurt(eng, s)).toBe(true))
+  },
+  'pyre-of-the-guilty': (eng, _p, x, y) => {
+    const s = slime(eng, x + 2, y)
+    return () => expect([hurt(eng, s), status(eng, s, 'burning')]).toEqual([true, true])
+  },
+  'fallen-wing': (eng, p, x, y) => {
+    const s = slime(eng, x + 4, y)
+    return () => expect([eng.world.posOf(p)?.x, hurt(eng, s), status(eng, s, 'bleeding')]).toEqual([x + 3, true, true])
+  },
+  'road-of-sorrows': (eng, _p, x, y) => {
+    const s = slime(eng, x + 4, y - 1)
+    return () => expect([hurt(eng, s), status(eng, s, 'bleeding'), status(eng, s, 'knelt')]).toEqual([true, true, true])
+  },
+  'witch-hunt': (eng, _p, x, y) => {
+    const two = [slime(eng, x + 3, y), slime(eng, x + 4, y + 1)]
+    return () => expect(two.every((s) => hurt(eng, s) && status(eng, s, 'branded'))).toBe(true)
+  },
+  excommunicate: (eng, _p, x, y) => {
+    const s = slime(eng, x + 7, y)
+    eng.author(() => eng.applyStatus({ e: s.id }, 'branded', 80))
+    return () => expect([hurt(eng, s), status(eng, s, 'branded')]).toEqual([true, false])
+  },
+  'last-trumpet': (eng, _p, x, y) => {
+    const s = slime(eng, x + 4, y)
+    return () => expect([hurt(eng, s), status(eng, s, 'branded')]).toEqual([true, true])
+  },
 }
 
 describe('each active skill does what it says', () => {
@@ -777,6 +1055,80 @@ describe('where active skills come from: the tree, a book, what one wears', () =
     for (let i = 0; i < 70; i++) eng.tick()
     expect(snapshot(eng).player.skillbar[0]).toMatchObject({ id: 'fireball', usable: false })
     expect(cast(eng, 0)).toBe(false)
+  })
+})
+
+describe('what moves the struck (docs/advancement.md §6)', () => {
+  it('a boss is not driven back by a Gale Arrow, nor hauled in by a Demon Hook: it is struck where it stands', () => {
+    const boss = (eng: Engine, x: number, y: number) => eng.author(() => eng.world.create('actor/creature/slime/green_slime', { on: 'tile', map: 'arena', x, y }, { props: { hp: 200, maxHp: 200 }, tags: ['boss'] }))
+    {
+      const { eng, p, x, y } = field()
+      eng.author(() => eng.world.create('item/weapon/ranged/bow', { on: 'hand', holder: p.id }, { props: { power: 3, range: 6 } }))
+      know(eng, 'gale-arrow')
+      const b = boss(eng, x + 2, y)
+      expect(cast(eng, 0)).toBe(true)
+      expect([hurt(eng, b), eng.world.posOf(b)!.x]).toEqual([true, x + 2])
+    }
+    {
+      const { eng, x, y } = field()
+      know(eng, 'demon-hook')
+      const b = boss(eng, x + 4, y)
+      expect(cast(eng, 0)).toBe(true)
+      expect([hurt(eng, b), eng.world.posOf(b)!.x]).toEqual([true, x + 4])
+    }
+  })
+})
+
+describe('what lies on one for a while is told to the page (EntitySnap.auras, docs/skill-shows.md §8)', () => {
+  const aurasOn = (eng: Engine, id: string) => snapshot(eng).entities.find((e) => e.id === id)?.auras ?? []
+
+  it('a ward, a buff and a veil lie on their caster while they stay, and no longer', () => {
+    const { eng, p } = field()
+    eng.author(() => eng.world.create('item/weapon/magic/staff', { on: 'hand', holder: p.id }, { props: { power: 3, range: 6 } }))
+    know(eng, 'ice-barrier')
+    expect(aurasOn(eng, p.id)).toEqual([])
+    expect(cast(eng, 0)).toBe(true)
+    expect(aurasOn(eng, p.id)).toEqual(['ward:frost:ice-barrier'])
+    after(eng, 61)
+    expect(aurasOn(eng, p.id)).toEqual([])
+    know(eng, 'blur')
+    expect(cast(eng, 0)).toBe(true)
+    expect(aurasOn(eng, p.id)).toEqual(['buff:shadow:blur'])
+    know(eng, 'smoke-bomb')
+    expect(cast(eng, 0)).toBe(true)
+    expect(aurasOn(eng, p.id)).toEqual(['buff:shadow:blur', 'veil'])
+    after(eng, 41)
+    expect(aurasOn(eng, p.id)).toEqual([])
+  })
+
+  it('a Decoy is seen in its caller\'s own look (the tag `likeness`), whatever they wear now', () => {
+    const { eng, p } = field()
+    eng.author(() => (p.look = generateLook('a caster', { sex: 'female', age: 24 })))
+    know(eng, 'decoy')
+    expect(cast(eng, 0)).toBe(true)
+    const shadow = snapshot(eng).entities.find((e) => e.type === SUMMONS.decoy)!
+    expect(shadow.tags).toContain('likeness')
+    expect(shadow.look).toEqual(eng.world.seenLook(p))
+    expect(shadow.look).toBeTruthy()
+  })
+
+  it('a mark lies on the marked; a buff shared with one\'s company, and an Aegis, on each of them near', () => {
+    const { eng, p, x, y } = field()
+    eng.author(() => eng.world.create('item/weapon/ranged/bow', { on: 'hand', holder: p.id }, { props: { power: 3, range: 6 } }))
+    know(eng, 'sight-lock')
+    const s = slime(eng, x + 4, y)
+    expect(cast(eng, 0)).toBe(true)
+    expect(aurasOn(eng, s.id)).toEqual(['mark:blood:sight-lock'])
+    expect(aurasOn(eng, p.id)).toEqual([])
+    // one who follows the caster, near; and one too far to share
+    const friend = (fx: number) => eng.author(() => eng.world.create('actor/summon/disciple', { on: 'tile', map: 'arena', x: fx, y: y + 1 }, { props: { companion: p.id, summoner: p.id, hp: 20, maxHp: 20 } }))
+    const near = friend(x + 1), far = friend(x + 12)
+    know(eng, 'blessing')
+    expect(cast(eng, 0)).toBe(true)
+    expect([aurasOn(eng, p.id), aurasOn(eng, near.id), aurasOn(eng, far.id)]).toEqual([['buff:holy:blessing'], ['buff:holy:blessing'], []])
+    know(eng, 'aegis')
+    expect(cast(eng, 0)).toBe(true)
+    expect([aurasOn(eng, p.id), aurasOn(eng, near.id), aurasOn(eng, far.id)]).toEqual([['buff:holy:blessing', 'ward:holy:aegis'], ['buff:holy:blessing', 'ward:holy:aegis'], []])
   })
 })
 

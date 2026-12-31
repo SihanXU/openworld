@@ -6,7 +6,7 @@
 
 import type { CastFx, Dir } from '@openworld/engine'
 import { T } from '../../assets/ground.ts'
-import { AIR, GROUND, standing, type FxKit, type P } from './kit.ts'
+import { AIR, GROUND, standing, type FxKit, type P, type ShotOpts } from './kit.ts'
 import { lookOf } from './pixels.ts'
 
 const VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
@@ -23,10 +23,33 @@ export interface Pow {
   bare?: boolean
 }
 
+/**
+ * A hand (docs/skill-shows.md §6): the forms one kind of caster's shows are made of and no other's. Every show staged in
+ * a hand begins and lands its blows that hand's way: what `gather` draws, and the mark a blow is seen to land with.
+ */
+export interface Hand {
+  /** In place of the light a cast gathers as it begins (the act `gather`). */
+  tell?(s: Stage, o: Gather): void
+  /** In place of the star a blow lands with (`Stage.pow`). */
+  mark?(s: Stage, at: P, o: Pow): void
+  /** In place of the crescent of a cut (the act `cut`): the hand's own stroke. */
+  slash?(s: Stage, x: number, y: number, o: { look: string; r: number; span: number; dir: number; flip: boolean; depth: number; delay?: number }): void
+  /** In place of the plain flight of a thing loosed (the act `loose`). */
+  shot?(s: Stage, from: P, to: P, o: ShotOpts): void
+  /** In place of the motes a cast's mending rises in (what it drinks back, what it gives its own): `feet` and `at`, the mended one's. */
+  mend?(s: Stage, feet: P, at: P, who: string | undefined): void
+}
+
+/** A show staged in a hand. */
+export const inHand = (hand: Hand, shows: Record<string, Show>): Record<string, Show> =>
+  Object.fromEntries(Object.entries(shows).map(([id, show]) => [id, (s: Stage) => ((s.hand = hand), show(s))]))
+
 /** A cast being staged: where things are, and when its blows land. */
 export class Stage {
   /** When each blow lands (its place in the cast's `hits` → milliseconds from now). */
   readonly lands = new Map<number, number>()
+  /** The hand the show is staged in (inHand). */
+  hand?: Hand
   readonly dv: [number, number]
   readonly deg: number
   readonly look: string
@@ -80,6 +103,7 @@ export class Stage {
   /** A blow seen landing at a point: a star, what it throws off, the ground's answer — by how heavy it is. */
   pow(at: P, o: Pow = {}): void {
     if (o.bare) return
+    if (this.hand?.mark) return this.hand.mark(this, at, o)
     const k = this.kit
     const look = o.look ?? this.look
     const size = o.size ?? 1
@@ -137,6 +161,7 @@ export interface Gather {
   at?: 'me' | 'from'
 }
 export const gather = (o: Gather = {}): Show => (s) => {
+  if (s.hand?.tell) return s.hand.tell(s, o)
   const k = s.kit
   const look = o.look ?? s.look
   const p = o.at === 'from' ? s.ground : s.feet
@@ -200,7 +225,9 @@ export const loose = (o: Loose = {}): Show => (s) => {
       if (o.recoil) k.recoil(s.c.who, -dx * o.recoil, -dy * o.recoil)
       if (o.muzzle) (k.spark(start.x, start.y, { look, size: 11, n: 3 }), k.glow(start.x, start.y, { look, r: 10, ms: 120 }))
     })
-    k.shot(start, end, { art: o.art ?? 'arrow', look, ms, delay: t0, trail: o.trail, glow: o.glow, scale: o.scale, spin: o.spin, arc: o.arc })
+    const flown: ShotOpts = { art: o.art ?? 'arrow', look, ms, delay: t0, trail: o.trail, glow: o.glow, scale: o.scale, spin: o.spin, arc: o.arc }
+    if (s.hand?.shot) s.hand.shot(s, start, end, flown)
+    else k.shot(start, end, flown)
     if (o.streak) k.beam(start, end, { look, w: o.streak, ms: 200, delay: t0 + ms * 0.5 })
     if (o.pow !== false)
       for (const h of lines.length === 1 ? s.hits() : s.hits(n)) s.land(h, t0 + Math.min(ms, dist(start, s.hitP(h)) / speed), o.pow ?? {})
@@ -242,8 +269,14 @@ export const cut = (o: Cut = {}): Show => (s) => {
       const me = s.me
       const at = o.round ? me : { x: me.x + dx * (o.out ?? 9), y: me.y + dy * (o.out ?? 9) }
       const dir = s.deg + (o.turn ?? 0) * i
-      k.slash(at.x, at.y, { look, r: o.r ?? 15, span: o.round ? 330 : o.span ?? 150, dir, flip: i % 2 === 1, depth: dy < 0 && !o.round ? standing(me.y) - 2 : AIR })
-      if (o.echo) k.slash(at.x, at.y, { look, r: (o.r ?? 15) + 5, span: o.round ? 330 : o.span ?? 150, dir, flip: i % 2 === 0, delay: 50, depth: AIR })
+      const arc = { look, r: o.r ?? 15, span: o.round ? 330 : o.span ?? 150, dir, flip: i % 2 === 1, depth: dy < 0 && !o.round ? standing(me.y) - 2 : AIR }
+      if (s.hand?.slash) s.hand.slash(s, at.x, at.y, arc)
+      else k.slash(at.x, at.y, arc)
+      if (o.echo) {
+        const second = { ...arc, r: arc.r + 5, flip: !arc.flip, delay: 50, depth: AIR }
+        if (s.hand?.slash) s.hand.slash(s, at.x, at.y, second)
+        else k.slash(at.x, at.y, second)
+      }
       if (o.swing !== false) k.swing(s.c.who, s.c.dir)
       if (o.lunge !== 0) k.lunge(s.c.who, dx * (o.lunge ?? 3), dy * (o.lunge ?? 3))
       if (o.sound !== false) k.sfx(o.sound ?? 'slash', 0.32, rnd(0.92, 1.12))
@@ -751,6 +784,33 @@ export const DEFAULTS: Record<string, Show> = {
   rest: aura({ sigil: 'storm', motes: 'in' }),
   field: (s) => all(gather({ ring: false, motes: 3 }), s.c.hits?.length ? wave({ r: s.c.radius, sound: false }) : undefined, lay({ sigil: 'trap', flames: s.look === 'fire', smoke: s.look === 'poison' }))(s),
   summon: (s) => all(gather({ sigil: 'summon', r: 16, ms: 800 }), s.c.hits?.length ? wave({ r: s.c.radius, sound: false }) : undefined, raise({ wind: 120 }))(s),
+  sacrifice: (s) => {
+    // each one given up (`on`): a thread from the caster, its shade held a breath, then it goes off — the blows of its
+    // burst (cut `n`: which of them) landing with it
+    const k = s.kit
+    const cells = s.c.radius ?? 1
+    const r = cells * T + T / 2
+    gather({ sigil: 'hex', r: 12, sound: false })(s)
+    ;(s.c.on ?? []).forEach((m, i) => {
+      const t = 140 + i * 130
+      const p = k.chest(m.id, m.x, m.y)
+      k.ghost(m.id, { look: s.look, at: { x: m.x * T + T / 2, y: (m.y + 1) * T }, ms: t + 60, alpha: 0.85 })
+      k.beam(s.me, p, { look: s.look, w: 2, ms: 180, delay: Math.max(0, t - 120) })
+      s.after(t, () => {
+        k.glow(p.x, p.y, { look: s.look, r: r * 1.1, ms: 220, alpha: 0.9, grow: 1.7 })
+        k.ring(p.x, p.y + 4, { look: s.look, r: Math.round(r), ms: 300 })
+        k.spark(p.x, p.y, { look: s.look, size: 23, n: 0 })
+        k.spray(p.x, p.y, { look: s.look, n: 16 + cells * 6, speed: [r * 1.5, r * 4], gravity: 220, life: [280, 600], size: [1, 3], drag: 1.2, floor: 6 })
+        k.puff(p.x, p.y, { look: s.look, n: 4, spread: r * 0.5, r: 6, tones: [3, 4, 5], rise: 10, ms: 520, delay: 60 })
+        k.decal(p.x, p.y + 6, { look: s.look, kind: 'scorch', r: Math.round(r * 0.8) })
+        k.shake(2.2)
+        k.stop(36)
+        k.sfx('explosion', 0.4, rnd(0.9, 1.1))
+      })
+      s.landCut(i, t, 0, { size: 2, sound: false })
+    })
+    s.landRest(140, 0, { size: 2 })
+  },
   command: (s) => {
     // each beast sent: a shade of it where it was, itself flown at the foe, its bite
     ;(s.c.moves ?? []).forEach((m, i) => s.kit.fly(m.id, { x: m.x * T + T / 2, y: (m.y + 1) * T }, { ms: 130, delay: i * 60, arc: 6, trail: s.look }))
@@ -793,7 +853,38 @@ function late(kit: FxKit, lag: number): { kit: FxKit; done: () => void } {
 }
 
 export class Shows {
+  /** The casts lately staged, by their number: what one of them mends afterwards is drawn in its hand and colours. */
+  private staged = new Map<number, Stage>()
+
   constructor(readonly kit: FxKit, private own: () => Record<string, Show> | undefined) {}
+
+  private showOf(c: CastFx): Show | undefined {
+    return this.own()?.[c.beat ? `${c.skill}:${c.beat}` : c.skill] ?? (c.beat ? this.own()?.[`${c.skill}:*`] : undefined) ?? DEFAULTS[c.kind]
+  }
+
+  /** Whether anything stages this cast: an ordinary blow (kind `attack`) only where the game has a show for it. */
+  has(c: CastFx): boolean {
+    return !!this.showOf(c)
+  }
+
+  /**
+   * What a cast mended (a blow drunk back, its own made whole) seen `wait` from now in the cast's own hand, at the
+   * mended one. False when the cast was not staged here: the plain mark is the scene's.
+   */
+  mend(cast: number, who: string | undefined, x: number, y: number, wait = 0): boolean {
+    const s = this.staged.get(cast)
+    if (!s) return false
+    const k = this.kit
+    k.after(wait, () => {
+      const feet = k.feet(who, x, y), at = k.chest(who, x, y)
+      if (s.hand?.mend) return s.hand.mend(s, feet, at, who)
+      k.spray(at.x, at.y + 4, { look: s.look, n: 7, angle: [-Math.PI * 0.8, -Math.PI * 0.2], speed: [14, 40], gravity: -40, life: [320, 620], spread: 6 })
+      k.ring(feet.x, feet.y, { look: s.look, r: 8, ms: 240 })
+      k.tint(who, lookOf(s.look).light, 90)
+      k.sfx('heal', 0.22)
+    })
+    return true
+  }
 
   /**
    * Stage a cast: its show runs (the game's for the skill, else its kind's), and says when each of its blows lands.
@@ -802,7 +893,9 @@ export class Shows {
   stage(c: CastFx, lag = 0): Map<number, number> {
     const put = lag > 0 ? late(this.kit, lag) : undefined
     const s = new Stage(put?.kit ?? this.kit, c)
-    const show = this.own()?.[c.beat ? `${c.skill}:${c.beat}` : c.skill] ?? (c.beat ? this.own()?.[`${c.skill}:*`] : undefined) ?? DEFAULTS[c.kind]
+    const show = this.showOf(c)
+    this.staged.set(c.seq, s)
+    if (this.staged.size > 96) this.staged.delete(this.staged.keys().next().value!)
     try {
       show?.(s)
     } catch (err) {

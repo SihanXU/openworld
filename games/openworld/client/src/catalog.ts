@@ -755,6 +755,7 @@ export const CATALOG: Catalog = {
     'fixture:spikes': { base: px('lsw/Fixtures/Spikes.png', 0, 0, 16, 16, 8, 15), ground: true },
     'fixture:blast_trap': { base: px('lsw/Fixtures/BlastTrap.png', 0, 0, 16, 16, 8, 15), ground: true },
     'fixture:flame_wall': { base: px('lsw/Fixtures/FlameWall.png', 0, 0, 16, 16, 8, 15), ground: true },
+    'fixture:frozen_ground': { base: px('lsw/Fixtures/FrozenGround.png', 0, 0, 16, 16, 8, 15), ground: true },
     'fixture:holy_ground': { base: px('lsw/Fixtures/HolyGround.png', 0, 0, 16, 16, 8, 15), ground: true },
     'fixture:caltrops': { base: px('lsw/Fixtures/Caltrops.png', 0, 0, 16, 16, 8, 15), ground: true },
     'fixture:binding_sigil': { base: px('lsw/Fixtures/BindingSigil.png', 0, 0, 16, 16, 8, 15), ground: true },
@@ -1102,6 +1103,10 @@ export const CATALOG: Catalog = {
     'creature:skeleton_demon': { dir: 'Actor/Boss/GiantRedSamurai', sheet: 'Idle.png', faceset: 'Faceset.png', cols: 6, rows: 1, anchorY: 46, clips: { walk: { sheet: 'Walk.png', frames: 6, frameWidth: 96, frameHeight: 48, frameMs: 110, loop: true } }, tone: 0xff5a3a, aura: 'hell' },
     // a Phantom's shadow double: the spirit, gone violet
     'creature:phantom': mon('Spirit', 'SpriteSheet.png', 0x9a88ff),
+    // a Shadowdancer's decoy is drawn in its caller's own shape gone dark (the tag `likeness`), the spirit only where they have no look; a Hunter's bait: a straw
+    // man on a stake (tools/src/art/summons.ts)
+    'creature:decoy': mon('Spirit', 'SpriteSheet.png', 0x4a4470),
+    'creature:bait': own('Bait'),
     // an Evangelist's: one of the faithful (a monk of the Church), and an angel out of the gate of heaven, the spirit gilded
     'creature:disciple': charCreature('Monk'),
     'creature:seraph': mon('Spirit', 'SpriteSheet.png', 0xffe27a),
