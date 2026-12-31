@@ -9,6 +9,7 @@ import { residentWorkFeedCondition } from './resident-work.ts'
 const lawFor = (world: World, roles: Roles, role: View | undefined) => socialIn(world)?.lawAt(world.posOf(roles.host?.entity)?.map ?? world.posOf(role?.entity)?.map)
 
 export const SOCIAL_CONDS: Record<string, CondImpl> = {
+  bagRoom: (_c, roles, world) => roles.actor?.entity?.id === world.state.player && !!socialIn(world)?.bagRoom(),
   residentWorkFeed: residentWorkFeedCondition,
   regard: (c, roles, world) => {
     const social = socialIn(world)

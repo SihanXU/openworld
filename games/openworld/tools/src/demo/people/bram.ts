@@ -21,7 +21,7 @@ export const bram: PersonDef = {
   purse: 60,
   // he keeps the drill yard day and night, standing where anyone can find him (tag stationary)
   // what they sell (fits who they are; content items.ts prices it)
-  trade: { stock: [['item/weapon/blade/dagger', 1], ['item/weapon/blade/sword', 1], ['item/weapon/ranged/bow', 1], ['item/weapon/magic/staff', 1], ['item/weapon/blade/katana', 1]] },
+  trade: { stock: [['item/weapon/blade/dagger', 1], ['item/weapon/blade/sword', 1], ['item/weapon/ranged/bow', 1], ['item/weapon/magic/staff', 1], ['item/weapon/blade/katana', 1, undefined, { sprite: 'arm:inlaid' }], ['item/weapon/blunt/cross', 1, undefined, { material: 'iron' }]] },
   schedules: {
     default: [[0, 24, 'meadow:drill.yard', 'keep the drill yard']],
   },

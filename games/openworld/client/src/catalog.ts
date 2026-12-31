@@ -19,6 +19,7 @@ import LOUDNESS from './loudness.json'
 import { ITEM_ICONS } from './itemIcons.ts'
 import { weaponSamples } from '@openworld/runtime/src/render/fx/weapon-sound.ts'
 import { fieldVoices } from './weapon-sounds.ts'
+import { ARM_PICTURES } from './profession-arms.ts'
 import { CROP_FIXTURES, CROP_ITEMS, FLOWER_FIXTURES, FLOWER_ITEMS } from './crops.ts'
 import { CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, CHAPTER_TWO, FINALE, SET_PIECES, VALLEY, wildId } from '@openworld-game/content'
 
@@ -988,6 +989,7 @@ export const CATALOG: Catalog = {
     'item:ash': t(NATURE, 11, 12),
     'item:seed': icon('Items/Food/Seed1.png', 8, 8),
     'item:wheat': t(ELEM, 12, 4),
+    ...ARM_PICTURES,
     ...CROP_ITEMS,
     ...FLOWER_ITEMS,
     // the main line's sets (docs/sets.md): a picture for every piece (tools/src/art/sets.ts)

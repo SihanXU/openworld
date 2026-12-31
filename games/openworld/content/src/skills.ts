@@ -36,18 +36,22 @@ export const SKILL_BRANCHES: { id: string; direction: SkillDirection; icon: stri
 ]
 
 /** A profession's starter weapon and off-hand piece (common, no element, no rolled extras), handed over the first time it is taken up. */
-const kit = (form: string, material: string) => makeItem(new Rng(0), FORM_BY_ID[form], { material, quality: 'common', element: null, affixes: false })
+const kit = (form: string, material: string, itemSprite?: string) => {
+  const piece = makeItem(new Rng(0), FORM_BY_ID[form], { material, quality: 'common', element: null, affixes: false })
+  if (itemSprite) (piece.props ??= {}).itemSprite = itemSprite
+  return piece
+}
 
 /**
  * The professions a trainer teaches (docs/skill-tree.md), from level 5 (engine/src/profession.ts).
  * Every profession and skill has its own illustrated pixel-art PNG.
  */
 export const SKILL_PROFESSIONS: (ProfessionDef & { icon: string; name: { en: string; zh: string } })[] = ([
-  { id: 'assassin', icon: 'assassin', name: { en: 'Assassin', zh: '刺客' }, doc: { en: 'Use short blades to open from hiding or behind a foe and finish with a combo.', zh: '专精短兵。从暗处或背后先手，连击收尾。' }, weapon: kit('item/weapon/blade/dagger', 'iron'), offhand: kit('item/armor/parrying_dagger', 'iron') },
-  { id: 'ranger', icon: 'ranger', name: { en: 'Ranger', zh: '游侠' }, doc: { en: 'Draw your bow, aim from afar and move between shots.', zh: '拉弓远射，站定瞄准，命中后转移。' }, weapon: kit('item/weapon/ranged/bow', 'wood'), offhand: kit('item/armor/quiver', 'leather') },
-  { id: 'mage', icon: 'mage', name: { en: 'Mage', zh: '法师' }, doc: { en: 'Staves, theirs alone; elemental spells that echo, a shield of mana, strength drawn from the fallen.', zh: '专精法杖；元素法术会回响，法力护盾护身，击倒敌人回复生命。' }, weapon: kit('item/weapon/magic/staff', 'wood'), offhand: kit('item/armor/tome', 'leather') },
-  { id: 'swordsman', icon: 'swordsman', name: { en: 'Swordsman', zh: '剑客' }, doc: { en: 'Draw a straight or curved blade from the scabbard and follow the first cut with a flurry.', zh: '专精佩刀。蓄势拔刀，接连出招。' }, weapon: kit('item/weapon/blade/katana', 'iron'), offhand: kit('item/armor/scabbard', 'wood') },
-  { id: 'cleric', icon: 'cleric', name: { en: 'Cleric', zh: '圣职者' }, doc: { en: 'Raise a cross and press a seal of light onto the adjacent foe. Faith and the rosary mend the bearer on hit.', zh: '举起十字架，向前方一格施下圣印。命中可触发信仰与念珠祷文，圣光克制夜行生物。' }, weapon: kit('item/weapon/blunt/cross', 'iron'), offhand: kit('item/armor/rosary', 'wood') },
+  { id: 'assassin', icon: 'assassin', name: { en: 'Assassin', zh: '刺客' }, doc: { en: 'Use short blades to open from hiding or behind a foe and finish with a combo.', zh: '专精短兵。从暗处或背后先手，连击收尾。' }, weapon: kit('item/weapon/blade/dagger', 'iron', 'arm:dagger'), offhand: kit('item/armor/parrying_dagger', 'iron') },
+  { id: 'ranger', icon: 'ranger', name: { en: 'Ranger', zh: '游侠' }, doc: { en: 'Aim a bow or hand cannon from afar and move between shots.', zh: '用弓或火铳远射，站定瞄准，命中后转移。' }, weapon: kit('item/weapon/ranged/bow', 'wood', 'arm:bow'), offhand: kit('item/armor/quiver', 'leather') },
+  { id: 'mage', icon: 'mage', name: { en: 'Mage', zh: '法师' }, doc: { en: 'Staves, theirs alone; elemental spells that echo, a shield of mana, strength drawn from the fallen.', zh: '专精法杖；元素法术会回响，法力护盾护身，击倒敌人回复生命。' }, weapon: kit('item/weapon/magic/staff', 'wood', 'arm:staff'), offhand: kit('item/armor/tome', 'leather') },
+  { id: 'swordsman', icon: 'swordsman', name: { en: 'Swordsman', zh: '剑客' }, doc: { en: 'Draw a straight or curved blade from the scabbard and follow the first cut with a flurry.', zh: '专精佩刀。蓄势拔刀，接连出招。' }, weapon: kit('item/weapon/blade/katana', 'iron', 'arm:katana'), offhand: kit('item/armor/scabbard', 'wood') },
+  { id: 'cleric', icon: 'cleric', name: { en: 'Cleric', zh: '圣职者' }, doc: { en: 'Raise a cross and press a seal of light onto the adjacent foe. Faith and the rosary mend the bearer on hit.', zh: '举起十字架，向前方一格施下圣印。命中可触发信仰与念珠祷文，圣光克制夜行生物。' }, weapon: kit('item/weapon/blunt/cross', 'iron', 'arm:cross'), offhand: kit('item/armor/rosary', 'wood') },
   // each with its three paths and its mastery (advancement.ts, docs/advancement.md)
 ] as (ProfessionDef & { icon: string; name: { en: string; zh: string } })[]).map((p) => ({ ...p, paths: PATHS[p.id], mastery: MASTERIES[p.id] }))
 export const PROFESSION_BY_ID: Record<string, (typeof SKILL_PROFESSIONS)[number]> = Object.fromEntries(SKILL_PROFESSIONS.map((p) => [p.id, p]))

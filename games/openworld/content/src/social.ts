@@ -5,6 +5,7 @@
 // host, reading anything and writing only itself.
 
 import { TICKS_PER_DAY, type Cond, type DeedDef, type Effect, type EmitTo, type LawDef, type PropValue, type Rule, type Selector, type SocialParams, type StatusDef, type TalkVerb, type Text, type Tree, type TypeDef } from '@openworld/engine'
+import { ARM_CLAIMS } from './armClaims.ts'
 import { COIN } from './homestead.ts'
 import { DISCOUNT, MARKDOWN, MARKUP } from './prices.ts'
 import { MINOR } from './protection.ts'
@@ -209,6 +210,7 @@ export const TALK: TalkVerb[] = [
   { id: 'trade', group: 'deal', label: L("Let's trade.", '做点买卖吧。'), when: { is: { role: 'host', sel: MERCHANT } } },
   { id: 'profession', group: 'deal', label: L('About professions…', '关于职业……'), when: { is: { role: 'host', sel: { type: 'actor/person/trainer' } } } },
   { id: 'haven', group: 'deal', label: L('The Held Ground…', '领地扩建……'), when: { is: { role: 'host', sel: { tags: ['haven-steward'] } } } },
+  ...ARM_CLAIMS.map(({ verb }) => verb),
   // the dresser (dresser.ts): one's look changed, for coin and wildflowers
   { id: 'restyle', group: 'deal', label: L('Could you do something with my look?', '帮我改改样子吧。'), when: { is: { role: 'host', sel: { tags: ['dresser'] } } } },
   // one held in full regard, free to leave, asked to come and live in the Held Ground (once it is one's own)
@@ -323,6 +325,7 @@ const TALK_TREE: Tree = IF(
         [says('gift'), DO({ op: 'panel', panel: 'gift' })],
         // a quest's verb (docs/quests.md §2.4): an offer taken on or turned down, a topic of a quest under way
         [says('quest'), DO({ op: 'quest' })],
+        ...ARM_CLAIMS.map(({ verb, answer }): [Cond, Tree] => [says(verb.id), answer]),
         [
           says('follow'),
           IF(

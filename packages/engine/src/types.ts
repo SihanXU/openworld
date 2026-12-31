@@ -1974,6 +1974,8 @@ export type Cond =
   | { param: { key: string; cmp: Cmp } }
   /** A role's property equals an event parameter (both must be present). */
   | { propEqualsParam: { role: Reader; key: string; param: string } }
+  /** A player can accept a distinct piece without displacing anything from their bag. */
+  | { bagRoom: 'actor' }
   /** A one-use society permit scoped to this exact resident feeding action. */
   | { residentWorkFeed: 'actor' }
   | { chance: number }

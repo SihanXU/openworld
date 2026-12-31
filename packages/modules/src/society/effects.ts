@@ -1,7 +1,7 @@
 // The society module's primitives (docs/npc-sandbox.md): whose things are, what people saw and say, the watch's
 // ledger and its cells, trade and coin, following, the talk panel. Each runs in its host's outcome.
 
-import { NO_EXPIRY, TICKS_PER_HOUR, chooseLine, gearLevel, gearProps, type Effect, type EffectRunner, type Entity, type GameEvent, type Pos, type RoleName, rollAffixes } from '@openworld/engine'
+import { NO_EXPIRY, TICKS_PER_HOUR, chooseLine, gearLevel, gearProps, madeOf, type Effect, type EffectRunner, type Entity, type GameEvent, type Pos, type RoleName, rollAffixes } from '@openworld/engine'
 import { bountyKey, lawId, pardonKey, residentSchedule } from './social.ts'
 import { socialOf } from './state.ts'
 
@@ -319,6 +319,14 @@ export function socialEffect(fx: EffectRunner, eff: SocialEffect, ev: GameEvent)
         const [entry, when] = part.split('@')
         const [type, count] = entry.split('*')
         if (!w.onto.hasType(type) || (when && !w.fact(when))) continue
+        // A replacement takes the old piece's place only once it leaves this shop.
+        const wait = `stockAfter:${type}`
+        const prior = w.prop(host, wait)
+        if (typeof prior === 'string') {
+          if (host.contents?.includes(prior)) continue
+          w.setProp(host, wait, undefined)
+        }
+        const itemSprite = w.prop(host, `stockSprite:${type}`)
         // gear comes at the merchant's level (its `gearLevel` prop; the first), its main stats scaled to it (engine
         // recipes.ts), and rolls its extras as it is made (engine affixes.ts)
         const def = w.onto.resolve(type)
@@ -326,7 +334,19 @@ export function socialEffect(fx: EffectRunner, eff: SocialEffect, ev: GameEvent)
         // (a piece whose kind names its own level — a set's piece, a trophy — comes as its kind is, at that level)
         const own = typeof def.props.level === 'number' ? def.props.level : undefined
         const level = own ?? gearLevel(w.onto.data.params?.gearLevels, w.num(host, 'gearLevel', 1))
-        const gear = () => (typeof slot === 'string' ? { props: { ...(own === undefined && gearProps(def.props, undefined, undefined, level, w.onto.data.params?.gearLevels)), ...rollAffixes(w.onto.data, slot, () => w.rand(), { level }) } } : {})
+        const gear = () => {
+          if (typeof slot !== 'string') return {}
+          const pool = w.prop(host, `stockMaterials:${type}`)
+          const materials = typeof pool === 'string' ? pool.split('|') : []
+          const material = materials.length > 1 ? materials[Math.floor(w.rand() * materials.length)] : materials[0]
+          const quality = material ? def.tags.find(t => t.startsWith('quality:'))?.slice(8) : undefined
+          const piece = material && own === undefined ? madeOf(w.onto.data, w.onto, type, material, quality, level) : undefined
+          return { ...piece, props: {
+            ...(typeof itemSprite === 'string' && { itemSprite }),
+            ...(own === undefined && (piece?.props ?? gearProps(def.props, undefined, undefined, level, w.onto.data.params?.gearLevels))),
+            ...rollAffixes(w.onto.data, slot, () => w.rand(), { level, quality }),
+          } }
+        }
         for (let n = have(type); n < fx.most(Math.max(1, Number(count) || 1), 'a restock'); n++) eng.touch({ e: w.create(type, { on: 'inside', holder: host.id }, gear()).id })
       }
       const purse = w.num(host, 'purse', 0)

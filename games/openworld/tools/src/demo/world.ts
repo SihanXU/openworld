@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { storyTopics, tickAt, type AiData, type Entity, type MapMeta, type Pos, type StepDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@openworld/engine'
-import { CH2, CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, FIN, FINALE, REGIONS, TRIAL, QUESTS, STORY_RULES, SOCIAL_COIN, codexEntries, FIRSTLIGHT, GUIDE_BEATS, INVARIANTS, PROLOGUE_BEATS, PROTECTED_FACTS, PLAYER_LOOK, favouriteFor, generateLook, piecesSoldBy, type RawChunk } from '@openworld-game/content'
+import { FORM_BY_ID, CH2, CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, FIN, FINALE, REGIONS, TRIAL, QUESTS, STORY_RULES, SOCIAL_COIN, codexEntries, FIRSTLIGHT, GUIDE_BEATS, INVARIANTS, PROLOGUE_BEATS, PROTECTED_FACTS, PLAYER_LOOK, favouriteFor, generateLook, piecesSoldBy, type RawChunk } from '@openworld-game/content'
 import { MapBuilder, itemOf, linkEdge, reseed, rng } from './builder.ts'
 import { GROUND_YIELD, appears, clump, comeBack, fierce, lay } from './kit.ts'
 import { plantGarden } from './garden.ts'
@@ -20,7 +20,7 @@ import { QUEST_SCENES } from './quest/scenes.ts'
 import { PAT, PROLOGUE, TUTORIAL, buildFoot, buildFootHut, buildSummit, buildTutorial } from './prologue.ts'
 import { buildTrial } from './trial.ts'
 import { BARROW, HOLLOW, buildBarrow, buildHollow, buildOssuary, buildSanctum } from './hollow.ts'
-import type { PersonDef, Slot } from './person.ts'
+import type { PersonDef, Slot, StockLine } from './person.ts'
 import { buildOverworld, edgesWhen, placeCells, readContinent, siteOf } from './overworld.ts'
 import { backdropMeta, buildBackdrop } from './continent/backdrop.ts'
 import { peopleBackdrop } from './continent/people.ts'
@@ -488,13 +488,23 @@ function person(p: PersonDef, at: (name: string) => Pos, meal?: Pos): Entity {
   const purse = p.purse ?? (p.role === 'child' ? 2 : 10)
   // what they sell, and the pieces of the main line's sets content says they sell (docs/sets.md: one of each)
   // (an entry that waits for a story fact is not carried at the start: the morning's restock brings it once the fact is set)
-  const stock: [string, number, string?][] = [...(p.trade?.stock ?? []), ...piecesSoldBy(p.id).map((x): [string, number] => [x.type, 1])]
+  const stock: StockLine[] = [...(p.trade?.stock ?? []), ...piecesSoldBy(p.id).map((x): [string, number] => [x.type, 1])]
+  const finishes: Record<string, string> = {}
+  for (const [type, , , gear] of stock) {
+    if (gear?.sprite) finishes[`stockSprite:${type}`] = gear.sprite
+    if (gear?.material) finishes[`stockMaterials:${type}`] = gear.material === true ? FORM_BY_ID[type].materials!.join('|') : gear.material
+  }
   // (their age's tag: a child under eighteen is `minor` — never robbed, stolen from or preached unbelief, social.ts)
   const tags = [...(p.tags ?? []), ...(p.age < 18 ? ['minor'] : []), ...(p.watch ? ['watchman'] : []), ...(p.trade ? ['merchant'] : []), ...(p.trade?.fence ? ['fence'] : []), ...(p.hireling ? ['hireling'] : []), ...(p.essential ? ['essential'] : [])]
   const carried = [
     ...(p.items ?? []).map((spec, i) => ({ id: `${p.id}.item${i}`, ...itemOf(spec, `${p.id}.item${i}`) })),
     // (their gear at their level: world-model.md §6.8)
-    ...stock.flatMap(([form, n, when], i) => when ? [] : Array.from({ length: n }, (_, j) => ({ id: `${p.id}.stock${i}.${j}`, ...itemOf({ form, level: p.trade?.level ?? 1 }, `${p.id}.stock${i}.${j}`) }))),
+    ...stock.flatMap(([form, n, when, gear], i) => when ? [] : Array.from({ length: n }, (_, j) => {
+      const id = `${p.id}.stock${i}.${j}`
+      const itemSprite = gear?.sprite
+      const material = typeof gear?.material === 'string' ? gear.material : undefined
+      return { id, ...itemOf({ form, material, level: p.trade?.level ?? 1, ...(itemSprite && { props: { itemSprite } }) }, id) }
+    })),
     ...Array.from({ length: purse }, (_, i) => ({ id: `${p.id}.coin${i}`, type: SOCIAL_COIN })),
   ].map((e) => ({ ...e, place: { on: 'inside' as const, holder: p.id } }))
   return {
@@ -512,6 +522,7 @@ function person(p: PersonDef, at: (name: string) => Pos, meal?: Pos): Entity {
       ...(p.fights && { fights: true }),
       ...(p.watch && { watch: p.watch }),
       ...(stock.length && { stock: stock.map(([form, n, when]) => `${form}*${n}${when ? `@${when}` : ''}`).join('|') }),
+      ...finishes,
       ...(p.trade?.level && p.trade.level > 1 && { gearLevel: p.trade.level }),
       ...(p.honesty !== undefined && { honesty: p.honesty }),
       ...(p.lawful === false && { lawful: false }),
@@ -973,7 +984,7 @@ export function buildFord(opts: { overworld?: boolean } = {}): FordWorld {
       // the look a new game starts from (the new-game panel lets one make one's own)
       look: PLAYER_LOOK,
       // a little hungry: the first thing the mountain teaches is to eat
-      props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2, hunger: 12 },
+      props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2, hunger: 12, campaignArms: true },
     },
     companions: [{ id: 'pip', type: 'actor/companion/fairy', name: L('Lumi', '露米'), place: { on: 'none' }, facing: 'down' }],
     // the quests (docs/quests.md): the main line, what the people ask, the radiant favours

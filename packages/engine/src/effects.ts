@@ -893,7 +893,7 @@ export class EffectRunner {
         if (p) {
           // A shop's recipe names its offer; the pickup names what actually reached the bag (coins when selling).
           const form = w.onto.resolve(made.type)
-          w.fx.push({ t: 'pickup', item: made.id, sprite: form.sprite ?? made.type, name: made.name ?? form.name ?? made.type.split('/').pop()!, count, map: p.map, x: p.x, y: p.y })
+          w.fx.push({ t: 'pickup', item: made.id, sprite: w.spriteOf(made), name: made.name ?? form.name ?? made.type.split('/').pop()!, count, map: p.map, x: p.x, y: p.y })
         }
         return
       }

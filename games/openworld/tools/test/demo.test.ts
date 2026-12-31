@@ -2433,6 +2433,16 @@ req('Q6', 'chapter 6, the pass and the lair: frost wolves, fire imps and a golem
   expect(ticks(f, 60, () => f.eng.quests.stage('second_seal') >= 10)).toBe(true)
   expect(W(f).map('pass')!.portals.filter((x) => x.to === 'lashmarks').every((x) => x.opensWhen === 'mq.dragon')).toBe(true)
   expect(W(f).num(p, 'level')).toBeGreaterThan(1)
+  // Return as a ranger after killing the dragon. No new ore, coal or sword is required.
+  const smith = W(f).get('npc.garrick')!, pos = W(f).posOf(smith)!
+  author(f, () => W(f).setProp(p, 'profession', 'ranger'))
+  stand(f, pos.x, pos.y + 1, 'up', pos.map)
+  const verbs = socialOf(f.eng).verbs(smith, p).map(v => v.id)
+  expect(verbs).toEqual(expect.arrayContaining(['trade', 'collect-mq.handcannon']))
+  f.eng.controls.talk(smith.id, 'collect-mq.handcannon')
+  expect(f.eng.controls.count('item/weapon/ranged/handcannon/bronze')).toBe(1)
+  expect(f.eng.controls.count('item/weapon/blade/dragonsbane')).toBe(1)
+  expect(fact(f, 'mq.dragon')).toBe(1)
 })
 
 req('S3', 'each profession\'s forged gear covers the whole body (head, ear, neck, shoulders, body, hands, two rings, waist, feet, main hand, off hand) and is two sets, as in Dungeon Fighter: its armour (head, shoulders, body, hands, waist, feet: more at two, four and six pieces) and its trinkets (neck, ear, ring: at two and three); the weapon and the off hand are in neither; each piece is forged at an anvil, of its main ingredient\'s metal and the smith\'s quality, named for its gear; the cloth its robes and cloaks take is woven from grass at the weaver\'s loom', ['fixture/craft/loom'], () => {
@@ -4545,6 +4555,52 @@ req('CH3', "Chapter 3, the Third Seal (docs/chapter-3.md), offline: the grain ro
   expect(qs(f, 'scarf')).toBe('done')
 })
 
+it.each(['key', 'force'])('offers the three-eyed hand cannon only after supper when the granary was opened by %s', (route) => {
+  const f = fresh({ ai: false }), w = W(f), c = f.eng.controls, q = f.eng.quests
+  const who = 'npc.ottilie', guild = w.get(who)!, verb = 'collect-ch3.handcannon'
+  const offers = () => socialOf(f.eng).verbs(guild, w.player).map(v => v.id)
+  const regard = () => socialOf(f.eng).regard(guild, 'player')
+  author(f, () => {
+    w.setProp(w.player, 'profession', 'ranger')
+    w.setProp(w.player, 'level', 12)
+    w.setFact(CH3.hunger, 1)
+    w.setFact('seen.weighing', 1)
+    w.setFact('seen.hunger', 1)
+    q.put('granary', 20)
+  })
+  setHour(f, 5, 13)
+  const doors = w.get('fairweight.granary.doors')!, dp = w.posOf(doors)!
+  if (route === 'key') {
+    expect(talkTo(f, who)).toContain('钥匙')
+    ticks(f, 3)
+    expect(c.count('item/key/granary')).toBe(1)
+    hold(f, w.ofType('item/key/granary').find(e => e.place.on === 'inside' && e.place.holder === w.player.id))
+  }
+  stand(f, dp.x, dp.y + 1, 'up', dp.map)
+  if (route === 'key') run(f, 'secondary', dp.x, dp.y)
+  else f.eng.damage(doors, 10000, undefined, true, { e: w.player.id })
+  ticks(f, 3)
+  expect([w.fact(CH3.granary), q.stage('granary')]).toEqual([1, 40])
+  expect(offers()).not.toContain(verb)
+  const before = w.num(w.player, 'xp'), since = f.events.length
+  setHour(f, 5, 18)
+  expect(ticks(f, 1500, () => !!w.fact('seen.chapter3_end') && !w.scene)).toBe(true)
+  expect(qs(f, 'granary')).toBe('done')
+  // The key route has already changed her regard, which fades between the afternoon and supper.
+  // Count the actual quest notification, then check that collecting does not pay it twice.
+  const rewards = () => f.events.slice(since)
+    .filter(e => e.kind === 'impulse/notify' && 'e' in e.host && e.host.e === who && e.params?.what === 'regard')
+    .map(e => e.params?.delta)
+  expect([w.num(w.player, 'xp') - before, rewards()]).toEqual([60, [10]])
+  const after = regard(), at = w.posOf(guild)!
+  stand(f, at.x, at.y + 1, 'up', at.map)
+  expect(offers()).toContain(verb)
+  c.talk(who, verb)
+  expect(c.count('item/weapon/ranged/handcannon/three_eye')).toBe(1)
+  expect(offers()).not.toContain(verb)
+  expect([w.num(w.player, 'xp') - before, rewards(), regard()]).toEqual([60, [10], after])
+})
+
 req('CH4', "Chapter 4, the Fourth Seal (docs/chapter-4.md), offline: the fen road open with the Vale fed, out of Fairweight's fields, five days on the card; the Long Causeway's nailed graves; Nailgate on its piles, the sexton's nail, Liese at Piet's door not knowing his name; Nessa's sunset table beside the Church's chronicle of the Holy Body; the Drowned Graves at dusk and the Rider gathering the Pale; the Ossuary of the Holy Wood, the black Shroud and the grey man on his knees; Nacht at the Ford of the Dead, the Holy Wood and Lumi's fourth power, the dead knowing her, the pilgrim's hand on the lantern, a longer night; the ferry at Nailgate, the dead lying down, the chapter's card and the road west; the Fens' errands: the ferryman's coin, Jory's kite, nails", [
   'npc.klaas', 'npc.hedda', 'npc.piet', 'npc.liese', 'npc.sanne', 'npc.jory', 'npc.barnaby',
   'actor/creature/sin/nacht', 'fixture/sacred/nail_post', 'fixture/sacred/grave_post', 'fixture/sacred/shroud', 'fixture/sacred/holy_wood', 'item/valuable/kite',
@@ -4715,9 +4771,13 @@ req('CH5', "Chapter 5, the Fifth Seal (docs/chapter-5.md), offline: the road wes
   expect(cross(f, 'whitestair', HEIGHTS.stair.north[0], 1, 'up')).toBe('whiteveil')
   ticks(f, 3)
   expect(q.stage('white_stair')).toBe(30)
+  const abbot = w.get('npc.benedek')!
+  const croziers = () => socialOf(f.eng).stock(abbot).filter(e => e.type === 'item/weapon/magic/staff/altar_abbot_s_crozier')
+  expect(croziers()).toHaveLength(0)
   expect(talkTo(f, 'npc.benedek')).toContain('名册')
   ticks(f, 3)
   expect([qs(f, 'white_stair'), w.fact(CH5.abbot), q.stage('fifth_seal')]).toEqual(['done', 1, 10])
+  expect(croziers()).toHaveLength(0)
   // the abbey's errands: Cassian's niche, thread for Agathe, a road pass for Tomas
   take(f, 'npc.benedek', 'cassian')
   take(f, 'npc.agathe', 'thread')
@@ -4776,6 +4836,7 @@ req('CH5', "Chapter 5, the Fifth Seal (docs/chapter-5.md), offline: the road wes
   talkTo(f, 'npc.benedek')
   ticks(f, 2)
   expect(qs(f, 'cassian')).toBe('done')
+  expect(w.ofType('item/clothing/robe').filter(e => holderOf(f, e.id) === 'player' && textOf(e.name) === "Cassian's Robe")).toHaveLength(1)
   // the bells at four, the abbot kneeling, the chapter's card, the road down to the Holy City
   setHour(f, 10, 15)
   go('whiteveil', 22, 30)
@@ -4783,6 +4844,8 @@ req('CH5', "Chapter 5, the Fifth Seal (docs/chapter-5.md), offline: the road wes
   expect(ticks(f, 1500, () => (watchCards(), played('chapter5_end') && !w.scene))).toBe(true)
   expect(cards).toEqual([expect.stringMatching(/^CHAPTER FIVE · THE FIFTH SEAL/)])
   expect([w.fact(CH5.end), w.fact(FINALE), qs(f, 'bells')]).toEqual([1, 1, 'done'])
+  f.eng.queue({ kind: 'time/period', host: { e: abbot.id }, roles: {}, params: { name: 'morning' }, origin: 'world' })
+  expect(croziers()).toHaveLength(1)
 })
 
 // the main line's sets (docs/sets.md): what lies on the maps of them — the rest are sold, paid by quests or dropped by the

@@ -16,7 +16,7 @@ export const benedek: PersonDef = {
   temperament: { personality: 'serene', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
   ties: { 'npc.agathe': 'a sister of his house', 'npc.tomas': 'his novice' },
   purse: 20,
-  trade: { stock: [['item/light/candle', 3], ['item/vessel/flask/holy_water', 2], ['item/material/cloth', 2]] },
+  trade: { level: 17, stock: [['item/light/candle', 3], ['item/vessel/flask/holy_water', 2], ['item/material/cloth', 2], ['item/weapon/magic/staff/altar_abbot_s_crozier', 1, 'ch5.abbot', { material: true }]] },
   schedules: {
     default: [
       [21, 5, 'whiteveil.robing:benedek.bed', 'sleep'],

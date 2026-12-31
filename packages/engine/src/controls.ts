@@ -1687,7 +1687,7 @@ export class Controls {
             by.set(k, [e])
           }
           const r = w.onto.resolve(e.type)
-          w.fx.push({ t: 'pickup', item: e.id, sprite: r.sprite ?? e.type, name: e.name ?? r.name ?? { en: e.type }, map: here.map, x: here.x + dx, y: here.y + dy })
+          w.fx.push({ t: 'pickup', item: e.id, sprite: w.spriteOf(e), name: e.name ?? r.name ?? { en: e.type }, map: here.map, x: here.x + dx, y: here.y + dy })
           this.eng.act('take', p.id, { e: e.id }, { instrument: null, params: { quiet: true, into: 'contents' }, reach })
           took = true
           left--

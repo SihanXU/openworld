@@ -10,12 +10,12 @@ below describe the historical tree.
 - Swordsman blades share the scabbard and draw. Iaido starts with one cut.
   Perfection extends it to six cells and adds a return cut. Mastery still
   changes power and cooldown separately.
-- The Trial Grounds let rangers compare bows and experimental hand cannons.
-  Both share Archery, aim, movement and one
-  ammunition slot. A three-barrel burst is one basic attack, one mark and
+- Rangers can collect [hand cannons](profession-arms.md) from Garrick and
+  Ottilie after their respective chapters. Bows and hand cannons share
+  Archery, aim, movement and one ammunition slot. A three-barrel burst is one basic attack, one mark and
   one cooldown reduction. The renderer supplies the three flashes. Multishot
   covers three lanes initially and five after the upgrade. Arrow Flurry fires four
-  shots, or six after mastery, with any trial weapon. Aimed shots follow
+  shots, or six after mastery, with either kind of weapon. Aimed shots follow
   the pointer through all octants. Fan lanes stay parallel to the centre shot.
 - Assassin daggers, short swords and spikes share short-blade talents.
 - A mage with Elemental Attunement remembers the last successful single-element

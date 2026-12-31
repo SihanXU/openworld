@@ -1252,7 +1252,7 @@ const NOTIFY_OPEN = new Set(['topic'])
 const KIND_PREFIXES = new Set<string>(EVENT_KINDS.flatMap((k) => k.split('/').map((_, i, a) => a.slice(0, i + 1).join('/'))))
 const BOUNDS = new Set(['eq', 'gt', 'gte', 'lt', 'lte'])
 const ROLE_NAMES = new Set(['host', 'actor', 'target', 'instrument', 'other', 'item', 'source'])
-const ROLE_BOUND_CONDITIONS = { fishingMap: 'host', fishingBusy: 'actor', fishingRoom: 'actor', residentWorkFeed: 'actor' } as const
+const ROLE_BOUND_CONDITIONS = { fishingMap: 'host', fishingBusy: 'actor', fishingRoom: 'actor', bagRoom: 'actor', residentWorkFeed: 'actor' } as const
 const ROLE_REFS = new Set([...ROLE_NAMES, ...[...ROLE_NAMES].map((r) => `tileOf:${r}`)])
 
 interface ValidateCtx {
@@ -1434,7 +1434,7 @@ function check(patch: Patch, ctx: ValidateCtx): ValidationResult {
     if (!c || typeof c !== 'object' || Array.isArray(c)) return void errors.push(`${where}: condition must be an object`)
     const boundCondition = (Object.keys(ROLE_BOUND_CONDITIONS) as (keyof typeof ROLE_BOUND_CONDITIONS)[]).find((key) => key in c)
     if (boundCondition) {
-      if (Object.keys(c).length !== 1) return void errors.push(`${where}: ${boundCondition === 'residentWorkFeed' ? 'a resident work feed condition' : 'a fishing condition'} must be used alone`)
+      if (Object.keys(c).length !== 1) return void errors.push(`${where}: ${boundCondition === 'residentWorkFeed' ? 'a resident work feed condition' : boundCondition === 'bagRoom' ? 'a bag space condition' : 'a fishing condition'} must be used alone`)
       if (!worldOps.conditions.has(boundCondition)) return void errors.push(`${where}.${boundCondition}: unknown condition`)
       const expected = ROLE_BOUND_CONDITIONS[boundCondition]
       if ((c as Record<string, unknown>)[boundCondition] !== expected) errors.push(`${where}.${boundCondition}: role must be "${expected}"`)
