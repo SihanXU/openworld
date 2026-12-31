@@ -34,16 +34,23 @@ export interface BasicAction {
   mark?: Fx
 }
 
+/** The casts among these that are this actor's basic blows: the worker tells one so that a game may stage it. */
+export function toldBlows(events: FxEvent[], actor: string): Set<number> {
+  return new Set(events.flatMap((e) => (e.t === 'cast' && e.kind === 'attack' && e.who === actor ? [e.seq] : [])))
+}
+
 /** A basic blow's short sequence is separate from the numbered hits of a skill.
- * A missed shot has no target mark. Never claim an unrelated status tick or a cast. */
+ * A missed shot has no target mark. Never claim an unrelated status tick or a cast,
+ * except a basic blow told as a cast of its own (`toldBlows`). */
 export function basicActions(events: FxEvent[], actor: string, swing?: Swing, burst?: number, carry?: string): BasicAction[] {
   const cut = carry === 'knife' || carry === 'blade' ? carry : undefined
   const stroke = swing === 'sweep' ? cut : swing
   if (!stroke) return []
   const result: BasicAction[] = []
+  const told = toldBlows(events, actor)
   let pending: BasicAction | undefined
   for (const e of events) {
-    if ((e.t !== 'vfx' && e.t !== 'damage') || e.cast !== undefined) continue
+    if ((e.t !== 'vfx' && e.t !== 'damage') || (e.cast !== undefined && !told.has(e.cast))) continue
     if (e.t === 'damage') {
       if (pending && e.by === actor && e.who === pending.cue.target && e.amount > 0 && !pending.damage && pending.length > 0) pending.damage = e
       continue
@@ -88,6 +95,11 @@ export function facing(dir: string, offset?: [number, number]): [number, number]
     return [offset[0] / len, offset[1] / len]
   }
   return dir === 'up' ? [0, -1] : dir === 'down' ? [0, 1] : dir === 'left' ? [-1, 0] : [1, 0]
+}
+
+/** How long into the motion a staged blow's show begins: its own short draw ends as the weapon releases. */
+export function lead({ kind, release }: Motion): number {
+  return Math.max(0, release - (kind === 'shoot' || kind === 'recoil' ? 60 : kind === 'point' || kind === 'seal' ? 45 : 0))
 }
 
 /** Fast recoil, slower damped recovery. A subsequent barrel can fire during recovery. */

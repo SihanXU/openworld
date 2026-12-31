@@ -297,6 +297,7 @@ export const CLIENT_GAME: ClientGame = {
   panels: PANELS,
   // the skills' shows (src/shows/): what each cast looks like, skill by skill
   skillShows: () => import('./shows/index.ts').then((m) => m.SKILL_SHOWS),
+  skillAuras: () => import('./shows/auras.ts').then((m) => m.SKILL_AURAS),
   looks: {
     table: LOOK_TABLE,
     slots: LOOK_SLOTS,

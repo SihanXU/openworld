@@ -18,7 +18,7 @@ import { ELITE_RULES, KIN_RULES, KIT_RULES, WEB_RULES } from './kits.ts'
 import { DROP_RULES } from './drops.ts'
 import { AFFLICTION_RULES } from './afflictions.ts'
 import { BOSS_KIT_RULES } from './bosses.ts'
-import { ADVANCEMENT_RULES } from './advancement.ts'
+import { ADVANCEMENT_RULES, CLEANSED } from './advancement.ts'
 import { CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, CHAPTER_TWO, FINALE, UNTOLD } from './regions.ts'
 import { FIN } from './finale.ts'
 import { TUTORIAL_OPEN } from './prologue.ts'
@@ -571,7 +571,7 @@ const BODIES: Rule[] = [
   }),
   rule({
     id: 'body/stage',
-    doc: 'The story tells a person where it stands (the player\'s stage): they keep it. Told to step into a pocket place (what = pocket: the Oath-Thorn\'s Held Ground), they go — or, in it, come back out. Told to mend (what = mend: the Mend skill), they mend by as much; told a price in health (what = price: Blood Rage), they pay it. Told to pay, to hand something over, to give back what is not theirs, to go to the cells; told the news, reminded to chat, told to calm down, called to help (docs/npc-sandbox.md).',
+    doc: 'The story tells a person where it stands (the player\'s stage): they keep it. Told to step into a pocket place (what = pocket: the Oath-Thorn\'s Held Ground), they go — or, in it, come back out. Told to mend (what = mend: the Mend skill), they mend by as much; told a price in health (what = price: Blood Rage), they pay it; told to be clean (what = cleanse: a Cleric\'s Purify), what ails them ends. Told to pay, to hand something over, to give back what is not theirs, to go to the cells; told the news, reminded to chat, told to calm down, called to help (docs/npc-sandbox.md).',
     host: PERSON,
     on: 'impulse/notify',
     tree: IF(
@@ -589,8 +589,12 @@ const BODIES: Rule[] = [
       // told of a price in health (Blood Rage, actives.ts buff): one pays it, through one's defence
       param('what', 'price'),
       DO({ op: 'hurt', amount: { param: 'amount' }, pierce: true }),
+      IF(
+      // told to be clean (a Cleric's Purify, actives.ts `cleanse`): what ails one ends
+      param('what', 'cleanse'),
+      DO(...CLEANSED.map(remove)),
       PERSON_NEWS('inherit'),
-    )))),
+    ))))),
   }),
 ]
 

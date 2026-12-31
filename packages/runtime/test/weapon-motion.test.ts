@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FxEvent } from '@openworld/engine'
 import { fieldEvents, weaponSounds } from '../src/render/fx/weapon-sound.ts'
-import { basicActions, kick, motion, displacement } from '../src/render/fx/weapon-motion.ts'
+import { lead, basicActions, kick, motion, displacement } from '../src/render/fx/weapon-motion.ts'
 import { launchPoint } from '../src/render/fx/weapon-pose.ts'
 import { jets, strokeCentre } from '../src/render/fx/weapon-ink.ts'
 import { WeaponLayer } from '../src/render/fx/weapon-layer.ts'
@@ -104,6 +104,16 @@ describe('held weapons on the map', () => {
     expect(wall[0]).toMatchObject({ dir: 'left', length: 0 })
     expect(basicActions([arrow], 'hero', 'seal')).toHaveLength(0)
     expect(basicActions([cue('swing:left')], 'hero', 'sweep')).toHaveLength(0)
+  })
+
+  it('claims a basic blow told as a cast of its own, and no skill', () => {
+    const told = (kind: string, who = 'hero') => ({ t: 'cast', seq: 4, skill: 'attack:ranger', kind, look: 'wood', who, map: pellet.map, x: pellet.x, y: pellet.y, dir: 'right' }) as FxEvent
+    const events = [{ ...pellet, cast: 4 }, { ...harm, cast: 4, hit: 0 }, { ...hit, cast: 4, hit: 0 }]
+    const [shot] = basicActions([told('attack'), ...events], 'hero', 'recoil')
+    expect(shot).toMatchObject({ cue: { cast: 4 }, damage: { cast: 4 }, mark: { cast: 4 } })
+    expect(basicActions([told('shot'), ...events], 'hero', 'recoil')).toHaveLength(0)
+    expect(basicActions([told('attack', 'other'), ...events], 'hero', 'recoil')).toHaveLength(0)
+    for (const kind of ['shoot', 'point', 'seal', 'blade', 'knife', 'recoil'] as const) expect(lead(motion(kind))).toBeLessThanOrEqual(motion(kind).release)
   })
 
   it('stamps the adjacent tile without claiming a cast, another target or a heal', () => {

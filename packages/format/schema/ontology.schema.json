@@ -155,6 +155,12 @@
             "properties": {
               "name": {
                 "$ref": "#/definitions/Text"
+              },
+              "looks": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -162,7 +168,7 @@
             ],
             "additionalProperties": false
           },
-          "description": "Professions by id (the `profession` prop, an item's `profession:<id>` tag), for their names."
+          "description": "Professions by id (the `profession` prop, an item's `profession:<id>` tag), for their names — and the colours one of it fights in (an ordinary blow's show: a look by path id, `<path>:3` once advanced to its third, `` the profession's own before a path)."
         },
         "thresholds": {
           "type": "array",

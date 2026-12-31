@@ -47,11 +47,11 @@ describe('weapon cues in profession skills', () => {
       expect(c.calls('recoil').filter(a => a[0] === 'hero'), id).toEqual([])
       expect(c.sounds, id).not.toContain('launch')
       expect(c.sounds, id).not.toContain('bow-string')
-      expect(c.projectiles, id).toContain(id === 'flying-feathers' ? 'feather' : 'pellet')
-      expect(c.calls('show').filter(a => a[0] === 'spear' || a[0] === 'arrow'), id).toEqual([])
+      expect(c.projectiles, id).toContain(id === 'flying-feathers' ? 'plume' : 'pellet')
+      expect(c.calls('show').filter(a => /spear|arrow|shaft|bow/.test(String(a[0]))), id).toEqual([])
     }
     const bow = perform('pinning-shot', { missile: 'arrow' })
-    expect(bow.projectiles).toContain('spear')
+    expect(bow.projectiles).toContain('rg-shaft')
     expect(bow.sounds).toContain('bow-string')
   })
 
@@ -111,8 +111,8 @@ describe('weapon cues in profession skills', () => {
         expect(c.calls('swing')).toEqual([['hero', dir]])
         expect(c.calls('slash')).toEqual([])
         expect(c.calls('lunge')).toEqual([])
-        expect(c.calls('beam').length > 0).toBe(hit)
-        expect(c.calls('pillar')).toHaveLength(hit && id === 'radiant-blow' ? 1 : 0)
+        expect(c.calls('show').some(a => a[0] === 'cleric-flare2')).toBe(hit)
+        expect(c.calls('shaft').length > 0).toBe(hit && id === 'radiant-blow')
         expect(c.times).toEqual(hit ? [id === 'smite' ? 112 : 200] : [])
       }
     }

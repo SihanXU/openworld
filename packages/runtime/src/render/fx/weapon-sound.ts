@@ -2,7 +2,7 @@
 // Levels here are linear gains; the host still owns master gain and mute.
 import type { FxEvent } from '@openworld/engine'
 import type { ItemSpriteDef } from '../../assets/types.ts'
-import { facing, type Motion } from './weapon-motion.ts'
+import { facing, toldBlows, type Motion } from './weapon-motion.ts'
 
 export const weaponSamples = [
   'hand-cannon',
@@ -58,10 +58,11 @@ export function fieldSounds(voice: Voice, hit: boolean, flight = 0): SoundCue[] 
  * replace the sounds of this actor's basic swing and its own contact marker. */
 export function fieldEvents(events: FxEvent[], actor: string, voice: Voice): Map<FxEvent, SoundCue[]> {
   const sounds = new Map<FxEvent, SoundCue[]>()
+  const told = toldBlows(events, actor)
   let attack: Extract<FxEvent, { t: 'vfx' }> | undefined
   let mark: [number, number] | undefined
   for (const e of events) {
-    if ((e.t !== 'vfx' && e.t !== 'damage') || e.cast !== undefined) continue
+    if ((e.t !== 'vfx' && e.t !== 'damage') || (e.cast !== undefined && !told.has(e.cast))) continue
     if (e.t === 'damage') {
       if (attack && e.by === actor && e.who === attack.target && e.amount > 0) {
         const length = attack.offset ? Math.hypot(...attack.offset) : Number(attack.fx.split(':')[3]) || 0

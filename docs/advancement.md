@@ -27,9 +27,9 @@ Archmage went). Asked 2026-11-12: the ranger's paths made again — the **Hunter
 
 | Tier | Level | Where | What it opens | Points |
 | --- | --- | --- | --- | --- |
-| **First**: a profession | 5 | a trainer | the profession's tree (22 nodes, +4 now) | — |
-| **Second**: a path, one of three | 10 | a trainer | the path's skills (twelve on two arms) | +3 |
-| **Third**: the path's own third | 16 | a trainer | its skills (seven a third) | +3 |
+| **First**: a profession | 5 | a trainer | the profession's tree (22 nodes, +4 now; +2 more 2026-12-25: §6) | — |
+| **Second**: a path, one of three | 10 | a trainer | the path's skills (twelve on two arms; fourteen since 2026-12-25) | +3 |
+| **Third**: the path's own third | 16 | a trainer | its skills (seven a third; eight since 2026-12-25) | +3 |
 
 - **Trainers**: Bram in Firstlight, and now **Sergeant Kell** in the March's camp (Chapter 2; his role trainer, the drill sergeant of the Left Company) — the same panel, its advancement section below the professions.
 - **Changing**: a path can be changed at a trainer, as a profession can: the path's skills are unlearned and their
@@ -324,3 +324,47 @@ professions' `paths` and `mastery`; `branchesForProfession` and `skillsForProfes
 trainer's panel's advancement section (each path's card names its third), the skill tree's path, the `promote` message. Demo: Sergeant Kell a trainer. Pictures: `tools/src/art/
 skill-adv-*.ts` (the skills, paths, masteries and hubs), `hazards.ts` (what the skills lay). Proof:
 `tools/test/advancement.test.ts`.
+
+## 6. More of each (2026-12-25)
+
+Asked: "不同职业的技能还要继续增加". Eleven more active skills a profession, fifty-five in all (163 skills the
+advancements have added): two in the first tree, two on each path, one in each third; one point each, each after a
+skill of its own arm. They were chosen to be things the profession could not yet do, not stronger numbers:
+
+| | first tree | paths | thirds |
+|---|---|---|---|
+| **Assassin** | Backstep (a leap back, a knife thrown), Rupture (bursts a bleed) | Necromancer: Grasp of the Dead (hands from the ground bind), Bone Burst (the raised dead go off). Shadowdancer: Decoy (one's shadow left standing, oneself veiled), Shadow Passage (through the foes ahead). Demon Hunter: Demon Hook (hauls a foe in), Exorcise (bursts a hex) | Soul Siphon (a chain that drinks), Phantom Flurry (six cuts round one in two seconds), Wailing Host (ghosts down a lane, hexing) |
+| **Ranger** | Gale Arrow (drives back 3), Fire Arrow (the 3×3 burns) | Hunter: Falcon Strike, Bait (a straw man thrown that draws foes). Sniper: Explosive Arrow, Crippling Shot. Skirmisher: Vault (over a foe, a shot from behind), Cyclone Shot (all round, driven back) | Rootsnare (roots bind round one), Skyfall (one shaft from the sky, 20 cells), Swoop (a dive on the first foe) |
+| **Mage** | Arcane Torrent (a beam that turns with one), Kinetic Wave (drives back) | Cryomancer: Comet (leaves frozen ground), Ice Barrier. Pyromancer: Living Bomb (goes off in 3 s, round its bearer), Flamestrike (leaves fire). Stormcaller: Ball Lightning (rolls on by itself), Magnetize (draws foes in) | Absolute Zero (shatters the frozen), Phoenix Flight (a lane of fire that mends one's own), Lightning Rod (bolts that follow one foe) |
+| **Swordsman** | Deflect (the front turned aside, the next cut sure), Withdrawing Cut (a wave left as one springs back) | Sword Saint: Lingering Moon (the cut opens a moment after), Kamaitachi (three waves abreast, each through its line). Sacrificer: Blood Lance (paid in health, drinks), Exsanguinate (bursts bleeds, drinks). Spellblade: Prismatic Wave (fire, ice, lightning in turn), Frost Furrow (a lane frozen) | Setsugekka (three heavy cuts), Blood Moon (a rain round one, paid in health), Dawnbreak (three waves down a lane, an element each) |
+| **Cleric** | Holy Nova (hurts foes, mends one's own), Purify (washes afflictions off one's own) | Paladin: Aegis (a ward on every companion), Returning Cross (out and back). Avenger: Pyre of the Guilty, Fallen Wing (a fall on black wings). Inquisitor: Witch Hunt (a brand that leaps), Excommunicate (bursts brands) | Revelation (light round one, one's own mended as it falls), Road of Sorrows (a lane that bleeds and brings to the knees), Last Trumpet (brands all within 4) |
+
+What made them possible, in the engine and the classes module (each a field any skill of the kind may carry, none a
+case for one skill):
+
+- `push`: a blow drives the struck back so many cells from the caster, step by step as an `impulse/push` each (the
+  game's `core/push` answers: a step), stopping at what is solid; below zero it draws the struck toward the caster,
+  never onto it. One tagged `boss` is not moved. The record's `moves` tells it.
+- `leech`: a share of the harm a blow did, mended to the caster. `mends`: a share of their health mended to the
+  caster and those who follow within 6, as a rider on any kind. `veil`: the caster unseen so long, as a rider.
+  `leaves` on a blast (`fireball`, `quake`, `slam`): a hazard laid on the cells struck.
+- `cleanse` (a `mend`): each mended is told `notify {what: 'cleanse'}` and answers it itself (`body/stage`, and
+  `adv/summon-mends` for the called: the game's list `CLEANSED`), so what is washed off is the game's to say.
+- a `ward` with a `range` wards those who follow too; a `buff` with `sure` makes the next blow a sure critical.
+- `rain` patterns: `beam` (each volley a line from where the caster stands, the way it then faces), `roll` (the centre
+  moves a cell a volley, ending at what is solid), `follow` (it keeps over one foe, and goes to the nearest left when
+  that one falls); `every` sets the ticks between volleys; a volley may `bleed` and `push`.
+- `pierce` and `slam` take a `count`: a pierce goes and comes back, a slam is so many waves; with the element `all`
+  the waves are fire, ice and lightning in turn, each with its own affliction.
+- `doom` takes a `radius` (its fall strikes round the doomed), an element and a bleed.
+- `summon`: `pattern: 'cell'` sets it down ahead; `stays` makes it a stand-in — no `companion`, so it neither follows
+  nor counts as one's company, and it never acts —; `lure` makes every foe so near take a touch from it as it is set
+  down, so that they turn on it (the monsters' own goal `threat`: nothing new decides whom they fight).
+- the new kind `sacrifice`: the nearest of the caster's own called creatures each burst (a blow of the caster's on the
+  foes round it) and are told `notify {what: 'spent'}`, which their rule answers by going.
+
+Two stand-ins (content, `SUMMONS.decoy`, `SUMMONS.bait`): the lingering shadow (留影: 6 s; tagged `likeness`, so it is drawn in its caller's own look gone dark) and the straw bait
+(草人诱饵: 8 s, its picture `tools/src/art/summons.ts`). Icons: `tools/src/art/skill-more-<profession>.ts`. Shows:
+docs/skill-shows.md (§3 what the new kinds tell, §7 the ordinary blow, which each profession now has its own).
+Proof: a case each in `tools/test/actives.test.ts` (and "a boss is not driven back"), the trees' counts in
+`advancement.test.ts`, `profession.test.ts`, `skills.test.ts`.

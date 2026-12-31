@@ -19,6 +19,10 @@ export const at = (ms: number, fn: (s: Stage) => void): Show => (s) => s.after(m
 export const firstLand = (s: Stage): number => Math.min(...(s.lands.size ? [...s.lands.values()] : [0]))
 export const lastLand = (s: Stage): number => Math.max(0, ...s.lands.values())
 
+/** The way one of the cast's lines goes, a cell of its length at a time: along the facing, or off it where it was aimed. */
+export const wayOf = (l: NonNullable<Stage['c']['lines']>[number]): [number, number] => (l.offset && l.len ? [l.offset[0] / l.len, l.offset[1] / l.len] : VEC[l.dir])
+const VEC: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+
 /** A bow drawn, a spell gathered: lights run in to the caster's hand over so long. */
 export const drawn = (ms = 100, n = 6, look?: string, origin?: P): Show => (s) => {
   const [dx, dy] = s.dv

@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser'
 import { T } from '../../assets/ground.ts'
-import { art, decalStrip, dot, flameStrip, gateStrip, lookOf, puffStrip, ringStrip, sigilStrip, slashStrip, sparkStrip, spikeStrip, tone, type Look } from './pixels.ts'
+import { art, circleStrip, decalStrip, dot, flameStrip, gateStrip, gustStrip, inkStrip, lookOf, puffStrip, ringStrip, shaftStrip, sigilStrip, slashStrip, sparkStrip, spikeStrip, strokeStrip, tone, wakeStrip, type DecalKind, type Look } from './pixels.ts'
 
 /** One drawn by the scene, as an effect needs it: its root at its feet, its body, what an effect may lay on it. */
 export interface FxView {
@@ -100,6 +100,8 @@ export interface ShotOpts {
   onArrive?: () => void
   /** A light carried with it. */
   glow?: number
+  /** A line of its own speed drawn out behind it, so many pixels long (a shaft loosed hard). */
+  streak?: number
 }
 
 export class FxKit {
@@ -417,10 +419,117 @@ export class FxKit {
   }
 
   /** A mark left on the ground a while: a scorch, cracks, frost, a pool. */
-  decal(x: number, y: number, o: { kind?: 'scorch' | 'crack' | 'pool' | 'frost' | 'water' | 'mirror'; look?: string; r?: number; ms?: number; delay?: number; alpha?: number } = {}): void {
+  decal(x: number, y: number, o: { kind?: DecalKind; look?: string; r?: number; ms?: number; delay?: number; alpha?: number; angle?: number } = {}): void {
     const s = decalStrip(this.scene, o.look ?? 'earth', o.kind ?? 'scorch', Math.round(o.r ?? 12))
-    const img = this.scene.add.image(Math.round(x), Math.round(y), s.key, 0).setDepth(GROUND - 0.5).setAlpha(0)
+    const img = this.scene.add.image(Math.round(x), Math.round(y), s.key, 0).setDepth(GROUND - 0.5).setAlpha(0).setAngle(o.angle ?? 0)
     this.scene.tweens.chain({ targets: img, tweens: [{ alpha: o.alpha ?? 1, delay: o.delay ?? 0, duration: 60 }, { alpha: o.alpha ?? 1, duration: o.ms ?? 1400 }, { alpha: 0, duration: 700 }], onComplete: () => img.destroy() })
+  }
+
+  // ---------------------------------------------------------------- the hands' own forms (docs/skill-shows.md §6)
+
+  /** A brush's stroke swept across a way (pixels.ts inkStrip): `dir` its facing in degrees (0 right, 90 down), `r` its reach. */
+  ink(x: number, y: number, o: { dir?: number; r?: number; span?: number; look?: string; ms?: number; flip?: boolean; delay?: number; depth?: number } = {}): void {
+    const s = inkStrip(this.scene, o.look ?? 'ink', Math.round(o.r ?? 22), o.span ?? 160)
+    this.play(s, x, y, { ms: o.ms ?? 330, angle: o.dir ?? 0, flipY: o.flip, delay: o.delay, depth: o.depth })
+  }
+
+  /** A brush drawn straight from one point to another (strokeStrip): a thrust's line, a dash's. */
+  stroke(from: P, to: P, o: { look?: string; w?: number; ms?: number; delay?: number; depth?: number } = {}): void {
+    const len = Math.max(8, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 4) * 4)
+    const s = strokeStrip(this.scene, o.look ?? 'ink', len, o.w ?? 7)
+    this.play(s, from.x, from.y, { ms: o.ms ?? 320, angle: (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI, delay: o.delay, depth: o.depth }).setOrigin(0, 0.5)
+  }
+
+  /**
+   * A hair's line through a point — a cut seen the moment after it is made: it runs across at once, stands so long,
+   * then parts (its two lips drawn away from each other) and is gone. `dir` in degrees, `len` from end to end.
+   */
+  cut(x: number, y: number, o: { dir?: number; len?: number; look?: string; hold?: number; delay?: number; depth?: number } = {}): void {
+    const s = this.scene
+    const l = lookOf(o.look ?? 'ink')
+    const len = o.len ?? 40
+    const a = ((o.dir ?? 0) * Math.PI) / 180
+    const nx = -Math.sin(a), ny = Math.cos(a)
+    const depth = o.depth ?? AIR
+    const lips = [-1, 1].map((side) => s.add.rectangle(Math.round(x) + nx * side, Math.round(y) + ny * side, len, 1, l.dark, 0.85).setAngle(o.dir ?? 0).setDepth(depth).setScale(0, 1))
+    const heart = s.add.rectangle(Math.round(x), Math.round(y), len, 1, l.hot, 1).setAngle(o.dir ?? 0).setDepth(depth + 0.1).setScale(0, 1)
+    const hold = o.hold ?? 140
+    s.tweens.add({ targets: [...lips, heart], scaleX: 1, delay: o.delay ?? 0, duration: 45, ease: 'Quad.easeOut' })
+    this.after((o.delay ?? 0) + 45 + hold, () => {
+      heart.setFillStyle(l.main, 1)
+      s.tweens.add({ targets: heart, alpha: 0, scaleX: 1.15, duration: 110, onComplete: () => heart.destroy() })
+      lips.forEach((lip, i) => s.tweens.add({ targets: lip, x: lip.x + nx * (i ? 3 : -3), y: lip.y + ny * (i ? 3 : -3), alpha: 0, duration: 190, ease: 'Quad.easeOut', onComplete: () => lip.destroy() }))
+    })
+  }
+
+  /**
+   * A spell's circle (circleStrip): its line runs round in `draw` ms, it turns while it lasts, and it goes out hot,
+   * letters rising off its rim. On the ground unless `upright`: then it stands in the air (before a hand, over a head).
+   */
+  circle(x: number, y: number, o: { pattern?: string; r?: number; look?: string; ms?: number; draw?: number; delay?: number; upright?: boolean; alpha?: number; depth?: number; letters?: number } = {}): void {
+    const r = Math.round(o.r ?? 26)
+    const look = o.look ?? 'arcane'
+    const s = circleStrip(this.scene, look, o.pattern ?? 'arcane', r, !o.upright)
+    const img = this.scene.add.image(Math.round(x), Math.round(y), s.key, 0).setDepth(o.depth ?? (o.upright ? AIR : GROUND + 0.2)).setAlpha(0)
+    const life = o.ms ?? 700, draw = o.draw ?? 170
+    const at = { f: 0 }
+    const loop = s.frames - s.draw
+    this.scene.tweens.chain({
+      targets: at,
+      tweens: [
+        { f: s.draw - 0.01, delay: o.delay ?? 0, duration: draw, onStart: () => img.setAlpha(o.alpha ?? 1), onUpdate: () => img.setFrame(Math.floor(at.f)) },
+        { f: s.draw + life / 75, duration: life, onUpdate: () => img.setFrame(s.draw + (Math.floor(at.f - s.draw) % loop)) },
+      ],
+      onComplete: () => {
+        img.setTint(lookOf(look).hot).setTintMode(Phaser.TintModes.FILL)
+        this.scene.tweens.add({ targets: img, alpha: 0, scale: 1.14, duration: 190, ease: 'Quad.easeOut', onComplete: () => img.destroy() })
+      },
+    })
+    // letters let go of its rim while it stands
+    const ry = o.upright ? r : r * 0.5
+    for (let i = 0; i < (o.letters ?? Math.round(r / 6)); i++) {
+      const a = Math.random() * Math.PI * 2
+      this.show('rune', x + Math.cos(a) * r * 0.9, y + Math.sin(a) * ry * 0.9, { look, ms: 420 + Math.random() * 260, dy: -(10 + Math.random() * 12), delay: (o.delay ?? 0) + draw + Math.random() * Math.max(60, life - 300), fade: 200, scale: 0.6, depth: AIR - 1 })
+    }
+  }
+
+  /**
+   * Light let down from above onto a spot (shaftStrip): it opens, stands `ms`, and closes; its foot a pool of light
+   * (unless `pool` is false), motes rising in it. Drawn behind who stands on the spot unless a depth is given: it lights
+   * them, it does not hide them.
+   */
+  shaft(x: number, y: number, o: { look?: string; w?: number; h?: number; ms?: number; delay?: number; depth?: number; motes?: number; pool?: boolean } = {}): void {
+    const look = o.look ?? 'grace'
+    const w = Math.round(o.w ?? 22), h = Math.round(o.h ?? 120)
+    const s = shaftStrip(this.scene, look, w, h)
+    const img = this.scene.add.image(Math.round(x), Math.round(y), s.key, 0).setOrigin(0.5, 1).setDepth(o.depth ?? standing(y) - 0.4).setAlpha(0)
+    const life = o.ms ?? 360
+    const at = { f: 0 }
+    this.scene.tweens.chain({
+      targets: at,
+      tweens: [
+        { f: s.open - 0.01, delay: o.delay ?? 0, duration: 100, onStart: () => img.setAlpha(1), onUpdate: () => img.setFrame(Math.floor(at.f)) },
+        { f: s.open + life / 60, duration: life, onUpdate: () => img.setFrame(s.open + (Math.floor(at.f - s.open) % s.hold)) },
+        { f: s.frames - 0.01, duration: 150, onStart: () => (at.f = s.open + s.hold), onUpdate: () => img.setFrame(Math.min(s.frames - 1, Math.floor(at.f))) },
+      ],
+      onComplete: () => img.destroy(),
+    })
+    this.after(o.delay ?? 0, () => {
+      if (o.pool !== false) this.glow(x, y - 2, { look, r: Math.min(30, w * 1.5), ms: life + 250, alpha: 0.55, grow: 1.25, depth: GROUND + 0.4 })
+      this.spray(x, y - 2, { look, n: o.motes ?? Math.round(w / 2.5), speed: [8, 30], angle: [-Math.PI * 0.6, -Math.PI * 0.4], gravity: -30, life: [life * 0.7, life + 300], spread: w * 0.45, ramp: [1, 2, 2, 3] })
+    })
+  }
+
+  /** A gust seen (gustStrip): a line of wind run out a way and curled over, `len` long; `dir` in degrees. */
+  gust(x: number, y: number, o: { dir?: number; len?: number; look?: string; ms?: number; delay?: number; flip?: boolean; depth?: number } = {}): void {
+    const s = gustStrip(this.scene, o.look ?? 'wind', Math.round(o.len ?? 30))
+    this.play(s, x, y, { ms: o.ms ?? 300, angle: o.dir ?? 0, flipY: o.flip, delay: o.delay, depth: o.depth })
+  }
+
+  /** The air broken across a flight's way: a ring seen edge on, thrown open and gone. `dir` the way of the flight, degrees. */
+  sonic(x: number, y: number, o: { dir?: number; r?: number; look?: string; delay?: number; ms?: number } = {}): void {
+    const r = Math.max(4, Math.round(o.r ?? 8))
+    this.play(ringStrip(this.scene, o.look ?? 'wind', r, false), x, y, { ms: o.ms ?? 220, delay: o.delay, angle: o.dir ?? 0 }).setScale(0.38, 1)
   }
 
   /** A light in a colour, swelling and gone (laid over what is under it, never added: over bright ground that is a white disc). */
@@ -444,6 +553,8 @@ export class FxKit {
     if (o.scale) img.setScale(o.scale)
     const light = o.glow ? s.add.image(from.x, from.y, 'glow').setTint(lookOf(o.look).main).setScale(o.glow / 32).setDepth((o.depth ?? AIR) - 1).setAlpha(o.delay ? 0 : 0.8) : undefined
     const shadow = o.arc ? s.add.ellipse(from.x, from.y + 6, 7, 3, 0x10191c, 0.3).setDepth(GROUND + 0.5) : undefined
+    // (its wake: a tongue of air with the look's deep along its sides — light alone is lost over pale ground)
+    const tail = o.streak ? [s.add.image(from.x, from.y, wakeStrip(s, o.look ?? 'arcane', Math.max(8, Math.round(o.streak / 4) * 4), o.streak >= 20 ? 5 : 3).key).setOrigin(1, 0.5).setDepth((o.depth ?? AIR) - 0.5).setAngle(img.angle).setScale(0, 1).setVisible(!o.delay)] : undefined
     const at = { k: 0 }
     let last = { x: from.x, y: from.y }
     s.tweens.add({
@@ -452,12 +563,14 @@ export class FxKit {
       delay: o.delay ?? 0,
       duration: ms,
       ease: o.ease ?? 'Linear',
-      onStart: () => (img.setAlpha(1), light?.setAlpha(0.8)),
+      onStart: () => (img.setAlpha(1), light?.setAlpha(0.8), tail?.forEach((r) => r.setVisible(true))),
       onUpdate: () => {
         const x = from.x + dx * at.k, y = from.y + dy * at.k - (o.arc ? Math.sin(at.k * Math.PI) * o.arc : 0)
         if (o.arc) img.setAngle((Math.atan2(y - last.y, x - last.x) * 180) / Math.PI)
         if (o.spin) img.setAngle(img.angle + o.spin)
         img.setPosition(Math.round(x), Math.round(y))
+        // (its line no longer than the way it has come)
+        tail?.forEach((r) => r.setPosition(Math.round(x), Math.round(y)).setAngle(img.angle).setScale(Math.min(1, (len * at.k) / Math.max(1, o.streak ?? 1)), 1))
         light?.setPosition(x, y)
         shadow?.setPosition(from.x + dx * at.k, from.y + dy * at.k + 6)
         if (o.trail) {
@@ -472,6 +585,7 @@ export class FxKit {
         img.destroy()
         light?.destroy()
         shadow?.destroy()
+        tail?.forEach((r) => r.destroy())
         o.onArrive?.()
       },
     })

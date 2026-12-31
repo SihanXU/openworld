@@ -12,7 +12,7 @@ import { MADE_QUALITY, valueOf } from './prices.ts'
 import { GEAR_SETS } from './sets.ts'
 import { AFFIX_TABLE, LOOT, TROPHY_OF, TROPHY_SETS } from './trophies.ts'
 import { MAIN_GEAR_SETS, SEAL_DROPS } from './gearsets/index.ts'
-import { ADVANCEMENT_TYPES } from './advancement.ts'
+import { ADVANCEMENT_TYPES, PROFESSION_LOOKS } from './advancement.ts'
 import { PILGRIMAGE_TYPES } from './pilgrimage.ts'
 import { CH2_TYPES } from './chapter2.ts'
 import { CH3_TYPES } from './chapter3.ts'
@@ -848,7 +848,7 @@ export function buildOntology(): Ontology {
     // the looks bodies are drawn from: bodies, parts, colours (docs/looks.md)
     looks: LOOK_TABLE,
     // the professions' names, for "only an assassin can fight with the dagger" (modules/src/classes/profession.ts)
-    professions: Object.fromEntries(SKILL_PROFESSIONS.map((p) => [p.id, { name: p.name }])),
+    professions: Object.fromEntries(SKILL_PROFESSIONS.map((p) => [p.id, { name: p.name, looks: PROFESSION_LOOKS[p.id] }])),
     // the lines whose crossing is an event, and the clocks (design.md §5.7)
     // every thing with durability breaks at none (world-model.md §6.3): a person goes down, a tree falls, rock breaks
     thresholds: [

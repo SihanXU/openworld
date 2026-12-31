@@ -3,7 +3,7 @@
 // a blow is, how far it reaches, how fast one steps and strikes, what the struck one takes.
 
 import { DIRS, registerModule, weaponOf, type Combat, type Engine, type EngineModule, type Entity, type SkillDef, type Strike as KernelStrike, type Text } from '@openworld/engine'
-import { afterBlow, castCooldown, castLeft, castSkill, cannotCast, hasten, knownActives, onDefeat, rainTick, SKILLBAR_SLOTS } from './actives.ts'
+import { afterBlow, attackShown, aurasOf, castCooldown, castLeft, castSkill, cannotCast, hasten, knownActives, onDefeatBy, rainTick, SKILLBAR_SLOTS } from './actives.ts'
 import { bindSkills, combatDamage, combatDelay, dash, combatStrike, finishCombatStrike, rangeBonus, recordCombatStep, vowsOf, type Strike } from './combat.ts'
 
 /** What the Vow of the Thorn pricks the one who struck its keeper for (before their defence). */
@@ -50,8 +50,10 @@ function classCombat(eng: Engine): Combat {
       // a defeat is answered by the striker's talents (actives.ts onDefeat): counted before, compared after
       const defeats = a.combat?.defeats ?? 0
       finishCombatStrike(w, a, victim, s, before, range, primary)
+      // (the blow told as a cast of its own, so a game may stage it: actives.ts attackShown)
+      const shown = attackShown(eng, a, victim, s.element)
       if (primary) afterBlow(eng, a, victim, s, before)
-      if ((a.combat?.defeats ?? 0) > defeats) onDefeat(eng, a)
+      if ((a.combat?.defeats ?? 0) > defeats) onDefeatBy(eng, a, shown)
     },
     besides(a, victim, range) {
       // a sweep (the skill): a melee blow also lands on the creatures on either side of the tile ahead
@@ -266,6 +268,15 @@ export const classesModule: EngineModule = {
       // the character sheet's critical chance as a blow reads it (combat.ts): the weapon's own edge beside the stat
       const weapon = weaponOf(w, p)
       if (weapon) f.player.stats.critChance += w.num(weapon, 'critChance')
+      // what lies on those in view for now (a ward, a buff, a veil, a mark): drawn on them while it stays
+      const auras = aurasOf(eng, f.entities.map((e) => e.id))
+      if (auras.size) for (const e of f.entities) if (auras.has(e.id)) e.auras = auras.get(e.id)
+      // a called thing that is its caller's likeness (tagged so: a shadow left standing) is seen as they look now
+      for (const e of f.entities) if (e.tags.includes('likeness')) {
+        const of = w.get(String(w.get(e.id)?.props?.summoner ?? ''))
+        const look = of && w.seenLook(of)
+        if (look) e.look = look
+      }
     })
   },
 }

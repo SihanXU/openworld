@@ -5,7 +5,7 @@ import type { Look } from '@openworld/engine'
 import type { ItemSpriteDef } from '../../assets/types.ts'
 import { keyRgb, shade, type RGB } from '../../assets/figure/color.ts'
 import { launchPoint, paintPose, stepDown, type Colours, type Point } from './weapon-pose.ts'
-import { weaponSounds } from './weapon-sound.ts'
+import { weaponSounds, type SoundCue } from './weapon-sound.ts'
 import { displacement, motion, type BasicAction, type Motion } from './weapon-motion.ts'
 import { jets, paintAttack, smoke, strokeCentre } from './weapon-ink.ts'
 
@@ -131,6 +131,11 @@ export class WeaponLayer {
     this.play(action.dir, action.timing, action, tint, 0, target)
   }
 
+  /** An ordinary blow whose stroke and mark a show draws: the hand and its sounds, the impact heard as the show lands it. */
+  wield({ dir, timing, damage, cue }: BasicAction, contact = timing.contact): void {
+    this.play(dir, timing, undefined, undefined, 0, undefined, undefined, weaponSounds({ ...timing, contact }, !!damage, cue.fx.split(':')[1]))
+  }
+
   /** A moving stamp or a stationary cloud. Bounds are independent of range,
    * including the long diagonals of a marksman with map-wide reach. */
   private stamp(depth: number) {
@@ -157,7 +162,7 @@ export class WeaponLayer {
     }
   }
 
-  private play(dir: string, timing: Motion, action: BasicAction | undefined, tint: string | undefined, from: number, target?: { x: number; y: number }, item?: ItemSpriteDef): void {
+  private play(dir: string, timing: Motion, action: BasicAction | undefined, tint: string | undefined, from: number, target?: { x: number; y: number }, item?: ItemSpriteDef, heard?: SoundCue[]): void {
     const body = this.body
     if (!body?.active) return
     const scene = this.scene
@@ -176,7 +181,7 @@ export class WeaponLayer {
     const stroke = action ? this.stamp(depth) : undefined
     let origin: Point | undefined
     const duration = Math.max(timing.rest, fired ? timing.release + 705 : timing.contact + 255)
-    const sounds = action || fired ? weaponSounds(timing, landing, action?.cue.fx.split(':')[1]) : []
+    const sounds = heard ?? (action || fired ? weaponSounds(timing, landing, action?.cue.fx.split(':')[1]) : [])
     let next = 0
     const step = (ms: number) => {
       if (pose === this.pose) {

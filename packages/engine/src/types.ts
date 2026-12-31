@@ -296,8 +296,10 @@ export interface Ontology {
   instanceTags?: string[]
   /** Factions (an actor belongs to those its `faction:<id>` tags name) and whom each is hostile to. */
   factions?: Record<string, FactionDef>
-  /** Professions by id (the `profession` prop, an item's `profession:<id>` tag), for their names. */
-  professions?: Record<string, { name: Text }>
+  /** Professions by id (the `profession` prop, an item's `profession:<id>` tag), for their names — and the colours one
+   * of it fights in (an ordinary blow's show: a look by path id, `<path>:3` once advanced to its third, `` the
+   * profession's own before a path). */
+  professions?: Record<string, { name: Text; looks?: Record<string, string> }>
   /** Numeric lines that are events when a prop crosses them (design.md §5.7: threshold). */
   thresholds?: ThresholdDef[]
   /** The materials things are made of, by id. */
@@ -746,6 +748,8 @@ export interface CombatState {
   mark?: { target: string; until: number; damage: number; skill: string }
   ward?: number
   wardUntil?: number
+  /** The skill that laid the ward and its colours (what is drawn round the warded while it stands). */
+  wardOf?: { skill: string; look: string }
   sureNext?: boolean
   shadowHits?: number
   felled?: { id: string; map: string; x: number; y: number; poisoned: boolean; hexed?: boolean; hunted?: boolean; burning?: boolean; marked: boolean; tick: number }
@@ -757,9 +761,9 @@ export interface CombatState {
   /** Envenom: so many more blows open a bleed. */
   envenomHits?: number
   /** Arrow Rain: volleys still to fall on a 3×3 around (x, y), the next at tick `next`. */
-  rain?: { map: string; x: number; y: number; next: number; left: number; power: number; element?: string; look?: string; missile?: string; radius?: number; afflict?: string; ticks?: number; /** the skill it is of, and its volleys so far (its show's) */ skill?: string; shown?: string; n?: number }
+  rain?: { map: string; x: number; y: number; next: number; left: number; power: number; element?: string; look?: string; missile?: string; radius?: number; afflict?: string; ticks?: number; /** the skill it is of, and its volleys so far (its show's) */ skill?: string; shown?: string; n?: number; /** ticks between its volleys (10 when none) */ every?: number; /** a beam: how far it reaches from its caster, the way the caster faces at each volley */ beam?: number; /** it rolls on this way, a cell a volley */ roll?: Dir; /** it keeps over this foe (the nearest left within reach, once that one is gone) */ follow?: Id; bleed?: number; push?: number }
   /** A doom pronounced (an Inquisitor's): on whom, when its blow falls, how hard, in what colours. */
-  doom?: { target: string; at: number; power: number; look: string; /** the skill it is of (its show's) */ skill?: string }
+  doom?: { target: string; at: number; power: number; look: string; /** the skill it is of (its show's) */ skill?: string; /** its blow falls on every foe within so many cells of the doomed as well (a Living Bomb) */ radius?: number; element?: string; bleed?: number }
   /** The Five Sufferings laid in turn (an Avenger's third): on whom, and how many so far. */
   sufferTarget?: string
   sufferN?: number
@@ -1598,6 +1602,8 @@ export interface ActiveDef {
     | 'buff' | 'field' | 'detonate' | 'dash-strike' | 'leap' | 'summon' | 'command' | 'mark' | 'taunt' | 'ward' | 'rest'
     // a doom pronounced on a foe, its blow falling `ticks` later (an Inquisitor's)
     | 'doom'
+    // those one called spent where they stand, each a burst (a Bone Burst)
+    | 'sacrifice'
   /** Ticks before it can be cast again (10 a second). */
   cooldown: number
   power?: number
@@ -1624,16 +1630,36 @@ export interface ActiveDef {
    * Offering, a Sacrificer's cuts). */
   buff?: SkillPassive
   cost?: number
-  /** What a `field` lays (a hazard's type), on what pattern; a `summon`'s creature. */
+  /** What a `field` lays (a hazard's type), on what pattern; what a blast leaves on the cells it struck (a Comet's frozen
+   * ground); a `summon`'s creature (`cell`: set down `range` cells ahead, a Bait thrown). A `rain`'s way of falling: round
+   * the first foe ahead when none, `around` the caster, a `beam` poured down the way its caster faces now, a thing that
+   * `roll`s on the way it was sent, one that keeps over the foe it was called on (`follow`). */
   leaves?: string
-  pattern?: 'line' | 'square' | 'ring' | 'cell' | 'around'
+  pattern?: 'line' | 'square' | 'ring' | 'cell' | 'around' | 'beam' | 'roll' | 'follow'
   creature?: string
   /** The status a `detonate` ends for its blow (bleeding, burning, frozen). */
   status?: string
   /** Its blow is a sure critical (a Heartseeker, an Assassinate). */
   sure?: boolean
-  /** How far its blow drives the struck back (a Wind Arrow). */
+  /** How far its blow drives the struck back from the caster (a Gale Arrow); below zero, how far it draws the struck
+   * toward the caster instead, never onto it (a hook, a lodestone). One tagged `boss` is not moved. */
   push?: number
+  /** The share of the harm its blows do that mends the one who dealt them (a Soul Siphon, a Blood Lance). */
+  leech?: number
+  /** Ticks its caster goes unseen as it is cast, whatever its kind (a Decoy left behind). */
+  veil?: number
+  /** The share of each one's health it mends as it is cast, whatever its kind: the caster, and those who follow within 6
+   * cells (a Holy Nova, a Phoenix's flight). */
+  mends?: number
+  /** A `mend` that also ends what ails the mended (told to `cleanse`: content answers which). */
+  cleanse?: boolean
+  /** A `summon`'s creature draws the foes within so many cells onto itself as it comes: each is struck lightly by it (a
+   * Decoy, a Bait). */
+  lure?: number
+  /** A `summon`'s creature stays where it is set: it neither follows its caller nor acts (a Decoy, a Bait). */
+  stays?: boolean
+  /** Ticks between a `rain`'s volleys (10 when none). */
+  every?: number
   /** Ticks a `summon`'s creature takes to arrive before it acts (it rises out of the ground, steps out of a gate): 6 when none. */
   arrive?: number
   /** Cells off the caster a `summon`'s creatures stand, to either side of the facing first (a great body needs the room): beside the caster when none. */

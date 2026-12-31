@@ -46,6 +46,12 @@ export interface EntitySnap {
   overlays?: string[]
   /** The posture a status of its draws it in (its `pose`, POSES): the first it has. */
   pose?: string
+  /**
+   * What lies on it for now that is no status (a module's frame hook fills it; the classes module: actives.ts `aurasOf`),
+   * drawn on it while it stays: `ward:<look>:<skill>`, `buff:<look>:<skill>`, `mark:<look>:<skill>` (on the marked),
+   * `veil`, `haste`, `rally`, `guard`, `aim`, `envenom`.
+   */
+  auras?: string[]
   tags: string[]
   name: Text
   hp?: number

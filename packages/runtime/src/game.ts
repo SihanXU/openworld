@@ -7,6 +7,7 @@ import type { Engine, Entity, Game, GameDef, ItemInfo, Look, LookBodyDef, LookCo
 import type { ProfessionDef } from '@openworld/modules'
 import type { Catalog } from './assets/types.ts'
 import type { PanelFactory } from './ui/panels.ts'
+import type { AuraShow } from './render/fx/auras.ts'
 import type { Show } from './render/fx/shows.ts'
 
 type Words = { en: string; zh: string }
@@ -244,6 +245,12 @@ export interface ClientGame extends GameDef {
    * page as its scene starts, never by the engine's worker (they draw).
    */
   skillShows?: () => Promise<Record<string, Show>>
+  /**
+   * The game's own auras (render/fx/auras.ts, docs/skill-shows.md §8): what a ward, a buff or a mark of a skill is
+   * drawn as on the one it lies on while it stays, by the skill's id; a kind's by the kind (`veil`, `haste`). One with
+   * none is drawn by its kind's.
+   */
+  skillAuras?: () => Promise<Record<string, AuraShow>>
   looks: {
     table: LookTable
     slots: readonly string[]
