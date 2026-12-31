@@ -16,6 +16,7 @@ import { fillKeys, keys } from '@openworld/runtime/src/keymap.ts'
 import { skillPng } from '@openworld/runtime/src/ui/skillIcons.ts'
 import type { GamePanel, PanelContext } from '@openworld/runtime/src/ui/panels.ts'
 import { DUMMY_HP, skillAdvancement, trialCreatures, trialSkills, type TrialMode, type TrialOp } from '../trial.ts'
+import { TRIAL_WEAPONS } from '../trial-weapons.ts'
 import css from './trial.css?inline'
 import { useStyle } from './style.ts'
 
@@ -109,7 +110,7 @@ class TrialPanel implements GamePanel {
   private sig = ''
   private frame?: Frame
   /** The profession page's choice: a profession, a path (none: the first advancement only), the third, the skills learned. */
-  private pick = { profession: SKILL_PROFESSIONS[0].id, path: '' as string, third: true, learn: true }
+  private pick = { profession: SKILL_PROFESSIONS[0].id, path: '' as string, third: true, learn: true, sample: 1 }
   private mode: TrialMode = 'fight'
   private count = 1
   /** The skill bar's slot chosen, for the next skill clicked to go in. */
@@ -128,6 +129,7 @@ class TrialPanel implements GamePanel {
     const p = f?.player.props
     if (typeof p?.profession === 'string' && SKILL_PROFESSIONS.some((r) => r.id === p.profession)) {
       this.pick.profession = p.profession
+      this.pick.sample = TRIAL_WEAPONS[p.profession]?.find((w) => w.type === f?.player.held?.type)?.sample ?? 1
       this.pick.path = typeof p.path === 'string' ? p.path : ''
       this.pick.third = Number(p.advancement ?? 1) >= 3 || !p.path
     }
@@ -139,7 +141,7 @@ class TrialPanel implements GamePanel {
     this.frame = f
     const me = f.player
     const called = f.entities.filter((e) => e.tags.includes('trial:called'))
-    const sig = JSON.stringify([locale.value, this.tab, this.pick, this.mode, this.count, this.slot, this.note, me.props.profession, me.props.path, me.props.advancement, me.props.invulnerable, me.skills.length, me.skillbar.map((s) => s?.id ?? null), me.actives.map((a) => a.id), called.length])
+    const sig = JSON.stringify([locale.value, this.tab, this.pick, this.mode, this.count, this.slot, this.note, me.props.profession, me.props.path, me.props.advancement, me.props.invulnerable, me.held?.type, me.skills.length, me.skillbar.map((s) => s?.id ?? null), me.actives.map((a) => a.id), called.length])
     if (sig === this.sig) return
     this.sig = sig
     const zh = locale.value === 'zh'
@@ -172,6 +174,38 @@ class TrialPanel implements GamePanel {
     return this.toolPage(f)
   }
 
+  private weaponRow(f: Frame): string {
+    const zh = locale.value === 'zh'
+    const { profession, sample } = this.pick
+    const line = TRIAL_WEAPONS[profession]
+    const live = line.some((w) => w.type === f.player.held?.type)
+    const hint = live
+      ? L('Click to swap. Skills and cooldowns stay.', '点击即换，保留加点、技能栏和冷却。')
+      : L('Choose a weapon, then apply the profession.', '先选武器，再点「应用」切换职业。')
+    const selected = line[sample - 1]
+    const note = selected.picture.burst
+      ? L('Three jets, one hit. Recoil leaves your feet planted.', '三管错峰喷焰，一轮普攻计一次命中。后坐不移位。')
+      : selected.picture.swing === 'recoil'
+        ? L('Cradle, level and fire once. Shooting talents still apply.', '斜抱手铳，抬平单发。沿用射术天赋。')
+        : selected.picture.swing === 'shoot'
+          ? L('One press nocks, draws and releases the arrow.', '点击一次完成搭箭、拉弦和松弦。')
+          : selected.picture.swing === 'seal'
+            ? L('Hold the cross upright. The seal strikes one cell ahead.', '直立捧持十字架，向前方一格施印。')
+            : profession === 'mage'
+              ? L('Ice and fire staves keep their element. Neutral staves can attune.', '霜冠属冰，烬心属火。其余法杖可用元素亲和。')
+              : L('All five samples share the same base power.', '这五件试用武器的基础威力相同。')
+    const aim = profession === 'ranger' || profession === 'mage'
+      ? L('Aim at any angle. Hold to follow the pointer. Amber marks an obstruction.', '鼠标可斜瞄，按住左键随指针射击。橙色短线表示受阻。')
+      : undefined
+    return `<h3>${zh ? '2 · 主手试装（编号与暂名仅供选稿）' : '2 · Trial weapons (working names and numbers)'}</h3>
+      <div class="tr-row tr-weapons">${line.map(({ picture: d, name, sample: n }) => {
+        const label = (zh ? '试样 ' : 'Sample ') + n
+        const style = `background-image:url('${esc(assetUrl(d.img))}');background-position:-${d.x * 2}px -${d.y * 2}px`
+        return `<button data-sample="${n}" class="tr-card${n === sample ? ' on' : ''}" aria-pressed="${n === sample}"><i aria-hidden="true" style="${style}"></i><span><small>${label}</small><b>${say(name)}</b></span></button>`
+      }).join('')}</div>
+      <p class="tr-small">${say(hint)} ${say(note)}${aim ? ' ' + say(aim) : ''}</p>`
+  }
+
   private professionPage(f: Frame): string {
     const zh = locale.value === 'zh'
     const role = SKILL_PROFESSIONS.find((r) => r.id === this.pick.profession)!
@@ -186,7 +220,8 @@ class TrialPanel implements GamePanel {
     const actives = f.player.actives.map((a) => SKILL_BY_ID.get(a.id)).filter((s): s is SkillDef => !!s)
     return `<h3>${zh ? '1 · 职业' : '1 · Profession'}</h3>
       <div class="tr-row tr-roles">${SKILL_PROFESSIONS.map((r) => card(`data-role="${r.id}"`, r.id === role.id, r.icon, r.name)).join('')}</div>
-      <h3>${zh ? '2 · 二转分支' : '2 · Path (second advancement)'}</h3>
+      ${this.weaponRow(f)}
+      <h3>${zh ? '3 · 二转分支' : '3 · Path (second advancement)'}</h3>
       <div class="tr-row tr-paths">${card('data-path=""', !path, role.icon, L('First advancement only', '只做一转'), L('The profession\'s own tree.', '只有本职业的一转技能树。'))}${paths.map((x) => card(`data-path="${x.id}"`, x.id === path?.id, x.icon ?? role.icon, x.name, x.doc)).join('')}</div>
       <div class="tr-opts">
         <label class="${path ? '' : 'off'}"><input type="checkbox" data-third ${this.pick.third ? 'checked' : ''} ${path ? '' : 'disabled'}> ${zh ? '三转' : 'Third advancement'}${third ? ` · ${say(third)}` : ''}</label>
@@ -194,7 +229,7 @@ class TrialPanel implements GamePanel {
         <button class="primary tr-apply" data-apply>${zh ? `应用 · ${own.length} 个技能` : `Apply · ${own.length} skills`}</button>
       </div>
       <p class="tr-small">${zh ? '应用后：换上这个职业的武器和副手，等级 20，所有技能点重置；不勾"学满"就只给技能点，自己在技能树（K）里加。' : 'Applying hands over its weapon and off-hand piece at level 20, every point given back; unticked, the points are given to spend in the skill tree (K) yourself.'}</p>
-      <h3>${zh ? '3 · 技能栏' : '3 · Skill bar'}</h3>
+      <h3>${zh ? '4 · 技能栏' : '4 · Skill bar'}</h3>
       <p class="tr-small">${esc(castKeys(zh ? '先点一格，再点技能放进去。施放：{key:bars} 切到技能栏，再按 {key:casts}。' : 'Pick a slot, then a skill. To cast, {key:bars} turns the numbers to the bar, then {key:casts}.', zh))}</p>
       <div class="tr-bar">${bar.map((s, i) => {
         const def = s && SKILL_BY_ID.get(s.id)
@@ -263,13 +298,29 @@ class TrialPanel implements GamePanel {
     const redraw = () => ((this.sig = ''), this.frame && this.render(this.frame))
     on('[data-close]', () => this.ctx.close())
     on('[data-tab]', (el) => ((this.tab = el.dataset.tab as Tab), (this.note = ''), redraw()))
-    on('[data-role]', (el) => ((this.pick.profession = el.dataset.role!), (this.pick.path = ''), redraw()))
+    on('[data-role]', (el) => {
+      const id = el.dataset.role!
+      this.pick.profession = id
+      this.pick.path = ''
+      this.pick.sample = TRIAL_WEAPONS[id].find((w) => w.type === this.frame?.player.held?.type)?.sample ?? 1
+      this.note = ''
+      redraw()
+    })
+    on('[data-sample]', (el) => {
+      const id = this.pick.profession, sample = Number(el.dataset.sample)
+      this.pick.sample = sample
+      if (TRIAL_WEAPONS[id].some((w) => w.type === this.frame?.player.held?.type)) {
+        this.act({ op: 'weapon', id, sample }, '')
+      } else redraw()
+    })
     on('[data-path]', (el) => ((this.pick.path = el.dataset.path!), redraw()))
     host.querySelector<HTMLInputElement>('[data-third]')?.addEventListener('change', (e) => ((this.pick.third = (e.target as HTMLInputElement).checked), redraw()))
     host.querySelector<HTMLInputElement>('[data-learn]')?.addEventListener('change', (e) => ((this.pick.learn = (e.target as HTMLInputElement).checked), redraw()))
     on('[data-apply]', () => {
-      const { profession, path, third, learn } = this.pick
-      this.act({ op: 'profession', id: profession, ...(path && { path }), tier: !path ? 1 : third ? 3 : 2, learn }, castKeys(zh ? '已应用。技能已放进技能栏：{key:bars} 切到技能栏，再按 {key:casts} 施放。' : 'Done. The skills are on the bar: {key:bars}, then {key:casts} to cast.', zh))
+      const { profession, path, third, learn, sample } = this.pick
+      this.act({ op: 'profession', id: profession, ...(path && { path }), tier: !path ? 1 : third ? 3 : 2, learn, sample }, learn
+        ? castKeys(zh ? '已应用。按 {key:bars} 切到技能栏，按 {key:casts} 施放。' : 'Skills ready. Press {key:bars} for the bar and {key:casts} to cast.', zh)
+        : zh ? '已应用。打开技能树分配点数。' : 'Open the skill tree to spend your points.')
     })
     on('[data-slot]', (el) => ((this.slot = Number(el.dataset.slot)), redraw()))
     on('[data-skill]', (el) => {

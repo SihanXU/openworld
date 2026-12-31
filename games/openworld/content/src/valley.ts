@@ -19,6 +19,7 @@ interface Thing {
 /** A place laid over a wild cell. */
 export interface ValleyPlace {
   name: Text
+  music?: string
   /** What the ground grows, in place of the recipe's (wild.ts Recipe.growth): a quieter ground round the scene. */
   growth?: [string, number][]
   /** The ground's patches, in place of the recipe's (none: the scene is the only feature). */
@@ -83,6 +84,7 @@ export const VALLEY: Record<string, ValleyPlace> = {
   },
   // west of Millbrook: its fields, the hay in, a scarecrow over the furrows, the cart left at the track's end
   '4,5': {
+    music: 'mill_fields',
     name: L("Millbrook's Fields", '水车磨坊的田地'),
     floor: '.',
     at: [8, 7],
@@ -106,6 +108,7 @@ export const VALLEY: Record<string, ValleyPlace> = {
   // between the mill, the grassland and the dell: where the ways cross, a signpost, a bench, a lantern for the dark
   '5,6': {
     name: L('The Wayside', '路口'),
+    music: 'wayside',
     floor: '.',
     at: [18, 13],
     crossroads: true,
@@ -126,6 +129,7 @@ export const VALLEY: Record<string, ValleyPlace> = {
   },
   // the Westwood: a hunter's camp in a glade
   '4,6': {
+    music: 'westwood',
     name: L("Westwood: the Hunter's Camp", '西林·猎人营地'),
     floor: '.',
     at: [13, 9],
@@ -149,6 +153,7 @@ export const VALLEY: Record<string, ValleyPlace> = {
   },
   // the Westwood: a still pool under the trees, reeds and a ring of mushrooms
   '4,7': {
+    music: 'westwood',
     name: L('Westwood: the Still Pool', '西林·静水潭'),
     floor: '.',
     at: [12, 8],
@@ -169,6 +174,7 @@ export const VALLEY: Record<string, ValleyPlace> = {
   },
   // the Westwood: a giant fallen across the glade it made, its wood for the taking, moss on it
   '4,8': {
+    music: 'westwood',
     name: L('Westwood: the Fallen Giant', '西林·倒下的巨木'),
     floor: '.',
     at: [12, 9],
@@ -188,6 +194,7 @@ export const VALLEY: Record<string, ValleyPlace> = {
   },
   // the Westwood: a woodsman buried where he worked, flowers on him
   '5,8': {
+    music: 'westwood',
     name: L("Westwood: the Woodsman's Grave", '西林·樵夫之墓'),
     floor: '.',
     at: [15, 10],
@@ -205,6 +212,7 @@ export const VALLEY: Record<string, ValleyPlace> = {
   },
   // the Westwood's edge, over the hollow: a shelter left in a hurry, what was in it still there
   '5,9': {
+    music: 'westwood',
     name: L("Westwood: the Abandoned Shelter", '西林·废弃的棚子'),
     floor: '.',
     at: [14, 9],

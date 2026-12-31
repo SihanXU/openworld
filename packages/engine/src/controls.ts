@@ -33,6 +33,7 @@ import type { Engine } from './engine.ts'
 import { NO_EXPIRY, isBuilt, type Writer } from './world.ts'
 import { FIGHT_TICKS, type Aim, type Dir, type Entity, type Id, type LessonInput, type Place, type Plan, type Pos, type PropValue, type Recipe, type Ref, type Sin, type SkillDef, type Text, type Verb } from './types.ts'
 import { cannotLearn, skillsOf } from './progression.ts'
+import { canAim, shotFacing, shotStep } from './aim.ts'
 import { OFFHAND, isTool, weaponOf } from './blows.ts'
 
 /** The inputs (design.md §5.2): the acts' own (a plan's key), and the two clicks that make one of them: the left's `primary`, the right's `secondary`. */
@@ -86,6 +87,8 @@ const GENERIC: Record<string, Text> = {
   cast: { en: 'Cast {instrument}', zh: '施放{instrument}' },
   // in a fight (design.md §5.2): a swing where nothing is struck, and an experiment left for later
   swing: { en: 'Swing {instrument}', zh: '挥动{instrument}' },
+  shoot: { en: 'Shoot with {instrument}', zh: '用{instrument}射击' },
+  seal: { en: 'Raise {instrument} to cast a seal', zh: '举起{instrument}施印' },
   punchAir: { en: 'Punch', zh: '挥拳' },
   notInFight: { en: 'Not mid-fight', zh: '战斗中不尝试' },
 }
@@ -135,7 +138,7 @@ export class Controls {
    * pointer, the place in front — the keyboard alone plays. Use on oneself (`self`) is always on oneself.
    * `pointed`: the spot is the pointer's own.
    */
-  aim(at?: Aim, key?: Key): { at: Pos; stack?: Ref[]; pointed?: boolean } | undefined {
+  aim(at?: Aim, key?: Key): { at: Pos; stack?: Ref[]; pointed?: boolean; shotAt?: Pos } | undefined {
     const w = this.w
     const p = this.me
     const pos = w.posOf(p)
@@ -146,6 +149,28 @@ export class Controls {
       return front && { at: front }
     }
     if (at.stack?.[0]?.e === p.id) return { at: pos, pointed: true }
+    // A shot into open air may have no use rule at its destination. Keep
+    // the true pointer bearing, even when the cursor lies beyond bow range.
+    if (key === 'primary' && Number.isSafeInteger(at.x) && Number.isSafeInteger(at.y)) {
+      const weapon = weaponOf(w, p)
+      if (canAim(w, weapon) && (p.held === weapon?.id || !p.held)) {
+        at = this.shotCell(at)
+        const range = this.eng.reachOf('use', p, undefined, weapon) ?? 1
+        const dx = at.x - pos.x, dy = at.y - pos.y
+        const distance = Math.max(Math.abs(dx), Math.abs(dy))
+        const shotAt = { ...pos, x: at.x, y: at.y }
+        // A large actor's near edge can be in range with its anchor beyond it.
+        // Keep that choice so cover blocks the shot instead of taking it.
+        const subject = w.get(at.stack?.[0]?.e)
+        const reachable = distance <= range || (subject && w.isAgent(subject) && (w.distance(pos, subject) ?? Infinity) <= range)
+        if (reachable && w.inBounds(pos.map, at.x, at.y)) return { at: shotAt, stack: at.stack, pointed: true }
+        for (let i = Math.min(Math.floor(range), distance); i > 0; i--) {
+          const [x, y] = shotStep([dx, dy], i)
+          if (w.inBounds(pos.map, pos.x + x, pos.y + y)) return { at: { ...pos, x: pos.x + x, y: pos.y + y }, shotAt }
+        }
+        return { at: pos }
+      }
+    }
     if (this.reachable(at)) return { at: { ...pos, x: at.x, y: at.y }, stack: at.stack, pointed: true }
     // beyond every input's reach: step back along the line to the pointer until a spot is reached
     const dx = at.x - pos.x
@@ -170,6 +195,16 @@ export class Controls {
     return (['hands', 'take', 'put', 'use'] as const).some((k) => this.planAt(k, here, at.stack))
   }
 
+  /** A head or raised arm can be over the tile behind its owner. Resolve
+   * the foremost actor's base before testing range or calculating slope. */
+  shotCell(at: Aim): Aim {
+    const w = this.w
+    const subject = w.get(at.stack?.[0]?.e)
+    const base = subject && w.isAgent(subject) && w.posOf(subject)
+    const pos = w.posOf(this.me)
+    return base && base.map === pos?.map && (base.z ?? 0) === (pos.z ?? 0) ? { ...at, x: base.x, y: base.y } : at
+  }
+
   /** Turn the player toward a tile (the general direction). */
   face(at: Pos): void {
     const w = this.w
@@ -179,8 +214,7 @@ export class Controls {
     const dx = at.x - pos.x
     const dy = at.y - pos.y
     if (!dx && !dy) return
-    const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
-    p.facing = dir
+    p.facing = shotFacing([dx, dy])
   }
 
   // ---------------------------------------------------------------- the layers of a tile
@@ -380,8 +414,8 @@ export class Controls {
     const reach = this.eng.reachOf('use', p, this.entity(target), heldE ?? main) ?? 1
     const here = w.posOf(p)
     const there = w.posOf(this.entity(target))
-    // a blow from afar flies along a row or a column (a bolt, an arrow)
-    const aligned = !here || !there || here.x === there.x || here.y === there.y
+    // Long melee weapons still thrust along a row or column.
+    const aligned = canAim(w, heldE ?? main) || !here || !there || here.x === there.x || here.y === there.y
     if (!this.reaches('use', target, held ?? (main && { e: main.id }))) return undefined
     if (heldE) {
       const pure = this.pureWeapon(heldE)
@@ -546,6 +580,8 @@ export class Controls {
     const made = this.plan(key, aim, layer)
     const p = layer === undefined && made?.key === 'hands' && !made.unknown && !made.changes && this.underfoot(made.target) ? undefined : made
     if (!shown || !('e' in shown) || (p && 'e' in p.target && p.target.e === shown.e)) return p
+    // A fast change of aim must not lock the next shot to the old hover.
+    if (key === 'primary' && aim && canAim(this.w, weaponOf(this.w, this.me))) return p
     const e = this.w.get(shown.e)
     const at = e && this.w.isAgent(e) && e.id !== this.meId ? this.w.posOf(e) : undefined
     if (!at) return p
@@ -630,7 +666,10 @@ export class Controls {
     this.bare = !held
     this.swinging = true
     try {
-      if (fight)
+      // Never pull a shot sideways onto a foe beside the clicked lane.
+      const aimed = canAim(w, held ?? weaponOf(w, this.me))
+      if (aimed && a.shotAt) return { ...this.whiff(a.at), shotAt: a.shotAt }
+      if (fight && !aimed)
         for (const foe of this.foesNear(a.at)) {
           const plan = this.planOn('use', w.posOf(foe)!, { e: foe.id })
           if (plan?.attack) return plan
@@ -649,7 +688,7 @@ export class Controls {
         const tried = !!plan?.unknown && !bodies.includes(r) && (fight || (!!held && this.pureWeapon(held) && this.ground(r)))
         if (plan && !tried) return plan
       }
-      return fight || (held && this.pureWeapon(held)) ? this.whiff(a.at) : undefined
+      return fight || aimed || (held && this.pureWeapon(held)) ? this.whiff(a.at) : undefined
     } finally {
       this.bare = false
       this.swinging = false
@@ -679,7 +718,8 @@ export class Controls {
     const weapon = weaponOf(w, p)
     const instrument = weapon ? { e: weapon.id } : undefined
     const target = w.cellRef(at.map, at.x, at.y, w.posOf(p)?.z ?? 0)
-    const plan: Plan = { key: 'use', at, verb: 'use', target, instrument, attack: true, whiff: true, changes: true, label: weapon ? this.label(GENERIC.swing, target, instrument) : GENERIC.punchAir }
+    const action = weapon && w.hasTag(weapon, 'ranged') ? GENERIC.shoot : weapon && w.hasTag(weapon, 'profession:cleric') && w.hasTag(weapon, 'holy') ? GENERIC.seal : GENERIC.swing
+    const plan: Plan = { key: 'use', at, verb: 'use', target, instrument, attack: true, whiff: true, changes: true, label: weapon ? this.label(action, target, instrument) : GENERIC.punchAir }
     const why = weapon && this.eng.combat.refuses(p, weapon, 'aim')
     if (why) plan.label = why
     return plan
@@ -728,7 +768,7 @@ export class Controls {
   private sinOf(plan: Plan): Sin | undefined {
     const p = this.me
     // (a swing at the air weighs by the body on its way, if any)
-    if (plan.attack) return this.eng.blowGuilt(p, plan.whiff ? undefined : plan.target, plan.whiff)
+    if (plan.attack) return this.eng.blowGuilt(p, plan.whiff ? undefined : plan.target, plan.whiff, plan.shotAt ?? (plan.whiff ? plan.at : undefined))
     if (!plan.verb) return undefined
     return this.eng.guilt(plan.verb, p.id, plan.target, { instrument: plan.instrument ?? null })
   }
@@ -801,22 +841,27 @@ export class Controls {
   }
 
   /**
-   * The attack key: a blow in the facing direction (the engine's cooldown paces a held key) — asked first where it
+   * The attack key: a blow along the facing, or along the pointer for a ranged weapon. Asked first where it
    * would weigh on one's conscience (someone who has not fought one, a neighbour's door), as any act is (run).
    */
-  strike(): void {
+  strike(aim?: Aim): void {
     const w = this.w
     const p = this.me
     if (this.eng.busy(p) || !this.allows('use')) return
-    const sin = this.eng.ready('atk:' + p.id) ? this.eng.blowGuilt(p) : undefined
+    const pos = aim && w.posOf(p)
+    const towards = pos && aim && canAim(w, weaponOf(w, p)) ? { ...pos, x: aim.x, y: aim.y } : undefined
+    if (towards && this.eng.ready('atk:' + p.id)) this.face(towards)
+    const sin = this.eng.ready('atk:' + p.id) ? this.eng.blowGuilt(p, undefined, false, towards) : undefined
     const at = sin && w.refPos(sin.target)
     if (sin && at && this.actor) return this.declined()
     if (sin && at) {
-      const plan: Plan = { key: 'use', at, verb: 'use', target: sin.target, attack: true, label: this.label(GENERIC.attack, sin.target) }
+      // Keep the exact ray as well as the consented target. Aiming afresh
+      // at the first body can round an intermediate step to a different cell.
+      const plan: Plan = { key: 'use', at, verb: 'use', target: sin.target, attack: true, shotAt: towards, label: this.label(GENERIC.attack, sin.target) }
       w.state.question = { text: this.label(GENERIC.attackAsk, sin.target), plan, sin: { deeds: sin.deeds, toll: sin.toll } }
       return
     }
-    this.eng.playerAttack(undefined, false, this.actor)
+    this.eng.playerAttack(undefined, false, this.actor, towards)
   }
 
   /** Run a plan: a blow, or the act (unless it must ask first). Returns the container to open, if any. */
@@ -841,7 +886,7 @@ export class Controls {
       }
     }
     if (plan.attack) {
-      eng.playerAttack(plan.whiff ? undefined : plan.target, plan.whiff, this.actor)
+      eng.playerAttack(plan.whiff ? undefined : plan.target, plan.whiff, this.actor, plan.shotAt ?? (plan.whiff ? plan.at : undefined))
       return {}
     }
     // a container left open: just show its panel
@@ -1068,7 +1113,18 @@ export class Controls {
         slots[free] = k
         slotItems[free] = missing.map((e) => e.id)
         for (const e of missing) assigned.add(e.id)
-      } else if (here) for (const e of missing) this.posture(e, { on: 'tile', ...here })
+      } else if (here) {
+        for (const e of missing) this.posture(e, { on: 'tile', ...here })
+        if (p.id !== w.player.id) continue
+        // A normal HUD message would expire while the player is still reading the scene.
+        const item = { e: missing[0]!.id }
+        const text = {
+          en: `Bag full. Make room and pick up ${this.eng.nameOf(item, 'en')} at your feet.`,
+          zh: `背包已满，${this.eng.nameOf(item, 'zh')}落在了脚下。腾出空格后即可拾取。`,
+        }
+        if (w.scene && w.story) (w.story.pendingDrops ??= []).push(text)
+        else w.fx.push({ t: 'log', tone: 'warn', text })
+      }
     }
     // the hand holds one of the selected stack (or nothing)
     const want = slots[p.selected]

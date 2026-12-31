@@ -46,7 +46,11 @@ export function imagePaths(c: Catalog): string[] {
 
 export function preloadCatalog(scene: Phaser.Scene, c: Catalog): void {
   for (const p of imagePaths(c)) if (!scene.textures.exists(p)) scene.load.image(p, assetUrl(p))
-  // sounds and music load lazily, on first use (the game starts on the images alone)
+  // Keep the first timed cue in sync, even on a cold cache.
+  for (const name of c.preloadSfx ?? []) {
+    const path = c.sfx[name]
+    if (path && !scene.cache.audio.exists('sfx:' + name)) scene.load.audio('sfx:' + name, assetUrl(path))
+  }
 }
 
 /** Assemble authored atlas strips in their original projection; entities retain one movable sprite. */

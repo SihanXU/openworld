@@ -10,15 +10,17 @@
 //   trunk / base / feet at (ax, ay) and overhang upwards (and sideways, for 2-3 tile wide art).
 // - UI SpriteDefs use (0, 0) (top-left) — they are screen-space pieces.
 
-import { LSW_FLOOR, LSW_STAIRS, LSW_WALL, type ActorDef, type Catalog, type FxDef, type PrefabDef, type SpriteDef } from '@openworld/runtime/src/assets/types.ts'
+import { LSW_FLOOR, LSW_STAIRS, LSW_WALL, type ActorDef, type Catalog, type FxDef, type MusicCue, type PrefabDef, type SpriteDef } from '@openworld/runtime/src/assets/types.ts'
 import { SIN_ACTORS, SIN_FX } from '@openworld/runtime/src/assets/bosses.ts'
 import { SLATE, type ReliefPalette } from '@openworld/runtime/src/assets/relief.ts'
 import FACES from './faces.json'
 import BUILDINGS_JSON from './buildings.json'
 import LOUDNESS from './loudness.json'
 import { ITEM_ICONS } from './itemIcons.ts'
+import { weaponSamples } from '@openworld/runtime/src/render/fx/weapon-sound.ts'
+import { fieldVoices } from './weapon-sounds.ts'
 import { CROP_FIXTURES, CROP_ITEMS, FLOWER_FIXTURES, FLOWER_ITEMS } from './crops.ts'
-import { CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, CHAPTER_TWO, FINALE, SET_PIECES } from '@openworld-game/content'
+import { CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, CHAPTER_TWO, FINALE, SET_PIECES, VALLEY, wildId } from '@openworld-game/content'
 
 // ---------------------------------------------------------------------------------------------
 // Sheet paths
@@ -219,6 +221,15 @@ const M = (name: string) => `${MUS}${name}.ogg`
 /** A piece of 喵法自然's music for the game Depersonalization (the README's credits) by its number in their collection:
  * the first three taken were encoded as Ogg Vorbis, the rest kept as the AAC they came in. */
 const DP = (n: number) => `own/Audio/Musics/depersonalization-${String(n).padStart(2, '0')}.${n === 22 || n === 23 || n === 26 ? 'ogg' : 'm4a'}`
+
+// A regional daytime theme inherits the surrounding playlist at dawn, dusk, night and in wet weather.
+function outsideDaylight(base: string): MusicCue['at'] {
+  return { dawn: base, dusk: base, night: base, rain: base, storm: base, snow: base, fog: base }
+}
+
+function daylight(track: number, volume: number): MusicCue {
+  return { tracks: [DP(track)], volume, rest: [60, 120], at: outsideDaylight('field') }
+}
 
 /** The Holy City's built ground (docs/showcase.md §3.5): its terraces, quays and walls in the pale warm limestone of its
  * buildings (tools/src/art/arch/materials.ts `s`), not the hills' slate. */
@@ -853,28 +864,28 @@ export const CATALOG: Catalog = {
     // The common gear, weapons and worn pieces alike, is the project's own (tools/src/art/gear-icons.ts): one family
     // with the sets' pieces, drawn from the same shapes. A weapon's swing (scene.ts swingWeapon): the sword sweeps, the
     // bow shoots, the staff points — and as its icon lies on the diagonal, the pack's upright sprite is what the hand holds.
-    'item:sword': { ...gear('Sword'), swing: 'sweep', hand: icon('Items/Weapons/Sword2/Sprite.png', 6, 15) },
+    'item:sword': { ...gear('Sword'), voice: fieldVoices.sword, swing: 'sweep', hand: icon('Items/Weapons/Sword2/Sprite.png', 6, 15) },
     // the swordsman's katana and its scabbard (tools/src/art/swordsman.ts): the blade points up, as a sword's
-    'item:katana': { ...icon('lsw/Items/Katana.png', 16, 16), swing: 'sweep' },
+    'item:katana': { ...icon('lsw/Items/Katana.png', 16, 16), swing: 'sweep', carry: 'blade' },
     'item:scabbard': icon('lsw/Items/Scabbard.png', 16, 16),
-    // the cleric's cross and rosary (tools/src/art/cleric.ts): the cross swung as a mace is
-    'item:cross': { ...icon('lsw/Items/Cross.png', 16, 16), swing: 'sweep' },
+    // The cleric presents the cross upright, then sends the seal one cell ahead.
+    'item:cross': { ...icon('lsw/Items/Cross.png', 16, 16), swing: 'seal' },
     'item:rosary': icon('lsw/Items/Rosary.png', 16, 16),
     // the professions' other off-hand pieces, each its own (tools/src/art/offhands.ts)
     'item:parrying_dagger': icon('lsw/Items/ParryingDagger.png', 16, 16),
     'item:quiver': icon('lsw/Items/Quiver.png', 16, 16),
     'item:tome': icon('lsw/Items/Tome.png', 16, 16),
-    'item:dagger': gear('Dagger'),
-    'item:axe': gear('Axe'),
-    'item:club': gear('Club'),
-    'item:mace': gear('Mace'),
-    'item:warhammer': gear('Warhammer'),
+    'item:dagger': { ...gear('Dagger'), swing: 'sweep', carry: 'knife', hand: { ...icon('lsw/Items/TrialHands.png', 16, 16), y: 32 } },
+    'item:axe': { ...gear('Axe'), voice: fieldVoices.axe },
+    'item:club': { ...gear('Club'), voice: fieldVoices.club },
+    'item:mace': { ...gear('Mace'), voice: fieldVoices.mace },
+    'item:warhammer': { ...gear('Warhammer'), voice: fieldVoices.warhammer },
     'item:hammer': icon('Items/Tool/Hammer.png', 16, 16),
-    'item:spear': gear('Spear'),
+    'item:spear': { ...gear('Spear'), voice: fieldVoices.spear },
     // the project's own (tools/src/art/gear.ts): the pack's bow is its in-hand arc, which reads as a bowl
     'item:bow': { ...icon('lsw/Items/Bow.png', 16, 16), swing: 'shoot' },
-    'item:wand': gear('Wand'),
-    'item:staff': { ...gear('Staff'), swing: 'point', hand: icon('Items/Weapons/MagicWand/Sprite.png', 5, 18) },
+    'item:wand': { ...gear('Wand'), voice: fieldVoices.wand },
+    'item:staff': { ...gear('Staff'), swing: 'point', carry: 'staff', hand: icon('Items/Weapons/MagicWand/Sprite.png', 5, 18) },
     'item:helmet': gear('Helmet'),
     'item:hat': gear('Hat'),
     'item:hood': gear('Hood'),
@@ -1005,7 +1016,7 @@ export const CATALOG: Catalog = {
     'item:holy_wood': icon('lsw/Items/HolyWood.png', 16, 16),
     'item:ferry_coin': icon('lsw/Items/FerryCoin.png', 16, 16),
     'item:jory_kite': icon('lsw/Items/JoryKite.png', 16, 16),
-    'item:holy_lance': icon('lsw/Items/HolyLance.png', 16, 16),
+    'item:holy_lance': { ...icon('lsw/Items/HolyLance.png', 16, 16), voice: fieldVoices.holy_lance },
     'item:oath_thorn': icon('lsw/Items/OathThorn.png', 16, 16),
     // an ingot (life.ts): the project's own (tools/src/art/skill-life-smithing.ts)
     'item:ingot': icon('lsw/Items/Ingot.png', 16, 16),
@@ -1180,6 +1191,7 @@ export const CATALOG: Catalog = {
     'bolt:none': fx('Projectile/ShurikenMagic.png', 16, 16, 2, 12),
     // what a weapon looses instead of a bolt (its `missile` prop): a bow's arrow, head to the right
     'missile:arrow': fx('Projectile/Arrow.png', 13, 5, 1, 1),
+    'missile:pellet': { img: 'lsw/Items/Pellet.png', fw: 6, fh: 3, frames: 1, fps: 1 },
     // a thrown knife (Throwing Knives): the pack's kunai, point to the right
     'missile:knife': fx('Projectile/Kunai.png', 14, 5, 1, 1),
     // Status overlays (loop). Particle/Fire has 12 shrinking flames; the first 5 loop as a flicker.
@@ -1255,14 +1267,22 @@ export const CATALOG: Catalog = {
   // file is levelled by its measured loudness (loudness.json, `npm run loudness`). The places play 喵法自然's soft
   // pieces; the pack's 8-bit ones are left to fights, bosses and scenes.
   music: {
-    firstlight_route_night: { tracks: [DP(22)], enterImmediately: true },
-    hollow_route_night: { tracks: [DP(23)], enterImmediately: true },
-    cloudtop_route: { like: 'cloudtop', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
+    firstlight_route_night: { tracks: [DP(22)], volume: 0.4, enterImmediately: true },
+    hollow_route_night: { tracks: [DP(23)], volume: 0.38, enterImmediately: true },
+    cloudtop_route: { tracks: [DP(43)], volume: 0.38, rest: [60, 120], ignoreWeather: true, at: { night: 'firstlight_route_night' } },
     firstlight_route: { like: 'firstlight', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
-    dawnhill_route: { like: 'field', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
-    ford_route: { like: 'ford', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
-    woundstone_foot: { like: 'field', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
-    dusklea: { like: 'field', ignoreWeather: true, at: { night: 'hollow_route_night' } },
+    village_afterglow: { tracks: ['own/Audio/Musics/village-afterglow.ogg'], volume: 0.45, rest: [45, 90] },
+    dawnhill_route: { like: 'village_afterglow', ignoreWeather: true, at: { night: 'firstlight_route_night' } },
+    wayside: { like: 'village_afterglow', at: { night: 'field_night' } },
+    ford_route: { tracks: [DP(39)], volume: 0.35, rest: [60, 120], ignoreWeather: true, at: { night: 'firstlight_route_night' } },
+    woundstone_foot: { tracks: [DP(37)], volume: 0.4, rest: [60, 120], ignoreWeather: true, at: { night: 'firstlight_route_night' } },
+    pastoral: { tracks: [DP(18)], volume: 0.36, rest: [60, 120] },
+    dusklea: { like: 'pastoral', ignoreWeather: true, at: { night: 'hollow_route_night' } },
+    mill_fields: { like: 'pastoral', at: { night: 'field_night' } },
+    westwood: { tracks: [DP(38)], volume: 0.32, rest: [60, 120], at: { night: 'field_night' } },
+    charcoal_dell: { like: 'westwood', at: { night: 'dark_forest' } },
+    reed_bend: { like: 'river' },
+    soft_rain: { tracks: [DP(5)], volume: 0.18, rest: [90, 150], enterImmediately: true },
     hushwood: { like: 'forest', ignoreWeather: true, at: { night: 'hollow_route_night' } },
     thornwood_hollow: { like: 'hollow', ignoreWeather: true, at: { night: 'hollow_route_night' } },
     // the title: its own pieces, whatever place shows behind it: a music box's loneliness, a memory past mending
@@ -1270,51 +1290,64 @@ export const CATALOG: Catalog = {
     // waking on Cloudtop: a starlit emptiness, wonder and loneliness in the snow
     cloudtop: { tracks: [DP(23), DP(38)], rest: [45, 120], at: { night: 'field_night', storm: 'storm' } },
     // the wilds: a piece now and then, long rests between (Breath of the Wild, Minecraft)
-    field: { tracks: [DP(18), DP(39)], rest: [60, 150], at: { dawn: 'field_dawn', dusk: 'field_dusk', night: 'field_night', rain: 'field_rain', storm: 'storm' } },
-    field_dawn: { tracks: [DP(22), DP(17)], rest: [45, 110] },
-    field_dusk: { tracks: [DP(37), DP(11)], rest: [50, 120] },
-    field_night: { tracks: [DP(24), DP(43)], rest: [90, 200] },
-    field_rain: { tracks: [DP(5), DP(11)], rest: [60, 140] },
-    storm: { tracks: [DP(5), DP(24)], rest: [20, 60] },
+    snowfield: daylight(20, 0.24),
+    marsh: daylight(8, 0.29),
+    march: daylight(45, 0.32),
+    salt_flats: daylight(34, 0.31),
+    white_heights: daylight(23, 0.31),
+    holy_streets: daylight(13, 0.35),
+    holy_square: { like: 'holy_streets', at: outsideDaylight('village') },
+    haven_waters: daylight(43, 0.29),
+    field: { tracks: [DP(18), DP(37), DP(39)], volume: 0.4, rest: [60, 150], at: { dawn: 'field_dawn', dusk: 'field_dusk', night: 'field_night', rain: 'field_rain', storm: 'storm' } },
+    field_dawn: { tracks: [DP(22), DP(18)], volume: 0.35, rest: [45, 110] },
+    field_dusk: { tracks: [DP(38), DP(11)], volume: 0.34, rest: [50, 120] },
+    field_night: { tracks: [DP(24), DP(43)], volume: 0.27, rest: [90, 200] },
+    field_rain: { like: 'soft_rain' },
+    storm: { like: 'soft_rain' },
     // a village: plays on with short rests; its dusk by the fire, its night all but silent
-    village: { tracks: [DP(39), DP(18), DP(40)], rest: [15, 40], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
-    // Firstlight's own daytime pieces on the shared village music table.
-    firstlight: { tracks: [DP(40), DP(39)], rest: [15, 40], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
-    village_dusk: { tracks: [DP(37), DP(17)], rest: [20, 60] },
-    village_night: { tracks: [DP(22), DP(24)], rest: [120, 260] },
-    village_rain: { tracks: [DP(5), DP(37)], rest: [30, 80] },
-    haven: { tracks: [DP(40), DP(18)], rest: [5, 5] },
+    village: { tracks: [DP(40), DP(18)], volume: 0.44, rest: [25, 55], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
+    // Firstlight's daytime theme on the shared village music table.
+    firstlight: { tracks: ['lsw/Audio/Musics/che-shui-ma-long.ogg'], rest: [15, 40], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
+    village_dusk: { tracks: [DP(37), DP(39)], volume: 0.36, rest: [30, 65] },
+    village_night: { tracks: [DP(22), DP(24)], volume: 0.26, rest: [120, 260] },
+    village_rain: { like: 'soft_rain' },
+    haven: { tracks: ['lsw/Audio/Musics/che-shui-ma-long.ogg'], rest: [5, 5], at: { night: 'haven_night' } },
+    haven_night: { tracks: [DP(22)], volume: 0.28, rest: [120, 120], enterImmediately: true },
     // the mill on its brook, the river at the Reed Bend, the Ford
-    millbrook: { tracks: [DP(39), DP(18)], rest: [30, 90], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
-    river: { tracks: [DP(18), DP(22)], rest: [40, 110], at: { dusk: 'river_dusk', night: 'field_night', rain: 'field_rain', storm: 'storm' } },
-    river_dusk: { tracks: [DP(37), DP(11)], rest: [40, 110] },
+    millbrook: { tracks: [DP(39), DP(18)], volume: 0.37, rest: [30, 90], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
+    river: { tracks: [DP(18), DP(22)], volume: 0.34, rest: [40, 110], at: { dusk: 'river_dusk', night: 'field_night', rain: 'field_rain', storm: 'storm' } },
+    river_dusk: { tracks: [DP(39)], volume: 0.3, rest: [40, 110] },
     ford: { tracks: [DP(39), DP(37)], rest: [40, 110], at: { dusk: 'field_dusk', night: 'field_night', rain: 'field_rain', storm: 'storm' } },
     // the woods: mystery by day, dark after it
-    forest: { tracks: [DP(38), DP(23)], rest: [50, 130], at: { dusk: 'dark_forest', night: 'dark_forest', rain: 'field_rain', storm: 'storm' } },
-    dark_forest: { tracks: [DP(26)], rest: [40, 120] },
-    hollow: { tracks: [DP(26), DP(47)], rest: [40, 100], at: { night: 'dark_forest', storm: 'storm' } },
+    forest: { tracks: [DP(23), DP(38)], volume: 0.35, rest: [50, 130], at: { dusk: 'dark_forest', night: 'dark_forest', rain: 'field_rain', storm: 'storm' } },
+    dark_forest: { tracks: [DP(26)], volume: 0.3, rest: [40, 120] },
+    hollow: { tracks: [DP(47), DP(26)], volume: 0.32, rest: [40, 100], at: { night: 'dark_forest', storm: 'storm' } },
     dell: { tracks: [DP(38), DP(18)], rest: [50, 120], at: { dusk: 'dark_forest', night: 'dark_forest', rain: 'field_rain', storm: 'storm' } },
-    ruins: { tracks: [DP(47), DP(11)], rest: [40, 100], at: { storm: 'storm' } },
-    kneelfield: { tracks: [DP(24), DP(11)], rest: [30, 90], at: { storm: 'storm' } },
-    // under a roof: quiet, quieter by night; the shop's easy blues; the chapel's meditation
-    interior: { tracks: [DP(22), DP(17)], rest: [40, 120], at: { night: 'interior_night' } },
-    interior_night: { tracks: [DP(24), DP(22)], rest: [120, 240] },
-    shop: { tracks: [DP(3), DP(40)], rest: [10, 30] },
-    temple: { tracks: [DP(43), DP(23)], rest: [20, 60] },
+    ruins: { tracks: [DP(11), DP(47)], volume: 0.33, rest: [40, 100], at: { storm: 'storm' } },
+    kneelfield: { tracks: [DP(24), DP(11)], volume: 0.39, rest: [30, 90], at: { storm: 'storm' } },
+    // under a roof: quiet, quieter by night; the shop; the chapel's meditation
+    interior: { tracks: [DP(22), DP(18)], volume: 0.34, rest: [50, 120], at: { night: 'interior_night' } },
+    interior_night: { tracks: [DP(24)], volume: 0.25, rest: [120, 240] },
+    shop: { tracks: [DP(40), DP(3)], volume: 0.38, rest: [25, 55] },
+    temple: { tracks: [DP(43), DP(23)], volume: 0.32, rest: [40, 100] },
     // the dark: caves, the barrow and its crypts, the abbey's hall
-    cave: { tracks: [DP(47), DP(26)], rest: [30, 90] },
-    crypt: { tracks: [DP(26), DP(47)], rest: [20, 60] },
-    barrow_floors: DP(26),
-    dungeon: { tracks: [DP(47), DP(43)], rest: [20, 60] },
+    cave: { tracks: [DP(47)], volume: 0.32, rest: [60, 110] },
+    crypt: { tracks: [DP(47), DP(11)], volume: 0.34, rest: [40, 100] },
+    barrow_floors: { tracks: [DP(26)], volume: 0.36 },
+    dungeon: { tracks: [DP(26), DP(47)], volume: 0.35, rest: [40, 100] },
     // the world map: the road
-    worldmap: { tracks: [DP(39), DP(18)], rest: [10, 30] },
+    worldmap: { tracks: ['own/Audio/Musics/the-long-road.ogg'], volume: 0.56, rest: [25, 50] },
     // a map that names no mood (the backdrop's places, the wilds made from the seed)
     outdoor: { like: 'field' },
     indoor: { like: 'interior' },
     dark: { like: 'cave' },
-    // a fight: quick in, held a few seconds past the last blow; darker by night
-    battle: { tracks: [M('17 - Fight'), M('34  - Fight')], at: { night: 'battle_night' } },
-    battle_night: { tracks: [M('28 - Tension'), M('34  - Fight')] },
+    // Ordinary encounters share one cue across dusk. The scripted battle on the Lashmarks keeps its own score.
+    battle: { like: 'battle_normal', at: { rain: 'battle_rain' } },
+    battle_rain: { like: 'battle_normal', at: { night: 'battle_rain_night' } },
+    battle_normal: { tracks: ['own/Audio/Musics/crossed-blades.ogg'], volume: 0.75 },
+    battle_rain_night: { tracks: ['own/Audio/Musics/crossed-blades.ogg'], volume: 0.44, fightFade: 1.6 },
+    lashmarks_battle: { tracks: [M('17 - Fight'), DP(46)], volume: 0.6, at: { night: 'battle_night' } },
+    battle_night: { tracks: [M('28 - Tension'), DP(46)], volume: 0.6 },
     // a boss fight, while the camera holds over the arena (scene.ts frameBossFight); a kind's own, and its later phase
     boss: { tracks: [M('24 - Final Area')] },
     'boss:alberic': { tracks: [M('24 - Final Area')] },
@@ -1327,20 +1360,29 @@ export const CATALOG: Catalog = {
     'boss:ele:2': { tracks: [M('17 - Fight')] },
     'boss:nacht': { tracks: [M('40 - Crypt')] },
     'boss:nacht:2': { tracks: [M('34  - Fight')] },
-    'boss:witnesses': { tracks: [M('12 - Temple')] },
+    'boss:witnesses': { tracks: [DP(4)], volume: 0.59 },
     'boss:witnesses:2': { tracks: [M('19 - Ascension')] },
     'boss:astra': { tracks: [M('24 - Final Area')] },
     'boss:astra:2': { tracks: [M('10 - Dark Castle')] },
     'boss:astra:3': { tracks: [M('28 - Tension')] },
-    'boss:dragon': { tracks: ['lsw/Audio/Musics/battle-thrill.ogg'] },
+    'boss:dragon': { tracks: ['lsw/Audio/Musics/battle-thrill.ogg'], volume: 0.72 },
     // the scenes' music (a scene's `music` command)
     severin: { tracks: [M('14 - Curse')] },
-    sorrow: { tracks: [M('7 - Sad Theme'), M('29 - Lament')] },
+    sorrow: { tracks: [DP(36), M('29 - Lament')], volume: 0.43 },
     revelation: { tracks: [M('3 - Revelation')] },
-    ending: { tracks: [M('8 - End Theme'), M('25 - End Theme 2')] },
+    fennick_memory: { tracks: [DP(17)], volume: 0.28, rest: [90, 150] },
+    ending: { tracks: [DP(2), M('25 - End Theme 2')], volume: 0.45 },
     credits: { tracks: [M('15 - Credit Theme')] },
   },
-  noBattleMusic: ['ford', 'meadow', 'meadow.store', 'dawnhill', 'foot', 'summit', 'pasture', 'forest', 'hollow', 'barrow', 'ossuary'],
+  noBattleMusic: [
+    'ford', 'meadow', 'meadow.store', 'dawnhill', 'foot', 'summit', 'pasture', 'forest', 'hollow', 'barrow', 'ossuary',
+    'mill', 'charcoal', 'reedbend',
+    // The named west-bank clearings are generated from overworld cells, unlike the roads between them.
+    ...Object.keys(VALLEY).map((cell) => {
+      const [x, y] = cell.split(',').map(Number)
+      return wildId(x, y)
+    }),
+  ],
   noCrickets: ['pasture', 'forest', 'hollow'],
   loudness: LOUDNESS,
 
@@ -1367,7 +1409,9 @@ export const CATALOG: Catalog = {
     { img: 'lsw/Ui/Sheet/holy.png', when: FINALE },
   ],
 
+  preloadSfx: weaponSamples,
   sfx: {
+    ...Object.fromEntries(weaponSamples.map(name => [name, 'own/Audio/Weapons/' + name + '.wav'])),
     step: SND + 'Elemental/Grass.wav',
     take: SND + 'Bonus/Bonus2.wav',
     put: SND + 'Menu/Move5.wav',
@@ -1378,6 +1422,7 @@ export const CATALOG: Catalog = {
     attack: SND + 'Whoosh & Slash/Slash.wav',
     cast: SND + 'Magic & Skill/Magic1.wav',
     fire: SND + 'Elemental/Fire.wav',
+    ignite: 'own/Audio/Sounds/tinder.wav',
     water: SND + 'Elemental/Water1.wav',
     ice: SND + 'Magic & Skill/Magic4.wav',
     thunder: SND + 'Elemental/Explosion4.wav',

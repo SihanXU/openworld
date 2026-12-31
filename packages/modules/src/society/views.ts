@@ -10,10 +10,16 @@ export function peopleViews(eng: Engine, open: { talk?: { who: Id; arrest?: bool
   const p = w.player
   const s = socialOf(eng)
   const out: Pick<Frame, 'talk' | 'trade' | 'pockets' | 'gift'> = {}
-  const talkTo = open.talk && w.get(open.talk.who)
-  if (talkTo?.npc) out.talk = { name: talkTo.name ?? w.onto.resolve(talkTo.type).name ?? talkTo.id, ...s.talkView(talkTo, p, open.talk!.arrest), ...(w.hasTag(talkTo, CRAFTSPERSON) && { crafts: true }) }
-  const m = open.trade ? w.get(open.trade) : undefined
-  if (m?.npc) {
+  const map = w.posOf(p)?.map
+  if (!map) return out
+  const personHere = (id?: Id) => {
+    const person = id ? w.get(id) : undefined
+    return person?.npc && w.posOf(person)?.map === map ? person : undefined
+  }
+  const talkTo = personHere(open.talk?.who)
+  if (talkTo) out.talk = { name: talkTo.name ?? w.onto.resolve(talkTo.type).name ?? talkTo.id, ...s.talkView(talkTo, p, open.talk?.arrest), ...(w.hasTag(talkTo, CRAFTSPERSON) && { crafts: true }) }
+  const m = personHere(open.trade)
+  if (m) {
     const carried = [...(p.contents ?? []), ...(p.held ? [p.held] : [])].map((id) => w.get(id)).filter((e): e is NonNullable<typeof e> => !!e)
     out.trade = {
       who: m.id,
@@ -25,8 +31,8 @@ export function peopleViews(eng: Engine, open: { talk?: { who: Id; arrest?: bool
       discount: Math.round(s.regardDiscount(m, p.id) * 100) / 100,
     }
   }
-  const who = open.pockets ? w.get(open.pockets) : undefined
-  if (who?.npc) {
+  const who = personHere(open.pockets)
+  if (who) {
     const worn = new Set(w.worn(who).map((e) => e.id))
     out.pockets = {
       id: who.id,
@@ -37,8 +43,8 @@ export function peopleViews(eng: Engine, open: { talk?: { who: Id; arrest?: bool
       }),
     }
   }
-  const to = open.gift ? w.get(open.gift) : undefined
-  if (to?.npc) out.gift = giftView(eng, to)
+  const to = personHere(open.gift)
+  if (to) out.gift = giftView(eng, to)
   return out
 }
 

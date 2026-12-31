@@ -33,9 +33,11 @@ export const MARCH = {
 export const CH2_AT = {
   descent: { dunn: [10, 9] as Cell, meet: [10, 6] as Cell, away: [22, 13] as Cell },
   dusk: {
+    player: [25, 18] as Cell,
     left: [[22, 17], [24, 17], [26, 17], [28, 17]] as Cell[],
     right: [[17, 27], [35, 27]] as Cell[],
-    bridge: [[17, 19], [35, 19], [17, 24], [35, 24]] as Cell[],
+    advance: [[17, 22], [35, 22]] as Cell[],
+    bridge: [[17, 20], [35, 20], [17, 21], [35, 21]] as Cell[],
     dunn: [24, 18] as Cell,
     vera: [26, 16] as Cell,
   },
@@ -120,7 +122,7 @@ const inRavine = (r: (typeof RAVINES)[number], x: number, y: number) => {
  */
 export function buildLashmarks(): MapBuilder {
   const P = MARCH.lash
-  const m = new MapBuilder('lashmarks', L('The Lashmarks', '鞭痕原'), 'wild', P.w, P.h, 'dirt', 'field', 'outdoor', 'redmarch')
+  const m = new MapBuilder('lashmarks', L('The Lashmarks', '鞭痕原'), 'wild', P.w, P.h, 'dirt', 'march', 'outdoor', 'redmarch')
   m.gearLevel = 8
   m.raise(0, 0, m.w, m.h, PLAIN)
   // red dirt, dry grass where the noise swells, drifted sand in its hollows
@@ -156,7 +158,9 @@ export function buildLashmarks(): MapBuilder {
   stair(m, sx, top, sw, PLAIN, 0, 'path')
   m.regions.ravine = [3, Math.floor(ravineB.mid(20) - 4), 50, 9]
   // rock along the edges, outcrops on the plain
+  const formation = [...D.left, ...D.right, D.player, D.vera, D.dunn]
   const keep = (x: number, y: number) => m.near(x, y, (t) => t === 'path' || t === 'bridge', 2) || inRect([5, 0, 9, 9], x, y)
+    || formation.some(([fx, fy]) => x === fx && y === fy)
   for (let y = 0; y < m.h; y++)
     for (let x = 0; x < m.w; x++) {
       if (keep(x, y)) continue
@@ -170,6 +174,8 @@ export function buildLashmarks(): MapBuilder {
   m.regions.descent = [5, 0, 10, 8]
   // the old battlefield on the near edge of the middle ravine and beyond it: bones, spears left where they fell, a cart
   m.regions.field = [12, 14, 32, 6]
+  // Look across the ravine from the near bank. Keep both ranks above the dialogue box.
+  m.vistas.push({ at: [21, 16, 10, 4], zoom: 0.6, focus: [26, 26], share: 0.9 })
   for (const [x, y] of [[19, 17], [27, 18], [31, 16], [38, 17], [22, 27], [30, 26], [41, 27]] as Cell[]) m.fixture('fixture/remains/bones', ...spot(m, x, y))
   for (const [x, y] of [[25, 16], [33, 18], [20, 26]] as Cell[]) m.item({ form: 'item/weapon/polearm/spear', material: 'iron', quality: 'crude', name: L('A broken spear', '一支断矛') }, ...spot(m, x, y))
   m.fixture('fixture/furniture/cart', ...spot(m, 40, 16), { name: L('A broken supply cart', '一辆坏掉的辎重车') })
@@ -353,7 +359,8 @@ export function buildScourgeHouse(): MapBuilder {
   // the court before them, flagged in its wall; the posts
   const [qx, qy, qw, qh] = HOUSE.court
   m.rect(qx + 1, qy, qw - 2, qh - 1, 'flagstone')
-  m.yard(qx, qy - 1, qw, qh + 1, 'stonewall', [[19, qy + qh - 1], [20, qy + qh - 1]])
+  // The chapel threshold sits on the north wall. Leave its door tile intact.
+  m.yard(qx, qy - 1, qw, qh + 1, 'stonewall', [m.doors.hall, [19, qy + qh - 1], [20, qy + qh - 1]])
   m.path([[19, qy + qh], [19, 13]], 'path', 2)
   for (const [x, y] of HOUSE.posts) m.fixture(WHIPPING_POST, x, y)
   for (const d of ['hall', 'cells']) {
@@ -648,7 +655,13 @@ export const CHAPTER2_STORY: StepDef[] = [
     id: 'dusk_battle',
     when: { map: 'lashmarks', hour: { from: 18, to: 20 }, facts: { [CH2.camp]: 1 } },
     script: [
-      { music: 'battle' },
+      { music: 'lashmarks_battle' },
+      // The scene can start at the camp exit, well beyond sight of both bridges.
+      { fade: 'out' },
+      { wait: 10 },
+      { warp: 'lashmarks', x: D.player[0], y: D.player[1] },
+      { face: 'player', dir: 'down' },
+      { fade: 'in' },
       say('player', '(A drum starts up on the near side of the middle ravine. The Left Company forms its line along the edge.)', '（中间那道沟的这一边响起了鼓声。左营沿着沟沿排开了队列。）'),
       { place: 'npc.brannoc', map: 'lashmarks', x: D.left[0][0], y: D.left[0][1] },
       { place: 'npc.kell', map: 'lashmarks', x: D.left[1][0], y: D.left[1][1] },
@@ -657,8 +670,11 @@ export const CHAPTER2_STORY: StepDef[] = [
       { place: 'npc.roderick', map: 'lashmarks', x: D.right[0][0], y: D.right[0][1] },
       { place: 'npc.osric', map: 'lashmarks', x: D.right[1][0], y: D.right[1][1] },
       say('npc.brannoc', 'Left Company! For the banner!', '左营！为了军旗！', 'angry'),
+      // The dialogue box covers the far bank. Bring the Right onto the bridges for their reply.
+      { move: 'npc.roderick', x: D.advance[0][0], y: D.advance[0][1] },
+      { move: 'npc.osric', x: D.advance[1][0], y: D.advance[1][1] },
       say('npc.roderick', 'Right Company! For the banner!', '右营！为了军旗！', 'angry'),
-      say('player', '(Both lines run onto the bridges under the same red banner, and meet.)', '（两边的人扛着同样的红旗冲上桥，撞在一起。）'),
+      say('player', '(Both lines charge under the same red banner and meet on the bridges.)', '（两边的人扛着同样的红旗冲锋，在桥上撞在一起。）'),
       { move: 'npc.kell', x: D.bridge[0][0], y: D.bridge[0][1] },
       { move: 'npc.holt', x: D.bridge[1][0], y: D.bridge[1][1] },
       { move: 'npc.roderick', x: D.bridge[2][0], y: D.bridge[2][1] },

@@ -210,7 +210,7 @@ function buildTimber(): MapBuilder {
 
 /** The lakeside: a deep lake with its fish, a beach of sand along its south shore and a jetty out over it, reeds in the shallows. */
 function buildLake(): MapBuilder {
-  const m = ground('haven.lake', 'Stillmere', '静镜湖', 'grass', 'field', 531)
+  const m = ground('haven.lake', 'Stillmere', '静镜湖', 'grass', 'haven_waters', 531)
   for (let y = 1; y < m.h - 1; y++)
     for (let x = 1; x < m.w - 1; x++) {
       const d = Math.hypot((x - 16) / 11.5, (y - 8.5) / 6) + (noise(x, y, 3, 532) - 0.5) * 0.18
@@ -231,7 +231,7 @@ function buildLake(): MapBuilder {
 
 /** The hot springs: warm pools on a green shelf in cold rock that mend whoever soaks in them; herbs and frostcap on the slopes. */
 function buildSprings(): MapBuilder {
-  const m = ground('haven.springs', 'The Mending Springs', '愈泉谷', 'snow', 'field', 541)
+  const m = ground('haven.springs', 'The Mending Springs', '愈泉谷', 'snow', 'haven_waters', 541)
   for (let y = 1; y < 15; y++)
     for (let x = 1; x < m.w - 1; x++) {
       if (m.get(x, y) === 'tree' || m.get(x, y) === 'pine') continue

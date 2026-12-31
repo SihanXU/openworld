@@ -6,7 +6,7 @@ import { ResearchWindow, pixelArtOf } from './ui/research.ts'
 
 import Phaser from 'phaser'
 import { CEILING, type Dir, type Frame, type FxEvent, type ItemInfo, type Key, type LibraryData, type Mood, type PixelArt, type Text } from '@openworld/engine'
-import { catalog, game, hasModule, itemIconFor, libraryKey, newWorker, savesKey, worldBase } from './game.ts'
+import { catalog, game, hasModule, itemIconFor, libraryKey, newWorker, savesKey, setTrialRun, trialRun, worldBase } from './game.ts'
 import { FishingInputLatch, routeFishingEscape, routeSpaceKeyDown, type FromWorker, type Tile, type ToWorker, type WorkshopView } from './protocol.ts'
 import { assetUrl, cssAssetUrl, registerArt } from './render/assets.ts'
 import { WorldScene } from './render/scene.ts'
@@ -891,7 +891,6 @@ let tutorialRun = false
  * The game's trial run (cover.trial, from the title or `?trial=1`): no slot; its panel opens with its first frame, and
  * its button stays in a corner to open it again.
  */
-let trialRun = false
 let trialShown = false
 const trialButton = document.createElement('button')
 trialButton.id = 'trialButton'
@@ -904,7 +903,7 @@ async function startTrial(): Promise<void> {
   if (!def) return
   slot = undefined
   tutorialRun = false
-  trialRun = true
+  setTrialRun(true)
   trialShown = false
   quietSave = true
   trialButton.textContent = tx(def.name)
@@ -918,7 +917,7 @@ const cover = new Cover(WORLD, {
   start: async (s, data, game) => {
     slot = s
     tutorialRun = false
-    trialRun = false
+    setTrialRun(false)
     quietSave = true
     const library = await kvGet<LibraryData>(libraryKey())
     const base = worldBase()
@@ -928,7 +927,7 @@ const cover = new Cover(WORLD, {
   tutorial: async (game) => {
     // its own run: nothing is saved, and the story's main line is not reached from it
     slot = undefined
-    trialRun = false
+    setTrialRun(false)
     tutorialRun = true
     quietSave = true
     const library = await kvGet<LibraryData>(libraryKey())
@@ -943,6 +942,7 @@ const cover = new Cover(WORLD, {
     const library = await kvGet<LibraryData>(libraryKey())
     // A title scene already reading storage must not replace the slot the player has since chosen.
     if (!cover.open || cover.starting) return
+    setTrialRun(false)
     send({ t: 'backdrop', base: worldBase(), at: { map: s.map, x, y }, hour: s.hour, library })
   },
   toggleLocale: () => {
@@ -1049,14 +1049,22 @@ scene.walking = () => held.length > 0
 // (a walk held over the run: the walk's pace, engine movePlayer)
 scene.running = () => held.length > 0 && runHeld && !walkHeld
 let sentDir: Dir | null = null
+let sentDiagonal = ''
 /** The walk key is held (right Shift by default): the steps go slower. The run key (left Shift): half again as quick. */
 let walkHeld = false
 let runHeld = false
 const syncMove = () => {
   const d = held.length ? held[held.length - 1] : null
-  if (d !== sentDir) {
+  // Walking is still cardinal. Two perpendicular keys give Space and
+  // directional ranged skills a diagonal aim without moving the mouse.
+  const x = +held.includes('right') - +held.includes('left')
+  const y = +held.includes('down') - +held.includes('up')
+  const diagonal: [number, number] | undefined = x && y ? [x, y] : undefined
+  const key = diagonal?.join(',') ?? ''
+  if (d !== sentDir || key !== sentDiagonal) {
     sentDir = d
-    send({ t: 'move', dir: d, walk: walkHeld, run: runHeld })
+    sentDiagonal = key
+    send({ t: 'move', dir: d, walk: walkHeld, run: runHeld, diagonal })
   }
 }
 /** The pace changed under a key held: the worker is told again. */
@@ -1279,7 +1287,7 @@ window.addEventListener('keydown', (e) => {
   }
   const dir = a && DIR_OF[a]
   if (dir) {
-    if (!held.length) pointerStill = true
+    if (!held.length && !swingingNow) pointerStill = true
     if (!held.includes(dir)) held.push(dir)
     syncMove()
     // the keys aim at once (the spot in front is outlined from the first step)

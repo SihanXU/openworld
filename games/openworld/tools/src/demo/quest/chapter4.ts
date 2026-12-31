@@ -31,7 +31,7 @@ export const FEN = {
 
 /** Where the scenes stage their people. */
 export const CH4_AT = {
-  kept: { barnaby: [7, 12] as Cell, piet: [5, 12] as Cell, liese: [6, 11] as Cell },
+  kept: { player: [8, 12] as Cell, barnaby: [7, 12] as Cell, piet: [5, 12] as Cell, liese: [6, 11] as Cell },
   quickening: { nessa: [9, 6] as Cell },
   shroud: { severin: [10, 5] as Cell },
   // (one comes in out of Nacht's sight)
@@ -249,7 +249,7 @@ const GRAVES = { kite: [9, 25] as Cell }
  */
 export function buildDrownedGraves(): MapBuilder {
   const P = FEN.graves
-  const m = new MapBuilder('drowned', L('The Drowned Graves', '沉墓地'), 'wild', P.w, P.h, 'mud', 'field', 'outdoor', 'palefen')
+  const m = new MapBuilder('drowned', L('The Drowned Graves', '沉墓地'), 'wild', P.w, P.h, 'mud', 'marsh', 'outdoor', 'palefen')
   m.gearLevel = 15
   for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) if (noise(x, y, 5, 921) < 0.32) m.set(x, y, 'water')
   for (const [x, y, rx, ry] of [[36, 28, 5, 3], [5, 6, 4, 3], [40, 5, 4, 2]]) m.organic(x, y, rx, ry, 'deepwater', { rough: 0.4 })
@@ -431,8 +431,14 @@ export const CHAPTER4_STORY: StepDef[] = [
     when: { map: 'nailgate', region: 'gate' },
     script: [
       say('player', '(Houses on posts over the black water, boardwalks between them. Beside every door a grey post bristles with nails.)', '（黑水上立着一座座高脚屋，屋与屋之间架着栈道。每扇门边都立着一根灰木桩，上面钉满了钉子。）'),
+      // Cut from the north approach to Piet's door before the sexton drives the nail.
+      { fade: 'out' },
+      { wait: 10 },
+      { warp: 'nailgate', x: K.player[0], y: K.player[1] },
+      { face: 'player', dir: 'left' },
       { place: 'npc.barnaby', map: 'nailgate', x: K.barnaby[0], y: K.barnaby[1] },
       { place: 'npc.piet', map: 'nailgate', x: K.piet[0], y: K.piet[1] },
+      { fade: 'in' },
       say('player', '(A man in a black coat sets a nail to a doorpost and drives it home with three blows. The man of the house watches him with his cap in his hands.)', '（一个穿黑外套的人把一颗钉子抵在门柱上，三锤钉了进去。这家的男主人捏着帽子，在一旁看着。）'),
       say('npc.barnaby', 'One more for Liese. That is eleven years.', '又给莉泽钉一颗。十一年了。'),
       say('npc.piet', 'Thank you, sexton. And thank the Keeper for me, when he rides by tonight.', '谢谢你，司事。今晚守护者骑马经过的时候，也替我谢谢他。'),

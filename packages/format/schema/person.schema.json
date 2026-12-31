@@ -178,6 +178,13 @@
           "$ref": "#/definitions/SceneState",
           "description": "The story's script: where it stands (the scene playing) — its behaviour memory."
         },
+        "pendingDrops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Text"
+          },
+          "description": "Gifts on the ground, announced after the last of a chain of scenes."
+        },
         "boss": {
           "$ref": "#/definitions/BossState",
           "description": "An encounter's behaviour memory (its telegraph, its animation); its blows are acts."
@@ -1797,6 +1804,13 @@
           "$ref": "#/definitions/SceneState",
           "description": "The story's script: where it stands (the scene playing) — its behaviour memory."
         },
+        "pendingDrops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Text"
+          },
+          "description": "Gifts on the ground, announced after the last of a chain of scenes."
+        },
         "boss": {
           "$ref": "#/definitions/BossState",
           "description": "An encounter's behaviour memory (its telegraph, its animation); its blows are acts."
@@ -2420,6 +2434,10 @@
         "spellHits": {
           "type": "number",
           "description": "Mage: magic hits landed (every fourth echoes)."
+        },
+        "attunedElement": {
+          "type": "string",
+          "description": "Last element a mage successfully cast with a staff, for unaligned staves."
         },
         "dodgeTick": {
           "type": "number",

@@ -343,6 +343,7 @@ export const STATUSES: StatusDef[] = [
   { id: 'milked', name: { en: 'milked', zh: '挤过奶' }, duration: TICKS_PER_DAY },
   // a beast that has borne young rests a day before it can again
   { id: 'bred', name: { en: 'bred', zh: '刚生过崽' }, duration: TICKS_PER_DAY },
+  { id: 'mate-offered', name: { en: 'pairing', zh: '正在配对' }, duration: 1 },
   // a sheep shorn grows its fleece again in two days (homestead.ts home/shear)
   { id: 'shorn', name: { en: 'shorn', zh: '剪过毛' }, duration: 2 * TICKS_PER_DAY },
   // a sealed cask at work on what was put in it (processing.ts): its clock's end is when what it makes is done

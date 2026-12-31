@@ -72,7 +72,7 @@ const TOP = 8
  */
 export function buildWhiteStair(): MapBuilder {
   const P = HEIGHTS.stair
-  const m = new MapBuilder('whitestair', L('The White Stair', '白阶'), 'wild', P.w, P.h, 'grass', 'field', 'outdoor', 'altar')
+  const m = new MapBuilder('whitestair', L('The White Stair', '白阶'), 'wild', P.w, P.h, 'grass', 'white_heights', 'outdoor', 'altar')
   m.gearLevel = 17
   m.raise(0, 0, P.w, 14, TOP)
   m.raise(0, 14, P.w, 13, MID)

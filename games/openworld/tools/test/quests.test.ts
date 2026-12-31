@@ -65,6 +65,25 @@ const xy = (p: { x: number; y: number }) => ({ x: p.x, y: p.y })
 const begin = (eng: Engine, id: string) => eng.script([{ op: 'startQuest', id }], { actor: { e: 'player' } }, 'test')
 
 describe('a quest makes what it is about, and keeps the people it names', () => {
+  it('only credits what was required before the last stage revealed another objective', () => {
+    const { eng } = world([{
+      ...ERRAND,
+      objectives: [
+        { id: 'first', text: 'The letter', count: { carry: 'letter' } },
+        { id: 'later', text: 'The logs', count: { carry: { type: 'item/material/log' } }, need: 4 },
+      ],
+      stages: [
+        { n: 10, show: ['first'] },
+        { n: 100, on: { objectives: 'all' }, show: ['later'], complete: true },
+      ],
+    }])
+    begin(eng, 't_letter')
+    ticks(eng, 2)
+    const entry = eng.quests.journal().find((q) => q.quest === 't_letter')!
+    expect(entry.state).toBe('done')
+    expect(entry.objectives.find((o) => o.id === 'later')).toMatchObject({ state: 'open', have: 0, need: 4 })
+  })
+
   it('makes the letter in the bag, a quest item; Cass essential while it runs, mortal again once it is over', () => {
     const { eng } = world([ERRAND])
     const w = eng.world
@@ -476,11 +495,19 @@ describe('a quest done for someone is a kindness', () => {
     const w = eng.world, s = socialOf(eng)
     begin(eng, 'firewood')
     ticks(eng, 2)
-    eng.author(() => { for (let i = 0; i < 4; i++) w.create('item/material/log', { on: 'inside', holder: 'player' }) })
+    const logs = () => eng.quests.journal().find((q) => q.quest === 'firewood')!.objectives.find((o) => o.id === 'logs')
+    const addLog = () => eng.author(() => w.create('item/material/log', { on: 'inside', holder: 'player' }))
+    for (let i = 0; i < 3; i++) addLog()
+    expect(logs()).toMatchObject({ state: 'open', have: 3, need: 4 })
+    addLog()
     ticks(eng, 2)
     const gus = s.regard(w.get('npc.gus'), 'player')
     handIn(eng, 'npc.gus')
     expect(eng.quests.stateOf(eng.quests.latest('firewood'))).toBe('done')
+    expect(eng.controls.count('item/material/log')).toBe(0)
+    expect(logs()).toMatchObject({ state: 'done', have: 4, need: 4 })
+    addLog()
+    expect(logs()).toMatchObject({ state: 'done', have: 4, need: 4 })
     expect(s.regard(w.get('npc.gus'), 'player')).toBeGreaterThan(gus + 2)
     expect(w.num(w.player, 'karma')).toBe(3)
   })

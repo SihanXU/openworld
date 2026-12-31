@@ -689,7 +689,14 @@ export function buildBackdrop(c: Continent): RawChunk[] {
   const all = c.places.flatMap((p) => placeMaps(p, ground(p.x, p.y)))
   // the showcase's quarters joined street to street (showcase/index.ts)
   joinShowcase(all)
-  return all.map((b) => b.chunk())
+  return all.map((b) => {
+    const chunk = b.chunk()
+    // Both the hand-built and generated quarters share the waltz, but keep their own night music.
+    if (/^holy\.quarter-\d+$/.test(chunk.map.id)) {
+      chunk.map.music = chunk.map.music === 'village' ? 'holy_square' : 'holy_streets'
+    }
+    return chunk
+  })
 }
 
 /** A backdrop map's line in the world's index. */

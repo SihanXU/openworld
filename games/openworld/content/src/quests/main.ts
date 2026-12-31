@@ -8,7 +8,7 @@ import { L, gear, setPiece } from './kit.ts'
 import { TUTORIAL_LESSONS, TUTORIAL_DONE } from '../prologue.ts'
 import { ALBERIC_ID, CH1 } from '../chapter1.ts'
 import { ASKS, BLADE, DRAGON } from '../quest.ts'
-import { ABBOT_ID, PILGRIMAGE, SWORN_SCALLOP, WAYSHRINES, shrineFact } from '../pilgrimage.ts'
+import { ABBOT_ID, ORDER_SEAL, PILGRIMAGE, SWORN_SCALLOP, WAYSHRINES, shrineFact } from '../pilgrimage.ts'
 import { CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, CHAPTER_TWO, FINALE } from '../regions.ts'
 import { CH2, MATTHIAS_ID } from '../chapter2.ts'
 import { CH3, ELE_ID } from '../chapter3.ts'
@@ -169,6 +169,7 @@ const firstSeal: QuestDef = {
     ...Object.fromEntries(WAYSHRINES.map((w) => [`shrine_${w.id}`, { id: `way.shrine.${w.id}`, optional: true }])),
     hall: { place: 'abbey.hall' },
     keeper: { id: ABBOT_ID, optional: true },
+    tomb: { place: 'abbey.tomb' },
     field: { place: 'kneelfield' },
     knight: { id: ALBERIC_ID, optional: true },
   },
@@ -180,7 +181,7 @@ const firstSeal: QuestDef = {
     { id: 'oath', text: L("Take the pilgrim's oath at the Pilgrims' Rest: kneel at the altar of the five wounds", '到朝圣者驿站立朝圣者之誓：在五伤祭坛前跪下'), target: 'rest', on: { fact: { [PILGRIMAGE.oath]: 1 } } },
     ...WAYSHRINES.map((w, i) => ({ id: SHRINES[i], text: L(`Light the ${w.name.en} with ${w.asks.en}`, `点亮${w.name.zh}（献上${w.asks.zh}）`), target: [`shrine_${w.id}`, 'way'], on: { fact: { [shrineFact(w.id)]: 1 } } })),
     { id: 'writ', text: L('At the Abbey of the Thorn, north of the road, find out what became of the knight', '到大路北边的荆棘修道院，查明骑士后来怎么了'), target: 'hall', on: { fact: { [PILGRIMAGE.writ]: 1 } } },
-    { id: 'seal', text: L("Take the Order's seal from its last keeper, in the abbey's crypt", '从修道院墓室里最后一位看守手中取得骑士团的印章'), target: 'keeper', on: { fact: { [PILGRIMAGE.seal]: 1 } } },
+    { id: 'seal', text: L("Defeat the last keeper in the abbey crypt and pick up the Order's seal", '击败修道院墓室里的最后一位看守，拾起骑士团的印章'), target: ['keeper', 'tomb'], pickup: { type: ORDER_SEAL }, on: { fact: { [PILGRIMAGE.seal]: 1 } } },
     { id: 'field', text: L('Go on east to the Kneeling Field', '继续往东，到跪石原'), target: 'field', on: { fact: { [PILGRIMAGE.field]: 1 } } },
     { id: 'knight', text: L('Bring down the White Knight Alberic on the Sunrise Road', '在朝阳大道打倒白骑士阿尔贝里克'), target: 'knight', on: PAST_KNIGHT },
   ],
@@ -248,7 +249,7 @@ const crownHome: QuestDef = {
   objectives: [{ id: 'home', text: L('Bring the Crown home to Firstlight', '把荆棘冠带回初原村'), target: 'village', on: { fact: { [CH1.end]: 1 } } }],
   stages: [
     { n: 10, show: ['home'], hint: L('Carry the Crown of Thorns back west across the river, to Firstlight.', '往西过河，把荆棘冠带回初原村。'), log: L('I carry the Crown now. The man in grey drew the rest of its light into his lantern and went east.', '荆棘冠现在由我带着。那个灰衣人把剩下的光收进了他的灯里，往东走了。') },
-    { n: 100, on: { fact: { [CH1.end]: 1 } }, done: ['home'], complete: true, reward: { xp: 30 }, log: L('I brought the Crown home to Firstlight. Nessa says the sun set four minutes early tonight.', '我把荆棘冠带回了初原村。奈莎说，今晚太阳早落了四分钟。') },
+    { n: 100, on: { fact: { [CH1.end]: 1 } }, done: ['home'], complete: true, reward: { xp: 30 }, log: L("I brought the Crown home to Firstlight. Nessa's tables put sunset four minutes early.", '我把荆棘冠带回了初原村。照奈莎的表算，日落提前了四分钟。') },
   ],
   // after the Held Ground (an older save had it under way already, and keeps it)
   start: { auto: { done: 'held_ground' } },

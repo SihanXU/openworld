@@ -160,7 +160,7 @@ const BASE_FORMS: Form[] = [
   W('item/weapon/blade/dragonsbane', 'Dragonsbane', '屠龙剑', 'item:sword', { tags: ['dragonsbane', 'quality:legendary'], props: stigmatic({ power: 4 }, { relic: 'dragonsbane' }), where: {} }),
   // the swordsman's (2026-11-03): a long curved blade worn at the hip, drawn and cut in one motion
   W('item/weapon/blade/katana', 'Katana', '太刀', 'item:katana', { tags: ['profession:swordsman'], props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: {} }),
-  // the cleric's (2026-11-12): a cross of the Church's, long in the shaft and heavy in the head, swung as a mace is
+  // The cleric's cross keeps its original blunt-weapon ancestry. It is presented upright.
   W('item/weapon/blunt/cross', 'Cross', '十字架', 'item:cross', { tags: ['profession:cleric', 'holy'], props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: {} }),
   W('item/weapon/blade/scimitar', 'Scimitar', '弯刀', 'item:sword', { props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: { dungeon: 1, smithy: 1 } }),
   W('item/weapon/blunt/club', 'Club', '棍棒', 'item:club', { props: { power: 2 }, materials: ['wood', 'bone'], where: { wild: 1, npc: 1, dungeon: 1 }, makeup: [{ type: 'item/material/log', count: 1 }], station: 'hands', unlockedBy: unlockedBy('workshop') }),

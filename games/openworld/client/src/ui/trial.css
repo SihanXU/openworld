@@ -13,6 +13,12 @@
 /* a profession or a path: its picture, its name, a line about it */
 .tr-row { display: grid; gap: 8px; }
 .tr-roles { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.tr-weapons { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tr-weapons .tr-card { min-width: 0; padding: 5px 8px; gap: 8px; white-space: normal; }
+.tr-weapons i { flex: 0 0 32px; height: 32px; image-rendering: pixelated; background-size: 160px 160px; }
+@media (max-width: 840px) {
+  .tr-weapons { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
+}
 .tr-paths { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); }
 .tr-card { justify-content: flex-start; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; text-align: left; }
 .tr-card img { width: 36px; height: 36px; flex: 0 0 36px; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #00000059); }

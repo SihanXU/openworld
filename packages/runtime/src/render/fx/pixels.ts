@@ -623,6 +623,7 @@ function bowArt(h: number, drawn: boolean): string[] {
 /** Small pictures, a row a line: a digit is a tone (1–5), a dot nothing. Pointing right where they fly. */
 const ART: Record<string, string[]> = {
   arrow: ['.........2....', '55...333332...', '4555555555511.', '55...333332...', '.........2....'],
+  pellet: ['...32.', '543211', '...42.'],
   // a heavy shaft, its head alight
   bolt: ['...........22.....', '55......3333221...', '455555555555511111', '55......3333221...', '...........22.....'],
   // a broad head, barbed

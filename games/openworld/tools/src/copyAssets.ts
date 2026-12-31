@@ -38,13 +38,17 @@ export function catalogPaths(): string[] {
 }
 
 /**
- * Pack files no catalogue entry names but the project's own tools read from `na/`: the trailer's music
+ * Pack files kept independently of the active catalogue, including the trailer's music
  * (client/src/trailer/film.ts `MUSIC.file`) and the two slimes the recolouring tool redraws
  * (tools/src/art/recolours.ts). They are copied too, so running this script does not delete them.
  * (The five item-and-weapon skill icons the gear-icon tool used to cut went when the gear was drawn anew, 2026-12-14.)
  */
 export const KEEP = [
   'Audio/Musics/1 - Adventure Begin.ogg',
+  // Keep the original pack tracks when the soundtrack switches to other cues.
+  'Audio/Musics/7 - Sad Theme.ogg',
+  'Audio/Musics/8 - End Theme.ogg',
+  'Audio/Musics/12 - Temple.ogg',
   'Actor/Monster/Slime/Faceset.png',
   'Actor/Monster/Slime/Slime.png',
   'Actor/Monster/Slime2/Faceset.png',

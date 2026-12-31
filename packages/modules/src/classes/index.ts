@@ -150,7 +150,7 @@ export function setSkill(eng: Engine, slot: number, id: string | null): boolean 
 }
 
 /** Cast the skill in a slot of the skill bar (1–6 with the skill bar up: F); a cast that cannot be made says why (once a press). */
-export function cast(eng: Engine, slot: number, p: Entity = eng.world.player): boolean {
+export function cast(eng: Engine, slot: number, p: Entity = eng.world.player, aim?: { x: number; y: number }): boolean {
   const w = eng.world
   const id = skillbar(eng, p)[slot]
   const keys = eng.seats.get(p.id)?.controls ?? eng.controls
@@ -160,7 +160,7 @@ export function cast(eng: Engine, slot: number, p: Entity = eng.world.player): b
   if (why === 'profession') w.fx.push({ t: 'log', text: { en: 'That skill belongs to another profession.', zh: '这是别的职业的技能。' }, tone: 'warn' })
   if (why === 'unlearned') w.fx.push({ t: 'log', text: { en: 'You no longer have that skill (what lent it is not worn).', zh: '你现在没有这个技能了（带来它的装备没有穿着）。' }, tone: 'warn' })
   if (why) return false
-  const done = castSkill(eng, p, id)
+  const done = castSkill(eng, p, id, aim)
   if (!done) w.fx.push({ t: 'log', text: { en: 'Nothing to use it on.', zh: '附近没有可以施放的目标。' }, tone: 'warn' })
   keys.sync()
   return done

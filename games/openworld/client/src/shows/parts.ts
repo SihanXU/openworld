@@ -19,10 +19,14 @@ export const at = (ms: number, fn: (s: Stage) => void): Show => (s) => s.after(m
 export const firstLand = (s: Stage): number => Math.min(...(s.lands.size ? [...s.lands.values()] : [0]))
 export const lastLand = (s: Stage): number => Math.max(0, ...s.lands.values())
 
+/** The way one of the cast's lines goes, a cell of its length at a time: along the facing, or off it where it was aimed. */
+export const wayOf = (l: NonNullable<Stage['c']['lines']>[number]): [number, number] => (l.offset && l.len ? [l.offset[0] / l.len, l.offset[1] / l.len] : VEC[l.dir])
+const VEC: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+
 /** A bow drawn, a spell gathered: lights run in to the caster's hand over so long. */
-export const drawn = (ms = 100, n = 6, look?: string): Show => (s) => {
+export const drawn = (ms = 100, n = 6, look?: string, origin?: P): Show => (s) => {
   const [dx, dy] = s.dv
-  const hand = { x: s.me.x + dx * 6, y: s.me.y + dy * 6 }
+  const hand = origin ?? { x: s.me.x + dx * 6, y: s.me.y + dy * 6 }
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, d = rnd(12, 20)
     s.kit.shot({ x: hand.x + Math.cos(a) * d, y: hand.y + Math.sin(a) * d * 0.7 }, hand, { art: 'needle', look: look ?? s.look, ms: ms * rnd(0.6, 1), delay: i * (ms / n) * 0.4, scale: 0.5 })
@@ -32,12 +36,15 @@ export const drawn = (ms = 100, n = 6, look?: string): Show => (s) => {
 
 /** Shafts loosed at the sky from the caster's hand (a rain to come). */
 export const skyward = (n = 3, art = 'arrow', look?: string, stagger = 45): Show => (s) => {
+  const projectile = s.c.missile === 'pellet' && art === 'arrow' ? 'pellet' : art
   const me = s.me
+  // Rain leaves the raised weapon. The feathers come from the wings.
+  const hand = art === 'arrow' ? { x: me.x - 7, y: me.y - 13 } : { x: me.x, y: me.y - 4 }
   for (let i = 0; i < n; i++) {
-    s.kit.shot({ x: me.x + rnd(-2, 2), y: me.y - 4 }, { x: me.x + rnd(-14, 14), y: me.y - 150 }, { art, look: look ?? s.look, ms: 210, delay: i * stagger, trail: 5, ease: 'Quad.easeIn' })
-    s.after(i * stagger, () => (s.kit.sfx('launch', 0.24, rnd(0.95, 1.15)), s.kit.recoil(s.c.who, 0, 1.5)))
+    s.kit.shot({ x: hand.x + rnd(-2, 2), y: hand.y }, { x: me.x + rnd(-14, 14), y: me.y - 150 }, { art: projectile, look: look ?? s.look, ms: 210, delay: i * stagger, trail: 5, ease: 'Quad.easeIn' })
+    if (projectile === 'arrow') s.after(i * stagger, () => (s.kit.sfx('bow-string', 0.31, rnd(0.96, 1.04)), s.kit.recoil(s.c.who, 0, 1.5)))
   }
-  s.kit.swing(s.c.who, s.c.dir)
+  if (art === 'arrow') s.kit.swing(s.c.who, 'up')
 }
 
 /** Feathers, leaves, petals let fall about a point. */
@@ -47,6 +54,7 @@ export const drift = (s: Stage, p: P, n = 5, art = 'feather', look = 'wind', spr
 
 /** A shaft left standing in the ground where it fell. */
 export const stuck = (s: Stage, p: P, art = 'arrow', look = 'wind', lean = rnd(62, 82)): void => {
+  if (s.c.missile === 'pellet') return
   s.kit.show(art, p.x - 2, p.y - 3, { look, angle: lean, ms: 900, fade: 320, depth: standing(p.y + 4) })
 }
 

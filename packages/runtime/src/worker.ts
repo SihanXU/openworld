@@ -47,6 +47,13 @@ let attacking = false
 let swinging: Plan | undefined
 /** Where the mouse points, the open chest panel, and whether time is stopped (a menu or a dialogue is open). */
 let aimTile: Tile | undefined
+let keyDiagonal: [number, number] | undefined
+function shotAim(eng: Engine): Tile | undefined {
+  if (aimTile) return eng.controls.shotCell(aimTile)
+  const w = eng.world
+  const p = keyDiagonal && w.posOf(w.player)
+  return p && keyDiagonal ? { x: p.x + keyDiagonal[0], y: p.y + keyDiagonal[1] } : undefined
+}
 /** The right click lays what is held in the ceiling (the turn key with a floor in hand), not on one's storey. */
 let handUp = false
 let panel: string | undefined
@@ -686,6 +693,10 @@ function keyViews(): Frame['keys'] {
     const pl = c.plan(k, aimTile, k === 'secondary' && handUp ? CEILING : undefined)
     shownTarget[k] = pl?.target
     const v = view(pl)
+    if (v && k === 'primary' && pl?.attack && aimTile) {
+      const guide = eng.shotGuide(w.player, pl.at, pl.whiff ? undefined : pl.target, pl.shotAt)
+      if (guide) v.shot = guide
+    }
     out[k] = v && pl!.key !== k ? { ...v, act: pl!.key } : v
   }
   const p = eng.world.player
@@ -951,7 +962,7 @@ function loop(): void {
     // a line in the water is the player at work: a companion does not lead them off
     if (fishingActive(eng)) (attacking = false), (swinging = undefined), eng.companions.stir()
     else {
-      if (attacking) eng.controls.strike()
+      if (attacking) eng.controls.strike(shotAim(eng))
       // the left button held: its act again at the aim, as a swing's pace allows
       if (swinging) eng.controls.again(swinging, aimTile)
     }
@@ -1214,7 +1225,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
           }
           attacking = m.on
           // the first blow lands on the press, not on the next tick
-          if (m.on && !paused && !panel && !game?.engine.world.state.question) game?.engine.controls.strike()
+          if (m.on && game && !paused && !panel && !game.engine.world.state.question) game.engine.controls.strike(shotAim(game.engine))
         }
         break
       case 'fishing':
@@ -1225,6 +1236,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
         break
       case 'move':
         moveDir = m.dir
+        keyDiagonal = m.diagonal
         walk = !!m.walk
         run = !!m.run
         if (m.dir && game && !timeStopped(game)) cancelFishing(game)
@@ -1405,7 +1417,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
         break
       }
       case 'cast':
-        if (game && !paused && !panel && !game.engine.world.state.question) cast(game.engine, m.slot)
+        if (game && !paused && !panel && !game.engine.world.state.question) cast(game.engine, m.slot, game.engine.world.player, shotAim(game.engine))
         break
       case 'setSkill':
         if (game) setSkill(game.engine, m.slot, m.id)

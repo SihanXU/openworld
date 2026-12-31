@@ -92,6 +92,7 @@ import {
 } from '@openworld-game/content'
 import { CATALOG } from './catalog.ts'
 import { applyTrial, type TrialOp } from './trial.ts'
+import { TRIAL_WEAPON_ART } from './trial-weapons.ts'
 import { PANELS } from './ui/panels.ts'
 
 /**
@@ -148,7 +149,7 @@ export const CLIENT_GAME: ClientGame = {
     // the pack's art and music, and 喵法自然's music in the places (their terms ask this line in the game)
     credit: { en: 'Art & music: Ninja Adventure (CC0) · Music provided by 喵法自然', zh: '美术与音乐：Ninja Adventure（CC0）· 音乐由【喵法自然】提供' },
     // the trial grounds (docs/trial.md): any profession on any path, any creature or boss, nothing saved
-    trial: { start: TRIAL.start, panel: TRIAL.panel, name: { en: 'Trial Grounds', zh: '体验场' }, note: { en: 'Any profession, any monster or boss', zh: '任选职业试技能 · 任意怪物与首领' } },
+    trial: { start: TRIAL.start, panel: TRIAL.panel, items: TRIAL_WEAPON_ART, name: { en: 'Trial Grounds', zh: '体验场' }, note: { en: 'Any profession, any monster or boss', zh: '任选职业试技能 · 任意怪物与首领' } },
   },
   // the interface's words about the Ford's own people: the trainer, the fairy who carries the seals' powers
   texts: {

@@ -556,7 +556,7 @@ export const SWORDSMAN: Record<string, Show> = {
     const n = beat(s.c.who)
     const heavy = n === 2
     const me = s.me
-    k.swing(s.c.who, s.c.dir)
+    s.swing()
     k.lunge(s.c.who, dx * (heavy ? 4 : 2), dy * (heavy ? 4 : 2))
     // something held that throws (a bow, a staff): the stroke leaves the edge and flies its line
     const shaft = s.c.lines?.[0]

@@ -229,7 +229,7 @@ Sister Berthe (was Maud), Elsie (was Tamsin), Godwin the miller (was Bram).
 `ch3.weighing` (`weighing`), `ch3.maud` (`third_seal` stage 20, Berthe spoken to), `lumi_pan` (a beat), `ch3.pans`
 (`standing`), `ch3.balance` (`balance_court`), `ch3.ledger` (`ledger`), `sins.defeated.ele`, `ch3.scale` (`scale`: the
 Scale, the boon, Severin, `night.shift` 3), `ch3.hunger` (`hunger`), `ch3.granary` (the doors), `ch3.end` and `world.ch4`
-(`supper`, 17:00–23:00 in Fairweight), then `chapter3_end` (the card).
+(`supper`, 18:00–23:00 in Fairweight, starting at the third seal's dusk), then `chapter3_end` (the card).
 
 **Maps**: `chaffroad` (56×30, cell (45,24), in from the camp's south gate; the mills' rise; `wp.chaffroad`),
 `fairweight` (48×36; the square and its great scale, the street, the lane; `fairweight.weighhouse`, `.guild`, `.granary`,

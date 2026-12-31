@@ -19,7 +19,9 @@ class Param {
   setValueAtTime(v: number): void {
     this.value = v
   }
-  linearRampToValueAtTime(v: number): void {
+  rampEnd = 0
+  linearRampToValueAtTime(v: number, end: number): void {
+    this.rampEnd = end
     this.target = v
   }
   setTargetAtTime(v: number): void {
@@ -91,7 +93,8 @@ const cues: Record<string, string | MusicCue> = {
   village: 'village.ogg',
   outdoor: { like: 'field' },
   battle: { tracks: ['fight.ogg'], at: { night: 'battle_night' } },
-  battle_night: 'fight_night.ogg',
+  battle_night: { tracks: ['fight_night.ogg'], at: { rain: 'fight_wet' } },
+  fight_wet: { tracks: ['fight_night.ogg'], volume: 0.44, fightFade: 1.6 },
   boss: 'boss.ogg',
   'boss:alberic': 'alberic.ogg',
   'boss:alberic:2': 'alberic2.ogg',
@@ -123,6 +126,19 @@ afterEach(() => {
 const pass = (ms: number) => vi.advanceTimersByTime(ms)
 
 describe('the music director', () => {
+  it('crossfades both sides of wet-night combat and retunes the loop in place when rain stops', () => {
+    dir.setPlace('field', 'outdoor', { ...night, weather: 'rain' })
+    dir.setFight(true)
+    const [place, loop] = made
+    expect(gains.get(place)).toMatchObject({ target: 0, rampEnd: 1.6 })
+    expect(gains.get(loop)).toMatchObject({ target: 0.44, rampEnd: 1.6 })
+    loop.currentTime = 12
+    dir.setMoment(night)
+    expect(made).toHaveLength(2)
+    expect(loop.currentTime).toBe(12)
+    expect(gains.get(loop)?.target).toBe(1)
+  })
+
   it('crossfades to a night theme marked for immediate entry before the daytime piece ends', () => {
     dir.setPlace('night_route', 'outdoor', day)
     const daytime = made[0]

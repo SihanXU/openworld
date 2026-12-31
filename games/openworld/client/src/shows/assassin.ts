@@ -9,11 +9,10 @@
 import { AIR, GROUND, defineArt, gather, standing, type Pow, type Show, type Stage } from '@openworld/runtime/src/render/fx/shows.ts'
 import type { P } from '@openworld/runtime/src/render/fx/kit.ts'
 import { shadeMend } from './hands.ts'
-import { T, rnd } from './parts.ts'
+import { T, rnd, wayOf } from './parts.ts'
 
 const PI = Math.PI
 const UMBRA = 'umbra'
-const VEC: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 const deg = (a: number) => (a * 180) / PI
 const rad = (d: number) => (d * PI) / 180
 const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -136,7 +135,7 @@ const volley = (s: Stage, o: { speed?: number; spin?: number; pow?: Pow } = {}):
   const lines = s.c.lines ?? []
   const speed = o.speed ?? 0.42
   lines.forEach((l, i) => {
-    const [lx, ly] = VEC[l.dir] ?? s.dv
+    const [lx, ly] = wayOf(l)
     const row = s.mid(l)
     const hand = s.me
     const start = lines.length === 1 ? { x: hand.x + dx * 7, y: hand.y + dy * 7 } : { x: row.x + lx * 7, y: row.y + ly * 7 }
@@ -444,7 +443,7 @@ const loosed = (s: Stage, art: string, look: string, on: (p: P, h: number) => vo
   const k = s.kit
   const [dx, dy] = s.dv
   for (const [i, l] of (s.c.lines ?? []).entries()) {
-    const [lx, ly] = VEC[l.dir] ?? s.dv
+    const [lx, ly] = wayOf(l)
     const row = s.mid(l)
     const start = { x: row.x + lx * 7, y: row.y + ly * 7 }
     const end = { x: row.x + lx * l.len * T, y: row.y + ly * l.len * T }
@@ -1265,7 +1264,7 @@ export const ASSASSIN: Record<string, Show> = {
     }
     const l = s.c.lines?.[0]
     if (!l) return
-    const [lx, ly] = VEC[l.dir] ?? s.dv
+    const [lx, ly] = wayOf(l)
     const row = s.mid(l)
     // thrown half way through the leap, from the air
     const THROW = from ? 70 : 0
@@ -1594,7 +1593,7 @@ export const ASSASSIN: Record<string, Show> = {
     const [dx, dy] = s.dv
     const l = s.c.lines?.[0]
     if (!l) return
-    const [lx, ly] = VEC[l.dir] ?? s.dv
+    const [lx, ly] = wayOf(l)
     const h = s.hits()[0] as number | undefined
     const mv = h !== undefined ? s.c.moves?.find((m) => m.id === s.c.hits![h].id) : undefined
     const hand = { x: s.me.x + dx * 6, y: s.me.y + dy * 5 - 1 }
@@ -1798,7 +1797,7 @@ export const ASSASSIN: Record<string, Show> = {
         for (const w of heavy ? [-1, 1] : [n % 2 ? 1 : -1]) k.show('link', p.x, p.y + 1, { look: 'hex', ms: 240, fade: 110, dx: w * 10, dy: 5, turn: w * 120, angle: s.deg })
       } else k.spray(p.x, p.y, { look: s.look, n: heavy ? 6 : 3, speed: [30, 100], gravity: 120, life: [200, 380] })
     }
-    k.swing(s.c.who, s.c.dir)
+    s.swing()
     k.ghost(s.c.who, { color: dark.dark, alpha: 0.45, dx: -dx * 6, dy: -dy * 6, ms: 170 })
     if (s.c.lines?.length) return loosed(s, s.c.missile === 'arrow' ? 'arrow' : s.c.missile || !s.c.element ? 'shiv' : 'orb', ink === UMBRA ? 'steel' : ink, (p) => (k.sfx('stab', 0.2, rnd(1, 1.25)), leave(p, third)))
     k.lunge(s.c.who, dx * (third ? 4 : 2.5), dy * (third ? 4 : 2.5))

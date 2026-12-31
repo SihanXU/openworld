@@ -54,10 +54,18 @@ export class Stage {
   readonly deg: number
   readonly look: string
 
-  constructor(readonly kit: FxKit, readonly c: CastFx) {
-    this.dv = VEC[c.dir] ?? [0, 1]
-    this.deg = DEG[c.dir] ?? 90
+  constructor(readonly kit: FxKit, readonly c: CastFx, readonly weapon?: string) {
+    const lane = c.lines?.[0]
+    this.dv = lane?.offset && lane.len ? [lane.offset[0] / lane.len, lane.offset[1] / lane.len] : VEC[c.dir] ?? [0, 1]
+    this.deg = lane?.offset ? (Math.atan2(this.dv[1], this.dv[0]) * 180 / Math.PI + 360) % 360 : DEG[c.dir] ?? 90
     this.look = c.look
+  }
+
+  /** Retain the weapon and the bearing through a delayed release. */
+  swing(): void {
+    const offset = this.c.lines?.[0]?.offset
+    if (offset) this.kit.swing(this.c.who, this.c.dir, this.weapon, offset)
+    else this.kit.swing(this.c.who, this.c.dir, this.weapon)
   }
 
   /** The middle of a cell's ground. */
@@ -206,13 +214,14 @@ export interface Loose {
 export const loose = (o: Loose = {}): Show => (s) => {
   const k = s.kit
   const look = o.look ?? s.look
+  const pellet = s.c.missile === 'pellet'
   const speed = o.speed ?? 0.42
   const lines = s.c.lines ?? []
   const [dx, dy] = s.dv
   lines.forEach((l, i) => {
     const n = l.n ?? i
     const t0 = (o.wind ?? 0) + i * (o.stagger ?? 0)
-    const [lx, ly] = VEC[l.dir] ?? s.dv
+    const [lx, ly] = l.offset && l.len ? [l.offset[0] / l.len, l.offset[1] / l.len] : VEC[l.dir] ?? s.dv
     const row = s.mid(l)
     const hand = s.mid(s.c.path?.length ? s.c.path[s.c.path.length - 1] : s.c)
     // from the hand, a little out (a fan); else each on its own row, side by side
@@ -220,12 +229,16 @@ export const loose = (o: Loose = {}): Show => (s) => {
     const end = { x: row.x + lx * l.len * T, y: row.y + ly * l.len * T }
     const ms = dist(start, end) / speed
     s.after(t0, () => {
-      if (o.sound !== false) k.sfx(o.sound ?? 'launch', 0.3, rnd(0.95, 1.1))
-      if (o.swing !== false && i === 0) k.swing(s.c.who, s.c.dir)
-      if (o.recoil) k.recoil(s.c.who, -dx * o.recoil, -dy * o.recoil)
-      if (o.muzzle) (k.spark(start.x, start.y, { look, size: 11, n: 3 }), k.glow(start.x, start.y, { look, r: 10, ms: 120 }))
+      if (o.sound !== false && !pellet) {
+        const bow = s.c.missile === 'arrow' && (!o.sound || o.sound === 'launch')
+        k.sfx(bow ? 'bow-string' : o.sound ?? 'launch', bow ? 0.47 : 0.3, rnd(0.97, 1.04))
+      }
+      if (o.swing !== false && i === 0) s.swing()
+      if (o.recoil && !pellet) k.recoil(s.c.who, -dx * o.recoil, -dy * o.recoil)
+      if (o.muzzle && !pellet) (k.spark(start.x, start.y, { look, size: 11, n: 3 }), k.glow(start.x, start.y, { look, r: 10, ms: 120 }))
     })
-    const flown: ShotOpts = { art: o.art ?? 'arrow', look, ms, delay: t0, trail: o.trail, glow: o.glow, scale: o.scale, spin: o.spin, arc: o.arc }
+    if (!l.len) return
+    const flown: ShotOpts = { art: pellet && o.art !== 'feather' ? 'pellet' : o.art ?? 'arrow', look, ms, delay: t0, trail: o.trail, glow: o.glow, scale: o.scale, spin: o.spin, arc: o.arc }
     if (s.hand?.shot) s.hand.shot(s, start, end, flown)
     else k.shot(start, end, flown)
     if (o.streak) k.beam(start, end, { look, w: o.streak, ms: 200, delay: t0 + ms * 0.5 })
@@ -429,7 +442,7 @@ export const fall = (o: Fall = {}): Show => (s) => {
     const top = { x: sp.p.x - (o.slant ?? 10), y: sp.p.y - (o.height ?? 110) }
     if (o.bolt) s.after(sp.t + ms, () => k.bolt(top, sp.p, { look, forks: 2, w: 2 }))
     else if (o.pillar) k.pillar(sp.p.x, sp.p.y + 5, { look, w: 7, h: 130, delay: sp.t + ms, ms: 260 })
-    else k.shot(top, sp.p, { art: o.art ?? 'arrow', look, ms, delay: sp.t, trail: o.trail, scale: o.scale })
+    else k.shot(top, sp.p, { art: s.c.missile === 'pellet' && o.art === 'arrow' ? 'pellet' : o.art ?? 'arrow', look, ms, delay: sp.t, trail: o.trail, scale: o.scale })
     s.after(sp.t + ms, () => {
       if (sp.hit === undefined) (k.spark(sp.p.x, sp.p.y + 3, { look, size: 11, n: 3 }), k.shake(0.4))
       if (o.sound !== false && !said) (said = true), k.sfx(o.sound ?? 'hit', 0.25, rnd(0.9, 1.2)), s.after(90, () => (said = false))
@@ -852,6 +865,17 @@ function late(kit: FxKit, lag: number): { kit: FxKit; done: () => void } {
   return { kit: put, done: () => (staging = false) }
 }
 
+/** A kit for the show of a blow whose weapon sounds (`sound`), or moves and sounds (`hand`), by itself. */
+function without(kit: FxKit, own: 'sound' | 'hand'): FxKit {
+  return new Proxy(kit, {
+    get(t, name) {
+      if (name === 'sfx' || (own === 'hand' && name === 'swing')) return () => {}
+      const v: unknown = Reflect.get(t, name, t)
+      return typeof v === 'function' ? v.bind(t) : v
+    },
+  })
+}
+
 export class Shows {
   /** The casts lately staged, by their number: what one of them mends afterwards is drawn in its hand and colours. */
   private staged = new Map<number, Stage>()
@@ -889,10 +913,12 @@ export class Shows {
   /**
    * Stage a cast: its show runs (the game's for the skill, else its kind's), and says when each of its blows lands.
    * `lag`: so long from now (a talent's answer to a blow still on its way begins as that blow lands).
+   * `own`: the weapon has sounds of its own (weapon-sound.ts), or moves in the hand by itself as well (weapon-layer.ts):
+   * the show leaves them to it.
    */
-  stage(c: CastFx, lag = 0): Map<number, number> {
-    const put = lag > 0 ? late(this.kit, lag) : undefined
-    const s = new Stage(put?.kit ?? this.kit, c)
+  stage(c: CastFx, lag = 0, weapon?: string, own?: 'sound' | 'hand'): Map<number, number> {
+    const put = lag > 0 ? late(own ? without(this.kit, own) : this.kit, lag) : undefined
+    const s = new Stage(put?.kit ?? (own ? without(this.kit, own) : this.kit), c, weapon)
     const show = this.showOf(c)
     this.staged.set(c.seq, s)
     if (this.staged.size > 96) this.staged.delete(this.staged.keys().next().value!)

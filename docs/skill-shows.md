@@ -216,6 +216,13 @@ than a skill's is, because it is seen three times a second:
   left on the ground past about 400 ms;
 - it reads in all four facings, and tells the profession — and the path — in grey.
 
+Where the striker is seen with the weapon in the hand (`fx/weapon-layer.ts`, the player's own figure), the two share the
+blow: the hand draws, swings and recovers on its own clock (`fx/weapon-motion.ts`) with its recorded sounds
+(`fx/weapon-sound.ts`), and the show draws the stroke, the flight and the mark. The show begins `lead` into the motion,
+its `kit.swing` and `kit.sfx` go unheard, and the impact sounds as the show lands it. A hand cannon's blow is wholly the
+weapon's (its jets, its smoke): no show is staged for it. An aimed line carries its `offset`: a show asks the stage's
+`dv` and `deg` (or `parts.ts` `wayOf` for one line of several), never the facing alone, and swings by `Stage.swing`.
+
 Each profession's is its hand at its smallest (`shows/<profession>.ts`, the key `attack:<profession>`): the swordsman
 three strokes of ink in a row, the third the long one; the ranger the string's snap, the streak, the shaft standing in
 the struck; the mage a ring flicked open at the staff's tip and the element's own matter, each element a flight of its

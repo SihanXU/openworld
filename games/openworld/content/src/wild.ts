@@ -205,6 +205,16 @@ const REGIONAL: Record<string, Partial<Recipe>> = {
   'tithe:ow_plain': { name: { en: 'Thin Grassland', zh: '稀疏草地' }, ground: 'drygrass', patches: [['dirt', 3, 3], ['farmland', 2, 3]] },
 }
 
+// Only the open terrain shares the landmark's cue. Roads and settlements keep their own music.
+const WILD_MUSIC: Record<string, string> = {
+  'frostfang:ow_snow': 'snowfield',
+  'redmarch:ow_badlands': 'march',
+  'tithe:ow_salt': 'salt_flats',
+  'palefen:ow_marsh': 'marsh',
+  'palefen:ow_deadwood': 'marsh',
+  'altar:ow_highland': 'white_heights',
+}
+
 /** The grounds a wilderness can be made for (the overworld's passable ground). */
 export const WILD_GROUNDS = Object.keys(RECIPES)
 
@@ -272,9 +282,11 @@ export function wildChunk(seed: number, cx: number, cy: number, ground: string, 
       entities.push({ id: `${id}~${n++}`, type, facing: 'down', place: { on: 'tile', map: id, x: s[0], y: s[1] }, ai: { ...structuredClone(ai), home: { map: id, x: s[0], y: s[1] } } })
     }
   if (place) layValley(place, id, W, H, terrain, entities)
+  const music = place?.music ?? WILD_MUSIC[`${region}:${ground}`]
   const map: MapData = {
     id,
     name: r.name,
+    ...(music && { music }),
     ...(region && { region }),
     kind: 'wild',
     width: W,

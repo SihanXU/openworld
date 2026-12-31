@@ -44,13 +44,23 @@ export interface SpriteDef {
 /**
  * How a weapon is seen in the striker's hand for a moment (scene.ts swingWeapon): `sweep`, swept in an arc across the
  * way they face, its picture's point up (a sword); `shoot`, raised, drawn and loosed, its picture pointing up-left (a
- * bow); `point`, raised overhead and brought down to point, its head glinting (a staff). None: the blow alone shows.
+ * bow); `point`, raised overhead and brought down to point, its head glinting (a staff). A `recoil` picture
+ * points right, with its grip at (3, 8) in the 16-pixel square. A seal is held upright.
+ * None: the blow alone shows.
  */
-export type Swing = 'sweep' | 'shoot' | 'point'
+export type Swing = 'sweep' | 'shoot' | 'point' | 'recoil' | 'seal'
 
 /** An item's icon, and a weapon's swing. */
 export interface ItemSpriteDef extends SpriteDef {
   swing?: Swing
+  /** Sound pair for a weapon using the catalogue's standard swing or bolt. */
+  voice?: { release: string; impact: string; after: number; rate?: number }
+  /** Limb colours from shaded to lit. String and arrow move independently. */
+  bow?: [string, string, string]
+  /** At rest, a short blade hangs lower and a long one trails the hip. */
+  carry?: 'knife' | 'blade' | 'staff'
+  /** Muzzle flashes in a single recoil animation. Never extra attacks. */
+  burst?: number
   /**
    * The weapon as it is seen in the hand, where its icon is not drawn the way its swing asks (an icon lies on the
    * diagonal; a sweep turns a picture whose point is up). None: the icon is swung.
@@ -278,6 +288,8 @@ export interface Catalog {
   /** Each music file's measured loudness (integrated LUFS, `npm run loudness`): every piece is played as loud as the rest. */
   loudness?: Record<string, number>
   sfx: Record<string, string>
+  /** Sound effect keys to load before the first frame for time-critical cues. */
+  preloadSfx?: readonly string[]
   /**
    * People with a portrait of their own (docs/character-art.md), by person id: the dialogue shows it in place of the bust their look
    * composes. None: everyone's portrait is their look's.
@@ -338,6 +350,8 @@ export interface MusicCue {
   rest?: [number, number]
   /** How loud against the others, 0–1 (default 1). */
   volume?: number
+  /** Seconds to crossfade into an ordinary fight (defaults to the director's fight fade). */
+  fightFade?: number
   /** Crossfade in when this place cue is selected, even if the previous piece is still playing. */
   enterImmediately?: boolean
   /** Select versions by time of day only, including through the fallback cue. */

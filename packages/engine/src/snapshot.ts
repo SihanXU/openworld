@@ -468,6 +468,8 @@ function typeName(eng: Engine, type: string, l: 'en' | 'zh'): string {
 
 export interface KeyView {
   label: Text
+  /** Mouse-aimed shot, ending at the first obstacle or selected cell. */
+  shot?: { x: number; y: number; blocked: boolean }
   /** The world has never seen this (an experiment): the modder will be asked (never where the AI setting turns its kind of work off). */
   unknown?: boolean
   /** It will ask first. */

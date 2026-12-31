@@ -6,7 +6,7 @@
 // to the caster, who answers it (content body/stage). Content says the numbers (SkillDef.active); this
 // says what each kind does.
 
-import { DIRS, OPPOSITE, offhandOf, weaponOf, type ActiveDef, type CastFx, type Dir, type Engine, type Entity, type FxEvent, type KnownActive, type Pos, type SkillDef } from '@openworld/engine'
+import { DIRS, OPPOSITE, offhandOf, shotFacing, shotPath, shotVector, weaponOf, type ShotVector, type ActiveDef, type CastFx, type Dir, type Engine, type Entity, type FxEvent, type KnownActive, type Pos, type SkillDef } from '@openworld/engine'
 import { alone, combatStrike, finishCombatStrike, offhandsOf, paid, setPowersOf, summonerOf, type Strike } from './combat.ts'
 import { advancementOf, ownWeapon, pathOf, professionOf } from './profession.ts'
 
@@ -60,6 +60,12 @@ const has = (e: Entity, id: string) => !!e.tags?.includes(`skill:${id}`)
  */
 export function effectiveActive(eng: Engine, e: Entity, def: SkillDef): ActiveDef {
   const a: ActiveDef = { ...def.active! }
+  // Bind the projectile at cast time. A delayed volley keeps its original
+  // ammunition even if the ranger changes weapons before the first impact.
+  if (def.profession === 'ranger' && (a.missile === 'arrow' || (!a.missile && ['multishot', 'leap-shot', 'pierce', 'rain', 'chain', 'shot'].includes(a.kind)))) {
+    const weapon = weaponOf(eng.world, e)
+    if (weapon && ownWeapon(eng.world, e, weapon) && eng.world.prop(weapon, 'missile') === 'pellet') a.missile = 'pellet'
+  }
   for (const t of eng.skills.values()) {
     const m = t.modifies
     if (!m || m.skill !== def.id || !has(e, t.id)) continue
@@ -144,7 +150,7 @@ export function lookOf(def: SkillDef, a: ActiveDef = def.active!): string {
 }
 
 /** Cast a skill: what it does, then it rests. False when it cannot be cast, or finds nothing to act on (no cooldown then). */
-export function castSkill(eng: Engine, e: Entity, id: string): boolean {
+export function castSkill(eng: Engine, e: Entity, id: string, aim?: Cell): boolean {
   const def = eng.skills.get(id)
   if (cannotCast(eng, e, def)) return false
   const a = effectiveActive(eng, e, def!)
@@ -158,16 +164,26 @@ export function castSkill(eng: Engine, e: Entity, id: string): boolean {
   // the cast as it will be shown: begun here, filled as it resolves; one that came to nothing is not shown
   const shown = (rec = begin(eng, e, id, a.kind, look, from!, numbers(a)))
   cut = undefined
-  const done = CAST[a.kind](eng, e, a)
+  // Only aimed projectiles follow the pointer. Movement, ground patterns and
+  // unaimed keyboard casts keep their original four-way controls.
+  const directed = (def!.profession === 'ranger' || def!.profession === 'mage')
+    && ['multishot', 'leap-shot', 'pierce', 'rain', 'fireball', 'chain', 'shot'].includes(a.kind) && a.pattern !== 'around'
+  const pointer = directed && from && shotVector(from, aim) ? aim : undefined
+  if (pointer) shown.dir = shotFacing(shotVector(from!, pointer)!)
+  const done = CAST[a.kind](eng, e, a, pointer)
   if (done) riders(eng, e, a, shown)
   rec = undefined
   if (!done) {
     if (!shown.hits?.length) eng.world.fx.splice(eng.world.fx.indexOf(shown), 1)
     return false
   }
+  if (pointer) e.facing = shown.dir
   if (price) eng.script([{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'price', amount: price } }], { target: { e: e.id } }, 'skill')
   const state = (e.combat ??= {})
   state.casts = (state.casts ?? 0) + 1
+  if (def!.profession === 'mage' && a.element && a.element !== 'all' && has(e, 'elemental-attunement') && ownWeapon(eng.world, e, weaponOf(eng.world, e))) {
+    state.attunedElement = a.element
+  }
   // Elemental Master: every third cast does not rest
   if (!(has(e, 'elemental-master') && state.casts % 3 === 0)) eng.setCooldown(castKey(id, e.id), a.cooldown)
   // Blade and Spell: the blow after a cast strikes harder, carrying its element (Ringing Blade: two blows, a while longer)
@@ -197,7 +213,7 @@ export function afterBlow(eng: Engine, a: Entity, v: Entity | undefined, strike:
   if (strike.spellblade && has(a, 'seamless')) hasten(eng, a, 10)
   // Still Time: a freeze shattered brings every skill a second nearer
   if (strike.ends === 'frozen' && has(a, 'still-time')) hasten(eng, a, 10)
-  // Ride the Wind (Skywing's): every arrow of one's bow that lands, a third of a second
+  // Ride the Wind: once per landed basic attack, irrespective of the muzzle count.
   if (has(a, 'ride-the-wind') && ownWeapon(w, a, weaponOf(w, a)) && w.num(weaponOf(w, a)!, 'range', 1) > 1) hasten(eng, a, 3)
   // Atonement (the Sentence of Suffering's): the lance laid, the fifth Suffering, mends a tenth and brings every skill two
   // seconds nearer; a rosary's litany mends 2 one blow of the cross in four
@@ -360,7 +376,7 @@ export function attackShown(eng: Engine, a: Entity, victim: Entity | undefined, 
     r = {
       t: 'cast', seq, skill: `attack:${prof ?? a.type.split('/').pop()}`, kind: 'attack', look: colours, who: a.id, map: p.map, x: p.x, y: p.y, dir,
       ...(carried && { element: carried }),
-      ...(kind === 'bolt' ? { lines: [{ x: p.x, y: p.y, dir, len: Math.max(1, Number(len) || 1) }], range: Math.max(1, Number(len) || 1), ...(missile && { missile }) } : { cells: [{ x: p.x + dx, y: p.y + dy }] }),
+      ...(kind === 'bolt' ? { lines: [{ x: p.x, y: p.y, dir, len: Math.max(1, Number(len) || 1), ...(drawn.offset && { offset: drawn.offset }) }], range: Math.max(1, Number(len) || 1), ...(missile && { missile }) } : { cells: [{ x: p.x + dx, y: p.y + dy }] }),
     }
     w.fx.splice(i, 0, r)
     drawn.cast = seq
@@ -462,41 +478,34 @@ function foesOn(eng: Engine, a: Entity, cells: { x: number; y: number }[]): Enti
   return out
 }
 
-/** Along a row or a column from a cell (not counting it), up to `range` cells, until something solid: the cells, and the first foe met. */
-function ray(eng: Engine, a: Entity, from: { x: number; y: number }, dir: Dir, range: number): { cells: { x: number; y: number }[]; first?: Entity; end?: { x: number; y: number } } {
-  const w = eng.world
-  const p = at(a)!
-  const [dx, dy] = DIRS[dir]
-  const cells: { x: number; y: number }[] = []
-  for (let i = 1; i <= range; i++) {
-    const x = from.x + dx * i
-    const y = from.y + dy * i
+type Cell = { x: number; y: number }
+
+/** Shared wall and corner checks for a simple ray and a piercing line. */
+function trace(eng: Engine, a: Entity, from: Cell, dir: Dir, range: number, vector?: ShotVector, through = false) {
+  const w = eng.world, p = at(a)!
+  const solid = (x: number, y: number) => w.blocked(p.map, x, y, undefined, p.z ?? 0)
+  const cells: Cell[] = [], foes: Entity[] = []
+  for (const { x, y } of shotPath(from, vector ?? DIRS[dir], range, solid)) {
     if (!w.inBounds(p.map, x, y)) break
     cells.push({ x, y })
     const v = w.actorAt(p.map, x, y, a.id, p.z ?? 0)
-    if (foe(eng, a, v)) return { cells, first: v, end: { x, y } }
-    if (w.blocked(p.map, x, y, undefined, p.z ?? 0)) return { cells, end: { x, y } }
+    if (foe(eng, a, v)) {
+      foes.push(v)
+      if (!through) break
+    }
+    if (solid(x, y)) break
   }
-  return { cells, end: cells[cells.length - 1] }
+  return { cells, foes, first: foes[0], end: cells.at(-1) }
 }
 
-/** Through every body along a row or a column from a cell, up to the first wall: the foes, and how far it went. */
-function line(eng: Engine, a: Entity, from: { x: number; y: number }, dir: Dir, range: number): { foes: Entity[]; len: number } {
-  const w = eng.world
-  const p = at(a)!
-  const [dx, dy] = DIRS[dir]
-  const foes: Entity[] = []
-  let len = 0
-  for (let i = 1; i <= range; i++) {
-    const x = from.x + dx * i
-    const y = from.y + dy * i
-    if (!w.inBounds(p.map, x, y)) break
-    len = i
-    const v = w.actorAt(p.map, x, y, a.id, p.z ?? 0)
-    if (foe(eng, a, v)) foes.push(v)
-    else if (w.blocked(p.map, x, y, undefined, p.z ?? 0)) break
-  }
-  return { foes, len }
+const ray = (eng: Engine, a: Entity, from: Cell, dir: Dir, range: number, vector?: ShotVector) => trace(eng, a, from, dir, range, vector)
+const line = (eng: Engine, a: Entity, from: Cell, dir: Dir, range: number, vector?: ShotVector) => trace(eng, a, from, dir, range, vector, true)
+
+/** Pass the actual end cell to the show. Cardinal events retain their original shape. */
+function lane(from: Cell, dir: Dir, end?: Cell) {
+  const offset = shotVector(from, end)
+  const len = offset ? Math.max(Math.abs(offset[0]), Math.abs(offset[1])) : 0
+  return { x: from.x, y: from.y, dir, len, ...(offset && offset[0] && offset[1] && { offset }) }
 }
 
 /** How far a shot or a bolt of the skill flies: its own range, or the caster's weapon's (a bow's) when that is farther. */
@@ -729,10 +738,8 @@ export function rainTick(eng: Engine, active: string): void {
     if (r.beam) {
       // a beam: poured from its caster down the way it faces now, through every body to the first wall
       const dir = e.facing ?? 'down'
-      const [dx, dy] = DIRS[dir]
       const hit = line(eng, e, here, dir, r.beam)
-      const len = Math.max(1, hit.len)
-      part(eng, e, r.skill ?? 'arrow-rain', 'rain', r.shown ?? r.look ?? 'steel', here, { ...told, pattern: 'beam', dir, lines: [{ x: here.x, y: here.y, dir, len }], cells: Array.from({ length: len }, (_, i) => ({ x: here.x + dx * (i + 1), y: here.y + dy * (i + 1) })) }, () => {
+      part(eng, e, r.skill ?? 'arrow-rain', 'rain', r.shown ?? r.look ?? 'steel', here, { ...told, pattern: 'beam', dir, lines: [lane(here, dir, hit.end)], cells: hit.cells }, () => {
         for (const v of hit.foes) blow(eng, e, v, drop, r.power)
       })
     } else {
@@ -764,7 +771,7 @@ export function rainTick(eng: Engine, active: string): void {
 
 // ---------------------------------------------------------------- the kinds
 
-const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) => boolean> = {
+const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef, aim?: Cell) => boolean> = {
   // general
   whirlwind: (eng, a, def) => {
     const p = at(a)!
@@ -900,49 +907,64 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
   },
 
   // the ranger
-  multishot: (eng, a, def) => {
+  multishot: (eng, a, def, aim) => {
     const p = at(a)!
-    const dir = a.facing ?? 'down'
+    const dir = rec!.dir
     const [dx, dy] = DIRS[dir]
     const range = reach(eng, a, def)
-    // shafts side by side (three; five for an Arrow Storm): the facing row or column, and those on either side of it
+    // Shift parallel lanes across the short axis. Every lane uses the same
+    // vector, so the edges never converge onto the centre target.
+    const vector = shotVector(p, aim)
     const n = def.count ?? 3
+    // A neighbouring lane cannot originate inside a wall, or on the far
+    // side of one when an upgrade adds a second lane on that side.
+    const open = (offset: number) => {
+      const w = eng.world
+      for (let i = 1; i <= Math.abs(offset); i++) {
+        const x = p.x + dy * i * Math.sign(offset), y = p.y + dx * i * Math.sign(offset)
+        if (!w.inBounds(p.map, x, y) || w.blocked(p.map, x, y, undefined, p.z)) return false
+      }
+      return true
+    }
     rec!.lines = []
     for (const [i, o] of [0, 1, -1, 2, -2, 3, -3].slice(0, n).entries()) {
+      if (!open(o)) continue
       const from = { x: p.x + dy * o, y: p.y + dx * o }
       cut = i
       if (def.through) {
-        const hit = line(eng, a, from, dir, range)
-        rec!.lines.push({ ...from, dir, len: Math.max(1, hit.len), n: i })
+        const hit = line(eng, a, from, dir, range, vector)
+        rec!.lines.push({ ...lane(from, dir, hit.end), n: i })
         for (const v of hit.foes) blow(eng, a, v, def)
         continue
       }
-      const r = ray(eng, a, from, dir, range)
-      const end = r.end ?? from
-      rec!.lines.push({ ...from, dir, len: Math.max(1, Math.abs(end.x - from.x) + Math.abs(end.y - from.y)), n: i })
+      const r = ray(eng, a, from, dir, range, vector)
+      rec!.lines.push({ ...lane(from, dir, r.end), n: i })
       if (r.first) blow(eng, a, r.first, def)
     }
     return true
   },
-  'leap-shot': (eng, a, def) => {
-    const dir = a.facing ?? 'down'
-    // back the way one faces from, as far as the ground allows; one keeps facing the foe
-    const back = landing(eng, a, OPPOSITE[dir], def.count ?? 2, false)
-    if (back) (leap(eng, a, back), (a.facing = dir))
+  'leap-shot': (eng, a, def, aim) => {
+    // Retreat along the original facing. Only the shot tracks the pointer,
+    // from the actual landing cell (the path may have been cut short).
+    const facing = a.facing ?? 'down'
+    const back = landing(eng, a, OPPOSITE[facing], def.count ?? 2, false)
+    if (back) leap(eng, a, back)
     const now = at(a)!
-    const line = ray(eng, a, now, dir, reach(eng, a, def))
-    const end = line.end ?? now
-    rec!.lines = [{ x: now.x, y: now.y, dir, len: Math.max(1, Math.abs(end.x - now.x) + Math.abs(end.y - now.y)) }]
+    const vector = shotVector(now, aim)
+    const dir = rec!.dir = vector ? shotFacing(vector) : facing
+    a.facing = dir
+    const line = ray(eng, a, now, dir, reach(eng, a, def), vector)
+    rec!.lines = [lane(now, dir, line.end)]
     if (line.first) blow(eng, a, line.first, def)
     return true
   },
-  pierce: (eng, a, def) => {
+  pierce: (eng, a, def, aim) => {
     const p = at(a)!
-    const dir = a.facing ?? 'down'
+    const dir = rec!.dir
     // through every body in the row, to the first wall (a blade's thrust: no arrow flies, the cells it reaches flash; a cut
     // thrown off a blade, `wave`, flies as the wind)
-    const hit = line(eng, a, p, dir, reach(eng, a, def))
-    rec!.lines = [{ x: p.x, y: p.y, dir, len: Math.max(1, hit.len) }]
+    const hit = line(eng, a, p, dir, reach(eng, a, def), shotVector(p, aim))
+    rec!.lines = [lane(p, dir, hit.end)]
     if (!def.count || def.count < 2) for (const v of hit.foes) blow(eng, a, v, def)
     // (thrown out and come back: a Returning Cross strikes each on its way there, and again, the far ones first, on its way home)
     else for (let i = 0; i < def.count; i++) {
@@ -951,9 +973,9 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
     }
     return true
   },
-  rain: (eng, a, def) => {
+  rain: (eng, a, def, aim) => {
     const p = at(a)!
-    const dir = a.facing ?? 'down'
+    const dir = rec!.dir
     const w = eng.world
     const [dx, dy] = DIRS[dir]
     // (what falls: its element's, else arrows when it looses them, else its own look's — a Pestilence's poison —, else arrows)
@@ -963,7 +985,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
       // poured from the caster down the way it faces, volley after volley (rainTick), turning as its caster turns
       const far = reach(eng, a, def)
       ;(a.combat ??= {}).rain = { ...falls, x: p.x, y: p.y, beam: far }
-      rec!.lines = [{ x: p.x, y: p.y, dir, len: Math.max(1, line(eng, a, p, dir, far).len) }]
+      rec!.lines = [lane(p, dir, line(eng, a, p, dir, far).end)]
       return true
     }
     let c: { x: number; y: number } | undefined
@@ -977,7 +999,7 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
       c = w.inBounds(p.map, p.x + dx, p.y + dy) && !w.blocked(p.map, p.x + dx, p.y + dy, undefined, p.z ?? 0) ? { x: p.x + dx, y: p.y + dy } : undefined
     } else {
       // round the first foe ahead, or (a Blizzard) round the caster
-      const line = def.pattern === 'around' ? undefined : ray(eng, a, p, dir, reach(eng, a, def))
+      const line = def.pattern === 'around' ? undefined : ray(eng, a, p, dir, reach(eng, a, def), shotVector(p, aim))
       c = !line ? p : line.first ? at(line.first)! : line.end
     }
     if (!c) return false
@@ -990,13 +1012,13 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
   },
 
   // the mage
-  fireball: (eng, a, def) => {
+  fireball: (eng, a, def, aim) => {
     const p = at(a)!
-    const dir = a.facing ?? 'down'
-    const line = ray(eng, a, p, dir, reach(eng, a, def))
+    const dir = rec!.dir
+    const line = ray(eng, a, p, dir, reach(eng, a, def), shotVector(p, aim))
     const c = line.first ? at(line.first)! : line.end
     if (!c) return false
-    rec!.lines = [{ x: p.x, y: p.y, dir, len: Math.max(1, Math.abs(c.x - p.x) + Math.abs(c.y - p.y)) }]
+    rec!.lines = [lane(p, dir, c)]
     rec!.at = xy(c)
     rec!.cells = square(c, def.radius ?? 1)
     rec!.radius = def.radius ?? 1
@@ -1010,12 +1032,13 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
     for (const v of foesOn(eng, a, around(p, def.range ?? 2))) blow(eng, a, v, def)
     return true
   },
-  chain: (eng, a, def) => {
+  chain: (eng, a, def, aim) => {
     const w = eng.world
     const p = at(a)!
-    const dir = a.facing ?? 'down'
-    const line = ray(eng, a, p, dir, reach(eng, a, def))
+    const dir = rec!.dir
+    const line = ray(eng, a, p, dir, reach(eng, a, def), shotVector(p, aim))
     if (!line.first) return false
+    rec!.lines = [lane(p, dir, line.end)]
     const hit: Entity[] = [line.first]
     // it leaps on to the nearest foe not yet struck, within three cells of the last
     while (hit.length < (def.count ?? 3)) {
@@ -1034,16 +1057,14 @@ const CAST: Record<ActiveDef['kind'], (eng: Engine, a: Entity, def: ActiveDef) =
 
   // the professions, deeper
   /** One shot along the facing, on the first foe in its line (a knife, a concussive arrow, an ice bolt). */
-  shot: (eng, a, def) => {
+  shot: (eng, a, def, aim) => {
     const p = at(a)!
-    const dir = a.facing ?? 'down'
+    const dir = rec!.dir
     // (more than one: Arcane Missiles; a Convergence's three elements in turn)
     for (let i = 0; i < (def.count ?? 1); i++) {
       const element = def.element === 'all' ? TRINITY[i % 3] : def.element
-      const r = ray(eng, a, p, dir, reach(eng, a, def))
-      const end = r.end ?? p
-      const len = Math.max(1, Math.abs(end.x - p.x) + Math.abs(end.y - p.y))
-      ;(rec!.lines ??= []).push({ x: p.x, y: p.y, dir, len, n: i, ...(element && { element }) })
+      const r = ray(eng, a, p, dir, reach(eng, a, def), shotVector(p, aim))
+      ;(rec!.lines ??= []).push({ ...lane(p, dir, r.end), n: i, ...(element && { element }) })
       cut = i
       if (r.first) blow(eng, a, r.first, { ...def, ...(element ? { element } : {}) })
     }

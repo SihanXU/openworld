@@ -205,13 +205,14 @@ describe('ranged blows', () => {
     expect(w.num(w.get('hen')!, 'hp')).toBe(100)
   })
 
-  it('a chosen target off the ray is refused without striking a bystander', () => {
+  it('a chosen target defines its diagonal ray without striking a bystander on the old facing', () => {
     const eng = fresh('item/weapon/ranged/bow')
     eng.author(() => {
       for (const [id, x, y] of [['chosen', 4, 2], ['hen', 3, 2]] as const) eng.world.create('actor/creature/animal/chicken', { on: 'tile', map: 'sandbox', x, y }, { id, props: { hp: 100, maxHp: 100 } })
     })
     eng.playerAttack({ e: 'chosen' })
-    expect(strikes(eng)).toEqual([])
+    expect(strikes(eng)).toEqual(['chosen'])
+    expect(eng.world.num(eng.world.get('chosen')!, 'hp')).toBeLessThan(100)
     expect(eng.world.num(eng.world.get('hen')!, 'hp')).toBe(100)
   })
 

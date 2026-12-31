@@ -373,7 +373,7 @@ const PANS = { works: [4, 3, 14, 8] as const, rows: [20, 4, 26, 22] as const, mo
  */
 export function buildSaltPans(): MapBuilder {
   const P = VALE.pans
-  const m = new MapBuilder('saltpans', L('The White Pans', '白盐滩'), 'wild', P.w, P.h, 'salt', 'field', 'outdoor', 'tithe')
+  const m = new MapBuilder('saltpans', L('The White Pans', '白盐滩'), 'wild', P.w, P.h, 'salt', 'salt_flats', 'outdoor', 'tithe')
   m.gearLevel = 12
   m.raise(0, 0, m.w, m.h, 2)
   // sand along the edges and in streaks; the salt everywhere else
@@ -733,7 +733,7 @@ export const CHAPTER3_STORY: StepDef[] = [
   {
     // The supper on the square: the granary open, the town fed; Corwin tastes bread. The chapter ends.
     id: 'supper',
-    when: { map: 'fairweight', facts: { [CH3.granary]: 1 }, hour: { from: 17, to: 23 } },
+    when: { map: 'fairweight', facts: { [CH3.granary]: 1 }, hour: { from: 18, to: 23 } },
     script: [
       say('player', '(Berthe\'s kettles are on fires across the square. The whole town sits on the paving with bowls, and eats, and cries, and eats.)', '（贝尔特的锅支在广场各处的火上。全镇的人都坐在石板地上，捧着碗，吃着，哭着，又吃着。）'),
       { place: 'npc.berthe', map: 'fairweight', x: 22, y: 16 },

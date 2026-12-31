@@ -5,7 +5,7 @@
 // Avenger's dark side of the cloth (black flame come up from below, thorns, the lash; blood, penance); the
 // Inquisitor's judgement (the brand let down, the eye opened above, irons, a sentence at the end of a count; doom).
 
-import { AIR, GROUND, all, defineArt, gather, loose, standing, type Show, type Stage } from '@openworld/runtime/src/render/fx/shows.ts'
+import { AIR, GROUND, all, defineArt, gather, loose, standing, type Pow, type Show, type Stage } from '@openworld/runtime/src/render/fx/shows.ts'
 import type { P } from '@openworld/runtime/src/render/fx/kit.ts'
 import { selfMended } from './hands.ts'
 import { T, drift, onHits, rnd } from './parts.ts'
@@ -423,28 +423,40 @@ const gateDown = (s: Stage, g: P, ground: number, t: number, life: number): { op
   return { open, shut }
 }
 
+// The raised cross is visible beside the head when facing north. The body
+// hides much of the next cell in that direction, so let its seal rise clear.
+const heldSeal = (s: Stage): P => {
+  const [dx, dy] = s.dv
+  return { x: s.me.x + (dy < 0 ? -7 : dx * 10), y: s.me.y + (dy < 0 ? -13 : dy > 0 ? -3 : -7) }
+}
+const sealPoint = (s: Stage, p: P): P => s.c.dir === 'up' ? { x: p.x, y: p.y - 12 } : p
+const sealLand = (s: Stage, t: number, pow: Pow, n?: number): void => {
+  for (const h of s.hits(n)) {
+    s.land(h, t, false)
+    s.after(t, () => s.pow(sealPoint(s, s.hitP(h)), pow))
+  }
+}
+
 export const CLERIC: Record<string, Show> = {
   // ------------------------------------------------------------------ the cross
 
-  /** The cross swung as a mace: no arc drawn — the blow is seen where it lands, a tall cross of light stood in the struck under a great star. */
+  /** The upright cross held out, and its seal stood on the one ahead: a tall cross of light in the struck under a great star. Nothing is drawn where it meets no one. */
   smite: (s) => {
     const k = s.kit
-    const [dx, dy] = s.dv
-    const tgt = s.mid(s.c.cells?.[0] ?? s.c)
-    gather({ look: LIT, sound: false, motes: 3 })(s)
     k.swing(s.c.who, s.c.dir)
-    k.lunge(s.c.who, dx * 5, dy * 5)
-    k.sfx('whoosh', 0.3, 0.9)
-    const t = 70
-    s.landRest(t, 0, { size: 2, look: LIT, sound: 'thud' })
+    const seal = heldSeal(s)
+    k.glow(seal.x, seal.y, { look: LIT, r: 7, ms: 120 })
+    s.after(82, () => k.sfx('consecrate', 0.48))
+    const t = 112
+    sealLand(s, t, { size: 2, look: LIT, sound: 'seal-strike' })
     s.after(t, () => {
       const h = s.hits()[0]
-      const p = h !== undefined ? s.hitP(h) : tgt
+      if (h === undefined) return
+      const p = sealPoint(s, s.hitP(h))
       flare(s, { x: p.x, y: p.y - 2 }, { big: true })
       k.show('cleric-rood', p.x, p.y - 9, { look: LIT, scale: 2, ms: 360, fade: 170, dy: -3, ease: 'Back.easeOut' })
       shed(s, { x: p.x, y: p.y + 6 }, 13, 8)
-      if (h !== undefined) stars(s, p)
-      else letDown(s, { x: p.x, y: p.y + 7 }, 'thin', { ms: 150, over: true })
+      stars(s, p)
     })
   },
   /** A prayer said: the words go up, and light is let down on each one it mends, a halo after it. */
@@ -687,27 +699,22 @@ export const CLERIC: Record<string, Show> = {
       })
     for (let i = 0; i < 6; i++) k.show('cleric-plus', me.x + Math.cos((i / 6) * TAU) * 12, f.y - 2 + Math.sin((i / 6) * TAU) * 5, { look: LIT, ms: 900, dy: -rnd(18, 28), fade: 300, delay: 100 + i * 110, ease: 'Sine.easeOut' })
   },
-  /** The cross filled with light let down into it; it comes down, and the light breaks out of what it struck: a great star, lesser ones thrown from it, the ground lit wide. */
+  /** The cross filled with light let down into it, and the light breaks out of the one it is held against: a great star, lesser ones thrown from it, the ground lit wide. */
   'radiant-blow': (s) => {
     const k = s.kit
-    const [dx, dy] = s.dv
-    const tgt = s.mid(s.c.cells?.[0] ?? s.c)
     const WIND = 130
-    const hand = { x: s.me.x + dx * 6, y: s.me.y + dy * 6 - 4 }
-    gather({ look: LIT, sound: false })(s)
+    const hand = heldSeal(s)
     for (let i = 0; i < 6; i++) k.shot({ x: hand.x + rnd(-10, 10), y: hand.y - rnd(26, 42) }, hand, { art: 'needle', look: LIT, ms: WIND * rnd(0.6, 1), delay: i * 14, scale: 0.6 })
+    k.glow(hand.x, hand.y, { look: LIT, r: 10, ms: WIND + 80, alpha: 0.7, grow: 1.6 })
     k.sfx('charge', 0.26, 1.5)
-    s.after(WIND, () => {
-      flare(s, hand, { scale: 0.8, ms: 200 })
-      k.swing(s.c.who, s.c.dir)
-      k.lunge(s.c.who, dx * 6, dy * 6)
-      k.sfx('cleave', 0.4)
-    })
+    k.swing(s.c.who, s.c.dir)
+    s.after(WIND, () => (flare(s, hand, { scale: 0.8, ms: 200 }), k.sfx('toll', 0.32, 1.2)))
     const t = WIND + 70
-    s.landRest(t, 0, { size: 3, look: LIT, sound: 'magic2' })
+    sealLand(s, t, { size: 3, look: LIT, sound: 'seal-strike' })
     s.after(t, () => {
       const h = s.hits()[0]
-      const p = h !== undefined ? s.hitP(h) : tgt
+      if (h === undefined) return
+      const p = sealPoint(s, s.hitP(h))
       flare(s, { x: p.x, y: p.y - 2 }, { big: true, scale: 1.4, ms: 320 })
       for (let i = 0; i < 4; i++) {
         const a = PI / 4 + (i / 4) * TAU
@@ -716,7 +723,7 @@ export const CLERIC: Record<string, Show> = {
       letDown(s, { x: p.x, y: p.y + 7 }, 'wide', { ms: 260, over: true })
       hallow(s, { x: p.x, y: p.y + 6 }, 27, { steps: 3, gap: 70, ms: 800 })
       shed(s, { x: p.x, y: p.y + 6 }, 20, 16)
-      if (h !== undefined) stars(s, p)
+      stars(s, p)
     })
   },
   /** Divine Intervention: heaven's own hand: the dark held off, light let down wide on the caster and standing, a great halo and wings of light on it, the ground made holy far out. */
@@ -890,39 +897,42 @@ export const CLERIC: Record<string, Show> = {
 
   // ------------------------------------------------------------------ the Avenger (and the Sentence)
 
-  /** Two lashes across the cells ahead: the scourge's thongs thrown out and snapped back, three weals laid on each one they met, and black flame come up where the blood falls. */
+  /** One cross held up, and two lashes sprung from it: the scourge's thongs thrown out, a crack at the tip of each, weals laid on each one they met, and black flame come up where the blood falls. */
   scourge: (s) => {
     const k = s.kit
     const [dx, dy] = s.dv
     const n = Math.max(s.c.count ?? 2, s.cuts)
-    gather({ look: 'penance', sound: false, motes: 3 })(s)
+    k.swing(s.c.who, s.c.dir)
     for (let i = 0; i < n; i++) {
-      const t = i * 150
-      s.after(t, () => {
+      const t = 112 + i * 150
+      s.after(t - 40, () => {
         const me = s.me
         const side = i % 2 ? 1 : -1
-        k.swing(s.c.who, s.c.dir)
-        k.lunge(s.c.who, dx * 3, dy * 3)
-        k.sfx('slash3', 0.32, rnd(0.92, 1.12))
-        // the thongs: three thin lines thrown wide of each other, a crack at the tip of each
+        const seal = heldSeal(s)
+        const depth = dy < 0 ? standing(s.feet.y) - 2 : AIR
+        k.glow(seal.x, seal.y, { look: 'blood', r: 6, ms: 110 })
+        k.sfx('slash3', 0.3, i ? 1.15 : 0.95)
+        // the thongs: three thin lines bent wide of each other
         for (const o of [-1, 0, 1]) {
-          const tip = { x: me.x + dx * 34 + dy * (side * 11 + o * 9), y: me.y + dy * 34 + dx * (side * 11 + o * 9) }
-          k.beam(me, tip, { look: 'blood', w: o ? 1 : 2, ms: 170 })
+          const bend = o * 8 + side * 5
+          const elbow = { x: seal.x + dx * 5 - dy * bend, y: seal.y + dy * 5 + dx * bend - 3 }
+          const tip = sealPoint(s, { x: me.x + dx * 26 - dy * o * 16, y: me.y + dy * 26 + dx * o * 16 })
+          k.beam(seal, elbow, { look: 'blood', w: o ? 1 : 2, ms: 130, depth })
+          k.beam(elbow, tip, { look: 'blood', w: o ? 1 : 2, ms: 120, delay: 20, depth })
           k.show('glint', tip.x, tip.y, { look: 'blood', scale: 0.7, grow: 1.7, ms: 160, fade: 80, delay: 40 })
         }
       })
-      s.landCut(i, t + 60, 0, { bare: true })
+      sealLand(s, t, { size: 1, look: 'blood', sound: 'hit3' }, i)
     }
-    s.landRest(60, 0, { bare: true })
-    onHits((st, p, h) => {
+    onHits((st, hit, h) => {
       const kk = st.kit
+      const p = sealPoint(st, hit)
       const a = (st.deg + ((st.c.hits?.[h]?.n ?? 0) % 2 ? 62 : 118)) * (PI / 180)
       const ax = Math.cos(a), ay = Math.sin(a)
       for (const o of [-1, 0, 1]) kk.beam({ x: p.x - ax * 8 - ay * o * 3, y: p.y - ay * 8 + ax * o * 3 }, { x: p.x + ax * 8 - ay * o * 3, y: p.y + ay * 8 + ax * o * 3 }, { look: 'blood', w: 1, ms: 300 })
       kk.spray(p.x, p.y, { look: 'blood', n: 6, speed: [30, 100], gravity: 240, life: [240, 460], floor: 8 })
       kk.flame(p.x, p.y + 7, { look: 'penance', h: 15, n: 3, spread: 5, ms: 520, delay: 80 })
       kk.shake(0.6)
-      kk.sfx('hit3', 0.26)
     })(s)
   },
   /** A black flame thrown low: dark at its edge, hot at its heart; black fire is left standing along the way it went, and it takes hold where it lands. */

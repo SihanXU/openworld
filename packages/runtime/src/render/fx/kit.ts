@@ -26,7 +26,7 @@ export interface KitHost {
   /** The body's own lunge and recoil (a jolt the scene draws). */
   jolt(id: string, dx: number, dy: number, lunge: boolean): void
   /** One seen wielding what it holds, the way it faces (the scene's own swing of a weapon). */
-  swing(id: string, dir: string): void
+  swing(id: string, dir: string, weapon?: string, offset?: [number, number]): void
 }
 
 export interface P {
@@ -698,8 +698,8 @@ export class FxKit {
   }
 
   /** One seen wielding its weapon the way it faces. */
-  swing(id: string | undefined, dir: string): void {
-    if (id) this.host.swing(id, dir)
+  swing(id: string | undefined, dir: string, weapon?: string, offset?: [number, number]): void {
+    if (id) this.host.swing(id, dir, weapon, offset)
   }
 
   /**

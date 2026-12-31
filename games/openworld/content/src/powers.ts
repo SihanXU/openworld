@@ -32,10 +32,10 @@ export const RELICS: Record<string, { en: string; zh: string; text: { en: string
  * the tooltip names and tells.
  */
 export const OFFHANDS: Record<string, { en: string; zh: string; text: { en: string; zh: string } }> = {
-  twin: { en: 'Two Blades', zh: '双刃', text: { en: 'With a dagger: a blow has a one-in-four chance to be followed by a cut from the off hand, half as hard.', zh: '持匕首时，攻击有四分之一的几率由副手再补一刀（一半伤害）。' } },
-  fletch: { en: 'Fletching', zh: '箭羽', text: { en: 'With a bow: reach +1, and the arrows carry the quiver\'s element, if it has one.', zh: '持弓时射程 +1；箭袋带元素时，射出的箭也带上这种元素。' } },
+  twin: { en: 'Two Blades', zh: '双刃', text: { en: 'With a short blade, each basic attack has a 25% chance to deal an extra half hit with the off hand.', zh: '持短兵时，普攻有 25% 的概率由副手补刀，额外造成一半伤害。' } },
+  fletch: { en: 'Fletching', zh: '箭羽', text: { en: 'Ranger weapons gain 1 cell of range. Basic shots carry the element of your off-hand ammunition.', zh: '持游侠武器时射程 +1 格。副手弹药带有元素时，普攻也附带该元素。' } },
   codex: { en: 'The Written Word', zh: '秘典', text: { en: 'Skills strike 10% harder; those of the tome\'s element, if it has one, 15% harder again.', zh: '技能伤害 +10%；法典带元素时，同种元素的技能伤害再 +15%。' } },
-  draw: { en: 'The Draw', zh: '拔刀', text: { en: 'With a katana: the first cut after three seconds without one is drawn from the scabbard, 50% harder.', zh: '持太刀时，三秒没有出刀之后的第一刀从鞘中拔出，伤害 +50%。' } },
+  draw: { en: 'The Draw', zh: '拔刀', text: { en: 'After 3 seconds without attacking, the first basic cut with a swordsman’s blade deals 50% more damage.', zh: '持佩刀时，停手 3 秒后的第一次普攻从鞘中拔刀，伤害 +50%。' } },
   litany: { en: 'The Litany', zh: '祷文', text: { en: 'With a cross: your mending is 20% stronger, and one blow in four that lands mends you 2.', zh: '持十字架时，你的治疗效果 +20%；攻击命中时有四分之一的几率为你恢复 2 点生命。' } },
 }
 

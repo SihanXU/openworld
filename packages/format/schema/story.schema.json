@@ -186,6 +186,9 @@
             },
             "exact": {
               "type": "boolean"
+            },
+            "id": {
+              "$ref": "#/definitions/Id"
             }
           },
           "required": [
@@ -193,7 +196,7 @@
             "r"
           ],
           "additionalProperties": false,
-          "description": "Something of a type starting with this stands within r tiles of the leader (in view), with this status if one is named (a lit fire); `exact`: of that type itself (a shut door, not an open one)."
+          "description": "Something of a type starting with this stands within r tiles of the leader (in view), matching any specified ID and status; `exact`: of that type itself (a shut door, not an open one)."
         },
         "holding": {
           "type": "string",
@@ -296,6 +299,9 @@
         "string",
         "boolean"
       ]
+    },
+    "Id": {
+      "type": "string"
     },
     "SceneCmd": {
       "anyOf": [
@@ -616,9 +622,6 @@
           "additionalProperties": false
         }
       ]
-    },
-    "Id": {
-      "type": "string"
     },
     "Text": {
       "anyOf": [

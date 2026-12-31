@@ -6,13 +6,16 @@
 import { OFFHAND, isA, learnSkill, onPath, tickAt, type Entity, type Game, type SkillDef } from '@openworld/engine'
 import { castKey, chooseProfession, itemProfession, knownActives, refundProfessionSkills, setSkill, SKILLBAR_SLOTS } from '@openworld/modules'
 import { BOSSES, BOSS_BY_ID, CREATURE_ROLES, PROFESSION_BY_ID, SKILLS, SKILL_PROFESSIONS, TRIAL, createBoss } from '@openworld-game/content'
+import { TRIAL_WEAPONS } from './trial-weapons.ts'
 
 /** How a creature set down behaves: it comes at one, it answers only a blow, or it stands and takes blows (a dummy). */
 export type TrialMode = 'fight' | 'wary' | 'still'
 
 export type TrialOp =
   /** Take up a profession: the first advancement only, or on a path (the second), or its third too; its skills learned, or the points to learn them. */
-  | { op: 'profession'; id: string; path?: string; tier: 1 | 2 | 3; learn: boolean }
+  | { op: 'profession'; id: string; path?: string; tier: 1 | 2 | 3; learn: boolean; sample?: number }
+  /** Change only the issued trial weapon, leaving learned skills, timers and bar intact. */
+  | { op: 'weapon'; id: string; sample: number }
   | { op: 'creature'; type: string; count: number; mode: TrialMode }
   | { op: 'boss'; id: string }
   /** Everything called on the field taken away. */
@@ -55,6 +58,7 @@ export function applyTrial(game: Game, op: TrialOp): boolean {
   if (w.posOf(p)?.map !== TRIAL.map || w.num(p, TRIAL.mark) !== 1) return false
   switch (op.op) {
     case 'profession': return profession(game, op)
+    case 'weapon': return switchWeapon(game, op.id, op.sample)
     case 'creature': return creature(game, op)
     case 'boss': return boss(game, op.id)
     case 'clear':
@@ -83,9 +87,30 @@ export function applyTrial(game: Game, op: TrialOp): boolean {
   return false
 }
 
+function switchWeapon(game: Game, id: string, sample: number): boolean {
+  const eng = game.engine, w = eng.world, p = w.player
+  if (w.prop(p, 'profession') !== id || !Object.hasOwn(TRIAL_WEAPONS, id)) return false
+  const line = TRIAL_WEAPONS[id]
+  const next = line.find((entry) => entry.sample === sample)
+  const arm = w.get(p.held)
+  if (!next || !arm || arm.frozenBy || !line.some((entry) => entry.type === arm.type)) return false
+  if (arm.type === next.type) return true
+  // Trial types exist in this world's private ontology only. Transform the held
+  // instance rather than issuing items, so switching cannot fill the bag.
+  eng.author(() => {
+    if (!w.onto.hasType(next.type)) w.onto.addType(next.def)
+    w.transform(arm, next.type)
+  })
+  eng.controls.sync()
+  return true
+}
+
 function profession(game: Game, op: Extract<TrialOp, { op: 'profession' }>): boolean {
   const eng = game.engine, w = eng.world, p = w.player
+  if (!Object.hasOwn(PROFESSION_BY_ID, op.id)) return false
   const def = PROFESSION_BY_ID[op.id]
+  const piece = TRIAL_WEAPONS[op.id]?.find((entry) => entry.sample === op.sample)
+  if (op.sample !== undefined && !piece) return false
   const tier = Math.min(3, Math.max(1, Math.floor(op.tier))) as 1 | 2 | 3
   const path = tier >= 2 ? def?.paths?.find((x) => x.id === op.path)?.id : undefined
   if (!def || (tier >= 2 && !path)) return false
@@ -101,7 +126,11 @@ function profession(game: Game, op: Extract<TrialOp, { op: 'profession' }>): boo
     w.setProp(p, OFFHAND, undefined)
     for (const r of SKILL_PROFESSIONS) w.setProp(p, `kit.${r.id}`, undefined)
     // taken up as at a trainer: the weapon handed over, the off-hand piece worn
-    chooseProfession(w, p, def, SKILLS)
+    if (piece && !w.onto.hasType(piece.type)) w.onto.addType(piece.def)
+    const offhand = piece && def.id === 'ranger' && def.offhand
+      ? { ...def.offhand, name: { en: 'Ammunition Pouch', zh: '弹药袋' } }
+      : def.offhand
+    chooseProfession(w, p, piece ? { ...def, weapon: { type: piece.type }, offhand } : def, SKILLS)
     w.setProp(p, 'advancement', tier)
     w.setProp(p, 'path', path)
     w.setProp(p, 'skillPoints', SPARE_POINTS + own.reduce((n, s) => n + (s.cost ?? 1), 0))
@@ -115,7 +144,7 @@ function profession(game: Game, op: Extract<TrialOp, { op: 'profession' }>): boo
   })
   eng.controls.sync()
   // the weapon in hand: its slot of the toolbar chosen
-  const weapon = (p.contents ?? []).map((id) => w.get(id)).find((e): e is Entity => !!e && isA(e.type, def.weapon!.type))
+  const weapon = (p.contents ?? []).map((id) => w.get(id)).find((e): e is Entity => !!e && isA(e.type, piece?.type ?? def.weapon!.type))
   const slot = weapon ? (p.slotItems ?? []).findIndex((ids) => ids?.includes(weapon.id)) : -1
   if (slot >= 0) eng.controls.select(slot)
   // the skill bar: the newest first (the third's, the path's, then the first tree's), as many as it holds

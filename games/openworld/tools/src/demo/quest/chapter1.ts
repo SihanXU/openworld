@@ -285,6 +285,7 @@ export const CHAPTER1_STORY: StepDef[] = [
     id: 'fennick_memory',
     when: { map: 'meadow', objectives: ['pilgrim.fennick'] },
     script: [
+      { music: 'fennick_memory' },
       say('npc.fennick', 'I carried his lance for six years, when I was young. He had worn the crown two hundred and fifty years by then, and still he would stop the whole column to kneel down and talk to children by the road. Knights don\'t do that. He did.', '我年轻的时候给他扛过六年长枪。那时候他戴那顶冠已经两百五十年了，可走在路上，他还会让整支队伍停下来，自己单膝跪下，跟路边的孩子说话。骑士是不会这样做的。他会。'),
       say('npc.fennick', 'But the crown kept taking. Every year I was with him, there was a little less of him. One morning he looked at me and asked me my name.', '可那顶冠一直在拿走他的东西。我在他身边的那几年，他一年比一年少一点。有一天早上，他看着我，问我叫什么名字。'),
       say('npc.fennick', 'I left that night. ...If he asks your name, pilgrim, tell him. Somebody should.', '我当天夜里就走了。……朝圣者，要是他问你叫什么，告诉他。总得有人告诉他。', 'sad'),
@@ -480,7 +481,7 @@ export const HAVEN_STORY: StepDef[] = [
     // Gisela's first market day (docs/logs/0009, 0025): the first time one comes near her, she says who she is, and gives
     // a seedling from her pack, the road's gift
     id: 'gisela_first',
-    when: { map: HAVEN_MAP, near: { type: 'actor/person/peddler', r: 3 }, after: 'haven_first' },
+    when: { map: HAVEN_MAP, near: { type: 'actor/person/peddler', id: 'npc.gisela', r: 3 }, after: 'haven_first' },
     script: [
       say('npc.gisela', "You must be the one the old knight holds this ground for. I am Gisela. I walk the pilgrim roads, all of them, and I have since I was a girl behind my father. He showed me the way in. I come every third day. Salt, honey, seedlings, news. Whatever you grow here, I will buy, if the road can use it.", '你就是那位老骑士替他守着这片地的人吧。我叫吉瑟拉，走朝圣路的，哪条路都走，从小跟在我父亲后头走到现在。是他给我指了进来的路。我每三天来一趟。盐、蜂蜜、树苗、消息都有。你这里种出来的东西，路上用得着的，我都收。', 'happy'),
       say('npc.gisela', 'Here. The first seedling is the road\'s, not mine to sell. Plant it where nobody walks.', '拿着。头一棵树苗是路上送的，不算我卖的。种在没人踩的地方。'),
@@ -607,7 +608,7 @@ export const CHAPTER1_SCENES: StepDef[] = [
     script: [
       say('npc.rowan', 'The Crown of Thorns, here in Firstlight. ...And that heretic still has our flame.', '荆棘冠到了初原村。……可我们的圣火，还在那个异端手里。', 'angry'),
       say('npc.ilse', 'He always did carry things that were too heavy for him.', '他从小就总是背着对他来说太重的东西。', 'sad'),
-      say('npc.nessa', 'Four minutes. The sun set four minutes early tonight. I am sure it means nothing.', '四分钟。今晚太阳早落了四分钟。……我想这应该不代表什么。'),
+      say('npc.nessa', "Four minutes. My tables put today's sunset four minutes early. I am sure it means nothing.", '四分钟。照我的表算，今天的日落提前了四分钟。……我想这应该不代表什么。'),
       { fact: CH1.end, value: 1 },
       // the road on east opens: Chapter 2's (docs/chapter-2.md §12)
       { fact: CHAPTER_TWO, value: 1 },

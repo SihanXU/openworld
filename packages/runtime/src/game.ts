@@ -108,6 +108,8 @@ export interface TrialDef {
   start: string
   panel: string
   name: Text
+  /** Extra pictures for the trial run only. They never enter the game's item definitions. */
+  items?: Catalog['items']
   /** A line under its name on the title's menu. */
   note?: Text
 }
@@ -265,12 +267,15 @@ export interface ClientGame extends GameDef {
 }
 
 let current: ClientGame | undefined
+export let trialRun = false
+export function setTrialRun(active: boolean): void { trialRun = active }
 let worker: (() => Worker) | undefined
 const made = new Map<string, unknown>()
 
 /** Hand the game over: a game's entry calls this before the runtime draws or plays anything. */
 export function useGame(g: ClientGame): void {
   current = g
+  trialRun = false
   made.clear()
 }
 
@@ -338,7 +343,13 @@ export const libraryKey = (): string => (savesKey() === 'world' ? 'library' : `l
 
 const byId = <T extends { id: string }>(list: readonly T[]): Record<string, T> => Object.fromEntries(list.map((x) => [x.id, x]))
 
-export const catalog = (): Catalog => game().catalog
+/** Preload the pictures at boot, but expose the extra keys only during a trial.
+ * The base catalogue is also used by the editor and the game's data bundle. */
+export const trialCatalog = (): Catalog => perGame('trialCatalog', () => {
+  const base = game().catalog, items = game().cover?.trial?.items
+  return items ? { ...base, items: { ...base.items, ...items }, itemIcons: { ...base.itemIcons, ...items } } : base
+})
+export const catalog = (): Catalog => trialRun ? trialCatalog() : game().catalog
 /** The game's ontology, built once per thread: what the runtime reads (its terrains' colours, its types). */
 export const ontology = (): Ontology => perGame('ontology', () => game().ontology())
 export const skillById = (): Record<string, SkillDef> => perGame('skills', () => byId(game().skills.all))

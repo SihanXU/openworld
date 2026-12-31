@@ -148,7 +148,7 @@ export function refundProfessionSkills(w: World, e: Entity, skills: SkillDef[], 
   }
   w.setProp(e, 'skillPoints', Number(e.props?.skillPoints ?? 0) + refunded)
   // timed state of the old profession's talents goes with them
-  if (e.combat) for (const k of ['comboTarget', 'comboHits', 'comboTick', 'markTarget', 'markHits', 'spellHits', 'fleetUntil'] as const) delete e.combat[k]
+  if (e.combat) for (const k of ['comboTarget', 'comboHits', 'comboTick', 'markTarget', 'markHits', 'spellHits', 'attunedElement', 'fleetUntil'] as const) delete e.combat[k]
   return refunded
 }
 

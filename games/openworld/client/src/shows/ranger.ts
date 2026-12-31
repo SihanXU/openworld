@@ -9,9 +9,9 @@
 // is the body gone with the wind: gusts curling past it, feathers thrown and falling, shafts loosed in mid-leap.
 
 import { AIR, GROUND, all, defineArt, standing, type Pow, type Show, type Stage } from '@openworld/runtime/src/render/fx/shows.ts'
-import type { P } from '@openworld/runtime/src/render/fx/kit.ts'
+import type { P, ShotOpts } from '@openworld/runtime/src/render/fx/kit.ts'
 import { bowDrawn } from './hands.ts'
-import { T, drift, lastLand, onHits, pick, rnd } from './parts.ts'
+import { T, drift, lastLand, onHits, pick, rnd, wayOf } from './parts.ts'
 
 const PI = Math.PI
 const rad = (d: number) => (d * PI) / 180
@@ -21,7 +21,6 @@ const dist = (a: P, b: P) => Math.hypot(b.x - a.x, b.y - a.y)
 /** The way from one point to another, in degrees (right 0, down 90). */
 const way = (a: P, b: P) => deg(Math.atan2(b.y - a.y, b.x - a.x))
 type Cell = { x: number; y: number }
-const VEC: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 /** Where a body's own picture hangs when it stands on a cell (what a flight of it is given), and its chest above that. */
 const rootOf = (c: Cell): P => ({ x: c.x * T + T / 2, y: (c.y + 1) * T })
 const CHEST = 11
@@ -202,7 +201,7 @@ const release = (s: Stage, z: 1 | 2 | 3 = 1, bow = 'bow', look = 'wood'): void =
   const me = s.me
   const out = bow === 'bow' ? 6 : 9
   k.show(bow, me.x + dx * out, me.y + dy * (out - 1), { look, angle: s.deg, ms: 100 + z * 30, fade: 50, depth: dy < 0 ? standing(me.y) - 2 : AIR })
-  k.swing(s.c.who, s.c.dir)
+  s.swing()
   k.recoil(s.c.who, -dx * (1 + z * 1.2), -dy * (1 + z * 1.2))
   if (z < 2) return
   dust(s, { x: s.feet.x - dx * 5, y: s.feet.y - dy * 4 }, z - 1)
@@ -246,7 +245,7 @@ const shafts = (o: Shafts = {}): Show => (s) => {
   lines.forEach((l, i) => {
     const n = l.n ?? i
     const t0 = (o.wind ?? 0) + i * (o.stagger ?? 0)
-    const [lx, ly] = VEC[l.dir] ?? s.dv
+    const [lx, ly] = wayOf(l)
     const row = s.mid(l)
     const j = o.jitter ? (i % 2 ? 1 : -1) * o.jitter : 0
     const start = o.fan
@@ -277,6 +276,7 @@ const aloft = (n: number, stagger = 45, look = 'wood'): Show => (s) => {
   const me = s.me
   const tip = s.dv[0] * 12
   const hand = { x: me.x + s.dv[0] * 3, y: me.y - 9 }
+  k.swing(s.c.who, 'up')
   k.show('bowdrawn', hand.x, hand.y + 2, { look: 'wood', angle: 270 + tip, ms: 60, fade: 10 })
   k.show('bow', hand.x, hand.y, { look: 'wood', angle: 270 + tip, ms: (n - 1) * stagger + 120, delay: 60, fade: 60 })
   for (let i = 0; i < n; i++) {
@@ -581,7 +581,7 @@ const bite = (wolf: boolean): Show => (s) => {
   const look = wolf ? 'steel' : 'beast'
   const SNAP = 65
   // (the scene's own lunge of a beast with nothing in its hand)
-  k.swing(s.c.who, s.c.dir)
+  s.swing()
   dust(s, { x: s.feet.x - dx * 4, y: s.feet.y - dy * 3 })
   if (Math.random() < 0.3) k.sfx('dog', 0.16, wolf ? 0.7 : 1.15)
   for (const side of [-1, 1]) k.show('rg-jaw', at.x, at.y + side * 10, { look, ms: 170, fade: 50, dy: -side * 7, flipY: side > 0, ease: 'Cubic.easeOut' })
@@ -608,7 +608,7 @@ const bite = (wolf: boolean): Show => (s) => {
 
 // ====================================================================== the shows
 
-export const RANGER: Record<string, Show> = {
+const SHOWS: Record<string, Show> = {
   // ------------------------------------------------------------------ the bow
 
   /** Three shafts on one string, fanned to their rows: the draw, three lines of speed, three thuds — and one that found nobody left standing in the ground. */
@@ -1063,7 +1063,6 @@ export const RANGER: Record<string, Show> = {
       release(s, 3, 'rg-longbow', 'war')
       k.flash(0xfff6d0, 0.16, 160)
       k.shake(4, 260)
-      k.sfx('blast', 0.5)
       k.sfx('launch', 0.4, 0.7)
       // the ground behind the archer blown clear
       for (let i = 0; i < 5; i++) dust(s, { x: s.feet.x - dx * (8 + i * 7) + dy * rnd(-8, 8), y: s.feet.y - dy * (6 + i * 6) + dx * rnd(-8, 8) }, 2, i * 30)
@@ -1155,7 +1154,7 @@ export const RANGER: Record<string, Show> = {
     longbow(s, WIND - 60, 'war')
     k.glow(ln.hand.x + dx * 5, ln.hand.y + dy * 5, { look: 'war', r: 6, ms: WIND, alpha: 0.7, grow: 1.6 })
     k.sfx('charge', 0.4, 1.2)
-    s.after(WIND, () => (release(s, 3, 'rg-longbow', 'war'), k.flash(0xfff6d0, 0.14, 160), k.shake(3, 320), k.sfx('launch', 0.45, 0.7), k.sfx('blast', 0.3, 1.2)))
+    s.after(WIND, () => (release(s, 3, 'rg-longbow', 'war'), k.flash(0xfff6d0, 0.14, 160), k.shake(3, 320), k.sfx('launch', 0.45, 0.7)))
     const fly = oneLine(s, ln.hand, ln.end, WIND, { art: 'rg-greatshaft', look: 'war', speed: SPEED, every: 22, grow: 1.4, linger: 520, w: 2 })
     for (let d = 10, i = 0; d < ln.len; d += 16, i++) {
       const q = lerp(ln.hand, ln.end, d / ln.len), t = WIND + d / SPEED
@@ -1180,8 +1179,8 @@ export const RANGER: Record<string, Show> = {
 
   /** Four in the time of one, loosed off the one hop: the string never still, shafts leaving either side of it by turns, and the last lands hardest. */
   'arrow-flurry': all(
-    (s) => (bowDrawn(s, 40), s.kit.hop(s.c.who, 4, (s.c.lines?.length ?? 4) * 58 + 80)),
-    shafts({ wind: 60, stagger: 58, speed: 0.7, streak: 12, jitter: 3, pow: { size: 1 } }),
+    (s) => (bowDrawn(s, 40), s.kit.hop(s.c.who, 4, (s.c.lines?.length ?? 4) * 62 + 80)),
+    shafts({ wind: 60, stagger: 62, speed: 0.7, streak: 12, jitter: 3, pow: { size: 1 } }),
     (s) => {
       const last = s.hits()[s.hits().length - 1]
       if (last === undefined) return
@@ -1204,7 +1203,7 @@ export const RANGER: Record<string, Show> = {
     const SWEEP = 260
     const when = (p: P) => 60 + (((p.x - me.x) * wx + (p.y - me.y) * wy + R) / (2 * R)) * SWEEP
     k.sfx('wind', 0.45)
-    k.swing(s.c.who, s.c.dir)
+    s.swing()
     for (let i = 0; i < 16; i++) {
       const q = { x: me.x + rnd(-R, R), y: me.y + rnd(-R, R) * 0.8 }
       k.gust(q.x, q.y, { dir: dir + rnd(-8, 8), len: pick([28, 36, 44]), look: 'wind', delay: Math.max(1, when(q) - 50), flip: Math.random() < 0.5, ms: 320 })
@@ -1290,7 +1289,7 @@ export const RANGER: Record<string, Show> = {
 
   /** Five long feathers thrown from the hand at the top of a hop, fanned to their rows and shedding as they go; what they strike is bogged, and those that miss stand in the ground. */
   'flying-feathers': all(
-    (s) => (s.kit.hop(s.c.who, 6, 240), s.kit.lunge(s.c.who, s.dv[0] * 3, s.dv[1] * 3), s.kit.gust(s.me.x, s.me.y - 4, { dir: s.deg, len: 28, look: 'wind', delay: 70 })),
+    (s) => (s.after(90, () => s.swing()), s.kit.hop(s.c.who, 6, 240), s.kit.lunge(s.c.who, s.dv[0] * 3, s.dv[1] * 3), s.kit.gust(s.me.x, s.me.y - 4, { dir: s.deg, len: 28, look: 'wind', delay: 70 })),
     shafts({ art: 'plume', look: 'wind', wind: 90, fan: true, stagger: 14, speed: 0.55, streak: 8, shed: 'feather', z: false, sound: 'whoosh', pow: { bare: true } }),
     onHits((s, p) => {
       const k = s.kit
@@ -1924,7 +1923,7 @@ export const RANGER: Record<string, Show> = {
   'attack:ranger': (s) => {
     const k = s.kit
     const [dx, dy] = s.dv
-    k.swing(s.c.who, s.c.dir)
+    s.swing()
     const l = s.c.lines?.[0]
     const h = s.hits()[0]
     if (!l) {
@@ -1980,3 +1979,35 @@ export const RANGER: Record<string, Show> = {
   'attack:hound': bite(false),
   'attack:wolf': bite(true),
 }
+
+// ====================================================================== what is in the hand
+
+const BOWS = new Set(['bow', 'bowdrawn', 'rg-longbow', 'rg-longbow-drawn'])
+const SHAFTS = new Set(['arrow', 'bolt', 'broadhead', 'spear', 'rg-shaft', 'rg-greatshaft', 'rg-hunt-arrow'])
+/**
+ * The shows above are written for a bow of their own drawing. Where the archer is seen with a weapon in the hand already
+ * (weapon-layer.ts) no second bow is drawn beside it; and a hand cannon (its shots `pellet`s) throws pellets, leaves no
+ * shaft standing, and keeps its own kick and its own report.
+ */
+const armed = (show: Show): Show => (s) => {
+  const cannon = s.c.missile === 'pellet'
+  type Kit = Stage['kit']
+  const over = {
+    show: (...a: Parameters<Kit['show']>) => (BOWS.has(a[0]) ? cannon || s.weapon : cannon && SHAFTS.has(a[0])) ? undefined : s.kit.show(...a),
+    shot: (a: P, b: P, o: ShotOpts = {}) => s.kit.shot(a, b, cannon && SHAFTS.has(o.art ?? '') ? { ...o, art: 'pellet' } : o),
+    recoil: (...a: Parameters<Kit['recoil']>) => { if (!cannon || a[0] !== s.c.who) s.kit.recoil(...a) },
+    sfx: (name: string, volume = 0.5, rate = 1) => {
+      if (name !== 'launch') return void s.kit.sfx(name, volume, rate)
+      if (!cannon) s.kit.sfx('bow-string', Math.min(0.62, volume * 1.5), 1 + (rate - 1) * 0.3)
+    },
+  }
+  const kit = new Proxy(s.kit, {
+    get(t, name) {
+      const v: unknown = Reflect.get(over, name) ?? Reflect.get(t, name, t)
+      return typeof v === 'function' ? v.bind(t) : v
+    },
+  })
+  show(Object.create(s, { kit: { value: kit } }) as Stage)
+}
+
+export const RANGER: Record<string, Show> = Object.fromEntries(Object.entries(SHOWS).map(([id, show]) => [id, armed(show)]))
