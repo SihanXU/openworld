@@ -131,11 +131,14 @@ describe('the ladder: this repository’s commits as tasks', () => {
     expect(statuses({ testResults: [{ name: join(ws, 'packages', 'x', 'test', 'a.test.ts'), assertionResults: [{ fullName: 'x does y', status: 'passed' }] }] }, ws)).toEqual({ 'packages/x/test/a.test.ts::x does y': 'passed' })
     // a workspace reached through a link: the report names the file by its real path, the test keeps its name in the repository
     const real = realpathSync(mkdtempSync(join(tmpdir(), 'lsw-real-')))
-    const link = join(real, 'link')
-    mkdirSync(join(real, 'ws'))
-    symlinkSync(join(real, 'ws'), link)
-    expect(statuses({ testResults: [{ name: join(real, 'ws', 'packages', 'x', 'test', 'a.test.ts'), assertionResults: [{ fullName: 'x does y', status: 'passed' }] }] }, link)).toEqual({ 'packages/x/test/a.test.ts::x does y': 'passed' })
-    rmSync(real, { recursive: true, force: true })
+    try {
+      const link = join(real, 'link')
+      mkdirSync(join(real, 'ws'))
+      symlinkSync(join(real, 'ws'), link, process.platform === 'win32' ? 'junction' : 'dir')
+      expect(statuses({ testResults: [{ name: join(real, 'ws', 'packages', 'x', 'test', 'a.test.ts'), assertionResults: [{ fullName: 'x does y', status: 'passed' }] }] }, link)).toEqual({ 'packages/x/test/a.test.ts::x does y': 'passed' })
+    } finally {
+      rmSync(real, { recursive: true, force: true })
+    }
   })
 
   it('refuses an issue that quotes the change', () => {
