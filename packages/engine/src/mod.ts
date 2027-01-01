@@ -317,9 +317,9 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
       '{chance:p}',
       '{hour:{from,to}}',
       "{night: true|false} — it is night (or day), as long as the story's night has grown (it lengthens as the seals fall)",
-      "{count:{role, in: contents|tile|map, match?: Selector, cmp: Bounds, stacks?: boolean, adding?: RoleName}} — how many things are in a role's contents (or on its tile besides itself, or lie anywhere on its map besides itself); with stacks: true, how many slots they take instead (a slot holds STACK_MAX of one kind), and with adding, counted as if one more of that role's thing were among them (whether the one at hand still fits)",
+      "{count:{role, in: contents|tile|map|area, radius?: 1-3, match?: Selector, cmp: Bounds, stacks?: boolean, adding?: RoleName}} — how many things are in a role's contents (or on its tile besides itself, or lie anywhere on its map besides itself, or — in: area — stand in the cells around it within radius steps along the grid, the ground of those cells included: {type:'tile', tags:['water']} finds water beside it); with stacks: true, how many slots they take instead (a slot holds STACK_MAX of one kind), and with adding, counted as if one more of that role's thing were among them (whether the one at hand still fits)",
       '{topic:id} — something that happened is still fresh',
-      '{weather:[sun|cloud|rain|storm|fog]} — the weather now',
+      '{weather:[sun|cloud|rain|storm|fog]} — the weather now (in a clock\'s event caught up after an absence, its param at: the weather of the hour it stands for)',
       '{exists: Selector} — something matching it exists anywhere in the world',
       '{outdoors:true} — the host is out under the sky',
       "{makeup: role} — the role's type says what it is made of (its makeup: what it leaves when it breaks)",
@@ -1495,7 +1495,9 @@ function check(patch: Patch, ctx: ValidateCtx): ValidationResult {
     if ('count' in c) {
       const k = c.count
       role(k.role, `${where}.count.role`)
-      if (k.in !== 'contents' && k.in !== 'tile' && k.in !== 'map') errors.push(`${where}.count.in must be contents|tile|map`)
+      if (k.in !== 'contents' && k.in !== 'tile' && k.in !== 'map' && k.in !== 'area') errors.push(`${where}.count.in must be contents|tile|map|area`)
+      if (k.in === 'area' && !(typeof k.radius === 'number' && k.radius >= 1 && k.radius <= 3)) errors.push(`${where}.count.radius must be 1–3 for an area`)
+      if (k.in !== 'area' && k.radius !== undefined) errors.push(`${where}.count.radius is only for in: area`)
       checkSel(k.match, `${where}.count.match`)
       if (k.adding) {
         role(k.adding, `${where}.count.adding`)

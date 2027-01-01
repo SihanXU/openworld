@@ -296,8 +296,10 @@ export interface Ontology {
   instanceTags?: string[]
   /** Factions (an actor belongs to those its `faction:<id>` tags name) and whom each is hostile to. */
   factions?: Record<string, FactionDef>
-  /** Professions by id (the `profession` prop, an item's `profession:<id>` tag), for their names. */
-  professions?: Record<string, { name: Text }>
+  /** Professions by id (the `profession` prop, an item's `profession:<id>` tag), for their names — and the colours one
+   * of it fights in (an ordinary blow's show: a look by path id, `<path>:3` once advanced to its third, `` the
+   * profession's own before a path). */
+  professions?: Record<string, { name: Text; looks?: Record<string, string> }>
   /** Numeric lines that are events when a prop crosses them (design.md §5.7: threshold). */
   thresholds?: ThresholdDef[]
   /** The materials things are made of, by id. */
@@ -397,6 +399,10 @@ export interface AppearDef {
   /** When: at night, however long the story's night has grown (World.isNight; instead of hours). */
   night?: boolean
   weather?: string[]
+  /** Only the first dry appearance period after rain or a storm. */
+  afterRain?: boolean
+  /** Only outdoors, clear of walls, roofs, areas, exits and the edges of the map. */
+  openGround?: boolean
   /** Which maps (for the world's own): by the map's zone and light. */
   where?: { zone?: 'peaceful' | 'combat'; light?: 'outdoor' | 'indoor' | 'dark' }
   /** A tag what appears carries (counted by `max`). */
@@ -442,9 +448,13 @@ export interface PeriodDef {
   paceBy?: Record<string, number>
   /**
    * Kept for each host as a paced one is: a host off the active map when it came has it once it is seen again (a
-   * merchant away at six o'clock still has its morning). The rules guard what must come once a day.
+   * merchant away at six o'clock still has its morning). The rules guard what must come once a day. A thing taken into a
+   * hand or a holder, or out of one, begins its clocks again (`World.place`): a bucket left out catches the rain of the
+   * hours it lay there while one was away, never of those it was carried (docs/logs/0027).
    */
   kept?: boolean
+  /** For an entity clock, start the first full interval when placed on the ground. A new or held thing starts at placement. */
+  fromPlacement?: boolean
   /**
    * The want a slot of a host's day sees to that this clock brings (hunger: `hungry`, ScheduleEntry.tends): when the
    * host comes back to the active map, its time away runs from the last such slot it passed there (it had its meal),
@@ -510,6 +520,8 @@ export interface Entity {
   combat?: CombatState
   /** The story's script: where it stands (the scene playing) — its behaviour memory. */
   script?: SceneState
+  /** Gifts on the ground, announced after the last of a chain of scenes. */
+  pendingDrops?: Text[]
   /** An encounter's behaviour memory (its telegraph, its animation); its blows are acts. */
   boss?: BossState
   /** Set while an undefined outcome involving this entity awaits a patch (design.md §5.11). */
@@ -520,7 +532,7 @@ export interface Entity {
   slots?: (string | null)[]
   /** Stable membership of each physical bag stack. Optional in older saves; aligned with `slots` when present. */
   slotItems?: (Id[] | null)[]
-  /** The skill bar (the one at the keys): the active skills set in its six slots (Shift+1–6), by id. */
+  /** The skill bar (the one at the keys): the active skills set in its six slots (1–6 with the skill bar up: F), by id. */
   skillbar?: (string | null)[]
   /** The player: the selected slot (what is held). */
   selected?: number
@@ -700,6 +712,8 @@ export interface CombatState {
   fleetUntil?: number
   /** Mage: magic hits landed (every fourth echoes). */
   spellHits?: number
+  /** Last element a mage successfully cast with a staff, for unaligned staves. */
+  attunedElement?: string
   /** Swiftness: the last dodge (Untouchable readies a critical from it), and blows pass by until this tick (Phantom Step, Phoenix). */
   dodgeTick?: number
   guardUntil?: number
@@ -734,6 +748,8 @@ export interface CombatState {
   mark?: { target: string; until: number; damage: number; skill: string }
   ward?: number
   wardUntil?: number
+  /** The skill that laid the ward and its colours (what is drawn round the warded while it stands). */
+  wardOf?: { skill: string; look: string }
   sureNext?: boolean
   shadowHits?: number
   felled?: { id: string; map: string; x: number; y: number; poisoned: boolean; hexed?: boolean; hunted?: boolean; burning?: boolean; marked: boolean; tick: number }
@@ -745,9 +761,9 @@ export interface CombatState {
   /** Envenom: so many more blows open a bleed. */
   envenomHits?: number
   /** Arrow Rain: volleys still to fall on a 3×3 around (x, y), the next at tick `next`. */
-  rain?: { map: string; x: number; y: number; next: number; left: number; power: number; element?: string; look?: string; missile?: string; radius?: number; afflict?: string; ticks?: number }
+  rain?: { map: string; x: number; y: number; next: number; left: number; power: number; element?: string; look?: string; missile?: string; radius?: number; afflict?: string; ticks?: number; /** the skill it is of, and its volleys so far (its show's) */ skill?: string; shown?: string; n?: number; /** ticks between its volleys (10 when none) */ every?: number; /** a beam: how far it reaches from its caster, the way the caster faces at each volley */ beam?: number; /** it rolls on this way, a cell a volley */ roll?: Dir; /** it keeps over this foe (the nearest left within reach, once that one is gone) */ follow?: Id; bleed?: number; push?: number }
   /** A doom pronounced (an Inquisitor's): on whom, when its blow falls, how hard, in what colours. */
-  doom?: { target: string; at: number; power: number; look: string }
+  doom?: { target: string; at: number; power: number; look: string; /** the skill it is of (its show's) */ skill?: string; /** its blow falls on every foe within so many cells of the doomed as well (a Living Bomb) */ radius?: number; element?: string; bleed?: number }
   /** The Five Sufferings laid in turn (an Avenger's third): on whom, and how many so far. */
   sufferTarget?: string
   sufferN?: number
@@ -1049,8 +1065,10 @@ export interface ResidenceWorkDef {
   unfed?: Selector
   /** Animals that can be milked now, including maturity and daily state. */
   milkable?: Selector
-  /** Loose gatherable eggs on the home ground. */
+  /** Loose gatherable eggs on the home ground (a feed order gathers them into its warehouse: docs/logs/0021). */
   egg?: Selector
+  /** The empty vessel a feed order takes from its warehouse to milk an authorized milkable animal (docs/logs/0021). */
+  milkPail?: Selector
   /** Real storage entities eligible to hold work supplies. */
   warehouse?: Selector
   /** The real feed item a future feeding job will draw from storage. */
@@ -1116,8 +1134,8 @@ export interface StepCond {
   skill?: boolean | string
   /** Another step has played. */
   after?: string
-  /** Something of a type starting with this stands within r tiles of the leader (in view), with this status if one is named (a lit fire); `exact`: of that type itself (a shut door, not an open one). */
-  near?: { type: string; r: number; status?: string; exact?: boolean }
+  /** Something of a type starting with this stands within r tiles of the leader (in view), matching any specified ID and status; `exact`: of that type itself (a shut door, not an open one). */
+  near?: { type: string; r: number; status?: string; exact?: boolean; id?: Id }
   /** The leader holds (in hand) something of a type starting with this. */
   holding?: string
   /** The leader stands within r tiles of this spot (of their map). */
@@ -1321,6 +1339,10 @@ export interface AiData {
   /** A goal no way led to (one shut in a house): it does not look for a way there again until then. */
   noWay?: { x: number; y: number; until: number }
   cooldown?: number
+  /** The next world tick at which this creature may forage after a meal. */
+  forageAfter?: number
+  /** The next world tick at which this creature may drink at a bank. */
+  drinkAfter?: number
   loot?: string[] // item type ids
   /** Where it roams at night (creatures come out after dark); by day it keeps to `home`. */
   night?: Pos
@@ -1438,7 +1460,7 @@ export interface Vista {
   share?: number
 }
 
-/** A pool of coloured light on a map's floor (MapData.lights). */
+/** An authored patch of coloured light on a map (MapData.lights). */
 export interface LightPool {
   /** Its middle at noon, in cells (fractions allowed). */
   x: number
@@ -1450,6 +1472,8 @@ export interface LightPool {
   color: string
   /** The window's shape it takes: a tall pointed light, a round rose, a soft round glow. */
   shape: 'lancet' | 'rose' | 'glow'
+  /** Draw above the scenery and ambient darkness, as light around a mounted lamp. */
+  aboveScenery?: boolean
   /**
    * When it shows: `sun` while the sun is up, moving with it (east in the morning, west in the evening) and gone at night;
    * `night` after dark (a hearth, a chandelier); `always`.
@@ -1503,7 +1527,7 @@ export interface SkillDef {
   ability?: boolean
   /** The client's round icon for it (ui/skillIcons.ts). */
   icon?: string
-  /** An active skill: cast from the skill bar (Shift+1–6), then it rests (actives.ts). */
+  /** An active skill: cast from the skill bar (1–6 with the skill bar up: F), then it rests (actives.ts). */
   active?: ActiveDef
   /**
    * A talent that strengthens an active skill (Dungeon Fighter's "enhancements"): learned, its numbers are added to
@@ -1578,6 +1602,8 @@ export interface ActiveDef {
     | 'buff' | 'field' | 'detonate' | 'dash-strike' | 'leap' | 'summon' | 'command' | 'mark' | 'taunt' | 'ward' | 'rest'
     // a doom pronounced on a foe, its blow falling `ticks` later (an Inquisitor's)
     | 'doom'
+    // those one called spent where they stand, each a burst (a Bone Burst)
+    | 'sacrifice'
   /** Ticks before it can be cast again (10 a second). */
   cooldown: number
   power?: number
@@ -1604,16 +1630,40 @@ export interface ActiveDef {
    * Offering, a Sacrificer's cuts). */
   buff?: SkillPassive
   cost?: number
-  /** What a `field` lays (a hazard's type), on what pattern; a `summon`'s creature. */
+  /** What a `field` lays (a hazard's type), on what pattern; what a blast leaves on the cells it struck (a Comet's frozen
+   * ground); a `summon`'s creature (`cell`: set down `range` cells ahead, a Bait thrown). A `rain`'s way of falling: round
+   * the first foe ahead when none, `around` the caster, a `beam` poured down the way its caster faces now, a thing that
+   * `roll`s on the way it was sent, one that keeps over the foe it was called on (`follow`). */
   leaves?: string
-  pattern?: 'line' | 'square' | 'ring' | 'cell' | 'around'
+  pattern?: 'line' | 'square' | 'ring' | 'cell' | 'around' | 'beam' | 'roll' | 'follow'
   creature?: string
   /** The status a `detonate` ends for its blow (bleeding, burning, frozen). */
   status?: string
   /** Its blow is a sure critical (a Heartseeker, an Assassinate). */
   sure?: boolean
-  /** How far its blow drives the struck back (a Wind Arrow). */
+  /** How far its blow drives the struck back from the caster (a Gale Arrow); below zero, how far it draws the struck
+   * toward the caster instead, never onto it (a hook, a lodestone). One tagged `boss` is not moved. */
   push?: number
+  /** The share of the harm its blows do that mends the one who dealt them (a Soul Siphon, a Blood Lance). */
+  leech?: number
+  /** Ticks its caster goes unseen as it is cast, whatever its kind (a Decoy left behind). */
+  veil?: number
+  /** The share of each one's health it mends as it is cast, whatever its kind: the caster, and those who follow within 6
+   * cells (a Holy Nova, a Phoenix's flight). */
+  mends?: number
+  /** A `mend` that also ends what ails the mended (told to `cleanse`: content answers which). */
+  cleanse?: boolean
+  /** A `summon`'s creature draws the foes within so many cells onto itself as it comes: each is struck lightly by it (a
+   * Decoy, a Bait). */
+  lure?: number
+  /** A `summon`'s creature stays where it is set: it neither follows its caller nor acts (a Decoy, a Bait). */
+  stays?: boolean
+  /** Ticks between a `rain`'s volleys (10 when none). */
+  every?: number
+  /** Ticks a `summon`'s creature takes to arrive before it acts (it rises out of the ground, steps out of a gate): 6 when none. */
+  arrive?: number
+  /** Cells off the caster a `summon`'s creatures stand, to either side of the facing first (a great body needs the room): beside the caster when none. */
+  apart?: number
   /** The colours its effects are drawn in (the renderer's skill effects: necro, poison, hell, shadow, hex, holy, fire,
    * frost, storm, blood, steel, war, thorn, beast, wind, earth, arcane, blade, pain, penance, doom); by its element or
    * profession when none. */
@@ -1762,7 +1812,7 @@ export interface Plan {
   key: 'hands' | 'take' | 'put' | 'use' | 'self'
   /** The tile aimed at. */
   at: Pos
-  /** A blow or a cast toward `at` (weapons, wands): the act is aimed along the facing. */
+  /** A blow or a cast toward `at`. */
   attack?: boolean
   verb?: Verb
   target: Ref
@@ -1788,6 +1838,8 @@ export interface Plan {
   steal?: boolean
   /** A swing at the air (in a fight, where the aim meets no foe and nothing the world knows): it strikes a body on its way, never the ground. */
   whiff?: boolean
+  /** Original bearing for a clipped pointer or a shot awaiting confirmation. */
+  shotAt?: Pos
   /** Not made (in a fight, an experiment the world has never seen: a slip of the finger mid-blow): the label says so, the press does nothing. */
   idle?: boolean
 }
@@ -1954,8 +2006,14 @@ export type Cond =
   | { hour: { from: number; to: number } }
   /** It is night (true) or day (false), however long the story's night has grown (World.isNight). */
   | { night: boolean }
-  /** How many entities (matching `match`) are in a role's contents, or on its tile besides itself. */
-  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map'; match?: Selector; cmp: Bounds
+  /**
+   * How many entities (matching `match`) are in a role's contents, or on its tile besides itself, or anywhere on its
+   * map; or, `in: 'area'`, in the cells around it within `radius` (1–3, steps along the grid: the diamond an `{area}`
+   * emit reaches, its own cell left out), the ground of those cells included (a `tile` selector finds water beside it).
+   */
+  | { count: { role: RoleName; in: 'contents' | 'tile' | 'map' | 'area'; match?: Selector; cmp: Bounds
+      /** For `in: 'area'`: how far around, 1–3 cells. */
+      radius?: number
       /** Count the slots they take rather than the things: a slot holds STACK_MAX of one stack key. */
       stacks?: boolean
       /** Count as if one more of this role's thing were among them (does the one at hand still fit). */
@@ -2127,7 +2185,8 @@ export type Effect =
   /** A boss whole again (the kits module; docs/boss-rooms.md): its health full, its fight begun again from the first phase, back at its post. */
   | { op: 'rally' }
   /** Open one of the panels the game's client shows, by its id (profession, board, haven, …), for the one at the keys who spoke to the host. */
-  | { op: 'panel'; panel: string }
+  /** `only`: a notice board's panel lists only the offers of these quests (their definitions' ids: docs/logs/0025). */
+  | { op: 'panel'; panel: string; only?: string[] }
   | { op: 'scene'; id: string }
   | { op: 'craft' }
   | { op: 'lightning'; power: number }
@@ -2342,8 +2401,63 @@ export interface Rule {
 
 // ------------------------------------------------------------------ outputs to the client
 
+/**
+ * One cast of an active skill as it resolved (the classes module; docs/skill-shows.md §3): who cast what, from where,
+ * and the shape of what happened — whom its blows struck and in what order, the cells it covered, the shafts it loosed,
+ * the way its caster went, what it made. The renderer stages the cast's show from it; nothing in the world reads it.
+ */
+export interface CastFx {
+  t: 'cast'
+  /** Its number in this run of the engine: its blows' `damage` events carry it (`cast`), with their place in `hits` (`hit`). */
+  seq: number
+  /** The skill's id; a talent's, for what it adds off a blow (`kind: 'proc'`). */
+  skill: string
+  /** The ActiveDef's kind, or `proc`. */
+  kind: string
+  look: string
+  who: Id
+  map: string
+  /** Where the caster stood as it cast (a later beat, a talent's: where it happens), and the way it faced. */
+  x: number
+  y: number
+  dir: Dir
+  /** A later part of a cast (`volley`: a rain's, `fall`: a doom's), or what a talent adds off a felling (`burst`, `spread`, `pass`, `soul`, `glory`). */
+  beat?: string
+  /** Which of them (a rain's volley, from 0). */
+  n?: number
+  /** The blow of a cast that brought this about (a talent's answer to a felling: that cast's `seq`, the blow's place in its `hits`): its show waits for that blow to land. */
+  after?: { cast: number; hit: number }
+  /** Its blows in order: whom, where they stood, which of its cuts or shafts (`n`), and who dealt it when not the caster. */
+  hits?: { id: Id; x: number; y: number; n?: number; by?: Id }[]
+  /** The cells it covers (a blast's, a wide cut's, a quake's). */
+  cells?: { x: number; y: number }[]
+  /** Where it is aimed: a blast's centre, the one marked. */
+  at?: { x: number; y: number; id?: Id }
+  /** The cells its caster went by, in order, from where it stood (a dash, a leap, a blink; a shadow strike from foe to foe). */
+  path?: { x: number; y: number }[]
+  /** Others it moved (a beast sent at a foe): who, from where, to where. */
+  moves?: { id: Id; x: number; y: number; tx: number; ty: number }[]
+  /** The shafts it loosed: from a cell, a way, so many cells; which of them (`n`), in what element when each has its own. */
+  lines?: { x: number; y: number; dir: Dir; len: number; offset?: [number, number]; n?: number; element?: string }[]
+  /** What it made: creatures called (their ids), hazards laid (their cells). */
+  made?: { id?: Id; x: number; y: number }[]
+  /** Those it was laid on that it did not strike (the mended, the blessed). */
+  on?: { id: Id; x: number; y: number }[]
+  /** Its numbers as cast. */
+  range?: number
+  radius?: number
+  count?: number
+  ticks?: number
+  element?: string
+  missile?: string
+  pattern?: string
+  /** What its blows leave (a status), what it ends. */
+  afflict?: string
+  status?: string
+}
+
 export type FxEvent =
-  | { t: 'vfx'; fx: string; map: string; x: number; y: number; angle?: number; span?: number; /** Identity of a persistent effect, such as a thrown inventory instance. */ instance?: Id; /** Simulation-aligned duration supplied by trusted engine code. */ durationMs?: number; /** Fixed contact tick, allowing the renderer to account for snapshot delivery. */ untilTick?: number; /** who made it (a blow's swing, a bolt loosed): drawn wielding it wherever they are drawn now */ who?: Id }
+  | { t: 'vfx'; fx: string; map: string; x: number; y: number; angle?: number; span?: number; /** Identity of a persistent effect, such as a thrown inventory instance. */ instance?: Id; /** Simulation-aligned duration supplied by trusted engine code. */ durationMs?: number; /** Fixed contact tick, allowing the renderer to account for snapshot delivery. */ untilTick?: number; /** who made it (a blow's swing, a bolt loosed): drawn wielding it wherever they are drawn now */ who?: Id; /** Grid displacement for a basic attack that leaves the facing axis. */ offset?: [number, number]; /** Primary target aimed at by a basic attack, even if that target dodges. */ target?: Id; /** The target's hit marker when its anchor differs from the projectile endpoint. */ hitAt?: [number, number]; /** Of a cast's blow (the cast's `seq`, which of its `hits`): it waits for the blow to land in the cast's show, and a plain `hit` is left to the show. */ cast?: number; hit?: number }
   | { t: 'say'; who: Id; text: Text; mood?: Mood; scene?: boolean; /** said to another (one person telling another): heard in passing, not a talk with the one at the keys */ to?: Id; /** called out (a companion leading the way): a bubble, never the talk's box */ aside?: boolean }
   | { t: 'emote'; who: Id; mood: Mood }
   /** a monster that was after a foe has lost it (out of sight, or past its leash) while that foe is still about: a "?" over its head */
@@ -2353,7 +2467,9 @@ export type FxEvent =
   | { t: 'strike'; map: string; x: number; y: number }
   /** dev: for the developer (a rejected patch, a rule set aside): the console's, never a player's toast. */
   | { t: 'log'; text: Text; tone?: 'info' | 'warn' | 'ai' | 'good' | 'bad' | 'dev' }
-  | { t: 'damage'; who: Id; amount: number; element?: string; affinity?: 'weak' | 'resisted' | 'immune'; by?: Id; fell?: boolean }
+  /** (`cast`, `hit`: a blow of a cast — the cast's number and the blow's place among its `hits`, so its show lands it.) */
+  | { t: 'damage'; who: Id; amount: number; element?: string; affinity?: 'weak' | 'resisted' | 'immune'; by?: Id; fell?: boolean; cast?: number; hit?: number }
+  | CastFx
   | { t: 'undefined'; request: string; summary: string; /** someone (a provider) is working it out */ asked?: boolean }
   | { t: 'patched'; request: string; rule: string }
   | { t: 'mapChanged'; map: string }
@@ -2362,7 +2478,7 @@ export type FxEvent =
   /** An actor the player controls reached a new level. */
   | { t: 'levelup'; level: number }
   /** A rule opened one of the player's panels ('profession'). */
-  | { t: 'panel'; panel: string; by?: Id }
+  | { t: 'panel'; panel: string; by?: Id; only?: string[] }
   /** One spoke to someone (docs/npc-sandbox.md §2.9): their talk opens for the one at the keys (`arrest`: a guard stops them). */
   | { t: 'talk'; who: Id; arrest?: boolean }
   /** A lesson (docs/prologue.md, the drills): done (its id), or an input it does not allow tried (the key shakes). */

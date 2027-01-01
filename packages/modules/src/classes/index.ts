@@ -3,7 +3,7 @@
 // a blow is, how far it reaches, how fast one steps and strikes, what the struck one takes.
 
 import { DIRS, registerModule, weaponOf, type Combat, type Engine, type EngineModule, type Entity, type SkillDef, type Strike as KernelStrike, type Text } from '@openworld/engine'
-import { afterBlow, castCooldown, castLeft, castSkill, cannotCast, hasten, knownActives, onDefeat, rainTick, SKILLBAR_SLOTS } from './actives.ts'
+import { afterBlow, attackShown, aurasOf, castCooldown, castLeft, castSkill, cannotCast, hasten, knownActives, onDefeatBy, rainTick, SKILLBAR_SLOTS } from './actives.ts'
 import { bindSkills, combatDamage, combatDelay, dash, combatStrike, finishCombatStrike, rangeBonus, recordCombatStep, vowsOf, type Strike } from './combat.ts'
 
 /** What the Vow of the Thorn pricks the one who struck its keeper for (before their defence). */
@@ -50,8 +50,10 @@ function classCombat(eng: Engine): Combat {
       // a defeat is answered by the striker's talents (actives.ts onDefeat): counted before, compared after
       const defeats = a.combat?.defeats ?? 0
       finishCombatStrike(w, a, victim, s, before, range, primary)
+      // (the blow told as a cast of its own, so a game may stage it: actives.ts attackShown)
+      const shown = attackShown(eng, a, victim, s.element)
       if (primary) afterBlow(eng, a, victim, s, before)
-      if ((a.combat?.defeats ?? 0) > defeats) onDefeat(eng, a)
+      if ((a.combat?.defeats ?? 0) > defeats) onDefeatBy(eng, a, shown)
     },
     besides(a, victim, range) {
       // a sweep (the skill): a melee blow also lands on the creatures on either side of the tile ahead
@@ -147,8 +149,8 @@ export function setSkill(eng: Engine, slot: number, id: string | null): boolean 
   return true
 }
 
-/** Cast the skill in a slot of the skill bar (Shift+1–6); a cast that cannot be made says why (once a press). */
-export function cast(eng: Engine, slot: number, p: Entity = eng.world.player): boolean {
+/** Cast the skill in a slot of the skill bar (1–6 with the skill bar up: F); a cast that cannot be made says why (once a press). */
+export function cast(eng: Engine, slot: number, p: Entity = eng.world.player, aim?: { x: number; y: number }): boolean {
   const w = eng.world
   const id = skillbar(eng, p)[slot]
   const keys = eng.seats.get(p.id)?.controls ?? eng.controls
@@ -158,7 +160,7 @@ export function cast(eng: Engine, slot: number, p: Entity = eng.world.player): b
   if (why === 'profession') w.fx.push({ t: 'log', text: { en: 'That skill belongs to another profession.', zh: '这是别的职业的技能。' }, tone: 'warn' })
   if (why === 'unlearned') w.fx.push({ t: 'log', text: { en: 'You no longer have that skill (what lent it is not worn).', zh: '你现在没有这个技能了（带来它的装备没有穿着）。' }, tone: 'warn' })
   if (why) return false
-  const done = castSkill(eng, p, id)
+  const done = castSkill(eng, p, id, aim)
   if (!done) w.fx.push({ t: 'log', text: { en: 'Nothing to use it on.', zh: '附近没有可以施放的目标。' }, tone: 'warn' })
   keys.sync()
   return done
@@ -266,6 +268,15 @@ export const classesModule: EngineModule = {
       // the character sheet's critical chance as a blow reads it (combat.ts): the weapon's own edge beside the stat
       const weapon = weaponOf(w, p)
       if (weapon) f.player.stats.critChance += w.num(weapon, 'critChance')
+      // what lies on those in view for now (a ward, a buff, a veil, a mark): drawn on them while it stays
+      const auras = aurasOf(eng, f.entities.map((e) => e.id))
+      if (auras.size) for (const e of f.entities) if (auras.has(e.id)) e.auras = auras.get(e.id)
+      // a called thing that is its caller's likeness (tagged so: a shadow left standing) is seen as they look now
+      for (const e of f.entities) if (e.tags.includes('likeness')) {
+        const of = w.get(String(w.get(e.id)?.props?.summoner ?? ''))
+        const look = of && w.seenLook(of)
+        if (look) e.look = look
+      }
     })
   },
 }

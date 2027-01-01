@@ -160,12 +160,12 @@ const BASE_FORMS: Form[] = [
   W('item/weapon/blade/dragonsbane', 'Dragonsbane', '屠龙剑', 'item:sword', { tags: ['dragonsbane', 'quality:legendary'], props: stigmatic({ power: 4 }, { relic: 'dragonsbane' }), where: {} }),
   // the swordsman's (2026-11-03): a long curved blade worn at the hip, drawn and cut in one motion
   W('item/weapon/blade/katana', 'Katana', '太刀', 'item:katana', { tags: ['profession:swordsman'], props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: {} }),
-  // the cleric's (2026-11-12): a cross of the Church's, long in the shaft and heavy in the head, swung as a mace is
+  // The cleric's cross keeps its original blunt-weapon ancestry. It is presented upright.
   W('item/weapon/blunt/cross', 'Cross', '十字架', 'item:cross', { tags: ['profession:cleric', 'holy'], props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: {} }),
   W('item/weapon/blade/scimitar', 'Scimitar', '弯刀', 'item:sword', { props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: { dungeon: 1, smithy: 1 } }),
   W('item/weapon/blunt/club', 'Club', '棍棒', 'item:club', { props: { power: 2 }, materials: ['wood', 'bone'], where: { wild: 1, npc: 1, dungeon: 1 }, makeup: [{ type: 'item/material/log', count: 1 }], station: 'hands', unlockedBy: unlockedBy('workshop') }),
   W('item/weapon/blunt/mace', 'Mace', '钉锤', 'item:mace', { props: { power: 4 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 2, dungeon: 2 } }),
-  W('item/weapon/blunt/warhammer', 'Warhammer', '战锤', 'item:hammer', { props: { power: 5 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 1, dungeon: 1 } }),
+  W('item/weapon/blunt/warhammer', 'Warhammer', '战锤', 'item:warhammer', { props: { power: 5 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 1, dungeon: 1 } }),
   W('item/weapon/polearm/spear', 'Spear', '长矛', 'item:spear', { props: { power: 4, range: 2 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 2, dungeon: 1, npc: 0.5 } }),
   W('item/weapon/polearm/halberd', 'Halberd', '戟', 'item:spear', { props: { power: 5, range: 2 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 1, dungeon: 1 } }),
   W('item/weapon/ranged/bow', 'Bow', '弓', 'item:bow', { tags: ['profession:ranger'], props: { power: 3, range: 6 }, materials: ['wood', 'bone'], elemental: true, where: { smithy: 1, wild: 0.3, dungeon: 1 }, makeup: [{ type: 'item/material/stick', count: 2 }, { type: 'item/material/grass', count: 3 }], station: 'hands', unlockedBy: unlockedBy('workshop'), craftLevel: 2 }),
@@ -195,11 +195,11 @@ const BASE_FORMS: Form[] = [
   W('item/clothing/belt', 'Belt', '腰带', 'item:belt', { tags: ['wearable'], props: { def: 1, slot: 'waist' }, materials: ['leather', 'cloth'], where: { home: 1, shop: 1, smithy: 0.5 } }),
   W('item/clothing/hat', 'Hat', '帽子', 'item:hat', { tags: ['wearable'], props: { def: 1, slot: 'head', look: 'hat.cap' }, materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1, npc: 0.3 } }),
   // a hood drawn up hides the face: who sees a deed done under it remembers only the hood (docs/npc-sandbox.md §2.3)
-  W('item/clothing/hood', 'Hood', '兜帽', 'item:cloak', { tags: ['wearable'], props: { def: 1, dodge: 0.01, slot: 'head', look: 'hat.hood' }, materials: ['cloth', 'leather'], where: { shop: 0.5, home: 0.5 } }),
+  W('item/clothing/hood', 'Hood', '兜帽', 'item:hood', { tags: ['wearable'], props: { def: 1, dodge: 0.01, slot: 'head', look: 'hat.hood' }, materials: ['cloth', 'leather'], where: { shop: 0.5, home: 0.5 } }),
   W('item/clothing/boots', 'Boots', '靴子', 'item:boots', { tags: ['wearable'], props: { def: 1, moveHaste: 0.03, slot: 'feet' }, materials: ['leather', 'cloth'], where: { home: 2, shop: 1 } }),
   // what the sets need beyond the old forms (sets.ts): a light body for those who move, a robe; and the off hands
-  W('item/armor/jerkin', 'Jerkin', '皮甲', 'item:armor', { tags: ['wearable'], props: { def: 2, slot: 'body' }, materials: ['leather'], where: {} }),
-  W('item/clothing/robe', 'Robe', '法袍', 'item:cloak', { tags: ['wearable'], props: { def: 1, slot: 'body' }, materials: ['cloth', 'silk'], where: {} }),
+  W('item/armor/jerkin', 'Jerkin', '皮甲', 'item:jerkin', { tags: ['wearable'], props: { def: 2, slot: 'body' }, materials: ['leather'], where: {} }),
+  W('item/clothing/robe', 'Robe', '法袍', 'item:robe', { tags: ['wearable'], props: { def: 1, slot: 'body' }, materials: ['cloth', 'silk'], where: {} }),
   W('item/armor/quiver', 'Quiver', '箭袋', 'item:quiver', { tags: ['wearable', 'profession:ranger'], props: { critChance: 0.03, slot: 'arm', offhand: 'fletch' }, materials: ['leather'], elemental: true, where: {} }),
   W('item/armor/scabbard', 'Scabbard', '刀鞘', 'item:scabbard', { tags: ['wearable', 'profession:swordsman'], props: { attackHaste: 0.04, slot: 'arm', offhand: 'draw' }, materials: ['wood', 'leather'], where: {}, makeup: [{ type: 'item/material/plank', count: 2 }, { type: 'item/material/stick', count: 1 }], station: 'hands', unlockedBy: unlockedBy('workshop') }),
   W('item/armor/rosary', 'Rosary', '念珠', 'item:rosary', { tags: ['wearable', 'profession:cleric', 'holy'], props: { def: 1, slot: 'arm', offhand: 'litany' }, materials: ['wood', 'bone'], where: {}, makeup: [{ type: 'item/material/stick', count: 2 }], station: 'hands', unlockedBy: unlockedBy('workshop') }),

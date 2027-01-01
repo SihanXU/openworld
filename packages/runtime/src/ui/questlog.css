@@ -1,73 +1,113 @@
-/* Quest reading has its own scale; ordinary window and control text never dictates prose size. */
-.ql-sheet { --quest-copy: 16px; --quest-leading: 26px; }
+/* The journal (remade flat, 2026-12-14): a list and a page, a hairline between them, no card round either. A row of
+   the list is the quest's kind over its title, lit with a gilt rule at its left when it is the one read and marked
+   with a gilt diamond when it is the one followed. The page reads top down: the kind, the title, who gave it; what it
+   is about; the objectives, each with a box that fills when it is done and a bar where there is something to count;
+   the log. Quest reading has its own scale (18px on a 30px line); ordinary window text never dictates prose size. */
+.ql-sheet { --quest-copy: 18px; --quest-leading: 30px; }
 .ql-sheet[data-ui-size='lg'] { width: 1040px; }
-.ql-sheet :where(button,.ql-from,.ql-empty,.ql-state) { font: 400 14px/20px var(--ui-font); }
+.ql-sheet > .ui-window-body { padding: 0; }
+.ql-sheet :where(.ql-from,.ql-empty,.ql-state) { font: 400 12px/20px var(--ui-font); }
 .ql-sheet .ui-icon { width: 12px; height: 12px; flex-basis: 12px; }
 .ql-sheet .ui-window-head .ui-icon { width: 24px; height: 24px; flex-basis: 24px; }
-.ql-sheet .ql-tabs { gap: 8px; margin: 0; padding: 12px 20px; border-bottom: 2px solid #c99759; }
-.ql-sheet .ql-tab { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; min-height: 36px; font: 400 14px/20px var(--ui-font); }
-.ql-sheet .ql-count { display: inline-grid; place-items: center; min-width: 20px; padding: 0 4px; font: 400 12px/20px var(--ui-font); background: #502e2012; color: inherit; opacity: 1; }
-.ql-sheet .ql-body { display: grid; grid-template-columns: 232px minmax(0,1fr); gap: 24px; height: auto; max-height: none; align-items: start; }
+.ql-sheet .ql-tabs { gap: 4px; margin: 0; padding: 10px 20px 0; }
+.ql-sheet .ql-tab { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; min-height: 36px; }
+.ql-sheet .ql-count { display: inline-block; min-width: 0; padding: 0; font: 400 12px/18px var(--ui-font); background: none; border: 0; color: inherit; opacity: 1; font-variant-numeric: tabular-nums; }
+
+.ql-sheet .ql-body { display: grid; grid-template-columns: 264px minmax(0,1fr); gap: 0; height: auto; max-height: none; min-height: 360px; align-items: stretch; }
+.ql-sheet .ql-body.none { grid-template-columns: minmax(0,1fr); }
+.ql-sheet .ql-body.none .ql-detail { display: none; }
 .ql-sheet :where(.ql-list,.ql-detail) { min-width: 0; height: auto; max-height: none; overflow: visible; }
-.ql-sheet .ql-list { display: flex; flex-direction: column; gap: 8px; }
+
+/* the list */
+.ql-sheet .ql-list { display: flex; flex-direction: column; gap: 0; padding: 12px 0; border-right: 1px solid var(--ui-line); }
+.ql-sheet .ql-body.none .ql-list { border-right: 0; justify-content: center; }
 .ql-sheet .ql-row {
-  display: flex; flex-direction: column; flex-wrap: nowrap; flex-shrink: 0; align-items: stretch; justify-content: start;
-  width: 100%; min-width: 0; gap: 8px; padding: 12px; text-align: left;
-  border: 2px solid transparent; background: #edce95; box-shadow: none;
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; justify-content: stretch; flex-shrink: 0;
+  width: 100%; min-width: 0; min-height: 0; gap: 0 10px; padding: 10px 16px 10px 20px; text-align: left;
+  border: 0; background: none; box-shadow: none; color: var(--ui-ink);
 }
-.ql-sheet .ql-row.on { color: var(--ui-ink); background: var(--ui-paper-light); border-color: var(--ui-green); box-shadow: inset 4px 0 var(--ui-green); }
-.ql-sheet .ql-row:hover { background: var(--ui-paper-light); }
-.ql-sheet .ql-row-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.ql-sheet .ql-row-title { display: block; min-width: 0; font: 400 16px/24px var(--ui-font); overflow-wrap: anywhere; }
-.ql-sheet .ql-tag { align-self: start; padding: 0 4px; border: 1px solid #c99759; border-radius: 0; font: 400 12px/18px var(--ui-font); background: var(--ui-paper); color: var(--ui-muted); }
-.ql-sheet .ql-row-tracked { color: var(--ui-good); }
-.ql-sheet .ql-quest { margin: 0; padding: 24px; border: 1px solid #c99759; border-radius: 0; background: var(--ui-paper-light); }
-.ql-sheet .ql-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
-.ql-sheet .ql-title { flex: 1 1 240px; min-width: 0; margin: 0; color: var(--ui-ink); font: 400 24px/32px var(--ui-font); overflow-wrap: anywhere; text-wrap: balance; }
-.ql-sheet :where(.ql-track,.ql-take) { flex: 0 0 auto; gap: 8px; min-height: 36px; padding: 6px 10px; font: 400 14px/20px var(--ui-font); white-space: nowrap; }
-.ql-sheet .ql-state { color: var(--ui-muted); }
-.ql-sheet .ql-state.done { color: var(--ui-good); }
-.ql-sheet .ql-state.failed { color: var(--ui-danger); }
-.ql-sheet .ql-from { margin-top: 12px; color: var(--ui-muted); overflow-wrap: anywhere; }
+.ql-sheet .ql-row + .ql-row { border-top: 1px solid var(--ui-line); }
+.ql-sheet .ql-row:hover:not(:disabled) { background: #ffffff0a; color: var(--ui-ink); box-shadow: none; }
+.ql-sheet .ql-row.on, .ql-sheet .ql-row.on:hover:not(:disabled) { color: var(--ui-gold-light); background: var(--ui-slate); border-color: var(--ui-line); box-shadow: inset 2px 0 var(--ui-gold); }
+.ql-sheet .ql-row.on + .ql-row { border-top-color: transparent; }
+.ql-sheet .ql-row:active:not(:disabled) { translate: none; }
+.ql-sheet .ql-row > .ql-tag { grid-column: 1; }
+.ql-sheet .ql-row-title { grid-column: 1; display: block; min-width: 0; font: 400 var(--ui-body)/26px var(--ui-font); overflow-wrap: anywhere; }
+.ql-sheet .ql-row-tracked { grid-column: 2; grid-row: 1 / span 2; width: 9px; height: 9px; background: var(--ui-diamond) center / 9px 9px no-repeat; image-rendering: pixelated; }
+/* a quest's kind: a word in its colour, nothing round it */
+.ql-sheet .ql-tag { display: block; padding: 0; border: 0; border-radius: 0; background: none; font: 400 12px/18px var(--ui-font); letter-spacing: 0.08em; color: var(--ui-muted); }
+.ql-sheet .ql-tag.main { color: var(--ui-gold); }
+.ql-sheet .ql-tag.side { color: var(--ui-info); }
+.ql-sheet .ql-tag.guide { color: var(--ui-spirit); }
+
+/* the page */
+.ql-sheet .ql-detail { padding: 24px 28px 28px; }
+.ql-sheet .ql-quest { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ql-sheet .ql-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px 16px; }
+.ql-sheet .ql-heading { flex: 1 1 240px; min-width: 0; }
+.ql-sheet .ql-title { min-width: 0; margin: 2px 0 0; color: var(--ui-gold-light); text-shadow: none; font: 400 24px/32px var(--ui-font); overflow-wrap: anywhere; text-wrap: balance; }
+.ql-sheet .ql-from { margin-top: 4px; color: var(--ui-muted); overflow-wrap: anywhere; }
+/* following it: a quiet button, gilt once it is the one followed */
+.ql-sheet .ql-track { flex: 0 0 auto; gap: 8px; min-height: 32px; padding: 2px 12px; white-space: nowrap; font-size: 12px; color: var(--ui-muted); background: none; border: 1px solid var(--ui-line-light); box-shadow: none; }
+.ql-sheet .ql-track:hover:not(:disabled) { color: var(--ui-gold-light); background: none; border-color: var(--ui-gold-dark); box-shadow: none; }
+.ql-sheet .ql-track.on, .ql-sheet .ql-track.on:hover:not(:disabled) { color: var(--ui-gold-light); background: none; border-color: var(--ui-gold-dark); box-shadow: none; text-shadow: none; }
+.ql-sheet .ql-take { flex: 0 0 auto; min-height: 36px; padding: 4px 16px; white-space: nowrap; }
+.ql-sheet .ql-state { padding: 0 8px; line-height: 22px; color: var(--ui-muted); border: 1px solid var(--ui-line); }
+.ql-sheet .ql-state.done { color: var(--ui-good); border-color: #3f7a34; }
+.ql-sheet .ql-state.failed { color: var(--ui-danger); border-color: #8a3626; }
 .ql-sheet :where(.ql-sum,.ql-goal-text,.ql-log,.ql-log li) { font: 400 var(--quest-copy)/var(--quest-leading) var(--ui-font); overflow-wrap: anywhere; }
-.ql-sheet .ql-sum { margin: 20px 0 0; max-width: 70ch; white-space: pre-line; }
-.ql-sheet .ql-section { margin-top: 24px; padding-top: 16px; border-top: 1px solid #dac28f; }
-.ql-sheet .ql-section-title { margin: 0 0 12px; color: var(--ui-muted); font: 400 14px/20px var(--ui-font); }
-.ql-sheet .ql-goals { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.ql-sheet .ql-goal { display: grid; grid-template-columns: 16px minmax(0,1fr); gap: 10px; padding: 0; text-indent: 0; text-decoration: none; }
-.ql-sheet .ql-goal-mark { display: grid; place-items: center; width: 16px; height: 16px; margin-top: 5px; border: 2px solid #b99761; color: var(--ui-good); }
-.ql-sheet .ql-goal:not(.open) .ql-goal-mark { border-color: transparent; }
+.ql-sheet .ql-sum { margin: 16px 0 0; max-width: 70ch; white-space: pre-line; color: var(--ui-ink); }
+.ql-sheet .ql-section { margin-top: 24px; padding-top: 0; border-top: 0; }
+.ql-sheet .ql-section-title { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--ui-gold); font: 400 12px/20px var(--ui-font); letter-spacing: 0.08em; }
+.ql-sheet .ql-section-title::after { content: none; }
+.ql-sheet .ql-rule { flex: 1 1 24px; min-width: 24px; height: 1px; background: var(--ui-line); }
+.ql-sheet .ql-tally { color: var(--ui-muted); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.ql-sheet .ql-goals { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ql-sheet .ql-goal { display: grid; grid-template-columns: 14px minmax(0,1fr); gap: 12px; padding: 0; text-indent: 0; text-decoration: none; }
+/* an objective's box: empty while it is open, filled green with a tick when done, a red cross when failed */
+.ql-sheet .ql-goal-mark { display: grid; place-items: center; width: 14px; height: 14px; margin-top: 8px; border: 1px solid var(--ui-line-light); background: var(--ui-night); color: var(--ui-ink-dark); }
+.ql-sheet .ql-goal.done .ql-goal-mark { border-color: var(--ui-good); background: var(--ui-good); }
+.ql-sheet .ql-goal.failed .ql-goal-mark { border-color: var(--ui-red); background: none; color: var(--ui-danger); }
 .ql-sheet .ql-goal-copy { min-width: 0; }
 .ql-sheet .ql-goal-text { margin: 0; }
-.ql-sheet .ql-goal.done .ql-goal-text { color: var(--ui-good); }
+.ql-sheet .ql-goal.done .ql-goal-text { color: var(--ui-muted); }
 .ql-sheet .ql-goal.failed .ql-goal-text { color: var(--ui-muted); text-decoration: line-through; }
-.ql-sheet .ql-goal.failed .ql-goal-mark { color: var(--ui-danger); }
-.ql-sheet .ql-goal-meta { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; margin-top: 4px; color: var(--ui-muted); }
+.ql-sheet .ql-goal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 2px; color: var(--ui-muted); }
 .ql-sheet .ql-goal-meta :where(span,em) { font: 400 12px/20px var(--ui-font); }
 .ql-sheet :where(.ql-progress,.ql-optional) { white-space: nowrap; }
-.ql-sheet .ql-where { display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%; color: var(--ui-good); }
+.ql-sheet .ql-progress { display: inline-flex; align-items: center; gap: 8px; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+/* what there is to count: a flat bar, gilt as far as it has come */
+.ql-sheet .ql-meter { display: block; width: 96px; height: 6px; background: var(--ui-night); box-shadow: 0 0 0 1px var(--ui-void); }
+.ql-sheet .ql-meter b { display: block; height: 100%; background: var(--ui-gold); }
+.ql-sheet .ql-where { display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%; color: var(--ui-info); }
 .ql-sheet .ql-where > [data-quest-icon] { flex: 0 0 12px; margin-top: 4px; }
 .ql-sheet .ql-where > :last-child { min-width: 0; overflow-wrap: anywhere; }
-.ql-sheet .ql-log { margin: 0; padding: 0 0 0 2em; color: var(--ui-ink); }
-.ql-sheet .ql-log li { padding-left: 6px; margin: 8px 0; text-indent: 0; }
-.ql-sheet .ql-log li::marker { color: var(--ui-muted); }
+.ql-sheet .ql-log { margin: 0; padding: 0 0 0 26px; color: var(--ui-ink); }
+.ql-sheet .ql-log li { padding-left: 0; margin: 6px 0; text-indent: 0; }
+.ql-sheet .ql-log li::marker { color: var(--ui-faint); font-size: 12px; }
 .ql-sheet .ql-log li:first-child { margin-top: 0; }
 .ql-sheet .ql-log li:last-child { margin-bottom: 0; }
-.ql-sheet .ql-board { display: grid; gap: 16px; max-height: none; overflow: visible; }
-.ql-sheet .ql-empty { margin: 0; padding: 12px; color: var(--ui-muted); }
+/* the commission board: the favours one under another, a hairline between */
+.ql-sheet .ql-board { display: grid; gap: 0; max-height: none; overflow: visible; padding: 4px 28px 12px; }
+.ql-sheet .ql-board .ql-quest { padding: 20px 0; }
+.ql-sheet .ql-board .ql-quest + .ql-quest { border-top: 1px solid var(--ui-line); }
+.ql-sheet .ql-board .ql-sum { margin-top: 8px; }
+.ql-sheet .ql-empty { margin: 0; padding: 24px; color: var(--ui-muted); text-align: center; }
 
 @container window-body (width < 720px) {
-  .ql-sheet .ql-body { grid-template-columns: minmax(0,1fr); gap: 16px; }
-  .ql-sheet .ql-list { max-height: 152px; overflow-y: auto; flex: none; padding: 2px; }
-  .ql-sheet .ql-row { padding: 10px 12px; gap: 4px; }
+  .ql-sheet .ql-body { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  .ql-sheet .ql-list { max-height: 152px; overflow-y: auto; flex: none; padding: 4px 0; border-right: 0; border-bottom: 1px solid var(--ui-line); }
+  .ql-sheet .ql-row { padding: 8px 16px; }
+  .ql-sheet .ql-detail { padding: 20px 20px 24px; }
 }
 @container window-body (width < 480px) {
-  .ql-sheet .ql-quest { padding: 16px; }
+  .ql-sheet .ql-detail { padding: 16px; }
   .ql-sheet .ql-head { gap: 12px; }
-  .ql-sheet .ql-title { flex-basis: 100%; }
-  .ql-sheet .ql-section { margin-top: 20px; padding-top: 16px; }
+  .ql-sheet .ql-heading { flex-basis: 100%; }
+  .ql-sheet .ql-section { margin-top: 20px; }
+  .ql-sheet .ql-board { padding: 0 16px 8px; }
 }
 @media (max-width: 719px), (max-height: 599px) {
-  .ql-sheet .ql-tabs { padding: 8px 12px; gap: 6px; }
+  .ql-sheet .ql-tabs { padding: 8px 12px 0; gap: 6px; }
   .ql-sheet .ql-tab { padding-inline: 8px; }
 }

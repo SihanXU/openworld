@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { RuleLibrary, SANDBOX_MAP, buildSandbox, snapshot, tickAt, type Engine as EngineType } from '@openworld/engine'
 import { BASE_RULES, RECIPE_BY_ID, STORY_RULES, buildOntology } from '../src/index.ts'
 
-function farm({ twoWorkers = false }: { twoWorkers?: boolean } = {}): EngineType {
+function farm({ twoWorkers = false, storeX = 7 }: { twoWorkers?: boolean; storeX?: number } = {}): EngineType {
   const ontology = buildOntology()
   const residence = ontology.social!.residence!
   ontology.social!.residence = {
@@ -15,11 +15,11 @@ function farm({ twoWorkers = false }: { twoWorkers?: boolean } = {}): EngineType
     slots: [{ anchor: 'home.camp' }, ...(twoWorkers ? [{ anchor: 'home.bunk' }] : [])],
   }
   const eng = buildSandbox({
-    terrain: Array.from({ length: 8 }, () => Array(10).fill('grass')),
+    terrain: Array.from({ length: 8 }, () => Array(storeX + 3).fill('grass')),
     entities: [
       { key: 'actor', type: 'actor/person/player', x: 0, y: 0 },
       { key: 'cow', type: 'actor/creature/animal/cow', x: 5, y: 2, props: { owner: 'actor' } },
-      { key: 'store', type: 'fixture/container/storehouse', x: 7, y: 3 },
+      { key: 'store', type: 'fixture/container/storehouse', x: storeX, y: 3 },
       { key: 'stall', type: 'fixture/furniture/stall/trade', x: 0, y: 1 },
     ],
     event: {},
@@ -432,5 +432,87 @@ describe('resident feeding work', () => {
     const chick = w.entitiesOnMap(SANDBOX_MAP).find((entity) => entity.type === 'actor/creature/animal/chick')
     expect(chick).toBeDefined()
     expect(eng.society.ownerOf(chick!)).toBeUndefined()
+  })
+})
+
+describe('a feed order tends the herd: milks the fed cows and gathers the eggs (docs/logs/0021)', () => {
+  const stored = (eng: EngineType, type: string) => (eng.world.get('store')?.contents ?? []).filter((id) => eng.world.get(id)?.type === type).length
+  const morning = (eng: EngineType) => { eng.world.state.tick = 600 }
+
+  it('takes an empty bucket from the warehouse, milks the order\'s fed cow, and puts the bucket of milk back', () => {
+    const eng = farm()
+    eng.author(() => {
+      eng.world.add({ id: 'pail', type: 'item/vessel/bucket/empty', place: { on: 'inside', holder: 'store' } })
+      eng.world.setStatus({ e: 'cow' }, 'fed', 600 + 6000)
+    })
+    assignFeed(eng)
+    morning(eng)
+    expect(until(eng, () => stored(eng, 'item/vessel/bucket/milk') === 1)).toBe(true)
+    expect(stored(eng, 'item/vessel/bucket/empty')).toBe(0)
+    expect(eng.world.hasStatus({ e: 'cow' }, 'milked')).toBe(true)
+    // the cow was fed already: the feed is still in the warehouse
+    expect(inside(eng, 'feed', 'store')).toBe(true)
+    expect(eng.world.get('worker')!.residentWork!.cargoIds).toEqual([])
+  })
+
+  it('feeds a hungry cow first, then milks it', () => {
+    const eng = farm()
+    eng.author(() => eng.world.add({ id: 'pail', type: 'item/vessel/bucket/empty', place: { on: 'inside', holder: 'store' } }))
+    assignFeed(eng)
+    morning(eng)
+    expect(until(eng, () => stored(eng, 'item/vessel/bucket/milk') === 1, 2400)).toBe(true)
+    expect(eng.world.get('feed')).toBeUndefined()
+  })
+
+  it('says so when there is no empty bucket, and takes nothing', () => {
+    const eng = farm()
+    eng.author(() => eng.world.setStatus({ e: 'cow' }, 'fed', 600 + 6000))
+    assignFeed(eng)
+    morning(eng)
+    for (let i = 0; i < 200; i++) eng.tick()
+    expect(eng.world.get('worker')!.residentWork!.blockedReason).toMatchObject({ en: expect.stringContaining('no empty bucket') })
+    expect(eng.world.get('worker')!.residentWork!.cargoIds).toEqual([])
+    expect(inside(eng, 'feed', 'store')).toBe(true)
+  })
+
+  it.each([7, 43])('reports a refused take, delivers cargo to x=%i and then retries', (storeX) => {
+    const eng = farm({ storeX })
+    const w = eng.world
+    eng.lib.add({
+      id: 'test/egg-stuck', source: { origin: 'base' }, on: 'impulse/taken',
+      host: { type: 'item/food/egg/raw', tags: ['stuck'] }, tree: { do: [] },
+    })
+    eng.author(() => {
+      w.setStatus({ e: 'cow' }, 'fed', 6600)
+      w.add({ id: 'first', type: 'item/food/egg/raw', place: { on: 'tile', map: SANDBOX_MAP, x: 3, y: 3 } })
+      w.add({ id: 'second', type: 'item/food/egg/raw', tags: ['stuck'], place: { on: 'tile', map: SANDBOX_MAP, x: 3, y: 4 } })
+    })
+    assignFeed(eng)
+    morning(eng)
+    expect(until(eng, () => inside(eng, 'first', 'worker'))).toBe(true)
+    expect(until(eng, () => !!w.get('worker')!.residentWork!.blockedReason, 100)).toBe(true)
+    expect(w.get('worker')!.residentWork).toMatchObject({
+      blockedReason: { en: expect.stringContaining('egg'), zh: expect.stringContaining('蛋') }, cargoIds: ['first'],
+    })
+    expect(until(eng, () => inside(eng, 'first', 'store'))).toBe(true)
+    expect(w.get('second')!.place.on).toBe('tile')
+    expect(w.get('worker')!.residentWork!.cargoIds).toEqual([])
+    eng.author(() => w.removeTag(w.get('second')!, 'stuck'))
+    expect(until(eng, () => inside(eng, 'second', 'store'))).toBe(true)
+    expect(w.get('worker')!.residentWork!.blockedReason).toBeUndefined()
+  })
+
+  it('gathers the eggs lying on the ground into the warehouse, never another\'s', () => {
+    const eng = farm()
+    eng.author(() => {
+      eng.world.setStatus({ e: 'cow' }, 'fed', 600 + 6000)
+      for (const [i, x, y] of [[0, 4, 5], [1, 6, 6], [2, 8, 1]] as const) eng.world.add({ id: `egg${i}`, type: 'item/food/egg/raw', place: { on: 'tile', map: SANDBOX_MAP, x, y } })
+      eng.world.add({ id: 'theirs', type: 'item/food/egg/raw', props: { owner: 'steward' }, place: { on: 'tile', map: SANDBOX_MAP, x: 2, y: 6 } })
+    })
+    assignFeed(eng)
+    morning(eng)
+    expect(until(eng, () => stored(eng, 'item/food/egg/raw') === 3, 2400)).toBe(true)
+    expect(eng.world.get('theirs')!.place).toMatchObject({ on: 'tile', x: 2, y: 6 })
+    expect(eng.world.get('worker')!.residentWork!.cargoIds).toEqual([])
   })
 })

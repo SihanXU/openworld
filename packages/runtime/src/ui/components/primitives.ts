@@ -141,7 +141,14 @@ export function emptyState(title: string, description: string, action?: HTMLElem
   return node
 }
 export function attributeRow(label: string, value: string): HTMLElement { return element('div', 'ui-attribute', [element('span', 'ui-muted', [label]), element('span', '', [value])]) }
-export function currency(value: number, label: string): HTMLElement { return element('span', 'ui-currency', [icon('coin'), String(value), element('span', 'ui-muted', [label])]) }
+/** A sum of coin: the coin's picture and the number. What it counts is said on hover and read out, never written beside it. */
+export function currency(value: number, label: string): HTMLElement {
+  const node = element('span', 'ui-currency', [icon('coin'), String(value)])
+  node.title = label
+  node.setAttribute('role', 'img')
+  node.setAttribute('aria-label', `${value} ${label}`)
+  return node
+}
 export function materialRow(label: string, have: number, need: number): HTMLElement {
   const row = attributeRow(label, `${have} / ${need}`)
   row.classList.add(have >= need ? 'ui-good' : 'ui-danger')

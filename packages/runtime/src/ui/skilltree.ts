@@ -30,7 +30,7 @@ export class SkillTree {
   private suppressClick = false
   /** The branch closed in on (a tab, a hub), or none: the whole tree. */
   private focused?: string
-  /** The skill node under the pointer (the skill bar's Shift+1–6 sets it). */
+  /** The skill node under the pointer (1–6 sets it in the skill bar). */
   hovered?: string
   /** The direction shown first: the game's first. */
   private direction: string = game().skills.directions[0]?.id ?? 'combat'

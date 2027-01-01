@@ -93,11 +93,15 @@ export function buildHaven(): MapBuilder {
     m.anchor(`home.${u.id}.b`, x + 1, y + 1)
   }
   // the table (docs/logs/0011): every resident's day is spent round the kitchen hearth and the storehouse (their plots
-  // at [22,25] and [24,25]), within a hand's reach of what is shared there; the camp's bed keeps its place by the fire
+  // at [22,25] and [24,25]), within a hand's reach of what is shared there; the camp's bed keeps its place by the fire.
+  // In a row east of the tilled earth (x 22–27; until 2026-11-26 the first two stood on the field), with three tables
+  // before them (docs/logs/0022), the way in from the thorn (24,22) left open between them
   for (const [i, u] of HAVEN_UPGRADES.filter((x) => x.id.startsWith('lodge') && x.plot).entries()) {
-    m.anchor(`home.${u.id}.a.day`, 20 + i * 2, 23)
-    m.anchor(`home.${u.id}.b.day`, 21 + i * 2, 23)
+    m.anchor(`home.${u.id}.a.day`, 22 + i * 2, 23)
+    m.anchor(`home.${u.id}.b.day`, 23 + i * 2, 23)
   }
+  for (const [i, x] of [23, 25, 27].entries())
+    m.fixture('fixture/furniture/table', x, 22, { id: `haven.table.${i + 1}`, name: L("The residents' table", '居民的餐桌') })
   m.fixture('fixture/container/chest', hx + 3, hy - 3, { id: 'haven.chest', statuses: { open: -1 }, name: L('The Held Ground\'s chest', '誓守之地的箱子') })
   // no beasts of its own: a cow, a calf, hens are bought crated at Alberic's stall and set down here
   // the fish pond (homestead.ts): cast a line in it (a rod is made at hand; bait from the stall makes them bite);
@@ -112,7 +116,8 @@ export function buildHaven(): MapBuilder {
   // apples for the sick (content quests/commissions.ts); like every board it shows all the favours on offer
   // where Gisela, the pilgrim pedlar, keeps her pack open on a market day (docs/logs/0009; people/gisela.ts)
   m.anchor('market', hx + 5, hy + 2)
-  m.fixture('fixture/sign/questboard', hx + 2, hy + 3, { id: 'haven.board', name: L("The Held Ground's commission board", '誓守之地的委托板') })
+  // (it lists only the commissions: its kind, content ontology.ts and rules.ts board/read, docs/logs/0025)
+  m.fixture('fixture/sign/questboard/commissions', hx + 2, hy + 3, { id: 'haven.board', name: L("The Held Ground's commission board", '誓守之地的委托板') })
   // the rings of mist: each a bank all round, lifting when the ground is widened past it (its `ring`)
   m.regions.held = [hx - 8, hy - 7, 17, 15]
   for (const [i, r] of HAVEN.rings.entries())
@@ -205,7 +210,7 @@ function buildTimber(): MapBuilder {
 
 /** The lakeside: a deep lake with its fish, a beach of sand along its south shore and a jetty out over it, reeds in the shallows. */
 function buildLake(): MapBuilder {
-  const m = ground('haven.lake', 'Stillmere', '静镜湖', 'grass', 'field', 531)
+  const m = ground('haven.lake', 'Stillmere', '静镜湖', 'grass', 'haven_waters', 531)
   for (let y = 1; y < m.h - 1; y++)
     for (let x = 1; x < m.w - 1; x++) {
       const d = Math.hypot((x - 16) / 11.5, (y - 8.5) / 6) + (noise(x, y, 3, 532) - 0.5) * 0.18
@@ -226,7 +231,7 @@ function buildLake(): MapBuilder {
 
 /** The hot springs: warm pools on a green shelf in cold rock that mend whoever soaks in them; herbs and frostcap on the slopes. */
 function buildSprings(): MapBuilder {
-  const m = ground('haven.springs', 'The Mending Springs', '愈泉谷', 'snow', 'field', 541)
+  const m = ground('haven.springs', 'The Mending Springs', '愈泉谷', 'snow', 'haven_waters', 541)
   for (let y = 1; y < 15; y++)
     for (let x = 1; x < m.w - 1; x++) {
       if (m.get(x, y) === 'tree' || m.get(x, y) === 'pine') continue

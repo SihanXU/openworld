@@ -38,27 +38,41 @@ function rosterRecords(npcs: (Entity & { _items?: Entity[] })[]): Entity[] {
 }
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
 
+// Older saves can carry just a coordinate or holder delta. Only complete placements
+// replace their base, so partial patches still inherit fields from the authored record.
+function completePlace(value: Json): boolean {
+  switch (value.on) {
+    case 'tile': return typeof value.map === 'string' && typeof value.x === 'number' && typeof value.y === 'number'
+    case 'area': return typeof value.map === 'string' && Array.isArray(value.rects)
+    case 'inside':
+    case 'hand': return typeof value.holder === 'string'
+    case 'resident':
+    case 'none': return true
+    default: return false
+  }
+}
+
 /** RFC 7386: `base` with `patch` laid over it (a key set to null is taken away; arrays replace). A new object. */
-export function mergePatch<T>(base: T, patch: Json): T {
+export function mergePatch<T>(base: T, patch: Json, root = true): T {
   const out: Json = isObject(base) ? { ...base } : {}
   for (const [k, v] of Object.entries(patch)) {
     if (v === null) delete out[k]
-    else if (isObject(v)) out[k] = mergePatch(out[k], v)
+    else if (isObject(v)) out[k] = mergePatch(root && k === 'place' && completePlace(v) ? undefined : out[k], v, false)
     else out[k] = v
   }
   return out as T
 }
 
 /** The merge patch that makes `base` into `now` (undefined: they are the same). */
-export function diffPatch(base: unknown, now: unknown): Json | undefined {
+export function diffPatch(base: unknown, now: unknown, root = true): Json | undefined {
   if (!isObject(base) || !isObject(now)) return undefined
   let out: Json | undefined
   for (const [k, v] of Object.entries(now)) {
     if (v === undefined) continue
     const b = base[k]
     if (isObject(v) && isObject(b)) {
-      const d = diffPatch(b, v)
-      if (d) (out ??= {})[k] = d
+      const d = diffPatch(b, v, false)
+      if (d) (out ??= {})[k] = root && k === 'place' ? structuredClone(v) : d
     } else if (JSON.stringify(v) !== JSON.stringify(b)) (out ??= {})[k] = isObject(v) ? structuredClone(v) : Array.isArray(v) ? structuredClone(v) : v
   }
   for (const k of Object.keys(base)) if (base[k] !== undefined && (!(k in now) || now[k] === undefined)) (out ??= {})[k] = null
@@ -179,6 +193,17 @@ export class Chunks {
       delete cs.away
       delete cs.changed
       delete cs.things
+    }
+    // A new map revision may put an existing item into a new fixture. The saved item's actual
+    // place wins over that authored link when the player had already moved or removed it.
+    for (const [id, authored] of inside) {
+      const holder = w.get(id)
+      if (!holder?.contents?.length) continue
+      const stale = authored.filter((child) => {
+        const place = w.get(child)?.place
+        return place?.on !== 'inside' || place.holder !== id
+      })
+      if (stale.length) holder.contents = holder.contents.filter((child) => !stale.includes(child))
     }
     delete cs.lean
     return came

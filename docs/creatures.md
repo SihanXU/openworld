@@ -567,3 +567,60 @@ running is the morale of Total War and Mount & Blade.
 Checks: `tools/test/kinfall.test.ts` holds that a wolf felled beside a frost wolf leaves the frost wolf `enraged` with
 its attack two higher, and a boar beside them not; that a bat felled leaves the bat beside it `routed` and further from
 the one who felled it after three seconds; and that a wolf felled nine cells off goes unseen by its kin.
+
+## 27. Foraging (2026-12-13)
+
+Stand back in the woods by day and a boar may walk up to a loose raw mushroom. It turns towards
+the mushroom, leaves scatter, a heart appears and the mushroom is gone. Approaching an aggressive
+boar draws it away from its meal.
+
+- The kits module's paced `forage` goal comes after sleep, combat and needs, before home and idle.
+  Only the boar names a `forageFood` type. This preference adds no hunger clock or starvation.
+- Each turn it checks ground cells within six steps for unclaimed food. If there is any, the same
+  short search used for flanking finds the nearest reachable bite within six walking steps, clear
+  of fire and within the animal's leash. It remembers no target between steps.
+- On the same or a neighbouring cell it sends the food the same notice as a hand-fed creature
+  (`food/eaten`). Only after the food is gone does it remember the next feeding time in
+  `ai.forageAfter`, one game hour later. Both changes travel with the map's ordinary save data.
+  Animals on dormant maps do not forage.
+
+Checks in `games/openworld/content/test/forage.test.ts` include a generated forest, competing
+boars, an interrupted approach and a second meal after unloading and reloading the map.
+
+## 28. Drinking at the brook (2026-12-13)
+
+By day the wolf east of the brook on the Pilgrim's Road can now walk to the bank, face the water
+and pause for a drink. A small splash marks a finished sip. Move close during the pause and the
+wolf turns on you. The brook stays as it was.
+
+- The wolf's `drinksAt` and `drinksFrom` pick the map and the natural shallow water there. Only
+  that habitat is enabled. The other wolf on the road is too far from the brook to reach it.
+- The paced forage goal tries food first. When a drink is due it searches for a safe bank within
+  five steps, with water one step beyond. A failed search waits 30 ticks before another attempt.
+- The wolf needs six uninterrupted ticks facing the same water from the same cell. A loaded game
+  starts an unfinished pause afresh. A completed drink sets `ai.drinkAfter` two game hours ahead.
+  This deadline is independent of a meal and of ordinary movement.
+
+Checks in `games/openworld/content/test/drink.test.ts` cover shore access, changing water,
+interruption, household water supplies, competing goals, save/load and a second drink.
+
+## 29. A hare at the woodland edge (2026-12-13)
+
+On the Frostfang Coast, visit a wild plain that shares a side with wild forest. Stand more than
+four steps away and watch for a hare. When it nips a tuft of grass a few leaves scatter, and a
+heart appears. You can get there first and gather the grass yourself.
+
+- `wildChunkFor` reads the neighbouring sites. It adds a daytime appearance to that plain,
+  leaving the seeded placements and their IDs alone. The active map can gain one hare at 06:00,
+  10:00, 14:00 or 18:00 if none is present. A dormant map misses its turn.
+- The hare's `fleesFrom` names the tag for folk. It wakes and flees when someone approaches
+  without marking itself as an enemy or delaying autosave. It sleeps at night.
+  Only animals tagged `livestock` accept feed and household claims.
+- Its `grazePlant` preference uses the boar's short search, safeguards and one-hour interval.
+  The tuft answers the grazer's notice itself. Only hand picking gives cut grass. The ground
+  keeps its usual supply of tufts, one attempt every two game hours up to three per map.
+- The project's original four-direction sheet comes from `tools/src/art/animals.ts`. Rebuild it
+  from the repository root with `node --import tsx games/openworld/tools/src/art/animals.ts`.
+
+See `content/test/hare.test.ts` for grazing, competition, interruption and saves, and
+`tools/test/hare-art.test.ts` for the sixteen frames.

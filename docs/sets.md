@@ -24,7 +24,7 @@ it falls: the loot module's trophy, a boss's chance 1).
 ## 2. The rules of a piece
 
 - **A type of its own** under a wearable form (`item/armor/helmet/thornward`), its form giving its slot, look and
-  makeup; its own picture (`item:set/<set>/<slot>`, 16×16, drawn by `tools/src/art/sets.py`); its words
+  makeup; its own picture (`item:set/<set>/<slot>`, 16×16, drawn by `tools/src/art/sets.ts`); its words
   (`text`, `text_zh`: FromSoftware's manner, docs/writing.md — who wore it, what became of them, never what to feel).
 - **Main stats by level**, as a trophy's (trophies.ts): written as a level-1 piece's, scaled by the world's curve to
   the set's level (each Pilgrim's piece to its own chapter's), ×1.25 (a set's piece is fine). Its shares (critical
@@ -56,8 +56,10 @@ it falls: the loot module's trophy, a boss's chance 1).
 Content `gearsets/` (kit.ts the shape and the numbers, a file per chapter, across.ts, index.ts what the rest reads),
 `powers.ts`, `items.ts` (a form per piece), `ontology.ts` (the sets; the Seal-bearers' sure drops), `quests/kit.ts`
 `setPiece`; the demo's `sets/` (each map's spots; `laySetPieces` in `buildFord`), a person's stock (`piecesSoldBy`,
-world.ts); the pictures `tools/src/art/sets.ts` → `public/assets/lsw/Items/Sets/<set>/<slot>.png`, the client's
-catalogue; the proof `tools/test/gearsets.test.ts`.
+world.ts); the pictures `tools/src/art/sets.ts` → `public/assets/lsw/Items/Sets/<set>/<slot>.png` (each piece its
+slot's shape from `gear-shapes.ts` — the shapes the common gear's icons are drawn from too, docs/gear.md §4 — in its
+set's four colours: modelled in the tones halfway to its shade and its highlight, a set too dark for the bag's slot
+lifted until it is read), the client's catalogue; the proof `tools/test/gearsets.test.ts`.
 
 ## 4. The sets
 

@@ -302,8 +302,11 @@ export function combatStrike(w: World, a: Entity, target: Entity | undefined, ba
   // the assassin, deeper: a bleeding mark (Venom Mastery), the night (Nightstalker) — with the dagger
   if (mine && assassin(w, a, 'venom-mastery') && w.hasStatus({ e: target.id }, 'bleeding')) bonus += 0.2
   if (mine && assassin(w, a, 'nightstalker') && w.isNight()) bonus += 0.15
-  // the mage: what carries an element strikes harder (Elementalist)
-  if (mine && mage(w, a, 'elementalist') && weapon && w.prop(weapon, 'element')) bonus += 0.15
+  // An innate element takes precedence. A neutral staff remembers the mage's
+  // last spell for basic hits only. Elemental casts already pay Elementalist in blow().
+  const attuned = mine && primary && mage(w, a, 'elemental-attunement') && !w.prop(weapon, 'element') ? a.combat?.attunedElement : undefined
+  const elementalStaff = mine && (attuned || w.prop(weapon, 'element'))
+  if (!cast && elementalStaff && mage(w, a, 'elementalist')) bonus += 0.15
   // swiftness: a blow dodged readies a sure critical
   if (primary && skill(w, a, 'untouchable') && w.state.tick - (a.combat?.dodgeTick ?? -Infinity) <= 20) marked = true
   if (primary) {
@@ -317,12 +320,12 @@ export function combatStrike(w: World, a: Entity, target: Entity | undefined, ba
       if (ranger(w, a, 'hunters-mark')) {
         const hits = (state?.markTarget === target.id ? state.markHits ?? 0 : 0) + 1
         out.comboHits = hits === 3 ? 0 : hits
-        marked = hits === 3
+        if (hits === 3) marked = true
       }
     }
     // mage: elements answer the attuned; every fourth spell echoes
     if (mine && professionIs(w, a, 'mage')) {
-      if (mage(w, a, 'elemental-attunement') && w.prop(weapon, 'element')) bonus += 0.25
+      if (mage(w, a, 'elemental-attunement') && elementalStaff) bonus += 0.25
       if (mage(w, a, 'spell-echo') && ((state?.spellHits ?? 0) + 1) % 4 === 0) marked = true
     }
   }
@@ -403,10 +406,10 @@ export function combatStrike(w: World, a: Entity, target: Entity | undefined, ba
   // enchantment's element is on every blow of the katana; what carries an element, the katana's own too, cuts deeper (Arcane Edge)
   const charged = primary && mine && skill(w, a, 'blade-and-spell') && (a.combat?.bladeUntil ?? 0) > w.state.tick
   if (charged) (bonus += skill(w, a, 'seamless') ? 1 : 0.5), (out.spellblade = true)
-  // (a quiver of an element lends it to the bow's arrows)
+  // One ammunition slot serves both bows and hand cannons.
   const quiver = mine && !melee && hands.has('fletch') ? offhandOf(w, a) : undefined
   const fletching = quiver && w.prop(quiver, 'element')
-  const element = cast ?? (charged ? a.combat?.bladeElement : undefined) ?? (mine ? imbued(w, a) : undefined) ?? (typeof fletching === 'string' ? fletching : undefined)
+  const element = cast ?? (charged ? a.combat?.bladeElement : undefined) ?? (mine ? imbued(w, a) : undefined) ?? (typeof fletching === 'string' ? fletching : undefined) ?? attuned
   if (element && !cast) out.element = element
   if (mine && skill(w, a, 'arcane-edge') && (element || w.prop(weapon, 'element'))) bonus += 0.2
   const unhurt = w.num(target, 'hp') >= w.num(target, 'maxHp', 1)
@@ -449,7 +452,8 @@ export function combatStrike(w: World, a: Entity, target: Entity | undefined, ba
   if (!out.afflict && suffered?.afflict) out.afflict = suffered.afflict
   if (suffered?.bleed) out.bleed = Math.max(out.bleed, suffered.bleed)
   // an element lent the blow answers on the struck now and then: fire burns, ice freezes a moment, lightning stuns
-  const lent = out.element ? ELEMENT_AFFLICT[out.element] : undefined
+  // Attunement carries the element, not a relic or enchantment's extra status roll.
+  const lent = out.element && !attuned ? ELEMENT_AFFLICT[out.element] : undefined
   if (!out.afflict && lent && w.rand() < lent.chance) out.afflict = { status: lent.status, ticks: lent.ticks }
   // a critical opens a wound that bleeds 1 a second for 4 seconds (Hemorrhage)
   if (primary && out.critical && skill(w, a, 'hemorrhage')) out.bleed = 40

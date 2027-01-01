@@ -25,10 +25,14 @@ export function imagePaths(c: Catalog): string[] {
   for (const list of Object.values(c.plain)) for (const [img] of list) s.add(img)
   for (const list of Object.values(c.decals)) list.forEach(sd)
   for (const list of Object.values(c.terrainObjects)) list.forEach(sd)
+  for (const cells of Object.values(c.terrainObjectLooks ?? {})) for (const look of Object.values(cells)) (Array.isArray(look) ? look : [look]).forEach((l) => sd(l.sprite))
   for (const p of Object.values(c.prefabs)) s.add(p.img)
   for (const r of Object.values(c.rooms)) s.add(r.img)
-  for (const f of Object.values(c.fixtures)) (sd(f.base), sd(f.open), sd(f.lit), f.variants?.forEach(sd))
-  for (const i of Object.values(c.items)) sd(i)
+  for (const f of Object.values(c.fixtures)) (sd(f.base), sd(f.open), sd(f.emptied), sd(f.back), sd(f.lit), f.variants?.forEach(sd), f.litVariants?.forEach(sd))
+  for (const i of Object.values(c.items)) (sd(i), sd(i.hand))
+  for (const byTheme of Object.values(c.fixtureThemes?.looks ?? {})) for (const l of Object.values(byTheme).flat()) (sd(l.sprite), sd(l.lit), sd(l.left))
+  for (const p of Object.values(c.placedSprites ?? {})) (sd(p.sprite), sd(p.open), sd(p.filled), Object.values(p.statuses ?? {}).forEach(sd))
+  Object.values(c.itemIcons ?? {}).forEach(sd)
   for (const a of [...Object.values(c.characters), ...Object.values(c.creatures)]) {
     s.add(`${a.dir}/${a.sheet}`)
     for (const clip of Object.values(a.clips ?? {})) s.add(`${a.dir}/${clip.sheet}`)
@@ -42,7 +46,11 @@ export function imagePaths(c: Catalog): string[] {
 
 export function preloadCatalog(scene: Phaser.Scene, c: Catalog): void {
   for (const p of imagePaths(c)) if (!scene.textures.exists(p)) scene.load.image(p, assetUrl(p))
-  // sounds and music load lazily, on first use (the game starts on the images alone)
+  // Keep the first timed cue in sync, even on a cold cache.
+  for (const name of c.preloadSfx ?? []) {
+    const path = c.sfx[name]
+    if (path && !scene.cache.audio.exists('sfx:' + name)) scene.load.audio('sfx:' + name, assetUrl(path))
+  }
 }
 
 /** Assemble authored atlas strips in their original projection; entities retain one movable sprite. */

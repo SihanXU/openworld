@@ -47,8 +47,8 @@ const whole = (img: string): Sprite => {
   return { url: `/assets/${assetPath(img)}`, x: 0, y: 0, w: iw, h: ih, iw, ih }
 }
 
-export function itemSprite(key?: string): Sprite | undefined {
-  const d = key ? CATALOG.items[key] : undefined
+export function itemSprite(key?: string, type?: string): Sprite | undefined {
+  const d = (type ? CATALOG.itemIcons?.[type] : undefined) ?? (key ? CATALOG.itemIcons?.[key] ?? CATALOG.items[key] : undefined)
   return d ? pic(d.img, d.x, d.y, d.w, d.h) : undefined
 }
 export function fixtureSprite(key?: string): Sprite | undefined {
@@ -341,7 +341,7 @@ export function loadGame(): Game {
     const name = L(f.zh, f.en)
     return {
       kind: 'item', id: f.id, zh: f.zh, en: f.en, name, title: name, group, groupName: groupName(group), type: t, form: f, tags, props,
-      makeup: (f.makeup ?? []) as any, recipe: recipeOf.get(f.id), sprite: itemSprite(f.sprite),
+      makeup: (f.makeup ?? []) as any, recipe: recipeOf.get(f.id), sprite: itemSprite(f.sprite, f.id),
       relic: relicId && RELICS[relicId] ? { name: say(RELICS[relicId]), text: say(RELICS[relicId].text) } : undefined,
       vow: vowId && VOWS[vowId] ? { name: say(VOWS[vowId]), text: say(VOWS[vowId].text) } : undefined,
       offhand: handId && OFFHANDS[handId] ? { name: say(OFFHANDS[handId]), text: say(OFFHANDS[handId].text) } : undefined,

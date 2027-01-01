@@ -20,7 +20,7 @@ export function dozeGoal(eng: Engine, e: Entity, sc: Scene): boolean {
   if (!ai || e.boss || e.npc || e.place.on !== 'tile' || (when !== 'night' && when !== 'day') || !w.onto.status(DOZING)) return false
   const at = e.place
   const within = (o: Entity, r: number) => o.place.on === 'tile' && Math.abs(o.place.x - at.x) + Math.abs(o.place.y - at.y) <= r
-  const foe = (o: Entity) => o.id !== e.id && eng.hostileTo(e, o) && w.num(o, 'hp', 1) > 0
+  const foe = (o: Entity) => o.id !== e.id && eng.threatenedBy(e, o) && w.num(o, 'hp', 1) > 0
   const stirred = sc.actors.some((o) => (foe(o) && (provokedBy(eng, e, o) || (within(o, WAKE) && !w.hasStatus({ e: o.id }, 'sneaking')))) || (o.id !== e.id && o.type === e.type && o.ai?.state === 'chase' && within(o, ROUSE)))
   const hour = (when === 'night') === sc.night
   if (w.hasStatus({ e: e.id }, DOZING)) {

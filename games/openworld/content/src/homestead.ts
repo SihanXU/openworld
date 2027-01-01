@@ -93,7 +93,7 @@ export const SHOP_RECIPES: Recipe[] = [
   sell('item/food/fruit_wine', 'sell:farm'),
 ]
 
-const ANIMAL = { type: 'actor/creature/animal' }
+const ANIMAL = { type: 'actor/creature/animal', tags: ['livestock'] }
 /** What is said as young are born: one, and twins. */
 const BORN: Record<'cow' | 'chicken' | 'sheep', [Text, Text]> = {
   cow: [L('A calf is born!', '一头小牛出生了！'), L('Twin calves are born!', '一对双胞胎小牛出生了！')],
@@ -119,6 +119,31 @@ const henFed = (...extra: Effect[]): Tree => {
 const MILKED: Tree = { if: tagged('milker'), then: { do: [{ op: 'addStatus', status: 'milked', duration: FED_FOR / 2 }] }, else: { do: [{ op: 'addStatus', status: 'milked', duration: FED_FOR }] } }
 /** Resting from young: a day, half a day when it was a Quick Breeder's feeding. */
 const rest = (...extra: Effect[]): Tree => ({ if: tagged('quick-breeder'), then: { do: [{ op: 'addStatus', status: 'bred', duration: FED_FOR / 2 }, ...extra] }, else: { do: [{ op: 'addStatus', status: 'bred', duration: FED_FOR }, ...extra] } })
+const notice = (what: string): Cond => ({ param: { key: 'what', cmp: what } })
+const mating: Cond = { has: { role: 'host', status: 'mate-offered' } }
+const rested: Cond = { has: { role: 'host', status: 'bred' } }
+const canMate: Cond = { all: [{ has: { role: 'host', status: 'fed' } }, { not: rested }, { not: mating }] }
+const replyToMate = (what: string): Effect => ({ op: 'emit', impulse: 'notify', to: 'source', params: { what } })
+
+function breeding(kind: 'cow' | 'chicken' | 'sheep'): Tree {
+  const feed = kind === 'chicken' ? henFed : fed
+  const call: Effect = { op: 'emit', impulse: 'notify', to: { area: { radius: 3 } }, params: { what: 'mate' }, filter: { type: `actor/creature/animal/${kind}`, status: ['fed'], notStatus: ['bred', 'mate-offered'] } }
+  const release: Effect = { op: 'removeStatus', status: 'mate-offered' }
+  const born = (n: number): Tree => rest(release, { op: 'spawn', type: '@prop:host.babyType', at: 'tileOf:host', count: n, ownerFrom: 'host' }, { op: 'emote', mood: 'happy' }, { op: 'vfx', fx: 'sparkle' }, { op: 'log', text: BORN[kind][n > 1 ? 1 : 0] })
+  const on = (what: string, then: Tree, otherwise: Tree): Tree => ({ if: notice(what), then, else: otherwise })
+
+  // Area calls queue all replies before the caller can react. A candidate offers itself only once,
+  // and only the first accepted offer becomes a birth and two full cooldowns.
+  return on('fed', { if: { any: [rested, mating] }, then: feed(), else: feed(call) },
+    on('mate', { if: canMate, then: { do: [{ op: 'addStatus', status: 'mate-offered' }, replyToMate('mate-offer')] } },
+      on('mate-offer', { if: { all: [canMate, { has: { role: 'source', status: 'mate-offered' } }] }, then: rest(replyToMate('mate-confirm')), else: { do: [replyToMate('mate-release')] } },
+        on('mate-confirm', { if: mating, then: { if: { all: [tagged('breeder'), { chance: 0.3 }] }, then: born(2), else: born(1) } },
+          on('mate-release', { do: [release] }, on('milked', MILKED, 'inherit')),
+        ),
+      ),
+    ),
+  )
+}
 
 export const HOMESTEAD_RULES: Rule[] = [
   story({
@@ -165,33 +190,12 @@ export const HOMESTEAD_RULES: Rule[] = [
       },
     },
   }),
-  // breeding (Minecraft's): a cow or a hen fed calls to the fed of its kind close by; one not resting from young answers
-  // with a calf or a chick of its own (and rests a day). A young one never breeds.
   ...(['cow', 'chicken', 'sheep'] as const).map((kind) => story({
     id: `home/breed-${kind}`,
-    doc: `A ${kind} fed (not resting from young) calls to the fed ${kind}s beside it; one that hears the call (fed, not resting) bears its young beside it, and both rest a day (the caller is told); told it is milked, a cow is milked for the day.`,
+    doc: `A ${kind} fed calls to the fed ${kind}s beside it. The first available mate bears young and both rest. Told it is milked, a cow is milked for the day.`,
     host: { type: `actor/creature/animal/${kind}` },
     on: 'impulse/notify',
-    // (the feeder's skills shape it, life.ts: a Herdsman's feeding lasts, an Egg Collector's hen lays, a Breeder's beasts
-    // bear twins, a Quick Breeder's rest less, a Milker's cow is milked again sooner)
-    tree: {
-      if: { param: { key: 'what', cmp: 'fed' } },
-      // one resting from young does not call
-      then: { if: { has: { role: 'host', status: 'bred' } }, then: kind === 'chicken' ? henFed() : fed(), else: (kind === 'chicken' ? henFed : fed)({ op: 'emit', impulse: 'notify', to: { area: { radius: 3 } }, params: { what: 'mate' }, filter: { type: `actor/creature/animal/${kind}`, status: ['fed'], notStatus: ['bred'] } }) },
-      else: {
-        // the call heard: the young born beside it (twins, now and then, for a Breeder), and the caller told so (both rest)
-        if: { all: [{ param: { key: 'what', cmp: 'mate' } }, { has: { role: 'host', status: 'fed' } }, { not: { has: { role: 'host', status: 'bred' } } }] },
-        then: (() => {
-          const born = (n: number): Tree => rest({ op: 'spawn', type: '@prop:host.babyType', at: 'tileOf:host', count: n, ownerFrom: 'host' }, { op: 'emit', impulse: 'notify', to: 'source', params: { what: 'rested' } }, { op: 'emote', mood: 'happy' }, { op: 'vfx', fx: 'sparkle' }, { op: 'log', text: BORN[kind][n > 1 ? 1 : 0] })
-          return { if: { all: [tagged('breeder'), { chance: 0.3 }] }, then: born(2), else: born(1) } as Tree
-        })(),
-        else: {
-          if: { param: { key: 'what', cmp: 'rested' } },
-          then: rest(),
-          else: { if: { param: { key: 'what', cmp: 'milked' } }, then: MILKED, else: 'inherit' },
-        },
-      },
-    },
+    tree: breeding(kind),
   })),
   story({
     id: 'home/milk',

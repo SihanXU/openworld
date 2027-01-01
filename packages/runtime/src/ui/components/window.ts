@@ -108,7 +108,9 @@ export class WindowManager {
     const inPanelTabs = top?.options.mode !== 'confirmation' && document.activeElement?.closest('.panel-tabs')
     if (top && !top.surface.contains(document.activeElement) && !inPanelTabs) {
       const kept = top.focusKey ? [...top.surface.querySelectorAll<HTMLElement>(FOCUSABLE)].find((n) => this.focusKey(n) === top.focusKey) : undefined
-      const target = kept ?? top.surface.querySelector<HTMLElement>('[autofocus]') ?? top.surface.querySelector<HTMLElement>(FOCUSABLE) ?? top.surface
+      // A window just opened takes the focus itself: no control is ringed until the player asks for one (Tab goes to the
+      // first), and Space or Enter never falls on its close button. A confirmation asks an answer, so its marked one is held.
+      const target = kept ?? top.surface.querySelector<HTMLElement>('[autofocus]') ?? top.surface
       target.focus({ preventScroll: true })
     } else if (!top && closed.length) {
       const previous = closed[0].previous
@@ -235,7 +237,11 @@ export function confirmDialog(message: string, options: { title?: string; confir
   return new Promise((resolve) => {
     const done = (answer: boolean) => { dialog.destroy(); resolve(answer) }
     const dialog = createWindow({ title: options.title ?? (zh ? '请确认' : 'Confirm'), mode: 'confirmation', size: 'sm', onClose: () => done(false) }, [element('p', 'ui-prose', [message])])
-    dialog.footer.append(button({ label: options.cancel ?? (zh ? '取消' : 'Cancel'), onClick: () => done(false) }), button({ label: options.confirm ?? (zh ? '确认' : 'Confirm'), tone: options.danger ? 'danger' : 'primary', onClick: () => done(true) }))
+    const cancel = button({ label: options.cancel ?? (zh ? '取消' : 'Cancel'), onClick: () => done(false) })
+    const confirm = button({ label: options.confirm ?? (zh ? '确认' : 'Confirm'), tone: options.danger ? 'danger' : 'primary', onClick: () => done(true) })
+    // the answer Enter gives: the harmless one where the other cannot be undone
+    ;(options.danger ? cancel : confirm).setAttribute('autofocus', '')
+    dialog.footer.append(cancel, confirm)
     dialog.show()
   })
 }

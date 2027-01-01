@@ -269,6 +269,45 @@ describe('agriculture', () => {
 })
 
 describe('husbandry', () => {
+  it('pairs the fed cow with only one of the eligible cows nearby', () => {
+    const type = 'actor/creature/animal/cow'
+    const eng = patch([
+      { type, x: 2, y: 1 },
+      { type, x: 1, y: 1, statuses: ['fed'] },
+      { type, x: 3, y: 1, statuses: ['fed'] },
+    ])
+    hold(eng, 'item/material/feed')
+    const action = eng.controls.plan('secondary', { x: 2, y: 1 })
+    expect(action).toMatchObject({ verb: 'use', target: { e: 'x0' } })
+    eng.controls.run(action!, true)
+    expect(eng.world.hasStatus({ e: 'x0' }, 'bred')).toBe(true)
+    expect(count(eng, 'actor/creature/animal/calf')).toBe(1)
+    expect(['x1', 'x2'].filter((id) => eng.world.hasStatus({ e: id }, 'bred'))).toHaveLength(1)
+    for (const id of ['x0', 'x1', 'x2']) expect(eng.world.hasStatus({ e: id }, 'mate-offered')).toBe(false)
+  })
+
+  it('feeds and pairs two hungry hens with one Stockman feeding', () => {
+    const eng = patch([
+      { type: 'actor/creature/animal/chicken', x: 2, y: 1, props: { owner: 'actor' } },
+      { type: 'actor/creature/animal/chicken', x: 1, y: 1 },
+    ])
+    knows(eng, 'stockman', 'egg-collector', 'quick-breeder')
+    hold(eng, 'item/material/feed')
+    const action = eng.controls.plan('secondary', { x: 2, y: 1 })
+    expect(action).toMatchObject({ verb: 'use', target: { e: 'x0' } })
+    eng.controls.run(action!, true)
+    for (const parent of ['x0', 'x1']) {
+      expect(eng.world.hasStatus({ e: parent }, 'fed')).toBe(true)
+      expect(eng.world.get(parent)?.statuses?.bred).toBe(eng.world.state.tick + DAY / 2)
+      expect(eng.world.hasStatus({ e: parent }, 'mate-offered')).toBe(false)
+    }
+    const chicks = Object.values(eng.world.state.entities).filter((entity) => entity.type === 'actor/creature/animal/chick')
+    expect(chicks).toHaveLength(1)
+    expect(eng.society.ownerOf(chicks[0]!)).toBe('actor')
+    expect(count(eng, 'item/food/egg/raw')).toBe(2)
+    expect(bag(eng, 'item/material/feed')).toBe(0)
+  })
+
   it('a herdsman\'s feeding lasts two days; a stockman feeds the herd around; an egg collector\'s hen lays at once', () => {
     const eng = patch([{ type: 'actor/creature/animal/cow', x: 2, y: 1 }, { type: 'actor/creature/animal/cow', x: 3, y: 1 }, { type: 'actor/creature/animal/chicken', x: 1, y: 1 }])
     knows(eng, 'herdsman', 'stockman', 'egg-collector')

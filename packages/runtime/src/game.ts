@@ -7,8 +7,13 @@ import type { Engine, Entity, Game, GameDef, ItemInfo, Look, LookBodyDef, LookCo
 import type { ProfessionDef } from '@openworld/modules'
 import type { Catalog } from './assets/types.ts'
 import type { PanelFactory } from './ui/panels.ts'
+import type { AuraShow } from './render/fx/auras.ts'
+import type { Show } from './render/fx/shows.ts'
 
 type Words = { en: string; zh: string }
+
+/** An act of a trial run as its panel words it: the game's own shape, passed through the runtime untouched (JSON). */
+export type TrialOpData = { op: string } & Record<string, unknown>
 
 /** A kind of item as the panels show it: a form of the game's item catalogue. */
 export interface FormInfo {
@@ -83,6 +88,11 @@ export interface CoverDef {
   /** Optional authored start for an in-game creative workshop. */
   workshopStart?: string
   /**
+   * A trial run of its own (a sandbox: a start of the world's, played with no slot, as the tutorial is), offered on the
+   * title's menu: where it begins, and the game's panel its controls are in (opened as it begins, and by its button).
+   */
+  trial?: TrialDef
+  /**
    * The world behind the title: places of the game's world, one taken each time the title opens, drawn live (the
    * world runs there, at the hour given, with no story) under a camera drifting slowly about the place. None: a dark cover.
    */
@@ -91,6 +101,17 @@ export interface CoverDef {
   companion?: boolean | string
   /** The line of credits in the title's settings (default: the pack's; false: none). */
   credit?: Text | false
+}
+
+/** The title's trial run: its start (a name in the world's `starts`), its panel's key (ClientGame.panels), its words. */
+export interface TrialDef {
+  start: string
+  panel: string
+  name: Text
+  /** Extra pictures for the trial run only. They never enter the game's item definitions. */
+  items?: Catalog['items']
+  /** A line under its name on the title's menu. */
+  note?: Text
 }
 
 /** A place behind the title: the point the camera drifts about, in cells (it stands right of the menu). */
@@ -132,11 +153,16 @@ export interface WorldFilterDef {
   full: WorldFilterParams
 }
 
+/** Ground snapshots carry an item's identity and name, but omit inventory properties. */
+export type IconItem = Pick<ItemInfo, 'type' | 'sprite' | 'name'> & { props?: ItemInfo['props']; loose?: boolean }
+
 export interface ClientGame extends GameDef {
   /** Load trusted game-owned mechanism modules before restoring save-local use packages. */
   creationMechanisms?(liveEngines?: Iterable<Engine>): Promise<void>
   /** Extra tooltip lines supplied by the game, including the item's current state. Code belongs in its plugin. */
   describeItem?(item: ItemInfo): Text[]
+  /** A named variant of a shared item type can have its own catalogue icon. */
+  itemIconKey?(item: IconItem): string | undefined
   /** A small game-owned sprite drawn over an item icon; x, y and size are fractions of that icon's dimensions. */
   itemIconDecoration?(item: ItemInfo): { sprite: string; x: number; y: number; size: number } | undefined
   /** A short text the game shows in an item icon's lower left, beside the stack's count (what is left in a vessel: "9/10"). */
@@ -161,6 +187,11 @@ export interface ClientGame extends GameDef {
   fresh?(game: Game): void
   /** The dev console's summon: a boss kit's body at a place, and what the log says. */
   summon?(kit: string, at: Pos, id: string): { body: Entity; say?: Text }
+  /**
+   * The trial run's acts (cover.trial), asked by its panel and run in the worker: the game's own (as the author, in a
+   * world of the trial's alone). False: nothing done.
+   */
+  trial?(game: Game, op: TrialOpData): boolean
   dev?: { shortcuts: DevShortcut[] }
   /** The interface's words the game says its own way, by the runtime's key (ui/common.ts STRINGS): a module's panel speaking of the game's people and places. */
   texts?: Record<string, Text>
@@ -207,6 +238,19 @@ export interface ClientGame extends GameDef {
    * for it (the boons module's `boons`). Code, not data: a bundle's game gets them from its plugin.
    */
   panels?: Record<string, PanelFactory>
+  /**
+   * The game's own shows of its active skills (render/fx/shows.ts, docs/skill-shows.md): by the skill's id — a later
+   * part of a cast by `<id>:<beat>` (a rain's `volley`, a doom's `fall`), a talent's part by its own id and beat. A
+   * skill with none is staged by its kind's. Code, not data: a bundle's game gets them from its plugin. Loaded by the
+   * page as its scene starts, never by the engine's worker (they draw).
+   */
+  skillShows?: () => Promise<Record<string, Show>>
+  /**
+   * The game's own auras (render/fx/auras.ts, docs/skill-shows.md §8): what a ward, a buff or a mark of a skill is
+   * drawn as on the one it lies on while it stays, by the skill's id; a kind's by the kind (`veil`, `haste`). One with
+   * none is drawn by its kind's.
+   */
+  skillAuras?: () => Promise<Record<string, AuraShow>>
   looks: {
     table: LookTable
     slots: readonly string[]
@@ -223,12 +267,15 @@ export interface ClientGame extends GameDef {
 }
 
 let current: ClientGame | undefined
+export let trialRun = false
+export function setTrialRun(active: boolean): void { trialRun = active }
 let worker: (() => Worker) | undefined
 const made = new Map<string, unknown>()
 
 /** Hand the game over: a game's entry calls this before the runtime draws or plays anything. */
 export function useGame(g: ClientGame): void {
   current = g
+  trialRun = false
   made.clear()
 }
 
@@ -245,7 +292,20 @@ export function game(): ClientGame {
  * the hand, a bucket filled: the same id, another type, its stack key with it) or its game-owned overlay changes.
  */
 export function itemIconSignature(items: readonly ItemInfo[]): string {
-  return JSON.stringify(items.map((item) => [item.id, item.stackKey ?? item.type, game().itemIconDecoration?.(item) ?? null, game().itemIconBadge?.(item) ?? null]))
+  return JSON.stringify(items.map((item) => [item.id, item.stackKey ?? item.type, game().itemIconKey?.(item), game().itemIconDecoration?.(item) ?? null, game().itemIconBadge?.(item) ?? null]))
+}
+
+/** The same atlas cell in a slot and on the ground. A loose fixture's sprite identifies its contents. */
+export function itemPicture(item: IconItem) {
+  const icons = catalog().itemIcons
+  if (!icons || item.loose) return icons?.[item.sprite]
+  const key = game().itemIconKey?.(item)
+  return (key ? icons[key] : undefined) ?? icons[item.type] ?? icons[item.sprite]
+}
+
+export function itemIconFor(item: ItemInfo) {
+  const c = catalog()
+  return itemPicture(item) ?? c.items[item.sprite] ?? c.fixtures[item.sprite]?.base
 }
 
 /** The game's worker entry, which hands the game over in the worker too: the page that plays the game sets it. */
@@ -283,7 +343,13 @@ export const libraryKey = (): string => (savesKey() === 'world' ? 'library' : `l
 
 const byId = <T extends { id: string }>(list: readonly T[]): Record<string, T> => Object.fromEntries(list.map((x) => [x.id, x]))
 
-export const catalog = (): Catalog => game().catalog
+/** Preload the pictures at boot, but expose the extra keys only during a trial.
+ * The base catalogue is also used by the editor and the game's data bundle. */
+export const trialCatalog = (): Catalog => perGame('trialCatalog', () => {
+  const base = game().catalog, items = game().cover?.trial?.items
+  return items ? { ...base, items: { ...base.items, ...items }, itemIcons: { ...base.itemIcons, ...items } } : base
+})
+export const catalog = (): Catalog => trialRun ? trialCatalog() : game().catalog
 /** The game's ontology, built once per thread: what the runtime reads (its terrains' colours, its types). */
 export const ontology = (): Ontology => perGame('ontology', () => game().ontology())
 export const skillById = (): Record<string, SkillDef> => perGame('skills', () => byId(game().skills.all))

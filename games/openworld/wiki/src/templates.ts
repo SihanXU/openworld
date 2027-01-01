@@ -1324,6 +1324,8 @@ export function runTemplate(ctx: Ctx, call: TemplateCall): { html: string; block
       if (x.kind === 'boss') { const c = campaign(ctx, x as BossEnt); return out(`<ul class="facts">${c ? `<li>${L('战役：', 'Campaign: ')}${mapLink(ctx, c.map)}</li>` : ''}<li>${ctx.link('首领挑战')}</li></ul>`) }
       const ws = whereCreature(ctx, x.id)
       const born = bornOf(ctx, x.id).li.join('')
+      // Procedural wilderness cells have no entry in the static map index.
+      if (!ws.length && !born && args[0]) return out(`<ul class="facts"><li>${ctx.link(args[0])}</li></ul>`)
       const at = (m: string) => {
         const n = ctx.g.placed.get(x.id)?.get(m)
         const a = (idx(ctx.g).appearOn.get(x.id) ?? []).find((y) => y.map === m)

@@ -13,14 +13,14 @@
 /* where one is */
 .wm-chip { position: absolute; z-index: 3; top: calc(16px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left));
   display: flex; align-items: center; gap: 10px; max-width: min(42vw, 420px); padding: 6px 16px 6px 6px;
-  color: var(--ui-ink); background: var(--ui-paper); border: 2px solid var(--ui-frame);
-  box-shadow: inset 2px 2px var(--ui-paper-light), inset -2px -2px var(--ui-inset), 0 3px var(--ui-frame-dark), 0 7px #0a0d1440; }
-.wm-chip-icon { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; color: var(--ui-paper-light);
-  background: var(--ui-green); border: 2px solid #3f5c32; box-shadow: inset 2px 2px #a5bc6f, inset -2px -2px #4e6e38; }
+  color: var(--ui-ink); background: var(--ui-tray-bg); border: 2px solid var(--ui-void);
+  box-shadow: inset 0 0 0 1px var(--ui-gold-dark), 0 3px #05040b, 0 8px 18px #00000073; }
+.wm-chip-icon { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; color: var(--ui-ink-dark);
+  background: var(--ui-primary-bg); border: 2px solid var(--ui-void); box-shadow: inset 0 1px #fff3c8, inset 0 -2px #a87428; }
 .wm-chip-icon svg { width: 24px; height: 24px; image-rendering: pixelated; }
 .wm-chip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1; }
-.wm-chip-label { font: 400 12px/16px var(--ui-font); color: var(--ui-muted); letter-spacing: 1px; }
-.wm-chip-place { font: 400 24px/26px var(--ui-font); color: var(--ui-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wm-chip-label { font: 400 12px/16px var(--ui-font); color: var(--ui-gold); letter-spacing: 1px; }
+.wm-chip-place { font: 400 var(--ui-body)/24px var(--ui-font); color: var(--ui-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wm-chip-place:empty { display: none; }
 
 /* the tools: what is shown, zoom, where one is, close */
@@ -28,11 +28,11 @@
   display: flex; align-items: center; gap: 8px; }
 .wm-tools .hidden { display: none; }
 .wm-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-height: 36px; padding: 0 12px;
-  font: 400 12px/1 var(--ui-font); color: var(--ui-ink); white-space: nowrap; cursor: pointer; border-radius: 0;
-  background: var(--ui-paper); border: 2px solid var(--ui-frame);
-  box-shadow: inset 2px 2px var(--ui-paper-light), inset -2px -2px var(--ui-inset), 0 2px var(--ui-frame-dark); }
-.wm-tool:hover:not(:disabled) { background: var(--ui-paper-light); }
-.wm-tool:active:not(:disabled) { translate: 0 2px; box-shadow: inset 2px 2px var(--ui-inset), inset -2px -2px var(--ui-paper-light); }
+  font: 400 var(--ui-control)/1 var(--ui-font); color: var(--ui-ink); white-space: nowrap; cursor: pointer; border-radius: 0;
+  background: var(--ui-button-bg); border: 2px solid var(--ui-void);
+  box-shadow: inset 0 1px var(--ui-line-light), inset 0 -2px #211d42, 0 2px 0 var(--ui-void); }
+.wm-tool:hover:not(:disabled) { background: var(--ui-button-hover); color: var(--ui-gold-light); }
+.wm-tool:active:not(:disabled) { translate: 0 2px; box-shadow: inset 0 2px 0 #1a1736; }
 .wm-tool:focus-visible, .wm-close:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 2px; }
 .wm-tool svg { width: 24px; height: 24px; image-rendering: pixelated; }
 .wm-tool.wm-icon { width: 36px; padding: 0; }
@@ -44,13 +44,13 @@
 
 /* how to use it: under the map, for a moment */
 .wm-caption { position: absolute; z-index: 3; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); translate: -50% 4px;
-  padding: 6px 14px; font: 400 12px/16px var(--ui-font); color: var(--ui-paper-light); white-space: nowrap; pointer-events: none;
-  background: #1c1610b8; border: 2px solid #00000059; opacity: 0; transition: opacity 0.5s ease, translate 0.5s ease; }
+  padding: 6px 14px; font: 400 12px/16px var(--ui-font); color: var(--ui-ink); white-space: nowrap; pointer-events: none;
+  background: #100e22d9; border: 2px solid var(--ui-void); box-shadow: inset 0 0 0 1px var(--ui-line); opacity: 0; transition: opacity 0.5s ease, translate 0.5s ease; }
 .wm-caption.on { opacity: 0.9; translate: -50% 0; }
 
 /* Tab's tabs over the map: floating, faint, then gone (paneltabs.ts) */
 .panel-tabs.pt-float { top: calc(var(--ui-viewport-top) + 14px + env(safe-area-inset-top)); gap: 4px; padding: 4px;
-  box-shadow: 0 3px var(--ui-frame-dark), 0 7px #0a0d1440; opacity: 0.62; transition: opacity 0.35s ease, translate 0.35s ease; }
+  opacity: 0.7; transition: opacity 0.35s ease, translate 0.35s ease; }
 .panel-tabs.pt-float button { min-height: 28px; padding: 2px 8px; }
 .panel-tabs.pt-float:is(:hover, :focus-within) { opacity: 1; }
 .panel-tabs.pt-float.pt-gone { opacity: 0; translate: 0 -10px; pointer-events: none; }

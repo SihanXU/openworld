@@ -5,7 +5,7 @@ import { icon, mountWindow, type IconName } from './components/index.ts'
 // one is tracked (the tracker, the markers, a companion's guidance). The commission board (docs/quests.md §3) opens here too:
 // the favours on offer, to take on.
 
-import type { Frame, JournalQuest, QuestOffer } from '@openworld/engine'
+import { boardOffers, type Frame, type JournalQuest, type QuestOffer } from '@openworld/engine'
 import { $, esc, locale, t, tx } from './common.ts'
 
 type Tab = 'active' | 'done' | 'failed'
@@ -17,6 +17,7 @@ export class QuestLog {
   private tab: Tab = 'active'
   /** The board being read (its id), or none: the journal. */
   private boardOf?: string
+  private boardOnly?: string[]
   /** The quest whose log is open (its id): the latest of a tab otherwise. */
   private openId?: string
 
@@ -30,19 +31,20 @@ export class QuestLog {
     return !this.host.classList.contains('hidden')
   }
 
-  show(f?: Frame, board?: string): void {
+  show(f?: Frame, board?: string, only?: string[]): void {
     this.host.classList.remove('hidden')
     this.boardOf = board
+    this.boardOnly = board ? only : undefined
     this.sig = ''
     if (f) this.render(f)
   }
 
   render(f: Frame): void {
     const q = f.quests
-    const sig = JSON.stringify([q?.journal, q?.board, q?.tracked, this.tab, this.openId, this.boardOf, t('qTitle')])
+    const sig = JSON.stringify([q?.journal, q?.board, q?.tracked, this.tab, this.openId, this.boardOf, this.boardOnly, t('qTitle')])
     if (sig === this.sig) return
     this.sig = sig
-    if (this.boardOf) return this.renderBoard(q?.board ?? [], this.boardOf)
+    if (this.boardOf) return this.renderBoard(boardOffers(q?.board ?? [], this.boardOnly), this.boardOf)
     const all = q?.journal ?? []
     const state = (x: JournalQuest) => (x.state === 'active' ? 'active' : x.state)
     const list = all.filter((x) => state(x) === this.tab)
@@ -50,13 +52,14 @@ export class QuestLog {
     const tabs = (['active', 'done', 'failed'] as const)
       .map((k) => `<button type="button" class="ql-tab${k === this.tab ? ' on' : ''}" data-qt="${k}" aria-pressed="${k === this.tab}"><span>${t(`qTab_${k}`)}</span><small class="ql-count">${all.filter((x) => state(x) === k).length}</small></button>`)
       .join('')
+    // a row of the list: the quest's kind over its title, a gilt diamond at its end when it is the one followed
     const row = (x: JournalQuest) =>
-      `<button type="button" class="ql-row ${x.kind}${x === pick ? ' on' : ''}" data-q="${esc(x.id)}" aria-pressed="${x === pick}"><span class="ql-row-meta"><span class="ql-tag ${x.kind}">${t(KIND_TAG[x.kind] ?? 'q_side')}</span>${x.tracked ? `<span class="ql-row-tracked" aria-label="${t('qTracked')}" data-quest-icon="check"></span>` : ''}</span><span class="ql-row-title">${esc(tx(x.title))}</span></button>`
+      `<button type="button" class="ql-row ${x.kind}${x === pick ? ' on' : ''}" data-q="${esc(x.id)}" aria-pressed="${x === pick}"><span class="ql-tag ${x.kind}">${t(KIND_TAG[x.kind] ?? 'q_side')}</span><span class="ql-row-title">${esc(tx(x.title))}</span>${x.tracked ? `<span class="ql-row-tracked" role="img" aria-label="${t('qTracked')}"></span>` : ''}</button>`
     const empty = `<div class="ql-empty">${t(this.tab === 'active' ? (all.length ? 'qIdle' : 'qEmpty') : 'qNone')}</div>`
     this.host.innerHTML = `<div class="sheet wood ql-sheet">
       <div class="tabs-row"><span class="sk-title">${t('qTitle')}</span><button class="x" id="qlClose">✕</button></div>
       <div class="ql-tabs">${tabs}</div>
-      <div class="ql-body">
+      <div class="ql-body${list.length ? '' : ' none'}">
         <div class="ql-list" aria-label="${t('qTitle')}">${list.length ? list.map(row).join('') : empty}</div>
         <div class="ql-detail">${pick ? this.detail(pick) : ''}</div>
       </div></div>`
@@ -72,7 +75,7 @@ export class QuestLog {
   private detail(x: JournalQuest): string {
     const goal = (o: JournalQuest['objectives'][number]) => {
       const meta = [
-        o.need ? `<span class="ql-progress">${o.have} / ${o.need}</span>` : '',
+        o.need ? `<span class="ql-progress"><i class="ql-meter" aria-hidden="true"><b style="width:${Math.max(0, Math.min(100, ((o.have ?? 0) / o.need) * 100)).toFixed(0)}%"></b></i>${o.have ?? 0} / ${o.need}</span>` : '',
         o.optional ? `<span class="ql-optional">${t('qOptional')}</span>` : '',
         o.where && o.state === 'open' ? `<span class="ql-where"><span data-quest-icon="map" aria-hidden="true"></span><span>${esc(tx(o.where))}</span></span>` : '',
       ].filter(Boolean).join('')
@@ -82,18 +85,22 @@ export class QuestLog {
     const shut = x.objectives.filter((o) => o.state !== 'open')
     const track = x.state === 'active' ? `<button type="button" class="ql-track${x.tracked ? ' on' : ''}" aria-pressed="${x.tracked}" data-track="${x.tracked ? '' : esc(x.id)}"><span data-quest-icon="${x.tracked ? 'check' : 'plus'}" aria-hidden="true"></span>${t(x.tracked ? 'qTracked' : 'qTrack')}</button>` : ''
     const state = x.state === 'done' ? `<span class="ql-state done">${t('qDone')}</span>` : x.state === 'failed' ? `<span class="ql-state failed">${t('qFailed')}</span>` : ''
+    // a section's title: small gilt letters, a hairline run out to the end, there what there is to count
+    const title = (name: string, tally = '') => `<h3 class="ql-section-title"><span>${name}</span><i class="ql-rule"></i>${tally}</h3>`
+    // how many of the objectives that must be done are done
+    const must = x.objectives.filter((o) => !o.optional)
+    const tally = must.length > 1 ? `<span class="ql-tally">${must.filter((o) => o.state === 'done').length} / ${must.length}</span>` : ''
     return `<div class="ql-quest ${x.kind}">
-      <div class="ql-head"><h2 class="ql-title">${esc(tx(x.title))}</h2>${state}${track}</div>
-      ${x.giver ? `<div class="ql-from">${t('qFrom')}${locale.value === 'zh' ? '：' : ': '}${esc(tx(x.giver))}</div>` : ''}
+      <div class="ql-head"><div class="ql-heading"><span class="ql-tag ${x.kind}">${t(KIND_TAG[x.kind] ?? 'q_side')}</span><h2 class="ql-title">${esc(tx(x.title))}</h2>${x.giver ? `<div class="ql-from">${t('qFrom')}${locale.value === 'zh' ? '：' : ': '}${esc(tx(x.giver))}</div>` : ''}</div>${state}${track}</div>
       <p class="ql-sum">${esc(tx(x.summary))}</p>
-      ${x.objectives.length ? `<section class="ql-section"><h3 class="ql-section-title">${t('qObjectives')}</h3><ul class="ql-goals">${[...open, ...shut].map(goal).join('')}</ul></section>` : ''}
-      ${x.log.length ? `<section class="ql-section"><h3 class="ql-section-title">${t('qLog')}</h3><ol class="ql-log">${x.log.map((l) => `<li>${esc(tx(l.text))}</li>`).join('')}</ol></section>` : ''}
+      ${x.objectives.length ? `<section class="ql-section">${title(t('qObjectives'), tally)}<ul class="ql-goals">${[...open, ...shut].map(goal).join('')}</ul></section>` : ''}
+      ${x.log.length ? `<section class="ql-section">${title(t('qLog'))}<ol class="ql-log">${x.log.map((l) => `<li>${esc(tx(l.text))}</li>`).join('')}</ol></section>` : ''}
     </div>`
   }
 
   /** The commission board: every favour on offer, who wants it done, and a button to take it on. */
   private renderBoard(offers: QuestOffer[], board: string): void {
-    const card = (o: QuestOffer) => `<div class="ql-quest favor"><div class="ql-head"><h2 class="ql-title">${esc(tx(o.title))}</h2><button type="button" class="ql-take" data-take="${esc(o.ref)}">${t('qTake')}</button></div><p class="ql-sum">${esc(tx(o.summary))}</p></div>`
+    const card = (o: QuestOffer) => `<div class="ql-quest favor"><div class="ql-head"><div class="ql-heading"><span class="ql-tag favor">${t(KIND_TAG.favor)}</span><h2 class="ql-title">${esc(tx(o.title))}</h2></div><button type="button" class="ql-take primary" data-take="${esc(o.ref)}">${t('qTake')}</button></div><p class="ql-sum">${esc(tx(o.summary))}</p></div>`
     this.host.innerHTML = `<div class="sheet wood ql-sheet">
       <div class="tabs-row"><span class="sk-title">${t('qBoard')}</span><button class="x" id="qlClose">✕</button></div>
       <div class="ql-board">${offers.length ? offers.map(card).join('') : `<div class="ql-empty">${t('qBoardEmpty')}</div>`}</div></div>`

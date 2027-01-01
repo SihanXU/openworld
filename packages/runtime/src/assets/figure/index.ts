@@ -19,7 +19,9 @@ export function figureDef(scene: Phaser.Scene, look: Look): { key: string; def: 
     const c = document.createElement('canvas')
     c.width = FW * 4
     c.height = FH * ROWS
-    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(composeSprite(look)), c.width, c.height), 0, 0)
+    // (kept in memory, not on the graphics card: Phaser's canvas texture reads its pixels back as it is made, and a
+    // read from the card stalls the page for tens of milliseconds every time a look changes — a piece put on)
+    c.getContext('2d', { willReadFrequently: true })!.putImageData(new ImageData(new Uint8ClampedArray(composeSprite(look)), c.width, c.height), 0, 0)
     scene.textures.addCanvas(img, c)
   }
   return { key: `fig:${id}`, def: { dir: 'fig', sheet: id, cols: 4, rows: ROWS, anchorY: ANCHOR_Y, idleRow: IDLE_ROW } }
@@ -32,8 +34,29 @@ const root = () => `${assetsBase()}lsw/Looks/portrait`
 let manifest: PortraitManifest | undefined
 let manifestLoading: Promise<PortraitManifest | undefined> | undefined
 const layers = new Map<string, LayerPixels>()
+/** The buffer every figure is composed into before it is put on its canvas (megabytes: made once, not for each). */
+let scratch: Uint8ClampedArray<ArrayBuffer> | undefined
 const loading = new Map<string, Promise<void>>()
 const figures = new Map<string, HTMLCanvasElement>()
+/**
+ * How many composed figures are kept. Each is a canvas of the manifest's size — megabytes of pixels — and every
+ * change of what one wears is a new look: kept without end, an hour of trying gear on held hundreds of megabytes.
+ * The latest asked for are kept; one not shown for long is composed again when it is next asked for.
+ */
+const KEPT = 32
+function kept(key: string): HTMLCanvasElement | undefined {
+  const c = figures.get(key)
+  // (asked for again: the last to go)
+  if (c) (figures.delete(key), figures.set(key, c))
+  return c
+}
+function keep(key: string, c: HTMLCanvasElement): void {
+  figures.set(key, c)
+  for (const old of figures.keys()) {
+    if (figures.size <= KEPT) break
+    figures.delete(old)
+  }
+}
 
 function loadManifest(): Promise<PortraitManifest | undefined> {
   // (a game without looks has no portraits to cut)
@@ -129,7 +152,7 @@ export function portraitOf(look: Look, mood?: Mood, overlays: string[] = [], fra
 
 function bustOf(look: Look, mood?: Mood): HTMLCanvasElement | undefined {
   const key = `${figureId(look)}|${mood ?? 'neutral'}|bust`
-  const done = figures.get(key)
+  const done = kept(key)
   if (done) return done
   const full = figureOf(look, mood)
   if (!full || !manifest) return undefined
@@ -138,13 +161,13 @@ function bustOf(look: Look, mood?: Mood): HTMLCanvasElement | undefined {
   c.width = r.w
   c.height = r.h
   c.getContext('2d')!.drawImage(full, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h)
-  figures.set(key, c)
+  keep(key, c)
   return c
 }
 
 function figureOf(look: Look, mood?: Mood): HTMLCanvasElement | undefined {
   const key = `${figureId(look)}|${mood ?? 'neutral'}`
-  const done = figures.get(key)
+  const done = kept(key)
   if (done) return done
   const m = manifest
   if (!m) {
@@ -159,7 +182,9 @@ function figureOf(look: Look, mood?: Mood): HTMLCanvasElement | undefined {
   const c = document.createElement('canvas')
   c.width = m.w
   c.height = m.h
-  c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(composePortrait(m, look, mood, (f) => layers.get(f))), m.w, m.h), 0, 0)
-  figures.set(key, c)
+  if (scratch?.length !== m.w * m.h * 4) scratch = new Uint8ClampedArray(m.w * m.h * 4)
+  composePortrait(m, look, mood, (f) => layers.get(f), scratch)
+  c.getContext('2d')!.putImageData(new ImageData(scratch, m.w, m.h), 0, 0)
+  keep(key, c)
   return c
 }

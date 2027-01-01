@@ -6,7 +6,7 @@ import { mountWindow, itemSlotHtml } from './components/index.ts'
 
 import type { AiQuality, CodexEntry, CodexView, Frame, ItemInfo, Look, Plan, Recipe, Rule, Text, Tree } from '@openworld/engine'
 import { splitStacks, stackKey } from '@openworld/engine'
-import { catalog, game, hasModule, itemIconSignature, ontology, professionById, type ShopDef } from '../game.ts'
+import { catalog, game, gameIfAny, hasModule, itemIconSignature, ontology, professionById, type ShopDef, type TrialOpData } from '../game.ts'
 import { personLook } from '../assets/looks.ts'
 import { FH, FW, IDLE_ROW, composeSprite } from '../assets/figure/sprite.ts'
 import { artEpoch, assetUrl } from '../render/assets.ts'
@@ -22,13 +22,14 @@ import { PanelRegistry, type PanelFactory } from './panels.ts'
 import { boonPanel } from './boons.ts'
 import { QuestLog } from './questlog.ts'
 import { SkillPanel } from './skillpanel.ts'
+import { sheetBackground } from './sheetBackground.ts'
 import { AiOptions } from './quality.ts'
 import { ContextMenu } from './context-menu.ts'
 import { $, SLOT_KEYS, controlsTable, esc, kbd, locale, prefs, t, tx, gearFrame, itemBadgeHtml, volumeRows, wireVolumes } from './common.ts'
 import type { Panel } from './paneltabs.ts'
 import { KeysPage } from './keyspage.ts'
 import type { Action } from '../keymap.ts'
-import { pixelIcon } from './components/icons.ts'
+import { pixelIcon, type IconName } from './components/icons.ts'
 
 export type Tab = 'inventory' | 'craft' | 'options' | 'shop' | 'keys' | 'station'
 /** The game's shops (a station each, its shelves); none, no shop panel. */
@@ -37,7 +38,7 @@ const shops = (): ShopDef[] => game().crafting.shops ?? []
 const builtInPanels = (): Record<string, PanelFactory> => ({ restyle: restylePanel, ...(hasModule('boons') ? { boons: boonPanel } : {}) })
 const ROW = SLOT_KEYS.length
 
-/** The bag's keys, as its legend shows them: what is pressed (a word of STRINGS, or the action `row`'s key) and what it does. */
+/** The bag's keys, as the hint in its head lists them: what is pressed (a word of STRINGS, or the action `row`'s key) and what it does. */
 const INV_KEYS: [string, string][] = [
   ['invKeyClick', 'invDoPick'],
   ['invKeyRight', 'invDoUse'],
@@ -117,7 +118,8 @@ function paintCell(el: HTMLElement, path: string, cell: (img: HTMLImageElement) 
 /** The codex's pictures: items from their sprite, people and creatures by their sheet's first frame. */
 function paintCodex(root: HTMLElement): void {
   root.querySelectorAll<HTMLElement>('[data-cx-item]').forEach((el) => {
-    const d = catalog().items[el.dataset.cxItem!]
+    const key = el.dataset.cxItem!
+    const d = catalog().itemIcons?.[key] ?? catalog().items[key]
     if (d) paintCell(el, d.img, () => [d.x, d.y, d.w, d.h])
   })
   const actor = (el: HTMLElement, a: { dir: string; sheet: string; faceset?: string; cols: number; rows: number } | undefined) => {
@@ -155,6 +157,13 @@ function paintSilhouettes(root: HTMLElement): void {
 }
 
 /** The game's coin (`items.coin`) and its name — its item form's, else its type's —; none when the world has no such thing. */
+/** The coin as the purse draws it (`need:<type>`, as the crafting panel names a material): its picture alone. */
+function coinInfo(): ItemInfo | undefined {
+  const type = game().items.coin
+  const f = game().items.forms[type]
+  return f ? { id: `need:${type}`, type, sprite: f.sprite, name: { en: f.en, zh: f.zh }, tags: [...(f.tags ?? [])], statuses: [], props: { ...(f.props ?? {}) } } : undefined
+}
+
 function coinOf(): { type: string; name: Text } | undefined {
   const type = game().items.coin
   const form = game().items.forms[type]
@@ -216,6 +225,8 @@ export interface MenuSend {
   setQuality(q: AiQuality): void
   /** The player turned a companion's leading the way on or off (Options). */
   guiding(on: boolean): void
+  /** An act of the game's trial run (its panel's: ClientGame.trial). */
+  trial?(op: TrialOpData): void
 }
 
 type PickedStack = { slot: number; item: string; count: number; sourceCount: number }
@@ -452,7 +463,7 @@ export class Menu {
   get chestOpen(): boolean {
     return !$('#chest').classList.contains('hidden')
   }
-  /** The skill tree's node under the pointer (Shift+1–6 sets an active one in the skill bar). */
+  /** The skill tree's node under the pointer (1–6 sets an active one in the skill bar). */
   hoveredSkill(): string | undefined {
     return this.skills.hovered
   }
@@ -556,12 +567,24 @@ export class Menu {
     this.picked = undefined
     this.pendingMove = undefined
     this.drag = undefined
+    this.portraitShown = undefined
+    this.portraitTurn++
     this.showCarried()
     this.ai.stop()
   }
 
+  /** The sheet's background, fetched as the story comes to it and kept: the bag opens with it there, never arriving. */
+  private sheetWarm?: { img: string; kept: HTMLImageElement }
+
   onFrame(f: Frame): void {
     this.frame = f
+    // (asked of the game if one is handed over yet: a frame is taken whether or not there is a picture to fetch)
+    const behind = sheetBackground(gameIfAny()?.catalog.sheetBackgrounds, f.facts)
+    if (behind && behind !== this.sheetWarm?.img && typeof Image === 'function') {
+      const kept = new Image()
+      kept.src = assetUrl(behind)
+      this.sheetWarm = { img: behind, kept }
+    }
     this.settlePickedMove()
     // the chest panel follows the open container the worker names
     if (f.container && !this.chestOpen) ($('#chest').classList.remove('hidden'), (this.chestSig = ''))
@@ -594,9 +617,9 @@ export class Menu {
   }
 
   /** The commission board was read (docs/quests.md §3): the favours on offer, in the journal's sheet. */
-  openBoard(who: string): void {
+  openBoard(who: string, only?: string[]): void {
     this.close()
-    this.quests.show(this.frame, who)
+    this.quests.show(this.frame, who, only)
   }
 
   /** A trainer opened the choice of profession. */
@@ -644,7 +667,8 @@ export class Menu {
     // each panel is its own (its button bottom right, or its key): a title, no tabs to switch between
     // (a shop's panel is headed by the shop's own name)
     const title = this.tab === 'shop' && this.shop?.name ? esc(tx(this.shop.name)) : this.tab === 'station' ? esc(tx(game().crafting.stationName(this.station))) : t(this.tab)
-    const head = `<div class="tabs-row"><b class="sheet-title">${title}</b><button class="x" id="menuClose">✕</button></div>`
+    // the bag's head is a bar of its own, over the pack: the purse and what is done to the pack (its name is the tab's, above)
+    const head = this.tab === 'inventory' && f ? this.inventoryHead(f) : `<div class="tabs-row"><b class="sheet-title">${title}</b><button class="x" id="menuClose">✕</button></div>`
     let body = ''
     if (this.tab === 'inventory') body = this.inventoryHtml(f)
     if (this.tab === 'craft') body = this.craftHtml(f)
@@ -667,9 +691,10 @@ export class Menu {
     if (this.tab === 'shop') $('#menuSheet').querySelectorAll<HTMLButtonElement>('[data-shelf]').forEach((b) => (b.onclick = () => ((this.shelf = b.dataset.shelf!), this.render(), (($('#menuSheet').querySelector('.ui-window-body') ?? $('#menuSheet')).scrollTop = 0))))
     if (f) {
       this.liveSig = this.sigOf(f)
-      // (the purse's coin: its icon as the crafting panel paints a material's)
-      if (this.tab === 'inventory') (this.paintPortrait(f), paintSilhouettes($('#menuSheet')))
-      if (this.tab === 'inventory') this.paintIcons?.([...f.player.slots.filter(Boolean).map((s) => s!.item), ...Object.values(f.player.worn ?? {}), ...craftInfos().filter((i) => i.id === `need:${game().items.coin}`)])
+      // (the purse's coin: its icon as the crafting panel paints a material's — made here by itself, never by listing
+      // every recipe for it: the bag is drawn again at every change)
+      if (this.tab === 'inventory') (this.showPortrait(f), paintSilhouettes($('#menuSheet')))
+      if (this.tab === 'inventory') { const coin = coinInfo(); this.paintIcons?.([...f.player.slots.filter(Boolean).map((s) => s!.item), ...Object.values(f.player.worn ?? {}), ...(coin ? [coin] : [])]) }
       if (this.tab === 'craft' || this.tab === 'shop' || this.tab === 'station') {
         const infos = craftInfos()
         for (const it of infos) this.registerTip?.(it.id, it)
@@ -679,20 +704,54 @@ export class Menu {
     this.showCarried()
   }
 
+  /** The figure the sheet shows now (forgotten as the bag closes), and which drawing of the bag it was painted for. */
+  private portraitShown?: HTMLCanvasElement
+  private portraitTurn = 0
+
+  /**
+   * The figure in the sheet as the bag is drawn again. Composing a look's figure is the dearest thing the bag does (a
+   * million pixels a layer, on this thread), and it is due just when a piece is put on or taken off: so the figure
+   * shown before stands there again at once, and the one for this frame is painted after the screen has shown the
+   * slots' change — the click is answered in one frame and the figure follows in the next. (The bag just opened has
+   * none to stand in: its figure is painted at once.)
+   */
+  private showPortrait(f: Frame): void {
+    const turn = ++this.portraitTurn
+    const host = $('#menuSheet').querySelector<HTMLElement>('.cs-portrait')
+    const last = this.portraitShown
+    if (!host || !last) return this.paintPortrait(f)
+    this.setPortrait(host, last)
+    const later = () => turn === this.portraitTurn && this.menuOpen && this.tab === 'inventory' && this.paintPortrait(f)
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(later, 0))
+    else setTimeout(later, 0)
+  }
+
+  private setPortrait(host: HTMLElement, c: HTMLCanvasElement): void {
+    const whole = c.dataset.full === '1'
+    host.classList.toggle('full', whole)
+    host.classList.toggle('bust', !whole && c.dataset.bust === '1')
+    if (host.firstChild !== c || host.childNodes.length !== 1) host.replaceChildren(c)
+    this.portraitShown = c
+  }
+
   /**
    * The player in the character sheet: the whole figure, head to foot, standing in its frame (the anime bust for one
-   * with a portrait of their own; the sprite's head while the layers come).
+   * with a portrait of their own; the sprite's head while the layers come — but never in place of a figure already
+   * standing there: the layers of a piece just put on are fetched the first time it is worn, and until they are here
+   * the figure as it was stays).
    */
-  private paintPortrait(f: Frame, tries = 12): void {
+  private paintPortrait(f: Frame, tries = 40): void {
     const host = $('#menuSheet').querySelector<HTMLElement>('.cs-portrait')
     const c = host && (this.figureOf?.(f.player.id) ?? this.facesetOf?.(f.player.id))
     if (!host || !c) return
     const whole = c.dataset.full === '1'
-    host.classList.toggle('full', whole)
-    host.classList.toggle('bust', !whole && c.dataset.bust === '1')
-    host.replaceChildren(c)
-    // the layers may still be coming: look again shortly
-    if (!whole && tries > 0) setTimeout(() => this.menuOpen && this.tab === 'inventory' && this.paintPortrait(f, tries - 1), 400)
+    const last = this.portraitShown
+    const keep = !whole && tries > 0 && last?.dataset.full === '1' ? last : undefined
+    this.setPortrait(host, keep ?? c)
+    // the layers may still be coming: look again shortly (sooner while a figure waits to be changed; some four seconds
+    // in all either way)
+    const turn = this.portraitTurn
+    if (!whole && tries > 0) setTimeout(() => turn === this.portraitTurn && this.menuOpen && this.tab === 'inventory' && this.paintPortrait(f, tries - (keep ? 1 : 4)), keep ? 100 : 400)
   }
 
   private sigOf(f: Frame): string {
@@ -741,11 +800,11 @@ export class Menu {
     const col = (keys: string[]) => `<div class="cs-col">${keys.map((k) => cell(byKey[k])).join('')}</div>`
     const p = f.player
     const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0)
-    const level = Math.max(1, num(p.props.level) || 1)
-    // the profession: the classes module's (none without it)
+    // the talents' numbers: the classes module's (none without it)
     const classes = hasModule('classes')
-    const prof = classes && typeof p.props.profession === 'string' ? professionById()[p.props.profession] : undefined
-    const stat = (label: string, value: string, cls = '', tip = '') => `<div class="cs-stat${cls}"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(label)}</span><b>${value}</b></div>`
+    // a number that says nothing yet (none, nought) is not shown at all: only attack and defence are always there
+    const stat = (label: string, value: string, cls = '', tip = '', always = false) =>
+      !always && /^(—|0|0%)$/.test(value) ? '' : `<div class="cs-stat${cls}"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(label)}</span><b>${value}</b></div>`
     const pct = (v: number) => `${Math.round(v * 100)}%`
     const n = (v: number) => String(Math.round(v * 10) / 10)
     const plus = (v: number) => (v > 0 ? `+${pct(v)}` : v < 0 ? `−${pct(-v)}` : '—')
@@ -756,18 +815,19 @@ export class Menu {
     const society = hasModule('society')
     const karma = st('karma')
     const faith = st('faith')
-    // health and food as bars over the numbers
-    const bar = (label: string, now: number, most: number, cls: string) =>
-      `<div class="cs-bar ${cls}"><span class="cs-bar-name">${esc(label)}</span><span class="cs-bar-track"><i style="width:${Math.max(0, Math.min(100, most > 0 ? (now / most) * 100 : 0)).toFixed(1)}%"></i></span><b>${now} / ${most}</b></div>`
-    const vitals = [bar(t('csHealth'), p.hp, p.maxHp, 'cs-hp'), ...(p.maxHunger > 0 ? [bar(t('csFood'), p.hunger, p.maxHunger, 'cs-food')] : [])].join('')
+    // health and food as bars: what each measures is its picture (its name on hover), its number after it
+    const bar = (label: string, icon: IconName, now: number, most: number, cls: string) =>
+      `<div class="cs-bar ${cls}" title="${esc(label)}"><span class="cs-bar-icon">${pixelIcon(icon).outerHTML}</span><span class="cs-bar-track"><i style="width:${Math.max(0, Math.min(100, most > 0 ? (now / most) * 100 : 0)).toFixed(1)}%"></i></span><b>${now} / ${most}</b></div>`
+    const vitals = [bar(t('csHealth'), 'heart', p.hp, p.maxHp, 'cs-hp'), ...(p.maxHunger > 0 ? [bar(t('csFood'), 'food', p.hunger, p.maxHunger, 'cs-food')] : [])].join('')
     const stats = [
-      stat(t('csAttack'), n(st('atk')), '', t('csAttackTip')),
+      stat(t('csAttack'), n(st('atk')), '', t('csAttackTip'), true),
       stat(t('csWeapon'), st('power') ? n(st('power')) : '—', '', t('csWeaponTip')),
-      stat(t('csDefence'), n(st('def'))),
+      stat(t('csDefence'), n(st('def')), '', '', true),
       ...(classes || st('critChance') ? [stat(t('csCritical'), pct(Math.min(1, st('critChance'))))] : []),
       ...(classes
         ? [
-            stat(t('csCritDamage'), pct(1.5 + st('critDamage')), '', t('csCritDamageTip')),
+            // (what a critical hit does says nothing to one who never lands one)
+            st('critChance') || st('critDamage') ? stat(t('csCritDamage'), pct(1.5 + st('critDamage')), '', t('csCritDamageTip')) : '',
             stat(t('csDodge'), pct(Math.min(0.5, st('dodge')))),
             stat(t('csLifesteal'), st('lifesteal') ? `+${st('lifesteal')}` : '—', '', t('csLifestealTip')),
             stat(t('csCooldowns'), plus(st('cdr'))),
@@ -777,37 +837,56 @@ export class Menu {
       stat(t('csLuck'), plus(st('luck')), '', t('csLuckTip')),
       stat(t('csMoveSpeed'), plus(st('moveHaste'))),
       stat(t('csAttackSpeed'), plus(st('attackHaste'))),
+      // (one who has done nothing good or evil yet, and holds no belief either way, is told nothing of either)
       ...(society
         ? [
-            stat(t('csKarma'), karma > 0 ? `${t('csGood')} +${karma}` : karma < 0 ? `${t('csEvil')} +${-karma}` : t('csNeutral'), karma > 0 ? ' cs-good' : karma < 0 ? ' cs-evil' : '', t('csKarmaTip')),
-            stat(t('csFaith'), faith > 0 ? `+${faith}` : faith < 0 ? `−${-faith}` : '0', faith < 0 ? ' cs-doubt' : faith > 0 ? ' cs-faith' : '', t('csFaithTip')),
+            karma ? stat(t('csKarma'), karma > 0 ? `${t('csGood')} +${karma}` : `${t('csEvil')} +${-karma}`, karma > 0 ? ' cs-good' : ' cs-evil', t('csKarmaTip')) : '',
+            stat(t('csFaith'), faith > 0 ? `+${faith}` : faith < 0 ? `−${-faith}` : '0', faith < 0 ? ' cs-doubt' : ' cs-faith', t('csFaithTip')),
           ]
         : []),
     ].join('')
+    // who one is: the level and the profession (one who has none is told nothing)
+    const level = Math.max(1, num(p.props.level) || 1)
+    const prof = classes && typeof p.props.profession === 'string' ? professionById()[p.props.profession] : undefined
+    // the character: a bar of its own (who one is), the figure between the body's slots — six a side, a hand at the
+    // foot of each column —, the two bars, and under a hairline the numbers that say something, small; behind the
+    // figure, the country the story has come to (the catalogue's sheetBackgrounds)
+    const behind = sheetBackground(catalog().sheetBackgrounds, f.facts)
+    const sheet = `<section class="cs" aria-label="${esc(t('csCharacter'))}">
+        <div class="cs-head"><span class="cs-lv">${esc(t('csLevel'))}<b>${level}</b></span>${prof ? `<span class="cs-prof">${esc(tx(prof.name))}</span>` : ''}</div>
+        <div class="cs-body">
+          <div class="cs-doll">
+            ${col(['head', 'ear', 'neck', 'shoulders', 'body', 'weapon'])}
+            <div class="cs-figure"><div class="cs-stage"${behind ? ` style="background-image:url('${esc(assetUrl(behind))}')"` : ''}><div class="cs-portrait" data-portrait="${p.id}"></div></div></div>
+            ${col(['hands', 'ring', 'ring.2', 'waist', 'feet', 'arm'])}
+          </div>
+          <div class="cs-vitals">${vitals}</div>
+          <div class="cs-stats">${stats}</div>
+        </div>
+      </section>`
+    // what is carried: the pack alone
+    return `<div class="inv-wrap">${sheet}<section class="inv-side" aria-label="${esc(t('inventory'))}"><div class="inv">${rows}</div></section></div>
+`
+  }
+
+  /**
+   * The bag's head, over the pack: the purse — the coin's picture and how much —, the pack's two buttons as pictures,
+   * a hint that lists what the hands do in the bag when it is pointed at, the close button. The panel's name is said
+   * by its tab alone; here it is only the window's label. (Who one is — the level, the profession — heads the
+   * character's side: inventoryHtml.)
+   */
+  private inventoryHead(f: Frame): string {
+    const p = f.player
     const coin = coinOf()
     const purse = coin
-      ? `<span class="purse" title="${esc(t('csPurse'))}"><span class="icon" data-icon="need:${esc(coin.type)}"></span><b>${p.purse || this.coinsOf(f)}</b><small>${esc(tx(coin.name))}</small></span>`
+      ? `<span class="purse" title="${esc(tx(coin.name))}"><span class="icon" data-icon="need:${esc(coin.type)}"></span><b>${p.purse || this.coinsOf(f)}</b></span>`
       : ''
-    const sheet = `<div class="cs">
-        <div class="cs-head"><span class="cs-lv">${esc(t('csLevel'))} ${level}</span>${classes ? `<span class="cs-prof">${esc(prof ? tx(prof.name) : t('csNoProfession'))}</span>` : ''}</div>
-        <div class="cs-doll">
-          ${col(['head', 'ear', 'neck', 'shoulders', 'body'])}
-          <div class="cs-figure"><div class="cs-stage"><div class="cs-portrait" data-portrait="${p.id}"></div></div><div class="cs-hands">${cell(byKey.weapon)}${cell(byKey.arm)}</div></div>
-          ${col(['hands', 'ring', 'ring.2', 'waist', 'feet'])}
-        </div>
-        <div class="cs-vitals">${vitals}</div>
-      </div>
-      <div class="cs-sheet"><div class="inv-title"><span>${esc(t('csAttributes'))}</span></div><div class="cs-stats">${stats}</div></div>`
-    // what the hands do in the bag, as keys and what they do (the whole of it on hover)
-    const legend = INV_KEYS.map(([key, does]) => `<span class="inv-key">${key === 'row' ? `<kbd data-kbd="row">${esc(kbd('row'))}</kbd>` : `<kbd>${esc(t(key))}</kbd>`}${esc(t(does))}</span>`).join('')
-    return `<div class="inv-wrap">${sheet}<div class="inv-side"><div class="inv-title"><span>${esc(t('csPack'))}<span class="inv-count" title="${esc(t('invCountTip'))}">${slots.filter(Boolean).length} / ${slots.length}</span></span>${purse}</div><div class="inv">${rows}</div>
-      <div class="inv-help muted small" title="${esc(t('invHelp'))}">${legend}</div>
-      <div class="inv-foot">
-        <button id="bOrganize">⇅ ${t('organize')}</button>
-        <button id="bDrop" ${this.picked === undefined ? 'disabled' : ''}>⤓ ${t('dropHere')}</button>
-      </div>
-    </div></div>
-`
+    const tool = (id: string, icon: IconName, label: string, off = false) => `<button type="button" class="ui-icon-button" id="${id}" title="${esc(label)}" aria-label="${esc(label)}"${off ? ' disabled' : ''}>${pixelIcon(icon).outerHTML}</button>`
+    const keys = INV_KEYS.map(([key, does]) => `${key === 'row' ? `<kbd data-kbd="row">${esc(kbd('row'))}</kbd>` : `<kbd>${esc(t(key))}</kbd>`}<span>${esc(t(does))}</span>`).join('')
+    const hint = `<span class="inv-hint"><button type="button" class="ui-icon-button" aria-label="${esc(t('controls'))}" aria-describedby="invKeys">${pixelIcon('help').outerHTML}</button><span class="inv-keys" id="invKeys" role="tooltip">${keys}</span></span>`
+    return `<div class="tabs-row inv-bar"><b class="sheet-title">${t('inventory')}</b>
+      ${purse}<span class="inv-tools">${tool('bOrganize', 'sort', t('organize'))}${tool('bDrop', 'drop', t('dropHere'), this.picked === undefined)}${hint}</span>
+      <button class="x" id="menuClose">✕</button></div>`
   }
 
   private wireInventory(f?: Frame): void {
@@ -1020,11 +1099,11 @@ export class Menu {
   private optionsHtml(): string {
     return `<div class="options">
       <div class="opt"><span>${t('language')}</span><button id="oLang">${locale.value === 'zh' ? '中文 → English' : 'English → 中文'}</button></div>
-      <div class="opt"><span>${t('sound')}</span><button id="oSound">${this.muted ? t('off') : t('on')}</button></div>
+      <div class="opt"><span>${t('sound')}</span><button id="oSound" class="ui-switch" aria-pressed="${!this.muted}">${this.muted ? t('off') : t('on')}</button></div>
       ${volumeRows('o')}
-      <div class="opt"><span>${t('optTracker')}</span><button id="oTracker">${prefs.get('tracker') ? t('on') : t('off')}</button></div>
-      <div class="opt"><span>${t('optMarkers')}</span><button id="oMarkers">${prefs.get('markers') ? t('on') : t('off')}</button></div>
-      <div class="opt"><span>${t('optGuide')}</span><button id="oGuide">${prefs.get('guide') ? t('on') : t('off')}</button></div>
+      <div class="opt"><span>${t('optTracker')}</span><button id="oTracker" class="ui-switch" aria-pressed="${prefs.get('tracker')}">${prefs.get('tracker') ? t('on') : t('off')}</button></div>
+      <div class="opt"><span>${t('optMarkers')}</span><button id="oMarkers" class="ui-switch" aria-pressed="${prefs.get('markers')}">${prefs.get('markers') ? t('on') : t('off')}</button></div>
+      <div class="opt"><span>${t('optGuide')}</span><button id="oGuide" class="ui-switch" aria-pressed="${prefs.get('guide')}">${prefs.get('guide') ? t('on') : t('off')}</button></div>
       ${game().worldFilter ? `<div class="opt"><span>${t('optFilter')}</span><button id="oFilter">${t({ off: 'filterOff', light: 'filterLight', full: 'filterFull' }[prefs.filter()])}</button></div>` : ''}
       <div class="opt-acts"><button id="oSave">${t('save')}</button><button id="oNew">${t('toTitle')}</button>${import.meta.env.DEV ? `<button id="oDev">${t('devConsole')}</button>` : ''}</div>
       ${this.ai.html()}
@@ -1082,7 +1161,8 @@ export class Menu {
   private codexGrid(list: CodexEntry[]): string {
     const card = (e: CodexEntry) => {
       const person = !e.group && !e.stats && !e.sprite?.startsWith('creature:')
-      const pic = person && typeof e.look === 'object' ? `data-cx-fig="${esc(JSON.stringify(e.look))}"` : person ? `data-cx-look="${esc(personLook(e.id, e.type ?? '', typeof e.look === 'string' ? e.look : undefined))}"` : e.group ? `data-cx-item="${esc(e.sprite ?? '')}"` : `data-cx-actor="${esc(actorKey(e))}"`
+      const icon = catalog().itemIcons?.[e.id] ? e.id : e.sprite
+      const pic = person && typeof e.look === 'object' ? `data-cx-fig="${esc(JSON.stringify(e.look))}"` : person ? `data-cx-look="${esc(personLook(e.id, e.type ?? '', typeof e.look === 'string' ? e.look : undefined))}"` : e.group ? `data-cx-item="${esc(icon ?? '')}"` : `data-cx-actor="${esc(actorKey(e))}"`
       const name = e.known ? esc(tx(e.name)) : '???'
       const extra = !e.known ? '' : e.stats ? `<div class="cx-sub">❤ ${e.stats.hp} · ⚔ ${e.stats.atk} · 🛡 ${e.stats.def}</div>` : e.where ? `<div class="cx-sub">${esc(tx(e.where))}</div>` : ''
       return `<div class="cx-card${e.known ? '' : ' unknown'}" title="${name}"><div class="cx-pic" ${pic}></div><div class="cx-name">${name}</div>${extra}</div>`

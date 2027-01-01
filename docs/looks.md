@@ -89,6 +89,17 @@ interface Look {                       // engine/src/types.ts
    standing at its left (`ui/hud.ts`, `game.css .dialog.bust`), the character sheet, the companion's panel and the
    editor's scene lines too — and `portraitOf(…, 'full')` the whole figure, which the creator shows. The codex shows
    the sprite; the wiki the bust and the sprite (`wiki/src/looks.ts`).
+   What it costs in the game (2026-12-15): a change of what is worn is a new look, so its sheet and its figure are
+   made again on the page's thread just as a piece is put on — it stalled the page some 100–150 ms a piece. The
+   sheet's canvas is now kept in memory (`willReadFrequently`: Phaser's canvas texture reads its pixels back as it is
+   made, and a read from the graphics card took some 40 ms). The compositor walks only the part of a layer that falls
+   on the canvas, passes an empty pixel before anything is worked out for it and writes an opaque pixel (or one over
+   nothing) as it is: the same bytes for every figure, in about 60% of the time (some 20 ms a figure). It composes
+   into one buffer kept for all figures (`composePortrait`'s `into`), and the composed figures kept are the latest
+   32 (`figure/index.ts` `KEPT`: each is megabytes, and trying gear on made one for every combination). The bag
+   shows the figure it had and paints the new one a frame after the slots (`ui/menu.ts` `showPortrait`), and keeps
+   the old figure — never the sprite's head — while a new piece's layers are fetched; with the world stopped the
+   engine's thread sends the frame at once when a piece is put on, not at its next tick (`worker.ts`, `wear`).
 3. **Tags and words**: `lookTags` (engine) derives `look:*` tags from the parts and colours — never stored, read
    by `World.view` and `hasTag`, so rules can address "the hooded"; `lookWords` (engine) gives the modder's
    `EntityInfo.look`; `describeLook` (content) the codex's, the wiki's and the creator's sentence in both languages.

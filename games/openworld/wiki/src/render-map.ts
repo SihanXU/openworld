@@ -15,6 +15,7 @@ import { OntologyIndex, type Dir, type Entity, type Look } from '@openworld/engi
 import { TERRAIN_CHARS } from '@openworld-game/content'
 import { LSW_FLOOR, LSW_STAIRS, LSW_WALL } from '@openworld/runtime/src/assets/types.ts'
 import { CATALOG } from './bundle.ts'
+import { itemPicture, type IconItem } from '@openworld/runtime/src/game.ts'
 import { T, groundBeneath, groundTile, hash2, objectAt, type GroundAtlas } from '@openworld/runtime/src/assets/ground.ts'
 import { SLATE, paintRelief } from '@openworld/runtime/src/assets/relief.ts'
 import { personLook } from '@openworld/runtime/src/assets/looks.ts'
@@ -252,10 +253,8 @@ function hashStr(s: string, salt = 0): number {
 }
 
 /** A thing as a frame shows it (engine snapshot.ts EntitySnap): what the client draws it from. */
-interface Snap {
+interface Snap extends IconItem {
   id: string
-  type: string
-  sprite: string
   x: number
   y: number
   z: number
@@ -304,6 +303,8 @@ function snapOf(g: Game, model: Model, e: Entity): Snap | undefined {
   return {
     id: e.id,
     type: e.type,
+    name: e.name ?? r.name ?? e.type,
+    props: e.props,
     sprite: r.sprite ?? e.type,
     x: p.x,
     y: p.y,
@@ -381,12 +382,10 @@ function bodyOf(e: Snap): Body | undefined {
       return img && { img, rect: frameOf(d), ox: d.ax, oy: d.ay }
     }
   }
-  // gear lying on the ground is a bundle, all alike
-  const gear = e.tags.includes('wearable') || e.type.startsWith('item/weapon') || e.type.startsWith('item/armor')
-  const key = gear ? 'item:loot' : e.sprite
-  const d = CATALOG.items[key] ?? CATALOG.items['item:bag'] ?? Object.values(CATALOG.items)[0]
+  const icon = itemPicture(e)
+  const d = icon ?? CATALOG.items[e.sprite] ?? CATALOG.items['item:bag'] ?? Object.values(CATALOG.items)[0]
   const img = image(d.img)
-  return img && { img, rect: frameOf(d), ox: d.w / 2, oy: d.h - 2 }
+  return img && { img, rect: frameOf(d), ox: d.w / 2, oy: d.h - 2, scale: icon && Math.min(1, T / Math.max(d.w, d.h)) }
 }
 
 /** An effect's frame (an overlay, the spring's steam): the n-th of its strip. */

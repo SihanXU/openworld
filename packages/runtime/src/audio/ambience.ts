@@ -27,6 +27,8 @@ const AHEAD = 0.3
 const LOOK_MS = 100
 /** How quickly a layer eases to a new level (the time constant, seconds). */
 const EASE = 1.2
+// Rain hiss, individual drops and rolling thunder share the same roof filter.
+const RAIN_GAIN = 0.45
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const pick = <T>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)]
@@ -137,7 +139,7 @@ export class Ambience {
     this.outdoors = filter(c, 'lowpass', 16000)
     this.outdoors.connect(this.outdoorsLevel).connect(this.bus)
     this.rainOut = filter(c, 'lowpass', 16000)
-    this.rainOut.connect(this.bus)
+    this.rainOut.connect(gain(c, RAIN_GAIN)).connect(this.bus)
     this.echo = c.createConvolver()
     this.echo.buffer = impulse(c, 2.8)
     this.echo.connect(this.bus)
@@ -220,7 +222,7 @@ export class Ambience {
     ease(this.sends.life.gain, out ? 1 : roof ? 0.5 : 0, t, 0.4)
   }
 
-  /** A strike's flash: the thunder rolls in a moment later, nearer the louder. */
+  /** Let the roll swell in after the flash without a sharp attack. */
   thunder(): void {
     const c = this.ctx
     const t = c.currentTime + rand(0.4, 1.4)
@@ -231,17 +233,15 @@ export class Ambience {
     lp.frequency.exponentialRampToValueAtTime(55, t + 5)
     const g = gain(c)
     g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(0.9, t + 0.12)
+    g.gain.linearRampToValueAtTime(0.9, t + 0.5)
     g.gain.exponentialRampToValueAtTime(0.25, t + 1.4)
     g.gain.exponentialRampToValueAtTime(0.001, t + 5.5)
     src.connect(lp).connect(g).connect(this.rainOut)
     src.start(t)
     src.stop(t + 6)
-    // the crack before the roll
-    this.burst(t - 0.15, 0.12, 'highpass', 1500, 0.7, 0.18, this.rainOut)
   }
 
-  /** A short burst of white noise through a filter, with its own fall (a crackle, a drop, the crack of thunder). */
+  /** A short burst of white noise through a filter, with its own fall (a crackle or a drop). */
   private burst(t: number, len: number, type: BiquadFilterType, freq: number, q: number, peak: number, to: AudioNode, pan = 0): void {
     const c = this.ctx
     const src = c.createBufferSource()

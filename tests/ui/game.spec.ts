@@ -10,6 +10,47 @@ async function start(page:Page):Promise<void> {
   await page.waitForFunction(()=>!!(window as unknown as DevGame).lsw?.frame?.player)
 }
 
+test('gear and materials keep their exact hotbar pixels when dropped', async ({ page }) => {
+  type DropGame = { lsw: {
+    frame: import('@openworld/engine').Frame
+    send(message: unknown): void
+    scene: { views: Map<string, { body: {
+      texture: { getSourceImage(): CanvasImageSource }
+      frame: { cutX: number; cutY: number; cutWidth: number; cutHeight: number }
+    } }> }
+  } }
+  await start(page)
+  // The two forms of gold share a sprite key, but have different atlas frames.
+  const types = ['item/armor/helmet/ashguard', 'item/material/gold_ore', 'item/material/gold_ingot']
+  await page.evaluate(types => {
+    for (const type of types) (window as unknown as DropGame).lsw.send({ t: 'debug', op: 'give', type })
+  }, types)
+  await page.waitForFunction(types => types.every(type =>
+    (window as unknown as DropGame).lsw.frame.player.slots.some(s => s?.item.type === type)), types)
+  const drops = await page.evaluate(types => {
+    const { frame, send } = (window as unknown as DropGame).lsw
+    return types.map(type => {
+      const slot = frame.player.slots.findIndex(s => s?.item.type === type)
+      const id = frame.player.slots[slot]!.item.id
+      const canvas = document.querySelector<HTMLCanvasElement>(`#hotbar [data-icon="${CSS.escape(id)}"] canvas`)!
+      const pixels = canvas.toDataURL()
+      send({ t: 'drop', slot, all: true })
+      return { id, pixels }
+    })
+  }, types)
+  expect(new Set(drops.map(d => d.pixels)).size).toBe(types.length)
+  await expect.poll(() => page.evaluate(drops => drops.map(({ id }) => {
+    const body = (window as unknown as DropGame).lsw.scene.views.get(id)?.body
+    if (!body) return null
+    const { cutX, cutY, cutWidth, cutHeight } = body.frame
+    const canvas = document.createElement('canvas')
+    canvas.width = cutWidth
+    canvas.height = cutHeight
+    canvas.getContext('2d')!.drawImage(body.texture.getSourceImage(), cutX, cutY, cutWidth, cutHeight, 0, 0, cutWidth, cutHeight)
+    return canvas.toDataURL()
+  }), drops)).toEqual(drops.map(d => d.pixels))
+})
+
 test('real game windows, navigation and HUD fit desktop, narrow and short viewports',async({page})=>{
   test.setTimeout(120_000)
   const errors:string[]=[]

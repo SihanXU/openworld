@@ -91,3 +91,15 @@ Engine: `affixes.ts`, `World.stat` (`world.ts`), the `trophy` primitive and `cra
 `trophies.ts`, `sets.ts`, `items.ts`, the trophy and chance on each kind (`ontology.ts`). Runtime: the tooltip's
 affixes, trophy line and set lines lit by the count worn (`ui/tooltip.ts`). Tests:
 `games/openworld/tools/test/trophies.test.ts`.
+
+The pictures (2026-12-14) are one family, the project's own, 16×16: `tools/src/art/gear-shapes.ts` holds a shape
+for each kind of piece (a helm, a great helm, a kettle hat, a hood, a cap, a circlet, pauldrons, a cloak, a
+breastplate, mail, a jerkin, a robe, a glove, a gauntlet, a belt, a boot, a greave, an amulet, an earring, a ring …)
+in the keys of a palette — main, lit, shade, deep shade, trim — and the weapons (a sword, a dagger, an axe, a club,
+a mace, a warhammer, a spear, a wand, a staff), drawn on the diagonal with the point up and to the right; the dark
+line round a thing is laid afterwards. `gear-icons.ts` draws the common gear from them in its material's colours
+(steel with gilt trim, leather, cloth, gold) → `public/assets/lsw/Items/Gear/`; `sets.ts` draws every set's piece
+from the same shapes in the set's colours (docs/sets.md); `equip-slots.ts` the empty body slots' ghosts, the same
+shapes in two tones of the slot. The profession pieces keep their own (`swordsman.ts`, `cleric.ts`, `offhands.ts`,
+the bow in `gear.ts`). A weapon whose icon is not drawn the way its swing asks names the picture the hand holds
+(the catalogue's `hand`, `ItemSpriteDef`; the sword and the staff keep the pack's upright sprites for it).

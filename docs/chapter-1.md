@@ -504,8 +504,8 @@ Waypoint statues now also stand on Dawn Hill and by the barrow mouth in Thornwoo
 and its chapel, the road, the abbey, its hall and its crypt, the Kneeling Field): twenty-two, with the Rest's hostel
 beside them.
 
-**Gear on the ground** shows as one bundle (`item:loot`, tools `art/gear.ts`): what it is shows only once it is
-picked up. More errands pay in gear: Marta's Kitchen Sash, Mia's Ribbon Earring, Militia Pauldrons (Holt), the
+**Gear on the ground** shows the same [pixel sprite](ui.md) as in the bag, so players can recognise it
+before picking it up. More errands pay in gear: Marta's Kitchen Sash, Mia's Ribbon Earring, Militia Pauldrons (Holt), the
 Surveyor's Ring (Nessa), Cassian's Prayer Cord (Ilse, Vowbound).
 
 ## 14. The Pilgrim's Road (built 2026-10-12)

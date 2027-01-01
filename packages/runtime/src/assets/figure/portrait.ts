@@ -111,13 +111,16 @@ function bootMask(parts: Drawn[], get: (file: string) => LayerPixels | undefined
     if (!px) continue
     // each boot: an 8-connected piece of the layer's coverage
     const piece = new Int32Array(l.w * l.h)
+    // (a pixel is put on the stack once, as it is given its piece)
+    const stack = new Int32Array(l.w * l.h)
     let n = 0
     for (let s0 = 0; s0 < l.w * l.h; s0++) {
       if (piece[s0] || px.value[s0 * 4 + 3] === 0) continue
       piece[s0] = ++n
-      const stack = [s0]
-      while (stack.length) {
-        const i = stack.pop()!
+      let top = 0
+      stack[top++] = s0
+      while (top) {
+        const i = stack[--top]
         const x = i % l.w
         const y = (i - x) / l.w
         for (let dy = -1; dy <= 1; dy++)
@@ -126,14 +129,16 @@ function bootMask(parts: Drawn[], get: (file: string) => LayerPixels | undefined
             const yy = y + dy
             if (xx < 0 || yy < 0 || xx >= l.w || yy >= l.h) continue
             const j = yy * l.w + xx
-            if (!piece[j] && px.value[j * 4 + 3] > 0) ((piece[j] = n), stack.push(j))
+            if (!piece[j] && px.value[j * 4 + 3] > 0) ((piece[j] = n), (stack[top++] = j))
           }
       }
     }
     // per boot and row, from its leftmost pixel to its rightmost
+    const lo = new Int32Array(n + 1)
+    const hi = new Int32Array(n + 1)
     for (let y = 0; y < l.h; y++) {
-      const lo = new Int32Array(n + 1).fill(l.w)
-      const hi = new Int32Array(n + 1).fill(-1)
+      lo.fill(l.w)
+      hi.fill(-1)
       for (let x = 0; x < l.w; x++) {
         const c = piece[y * l.w + x]
         if (c) ((lo[c] = Math.min(lo[c], x)), (hi[c] = Math.max(hi[c], x)))
@@ -183,11 +188,15 @@ export function portraitFiles(m: PortraitManifest, look: Look, mood?: Mood): str
   return partsOf(m, look, mood).flatMap((p) => p.layers.map((l) => l.file))
 }
 
-/** The figure of a look in a mood, `m.w` by `m.h`, RGBA; layers not loaded yet are left out. */
-export function composePortrait(m: PortraitManifest, look: Look, mood: Mood | undefined, get: (file: string) => LayerPixels | undefined): Uint8ClampedArray {
+/**
+ * The figure of a look in a mood, `m.w` by `m.h`, RGBA; layers not loaded yet are left out. `into`, a buffer of that
+ * size, is composed into and returned instead of a new one (for a caller that copies the figure out at once and
+ * composes many: the figure is megabytes).
+ */
+export function composePortrait(m: PortraitManifest, look: Look, mood: Mood | undefined, get: (file: string) => LayerPixels | undefined, into?: Uint8ClampedArray): Uint8ClampedArray {
   const S = m.w
   const SH = m.h
-  const out = new Uint8ClampedArray(S * SH * 4)
+  const out = into && into.length === S * SH * 4 ? into.fill(0) : new Uint8ClampedArray(S * SH * 4)
   const grads = new Map<string, Uint8Array>()
   const grad = (key: string) => {
     if (!grads.has(key)) grads.set(key, gradient(keyRgb(look, key)))
@@ -230,37 +239,55 @@ export function composePortrait(m: PortraitManifest, look: Look, mood: Mood | un
   const place = (l: PortraitLayer, above?: string[]) => Math.max(zOf(l.z), ...[...(above ?? []), ...(l.above ?? [])].map((s) => zOf(s) + 0.5))
   const stack = parts.flatMap(({ slot, layers, above }) => layers.map((l) => ({ slot, l, at: place(l, above) })))
   stack.sort((a, b) => a.at - b.at)
+  // (the loop every figure spends its time in — a million pixels a layer, on the page's own thread whenever a look
+  // changes: only the part of a layer that falls on the canvas is walked, an empty pixel is passed before anything is
+  // worked out for it, and a pixel that is opaque or lies over nothing is written as it is, which is what the blend
+  // comes to)
   for (const { slot, l, at } of stack) {
     const px = get(l.file)
     if (!px) continue
-    const inBoot = at < zOf('shoes')
+    const value = px.value
+    const paint = px.paint
+    const hair = slot === 'hair'
+    const hidden = at < zOf('shoes') ? boot : undefined
     const zg = l.zones.map((k) => grad(k.startsWith('.') ? slot + k : k))
-    for (let y = 0; y < l.h; y++) {
+    const xa = Math.max(0, -l.x)
+    const xb = Math.min(l.w, S - l.x)
+    const ya = Math.max(0, -l.y)
+    const yb = Math.min(l.h, SH - l.y)
+    for (let y = ya; y < yb; y++) {
       const oy = l.y + y
-      if (oy < 0 || oy >= SH) continue
-      for (let x = 0; x < l.w; x++) {
+      let i = (y * l.w + xa) * 4
+      let o = (oy * S + l.x + xa) * 4
+      for (let x = xa; x < xb; x++, i += 4, o += 4) {
+        const av = value[i + 3]
+        if (av === 0) continue
         const ox = l.x + x
-        if (ox < 0 || ox >= S) continue
-        if (slot === 'hair' && oy < under[ox]) continue
-        if (inBoot && boot && boot[oy * S + ox]) continue
-        const i = (y * l.w + x) * 4
-        const a = px.value[i + 3] / 255
-        if (a <= 0) continue
-        const zone = Math.round(px.value[i + 1] / 40)
+        if (hair && oy < under[ox]) continue
+        if (hidden && hidden[oy * S + ox]) continue
+        const zone = Math.round(value[i + 1] / 40)
+        const gr = zone > 0 ? zg[zone - 1] : undefined
         let r: number, g: number, b: number
-        if (zone > 0 && zg[zone - 1]) {
-          const v = px.value[i] * 3
-          const gr = zg[zone - 1]
+        if (gr) {
+          const v = value[i] * 3
           r = gr[v]
           g = gr[v + 1]
           b = gr[v + 2]
         } else {
-          r = px.paint[i]
-          g = px.paint[i + 1]
-          b = px.paint[i + 2]
+          r = paint[i]
+          g = paint[i + 1]
+          b = paint[i + 2]
         }
-        const o = (oy * S + ox) * 4
-        const da = out[o + 3] / 255
+        const dv = out[o + 3]
+        if (av === 255 || dv === 0) {
+          out[o] = r
+          out[o + 1] = g
+          out[o + 2] = b
+          out[o + 3] = av
+          continue
+        }
+        const a = av / 255
+        const da = dv / 255
         const na = a + da * (1 - a)
         out[o] = (r * a + out[o] * da * (1 - a)) / na
         out[o + 1] = (g * a + out[o + 1] * da * (1 - a)) / na

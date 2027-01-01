@@ -6,7 +6,7 @@ import { ResearchWindow, pixelArtOf } from './ui/research.ts'
 
 import Phaser from 'phaser'
 import { CEILING, type Dir, type Frame, type FxEvent, type ItemInfo, type Key, type LibraryData, type Mood, type PixelArt, type Text } from '@openworld/engine'
-import { catalog, game, hasModule, libraryKey, newWorker, savesKey, worldBase } from './game.ts'
+import { catalog, game, hasModule, itemIconFor, libraryKey, newWorker, savesKey, setTrialRun, trialRun, worldBase } from './game.ts'
 import { FishingInputLatch, routeFishingEscape, routeSpaceKeyDown, type FromWorker, type Tile, type ToWorker, type WorkshopView } from './protocol.ts'
 import { assetUrl, cssAssetUrl, registerArt } from './render/assets.ts'
 import { WorldScene } from './render/scene.ts'
@@ -29,7 +29,7 @@ import { BuildingMode, setLearnedPlaceables } from './ui/building.ts'
 import { LessonGuide } from './ui/lesson.ts'
 import { Menu, setLearnedRecipes } from './ui/menu.ts'
 import { PeoplePanels } from './ui/people.ts'
-import { SkillBar } from './ui/skillbar.ts'
+import { SKILLBAR_KEYS, SkillBar } from './ui/skillbar.ts'
 import { Tooltip, setLearnedStatuses, type TipContext } from './ui/tooltip.ts'
 import { Minimap } from './ui/worldmap.ts'
 import { AfterSave } from './afterSave.ts'
@@ -195,6 +195,7 @@ const menu = new Menu({
   workshopUse: (id, use, target, item, to) => chooseCreationUse(id, use, target, item, to),
   setQuality: (quality) => send({ t: 'quality', quality }),
   guiding: (on) => send({ t: 'guiding', on }),
+  trial: (op) => send({ t: 'trial', op }),
 })
 // (dev: the panels, for checking them by hand)
 if (import.meta.env.DEV) Object.assign((window as unknown as { lsw: object }).lsw, { menu })
@@ -276,7 +277,7 @@ const people = new PeoplePanels({
   gift: (item) => send({ t: 'gift', item }),
   closeGift: () => send({ t: 'closeGift' }),
 })
-/** The skill bar, bottom left (Shift+1–6). */
+/** The skill bar, bottom left: the number keys cast from it once F has switched them to it. */
 const skillbar = new SkillBar({ cast: (slot) => send({ t: 'cast', slot }), set: (slot, id) => send({ t: 'setSkill', slot, id }) })
 const minimap = new Minimap(() => openPanel('map', () => menu.toggleMap()))
 /** The tutorial's lessons (docs/prologue.md, the drills): the spotlight, the key to press, the tick. */
@@ -488,29 +489,39 @@ const faceset = (id: string, mood?: Mood, frame?: 'blink' | 'talk') => {
 hud.facesetOf = faceset
 menu.facesetOf = faceset
 // the character sheet's whole figure (a look's portrait from head to foot); one with a portrait of their own keeps it
+// (the sheet's own copy of it — a canvas stands in one place only —, one canvas kept for the sheet and drawn on again
+// only when the figure is another: the bag is drawn again at every change, and a copy is megabytes of pixels)
+let sheetFigure: { of: HTMLCanvasElement; copy: HTMLCanvasElement } | undefined
 menu.figureOf = (id: string) => {
   if (catalog().portraits?.[id]) return undefined
   const fig = scene.figureOf(id)
   if (!fig) return undefined
-  const c = document.createElement('canvas')
-  c.width = fig.width
-  c.height = fig.height
-  c.getContext('2d')!.drawImage(fig, 0, 0)
+  if (sheetFigure?.of === fig) return sheetFigure.copy
+  const same = sheetFigure && sheetFigure.copy.width === fig.width && sheetFigure.copy.height === fig.height
+  const c = same ? sheetFigure!.copy : document.createElement('canvas')
+  if (!same) (c.width = fig.width), (c.height = fig.height)
+  const g = c.getContext('2d')!
+  g.clearRect(0, 0, c.width, c.height)
+  g.drawImage(fig, 0, 0)
   c.dataset.full = '1'
+  sheetFigure = { of: fig, copy: c }
   return c
 }
 
 const paintIcons = (items: ItemInfo[]) => {
   for (const it of items) {
+    // Crafting can supply the whole recipe book for a single shelf.
+    const slots = document.querySelectorAll<HTMLElement>(`[data-icon="${CSS.escape(it.id)}"]`)
+    if (!slots.length) continue
     // an item's own icon, else (a thing that is built: a workbench, a bed) the picture it stands as
-    const d = it.sprite.startsWith('art:') && scene.textures.exists(it.sprite) ? { img: it.sprite, x: 0, y: 0, w: 16, h: 16 } : (catalog().items[it.sprite] ?? catalog().fixtures[it.sprite]?.base)
+    const d = it.sprite.startsWith('art:') && scene.textures.exists(it.sprite) ? { img: it.sprite, x: 0, y: 0, w: 16, h: 16 } : itemIconFor(it)
     if (!d) continue
     const c = crop(d.img, d.x, d.y, d.w, d.h)
     if (!c) continue
     const decoration = game().itemIconDecoration?.(it)
-    const decoDef = decoration && catalog().items[decoration.sprite]
+    const decoDef = decoration && (catalog().itemIcons?.[decoration.sprite] ?? catalog().items[decoration.sprite])
     const deco = decoDef && crop(decoDef.img, decoDef.x, decoDef.y, decoDef.w, decoDef.h)
-    document.querySelectorAll<HTMLElement>(`[data-icon="${CSS.escape(it.id)}"]`).forEach((slot) => {
+    slots.forEach((slot) => {
       const copy = document.createElement('canvas')
       copy.width = c.width
       copy.height = c.height
@@ -551,7 +562,9 @@ building.paint = (sprite, across) => {
   // a learned thing's own picture (a texture `art:<id>`)
   if (sprite.startsWith('art:') && scene.textures.exists(sprite)) return crop(sprite, 0, 0, 16, 16)
   const f = catalog().fixtures[sprite]
-  const d = (across && f?.across) || f?.base || catalog().items[sprite]
+  // Only the placement ghost passes a facing. It needs the fixture at world scale.
+  const icon = across === undefined ? catalog().itemIcons?.[sprite] : undefined
+  const d = icon ?? ((across && f?.across) || f?.base || catalog().items[sprite])
   return d ? crop(d.img, d.x, d.y, d.w, d.h) : undefined
 }
 
@@ -708,6 +721,13 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
         void cover.show().then(() => cover.note(note))
         break
       }
+      // the trial run: its panel as it begins, its button while it lasts
+      trialButton.classList.toggle('hidden', !trialRun || cover.open)
+      if (trialRun && !trialShown && !cover.open) {
+        trialShown = true
+        const def = game().cover?.trial
+        if (def) menu.openPanel(def.panel)
+      }
       hud.setLearning(m.learning)
       menu.containerTransfer = m.transfer
       menu.crafting = m.crafting
@@ -736,7 +756,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
       const panels = m.frame.fx.filter((x): x is Extract<FxEvent, { t: 'panel' }> => x.t === 'panel')
       for (const x of panels) {
         if (x.panel === 'profession') menu.openProfession()
-        else if (x.panel === 'board') x.by && menu.openBoard(x.by)
+        else if (x.panel === 'board') x.by && menu.openBoard(x.by, x.only)
         else if (x.panel === 'shop' || x.panel.startsWith('shop:')) menu.openShop(x.panel === 'shop' ? undefined : x.panel.slice(5))
         else if (x.panel.startsWith('station:')) x.by && menu.openStation(x.panel.slice(8), x.by)
         else if (menu.openPanel(x.panel, x.by)) break
@@ -770,7 +790,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
       void (slot ? writeSlot(WORLD, slot, { save: m.save, summary: m.summary, savedAt: m.save.savedAt }) : Promise.resolve()).then(() => afterSave.written())
       void kvSet(libraryKey(), m.library).then(storeSeq)
       // the tutorial on its own keeps no save; an automatic save says nothing
-      if (!cover.open && !quietSave && !m.auto) hud.message(slot ? t('savedSlot').replace('{n}', String(slot)) : locale.value === 'zh' ? '教程不保存进度。' : 'The tutorial keeps no save.', slot ? 'good' : undefined)
+      if (!cover.open && !quietSave && !m.auto) hud.message(slot ? t('savedSlot').replace('{n}', String(slot)) : trialRun ? t('trialNoSave') : locale.value === 'zh' ? '教程不保存进度。' : 'The tutorial keeps no save.', slot ? 'good' : undefined)
       quietSave = false
       break
     case 'library':
@@ -867,6 +887,29 @@ async function librarySeq(): Promise<number | undefined> {
 let quietSave = false
 /** The tutorial played on its own (from the title): no slot, and walking out of the clearing ends it. */
 let tutorialRun = false
+/**
+ * The game's trial run (cover.trial, from the title or `?trial=1`): no slot; its panel opens with its first frame, and
+ * its button stays in a corner to open it again.
+ */
+let trialShown = false
+const trialButton = document.createElement('button')
+trialButton.id = 'trialButton'
+trialButton.className = 'hidden'
+trialButton.onclick = () => { const def = game().cover?.trial; if (def) menu.openPanel(def.panel) }
+document.getElementById('app')?.append(trialButton)
+/** Begin the trial run: a new game at its start, nothing saved. */
+async function startTrial(): Promise<void> {
+  const def = game().cover?.trial
+  if (!def) return
+  slot = undefined
+  tutorialRun = false
+  setTrialRun(true)
+  trialShown = false
+  quietSave = true
+  trialButton.textContent = tx(def.name)
+  const library = await kvGet<LibraryData>(libraryKey())
+  sendInit({ t: 'init', base: worldBase(), library, librarySeq: await librarySeq(), quality: menu.ai.quality, start: def.start })
+}
 /** The codex version the open codex shows (-1: ask again on opening). */
 let codexSeen = -1
 
@@ -874,14 +917,17 @@ const cover = new Cover(WORLD, {
   start: async (s, data, game) => {
     slot = s
     tutorialRun = false
+    setTrialRun(false)
     quietSave = true
     const library = await kvGet<LibraryData>(libraryKey())
     const base = worldBase()
     sendInit({ t: 'init', base, save: data?.save, library, librarySeq: await librarySeq(), prefetch: PARAMS.get('prefetch') === '1', quality: menu.ai.quality, difficulty: game?.difficulty, start: game?.start, look: game?.look })
   },
+  trial: () => startTrial(),
   tutorial: async (game) => {
     // its own run: nothing is saved, and the story's main line is not reached from it
     slot = undefined
+    setTrialRun(false)
     tutorialRun = true
     quietSave = true
     const library = await kvGet<LibraryData>(libraryKey())
@@ -896,6 +942,7 @@ const cover = new Cover(WORLD, {
     const library = await kvGet<LibraryData>(libraryKey())
     // A title scene already reading storage must not replace the slot the player has since chosen.
     if (!cover.open || cover.starting) return
+    setTrialRun(false)
     send({ t: 'backdrop', base: worldBase(), at: { map: s.map, x, y }, hour: s.hour, library })
   },
   toggleLocale: () => {
@@ -932,6 +979,10 @@ if (reloadToken) {
     slot = resumed.slot; quietSave = true
     sendInit(resumed.init)
   })().catch(err => cover.failed(String(err)))
+} else if (PARAMS.get('trial') === '1' && game().cover?.trial) {
+  // the trial run at once (a link to it): no title first
+  document.getElementById('loading')?.remove()
+  void startTrial()
 } else if (playtest) {
   // (no cover: the page's loading note goes as the cover's would)
   document.getElementById('loading')?.remove()
@@ -998,14 +1049,22 @@ scene.walking = () => held.length > 0
 // (a walk held over the run: the walk's pace, engine movePlayer)
 scene.running = () => held.length > 0 && runHeld && !walkHeld
 let sentDir: Dir | null = null
+let sentDiagonal = ''
 /** The walk key is held (right Shift by default): the steps go slower. The run key (left Shift): half again as quick. */
 let walkHeld = false
 let runHeld = false
 const syncMove = () => {
   const d = held.length ? held[held.length - 1] : null
-  if (d !== sentDir) {
+  // Walking is still cardinal. Two perpendicular keys give Space and
+  // directional ranged skills a diagonal aim without moving the mouse.
+  const x = +held.includes('right') - +held.includes('left')
+  const y = +held.includes('down') - +held.includes('up')
+  const diagonal: [number, number] | undefined = x && y ? [x, y] : undefined
+  const key = diagonal?.join(',') ?? ''
+  if (d !== sentDir || key !== sentDiagonal) {
     sentDir = d
-    send({ t: 'move', dir: d, walk: walkHeld, run: runHeld })
+    sentDiagonal = key
+    send({ t: 'move', dir: d, walk: walkHeld, run: runHeld, diagonal })
   }
 }
 /** The pace changed under a key held: the worker is told again. */
@@ -1203,8 +1262,12 @@ window.addEventListener('keydown', (e) => {
     syncAbilities()
     return
   }
+  // the number keys drive the bar that is up (F switches them): the toolbar's slots, or the skill bar's skills;
+  // over the skill tree they set the active skill under the pointer in that slot, whichever bar is up
+  const numbered = slotOf(a)
+  const onBar = numbered >= 0 && numbered < SKILLBAR_KEYS.length && (skillbar.keysOn || menu.skillsOpen) ? numbered : -1
   // the skill bar — over the skill tree, set the active skill under the pointer in that slot; else cast it
-  const bar = e.repeat ? -1 : castOf(a)
+  const bar = e.repeat ? -1 : castOf(a) >= 0 ? castOf(a) : onBar
   if (bar >= 0) {
     e.preventDefault()
     if (menu.skillsOpen) {
@@ -1214,10 +1277,17 @@ window.addEventListener('keydown', (e) => {
     }
     if (!menu.anyOpen && !dev.open) return send({ t: 'cast', slot: bar })
   }
+  // (with the skill bar up, a number held down or past its slots does nothing: the toolbar's selection stays)
+  if (skillbar.keysOn && numbered >= 0 && !menu.anyOpen && !dev.open) return void e.preventDefault()
   if (menu.anyOpen || dev.open) return
+  if (a === 'bars') {
+    e.preventDefault()
+    if (!e.repeat && !skillbar.switchKeys() && hasModule('classes')) hud.message(t('barsNoSkill'))
+    return
+  }
   const dir = a && DIR_OF[a]
   if (dir) {
-    if (!held.length) pointerStill = true
+    if (!held.length && !swingingNow) pointerStill = true
     if (!held.includes(dir)) held.push(dir)
     syncMove()
     // the keys aim at once (the spot in front is outlined from the first step)

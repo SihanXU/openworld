@@ -1,27 +1,76 @@
+/* The interface's one look (docs/ui.md, 2026-12-13; flat since 2026-12-14): night and gilt. Deep indigo surfaces
+   in flat colours, gilt hairlines, ivory words; every panel, the HUD, the title and a game's own panels read these
+   tokens and no other palette. */
 :root {
   --ui-font: 'Fusion Pixel', monospace;
-  --ui-ink: #51351f;
-  --ui-muted: #806044;
-  --ui-frame: #8c4c2b;
-  --ui-frame-dark: #502e20;
-  --ui-wood: #c88748;
-  --ui-wood-light: #efbd73;
-  --ui-paper: #f8dfab;
-  --ui-paper-light: #fff0c7;
-  --ui-inset: #ebc78d;
-  --ui-gold: #c48b36;
-  --ui-green: #6d8b45;
-  --ui-good: #476333;
-  --ui-danger: #ab4e35;
-  --ui-info: #36686e;
+
+  /* the night: surfaces from the deepest to the lit */
+  --ui-void: #0a0912;        /* outlines and hard shadows */
+  --ui-night: #121026;       /* a window's lower paper, a sunk well */
+  --ui-dusk: #1b1836;        /* a window's paper */
+  --ui-slate: #272349;       /* a raised card, a button */
+  --ui-slate-light: #353064; /* the same under the pointer */
+  --ui-line: #3d376b;        /* a hairline */
+  --ui-line-light: #5d5594;  /* a lit edge */
+
+  /* the words */
+  --ui-ink: #f4ead2;         /* ivory */
+  --ui-muted: #a9a1c6;
+  --ui-faint: #8a83b4;
+  --ui-ink-dark: #2a1c08;    /* words on gilt */
+
+  /* the gilt */
+  --ui-gold: #d8a84e;
+  --ui-gold-light: #ffe19a;
+  --ui-gold-dark: #9a7230;
+  --ui-gold-deep: #5e4418;
+
+  /* meanings: the bright one is for words on the night, the fill for bars and buttons */
+  --ui-good: #96d873;
+  --ui-green: #4f9440;
+  --ui-danger: #ff8a70;
+  --ui-red: #b8432f;
+  --ui-info: #86d3ea;
+  --ui-spirit: #c6b2ff;        /* the companion's light: what the world is learning, a boon */
+
+  /* surfaces, each one flat colour (2026-12-14: nothing fades into another): a window's paper, its head, a tray on
+     the HUD, a raised button, a card, a sunk well. What is raised has a lit line above it and a dark lip below. */
+  --ui-paper-bg: var(--ui-dusk);
+  --ui-head-bg: #242047;
+  --ui-tray-bg: #151228f2;
+  --ui-button-bg: #322d60;
+  --ui-button-hover: #413a7a;
+  --ui-primary-bg: #e3b658;
+  --ui-primary-hover: #f2cb72;
+  --ui-selected-bg: #40387a;
+  --ui-green-bg: #5aa348;
+  --ui-danger-bg: #c2503a;
+  --ui-card-bg: var(--ui-slate);
+  --ui-card-border: #423b74;
+  --ui-card-shadow: inset 0 1px #4d4585, 0 2px 0 var(--ui-void);
+  --ui-well-bg: var(--ui-night);
+  --ui-well-border: var(--ui-void);
+  --ui-well-shadow: inset 0 2px 0 #07060f, 0 1px 0 #3d376b;
+  /* a slot: where a thing lies. Lighter than a well, so a picture's dark outline shows on it */
+  --ui-slot-bg: #282350;
+  --ui-slot-line: #3d376b;
+  /* the little gilt diamond: before a title, between two words, on a divider */
+  --ui-diamond: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath fill='%235e4418' d='M4 0h1v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h1v-1h1v-1h1v-1h1z'/%3E%3Cpath fill='%23d8a84e' d='M4 1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h1v-1h1v-1h1z'/%3E%3Cpath fill='%23ffe19a' d='M4 1h1v1h-1zM3 2h1v1h-1zM2 3h1v1h-1zM1 4h1v1h-1z'/%3E%3C/svg%3E");
+
   --ui-border: 2px;
   --ui-space: 8px;
-  --ui-label: 12px;
-  --ui-body: 24px;
-  --ui-title: 24px;
+  /* the type: the font is drawn on a 12px grid, so 12, 24, 36 and 48 land on whole pixels everywhere and 18 on a
+     display of two or more (the usual one) */
+  --ui-label: 12px;          /* what is read last: a count, a key, a note */
+  --ui-control: 18px;        /* a button, a tab, a field */
+  --ui-body: 18px;           /* what is read: a name, a line, a row */
+  --ui-title: 24px;          /* a window's title, a heading, a spoken line */
+  --ui-display: 36px;
   --ui-cover: 48px;
-  --ui-shadow: 0 4px 0 #502e20, 0 8px 0 #291e2455;
+  --ui-shadow: 0 4px 0 #05040b, 0 18px 44px #000000b3;
+  --ui-glow: 0 0 0 1px var(--ui-gold-dark);   /* what is lit: a gilt line, no haze */
   --ui-edge: 24px;
+  --ui-rise: 8px;            /* how far a window rises as it opens; none where the edge is narrow */
   --ui-viewport-height: 100dvh;
   --ui-viewport-width: 100vw;
   --ui-viewport-top: 0px;
@@ -32,22 +81,31 @@
   --ui-z-tabs: 42;
   --ui-z-popup: 100;
   --ui-z-confirm: 110;
-  /* Compatibility names are aliases, so game-owned panels consume the same palette. */
+
+  /* The older names, kept as aliases so every panel (a game's own too) reads the one palette. On the night a
+     "paper" is a surface and an "ink" its words; a "frame" is a line. */
+  --ui-frame: var(--ui-line-light);
+  --ui-frame-dark: var(--ui-void);
+  --ui-wood: var(--ui-line-light);
+  --ui-wood-light: var(--ui-gold);
+  --ui-paper: var(--ui-dusk);
+  --ui-paper-light: var(--ui-slate);
+  --ui-inset: var(--ui-night);
   --pixel: var(--ui-font);
   --text: var(--ui-font);
-  --wood-dark: var(--ui-frame);
-  --wood-edge: var(--ui-frame-dark);
-  --walnut: var(--ui-frame-dark);
-  --walnut-2: var(--ui-frame);
-  --walnut-hi: var(--ui-wood);
-  --paper: var(--ui-paper);
-  --paper-dark: var(--ui-inset);
-  --parch: var(--ui-paper);
-  --parch-2: var(--ui-inset);
-  --parch-3: #dbae71;
+  --wood-dark: var(--ui-line-light);
+  --wood-edge: var(--ui-void);
+  --walnut: var(--ui-void);
+  --walnut-2: var(--ui-line);
+  --walnut-hi: var(--ui-line-light);
+  --paper: var(--ui-dusk);
+  --paper-dark: var(--ui-slate);
+  --parch: var(--ui-dusk);
+  --parch-2: var(--ui-slate);
+  --parch-3: var(--ui-line);
   --brass: var(--ui-gold);
-  --brass-hi: #f6d391;
-  --brass-lo: #945e2e;
+  --brass-hi: var(--ui-gold-light);
+  --brass-lo: var(--ui-gold-dark);
   --ink-warm: var(--ui-ink);
   --ink-soft: var(--ui-muted);
   --muted: var(--ui-muted);
@@ -61,4 +119,4 @@
 html { font-synthesis: none; text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
 button, input, select, textarea { font-family: var(--ui-font); font-synthesis: none; }
 :where(.dev,.help) { --muted: #adb4c4; --good: #81c98e; --bad: #f08b80; }
-@media (max-width: 719px), (max-height: 599px) { :root { --ui-edge: 8px; } }
+@media (max-width: 719px), (max-height: 599px) { :root { --ui-edge: 8px; --ui-rise: 0px; --ui-control: 12px; } }

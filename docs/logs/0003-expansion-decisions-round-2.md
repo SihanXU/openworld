@@ -15,7 +15,7 @@ F the Hall of the Fallen, G trade, H AI crossbreeding and grafting. Plan item id
 | Tone | Agreed. The core is peaceful, a safe cabin in the storm (D1). The new grounds beyond the mist are safe by day and dangerous at night. |
 | O1 automation | Residents first. Simple machines are welcome too: a sprinkler that waters on its own, a waterwheel. Our versions are fed by the ground's water (a bucket poured in, a stream), not free. |
 | O2 seasons | Shelved. Seasons would reshape every system and do not fit the main line; the lengthening night is the Held Ground's change over time. |
-| O3 new grounds tied to the main line | Not decided yet (the user is still thinking). |
+| O3 new grounds tied to the main line | Not decided yet (the user is still thinking). **Decided 2026-11-26: tied to the chapters** (0017): each ground opens after its chapter's Seal-bearer falls. |
 | O4 AI crossbreeding | Kept as a direction, the most paper-aligned of all; the user will discuss it with the team first. **Later the same day: on hold for a safety review (log 0004).** |
 | O5 the warden's challenge | As proposed: mostly combat through the encounter director, with room for a non-combat trial later. |
 

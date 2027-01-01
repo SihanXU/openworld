@@ -10,6 +10,8 @@ export const cass: PersonDef = {
   role: 'villager',
   name: { en: 'Cass', zh: '卡丝' },
   gender: 'female',
+  // shoes pinned (docs/logs/0025): the generator's small chance of none had left her barefoot
+  look: { parts: { shoes: 'shoes.shoes' } },
   age: 47,
   temperament: { personality: 'kind', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
   ties: { 'npc.gus': 'husband', 'npc.marta': 'friend' },

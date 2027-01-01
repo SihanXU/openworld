@@ -1,185 +1,223 @@
-/* The bag (2026-10-28): one screen, never scrolled. The window is as tall as the screen allows (and no taller than it
-   needs), in three columns: the character, standing whole in a lit frame between the body's slots, its bars below; the
-   numbers; the pack — the toolbar's row apart like a belt, the rest of the bag in a well that scrolls on its own when it
-   runs long, what the hands do as a line of keys at its foot (a thing pointed at says itself in the tooltip, as
-   everywhere). The buttons small in the window's foot. Only the bag's page: the chest and the other pages keep their own (menu.ts sets
-   #menuSheet's data-tab). */
-
-#menuSheet[data-tab='inventory'] { width: min(1280px, 100%); height: min(100%, 860px); }
-#menuSheet[data-tab='inventory'] > .ui-window-body { display: flex; overflow: hidden; padding: 14px 18px; scrollbar-gutter: auto; }
-#menuSheet[data-tab='inventory'] > .ui-window-body > .tab-body { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
+/* The bag (remade flat, 2026-12-14; its words cut back and its parts laid out again, 2026-12-15): never a box inside
+   a box, and no word where a picture or a place says it. Where there is room it is two panels side by side on the
+   dimmed world, their heads level, each in the window's frame. On the left the character: a bar that says who one is
+   (the level, the profession), the figure standing tall in a plain niche between the body's slots — six a side, a hand
+   at the foot of each column —, health and food as a bar each with its picture before it, and under a hairline the
+   numbers that say something, small, three to a row. On the right what is carried: a bar with the purse (the coin's
+   picture and a number), the pack's two buttons as pictures, a hint that lists the keys when pointed at and the close
+   button, over the pack (the toolbar's row first, its keys in gilt; the rest scrolls on its own when it runs long).
+   The pack's panel is only as tall as the pack: the world shows under it. On a narrow screen the two are one window,
+   the pack's bar its head, the character over the pack, the page scrolled. No section has a title and nothing has a
+   foot; the panel's name is its tab's, above. Every surface is one flat colour; gilt is for the level, a key and what
+   is held. A picture is drawn at a whole multiple of its pixels (2× or 3×); the slots and the niche are sized by the
+   screen.
+   Only the bag's page: the chest and the other pages keep their own (menu.ts sets #menuSheet's data-tab). */
 
 #menuSheet[data-tab='inventory'] {
-  --inv-slot: 48px;
+  --icon: 32px;            /* a 16px picture twice over */
+  --eq-slot: 48px;         /* a slot of the body */
+  --eq-gap: 6px;           /* between two of them */
+  --pack-slot: 52px;       /* a slot of the pack */
   --inv-gap: 6px;
-  --inv-line: #ab916a;
-  --inv-well: #e3bb7f;
-  --inv-deep: #d2a465;
+  --niche: 184px;          /* how wide the niche the figure stands in */
+  --pad: 16px;             /* a panel's padding */
+  --stat-row: 18px;        /* a row of the numbers */
 
-  & .inv-wrap { flex: 1 1 auto; display: grid; grid-template-columns: 320px 212px minmax(0, 1fr); gap: 16px; align-items: stretch; min-height: 0; }
-
-  /* the cards the columns sit on */
-  & :is(.cs, .cs-sheet) {
-    display: flex; flex-direction: column; gap: 10px; width: auto; min-height: 0; padding: 12px;
-    border: 2px solid var(--inv-line);
-    background: linear-gradient(180deg, #f6dcaa, #ecc98f);
-    box-shadow: inset 0 0 0 1px var(--ui-paper-light), 0 2px 0 rgba(80, 46, 32, 0.18);
+  /* ---------------------------------------------------------------- the pack's bar: the purse, the pack's buttons */
+  & > .inv-bar { position: relative; z-index: 2; flex-wrap: nowrap; gap: 8px; padding: 8px 12px 8px var(--pad); }
+  /* the panel's name is read out, not shown: its tab says it */
+  & > .inv-bar .sheet-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  & > .inv-bar > .x { margin-left: 4px; }
+  & .inv-bar .purse { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: 12px; letter-spacing: 0; }
+  & .inv-bar .purse .icon { display: grid; place-items: center; width: 16px; height: 16px; line-height: 0; }
+  & .inv-bar .purse .icon canvas { width: 16px; height: 16px; image-rendering: pixelated; }
+  & .inv-bar .purse b { font-size: 18px; line-height: 32px; color: var(--ui-gold-light); font-variant-numeric: tabular-nums; }
+  & .inv-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  & .inv-tools > .ui-icon-button:disabled { opacity: 0.4; }
+  /* the hint: a quiet mark; pointed at (or reached by the keyboard) it lists what the hands do in the bag */
+  & .inv-hint { position: relative; display: inline-flex; }
+  & .inv-hint > button { background: none; border-color: transparent; box-shadow: none; color: var(--ui-faint); cursor: help; }
+  & .inv-hint:is(:hover, :focus-within) > button { background: none; color: var(--ui-gold-light); translate: none; }
+  & .inv-keys {
+    position: absolute; right: 0; top: calc(100% + 10px); z-index: 3; display: none;
+    grid-template-columns: auto auto; align-items: center; gap: 8px 12px; padding: 12px 14px;
+    white-space: nowrap; font-size: 12px; line-height: 20px; color: var(--ui-muted);
+    background: var(--ui-night); box-shadow: 0 0 0 1px var(--ui-line-light), 0 0 0 3px var(--ui-void), 0 4px 0 3px #05040b;
   }
+  & .inv-hint:is(:hover, :focus-within) .inv-keys { display: grid; }
+  & .inv-keys kbd { justify-self: end; padding: 0 6px; }
 
   /* ---------------------------------------------------------------- the character */
-  & .cs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; }
-  & .cs-lv { padding: 1px 10px; font-size: 12px; line-height: 1.6; color: var(--ui-paper-light); background: var(--ui-green); border: 1px solid #4d6631; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
-  & .cs-prof { font-size: 12px; color: var(--ui-frame); letter-spacing: 0.04em; }
+  & .cs { display: flex; flex-direction: column; align-items: stretch; gap: 0; width: auto; max-width: none; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  /* who one is: the level in gilt, the profession after a hairline */
+  & .cs-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-width: 0; min-height: 32px; padding: 0; }
+  & .cs-lv { flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 6px; height: 32px; padding: 0; font-size: 12px; line-height: 32px; color: var(--ui-gold); background: none; border: 0; box-shadow: none; letter-spacing: 0.08em; }
+  & .cs-lv b { font-size: 24px; line-height: 32px; color: var(--ui-gold-light); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  & .cs-prof { flex: 0 1 auto; min-width: 0; padding-left: 12px; border-left: 1px solid var(--ui-line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--ui-ink); }
+  & .cs-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
 
-  & .cs-doll { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: var(--inv-slot) minmax(0, 1fr) var(--inv-slot); gap: 10px; align-items: stretch; }
-  & .cs-col { display: flex; flex-direction: column; justify-content: space-between; gap: var(--inv-gap); min-height: 0; }
+  /* the body's slots down either side of the figure, six a side: the niche is as tall as six of them */
+  & .cs-doll { flex: 0 0 auto; display: grid; grid-template-columns: var(--eq-slot) minmax(0, 1fr) var(--eq-slot); gap: 12px; align-items: stretch; }
+  & .cs-col { display: flex; flex-direction: column; justify-content: flex-start; gap: var(--eq-gap); min-height: 0; }
   & .cs .eq-cell { display: block; }
-  /* the slot's name is its tooltip; its silhouette says what goes there */
+  /* the slot's name is its tooltip; its outline says what goes there */
   & .cs .eq-name { display: none; }
-  & .cs .eq-slot { width: var(--inv-slot); height: var(--inv-slot); min-height: var(--inv-slot); }
-  & .cs .eq-slot canvas { width: 32px; height: 32px; }
-  & .cs .eq-slot .eq-sil { width: 28px; height: 28px; }
+  & .cs .eq-slot { width: var(--eq-slot); height: var(--eq-slot); min-height: var(--eq-slot); }
+  & .cs .eq-slot canvas { width: var(--icon); height: var(--icon); }
+  & .cs .eq-slot .eq-sil { display: grid; place-items: center; width: var(--icon); height: var(--icon); line-height: 0; opacity: 1; transform: none; }
+  & .cs .eq-slot:hover .eq-sil { opacity: 1; transform: none; }
+  /* an empty slot of the body: sunk, darker than a slot something lies in */
+  & .cs .eq-slot:not(.has) { background: var(--ui-night); box-shadow: inset 0 0 0 1px var(--ui-line); }
+  & .cs .eq-slot:not(.has):hover { background: var(--ui-dusk); box-shadow: inset 0 0 0 1px var(--ui-gold-dark); }
+  & .cs .eq-slot.off { filter: none; opacity: 0.45; }
 
-  & .cs-figure { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-height: 0; min-width: 0; }
-  & .cs-hands { display: flex; justify-content: center; gap: 14px; }
-
-  /* the stage: warm light behind the figure, a floor under its feet, the frame sunk into the card */
-  & .cs-stage {
-    position: relative; flex: 1 1 auto; min-height: 120px; overflow: hidden;
-    border: 2px solid #9a6b3c;
-    background:
-      radial-gradient(ellipse 70% 55% at 50% 40%, rgba(255, 246, 214, 0.95), rgba(255, 246, 214, 0) 70%),
-      linear-gradient(180deg, #f1d29b 0%, #e6bd7e 62%, #d8a868 100%);
-    box-shadow: inset 0 0 0 2px var(--ui-paper-light), inset 0 0 0 3px rgba(154, 107, 60, 0.35), inset 0 14px 28px rgba(80, 46, 32, 0.18);
-  }
-  & .cs-stage::before {
-    /* the floor's shadow */
-    content: ''; position: absolute; left: 18%; right: 18%; bottom: 3%; height: 7%;
-    background: radial-gradient(ellipse at center, rgba(80, 46, 32, 0.34), rgba(80, 46, 32, 0) 70%);
-  }
+  & .cs-figure { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 0; min-width: 0; }
+  /* the niche the figure stands in: one flat colour — or the game's picture of where the story is, covering it from
+     the foot up (menu.ts sets it) —, a hairline round it, a gilt tick at each corner */
+  & .cs-stage { position: relative; flex: 1 1 auto; min-height: 120px; overflow: hidden; border: 0; background: var(--ui-night) center bottom / cover no-repeat; box-shadow: inset 0 0 0 1px var(--ui-line); }
+  & .cs-stage::before { content: none; }
   & .cs-stage::after {
-    /* the frame's corners, brass */
-    content: ''; position: absolute; inset: 5px; pointer-events: none;
-    --c: linear-gradient(var(--ui-gold), var(--ui-gold));
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    --c: linear-gradient(var(--ui-gold-dark), var(--ui-gold-dark));
     background:
-      var(--c) left top / 10px 2px no-repeat, var(--c) left top / 2px 10px no-repeat,
-      var(--c) right top / 10px 2px no-repeat, var(--c) right top / 2px 10px no-repeat,
-      var(--c) left bottom / 10px 2px no-repeat, var(--c) left bottom / 2px 10px no-repeat,
-      var(--c) right bottom / 10px 2px no-repeat, var(--c) right bottom / 2px 10px no-repeat;
+      var(--c) left top / 8px 1px no-repeat, var(--c) left top / 1px 8px no-repeat,
+      var(--c) right top / 8px 1px no-repeat, var(--c) right top / 1px 8px no-repeat,
+      var(--c) left bottom / 8px 1px no-repeat, var(--c) left bottom / 1px 8px no-repeat,
+      var(--c) right bottom / 8px 1px no-repeat, var(--c) right bottom / 1px 8px no-repeat;
   }
   & .cs-portrait { position: absolute; inset: 0; width: auto; height: auto; max-width: none; border: 0; background: none; box-shadow: none; }
   & .cs-portrait::after { display: none; }
-  & .cs-portrait canvas { position: absolute; left: 50%; transform: translateX(-50%); max-width: none; margin: 0; object-fit: initial; }
-  /* the whole figure, head to foot, as tall as the stage lets it stand */
-  & .cs-portrait.full canvas { bottom: 3%; height: 95%; width: auto; image-rendering: auto; filter: drop-shadow(0 2px 0 rgba(80, 46, 32, 0.22)); }
-  /* one's own portrait (a bust): filling the frame */
-  & .cs-portrait.bust canvas { bottom: 0; height: 100%; width: auto; image-rendering: auto; filter: drop-shadow(0 2px 0 rgba(80, 46, 32, 0.22)); }
+  & .cs-portrait canvas { position: absolute; left: 50%; transform: translateX(-50%); max-width: none; margin: 0; object-fit: initial; filter: none; }
+  /* the whole figure, head to foot, as tall as the niche lets it stand */
+  & .cs-portrait.full canvas { bottom: 3%; height: 95%; width: auto; image-rendering: auto; }
+  /* one's own portrait (a bust): filling the niche */
+  & .cs-portrait.bust canvas { bottom: 0; height: 100%; width: auto; image-rendering: auto; }
   /* the sprite's head while the layers come */
   & .cs-portrait:not(.full):not(.bust) canvas { top: 50%; bottom: auto; transform: translate(-50%, -50%); width: 96px; height: 96px; image-rendering: pixelated; }
 
-  /* health and food: bars */
-  & .cs-vitals { display: grid; gap: 6px; }
-  & .cs-bar { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; line-height: 1.4; color: var(--ui-muted); }
-  & .cs-bar b { font-size: 12px; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
-  & .cs-bar-track { position: relative; height: 10px; background: #6d4a2e; border: 1px solid var(--ui-frame-dark); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.25); }
-  & .cs-bar-track i { position: absolute; left: 0; top: 0; bottom: 0; transition: width 0.25s steps(6, end); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.18); }
-  & .cs-hp .cs-bar-track i { background: #c8452f; }
-  & .cs-food .cs-bar-track i { background: #d99a2b; }
+  /* health and food: a flat bar each, what it measures drawn before it in the bar's own colour, its number after;
+     side by side where the panel is wide enough for two */
+  & .cs-vitals { flex: 0 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 16px; }
+  & .cs-bar { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; line-height: 24px; color: var(--ui-muted); }
+  & .cs-bar b { font-size: 12px; color: var(--ui-ink); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  & .cs-bar-icon { display: grid; place-items: center; width: 24px; height: 24px; line-height: 0; color: var(--bar); }
+  & .cs-bar-icon svg { display: block; width: 24px; height: 24px; }
+  & .cs-bar-track { position: relative; height: 8px; background: var(--ui-night); border: 0; box-shadow: 0 0 0 1px var(--ui-void); }
+  & .cs-bar-track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar); box-shadow: none; transition: width 0.25s steps(6, end); }
+  & .cs-hp { --bar: #d9523f; }
+  & .cs-food { --bar: var(--ui-gold); }
 
-  /* ---------------------------------------------------------------- the numbers */
-  & .cs-stats { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 2px 2px 0; background: none; border: 0; scrollbar-width: thin; scrollbar-color: var(--ui-wood) transparent; }
-  & .cs-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; font-size: 12px; line-height: 2; color: var(--ui-muted); border-bottom: 1px dotted rgba(154, 107, 60, 0.38); }
-  & .cs-stat:last-child { border-bottom: 0; }
-  & .cs-stat > * { font-size: 12px; }
+  /* the numbers: under a hairline, no title, small, a table read across, three to a row */
+  & .cs-stats { flex: 0 0 auto; align-self: stretch; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--ui-line); background: none; box-shadow: none; overflow: visible; }
+  & .cs-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; padding: 0; font-size: 12px; line-height: var(--stat-row); color: var(--ui-muted); border: 0; }
+  & .cs-stat > * { font-size: 12px; line-height: var(--stat-row); }
+  & .cs-stat > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .cs-stat b { color: var(--ui-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  & .cs-stat:is(.cs-good, .cs-faith) b { color: var(--ui-good); }
+  & .cs-stat:is(.cs-evil, .cs-doubt) b { color: var(--ui-danger); }
 
-  /* the columns' titles */
-  & .inv-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; padding: 0; font-size: 12px; color: var(--ui-frame); letter-spacing: 0.08em; }
-  & .inv-title > span:first-child { display: inline-flex; align-items: baseline; gap: 10px; }
-  & .inv-count { color: var(--ui-muted); letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  & .cs-sheet .inv-title { padding-bottom: 6px; border-bottom: 2px solid var(--inv-line); }
-
-  /* ---------------------------------------------------------------- the pack */
-  & .inv-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; container-type: inline-size; }
-  & .inv-title .purse { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 6px; border: 1px solid var(--inv-line); background: var(--ui-paper-light); color: var(--ui-ink); font-size: 12px; }
-  & .inv-title .purse b { font-size: 12px; font-variant-numeric: tabular-nums; }
-
-  /* the pack's slots as wide as the column lets ten of them be: the belt, the well and the card one width */
-  & .inv-side > * { --pack-slot: clamp(36px, calc((100cqw - 24px - 9 * var(--inv-gap)) / 10), 60px); --pack-width: calc(10 * var(--pack-slot) + 9 * var(--inv-gap) + 24px); }
-  & .inv { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+  /* ---------------------------------------------------------------- what is carried: ten slots to a row */
+  & .inv-side { display: flex; flex-direction: column; gap: 0; min-width: 0; min-height: 0; }
+  & .inv { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
   & .grid-row { display: grid; grid-template-columns: repeat(10, var(--pack-slot)); gap: var(--inv-gap); justify-content: start; }
   & .inv .slot { width: var(--pack-slot); height: var(--pack-slot); min-height: var(--pack-slot); }
-  & .inv .slot canvas { width: calc(var(--pack-slot) * 0.64); height: calc(var(--pack-slot) * 0.64); }
+  & .inv .slot canvas { width: var(--icon); height: var(--icon); }
   & .inv .slot .key { position: absolute; left: 4px; top: 3px; }
   /* a thing's picture in the middle of its slot, worn or carried (its box is the picture, not a line of text) */
   & :is(.inv .slot, .cs .eq-slot) .icon { display: grid; place-items: center; width: 100%; height: 100%; line-height: 0; }
   & :is(.inv .slot, .cs .eq-slot) :is(.icon, .eq-sil) canvas { display: block; }
-  & .cs .eq-slot .eq-sil { display: grid; place-items: center; line-height: 0; }
-  /* what is worn: its slot lit, framed in its quality's colour (a common piece in brass, not the tooltip's grey) */
-  & :is(.cs .eq-slot.has, .inv .slot.gear).q-common { --qc: #b8843f; }
-  & .cs .eq-slot.has {
-    background: radial-gradient(circle at 50% 42%, #fff6dc 0%, #f6dfa8 55%, #e8c27f 100%);
-    border: 2px solid var(--qc, var(--ui-gold));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 0 8px color-mix(in srgb, var(--qc, var(--ui-gold)) 35%, transparent), 0 0 0 1px rgba(80, 46, 32, 0.28), 0 2px 0 rgba(80, 46, 32, 0.18);
-  }
-  & .cs .eq-slot.has:hover { background: radial-gradient(circle at 50% 42%, #fffaf0 0%, #f9e6b8 55%, #edcb8c 100%); }
-  & .inv .slot.gear { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
 
-  /* the toolbar's row: a belt, stitched */
-  & .grid-row.toolbar-row {
-    flex: 0 0 auto; align-self: flex-start; margin: 0; padding: 10px; border: 2px solid #8a5a32;
-    background: linear-gradient(180deg, #a56e3e, #8e5b31);
-    box-shadow: inset 0 0 0 1px rgba(255, 220, 160, 0.25), inset 0 0 0 4px #8e5b31, inset 0 0 0 5px rgba(255, 224, 170, 0.35), 0 2px 0 rgba(80, 46, 32, 0.25);
-  }
-  & .grid-row.toolbar-row .slot { background: #f0cf96; border-color: #6e4424; }
-  & .grid-row.toolbar-row .slot .key { color: #8a5a32; }
+  /* the toolbar's row (the bar it is on the HUD): its keys in gilt, a gilt line along the foot of each slot */
+  & .grid-row.toolbar-row { flex: 0 0 auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  & .grid-row.toolbar-row .slot { box-shadow: inset 0 0 0 1px var(--ui-slot-line), inset 0 -3px 0 var(--ui-gold-deep); }
+  & .grid-row.toolbar-row .slot.gear { box-shadow: inset 0 0 0 1px var(--qc, var(--ui-slot-line)), inset 0 -3px 0 var(--ui-gold-deep); }
+  & .grid-row.toolbar-row .slot:hover { box-shadow: inset 0 0 0 1px var(--ui-gold-dark), inset 0 -3px 0 var(--ui-gold-dark); }
+  & .grid-row.toolbar-row .slot.sel { box-shadow: inset 0 0 0 1px var(--ui-gold-dark), inset 0 -3px 0 var(--ui-gold), 0 0 0 1px var(--ui-void); }
+  & .grid-row.toolbar-row .slot .key { color: var(--ui-gold); }
 
-  /* the rest of the bag: sunk into the page, scrolling on its own when it is longer than the room */
+  /* the rest of the bag: on the paper, scrolling on its own when it is longer than the room */
   & .inv-well {
-    flex: 0 1 auto; min-height: calc(var(--pack-slot) + 24px); overflow-y: auto; overscroll-behavior: contain;
-    align-self: flex-start; display: flex; flex-direction: column; gap: var(--inv-gap);
-    padding: 10px; max-width: 100%;
-    background: var(--inv-well);
-    border: 2px solid var(--inv-line);
-    box-shadow: inset 0 3px 0 rgba(80, 46, 32, 0.12), inset 0 0 0 1px rgba(255, 240, 199, 0.4);
-    scrollbar-width: thin; scrollbar-color: var(--ui-wood) var(--inv-deep);
+    flex: 0 1 auto; min-height: var(--pack-slot); overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: var(--inv-gap); max-width: 100%;
+    padding: 0; background: none; border: 0; box-shadow: none;
+    scrollbar-width: thin; scrollbar-color: var(--ui-line-light) transparent;
   }
-  & .inv-well::-webkit-scrollbar { width: 10px; }
-  & .inv-well::-webkit-scrollbar-track { background: var(--inv-deep); }
-  & .inv-well::-webkit-scrollbar-thumb { background: var(--ui-wood); border: 2px solid var(--inv-deep); }
   & .inv-well .grid-row { flex: 0 0 auto; }
-
-  /* what the hands do: keys and what each does */
-  & .inv-help { flex: 0 0 auto; align-self: flex-start; width: var(--pack-width); max-width: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: auto 0 0; padding: 8px 0 0; border-top: 1px dashed rgba(154, 107, 60, 0.45); color: var(--ui-muted); font-size: 12px; line-height: 1.6; }
-  & .inv-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  & .inv-key kbd { display: inline-block; padding: 0 6px; font: inherit; font-size: 12px; line-height: 1.5; color: var(--ui-ink); background: var(--ui-paper-light); border: 1px solid var(--inv-line); border-bottom-width: 2px; }
-
-  /* the foot: the two buttons, small */
-  & > .ui-window-foot { padding: 8px 18px; gap: 10px; }
-  & > .ui-window-foot button { padding: 4px 14px; font-size: 12px; line-height: 1.6; min-height: 0; }
 }
 
-/* a short window: the slots smaller, the rows closer */
-@media (max-height: 720px) {
-  #menuSheet[data-tab='inventory'] { --inv-slot: 42px; --inv-gap: 5px; }
-  #menuSheet[data-tab='inventory'] > .ui-window-body { padding: 10px 14px; }
-  #menuSheet[data-tab='inventory'] :is(.cs, .cs-sheet) { gap: 8px; padding: 10px; }
-  #menuSheet[data-tab='inventory'] .cs-stat { line-height: 1.7; }
-  #menuSheet[data-tab='inventory'] .inv-side { gap: 8px; }
+/* ------------------------------------------------------------------ room for both: two panels side by side
+   The sheet itself is no window here, only where the two stand (it lets a click through to the dimmed world, which
+   closes the bag as a click beside a window does). Its parts are laid on a grid of its own: the character down the
+   left, the pack's bar over the pack on the right, a frame drawn round those two together; the last row takes up
+   what the character is taller by. A panel taller than the screen scrolls inside itself. */
+@media (min-width: 980px) {
+  #menuSheet[data-tab='inventory'] {
+    display: grid; grid-template-columns: auto auto; grid-template-rows: auto minmax(0, auto) minmax(0, 1fr); column-gap: 12px;
+    width: fit-content; overflow: visible; border: 0; border-image: none; background: none; box-shadow: none; pointer-events: none;
+
+    & > .ui-window-body, & > .ui-window-body > .tab-body, & .inv-wrap { display: contents; }
+    /* each panel in the window's frame */
+    & .cs, &::before {
+      border: 12px solid var(--ui-gold-dark); border-image: url('./assets/window-frame.svg') 12 / 12px / 0 stretch;
+      background: var(--ui-paper-bg); background-clip: padding-box; box-shadow: var(--ui-shadow); pointer-events: auto;
+    }
+    /* (the pack's: drawn round its bar and its slots together) */
+    &::before { content: ''; position: static; inset: auto; grid-column: 2; grid-row: 1 / span 2; width: auto; height: auto; margin: 0; border-radius: 0; opacity: 1; }
+    & .cs { grid-column: 1; grid-row: 1 / span 3; align-self: start; width: calc(24px + 2 * var(--pad) + 2 * var(--eq-slot) + 24px + var(--niche)); max-height: 100%; overflow: hidden; }
+    & > .inv-bar { grid-column: 2; grid-row: 1; margin: 12px 12px 0; pointer-events: auto; }
+    & .inv-side { grid-column: 2; grid-row: 2; margin: 0 12px 12px; padding: var(--pad); pointer-events: auto; }
+    /* the character's bar: a window's head, level with the pack's */
+    & .cs-head { padding: 8px var(--pad); background: var(--ui-head-bg); border-bottom: 2px solid var(--ui-void); box-shadow: inset 0 1px #4d4585, inset 0 -1px var(--ui-gold-deep); }
+    & .cs-body { flex: 1 1 auto; padding: var(--pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ui-line-light) transparent; }
+  }
 }
-/* not wide enough for three: the numbers under the character */
-@media (max-width: 1099px) {
-  #menuSheet[data-tab='inventory'] .inv-wrap { grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-  #menuSheet[data-tab='inventory'] .cs { grid-row: 1; grid-column: 1; }
-  #menuSheet[data-tab='inventory'] .cs-sheet { grid-row: 2; grid-column: 1; max-height: 34vh; }
-  #menuSheet[data-tab='inventory'] .inv-side { grid-row: 1 / span 2; grid-column: 2; }
+/* just room for both: the pack's slots smaller */
+@media (min-width: 980px) and (max-width: 1059px) {
+  #menuSheet[data-tab='inventory'] { --pack-slot: 44px; }
 }
-/* narrow: one column, the page scrolled (as every page is at this width) */
-@media (max-width: 799px) {
-  #menuSheet[data-tab='inventory'] { height: auto; }
-  #menuSheet[data-tab='inventory'] > .ui-window-body { overflow: auto; display: block; }
-  #menuSheet[data-tab='inventory'] .inv-wrap { grid-template-columns: 1fr; grid-template-rows: none; }
-  #menuSheet[data-tab='inventory'] :is(.cs, .cs-sheet, .inv-side) { grid-row: auto; grid-column: auto; max-height: none; }
-  #menuSheet[data-tab='inventory'] .cs-stage { min-height: 260px; }
-  #menuSheet[data-tab='inventory'] .inv-well { overflow: visible; }
+/* a short screen: the body's slots smaller */
+@media (min-width: 980px) and (max-height: 719px) {
+  #menuSheet[data-tab='inventory'] { --eq-slot: 40px; --eq-gap: 5px; --niche: 172px; }
+}
+/* a wide screen: the pictures three times over, the figure taller */
+@media (min-width: 1260px) and (min-height: 740px) {
+  #menuSheet[data-tab='inventory'] { --icon: 48px; --eq-slot: 58px; --eq-gap: 4px; --pack-slot: 64px; --niche: 220px; --pad: 20px; --stat-row: 20px; }
+}
+@media (min-width: 1260px) and (min-height: 820px) {
+  #menuSheet[data-tab='inventory'] { --eq-slot: 64px; --eq-gap: 6px; --niche: 232px; }
+}
+@media (min-width: 1500px) and (min-height: 900px) {
+  #menuSheet[data-tab='inventory'] { --eq-slot: 72px; --eq-gap: 8px; --pack-slot: 68px; --niche: 260px; }
+}
+
+/* ------------------------------------------------------------------ narrow: one window, the page scrolled
+   (as every page is at this width): the pack's bar is its head, the character stands over the pack */
+@media (max-width: 979px) {
+  #menuSheet[data-tab='inventory'] {
+    width: min(640px, 100%);
+    & > .ui-window-body { padding: 14px; scrollbar-gutter: auto; }
+    & > .inv-bar { padding: 8px 12px 8px 14px; }
+    & .inv-wrap { display: block; }
+    & .cs-head { padding: 0 0 10px; }
+    & .cs-doll { width: 100%; max-width: 360px; margin: 0 auto; }
+    & .inv-side { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ui-line); container-type: inline-size; }
+    & .inv-well { overflow: visible; }
+  }
+  /* the pack's slots as wide as its column lets ten be */
+  @container (width < 574px) {
+    #menuSheet[data-tab='inventory'] .inv-side > * { --pack-slot: 44px; }
+  }
+  @container (width < 494px) {
+    #menuSheet[data-tab='inventory'] .inv-side > * { --pack-slot: 38px; }
+  }
+  /* a phone's narrow column, too narrow for ten slots of the least size: the rows wrap at five, each slot as wide as
+     five let it be (the order of the slots is the same, read across) */
+  @container (width < 434px) {
+    #menuSheet[data-tab='inventory'] .inv-side > * { --pack-slot: clamp(40px, calc((100cqw - 4 * var(--inv-gap)) / 5), 64px); }
+    #menuSheet[data-tab='inventory'] .grid-row { grid-template-columns: repeat(5, var(--pack-slot)); }
+  }
+  /* and the numbers two to a row */
+  @container window-body (width < 400px) {
+    #menuSheet[data-tab='inventory'] .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+  }
 }

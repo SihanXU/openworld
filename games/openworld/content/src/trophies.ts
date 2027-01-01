@@ -61,14 +61,14 @@ const T = (kind: string, type: string, sprite: string, slot: string, en: string,
 
 export const TROPHIES: Trophy[] = [
   // the Gelatin's armour: the slimes, soft and quick to mend
-  T('slime/king_slime', 'item/clothing/hat/jellycrown', 'item:hat', 'head', 'Crown of the Slime King', '史莱姆王冠', 'gelatin', BOSS, 3, 120, { def: 2, lifesteal: 1, xpRate: 0.1 }),
+  T('slime/king_slime', 'item/clothing/hat/jellycrown', 'item:crown', 'head', 'Crown of the Slime King', '史莱姆王冠', 'gelatin', BOSS, 3, 120, { def: 2, lifesteal: 1, xpRate: 0.1 }),
   T('slime/water_slime', 'item/clothing/cloak/tidecloak', 'item:cloak', 'shoulders', 'Tideslick Cloak', '潮滑披风', 'gelatin', COMMON, 1, 35, { def: 1, cdr: 0.04 }),
-  T('slime/green_slime', 'item/armor/jerkin/gelhide', 'item:armor', 'body', 'Gelhide Vest', '凝胶软甲', 'gelatin', COMMON, 1, 35, { def: 2 }),
+  T('slime/green_slime', 'item/armor/jerkin/gelhide', 'item:jerkin', 'body', 'Gelhide Vest', '凝胶软甲', 'gelatin', COMMON, 1, 35, { def: 2 }),
   T('slime/fire_slime', 'item/clothing/gloves/emberjelly', 'item:gloves', 'hands', 'Emberjelly Gloves', '焰胶手套', 'gelatin', COMMON, 1, 35, { atk: 1, critDamage: 0.1 }),
   T('slime/spark_slime', 'item/clothing/belt/sparkcord', 'item:belt', 'waist', 'Sparkcord Sash', '电光腰绳', 'gelatin', COMMON, 1, 35, { def: 1, attackHaste: 0.05 }),
   T('slime/frost_slime', 'item/clothing/boots/rimejelly', 'item:boots', 'feet', 'Rimejelly Boots', '霜胶长靴', 'gelatin', COMMON, 1, 35, { def: 1, moveHaste: 0.05 }),
   // the Wild Hunt's armour: beasts and the things of caves and shores
-  T('beast/frost_wolf', 'item/clothing/hood/frostfang', 'item:cloak', 'head', 'Frostfang Hood', '霜牙兜帽', 'wildhunt', ELITE, 5, 45, { def: 1, critChance: 0.03 }),
+  T('beast/frost_wolf', 'item/clothing/hood/frostfang', 'item:hood', 'head', 'Frostfang Hood', '霜牙兜帽', 'wildhunt', ELITE, 5, 45, { def: 1, critChance: 0.03 }),
   T('beast/wolf', 'item/clothing/cloak/wolfpelt', 'item:cloak', 'shoulders', 'Wolfpelt Mantle', '狼皮披肩', 'wildhunt', COMMON, 2, 30, { def: 1, attackHaste: 0.05 }),
   T('crab', 'item/armor/breastplate/carapace', 'item:armor', 'body', 'Carapace Plate', '巨蟹甲壳', 'wildhunt', ELITE, 4, 60, { def: 3 }),
   T('fungus/sporecap', 'item/clothing/hat/sporecap', 'item:hat', 'head', 'Sporecap Hat', '孢子菇帽', undefined, COMMON, 2, 30, { def: 1, luck: 0.03 }),

@@ -1,0 +1,79 @@
+@layer layout {
+/* The trial grounds' panel (trial.ts, docs/trial.md), OpenWorld's own, in the interface's night and gilt (docs/ui.md):
+   the runtime's window, tabs and buttons; here only what the panel lays out itself. */
+.tr-now { flex: 0 0 auto; padding: 1px 8px; font: 400 var(--ui-label)/1.5 var(--ui-font); color: var(--ui-gold-light); background: var(--ui-night); border: 1px solid var(--ui-gold-deep); white-space: nowrap; }
+.tr-page { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
+/* a step's heading: gilt words and a hairline run out to the right */
+.tr-page h3 { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; font: 400 var(--ui-body)/1.4 var(--ui-font); color: var(--ui-gold); }
+.tr-page h3:first-child { margin-top: 0; }
+.tr-page h3::after { content: ''; flex: 1 1 24px; min-width: 24px; height: 1px; background: var(--ui-line); }
+.tr-page .tr-small { margin: 0; font: 400 var(--ui-label)/1.7 var(--ui-font); color: var(--ui-muted); }
+.tr-page > button { align-self: flex-start; }
+
+/* a profession or a path: its picture, its name, a line about it */
+.tr-row { display: grid; gap: 8px; }
+.tr-roles { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.tr-weapons { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tr-weapons .tr-card { min-width: 0; padding: 5px 8px; gap: 8px; white-space: normal; }
+.tr-weapons i { flex: 0 0 32px; height: 32px; image-rendering: pixelated; background-size: 160px 160px; }
+@media (max-width: 840px) {
+  .tr-weapons { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
+}
+.tr-paths { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); }
+.tr-card { justify-content: flex-start; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; text-align: left; }
+.tr-card img { width: 36px; height: 36px; flex: 0 0 36px; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #00000059); }
+.tr-card > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tr-card b { font-size: var(--ui-body); line-height: 1.35; color: inherit; }
+.tr-card small { font: 400 var(--ui-label)/1.5 var(--ui-font); color: var(--ui-muted); }
+.tr-card.on small { color: var(--ui-ink); }
+
+.tr-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; font: 400 var(--ui-control)/1.4 var(--ui-font); }
+.tr-opts label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.tr-opts label.off { opacity: 0.45; cursor: default; }
+.tr-apply { margin-left: auto; }
+.tr-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+
+/* the skill bar: wells, the one being filled in a lit ring */
+.tr-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.tr-slot { position: relative; width: 52px; height: 52px; min-height: 52px; padding: 0; background: var(--ui-well-bg); border: 2px solid var(--ui-void); box-shadow: inset 0 0 0 1px #2a2550, 0 1px 0 var(--ui-line); }
+.tr-slot:hover:not(:disabled) { background: #2c2756; box-shadow: inset 0 0 0 1px var(--ui-gold-dark); }
+.tr-slot.on { border-color: var(--ui-gold-light); background: #332e62; box-shadow: inset 0 0 0 1px var(--ui-gold-dark), 0 0 0 1px var(--ui-void); }
+.tr-slot i { position: absolute; left: 3px; top: 2px; font: 400 12px/1 var(--ui-font); font-style: normal; color: var(--ui-faint); text-shadow: 0 1px var(--ui-void); }
+.tr-slot.on i { color: var(--ui-gold-light); }
+.tr-slot img { width: 40px; height: 40px; image-rendering: pixelated; }
+.tr-actives { display: flex; flex-wrap: wrap; gap: 6px; }
+.tr-skill { gap: 8px; padding: 2px 10px 2px 4px; }
+.tr-skill img { width: 28px; height: 28px; image-rendering: pixelated; }
+/* already on the bar */
+.tr-skill.set { color: var(--ui-gold-light); border-color: var(--ui-gold-dark); }
+.tr-skill em { padding: 0 4px; font: 400 12px/1.5 var(--ui-font); font-style: normal; color: var(--ui-ink-dark); background: var(--ui-gold); }
+
+/* a kind of creature to call */
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; }
+.tr-kind { justify-content: flex-start; gap: 10px; padding: 6px 10px 6px 6px; text-align: left; }
+.tr-kind > span:last-child { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.tr-kind b { font-size: var(--ui-body); line-height: 1.35; color: inherit; }
+.tr-kind small { font: 400 var(--ui-label)/1.5 var(--ui-font); color: var(--ui-muted); }
+.tr-art { display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 48px; overflow: hidden; font: 400 var(--ui-title)/1 var(--ui-font); color: var(--ui-faint); background: var(--ui-well-bg); border: 1px solid var(--ui-void); box-shadow: inset 0 2px #07060f, 0 1px var(--ui-line); }
+.tr-art canvas { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+
+.tr-bosses { display: flex; flex-direction: column; gap: 8px; }
+.tr-boss { display: flex; align-items: center; gap: 16px; padding: 10px 14px; background: var(--ui-card-bg); border: 2px solid var(--ui-void); box-shadow: var(--ui-card-shadow); }
+.tr-boss > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tr-boss b { font-size: var(--ui-body); line-height: 1.35; }
+.tr-boss small { font: 400 var(--ui-label)/1.6 var(--ui-font); color: var(--ui-muted); }
+.tr-boss .tr-moves { color: var(--ui-faint); }
+.tr-boss-acts { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 0 auto; }
+.tr-boss-acts a { font: 400 var(--ui-label)/1.5 var(--ui-font); color: var(--ui-info); text-decoration: none; }
+.tr-boss-acts a:hover { color: var(--ui-gold-light); text-decoration: underline; }
+.tr-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.tr-sheet > footer { justify-content: space-between; font: 400 var(--ui-label)/1.6 var(--ui-font); }
+.tr-note { color: var(--ui-good); }
+.tr-help { color: var(--ui-muted); }
+@container window-body (width < 560px) {
+  .tr-apply { margin-left: 0; }
+  .tr-roles, .tr-paths, .tr-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) { .tr-help { display: none; } }
+}

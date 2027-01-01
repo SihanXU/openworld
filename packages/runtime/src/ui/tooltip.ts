@@ -1,7 +1,9 @@
-// Minecraft's item tooltip: hover an item in the toolbar, the bag, a chest or the crafting panel
-// and a dark purple-bordered box follows the cursor. The name in its rarity's colour; what kind
-// of thing it is; "When held:" with its attack in dark green; what a tool does and what food
-// restores in blue and gold; its traits as purple italic lore; statuses and an owner in red.
+// The item tooltip (after Minecraft's): hover an item in the toolbar, the bag, a chest or the crafting panel and a dark
+// box in a gilt line follows the cursor. The name in its quality's colour (the same its slot is framed in); what kind
+// of thing it is and where it is worn; its numbers in green — a group of lines is told from the next by a gap and by
+// its colour, never by a heading over it (2026-12-15) —; what a tool does and what food restores in blue and gold;
+// its traits as lore in the companion's violet; statuses and an owner in red. The colours are the interface's own
+// (docs/ui.md, tokens.css), a little brighter where a line must read as its element.
 
 import { placeFloating } from './components/floating.ts'
 import type { Frame, ItemInfo, StatusDef } from '@openworld/engine'
@@ -10,20 +12,22 @@ import { esc, gameText, locale, t, tx } from './common.ts'
 
 const L = (en: string, zh: string) => (locale.value === 'zh' ? zh : en)
 
-/** Minecraft's rarity colours, by quality. */
-const QUALITY_COLOR: Record<string, string> = { crude: '#aaaaaa', fine: '#ffff55', masterwork: '#55ffff', vowed: '#c77dff', legendary: '#ff7a59' }
+/** A line's colour by what it says: the interface's palette (tokens.css), as values (a line's colour is set on it). */
+const TIP = { name: '#f4ead2', note: '#a9a1c6', dim: '#857eae', good: '#96d873', bad: '#ff8a70', gold: '#f0b85a', gilt: '#ffe19a', blue: '#86d3ea', lore: '#c6b2ff' } as const
+/** A quality's colour: the one its slot is framed in (polish.css `.slot.gear.q-*`). */
+const QUALITY_COLOR: Record<string, string> = { crude: '#9a94b0', fine: '#5fb0ff', masterwork: '#b98cff', vowed: '#ff7ad6', legendary: '#ff9d3c' }
 /** A worn slot's name (the body's ten, world-model.md §6.8). */
 const SLOT: Record<string, [string, string]> = {
   head: ['head', '头'], body: ['body', '躯干'], feet: ['feet', '脚'], hands: ['hands', '手'], waist: ['waist', '腰'],
   shoulders: ['shoulders', '肩'], neck: ['neck', '颈'], ring: ['finger', '手指'], ear: ['ear', '耳'], weapon: ['main hand', '主手'], arm: ['off hand', '副手'],
 }
 const ELEMENT: Record<string, [string, string, string]> = {
-  fire: ['Fire', '火', '#ff5555'],
-  water: ['Water', '水', '#5555ff'],
-  ice: ['Ice', '冰', '#55ffff'],
-  lightning: ['Lightning', '雷', '#ffff55'],
-  wind: ['Wind', '风', '#55ff55'],
-  earth: ['Earth', '土', '#ffaa00'],
+  fire: ['Fire', '火', '#ff7a5c'],
+  water: ['Water', '水', '#6aa8ff'],
+  ice: ['Ice', '冰', '#8be0f0'],
+  lightning: ['Lightning', '雷', '#ffe066'],
+  wind: ['Wind', '风', '#8ee08a'],
+  earth: ['Earth', '土', '#e0b060'],
 }
 /** What kind of thing it is, by the type's family. */
 const KIND: Record<string, [string, string]> = {
@@ -93,53 +97,53 @@ export function tooltipHtml(it: ItemInfo, ctx: TipContext): string {
   const out: string[] = []
   // the name, in its rarity's colour
   const quality = it.tags.find((g) => g.startsWith('quality:'))?.slice(8)
-  out.push(line(`<span class="tl-icon" data-icon="${esc(it.id)}"></span>${esc(tx(it.name))}`, QUALITY_COLOR[quality ?? ''] ?? '#ffffff', 'name'))
+  out.push(line(`<span class="tl-icon" data-icon="${esc(it.id)}"></span>${esc(tx(it.name))}`, QUALITY_COLOR[quality ?? ''] ?? TIP.name, 'name'))
   // a piece of gear's level (world-model.md §6.8): its main stats grow with it, as with its quality
-  if (typeof p.level === 'number' && typeof p.slot === 'string') out.push(line(L(`Level ${p.level}`, `等级 ${p.level}`), '#aaaaaa'))
+  if (typeof p.level === 'number' && typeof p.slot === 'string') out.push(line(L(`Level ${p.level}`, `等级 ${p.level}`), TIP.note))
   // what a tier is, in the game's words (its texts' `tier:<quality>`: OpenWorld's Vowbound and Stigmatic)
   const tier = quality && gameText(`tier:${quality}`)
-  if (tier) out.push(line(esc(tier), QUALITY_COLOR[quality!] ?? '#ffffff', 'lore'))
+  if (tier) out.push(line(esc(tier), QUALITY_COLOR[quality!] ?? TIP.name, 'lore'))
+  // what kind of thing it is, and where on the body it goes (a weapon's place is the hand that holds it: not said)
   const family = it.type.split('/')[1]
-  if (KIND[family]) out.push(line(L(...KIND[family]), '#aaaaaa'))
-  // when held: the blow it makes (Minecraft's attributes, dark green)
+  const worn = typeof p.slot === 'string' && p.slot !== 'weapon' && SLOT[p.slot] ? L(...SLOT[p.slot]) : ''
+  const kind = [KIND[family] ? L(...KIND[family]) : '', worn].filter(Boolean).join(' · ')
+  if (kind) out.push(line(kind, TIP.note))
+  // its numbers (Minecraft's attributes, green), a group of them after a gap: no heading says when they count —
+  // a weapon's are the blow it makes, a worn piece's what it gives where it is worn
+  const group = (lines: string[]) => lines.length && out.push('<div class="gap"></div>', ...lines)
+  // held: the blow it makes
   const power = typeof p.power === 'number' ? p.power : undefined
   const range = typeof p.range === 'number' ? p.range : 1
   const element = typeof p.element === 'string' ? ELEMENT[p.element] : undefined
-  if (power !== undefined || element) {
-    out.push('<div class="gap"></div>', line(L('When held:', '拿在手上时：'), '#aaaaaa'))
-    if (power !== undefined) out.push(line(` ${ctx.atk + power} ${L('Attack Damage', '攻击伤害')}`, '#00aa00'))
-    if (range > 1) out.push(line(` ${range} ${L('Reach', '攻击距离')}`, '#00aa00'))
-    if (element) out.push(line(` ${L('Element', '元素')}: ${L(element[0], element[1])}`, element[2]))
-  }
+  const numbers: string[] = []
+  if (power !== undefined) numbers.push(line(`${ctx.atk + power} ${L('Attack Damage', '攻击伤害')}`, TIP.good))
+  if ((power !== undefined || element) && range > 1) numbers.push(line(`${range} ${L('Reach', '攻击距离')}`, TIP.good))
+  if (element) numbers.push(line(`${L('Element', '元素')}: ${L(element[0], element[1])}`, element[2]))
   // a weapon's own traits (the legendary arms; a piece worn elsewhere says its own below)
   const pct = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.round(v * 100) : 0)
   const wornElsewhere = typeof p.slot === 'string' && p.slot !== 'weapon'
-  if (!wornElsewhere && pct(p.critChance)) out.push(line(` +${pct(p.critChance)}% ${L('Critical Chance', '暴击率')}`, '#00aa00'))
-  if (pct(p.attackHaste)) out.push(line(` +${pct(p.attackHaste)}% ${L('Attack Speed', '攻击速度')}`, '#00aa00'))
-  if (typeof p.lifesteal === 'number' && p.lifesteal > 0 && !wornElsewhere) out.push(line(` +${p.lifesteal} ${L('Health per hit', '生命/每次命中')}`, '#00aa00'))
+  if (!wornElsewhere && pct(p.critChance)) numbers.push(line(`+${pct(p.critChance)}% ${L('Critical Chance', '暴击率')}`, TIP.good))
+  if (pct(p.attackHaste)) numbers.push(line(`+${pct(p.attackHaste)}% ${L('Attack Speed', '攻击速度')}`, TIP.good))
+  if (typeof p.lifesteal === 'number' && p.lifesteal > 0 && !wornElsewhere) numbers.push(line(`+${p.lifesteal} ${L('Health per hit', '生命/每次命中')}`, TIP.good))
   // worn in the off hand (the arm slot): its defence and block (at most half the blows)
   if (p.slot === 'arm') {
-    out.push('<div class="gap"></div>', line(L('In the off hand:', '装备在副手时：'), '#aaaaaa'))
-    if (typeof p.def === 'number' && p.def > 0) out.push(line(` +${p.def} ${L('Defence', '防御')}`, '#00aa00'))
-    if (pct(p.block)) out.push(line(` ${Math.min(50, pct(p.block))}% ${L('Block Chance', '格挡率')}`, '#00aa00'))
+    if (typeof p.def === 'number' && p.def > 0) numbers.push(line(`+${p.def} ${L('Defence', '防御')}`, TIP.good))
+    if (pct(p.block)) numbers.push(line(`${Math.min(50, pct(p.block))}% ${L('Block Chance', '格挡率')}`, TIP.good))
   }
-  // worn anywhere else on the body: what it gives (a cost in red: the Stigmatic ask something back); in the off hand,
-  // said under the off hand's line above
+  // worn anywhere on the body: what it gives (a cost in red: the Stigmatic ask something back)
   if (typeof p.slot === 'string' && SLOT[p.slot]) {
     const stat = (v: unknown, en: string, zh: string, pctOf = false) => {
       if (typeof v !== 'number' || !v) return
       const n = pctOf ? Math.round(v * 100) : v
-      out.push(line(` ${n > 0 ? '+' : ''}${n}${pctOf ? '%' : ''} ${L(en, zh)}`, n > 0 ? '#00aa00' : '#ff5555'))
+      numbers.push(line(`${n > 0 ? '+' : ''}${n}${pctOf ? '%' : ''} ${L(en, zh)}`, n > 0 ? TIP.good : TIP.bad))
     }
-    if (p.slot !== 'arm') {
-      out.push('<div class="gap"></div>', line(L(`When worn (${SLOT[p.slot][0]}):`, `穿戴在${SLOT[p.slot][1]}时：`), '#aaaaaa'))
-      stat(p.def, 'Defence', '防御')
-    }
+    if (p.slot !== 'arm') stat(p.def, 'Defence', '防御')
     stat(p.atk, 'Attack', '攻击')
     stat(p.xpRate, 'Experience', '经验', true)
   }
+  group(numbers)
   // the traits a Vowbound piece keeps of its vow (and any piece that has them), wherever it is worn or held
-  const trait = (v: unknown, en: string, zh: string) => typeof v === 'number' && v > 0 && out.push(line(` ${L(en, zh)}`, '#c77dff'))
+  const trait = (v: unknown, en: string, zh: string) => typeof v === 'number' && v > 0 && out.push(line(L(en, zh), '#c77dff'))
   const pctv = (v: unknown) => Math.round(Number(v) * 100)
   if (typeof p.slot === 'string' && p.slot !== 'arm' && p.slot !== 'weapon') {
     trait(p.critChance, `+${pctv(p.critChance)}% Critical Chance`, `暴击率 +${pctv(p.critChance)}%`)
@@ -157,14 +161,12 @@ export function tooltipHtml(it: ItemInfo, ctx: TipContext): string {
   const vow = typeof p.vow === 'string' ? game().items.vows?.[p.vow] : undefined
   if (vow) {
     out.push('<div class="gap"></div>', line(`✦ ${esc(L(vow.en, vow.zh))} · ${L('Vow', '誓言')}`, QUALITY_COLOR.vowed))
-    out.push(line(esc(L(vow.text.en, vow.text.zh)), '#d9b8ff', 'lore'))
+    out.push(line(esc(L(vow.text.en, vow.text.zh)), TIP.lore, 'lore'))
   }
   // the small extras it rolled when it was made (engine affixes.ts), named as the world's table of them names them
   const subs = Object.entries(p).filter((kv): kv is [string, number] => kv[0].startsWith('sub:') && typeof kv[1] === 'number' && kv[1] !== 0)
-  if (subs.length) {
-    out.push('<div class="gap"></div>', line(L('Affixes:', '词条：'), '#aaaaaa'))
-    for (const [k, v] of subs) out.push(line(` ${affixLine(k.slice(4), v)}`, '#6cb6ff'))
-  }
+  // (told from its own numbers by their blue)
+  group(subs.map(([k, v]) => line(affixLine(k.slice(4), v), '#6cb6ff')))
   // a creature's own piece: whose it is (the kind whose `trophy` it is)
   if (tags.has('trophy')) {
     const kind = Object.values(ontology().types).find((d) => d.props?.trophy === it.type)
@@ -174,14 +176,14 @@ export function tooltipHtml(it: ItemInfo, ctx: TipContext): string {
   const set = typeof p.set === 'string' ? ontology().sets?.find((s) => s.id === p.set) : undefined
   if (set) {
     const n = ctx.sets?.[set.id] ?? 0
-    out.push('<div class="gap"></div>', line(`◆ ${esc(tx(set.name))} ${L('Set', '套装')} (${n}/${set.pieces})`, '#ffd23f'))
-    for (const b of set.bonuses) out.push(line(` (${b.pieces}) ${esc(tx(b.text))}`, n >= b.pieces ? '#55ff55' : '#777777'))
+    out.push('<div class="gap"></div>', line(`◆ ${esc(tx(set.name))} ${L('Set', '套装')} (${n}/${set.pieces})`, TIP.gilt))
+    for (const b of set.bonuses) out.push(line(`(${b.pieces}) ${esc(tx(b.text))}`, n >= b.pieces ? TIP.good : TIP.dim))
   }
   // a Stigmatic piece's power: one of its kind in the world
   const relic = typeof p.relic === 'string' ? game().items.relics[p.relic] : undefined
   if (relic) {
     out.push('<div class="gap"></div>', line(`✦ ${esc(L(relic.en, relic.zh))} · ${L('Unique', '唯一')}`, QUALITY_COLOR.legendary))
-    out.push(line(esc(L(relic.text.en, relic.text.zh)), '#ffb199', 'lore'))
+    out.push(line(esc(L(relic.text.en, relic.text.zh)), '#ffc09a', 'lore'))
   }
   // an off-hand piece's power (a profession's own: the parrying dagger's, the quiver's …)
   const hand = typeof p.offhand === 'string' ? game().items.offhands?.[p.offhand] : undefined
@@ -199,8 +201,8 @@ export function tooltipHtml(it: ItemInfo, ctx: TipContext): string {
   if (need) {
     const role = professionById()[need]
     const name = role ? L(role.name.en, role.name.zh) : need
-    out.push(line(esc(L(`${name} only`, `${name}专属`)), ctx.profession === need ? '#ffaa00' : '#ff5555'))
-  } else if (family === 'weapon' && hasModule('classes')) out.push(line(L('Common weapon: no profession talents', '通用武器：不受职业天赋加成'), '#aaaaaa'))
+    out.push(line(esc(L(`${name} only`, `${name}专属`)), ctx.profession === need ? TIP.gold : TIP.bad))
+  } else if (family === 'weapon' && hasModule('classes') && ctx.profession) out.push(line(L('Common weapon: no profession talents', '通用武器：不受职业天赋加成'), TIP.note))
   // what it does
   const abilities = ABILITY.filter(([tag]) => tags.has(tag))
   // food: what it restores, with the hunger bar's drumsticks (Minecraft's AppleSkin)
@@ -210,20 +212,20 @@ export function tooltipHtml(it: ItemInfo, ctx: TipContext): string {
   const heal = heals && typeof p.heal === 'number' ? p.heal + 1 : 0
   const eats = tags.has('edible') || tags.has('drinkable')
   if (abilities.length || eats) out.push('<div class="gap"></div>')
-  if (eats && food > 0) out.push(line(`${'<i class="tdrum"></i>'.repeat(Math.ceil(food / 2))} +${food} ${L('Hunger', '饱食度')}`, '#ffaa00'))
-  if (eats && heal > 0) out.push(line(`+${heal} ${L('Health', '生命')}`, '#ff5555'))
-  for (const [, en, zh] of abilities) out.push(line(L(en, zh), '#5555ff'))
+  if (eats && food > 0) out.push(line(`${'<i class="tdrum"></i>'.repeat(Math.ceil(food / 2))} +${food} ${L('Hunger', '饱食度')}`, TIP.gold))
+  if (eats && heal > 0) out.push(line(`+${heal} ${L('Health', '生命')}`, TIP.bad))
+  for (const [, en, zh] of abilities) out.push(line(L(en, zh), TIP.blue))
   for (const text of game().describeItem?.(it) ?? []) out.push(line(esc(tx(text)), '#6cb6ff', 'lore'))
   // traits: the material and what it is like
   const material = it.tags.find((g) => g.startsWith('material:'))?.slice(9)
   const traits = [material && game().items.materials[material] ? L(game().items.materials[material].en, game().items.materials[material].zh) : '', ...it.tags.filter((g) => TRAIT[g]).map((g) => L(...TRAIT[g]))].filter(Boolean)
-  if (traits.length) out.push(line(esc([...new Set(traits)].join(' · ')), '#aa00aa', 'lore'))
+  if (traits.length) out.push(line(esc([...new Set(traits)].join(' · ')), TIP.lore, 'lore'))
   // what has happened to it, and whose it is
   for (const s of it.statuses) {
     const def = ontology().statuses[s] ?? LEARNED_STATUSES.find((d) => d.id === s)
-    out.push(line(esc(def?.name ? tx(def.name) : readable(s)), '#ff5555'))
+    out.push(line(esc(def?.name ? tx(def.name) : readable(s)), TIP.bad))
   }
-  if (typeof p.owner === 'string' && p.owner) out.push(line(esc(L(`Belongs to ${ctx.nameOf(p.owner) ?? p.owner}`, `属于${ctx.nameOf(p.owner) ?? p.owner}`)), '#ff5555'))
+  if (typeof p.owner === 'string' && p.owner) out.push(line(esc(L(`Belongs to ${ctx.nameOf(p.owner) ?? p.owner}`, `属于${ctx.nameOf(p.owner) ?? p.owner}`)), TIP.bad))
   return out.join('')
 }
 

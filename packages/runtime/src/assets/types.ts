@@ -5,8 +5,21 @@
 // file a project takes to its assets/na/. A path that begins with `lsw/` or `own/` is the game's
 // own art instead, under its assets/ (`own/`: what the editor imports).
 
-import type { Mood } from '@openworld/engine'
+import type { Dir, Mood } from '@openworld/engine'
 import type { ReliefPalette } from './relief.ts'
+
+/** Contact point of a bed or seat, in pixels relative to the foot of its tile. */
+export interface FurniturePose {
+  pose: 'lie' | 'sit'
+  x: number
+  y: number
+  /** Fraction of the standing frame visible above the bedding or seat. */
+  reveal?: number
+  scale?: number
+  facing?: Dir
+  /** The seat is seen from behind (a pew facing an altar to the north): the one on it is drawn behind it, its back hiding them. */
+  behind?: boolean
+}
 
 /** A rectangle in an image, in pixels, plus the anchor that sits on the entity's tile. */
 export interface SpriteDef {
@@ -31,13 +44,28 @@ export interface SpriteDef {
 /**
  * How a weapon is seen in the striker's hand for a moment (scene.ts swingWeapon): `sweep`, swept in an arc across the
  * way they face, its picture's point up (a sword); `shoot`, raised, drawn and loosed, its picture pointing up-left (a
- * bow); `point`, raised overhead and brought down to point, its head glinting (a staff). None: the blow alone shows.
+ * bow); `point`, raised overhead and brought down to point, its head glinting (a staff). A `recoil` picture
+ * points right, with its grip at (3, 8) in the 16-pixel square. A seal is held upright.
+ * None: the blow alone shows.
  */
-export type Swing = 'sweep' | 'shoot' | 'point'
+export type Swing = 'sweep' | 'shoot' | 'point' | 'recoil' | 'seal'
 
 /** An item's icon, and a weapon's swing. */
 export interface ItemSpriteDef extends SpriteDef {
   swing?: Swing
+  /** Sound pair for a weapon using the catalogue's standard swing or bolt. */
+  voice?: { release: string; impact: string; after: number; rate?: number }
+  /** Limb colours from shaded to lit. String and arrow move independently. */
+  bow?: [string, string, string]
+  /** At rest, a short blade hangs lower and a long one trails the hip. */
+  carry?: 'knife' | 'blade' | 'staff'
+  /** Muzzle flashes in a single recoil animation. Never extra attacks. */
+  burst?: number
+  /**
+   * The weapon as it is seen in the hand, where its icon is not drawn the way its swing asks (an icon lies on the
+   * diagonal; a sweep turns a picture whose point is up). None: the icon is swung.
+   */
+  hand?: SpriteDef
 }
 
 /** The body slots in the order of the frames of the catalogue's `ui.equipSlots` strip (a second ring is a ring). */
@@ -56,6 +84,8 @@ export interface PrefabDef {
   tw: number
   th: number
   grid: string[]
+  /** Source image pixels per tile (the world still uses 16 pixels per tile). */
+  pixelsPerTile?: number
   /** Terrain id the solid cells get in the engine (default 'wall'). */
   terrain?: string
   /** Drawn as ground (under whoever stands on it: a pool one wades into), not as a wall in front of them. */
@@ -110,6 +140,8 @@ export interface ActorDef {
   /** Optional tint (0xRRGGBB) to recolour a monster for an element variant. */
   tint?: number
   tone?: number
+  /** What rises off it while it stands: motes in a look's colours (render/fx/pixels.ts LOOKS) — a thing of hell, of light. */
+  aura?: string
 }
 
 export interface FxDef {
@@ -127,6 +159,24 @@ export interface FxDef {
   originY?: number
   /** Instantaneous directional beam, stretched over the encounter's locked line at release. */
   beam?: boolean
+}
+
+/** A look a terrain takes at one cell (Catalog.terrainObjectLooks). */
+export interface TerrainLook {
+  terrain: string
+  sprite?: SpriteDef
+  scale?: number
+  /** Other cells' terrains this look holds for: "x,y" → terrain. */
+  when?: Record<string, string>
+}
+
+/** A fixture's look in a theme (Catalog.fixtureThemes). */
+export interface ThemeLook {
+  sprite: SpriteDef
+  lit?: SpriteDef
+  /** its picture facing west */
+  left?: SpriteDef
+  scale?: number
 }
 
 export interface Catalog {
@@ -156,6 +206,19 @@ export interface Catalog {
    */
   terrainObjects: Record<string, SpriteDef[]>
   /**
+   * Sprite replacements for named terrain at individual map cells (map → "x,y" → its look). A cell may list several:
+   * the first whose `terrain` is the cell's and whose `when` holds (each "x,y" listed has that terrain now) is drawn;
+   * one with no `sprite` draws nothing there. None holding, the terrain's own object is drawn.
+   */
+  terrainObjectLooks?: Record<string, Record<string, TerrainLook | TerrainLook[]>>
+  /**
+   * A cell's ground drawn as another terrain's (map → "x,y" → its look) while it is `terrain` and `when` holds: a tree
+   * fallen across a river is a way over it (bridge), its trunk drawn standing in the water (the river drawn under it).
+   */
+  groundLooks?: Record<string, Record<string, { terrain: string; as: string; when?: Record<string, string> }>>
+  /** Map-specific gaps in terrain decoration, applied only while the named terrain is present. */
+  terrainObjectGaps?: Record<string, { terrain: string; cells: [number, number][] }>
+  /**
    * Terrains whose objects sit a little off the grid, never in rows (tall grass, a wood's trees). A terrain's
    * `<id>_inner` objects, where it has them, are drawn where all four of its sides are the same terrain: a wood's heart,
    * a range's high peaks.
@@ -179,9 +242,23 @@ export interface Catalog {
    * Fixtures by sprite key. `variants`: looks picked per thing (by its id); `ground`: drawn flat
    * on the ground, under whatever stands there; `loose`: set a little off the grid, never in rows.
    */
-  fixtures: Record<string, { base: SpriteDef; open?: SpriteDef; lit?: SpriteDef; variants?: SpriteDef[]; ground?: boolean; loose?: boolean; /** Reuse an authored prop at the world's tile scale. */ scale?: number; /** its picture turned east or west (a fence running north-south) */ across?: SpriteDef }>
+  fixtures: Record<string, { base: SpriteDef; open?: SpriteDef; /** open with nothing in it (`open` is with things in) */ emptied?: SpriteDef; lit?: SpriteDef; variants?: SpriteDef[]; /** each variant's own `lit`, in its order */ litVariants?: SpriteDef[]; ground?: boolean; loose?: boolean; /** Reuse an authored prop at the world's tile scale. */ scale?: number; /** its picture turned east or west (a fence running north-south) */ across?: SpriteDef; /** its picture seen from behind, facing north (a bench south of a table) */ back?: SpriteDef }>
   /** Item sprite keys used by the ontology ('item:sword', …) -> 16x16 icon; a weapon's, how it is seen as it strikes (`swing`). */
   items: Record<string, ItemSpriteDef>
+  /** A prop's picture at its authored placement, with optional frames for open and filled containers. */
+  placedSprites?: Record<string, { map: string; x: number; y: number; sprite: SpriteDef; open?: SpriteDef; filled?: SpriteDef; scale?: number; /** its look while it bears a status (the first it bears, in this order) */ statuses?: Record<string, SpriteDef> }>
+  /**
+   * Fixtures drawn by the theme of the map they stand on (assets/themes.ts): a map's theme is the first rule whose
+   * `match` (a regular expression) matches its id; a theme of several, space separated, is the one the map's id picks.
+   * A fixture with a look for it (by its sprite key) is drawn with it, `lit` while it is lit, `left` while it faces west
+   * (a chair turned to the table on its west); one with none as it is. A theme's looks in a list are sets (a table and
+   * its chairs): the map picks one, the same place in every list, so a room's table and chairs match.
+   */
+  fixtureThemes?: { rules: { match: string; theme: string }[]; looks: Record<string, Record<string, ThemeLook | ThemeLook[]>> }
+  /** Posture contact points keyed by authored entity ID or fixture sprite. */
+  furniturePoses?: Record<string, FurniturePose>
+  /** Optional icons for slots and loose items, keyed by sprite with type and itemIconKey overrides. */
+  itemIcons?: Record<string, SpriteDef>
   /** Character looks for NPCs and the player: key -> sheet. */
   characters: Record<string, ActorDef>
   /** NPC role ('farmer', 'guard', …, and 'player') -> character keys that suit it (variety). */
@@ -211,11 +288,27 @@ export interface Catalog {
   /** Each music file's measured loudness (integrated LUFS, `npm run loudness`): every piece is played as loud as the rest. */
   loudness?: Record<string, number>
   sfx: Record<string, string>
+  /** Sound effect keys to load before the first frame for time-critical cues. */
+  preloadSfx?: readonly string[]
   /**
    * People with a portrait of their own (docs/character-art.md), by person id: the dialogue shows it in place of the bust their look
    * composes. None: everyone's portrait is their look's.
    */
   portraits?: Record<string, PortraitSet>
+  /**
+   * The character sheet's backgrounds (docs/ui.md): what stands behind the figure in the bag, by how far the story has
+   * come — the last of the list whose `when` the world's facts hold (`Frame.facts`); one with no `when` is there from
+   * the start. None: the niche's plain ground.
+   */
+  sheetBackgrounds?: SheetBackground[]
+}
+
+/** A picture behind the figure in the character sheet: upright, about three wide to five high, the figure's ground at its foot (it covers the niche, held at the foot). */
+export interface SheetBackground {
+  /** The picture, relative to the pack root (`lsw/Ui/Sheet/<name>.png`). */
+  img: string
+  /** The fact that brings it: shown once the world holds it. None: from the start. */
+  when?: string
 }
 
 /**
@@ -257,6 +350,8 @@ export interface MusicCue {
   rest?: [number, number]
   /** How loud against the others, 0–1 (default 1). */
   volume?: number
+  /** Seconds to crossfade into an ordinary fight (defaults to the director's fight fade). */
+  fightFade?: number
   /** Crossfade in when this place cue is selected, even if the previous piece is still playing. */
   enterImmediately?: boolean
   /** Select versions by time of day only, including through the fallback cue. */

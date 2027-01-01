@@ -9,6 +9,7 @@ import { Kits } from './cast.ts'
 import { encounter, kitFrame, telegraphsOn } from './encounter.ts'
 import { kitGoal } from './kit.ts'
 import { tacticsGoal } from './tactics.ts'
+import { forageGoal } from './forage.ts'
 import { dozeGoal } from './doze.ts'
 import { unleash } from './unleash.ts'
 import { rally } from './rally.ts'
@@ -34,6 +35,7 @@ export const kitsModule: EngineModule = {
     tactics: { paced: true, urgent: true, run: (eng, e, sc) => tacticsGoal(eng, e, sc, 'place') },
     // a minor monster asleep at its kind's hour (doze.ts)
     doze: { paced: true, urgent: true, run: dozeGoal },
+    forage: { paced: true, run: forageGoal },
   },
   effects: { unleash, rally },
   spec: {

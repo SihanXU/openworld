@@ -53,8 +53,10 @@ button.mini { padding: 1px 6px; font-size: 11px; }
 .alert span { display: block; padding: 1px 6px 0; background: #fbf7ea; color: #d8392b; border-radius: 6px; font: 700 17px/1.1 var(--pixel); box-shadow: 0 2px 0 rgba(0,0,0,0.35); transform-origin: 50% 100%; animation: alert-pop 0.9s ease-out forwards; }
 .alert span::after { content: ''; position: absolute; left: 50%; bottom: -4px; margin-left: -4px; border: 4px solid transparent; border-top-color: #fbf7ea; border-bottom: 0; }
 @keyframes alert-pop { 0% { transform: translateY(6px) scale(0.3); } 16% { transform: translateY(-2px) scale(1.25); } 30% { transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-3px); } }
-.floater { position: absolute; left: 0; top: 0; font: 600 14px var(--pixel); color: #fff; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
-.f-weak { font-size: 19px; } .f-resisted { font-size: 11px; opacity: 0.75; } .f-immune { font-size: 12px; opacity: 0.85; }
+/* damage numbers (hud.ts floater): a blow the player lands is the largest, its own loss red; outlined to read on any ground */
+.floater { position: absolute; left: 0; top: 0; font: 700 17px/1 var(--pixel); color: #fff; white-space: nowrap; transform-origin: 50% 100%; text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 0 2px 0 #000, 0 0 4px rgba(0,0,0,0.8); }
+.f-dealt { font-size: 24px; color: #fff4c2; } .f-hurt { font-size: 20px; color: #ff5b4d; }
+.f-weak { font-size: 30px; color: #ffd23f; } .f-resisted { font-size: 14px; opacity: 0.75; } .f-immune { font-size: 14px; opacity: 0.85; }
 .f-fire { color: #ffae5a; } .f-ice { color: #a8ecff; } .f-lightning { color: #fff27a; } .f-water { color: #7ab8ff; } .f-wind { color: #c8f5d8; } .f-earth { color: #d6b27a; } .f-heal { color: #7dff9a; }
 .pending-dots { position: absolute; left: 0; top: 0; font: 600 18px var(--pixel); color: var(--ai); text-shadow: 0 0 6px rgba(240,138,60,0.9); animation: pulse 0.9s infinite; }
 

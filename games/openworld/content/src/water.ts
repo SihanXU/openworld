@@ -1,7 +1,8 @@
-// The Held Ground's water (docs/logs/0004): a well one builds, a barrel that catches the rain, and a sprinkler that waters
-// what grows round it each morning from the water poured into it. What a bucket does at them is the bucket's own (rules.ts
-// use/fill, use/water: a bucket filled from the barrel tells it `draw`, a bucket poured into the sprinkler tells it `pour`);
-// here is what the barrel and the sprinkler do themselves. The well is a water source as any well is.
+// The Held Ground's water (docs/logs/0004): a well one builds, and a sprinkler that waters what grows round it each
+// morning from the water poured into it. What a bucket does at them is the bucket's own (rules.ts use/fill, use/water: a
+// bucket poured into the sprinkler tells it `pour`); here is what the sprinkler does itself, and what a bucket left out in
+// the rain does (docs/logs/0026: the rain barrel this replaced was outdone by the well). The well is a water source as any
+// well is.
 
 import type { Cond, Effect, Rule, Text, Tree } from '@openworld/engine'
 
@@ -12,40 +13,39 @@ const IF = (cond: Cond, then: Tree, otherwise?: Tree): Tree => ({ if: cond, then
 const param = (key: string, value: string): Cond => ({ param: { key, cmp: value } })
 const log = (en: string, zh: string): Effect => ({ op: 'log', text: L(en, zh) })
 
-export const RAIN_BARREL = 'fixture/farm/rain_barrel'
 export const SPRINKLER = 'fixture/farm/sprinkler'
 export const DUG_WELL = 'fixture/water/well/dug'
+/** An hour of rain on a thing out under the sky (its clock `rain`: only lying on the ground; caught up while one is away, from when it was set down). */
+const RAINING: Cond[] = [param('name', 'rain'), { weather: ['rain', 'storm'] }, { outdoors: true }]
 /** How far a sprinkler's spray reaches: two steps (the twelve cells of the diamond round it, emit's `area`). */
 export const SPRINKLER_REACH = 2
 /** What grows and still wants water this stage (life.ts farm/watered answers the sprinkler's notice as it does a Sprinkler's skill). */
 const GROWING_DRY = { type: 'fixture', tags: ['crop', 'growing'], notStatus: ['watered'] }
 
 export const WATER_RULES: Rule[] = [
+  // a bucket left out under the sky in the rain catches it (docs/logs/0026): a draught an hour, up to what it holds — an
+  // empty one becomes a bucket of water with one draught in it; one of milk, or one carried, catches nothing
   rule({
-    id: 'water/rain-barrel',
-    doc: 'A rain barrel out under the sky catches a bucketful in every hour of rain or storm, up to what it holds (three); under a roof, or in the dry, nothing.',
-    host: { type: RAIN_BARREL },
+    id: 'water/rain-bucket-empty',
+    doc: 'An empty bucket lying out under the sky catches a draught in an hour of rain or storm: a bucket of water with one draught in it.',
+    host: { type: 'item/vessel/bucket/empty' },
     on: 'time/period',
     tree: IF(
-      { all: [param('name', 'rain'), { weather: ['rain', 'storm'] }, { outdoors: true }, { prop: { role: 'host', key: 'stored', bounds: { lt: { prop: 'holds', of: 'host' } } } }] },
-      DO({ op: 'addProp', key: 'stored', delta: 1, max: { prop: 'holds', of: 'host' } }, { op: 'vfx', fx: 'splash' }),
+      { all: RAINING },
+      DO({ op: 'transform', into: '@prop:waterType' }, { op: 'setProp', key: 'fill', value: 1 }),
       'inherit',
     ),
   }),
   rule({
-    id: 'water/barrel-draw',
-    doc: 'A rain barrel told a bucket was filled from it (rules.ts use/fill, use/water) has a bucketful less.',
-    host: { type: RAIN_BARREL },
-    on: 'impulse/notify',
-    tree: IF(param('what', 'draw'), DO({ op: 'addProp', key: 'stored', delta: -1, min: 0 }), 'inherit'),
-  }),
-  rule({
-    id: 'water/barrel-look',
-    label: L('Look into {target}', '看看{target}里面'),
-    doc: 'A hand on a rain barrel: how much rain it holds.',
-    host: { type: RAIN_BARREL },
-    on: 'impulse/handle',
-    tree: DO(log('{host} holds {host.stored} of {host.holds} bucketfuls of rain.', '{host}里接了{host.stored}桶雨水（最多{host.holds}桶）。')),
+    id: 'water/rain-bucket',
+    doc: 'A bucket of water not full, lying out under the sky, catches a draught more in an hour of rain or storm, up to what it holds.',
+    host: { type: 'item/vessel/bucket/water' },
+    on: 'time/period',
+    tree: IF(
+      { all: [...RAINING, { prop: { role: 'host', key: 'fill', bounds: { lt: { prop: 'draughts', of: 'host' } } } }] },
+      DO({ op: 'addProp', key: 'fill', delta: 1, max: { prop: 'draughts', of: 'host' } }),
+      'inherit',
+    ),
   }),
   rule({
     id: 'water/sprinkler-morning',

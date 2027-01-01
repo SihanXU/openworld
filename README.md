@@ -119,8 +119,8 @@ alone. `npm run build` produces a static site in `games/openworld/client/dist`.
 | G | Put down, put into a container, give |
 | Space / Q | Attack / dash |
 | X / V | Draw or sheathe your weapon / sneak |
-| 1–0, mouse wheel | Select a toolbar slot (Shift+Tab swaps in the next row of the bag) |
-| Shift+1–6 | Skills |
+| 1–0, mouse wheel | Select a toolbar slot (Shift+R or Shift+wheel swaps in the next row of the bag) |
+| Shift+Tab, then 1–6 | Switch the number keys to the skill bar and cast skills (Shift+Tab again: back to the toolbar) |
 | Tab or I, C, K, U, L, J, M | Bag, crafting, skill tree, skills, quests, codex, world map |
 | B / R | Build mode / rotate |
 | Esc | Menu |
@@ -264,5 +264,5 @@ If you use OpenWorld in your research, please cite:
 - The project's own art (`games/openworld/public/assets/lsw/`): [CC0 1.0](games/openworld/public/assets/lsw/LICENSE.md).
 - Art and audio from [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by Pixel-boy and AAA:
   CC0.
-- Music provided by 喵法自然 (音乐由【喵法自然】提供). Tracks 22, 23 and 26 are used under the [source's music terms](https://www.bilibili.com/video/BV1bgdhBGE9w/).
+- Music provided by 喵法自然 (音乐由【喵法自然】提供), from their collection for *Depersonalization*: tracks 3, 5, 11, 17, 18, 22, 23, 24, 26, 37, 38, 39, 40, 43 and 47, the places' music (docs/music.md §5), used under the [source's music terms](https://www.bilibili.com/video/BV1bgdhBGE9w/).
 - Font: Fusion Pixel, under the SIL Open Font License 1.1 (`packages/runtime/src/fonts/`).

@@ -402,11 +402,11 @@
 /* gear in its slot (common.ts gearFrame, 2026-10-12, after Dungeon Fighter): the icon on a dark ground, no fill of its
    own, framed in its quality's colour, the better ones glowing inward a little */
 .slot.gear { --qc: #e6e2d8; }
-.slot.gear.q-crude { --qc: #8d8d8d; }
-.slot.gear.q-fine { --qc: #4fa8ff; }
-.slot.gear.q-masterwork { --qc: #b779ff; }
-.slot.gear.q-vowed { --qc: #ff6fd0; }
-.slot.gear.q-legendary { --qc: #ff9d2e; }
+.slot.gear.q-crude { --qc: #9a94b0; }
+.slot.gear.q-fine { --qc: #5fb0ff; }
+.slot.gear.q-masterwork { --qc: #b98cff; }
+.slot.gear.q-vowed { --qc: #ff7ad6; }
+.slot.gear.q-legendary { --qc: #ff9d3c; }
 .slot.gear.q-trophy { --qc: #ffd447; }
 .slot.gear, .cs .eq-slot.has.gear {
   background: radial-gradient(circle at 50% 38%, #3d3648 0%, #241f2d 62%, #16131c 100%);

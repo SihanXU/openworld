@@ -148,8 +148,14 @@ export class Story {
     }
     if (c.after && !w.fact(`seen.${c.after}`)) return false
     if (c.near) {
-      const { type, r, status, exact } = c.near
-      const seen = w.entitiesOnMap(pos.map).some((e) => e.place.on === 'tile' && (exact ? e.type === type : e.type.startsWith(type)) && Math.max(Math.abs(e.place.x - pos.x), Math.abs(e.place.y - pos.y)) <= r && (!status || w.hasStatus({ e: e.id }, status)))
+      const { type, r, status, exact, id } = c.near
+      const nearby = id === undefined ? w.entitiesOnMap(pos.map) : [w.get(id)]
+      const seen = nearby.some((e) =>
+        e?.place.on === 'tile' && e.place.map === pos.map &&
+        (exact ? e.type === type : e.type.startsWith(type)) &&
+        Math.max(Math.abs(e.place.x - pos.x), Math.abs(e.place.y - pos.y)) <= r &&
+        (!status || w.hasStatus({ e: e.id }, status)),
+      )
       if (!seen) return false
     }
     if (c.room && !w.roomsOf(pos.map).some((r) => w.hasTag(r, `role:${c.room}`))) return false
@@ -199,6 +205,11 @@ export class Story {
             this.play(d)
             break
           }
+      // A second scene can follow immediately. Wait for a full check with no new scene.
+      if (now && !w.scene && w.story?.pendingDrops) {
+        for (const text of w.story.pendingDrops) w.fx.push({ t: 'log', tone: 'warn', text })
+        delete w.story.pendingDrops
+      }
       if (now) this.lessonTick()
       return
     }

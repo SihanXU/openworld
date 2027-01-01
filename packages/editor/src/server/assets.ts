@@ -21,7 +21,7 @@ export interface AssetFile {
 }
 
 const IMAGES = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
-const SOUNDS = new Set(['.ogg', '.wav', '.mp3'])
+const SOUNDS = new Set(['.ogg', '.wav', '.mp3', '.m4a'])
 export const kindOf = (path: string): AssetKind => (IMAGES.has(extname(path).toLowerCase()) ? 'image' : SOUNDS.has(extname(path).toLowerCase()) ? 'sound' : 'other')
 
 /** A PNG's size, read from its header (none: not a PNG). */

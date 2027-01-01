@@ -1,9 +1,10 @@
 // OpenWorld, the game, as the runtime plays it (packages/runtime/src/game.ts, docs/engine-split.md): its content
 // and catalogue, and the code only this game has: its wilderness, its upgrades of older saves, its dev summons, its
-// own panels (ui/panels.ts: the companion's, the Held Ground's).
+// own panels (ui/panels.ts: the companion's, the Held Ground's, the trial grounds'), and the trial run's acts (trial.ts).
 
 import type { ClientGame } from '@openworld/runtime/src/game.ts'
 import { prepareCreator } from './creator.ts'
+import { forgedIconKey } from './itemIcons.ts'
 import { describeItem, fishingBaitContextAction, fishingRodIconDecoration, vesselIconBadge } from './itemTips.ts'
 import {
   BOON_BY_ID,
@@ -78,6 +79,7 @@ import {
   RANGER_LAYOUT,
   migrateTents,
   HAVEN_LAYOUT,
+  HAVEN_FURNITURE_LAYOUT, migrateHavenFurniture,
   SMITHY_LAYOUT,
   WAYPOINTS_LAYOUT,
   OVERWORLD_LAYOUT,
@@ -85,9 +87,12 @@ import {
   skillsForProfession,
   stationName,
   SHOPS,
+  TRIAL,
   wildChunkFor,
 } from '@openworld-game/content'
 import { CATALOG } from './catalog.ts'
+import { applyTrial, type TrialOp } from './trial.ts'
+import { TRIAL_WEAPON_ART } from './trial-weapons.ts'
 import { PANELS } from './ui/panels.ts'
 
 /**
@@ -109,6 +114,7 @@ const CRAFT_KINDS = [
 export const CLIENT_GAME: ClientGame = {
   creationMechanisms: async (engines) => (await import('./creationMechanisms.ts')).loadCreationMechanisms(engines),
   describeItem,
+  itemIconKey: forgedIconKey,
   itemIconDecoration: (item) => fishingRodIconDecoration(item, FORM_BY_ID),
   itemIconBadge: vesselIconBadge,
   itemContextAction: fishingBaitContextAction,
@@ -140,6 +146,10 @@ export const CLIENT_GAME: ClientGame = {
       { map: 'holy.quarter-5', x: 37, y: 34, hour: 19, stand: [28, 43], zoom: 0.8 },
     ],
     companion: 'lsw/Companion/Fairy/SpriteSheet.png',
+    // the pack's art and music, and 喵法自然's music in the places (their terms ask this line in the game)
+    credit: { en: 'Art & music: Ninja Adventure (CC0) · Music provided by 喵法自然', zh: '美术与音乐：Ninja Adventure（CC0）· 音乐由【喵法自然】提供' },
+    // the trial grounds (docs/trial.md): any profession on any path, any creature or boss, nothing saved
+    trial: { start: TRIAL.start, panel: TRIAL.panel, items: TRIAL_WEAPON_ART, name: { en: 'Trial Grounds', zh: '体验场' }, note: { en: 'Any profession, any monster or boss', zh: '任选职业试技能 · 任意怪物与首领' } },
   },
   // the interface's words about the Ford's own people: the trainer, the fairy who carries the seals' powers
   texts: {
@@ -157,6 +167,11 @@ export const CLIENT_GAME: ClientGame = {
   wild: wildChunkFor,
   async upgrade(game, { index, chunk }) {
     const w = game.engine.world
+    // The tables must be present before the Part One upgrade loads a previously visited whole map.
+    if (!w.fact(HAVEN_FURNITURE_LAYOUT) && w.state.loadedMaps.includes('haven')) {
+      const haven = await chunk('haven')
+      game.engine.author(() => migrateHavenFurniture(game, haven))
+    }
     if (!w.fact(FIRSTLIGHT_LAYOUT)) {
       const [ford, village] = await Promise.all(['ford', 'meadow'].map(chunk))
       game.engine.author(() => migrateFirstlight(game, index, ford, village))
@@ -236,8 +251,10 @@ export const CLIENT_GAME: ClientGame = {
   fresh(game) {
     prepareCreator(game, RECIPES)
     const w = game.engine.world
-    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(FIRSTLIGHT_HOUSES, true), w.setFact(PART_ONE_LAYOUT, true), w.setFact(PROLOGUE_LAYOUT, true), w.setFact(CHAPEL_LAYOUT, true), w.setFact(BOSS_ROOMS_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(COMPANION_NAME, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true), w.setFact(HAVEN_LAYOUT, true), w.setFact(PLOTS_LAYOUT, true), w.setFact(STOCK_LAYOUT, true), w.setFact(STATS_LAYOUT, true), w.setFact(GEAR_LAYOUT, true), w.setFact(VOWS_LAYOUT, true), w.setFact(PROFESSIONS_LAYOUT, true), w.setFact(RANGER_LAYOUT, true)))
+    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(FIRSTLIGHT_HOUSES, true), w.setFact(PART_ONE_LAYOUT, true), w.setFact(PROLOGUE_LAYOUT, true), w.setFact(CHAPEL_LAYOUT, true), w.setFact(BOSS_ROOMS_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(COMPANION_NAME, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true), w.setFact(HAVEN_LAYOUT, true), w.setFact(HAVEN_FURNITURE_LAYOUT, true), w.setFact(PLOTS_LAYOUT, true), w.setFact(STOCK_LAYOUT, true), w.setFact(STATS_LAYOUT, true), w.setFact(GEAR_LAYOUT, true), w.setFact(VOWS_LAYOUT, true), w.setFact(PROFESSIONS_LAYOUT, true), w.setFact(RANGER_LAYOUT, true)))
   },
+  // the trial grounds' acts, for its panel (trial.ts)
+  trial: (game, op) => applyTrial(game, op as TrialOp),
   summon(kit, at, id) {
     const body = createBoss(kit, at, id)
     // the campaign's knight as Chapter 1 sets him (tools quest/chapter1.ts)
@@ -278,6 +295,9 @@ export const CLIENT_GAME: ClientGame = {
   boons: BOON_BY_ID,
   // the companion's panel and the Held Ground's (its steward's: the land, its grounds, its buildings, the stock)
   panels: PANELS,
+  // the skills' shows (src/shows/): what each cast looks like, skill by skill
+  skillShows: () => import('./shows/index.ts').then((m) => m.SKILL_SHOWS),
+  skillAuras: () => import('./shows/auras.ts').then((m) => m.SKILL_AURAS),
   looks: {
     table: LOOK_TABLE,
     slots: LOOK_SLOTS,

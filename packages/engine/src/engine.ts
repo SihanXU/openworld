@@ -13,6 +13,7 @@ import { Seat } from './seat.ts'
 import { Story } from './story.ts'
 import { deriveRecipes } from './recipes.ts'
 import { Behaviour, KERNEL_GOALS } from './behaviour.ts'
+import { canAim, shotFacing, shotPath, shotVector, type ShotVector } from './aim.ts'
 import { plainCombat, weaponOf } from './blows.ts'
 import { Companions } from './companion.ts'
 import { Quests } from './quests.ts'
@@ -929,6 +930,15 @@ export class Engine {
     return this.factionsOf(a).some((f) => (factions[f]?.hostile ?? []).some((h) => theirs.includes(h)))
   }
 
+  /** A passive creature may flee from someone it would never attack. */
+  threatenedBy(a: Entity, b: Entity): boolean {
+    if (this.hostileTo(a, b)) return true
+    const w = this.world
+    const tag = a.ai?.behaviour === 'passive' && w.prop(a, 'fleesFrom')
+    return typeof tag === 'string' && a.id !== b.id && b.place.on === 'tile' && w.isAgent(b) &&
+      w.hasTag(b, tag) && !w.hasStatus({ e: b.id }, 'down')
+  }
+
   /** Where fire burns on a map: lit things and burning things and tiles. */
   fires(map: string): Pos[] {
     const w = this.world
@@ -1767,11 +1777,11 @@ export class Engine {
   // ---------------------------------------------------------------- combat
 
   /** The player attacks with the held item (or bare hands): at a chosen target next to them, or along the facing direction. */
-  playerAttack(target?: Ref, whiff = false, actor?: Id): void {
+  playerAttack(target?: Ref, whiff = false, actor?: Id, aim?: Pos): void {
     const w = this.world
     const p = actor ? w.get(actor)! : w.player
     if (this.busy(p) || !this.ready('atk:' + p.id)) return
-    if (!this.attack(p, target, whiff)) {
+    if (!this.attack(p, target, whiff, aim)) {
       // a weapon that is not one's to fight with (another profession's): said once per press, then the key rests a moment
       const weapon = weaponOf(w, p)!
       const why = this.combat.refuses(p, weapon, 'fight')
@@ -1787,7 +1797,7 @@ export class Engine {
    * outcome. False when it cannot be made: the held weapon belongs to another profession. A `whiff` (the inputs' swing at
    * the air in a fight, design.md §5.2) strikes only a body on its way: never what stands there, never the ground.
    */
-  attack(a: Entity, chosen?: Ref, whiff = false): boolean {
+  attack(a: Entity, chosen?: Ref, whiff = false, aim?: Pos): boolean {
     const w = this.world
     // the weapon in the hand, else the one kept in the main hand (a torch held, the sword still strikes)
     const weapon = weaponOf(w, a)
@@ -1799,9 +1809,9 @@ export class Engine {
     if (!start) return true
     // (one's own side, in a fight: the blow goes past them, a swing at the air)
     if (this.spares(a, chosen)) (chosen = undefined), (whiff = true)
-    const aimed = this.blowAt(a, weapon, range, chosen, whiff)
+    const aimed = this.blowAt(a, weapon, range, chosen, whiff, aim)
     if (!aimed) return true
-    const { target, last } = aimed
+    const { target, last, vector } = aimed
     const victim = target && 'e' in target ? w.get(target.e) : undefined
     if (victim && this.isProtected(victim)) {
       this.refuseProtection(a.id)
@@ -1810,17 +1820,35 @@ export class Engine {
     const base = w.stat(a, 'atk', 1) + (weapon ? w.num(weapon, 'power', 0) : 0)
     // a blow from afar flies: a bolt of its element, or what the weapon looses (its `missile`: a bow's arrow)
     const missile = weapon && w.prop(weapon, 'missile')
+    const dir = vector ? shotFacing(vector) : a.facing ?? 'down'
+    const offset = last && shotVector(start, last)
+    // A diagonal neighbour is legal even for a one-cell melee attack.
+    // Its hit marker must be consumed at that cell, independently of facing.
+    const bearing = offset ?? vector
+    // The projectile stops at the near edge of a large body, but the rule's
+    // hit effect is emitted at its anchor, even on a dodge.
+    const anchor = victim && w.posOf(victim)
+    const hitAt: [number, number] | undefined = anchor && last && (anchor.x !== last.x || anchor.y !== last.y)
+      ? [anchor.x, anchor.y] : undefined
+    const flight = offset ? Math.max(Math.abs(offset[0]), Math.abs(offset[1])) : 0
+    const show = (tint?: string) => {
+      const fx = range > 1 && flight
+        ? `bolt:${tint ?? 'none'}:${dir}:${flight}${typeof missile === 'string' ? `:${missile}` : ''}`
+        : `swing:${dir}`
+      w.fx.push({ t: 'vfx', fx, map: start.map, x: start.x, y: start.y, who: a.id,
+        ...(victim && { target: victim.id }), ...(hitAt && { hitAt }), ...(bearing?.[0] && bearing[1] && { offset: bearing }) })
+    }
     if (!target) {
-      // a swing at the air is seen as one: the blade's arc, the bolt as far as it flies
-      if (whiff) w.fx.push(range > 1 && last ? { t: 'vfx', fx: `bolt:${element ?? 'none'}:${a.facing}:${Math.abs(last.x - start.x) + Math.abs(last.y - start.y)}${typeof missile === 'string' ? `:${missile}` : ''}`, map: start.map, x: start.x, y: start.y, who: a.id } : { t: 'vfx', fx: `swing:${a.facing}`, map: start.map, x: start.x, y: start.y, who: a.id })
+      if (whiff || vector) show(element)
       this.combat.struck(a, undefined, { power: base }, 0, range, true)
       return true
     }
-    if (range > 1 && last && (last.x !== start.x || last.y !== start.y)) w.fx.push({ t: 'vfx', fx: `bolt:${element ?? 'none'}:${a.facing}:${Math.abs(last.x - start.x) + Math.abs(last.y - start.y)}${typeof missile === 'string' ? `:${missile}` : ''}`, map: start.map, x: start.x, y: start.y, who: a.id })
-    else w.fx.push({ t: 'vfx', fx: `swing:${a.facing}`, map: start.map, x: start.x, y: start.y, who: a.id })
     // the attacker's talents shape the blow (combat.ts): its power, a critical; the act carries it
     const before = victim ? w.num(victim, 'hp') : 0
     const strike = this.combat.strike(a, victim, base, range, weapon, true)
+    // A borrowed element belongs to this strike, not the item in the bag.
+    const tint = typeof strike.params?.element === 'string' ? strike.params.element : element
+    show(tint)
     this.act('use', a.id, target, { instrument: weapon ? { e: weapon.id } : null, params: { attack: true, ...strike.params, power: strike.power } })
     this.combat.struck(a, victim, strike, before, range, true)
     // what else the blow lands on (a sweep's sides): each its own blow, of its power alone
@@ -1839,23 +1867,26 @@ export class Engine {
    * else the top of the last cell it reaches; the chosen target when it lies on the way. None when it cannot be made
    * there (the chosen one out of reach, or off the bolt's way). A `whiff` lands only on a body on its way.
    */
-  private blowAt(a: Entity, weapon: Entity | undefined, range: number, chosen?: Ref, whiff = false): { target?: Ref; last?: Pos } | undefined {
+  private blowAt(a: Entity, weapon: Entity | undefined, range: number, chosen?: Ref, whiff = false, aim?: Pos): { target?: Ref; last?: Pos; vector?: ShotVector } | undefined {
     const w = this.world
     const start = w.posOf(a)
     if (!start) return undefined
     const cp = chosen && w.refPos(chosen)
     if (chosen && (!cp || !this.inReach('use', a, chosen, weapon ? { e: weapon.id } : undefined))) return undefined
     const [dx, dy] = DIRS[a.facing ?? 'down']
+    const vector = range > 1 && canAim(w, weapon) ? shotVector(start, aim ?? cp) : undefined
     let target: Ref | undefined
     let last: Pos | undefined
-    for (let i = 1; i <= range; i++) {
-      const x = start.x + dx * i
-      const y = start.y + dy * i
+    const solid = (x: number, y: number) => w.blocked(start.map, x, y, undefined, start.z)
+    for (const { x, y } of shotPath(start, vector ?? [dx, dy], range, solid)) {
       if (!w.inBounds(start.map, x, y)) break
       last = { ...start, x, y }
+      if (vector && cp && cp.x === x && cp.y === y) return { target: chosen, last, vector }
       // a body first, then what stands there and cannot be carried (a blow on the well is a blow on the well)
       // (the ground of a cell is not in the way: a blow goes on to what the cell's top is, where it stops)
       const body = w.actorAt(start.map, x, y, a.id, start.z)
+      // A large actor can fill several cells before the ray reaches its anchor.
+      if (vector && chosen && body?.id === chosen.e) return { target: chosen, last, vector }
       // (one's own side, in a fight, is passed over: the blow goes on to what is beyond them)
       if (body && this.spares(a, body)) continue
       const victim = body ?? (whiff ? undefined : w.entitiesAt(start.map, x, y, start.z).find((e) => !w.isAgent(e) && !w.isPortable(e) && !w.isTerrain(e)))
@@ -1865,6 +1896,9 @@ export class Engine {
       }
       if (w.blocked(start.map, x, y, undefined, start.z)) break
     }
+    // A selected target out of sight is never hit through cover. Show the
+    // blocked shot without redirecting an explicit attack onto a bystander.
+    if (vector && cp) return { last, vector }
     if (!target && last && !whiff) {
       const top = w.cellTop(last.map, last.x, last.y, last.z)
       if (top) target = { e: top.id }
@@ -1877,7 +1911,28 @@ export class Engine {
       else if (onRay && last && d <= Math.abs(last.x - start.x) + Math.abs(last.y - start.y)) (target = chosen), (last = cp)
       else return undefined
     }
-    return { target, last }
+    return { target, last, vector }
+  }
+
+  /** Preview the exact lane of a player shot without rolling damage or
+   * mutating facing. End the guide at the first obstruction or aimed cell. */
+  shotGuide(a: Entity, aim: Pos, chosen?: Ref, shotAt?: Pos): { x: number; y: number; blocked: boolean } | undefined {
+    const w = this.world
+    const weapon = weaponOf(w, a)
+    if (!canAim(w, weapon)) return undefined
+    const range = this.reachOf('use', a, undefined, weapon) ?? 1
+    const from = w.posOf(a)
+    if (!from || range < 2) return undefined
+    const target = this.spares(a, chosen) ? undefined : chosen
+    const ray = this.blowAt(a, weapon, range, target, !target, shotAt ?? aim)
+    if (!ray?.vector) return undefined
+    const end = ray.last ?? from
+    const distance = (p: Pos) => Math.max(Math.abs(p.x - from.x), Math.abs(p.y - from.y))
+    if (target && ray.target?.e === target.e) return { x: end.x, y: end.y, blocked: false }
+    const wanted = w.refPos(target) ?? aim
+    const blocked = distance(end) < distance(wanted)
+    const { x, y } = blocked ? end : wanted
+    return { x, y, blocked }
   }
 
   /**
@@ -1885,13 +1940,13 @@ export class Engine {
    * its sweep's sides land on, each a `use` with `attack` (guilt); a `whiff`, on the body on its way. Nothing is
    * written, nothing rolled.
    */
-  blowGuilt(a: Entity, chosen?: Ref, whiff = false): (Sin & { target: Ref }) | undefined {
+  blowGuilt(a: Entity, chosen?: Ref, whiff = false, aim?: Pos): (Sin & { target: Ref }) | undefined {
     const w = this.world
     const weapon = weaponOf(w, a)
     if (weapon && this.combat.refuses(a, weapon, 'fight')) return undefined
     const range = this.reachOf('use', a, undefined, weapon) ?? 1
     if (this.spares(a, chosen)) (chosen = undefined), (whiff = true)
-    const target = this.blowAt(a, weapon, range, chosen, whiff)?.target
+    const target = this.blowAt(a, weapon, range, chosen, whiff, aim)?.target
     const victim = target && w.get(target.e)
     if (!target || !victim || this.isProtected(victim)) return undefined
     const instrument = weapon ? { e: weapon.id } : null
@@ -2080,26 +2135,30 @@ export class Engine {
     for (const p of w.onto.data.periods ?? []) {
       // a host may keep its own pace (everyProp, paceBy): the period comes on as its pace is each tick
       // (hunger: hungry, or asleep, slower), what it has come carried over a change of pace — never at
-      // once on a change, never a stretch at the old pace after it; the first on the clock's own beat
-      const own = !!p.everyProp || !!p.paceBy || !!p.kept
+      // once on a change, never a stretch at the old pace after it. Placement clocks start when set down.
+      const own = !!p.everyProp || !!p.paceBy || !!p.kept || (typeof p.host !== 'string' && !!p.fromPlacement)
       if (!own && t % p.every !== 0) continue
       // hosts back from away that had the slot of their day that sees to what this clock brings (a meal)
       const tended: Ref[] = []
+      // a slot caught up after an absence: the tick it was due (its event's `at`: the weather of that hour, docs/logs/0025)
+      const due = new Map<Id, number>()
       const comes = (e: Entity): boolean => {
         const every = Math.max(1, Math.round((p.everyProp ? w.num(e, p.everyProp, p.every) : p.every) * this.paceOf(p, e)))
         const k = `${p.name}|${e.id}`
-        // first seen: as far as the clock's own beat has come; then the ticks gone by (a jump of the
-        // clock, a step on the overworld, counts too: one a tick until it has caught up)
-        // how far it has come toward its next: the ticks gone by since, over its interval as its pace is now (kept
-        // with the state, `paces`, so a loaded save keeps its phase)
+        // The saved progress keeps its phase on load. Without it, a placement clock starts afresh;
+        // other clocks join their usual beat. A jump of the clock catches up one slot per tick.
         const paces = (w.state.paces ??= {})
-        let was = paces[k] ?? { done: (((t - 1) % every) + every) % every / every, at: t - 1 }
+        let was = paces[k] ?? (p.fromPlacement
+          ? { done: 0, at: t }
+          : { done: (((t - 1) % every) + every) % every / every, at: t - 1 })
         // back from away past a slot of its day that sees to it (a meal had at home): the time away runs from there
         const fed = p.tendedBy && paces[k] && t - was.at > 1 ? this.wellbeing.tendedSince(e, p.tendedBy, was.at) : undefined
         if (fed !== undefined) (tended.push({ e: e.id }), (was = { done: 0, at: fed }))
         const done = was.done + (t - was.at) / every
         if (done < 1 - 1e-9) return ((paces[k] = { done, at: t }), false)
         paces[k] = { done: Math.max(0, done - 1), at: t }
+        const when = Math.round(t - (done - 1) * every)
+        if (when < t) due.set(e.id, when)
         return true
       }
       const hosts: Ref[] =
@@ -2111,7 +2170,7 @@ export class Engine {
               .filter((e) => (own ? comes(e) : true))
               .map((e) => ({ e: e.id }))
       for (const h of tended) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name, tended: p.tendedBy! }, origin: 'world' })
-      for (const h of hosts) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name }, origin: 'world' })
+      for (const h of hosts) this.offer({ kind: 'time/period', host: h, roles: {}, params: { name: p.name, ...(due.has(h.e) && { at: due.get(h.e)! }) }, origin: 'world' })
     }
   }
 
@@ -2176,7 +2235,9 @@ export class Engine {
   loadChunk(chunk: MapChunk): void {
     const s = this.world.state
     s.maps[chunk.map.id] = chunk.map
-    this.write(() => this.chunks.arrive(chunk))
+    this.write(() => {
+      if (this.chunks.arrive(chunk)) for (const h of this.hooks.afterLoadChunk) h(chunk.map.id)
+    })
     this.mapArrived(chunk.map.id)
     // a map as it was made, or as it was put away (a save leaves its relations out): where it starts, not events
     this.diffMap(chunk.map.id, true)

@@ -99,6 +99,8 @@ export interface ObjectiveDef {
   text: Text
   /** What it points at (aliases): markers on the minimap and the world map, '?' over one to speak to. */
   target?: string | string[]
+  /** A loose item to point to after its original holder is gone, even when a story step confirms pickup. */
+  pickup?: Selector
   /** A person to speak to (a '?' over the target). */
   talk?: boolean
   /** It counts by itself: what the taker holds now, what they fell, a number the story keeps. */
@@ -219,10 +221,15 @@ export interface JournalQuest {
 export interface QuestOffer {
   /** The quest under way's id (a radiant offer) or the definition's (an authored one). */
   ref: string
+  /** The quest's definition (a board that lists only some quests filters by it: docs/logs/0025). */
+  quest?: string
   title: Text
   summary: Text
   giver?: Id
 }
+
+/** A board's offers: all of them, or (a board that lists only some quests) those of the quests it names (docs/logs/0025). */
+export const boardOffers = (offers: QuestOffer[], only?: string[]): QuestOffer[] => (only ? offers.filter((o) => !!o.quest && only.includes(o.quest)) : offers)
 
 /** Where a tracked objective points (a marker). */
 export interface QuestTarget {
@@ -430,9 +437,29 @@ export class Quests {
     const need = o.need ?? 1
     const c = o.count
     if (!c) return undefined
-    if ('carry' in c) return { have: Math.min(need, this.holding(q, this.taker(q), c.carry)), need }
+    if ('carry' in c) {
+      // A successful hand-in already proved these counts. Read the recorded final stage so
+      // older journals work too, without crediting an alternate ending that skipped the errand.
+      if (this.stateOf(q) === 'done') {
+        const last = this.defOf(q)?.stages.find((s) => s.n === q.props?.stage)
+        if (last?.complete) {
+          // 'all' was evaluated before the final stage could reveal any new objectives.
+          const inAll = !o.optional && this.shown(q, o) && !last.show?.includes(o.id)
+          if (this.requiresObjective(last.on, o.id, inAll)) return { have: need, need }
+        }
+      }
+      return { have: Math.min(need, this.holding(q, this.taker(q), c.carry)), need }
+    }
     if ('kill' in c) return { have: Math.min(need, this.w.num(q, `count.${o.id}`)), need }
     return { have: Math.min(need, Number(this.w.fact(c.fact) ?? 0)), need }
+  }
+
+  private requiresObjective(trigger: QuestTrigger | undefined, id: string, inAll: boolean): boolean {
+    if (!trigger) return false
+    if ('objectives' in trigger) return trigger.objectives === 'all' ? inAll : trigger.objectives.includes(id)
+    if ('all' in trigger) return trigger.all.some((t) => this.requiresObjective(t, id, inAll))
+    if ('any' in trigger) return trigger.any.length > 0 && trigger.any.every((t) => this.requiresObjective(t, id, inAll))
+    return false
   }
 
   /** Is an objective done (marked, or its count met)? */
@@ -974,7 +1001,7 @@ export class Quests {
     for (const q of this.all()) {
       const d = this.defOf(q)
       if (!d || this.stateOf(q) !== 'offered') continue
-      out.push({ ref: q.id, title: d.title, summary: this.fill(q, d.summary), giver: this.alias(q, this.giverAlias(d)) })
+      out.push({ ref: q.id, quest: d.id, title: d.title, summary: this.fill(q, d.summary), giver: this.alias(q, this.giverAlias(d)) })
     }
     return out
   }
@@ -1164,6 +1191,7 @@ export class Quests {
 
   /** The class of thing an objective asks one to get (its count's or its trigger's `carry`), when it names a class. */
   private sought(o: ObjectiveDef): Selector | undefined {
+    if (o.pickup) return o.pickup
     const c = o.count && 'carry' in o.count ? o.count.carry : o.on && 'carry' in o.on ? o.on.carry : undefined
     return typeof c === 'object' ? c : undefined
   }

@@ -1,0 +1,164 @@
+/* The older panels' small parts in the one look (docs/ui.md): what was written for wood and parchment — a trainer's
+   cards, the trade's rows, the gifts, the keys, a lesson's key, the corner's badges — said again in night and gilt.
+   Structure stays where it was (game.css); here only colour, type and edge. */
+
+/* words: a note, a warning, a gain */
+.tab-body .muted, .sheet .muted, .cv-settings .muted, .cv-settings small, .cv-credit, .cv-note, .cv-sinfo .muted, .ql-none, .rs-note, .sp-hint, .pf-note, .pf-meta, .gf-count, .gf-secret-title, .ai-custom { color: var(--ui-muted); }
+.ai-custom { font-style: normal; }
+.ai-detect .warn, .ai-own .warn, .rs-price .short, .dname .grudge, .pp-steal, .pp-worn, .pp-deal.worse { color: var(--ui-danger); }
+.ai-own .good, .rs-price .ok, .pf-current, .pp-deal { color: var(--ui-good); }
+.ai-own a, .cv-credit a { color: var(--ui-info); }
+.ai-own input:not([type='radio']), .ai-own select { border-radius: 0; }
+.tab-body .thread { border-left-color: var(--ui-spirit); background: #c6b2ff14; }
+.jtitle { font: 400 var(--ui-body)/1.4 var(--ui-font); color: var(--ui-gold-light); }
+.jpast { color: var(--ui-faint); }
+.cv-sub { font: 400 var(--ui-body)/1.4 var(--ui-font); color: var(--ui-gold); }
+.cv-help { color: var(--ui-ink); background: var(--ui-card-bg); border: 2px solid var(--ui-void); border-radius: 0; box-shadow: var(--ui-card-shadow); font-size: var(--ui-label); }
+.cv-model .cv-skip { border-top: 1px dashed var(--ui-line-light); }
+
+/* a chooser's heading, and a row whose outcome the world has not yet learned */
+.ch-head { margin: 0 0 4px; padding: 2px 10px 4px; font: 400 var(--ui-label)/1.6 var(--ui-font); letter-spacing: 0.12em; color: var(--ui-gold); border-bottom: 1px solid var(--ui-gold-deep); }
+.ch-row.unknown { color: var(--ui-spirit); }
+
+/* the corner's buttons: a count on one, lit when it calls */
+.cbtn .badge { right: -6px; top: -6px; min-width: 16px; height: 16px; padding: 0 3px; font: 400 12px/14px var(--ui-font); color: #fff1e6; background: var(--ui-red); border: 1px solid var(--ui-void); box-shadow: 0 0 0 1px #f39a82; }
+.cbtn .badge.calm { background: var(--ui-slate-light); box-shadow: 0 0 0 1px var(--ui-line-light); }
+.cbtn.flash { background: var(--ui-primary-bg); border-color: var(--ui-void); box-shadow: inset 0 1px #fff3c8, inset 0 -2px #a87428, 0 2px 0 var(--ui-void), 0 0 12px #ffe19a80; }
+.cbtn kbd { left: -4px; bottom: -6px; font: 400 12px/14px var(--ui-font); }
+
+/* a trainer's professions */
+.pf-section { margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--ui-line); }
+.pf-sub { margin: 12px 0 8px; font: 400 var(--ui-body)/1.4 var(--ui-font); color: var(--ui-gold); }
+.pf-card { gap: 14px; align-items: center; padding: 10px 14px; border: 2px solid var(--ui-void); }
+.pf-card.mine { background: var(--ui-selected-bg); border-color: var(--ui-gold); box-shadow: inset 0 1px #8177c4, 0 2px 0 var(--ui-void), 0 0 14px #d8a84e40; }
+.pf-icon { width: 48px; height: 48px; border-radius: 0; background: var(--ui-well-bg); border: 2px solid var(--ui-void); box-shadow: 0 0 0 1px var(--ui-gold-dark); }
+.pf-body b { font: 400 var(--ui-body)/1.4 var(--ui-font); color: var(--ui-gold-light); }
+.pf-doc { margin: 2px 0; color: var(--ui-ink); }
+.pf-current { font: 400 var(--ui-label)/1.6 var(--ui-font); }
+
+/* the skill panel's cards: where a skill is from */
+.sp-card { border: 2px solid var(--ui-void); }
+.sp-card.picked { border-color: var(--ui-gold-light); box-shadow: inset 0 1px #4d4585, 0 0 12px #ffe19a8c; }
+.sp-src { padding: 0 6px; border-radius: 0; font: 400 var(--ui-label)/1.5 var(--ui-font); border: 1px solid var(--ui-line-light); color: var(--ui-muted); background: var(--ui-slate); }
+.sp-src.tree { color: var(--ui-good); background: #1c3320; border-color: #3f7a34; }
+.sp-src.book { color: var(--ui-info); background: #12303c; border-color: #2f6f86; }
+.sp-src.gear { color: var(--ui-gold-light); background: #3a2a10; border-color: var(--ui-gold-dark); }
+.sp-doc { color: var(--ui-muted); }
+.sp-slot.target { box-shadow: inset 0 0 0 1px var(--ui-gold-dark), 0 0 12px #ffe19a8c; }
+
+/* the trade and the pockets */
+.pp-title { margin-bottom: 4px; padding-bottom: 4px; font: 400 var(--ui-body)/1.4 var(--ui-font); color: var(--ui-gold); border-bottom: 1px solid var(--ui-gold-deep); }
+.pp-row { border-bottom: 1px solid var(--ui-line); }
+.pp-price { color: var(--ui-gold-light); }
+.pp-steal, .pp-worn { font: 400 var(--ui-label)/1.5 var(--ui-font); }
+/* how one stands with a person, beside their name */
+.dname .regard { padding: 0 6px; border-radius: 0; font: 400 var(--ui-label)/1.5 var(--ui-font); color: var(--ui-muted); background: var(--ui-slate); border: 1px solid var(--ui-line-light); text-shadow: none; }
+.dname .regard.r-hostile, .dname .regard.r-敌视 { color: var(--ui-danger); background: #3a1a18; border-color: #8a3626; }
+.dname .regard.r-cold, .dname .regard.r-冷淡 { color: var(--ui-info); background: #12303c; border-color: #2f6f86; }
+.dname .regard.r-friendly, .dname .regard.r-友好 { color: var(--ui-good); background: #1c3320; border-color: #3f7a34; }
+.dname .regard.r-close, .dname .regard.r-亲近 { color: var(--ui-gold-light); background: #3a2a10; border-color: var(--ui-gold-dark); }
+.social-status { font: 400 var(--ui-label)/1.5 var(--ui-font); }
+.social-status .ss { padding: 1px 8px; border-radius: 0; color: var(--ui-ink); background: #0a0912cc; border: 1px solid var(--ui-line); text-shadow: none; }
+.social-status .ss.wanted { color: var(--ui-danger); border-color: #8a3626; }
+.social-status .ss.drawn { color: var(--ui-gold-light); border-color: var(--ui-gold-dark); }
+.social-status .ss.sneak { color: var(--ui-info); border-color: #2f6f86; }
+
+/* gifts: what a person holds dear, guessed or known */
+.gf-secret { border: 2px dashed var(--ui-line-light); background: #0d0b1c66; }
+.gf-secret.known { border-style: solid; border-color: var(--ui-gold-dark); background: #d8a84e14; box-shadow: none; }
+.gf-secret .gf-favicon, .gf-riddle { width: 48px; height: 48px; border-radius: 0; background: var(--ui-well-bg); border: 2px solid var(--ui-void); box-shadow: 0 1px var(--ui-line); }
+.gf-riddle { font: 400 var(--ui-title)/1 var(--ui-font); color: var(--ui-faint); }
+.gf-secret-name { font: 400 var(--ui-body)/1.4 var(--ui-font); color: var(--ui-gold-light); }
+.gf-secret-note { color: var(--ui-ink); opacity: 1; }
+.gf-card { border: 2px solid var(--ui-void); }
+.gf-card.fav { border-color: var(--ui-gold); background: var(--ui-card-bg); box-shadow: inset 0 1px #4d4585, 0 2px 0 var(--ui-void), 0 0 12px #d8a84e40; }
+.gf-warmth.w1 { color: var(--ui-faint); }
+.gf-warmth.w2 { color: #e59a86; }
+.gf-warmth.w3 { color: var(--ui-danger); }
+.gf-warmth.fav { color: var(--ui-gold-light); font-size: var(--ui-label); }
+
+/* Options → Keys */
+.keys-page { font-family: var(--ui-font); }
+.keys-page .kp-said { color: var(--ui-gold); }
+.keys-page .kp-row { border-radius: 0; }
+.keys-page .kp-row.changed { background: #d8a84e1f; }
+.keys-page .kp-head { top: 52px; padding-block: 4px; font-weight: 400; color: var(--ui-gold); background: #1b1836; border-bottom: 1px solid var(--ui-gold-deep); }
+.keys-page .kp-bar { background: #1b1836; border-bottom: 1px solid var(--ui-line); }
+.keys-page .kp-state { color: var(--ui-muted); }
+.keys-page .kp-save:not([disabled]) { font-weight: 400; color: var(--ui-ink-dark); background: var(--ui-primary-bg); border-color: var(--ui-void); box-shadow: inset 0 1px #fff3c8, inset 0 -2px #a87428, 0 2px 0 var(--ui-void); text-shadow: 0 1px #ffe9ab; }
+.keys-page .kp-ask { color: var(--ui-ink); background: #d8a84e1f; border: 1px solid var(--ui-gold-dark); border-radius: 0; }
+.keys-page .kp-key { min-height: 28px; padding: 2px 8px; font: 400 var(--ui-label)/1.5 var(--ui-font); border-radius: 0; }
+.keys-page .kp-key.new { box-shadow: inset 0 0 0 1px var(--ui-gold), 0 2px 0 var(--ui-void); color: var(--ui-gold-light); }
+.keys-page .kp-key.asking { color: var(--ui-ink-dark); background: var(--ui-primary-bg); }
+.keys-page .kp-reset { min-height: 28px; padding: 2px 8px; }
+.options input.vol { accent-color: var(--ui-gold); }
+
+/* a lesson's key over what is taught, and the tick when it is done */
+.lesson-key b { padding: 2px 10px; font: 400 var(--ui-body)/1.4 var(--ui-font); color: var(--ui-ink-dark); background: var(--ui-primary-bg); border: 2px solid var(--ui-void); border-radius: 0; box-shadow: inset 0 1px #fff3c8, inset 0 -2px #a87428, 0 3px 0 var(--ui-void), 0 0 14px #ffe19a80; text-shadow: 0 1px #ffe9ab; }
+.lesson-key span { font: 400 var(--ui-label)/1.5 var(--ui-font); color: var(--ui-ink); text-shadow: 1px 0 var(--ui-void), -1px 0 var(--ui-void), 0 1px var(--ui-void), 0 -1px var(--ui-void); }
+.lesson-done { font: 400 var(--ui-cover)/1 var(--ui-font); color: var(--ui-good); text-shadow: 0 4px var(--ui-void), 2px 0 var(--ui-void), -2px 0 var(--ui-void), 0 -2px var(--ui-void); }
+
+/* the dresser's and the creator's figure: a niche under her own light */
+.cr-bust { border-radius: 0; }
+.cr-mood { border-radius: 0; }
+.cr-mood.on { border-color: var(--ui-gold); background: #d8a84e33; }
+.cr-sw { border-radius: 0; border-color: var(--ui-void); }
+.cr-sw.on { outline: 2px solid var(--ui-gold-light); }
+.cr-words { color: var(--ui-muted); }
+
+/* the death screen: the stopped world under a red dusk */
+.death { background: radial-gradient(ellipse at center, #5a0f1273, #12060ce6); }
+.death-cause { font: 400 var(--ui-body)/1.6 var(--ui-font); color: var(--ui-ink); text-shadow: none; }
+.death-note { font: 400 var(--ui-label)/1.7 var(--ui-font); color: var(--ui-muted); }
+
+/* --- over the world: what the HUD says in passing --- */
+/* the zone, under the minimap */
+.minimap canvas { border-radius: 0; box-shadow: 0 0 0 1px var(--ui-void); }
+.mm-zone { left: 0; right: 0; top: calc(100% + 4px); padding: 0 4px; border-radius: 0; font: 400 var(--ui-label)/1.5 var(--ui-font); border: 1px solid var(--ui-void); box-shadow: inset 0 0 0 1px #ffffff14; text-shadow: 0 1px var(--ui-void); }
+.mm-zone.peaceful { color: var(--ui-good); background: #16301ce6; }
+.mm-zone.combat { color: #ffd0c4; background: #5a1f18e6; }
+/* what the hand would do to what is aimed at */
+.vtip { padding: 2px 8px; gap: 0; background: #0a0912c7; border: 1px solid var(--ui-gold-deep); box-shadow: 0 2px 0 #05040b80; }
+.vtip .kl { font: 400 var(--ui-label)/1.7 var(--ui-font); color: var(--ui-ink); text-shadow: 0 1px var(--ui-void); }
+.vtip .kl kbd { font: 400 12px/1.5 var(--ui-font); font-weight: 400; }
+.vtip .kl.unknown { color: var(--ui-spirit); }
+.vtip .kl .q { color: var(--ui-gold-light); font-weight: 400; }
+.vtip .kl.steal { color: var(--ui-danger); }
+.tip { padding: 2px 8px; border-radius: 0; font: 400 var(--ui-label)/1.6 var(--ui-font); color: var(--ui-ink); background: #131127f2; border: 1px solid var(--ui-gold-dark); box-shadow: 0 3px 0 #05040b; }
+/* speech over a head: a slip of ivory paper, the one light thing on the night */
+.bubble { max-width: 252px; padding: 4px 9px 5px; border-radius: 0; font: 400 var(--ui-label)/1.6 var(--ui-font); color: var(--ui-ink-dark); background: var(--ui-ink); border: 2px solid var(--ui-void); box-shadow: inset 0 -2px 0 #d9cba8, 0 2px 0 #05040b80; }
+.bubble::after { left: 50%; bottom: -6px; width: 4px; height: 4px; margin-left: -4px; background: var(--ui-ink); border: 2px solid var(--ui-void); border-top: 0; }
+.alert span { padding: 0 6px; border-radius: 0; font: 400 var(--ui-body)/1.2 var(--ui-font); color: var(--ui-red); background: var(--ui-ink); border: 2px solid var(--ui-void); box-shadow: 0 2px 0 #05040b80; }
+.alert span::after { left: 50%; bottom: -6px; width: 4px; height: 4px; margin-left: -4px; background: var(--ui-ink); border: 2px solid var(--ui-void); border-top: 0; }
+/* a place's name as one comes into it; a boon as it is found */
+.mapname { font: 400 var(--ui-display)/1.2 var(--ui-font); letter-spacing: 0.08em; color: var(--ui-gold-light); text-shadow: 0 3px 0 var(--ui-void), 0 0 18px #000000a6, 0 0 40px #d8a84e59; }
+.boonbanner small { margin-bottom: 8px; font: 400 var(--ui-body)/1.4 var(--ui-font); letter-spacing: 0.22em; color: var(--ui-spirit); text-shadow: 0 2px var(--ui-void), 0 0 12px #a082ffcc; }
+.boonbanner b { font: 400 var(--ui-display)/1.2 var(--ui-font); letter-spacing: 0.08em; color: #fff8ff; text-shadow: 0 3px 0 #3a2460, 0 0 18px #b89cff, 0 0 44px #8f6fd0e6; }
+.learning { padding: 6px 16px; border-radius: 0; font: 400 var(--ui-body)/1.5 var(--ui-font); color: var(--ui-spirit); background: #100e22e6; border: 2px solid var(--ui-void); box-shadow: inset 0 0 0 1px #6b5fb0, 0 3px 0 #05040b, 0 0 18px #aa8cff40; }
+.pending-dots { font: 400 var(--ui-body)/1 var(--ui-font); color: var(--ui-spirit); text-shadow: 0 0 6px #aa8cffe6; }
+.pending-dots.working { padding: 2px 6px; border-radius: 0; background: #0a0912c7; border: 1px solid #6b5fb0; }
+.pending-dots.working i { border-radius: 0; background: var(--ui-spirit); }
+/* a title card and the words on a black screen */
+.card .card-text { font: 400 var(--ui-title)/1.8 var(--ui-font); letter-spacing: 0.04em; color: var(--ui-ink); }
+.card.with-art .card-text { border-radius: 0; background: #0a0912b8; box-shadow: inset 0 0 0 1px var(--ui-gold-deep); }
+.card .dmore { font-size: var(--ui-label); color: var(--ui-gold); }
+.fade #fadeText { font: 400 var(--ui-title)/1.6 var(--ui-font); letter-spacing: 0.08em; color: var(--ui-ink); }
+/* experience: a thin gilt line over the bar, the level on it */
+.xpbar { height: 8px; background: #0d0b1c; border: 2px solid var(--ui-void); border-radius: 0; box-shadow: 0 1px 0 var(--ui-line); }
+.xpbar .fill { background: var(--ui-gold); }
+.xpbar .lv { top: -14px; font: 400 var(--ui-body)/1 var(--ui-font); color: var(--ui-gold-light); text-shadow: 1px 0 var(--ui-void), -1px 0 var(--ui-void), 0 1px var(--ui-void), 0 -1px var(--ui-void), 0 2px var(--ui-void); }
+/* the world map's words */
+.wm-name { font: 400 var(--ui-label)/1.5 var(--ui-font); color: var(--ui-ink); }
+.wm-region { font: 400 var(--ui-title)/1.3 var(--ui-font); color: var(--ui-ink); }
+.wm-region small { font: 400 var(--ui-label)/1.5 var(--ui-font); color: var(--ui-muted); }
+.wm-stone span, .wm-place span { font: 400 var(--ui-label)/1.4 var(--ui-font); }
+.wm-loading { font: 400 var(--ui-body)/1.5 var(--ui-font); color: var(--ui-muted); }
+.wm-map.here { box-shadow: 0 0 0 2px var(--ui-gold), 0 6px 18px #00000080; }
+.build-arrow { font: 400 var(--ui-label)/1 var(--ui-font); }
+/* a shop: its shelves, the purse beside them, a price one cannot meet */
+.shop-head { align-items: flex-end; gap: 12px; margin-bottom: 8px; }
+.shop-head .coins { gap: 6px; padding: 2px 10px 2px 6px; border-radius: 0; font: 400 var(--ui-body)/1.5 var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ui-gold-light); background: #0f0d20; border: 1px solid var(--ui-gold-deep); box-shadow: none; }
+.recipe .need.short, .recipe .station.short { color: var(--ui-danger); }
+/* an empty slot's own mark (a shield where the off hand goes), a quest's mark on the map: at the scale's sizes */
+.slot .ghost, .eq-slot .ghost, .cs .eq-slot .ghost { font-size: var(--ui-body); }
+.wm-quest { font: 400 var(--ui-body)/18px var(--ui-font); color: var(--ui-gold-light); }

@@ -94,6 +94,8 @@ export const SOCIAL: SocialParams = {
       unfed: { type: 'actor/creature/animal', tags: ['livestock'], notStatus: ['fed'] },
       milkable: { type: 'actor/creature/animal/cow', status: ['fed'], notStatus: ['milked'] },
       egg: { type: 'item/food/egg/raw' },
+      // the feed order also milks (an empty bucket from the storehouse) and gathers eggs (docs/logs/0021)
+      milkPail: { type: 'item/vessel/bucket/empty' },
       warehouse: { type: 'fixture/container', props: { capacity: { gt: 0 } } },
       feed: { type: 'item/material/feed' },
       yieldTypeProp: 'yieldType',

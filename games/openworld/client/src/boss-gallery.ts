@@ -9,7 +9,7 @@ import { Hud } from '@openworld/runtime/src/ui/hud.ts'
 import { esc, locale, tx } from '@openworld/runtime/src/ui/common.ts'
 import { skillPng } from '@openworld/runtime/src/ui/skillIcons.ts'
 import { CHALLENGE_LOADOUTS, challengeOutcome, createBossChallenge } from './boss-challenge.ts'
-import { CATALOG } from './catalog.ts'
+import { itemIconFor } from '@openworld/runtime/src/game.ts'
 import { bossPreviewMode, bossPreviewModes, previewBoss, type BossPreviewMode } from '@openworld/runtime/src/boss-preview.ts'
 import { isStripBoss } from '@openworld/runtime/src/assets/bosses.ts'
 import { createBossStudio } from './boss-studio.ts'
@@ -35,7 +35,7 @@ const noop = () => {}
 const hud = new Hud({ select: noop, answer: noop, advance: noop, openJournal: noop, toggleInventory: noop, toggleCraft: noop, toggleOptions: noop, toggleSkills: noop, toggleQuests: noop, toggleSkillPanel: noop, toggleCompanion: noop, toggleBuilding: noop, talk: noop, closeTalk: noop }, (id) => scene.screenOf(id), (x, y) => scene.screenOfTile(x, y))
 hud.paintIcons = (items) => {
   for (const item of items) {
-    const d = CATALOG.items[item.sprite]
+    const d = itemIconFor(item)
     if (!d || !scene.textures?.exists(d.img)) continue
     for (const slot of document.querySelectorAll(`[data-icon="${CSS.escape(item.id)}"]`)) {
       const canvas = document.createElement('canvas'); canvas.width = d.w; canvas.height = d.h

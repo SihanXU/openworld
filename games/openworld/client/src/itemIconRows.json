@@ -1,0 +1,122 @@
+[
+  [
+    "item:sword", "item:katana", "item:scabbard", "item:cross", "item:rosary", "item:parrying_dagger",
+    "item:quiver", "item:tome", "item:dagger", "item:axe", "item:club", "item:mace",
+    "item:warhammer", "item:hammer", "item:spear", "item:bow", "item:wand", "item:staff",
+    "item:pickaxe", "item:shovel", "item:hoe", "item:sickle", "item:rod", "item:broom"
+  ],
+  [
+    "item:helmet", "item:hat", "item:hood", "item:crown", "item:pauldrons", "item:cloak",
+    "item:armor", "item:jerkin", "item:robe", "item:gloves", "item:belt", "item:boots",
+    "item:ring", "item:amulet", "item:earring", "item:key", "item:rope", "item:flint",
+    "item:torch", "item:candle", "item:lantern", "item:waterskin", "item:cup", "item:pot"
+  ],
+  [
+    "item:bucket", "item:bucket_water", "item:bucket_oil", "item:milk", "item:plate", "item:ale",
+    "item:flask", "item:flask_water", "item:flask_oil", "item:wine", "item:cider", "item:fruit_wine",
+    "item:potion_red", "item:potion_green", "item:potion_orange", "item:potion_purple", "item:honey", "item:flour",
+    "item:bread", "item:apple", "item:cheese", "item:pie", "item:berries", "item:mushroom"
+  ],
+  [
+    "item:fish", "item:fish_cooked", "item:meat", "item:meat_cooked", "item:chicken", "item:chicken_cooked",
+    "item:carp", "item:sunfish", "item:perch", "item:catfish", "item:eel", "item:pike",
+    "item:dawnscale", "item:bait", "item:egg", "item:egg_boiled", "item:acorn", "item:apple_seedling",
+    "item:seed", "item:wheat", "item:grass", "item:fertilizer", "item:feed", "item:crate"
+  ],
+  [
+    "item:log", "item:plank", "item:stick", "item:stone", "item:coal", "item:ore",
+    "item:ore_gold", "item:ingot", "item/material/gold_ingot", "item/material/steel_bar", "item:salt", "item:ash",
+    "item:cloth", "item:leather", "item:wool", "item:wax", "item:feather", "item:bone",
+    "item:slime_gel", "item:venom_sac", "item:ectoplasm", "item:gem", "item:shard", "item:coins"
+  ],
+  [
+    "item:carrot", "item:turnip", "item:tomato", "item:pumpkin", "item:parsnip", "item:potato",
+    "item:radish", "item:cauliflower", "item:melon", "item:corn", "item:blueberry", "item:strawberry",
+    "item:pepper", "item:eggplant", "item:sunflower", "item:orchid", "item:sunrose", "item:rose",
+    "item:tulip", "item:herb", "item:flower", "item:bouquet", "item:herb_red", "item:mushroom_blue"
+  ],
+  [
+    "item:carrot_seed", "item:turnip_seed", "item:tomato_seed", "item:pumpkin_seed", "item:parsnip_seed", "item:potato_seed",
+    "item:radish_seed", "item:cauliflower_seed", "item:melon_seed", "item:corn_seed", "item:blueberry_seed", "item:strawberry_seed",
+    "item:pepper_seed", "item:eggplant_seed", "item:sunflower_seed", "item:orchid_seed", "item:sunrose_seed", "item:rose_seed",
+    "item:tulip_seed", "item/seed/herb", "item/seed/berry", "item:loot", "item:bundle", "item/misc/bundle/loose"
+  ],
+  [
+    "item:crown_of_thorns", "item:post_chain", "item:war_drum", "item:novice_scourge", "item:left_banner", "item:surgeon_ledger",
+    "item:offering_register", "item:scale_of_hunger", "item:blue_scarf", "item:granary_key", "item:holy_wood", "item:ferry_coin",
+    "item:jory_kite", "item:holy_lance", "item:oath_thorn", "item:warm_ember", "item:ninth_nail", "item:thornmark",
+    "item/valuable/order_seal", "item/valuable/scallop", "item/valuable/scallop/sworn", "item/document/road_pass", "item/document/proclamation", "item/document/writ_of_relief"
+  ],
+  [
+    "structure:wall", "structure:floor", "structure:stairs", "structure:door", "structure:door_open", "fixture:bed",
+    "item:goblet", "item:book", "item:scroll", "item:letter", "item:map", "item:bell",
+    "item:flute", "item:lute", "item:dice", "item:doll", "item:mirror", "item:skull",
+    "item:quill", "item:ink", "item:soap", "item:firework", "item:bomb", "item:snowball"
+  ],
+  [
+    "item/weapon/blade/dragonsbane", "item/weapon/blade/scimitar", "item/weapon/polearm/halberd", "item/weapon/blade/dagger/nightfang", "item/weapon/blade/dagger/mirrorshard", "item/tool/knife",
+    "item/weapon/ranged/bow/galestring", "item/weapon/ranged/bow/starfall", "item/weapon/magic/staff/emberheart", "item/weapon/magic/staff/rimecrown", "item/tool/lockpick", "item/valuable/band",
+    "item/vessel/flask/holy_water", "item/vessel/waterskin/empty", "item/food/mushroom/roasted", "item/misc/crate_calf", "item/misc/crate_sheep", "item/misc/old_boot",
+    "item/document/skillbook", "item/document/almanac", "item/armor/helmet/wardenhelm", "item/armor/breastplate/stoneheart", "item/clothing/hat/jellycrown", "item/clothing/cloak/tidecloak"
+  ],
+  [
+    "item/armor/jerkin/gelhide", "item/clothing/gloves/emberjelly", "item/clothing/belt/sparkcord", "item/clothing/boots/rimejelly", "item/clothing/hood/frostfang", "item/clothing/cloak/wolfpelt",
+    "item/armor/breastplate/carapace", "item/clothing/hat/sporecap", "item/clothing/gloves/silkspinner", "item/clothing/belt/tuskbelt", "item/clothing/boots/batwing", "item/valuable/amulet/wraithlocket",
+    "item/valuable/earring/gravebell", "item/valuable/ring/bonering", "item/valuable/amulet/rimeheart", "item/valuable/earring/stormspark", "item/valuable/ring/impember", "item/valuable/amulet/cyclopseye",
+    "item/valuable/earring/cindertear", "item/valuable/ring/whelpfang", "item/valuable/ring/ledgerring", "item/valuable/earring/fenlight", "item/valuable/amulet/whiterobe", "item:set/fiveseals/ring"
+  ],
+  [
+    "item:set/watch/head", "item:set/watch/shoulders", "item:set/watch/body", "item:set/watch/hands", "item:set/watch/waist", "item:set/watch/feet",
+    "item:set/thornward/head", "item:set/thornward/shoulders", "item:set/thornward/body", "item:set/thornward/hands", "item:set/thornward/waist", "item:set/thornward/feet",
+    "item:set/ashguard/head", "item:set/ashguard/shoulders", "item:set/ashguard/body", "item:set/ashguard/hands", "item:set/ashguard/waist", "item:set/ashguard/feet",
+    "item:set/ashenwatch/head", "item:set/ashenwatch/shoulders", "item:set/ashenwatch/body", "item:set/ashenwatch/hands", "item:set/ashenwatch/waist", "item:set/ashenwatch/feet"
+  ],
+  [
+    "item:set/redorder/head", "item:set/redorder/shoulders", "item:set/redorder/body", "item:set/redorder/hands", "item:set/redorder/waist", "item:set/redorder/feet",
+    "item:set/lightened/head", "item:set/lightened/shoulders", "item:set/lightened/body", "item:set/lightened/hands", "item:set/lightened/waist", "item:set/lightened/feet",
+    "item:set/blackbalance/head", "item:set/blackbalance/shoulders", "item:set/blackbalance/body", "item:set/blackbalance/hands", "item:set/blackbalance/waist", "item:set/blackbalance/feet",
+    "item:set/fenwalker/head", "item:set/fenwalker/shoulders", "item:set/fenwalker/body", "item:set/fenwalker/hands", "item:set/fenwalker/waist", "item:set/fenwalker/feet"
+  ],
+  [
+    "item:set/reinholder/head", "item:set/reinholder/shoulders", "item:set/reinholder/body", "item:set/reinholder/hands", "item:set/reinholder/waist", "item:set/reinholder/feet",
+    "item:set/elect/head", "item:set/elect/shoulders", "item:set/elect/body", "item:set/elect/hands", "item:set/elect/waist", "item:set/elect/feet",
+    "item:set/whiterobed/head", "item:set/whiterobed/shoulders", "item:set/whiterobed/body", "item:set/whiterobed/hands", "item:set/whiterobed/waist", "item:set/whiterobed/feet",
+    "item:set/wardens/head", "item:set/wardens/shoulders", "item:set/wardens/body", "item:set/wardens/hands", "item:set/wardens/waist", "item:set/wardens/feet"
+  ],
+  [
+    "item:set/curia/head", "item:set/curia/shoulders", "item:set/curia/body", "item:set/curia/hands", "item:set/curia/waist", "item:set/curia/feet",
+    "item:set/pilgrims/head", "item:set/pilgrims/feet", "item:set/pilgrims/waist", "item:set/pilgrims/hands", "item:set/pilgrims/shoulders", "item:set/pilgrims/body",
+    "item:set/fivewounds/neck", "item:set/fivewounds/ear", "item:set/fivewounds/ring", "item:set/hoard/neck", "item:set/hoard/ear", "item:set/hoard/ring",
+    "item:set/grainguild/neck", "item:set/grainguild/ear", "item:set/grainguild/ring", "item:set/restless/neck", "item:set/restless/ear", "item:set/restless/ring"
+  ],
+  [
+    "item:set/vigil/head", "item:set/vigil/shoulders", "item:set/vigil/hands", "item:set/vigil/feet", "item:set/wildwood/head", "item:set/wildwood/shoulders",
+    "item:set/wildwood/feet", "item:set/wildwood/ear", "item:set/pitman/head", "item:set/pitman/hands", "item:set/pitman/waist", "item:set/pitman/feet",
+    "item:set/lashmark/head", "item:set/lashmark/shoulders", "item:set/lashmark/hands", "item:set/lashmark/neck", "item:set/almoner/shoulders", "item:set/almoner/neck",
+    "item:set/almoner/hands", "item:set/almoner/waist", "item:set/tithe/head", "item:set/tithe/shoulders", "item:set/tithe/hands", "item:set/tithe/feet"
+  ],
+  [
+    "item:set/ferryman/shoulders", "item:set/ferryman/neck", "item:set/ferryman/ear", "item:set/ferryman/ring", "item:set/gravelamp/head", "item:set/gravelamp/shoulders",
+    "item:set/gravelamp/hands", "item:set/gravelamp/waist", "item:set/reliquary/head", "item:set/reliquary/body", "item:set/reliquary/hands", "item:set/reliquary/ear",
+    "item:set/chalkstair/shoulders", "item:set/chalkstair/hands", "item:set/chalkstair/waist", "item:set/chalkstair/feet", "item:set/turnedback/head", "item:set/turnedback/shoulders",
+    "item:set/turnedback/feet", "item:set/turnedback/ring", "item:set/lastdoor/head", "item:set/lastdoor/hands", "item:set/lastdoor/waist", "item:set/lastdoor/feet"
+  ],
+  [
+    "item:set/second/head", "item:set/second/shoulders", "item:set/second/feet", "item:set/second/ear", "item:set/fiveseals/waist", "item:set/fiveseals/neck",
+    "item:set/fiveseals/feet", "item:set/fiveseals/ear", "set/matins/head", "set/matins/shoulders", "set/matins/body", "set/matins/hands",
+    "set/matins/waist", "set/matins/feet", "set/matins/ear", "set/matins/neck", "set/matins/ring", "set/matins/weapon",
+    "set/matins/arm", "fixture:well", "fixture:workbench", "fixture:rain_barrel", "fixture:sprinkler", "fixture:millstone"
+  ],
+  [
+    "set/shadowfang/head", "set/shadowfang/shoulders", "set/shadowfang/body", "set/shadowfang/hands", "set/shadowfang/waist", "set/shadowfang/feet",
+    "set/shadowfang/ear", "set/shadowfang/neck", "set/shadowfang/ring", "set/shadowfang/weapon", "set/shadowfang/arm", "fixture:cask",
+    "set/windrunner/head", "set/windrunner/shoulders", "set/windrunner/body", "set/windrunner/hands", "set/windrunner/waist", "set/windrunner/feet",
+    "set/windrunner/ear", "set/windrunner/neck", "set/windrunner/ring", "set/windrunner/weapon", "set/windrunner/arm", "fixture:forge"
+  ],
+  [
+    "set/starweave/head", "set/starweave/shoulders", "set/starweave/body", "set/starweave/hands", "set/starweave/waist", "set/starweave/feet",
+    "set/starweave/ear", "set/starweave/neck", "set/starweave/ring", "set/starweave/weapon", "set/starweave/arm", "fixture:anvil",
+    "set/watercutter/head", "set/watercutter/shoulders", "set/watercutter/body", "set/watercutter/hands", "set/watercutter/waist", "set/watercutter/feet",
+    "set/watercutter/ear", "set/watercutter/neck", "set/watercutter/ring", "set/watercutter/weapon", "set/watercutter/arm", "fixture:beehive"
+  ]
+]

@@ -20,7 +20,35 @@ const param = (key: string, value: string): Cond => ({ param: { key, cmp: value 
 const log = (en: string, zh: string): Effect => ({ op: 'log', text: L(en, zh) })
 
 export const MILLSTONE = 'fixture/machine/millstone'
+export const WATERWHEEL = 'fixture/machine/waterwheel'
 export const CASK = 'fixture/machine/cask'
+/** How long a turned millstone takes over five sheaves (one game hour). */
+export const MILLS_FOR = 600
+/** Wheat a turned millstone grinds at a time, and the flour it makes of them (as by hand: LIFE_RECIPES `mill/flour`). */
+export const MILL_TAKES = 5
+export const MILL_MAKES = 2
+
+/** A millstone is turned by water (docs/logs/0020): a waterwheel right beside it, and water within two steps of it. */
+const turned = (role: 'host' | 'target'): Cond => ({ all: [
+  // A packed or carried stone shares its holder's position, never its power.
+  { not: { any: [{ rel: { role, how: 'in' } }, { rel: { role, how: 'held' } }] } },
+  { count: { role, in: 'area', radius: 1, match: { type: WATERWHEEL }, cmp: { gte: 1 } } },
+  { count: { role, in: 'area', radius: 2, match: { type: 'tile', tags: ['water-source'] }, cmp: { gte: 1 } } },
+] })
+/** A new wheel or ditch wakes nearby stones. Each checks its own hopper and power. */
+export const wakeMills = (radius: number): Effect => ({
+  op: 'emit', impulse: 'notify', to: { area: { radius } }, filter: { type: MILLSTONE }, params: { what: 'mill-power' },
+})
+const resumeMill = IF(
+  { all: [
+    { prop: { role: 'host', key: 'batch', cmp: { gte: MILL_TAKES } } },
+    { not: { has: { role: 'host', status: 'grinding' } } },
+    turned('host'),
+  ] },
+  DO({ op: 'addStatus', status: 'grinding', duration: MILLS_FOR }),
+  'inherit',
+)
+
 /** How long a sealed cask works (two game days). */
 export const BREWS_FOR = 2 * TICKS_PER_DAY
 
@@ -65,8 +93,82 @@ const load = (p: Process): Rule =>
     ),
   })
 
+/** The waterwheel's millstone (docs/logs/0020): wheat put into a turned millstone, which grinds it by itself. */
+const MILL_RULES: Rule[] = [
+  rule({
+    id: 'mill/wheel-placed',
+    doc: 'A wheel set on the ground tells adjacent stones to check for power.',
+    host: { type: WATERWHEEL },
+    on: 'contact/begin',
+    tree: IF(param('how', 'on'), DO(wakeMills(1)), 'inherit'),
+  }),
+  rule({
+    id: 'mill/placed',
+    doc: 'A packed mill stops immediately. Once set up again it can start a fresh hour with its saved wheat.',
+    host: { type: MILLSTONE },
+    on: 'contact/begin',
+    tree: IF({ any: [param('how', 'in'), param('how', 'held')] }, DO({ op: 'removeStatus', status: 'grinding' }),
+      IF(param('how', 'on'), resumeMill, 'inherit')),
+  }),
+  rule({
+    id: 'mill/load-wheat',
+    label: L('Put {instrument} into {target}', '把{instrument}放进{target}'),
+    doc: 'Wheat put into a millstone that a waterwheel turns, with room in its hopper: the millstone is told, and the wheat is gone. A millstone turned by hand takes nothing put into it (its panel grinds); anything else wheat is used on is as before.',
+    host: { type: 'item/material/wheat' },
+    on: 'act/use',
+    tree: IF(
+      { is: { role: 'target', sel: { type: MILLSTONE } } },
+      IF(
+        turned('target'),
+        IF(
+          { prop: { role: 'target', key: 'batch', bounds: { gte: { prop: 'holds', of: 'target' } } } },
+          DO(log('{target}\'s hopper is full.', '{target}的料斗满了。')),
+          DO({ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'load' } }, { op: 'destroy' }, { op: 'vfx', fx: 'dust', at: 'target' }),
+        ),
+        'inherit',
+      ),
+      'inherit',
+    ),
+  }),
+  rule({
+    id: 'mill/load',
+    doc: 'A millstone told wheat was put into it holds one more; with five in it and not already turning, it begins to grind.',
+    host: { type: MILLSTONE },
+    on: 'impulse/notify',
+    tree: IF(
+      param('what', 'load'),
+      IF(
+        { all: [{ not: { has: { role: 'host', status: 'grinding' } } }, { prop: { role: 'host', key: 'batch', cmp: { gte: MILL_TAKES - 1 } } }] },
+        DO({ op: 'addProp', key: 'batch', delta: 1 }, { op: 'addStatus', status: 'grinding', duration: MILLS_FOR }, log('{host} holds {host.batch} of wheat. The stone turns.', '{host}里有{host.batch}份麦子。磨盘转起来了。')),
+        DO({ op: 'addProp', key: 'batch', delta: 1 }, log('{host} holds {host.batch} of wheat.', '{host}里有{host.batch}份麦子。')),
+      ),
+      IF(param('what', 'mill-power'), resumeMill, 'inherit'),
+    ),
+  }),
+  rule({
+    id: 'mill/ground',
+    doc: 'After an hour a powered stone grinds five sheaves into two flour and continues if another batch is ready. Without power it stops and keeps the wheat.',
+    host: { type: MILLSTONE },
+    on: 'time/timer',
+    tree: IF(
+      param('status', 'grinding'),
+      IF(
+        turned('host'),
+        IF(
+          { prop: { role: 'host', key: 'batch', cmp: { gte: 2 * MILL_TAKES } } },
+          DO({ op: 'spawn', type: 'item/material/flour', at: 'host', count: MILL_MAKES }, { op: 'addProp', key: 'batch', delta: -MILL_TAKES }, { op: 'addStatus', status: 'grinding', duration: MILLS_FOR }, { op: 'vfx', fx: 'dust' }, log('{host} has ground two of flour.', '{host}磨出了两份面粉。')),
+          DO({ op: 'spawn', type: 'item/material/flour', at: 'host', count: MILL_MAKES }, { op: 'addProp', key: 'batch', delta: -MILL_TAKES }, { op: 'vfx', fx: 'dust' }, log('{host} has ground two of flour.', '{host}磨出了两份面粉。')),
+        ),
+        DO(),
+      ),
+      'inherit',
+    ),
+  }),
+]
+
 export const PROCESSING_RULES: Rule[] = [
   ...PROCESSES.map(load),
+  ...MILL_RULES,
   rule({
     id: 'cask/load',
     doc: 'A cask told something was put into it holds one more, and what it will make of it.',

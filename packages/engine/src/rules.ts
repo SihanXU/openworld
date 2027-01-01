@@ -98,10 +98,11 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
     const v = roles[c.count.role]
     if (!v) return false
     const adding = c.count.adding ? roles[c.count.adding] : undefined
-    return within(countAt(v, c.count.in, c.count.match, world, { stacks: c.count.stacks, adding }), c.count.cmp, roles, ev)
+    return within(countAt(v, c.count.in, c.count.match, world, { stacks: c.count.stacks, adding, radius: c.count.radius }), c.count.cmp, roles, ev)
   }
   if ('topic' in c) return world.topicFresh(c.topic)
-  if ('weather' in c) return c.weather.includes(world.calendar().weather)
+  // (a clock's event caught up after an absence stands for the hour it was due: the weather then, docs/logs/0025)
+  if ('weather' in c) return c.weather.includes(world.calendar(ev?.kind === 'time/period' && typeof ev.params?.at === 'number' ? ev.params.at : undefined).weather)
   if ('exists' in c) {
     // (read by kind where it names one)
     const pool = c.exists.type ? world.ofType(c.exists.type) : Object.values(world.state.entities)
@@ -143,17 +144,38 @@ export function sameRef(a: View, b: View): boolean {
   return a.ref.e === b.ref.e
 }
 
-/** Things in a role's contents, or lying on its tile besides the role itself (not the ground there), that match a selector. */
+/** The farthest an `area` count looks (as far as an `{area}` emit reaches). */
+export const AREA_RADIUS_MAX = 3
+
+/** The things in the cells around a position within r steps along the grid (not its own cell), their ground included. */
+function aroundIds(world: World, p: { map: string; x: number; y: number; z?: number }, radius: number): string[] {
+  const r = Math.max(1, Math.min(AREA_RADIUS_MAX, Math.floor(radius)))
+  const ids: string[] = []
+  for (let dy = -r; dy <= r; dy++)
+    for (let dx = -r; dx <= r; dx++) {
+      if (Math.abs(dx) + Math.abs(dy) > r || (!dx && !dy) || !world.inBounds(p.map, p.x + dx, p.y + dy)) continue
+      for (const e of world.entitiesAt(p.map, p.x + dx, p.y + dy, p.z ?? 0)) ids.push(e.id)
+    }
+  return ids
+}
+
+/**
+ * Things in a role's contents, or lying on its tile besides the role itself (not the ground there), or lying anywhere
+ * on its map, or in the cells around it (`area`: the ground there too), that match a selector.
+ */
 export function countAt(
   v: View,
-  where: 'contents' | 'tile' | 'map',
+  where: 'contents' | 'tile' | 'map' | 'area',
   match: Selector | undefined,
   world: World,
-  opts?: { stacks?: boolean; adding?: View },
+  opts?: { stacks?: boolean; adding?: View; radius?: number },
 ): number {
   let ids: Iterable<string>
   if (where === 'contents') ids = v.entity?.contents ?? []
-  else {
+  else if (where === 'area') {
+    const p = world.refPos(v.ref)
+    ids = p ? aroundIds(world, p, opts?.radius ?? 1) : []
+  } else {
     const p = world.refPos(v.ref)
     // its cell, or everything lying on its map (in the open: not what is carried or held)
     ids = !p ? [] : where === 'map' ? world.entitiesOnMap(p.map).filter((e) => e.place.on === 'tile').map((e) => e.id) : world.placedAt(p.map, p.x, p.y).map((e) => e.id)

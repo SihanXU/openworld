@@ -101,7 +101,8 @@ test('confirmation traps focus above visible game tabs and restores its owner', 
   expect(await confirmation.evaluate(node => node.contains(document.activeElement))).toBe(true)
   await page.keyboard.press('Escape')
   await expect(confirmation).toHaveCount(0)
-  await expect(page.locator('#sample-window button').first()).toBeFocused()
+  // the window beneath takes the focus back itself: no control of it is ringed until the player asks for one
+  await expect(page.locator('#sample-window')).toBeFocused()
 
   await page.getByRole('button',{name:'Open a confirmation',exact:true}).click()
   for (const key of ['Tab','Tab','Tab','Tab','Shift+Tab','Shift+Tab','Shift+Tab','Shift+Tab']) {

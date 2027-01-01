@@ -51,7 +51,7 @@ export function provokedBy(eng: Engine, e: Entity, o: Entity): boolean {
   return c?.lastHurtBy === o.id && eng.world.state.tick - (c.lastHurtTick ?? -Infinity) < PROVOKED
 }
 
-/** Threat, for a thing with a behaviour: the nearest it would attack in sight, fought (or, passive, fled). */
+/** Threat, for a thing with a behaviour: fight the nearest threat in sight, or flee from it if passive. */
 export function fight(eng: Engine, e: Entity, sc: Scene): boolean {
   const w = eng.world
   const ai = e.ai
@@ -66,7 +66,7 @@ export function fight(eng: Engine, e: Entity, sc: Scene): boolean {
   let best = Infinity
   for (const o of sc.actors) {
     // one veiled in smoke (a Smoke Bomb, actives.ts) is not seen
-    if (o.place.on !== 'tile' || !eng.hostileTo(e, o) || (o.combat?.veilUntil ?? 0) > eng.world.state.tick) continue
+    if (o.place.on !== 'tile' || !eng.threatenedBy(e, o) || (o.combat?.veilUntil ?? 0) > eng.world.state.tick) continue
     const d = Math.abs(o.place.x - x) + Math.abs(o.place.y - y)
     if ((d <= ai.sight || provokedBy(eng, e, o)) && d < best && safe(o.place.x, o.place.y)) (target = o), (best = d)
   }

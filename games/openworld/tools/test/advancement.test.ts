@@ -44,7 +44,7 @@ const slime = (eng: Engine, x: number, y: number, props: Record<string, number> 
 const lost = (eng: Engine, e: Entity) => 200 - eng.world.num(e, 'hp')
 
 describe('the advancements (docs/advancement.md)', () => {
-  it('every profession has two paths or three (at least three active and three passive skills each, one ultimate), a third of five or more on each path, and four more first skills', () => {
+  it('every profession has two paths or three (at least three active and three passive skills each, one ultimate), a third of five or more on each path, and six more first skills', () => {
     for (const prof of SKILL_PROFESSIONS) {
       expect(prof.paths?.map((p) => p.id), prof.id).toEqual(PATHS[prof.id].map((p) => p.id))
       expect(prof.paths!.length, prof.id).toBeGreaterThanOrEqual(2)
@@ -62,7 +62,7 @@ describe('the advancements (docs/advancement.md)', () => {
         expect(third.every((s) => s.branch === 'mastery'), path.id).toBe(true)
       }
       expect(prof.mastery?.name).toEqual(MASTERIES[prof.id].name)
-      expect(ADVANCEMENT_SKILLS.filter((s) => s.profession === prof.id && s.branch === 'profession')).toHaveLength(4)
+      expect(ADVANCEMENT_SKILLS.filter((s) => s.profession === prof.id && s.branch === 'profession')).toHaveLength(6)
     }
     // every requirement is a skill of the same profession, learnable wherever the skill is
     for (const s of ADVANCEMENT_SKILLS)
@@ -79,11 +79,11 @@ describe('the advancements (docs/advancement.md)', () => {
     for (const path of ['necromancer', 'shadowdancer', 'demonhunter']) expect(thirdOf(assassin, path)?.doc, path).not.toEqual(MASTERIES.assassin.doc)
     expect(branchesForProfession('assassin', 'necromancer').find((b) => b.id === 'mastery')?.name.zh).toBe('地狱支配者')
     const thirdOn = (path: string) => skillsForProfession('assassin', path).filter((s) => s.tier === 3).map((s) => s.id)
-    expect(thirdOn('necromancer')).toEqual(['hell-pact', 'hell-guard', 'pestilence', 'soul-harvest', 'plague-lord', 'gate-of-the-styx', 'dominion-of-hell'])
-    expect(thirdOn('shadowdancer')).toEqual(['lethality', 'shadow-double', 'ghost', 'fade', 'shadow-double-plus', 'assassinate', 'shadow-lord'])
-    expect(thirdOn('demonhunter')).toEqual(['exorcist', 'death-mark', 'hunters-sanctum', 'death-mark-plus', 'undying-hunt', 'ghost-howl', 'hex-plague'])
-    // every path of the assassin twelve skills on two arms
-    for (const path of ['necromancer', 'shadowdancer', 'demonhunter']) expect(skillsForProfession('assassin', path).filter((s) => s.path === path && !s.tier), path).toHaveLength(12)
+    expect(thirdOn('necromancer')).toEqual(['hell-pact', 'hell-guard', 'pestilence', 'soul-harvest', 'plague-lord', 'gate-of-the-styx', 'dominion-of-hell', 'soul-siphon'])
+    expect(thirdOn('shadowdancer')).toEqual(['lethality', 'shadow-double', 'ghost', 'fade', 'shadow-double-plus', 'assassinate', 'shadow-lord', 'phantom-flurry'])
+    expect(thirdOn('demonhunter')).toEqual(['exorcist', 'death-mark', 'hunters-sanctum', 'death-mark-plus', 'undying-hunt', 'ghost-howl', 'hex-plague', 'wailing-host'])
+    // every path of the assassin fourteen skills (twelve on two arms, two more: 2026-12-25)
+    for (const path of ['necromancer', 'shadowdancer', 'demonhunter']) expect(skillsForProfession('assassin', path).filter((s) => s.path === path && !s.tier), path).toHaveLength(14)
   })
 
   it('the mage\'s paths are the three elements\', each with a third of its own — Everwinter, Worldfire, Wrath of Heaven', () => {
@@ -91,10 +91,10 @@ describe('the advancements (docs/advancement.md)', () => {
     expect(mage.paths!.map((p) => [p.id, textOf(p.name, 'zh'), p.third && textOf(p.third.name, 'zh')])).toEqual([['cryomancer', '霜术师', '永冬'], ['pyromancer', '炎术师', '劫火'], ['stormcaller', '雷术师', '天罚']])
     expect(branchesForProfession('mage', 'stormcaller').find((b) => b.id === 'mastery')?.name.zh).toBe('天罚')
     const thirdOn = (path: string) => skillsForProfession('mage', path).filter((s) => s.tier === 3).map((s) => s.id)
-    expect(thirdOn('cryomancer')).toEqual(['heart-of-winter', 'glacier', 'cold-wave', 'frostbite', 'cold-wave-plus', 'endless-winter', 'still-time'])
-    expect(thirdOn('pyromancer')).toEqual(['kalpa-heart', 'immolate', 'scorched-earth', 'burnout', 'scorched-earth-plus', 'worldfire', 'all-is-kindling'])
-    expect(thirdOn('stormcaller')).toEqual(['heavens-might', 'judgement-bolt', 'thunder-shroud', 'thunderstrike', 'thunder-shroud-plus', 'wrath-of-heaven', 'storm-unending'])
-    for (const path of ['cryomancer', 'pyromancer', 'stormcaller']) expect(skillsForProfession('mage', path).filter((s) => s.path === path && !s.tier), path).toHaveLength(12)
+    expect(thirdOn('cryomancer')).toEqual(['heart-of-winter', 'glacier', 'cold-wave', 'frostbite', 'cold-wave-plus', 'endless-winter', 'still-time', 'absolute-zero'])
+    expect(thirdOn('pyromancer')).toEqual(['kalpa-heart', 'immolate', 'scorched-earth', 'burnout', 'scorched-earth-plus', 'worldfire', 'all-is-kindling', 'phoenix-flight'])
+    expect(thirdOn('stormcaller')).toEqual(['heavens-might', 'judgement-bolt', 'thunder-shroud', 'thunderstrike', 'thunder-shroud-plus', 'wrath-of-heaven', 'storm-unending', 'lightning-rod'])
+    for (const path of ['cryomancer', 'pyromancer', 'stormcaller']) expect(skillsForProfession('mage', path).filter((s) => s.path === path && !s.tier), path).toHaveLength(14)
     // (no skill of the mage is the old shared mastery's any more)
     expect(SKILLS.filter((s) => s.profession === 'mage' && s.tier === 3 && !s.path)).toEqual([])
   })
@@ -104,10 +104,10 @@ describe('the advancements (docs/advancement.md)', () => {
     expect(ranger.paths!.map((p) => [p.id, textOf(p.name, 'zh'), p.third && textOf(p.third.name, 'zh')])).toEqual([['hunter', '猎人', '森海飞霞'], ['sharpshooter', '狙击手', '鹰眼'], ['skirmisher', '漫游射手', '天空之翼']])
     expect(branchesForProfession('ranger', 'skirmisher').find((b) => b.id === 'mastery')?.name.zh).toBe('天空之翼')
     const thirdOn = (path: string) => skillsForProfession('ranger', path).filter((s) => s.tier === 3).map((s) => s.id)
-    expect(thirdOn('hunter')).toEqual(['greenwood-heart', 'the-pack', 'hunting-net', 'feral-instinct', 'hunting-net-plus', 'dawn-flight', 'lord-of-the-hunt'])
-    expect(thirdOn('sharpshooter')).toEqual(['hawks-sight', 'sunpiercer', 'sight-lock', 'still-as-stone', 'sight-lock-plus', 'one-shot', 'unblinking'])
-    expect(thirdOn('skirmisher')).toEqual(['sky-heart', 'wingbeat', 'flying-feathers', 'ride-the-wind', 'flying-feathers-plus', 'falling-feathers', 'sky-walker'])
-    for (const path of ['hunter', 'sharpshooter', 'skirmisher']) expect(skillsForProfession('ranger', path).filter((s) => s.path === path && !s.tier), path).toHaveLength(12)
+    expect(thirdOn('hunter')).toEqual(['greenwood-heart', 'the-pack', 'hunting-net', 'feral-instinct', 'hunting-net-plus', 'dawn-flight', 'lord-of-the-hunt', 'rootsnare'])
+    expect(thirdOn('sharpshooter')).toEqual(['hawks-sight', 'sunpiercer', 'sight-lock', 'still-as-stone', 'sight-lock-plus', 'one-shot', 'unblinking', 'skyfall'])
+    expect(thirdOn('skirmisher')).toEqual(['sky-heart', 'wingbeat', 'flying-feathers', 'ride-the-wind', 'flying-feathers-plus', 'falling-feathers', 'sky-walker', 'swoop'])
+    for (const path of ['hunter', 'sharpshooter', 'skirmisher']) expect(skillsForProfession('ranger', path).filter((s) => s.path === path && !s.tier), path).toHaveLength(14)
     // (no profession keeps a mastery shared by its paths any more: every third is a path's own)
     expect(SKILLS.filter((s) => s.tier === 3 && !s.path)).toEqual([])
   })
@@ -117,12 +117,12 @@ describe('the advancements (docs/advancement.md)', () => {
     expect([textOf(cleric.name, 'zh'), cleric.weapon?.type, cleric.offhand?.type]).toEqual(['圣职者', 'item/weapon/blunt/cross', 'item/armor/rosary'])
     expect(cleric.paths!.map((p) => [p.id, textOf(p.name, 'zh'), p.third && textOf(p.third.name, 'zh')])).toEqual([['paladin', '圣骑士', '福音传道者'], ['avenger', '复仇者', '苦痛断罪'], ['inquisitor', '异端审判者', '末日裁决']])
     const thirdOn = (path: string) => skillsForProfession('cleric', path).filter((s) => s.tier === 3).map((s) => s.id)
-    expect(thirdOn('paladin')).toEqual(['gospel', 'call-the-faithful', 'psalm', 'apostles', 'psalm-plus', 'gate-of-heaven', 'crown-of-glory'])
-    expect(thirdOn('avenger')).toEqual(['five-sufferings', 'thorn-crown', 'spear-of-sorrow', 'nail-and-wood', 'spear-of-sorrow-plus', 'all-five', 'atonement'])
-    expect(thirdOn('inquisitor')).toEqual(['last-days', 'doom', 'confess', 'inevitable', 'confess-plus', 'last-judgement', 'dies-irae'])
-    for (const path of ['paladin', 'avenger', 'inquisitor']) expect(skillsForProfession('cleric', path).filter((s) => s.path === path && !s.tier), path).toHaveLength(12)
+    expect(thirdOn('paladin')).toEqual(['gospel', 'call-the-faithful', 'psalm', 'apostles', 'psalm-plus', 'gate-of-heaven', 'crown-of-glory', 'revelation'])
+    expect(thirdOn('avenger')).toEqual(['five-sufferings', 'thorn-crown', 'spear-of-sorrow', 'nail-and-wood', 'spear-of-sorrow-plus', 'all-five', 'atonement', 'road-of-sorrows'])
+    expect(thirdOn('inquisitor')).toEqual(['last-days', 'doom', 'confess', 'inevitable', 'confess-plus', 'last-judgement', 'dies-irae', 'last-trumpet'])
+    for (const path of ['paladin', 'avenger', 'inquisitor']) expect(skillsForProfession('cleric', path).filter((s) => s.path === path && !s.tier), path).toHaveLength(14)
     // its first tree as long as the others'
-    expect(SKILLS.filter((s) => s.profession === 'cleric' && s.branch === 'profession')).toHaveLength(26)
+    expect(SKILLS.filter((s) => s.profession === 'cleric' && s.branch === 'profession')).toHaveLength(28)
   })
 
   it('a path\'s skill is learned only on that path, a mastery\'s only once advanced to the third (and only where that path has it)', () => {
@@ -337,23 +337,41 @@ describe('the advancements (docs/advancement.md)', () => {
     expect(eng.cooldown(`skill:raise-dead:${p.id}`) - w.state.tick).toBeLessThanOrEqual(90)
   })
 
-  it('a skill\'s effects are drawn in its colours: the cast\'s ring, the ground opening for the raised, a shockwave, its blows landing', () => {
+  it('a cast is told as it resolved, for its show: its colours, what it called, whom its blows struck, their harm marked as its own', () => {
     const { eng, x, y } = field()
     const w = eng.world
-    const drawn = () => w.fx.flatMap((f) => (f.t === 'vfx' ? [f.fx] : []))
+    const casts = () => w.fx.flatMap((f) => (f.t === 'cast' ? [f] : []))
     expect(SKILL_BY_ID['raise-dead'].active?.look).toBe('necro')
     expect(SKILL_BY_ID['hell-guard'].active?.look).toBe('hell')
     expect(SKILL_BY_ID.miasma.active?.look).toBe('poison')
     know(eng, 'raise-dead')
     w.fx.length = 0
     expect(cast(eng, 0)).toBe(true)
-    expect(drawn().filter((f) => f === 'cast:necro')).toHaveLength(1)
-    expect(drawn().filter((f) => f === 'rise:necro')).toHaveLength(2)
-    slime(eng, x + 1, y + 1)
+    expect(casts()).toHaveLength(1)
+    expect(casts()[0]).toMatchObject({ skill: 'raise-dead', kind: 'summon', look: 'necro', who: w.player.id, x, y })
+    // the two it raised: each named, where it stands, and not yet acting (it rises first)
+    expect(casts()[0].made).toHaveLength(2)
+    for (const m of casts()[0].made!) {
+      expect(w.get(m.id!)?.props?.summoner).toBe(w.player.id)
+      expect(eng.ready(m.id!)).toBe(false)
+    }
+    const foe = slime(eng, x + 1, y + 1)
     know(eng, 'army-of-the-dead')
     w.fx.length = 0
     expect(cast(eng, 0)).toBe(true)
-    expect(drawn()).toEqual(expect.arrayContaining(['cast:necro', 'burst:necro:2', 'impact:necro', 'rise:necro']))
+    const army = casts()[0]
+    expect(army).toMatchObject({ skill: 'army-of-the-dead', look: 'necro', radius: 2 })
+    expect(army.hits).toEqual([expect.objectContaining({ id: foe.id, x: x + 1, y: y + 1 })])
+    // the harm of that blow carries the cast's number and the blow's place in it, and comes after the cast among the events
+    const harm = w.fx.find((f) => f.t === 'damage' && f.who === foe.id)
+    expect(harm).toMatchObject({ cast: army.seq, hit: 0 })
+    expect(w.fx.indexOf(harm!)).toBeGreaterThan(w.fx.indexOf(army))
+    // a cast that comes to nothing is not told (a doom with no one in reach to pronounce it on)
+    eng.author(() => w.destroy(foe))
+    know(eng, 'doom')
+    w.fx.length = 0
+    expect(cast(eng, 0)).toBe(false)
+    expect(casts()).toHaveLength(0)
   })
 
   it('Phantom: a shadow double fights at one\'s side, a dodge fades one into the dark; Ghostwail: a hexed foe felled spreads its hex', () => {
@@ -507,6 +525,12 @@ describe('the advancements (docs/advancement.md)', () => {
     expect(cast(eng, 0)).toBe(true)
     expect(w.num(b, 'hp') <= 0 || !w.get(b.id)).toBe(true)
     expect([w.hasStatus({ e: c.id }, 'burning'), castLeft(eng, p, 'combustion')]).toEqual([true, 80])
+    // (the spreading is told as the talent's own cast, and names the blow that felled: its show waits for that blow)
+    const told = w.fx.flatMap((f) => (f.t === 'cast' ? [f] : []))
+    const pyro = told.filter((f) => f.skill === 'pyroblast').pop()!
+    const spread = told.filter((f) => f.skill === 'wildfire').pop()!
+    expect(spread).toMatchObject({ kind: 'proc', beat: 'spread', after: { cast: pyro.seq, hit: pyro.hits!.findIndex((h) => h.id === b.id) } })
+    expect(pyro.hits!.findIndex((h) => h.id === b.id)).toBeGreaterThanOrEqual(0)
     // Immolate, a Thunder Shroud: who strikes the caster hand to hand catches fire, is electrified
     eng.author(() => w.destroy(c))
     const d = slime(eng, x + 1, y)
@@ -872,5 +896,61 @@ describe('the advancements (docs/advancement.md)', () => {
     eng.author(() => eng.removeStatus({ e: a.id }, 'branded'))
     expect(boss).toBeCloseTo(combatStrike(w, p, a, 10, 1, undefined, false).power * 1.5, 5)
     w.rand = roll
+  })
+})
+
+describe('an ordinary blow is told as a cast of its own (docs/skill-shows.md §7)', () => {
+  const casts = (eng: Engine) => eng.world.fx.filter((f): f is Extract<typeof f, { t: 'cast' }> => f.t === 'cast')
+  /** The frame's events begun afresh, and time enough gone for the next blow. */
+  const again = (eng: Engine) => {
+    for (let i = 0; i < 12; i++) eng.tick()
+    eng.world.fx.length = 0
+  }
+
+  it('one with a profession: the swing is the cast\'s and the harm its blow\'s, in its path\'s colours and then its third\'s; one with none is told plainly', () => {
+    const { eng, p, x, y } = field()
+    const w = eng.world
+    const s = slime(eng, x + 1, y, { hp: 5000, maxHp: 5000 })
+    w.fx.length = 0
+    eng.playerAttack()
+    expect([casts(eng).length, w.fx.some((f) => f.t === 'vfx' && f.fx === 'swing:right' && f.cast === undefined)]).toEqual([0, true])
+    // an assassin, a Necromancer: its plain blow a cast of the kind `attack`, before its swing among the events
+    eng.author(() => (w.setProp(p, 'profession', 'assassin'), w.setProp(p, 'path', 'necromancer'), w.setProp(p, 'advancement', 2)))
+    again(eng)
+    eng.playerAttack()
+    const [c] = casts(eng)
+    expect(c).toMatchObject({ skill: 'attack:assassin', kind: 'attack', look: 'necro', who: p.id, x, y, dir: 'right', cells: [{ x: x + 1, y }], hits: [{ id: s.id, x: x + 1, y }] })
+    const swing = w.fx.findIndex((f) => f.t === 'vfx' && f.fx === 'swing:right')
+    expect([w.fx.indexOf(c) < swing, (w.fx[swing] as { cast?: number }).cast]).toEqual([true, c.seq])
+    const harm = w.fx.find((f) => f.t === 'damage' && f.who === s.id) as { cast?: number; hit?: number }
+    expect([harm.cast, harm.hit]).toEqual([c.seq, 0])
+    // advanced to its third: Hell Sovereign's colours
+    eng.author(() => w.setProp(p, 'advancement', 3))
+    again(eng)
+    eng.playerAttack()
+    expect(casts(eng)[0].look).toBe('hell')
+    // a swing at the air is told too, with no blow in it
+    eng.author(() => w.destroy(s))
+    again(eng)
+    eng.playerAttack(undefined, true)
+    expect([casts(eng).length, casts(eng)[0].hits]).toEqual([1, undefined])
+  })
+
+  it('a bolt carries its element and its way; a creature one called strikes as its own kind', () => {
+    const { eng, p, x, y } = field()
+    const w = eng.world
+    const s = slime(eng, x + 4, y, { hp: 5000, maxHp: 5000 })
+    eng.author(() => (w.setProp(p, 'profession', 'mage'), w.setProp(p, 'path', 'cryomancer'), w.setProp(p, 'advancement', 2)))
+    eng.author(() => w.create('item/weapon/magic/staff', { on: 'hand', holder: p.id }, { props: { power: 3, range: 6, element: 'fire' } }))
+    w.fx.length = 0
+    eng.playerAttack()
+    // (a staff of fire in a Cryomancer's hand: the bolt's own element over the path's colours)
+    expect(casts(eng)[0]).toMatchObject({ skill: 'attack:mage', kind: 'attack', look: 'fire', element: 'fire', lines: [{ x, y, dir: 'right', len: 4 }], hits: [{ id: s.id, x: x + 4, y }] })
+    // one of the dead a Necromancer raised
+    const dead = eng.author(() => w.create(SUMMONS.skeleton, { on: 'tile', map: 'arena', x: x + 4, y: y + 1 }, { props: { summoner: p.id, companion: p.id } }))
+    dead.facing = 'up'
+    w.fx.length = 0
+    eng.attack(dead, { e: s.id })
+    expect(casts(eng)[0]).toMatchObject({ skill: 'attack:skeleton', kind: 'attack', who: dead.id, hits: [{ id: s.id }] })
   })
 })

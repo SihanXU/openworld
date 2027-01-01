@@ -105,7 +105,7 @@ class HomesteadPanel implements GamePanel {
       }).join('')
       const req = r.state === 'locked' ? `<span class="hs-req">${r.u.value > 1 && num(f.facts[r.u.fact]) < r.u.value - 1 ? (zh ? '先完成上一级' : 'The one before first') : zh ? `需要土地 ${ROMAN[r.u.land - 1] ?? r.u.land} 级` : `Needs land ${r.u.land}`}</span>` : ''
       const act = r.buildable
-        ? `<button class="hs-btn go" data-build="${esc(r.u.id)}">${verb[r.u.track]}</button>`
+        ? `<button class="hs-btn go primary" data-build="${esc(r.u.id)}">${verb[r.u.track]}</button>`
         : live
           ? `<button class="hs-btn" disabled>${zh ? '库存不够' : 'Not all in stock'}</button>`
           : r.state === 'done' && r.u.map
@@ -133,7 +133,7 @@ class HomesteadPanel implements GamePanel {
       .join('')
     const lands = rows.filter((r) => r.u.track === 'land').length
     this.host.innerHTML = `<div class="sheet wood hs-sheet">
-      <div class="tabs-row"><b class="sheet-title">⚑ ${esc(tx(TITLE))}</b>${this.pageTabs(zh)}<button class="x" data-close>✕</button></div>
+      <div class="tabs-row"><b class="sheet-title">${esc(tx(TITLE))}</b>${this.pageTabs(zh)}<button class="x" data-close>✕</button></div>
       <div class="tab-body hs-body">
         <div class="hs-left">
           <canvas class="hs-chart" width="220" height="220"></canvas>
@@ -227,7 +227,7 @@ class HomesteadPanel implements GamePanel {
         claimableIds: new Set(claimableAnimals.map((animal) => animal.id)),
       }).selectedAnimalId
       const status = (value: string) => ({ working: zh ? '工作中' : 'Working', paused: zh ? '已暂停' : 'Paused', revoked: zh ? '已撤销' : 'Revoked', recovery: zh ? '待取回' : 'Recovery needed' }[value] ?? value)
-      const workKind = (value: 'harvest' | 'feed') => value === 'feed' ? (zh ? '喂养员' : 'Feeder') : (zh ? '手工采收员' : 'Hand harvester')
+      const workKind = (value: 'harvest' | 'feed') => value === 'feed' ? (zh ? '饲养员' : 'Herd keeper') : (zh ? '手工采收员' : 'Hand harvester')
       const workRows = residents.map((person) => {
         const order = person.order
         let draft = this.workDrafts.get(person.id)
@@ -292,14 +292,14 @@ class HomesteadPanel implements GamePanel {
         const changesWithCargo = !!order && hasCargo && residentWorkDraftDiffersFromOrder(draft, order)
         const editWarning = `${unavailableWarehouse ? `<p class="hs-alert">${zh ? '所选仓库已消失、上锁或不可用；请重新选择仓库。' : 'The selected warehouse is missing, locked, or unavailable. Choose another.'}</p>` : ''}${removedDraftCell ? `<p class="hs-alert">${zh ? '有未确认的田块已不再可授权，已从草稿移除。' : 'A draft plot is no longer available and was removed.'}</p>` : ''}${removedDraftAnimal ? `<p class="hs-alert">${zh ? '有已消失或不再归领地所有的动物，已从未确认草稿移除。' : 'A missing or no-longer-owned animal was removed from the draft.'}</p>` : ''}${changesWithCargo ? `<p class="hs-alert">${zh ? '岗位物资仍在途中；请先继续送回仓库或撤销后取回，再更换岗位、仓库或授权对象。' : 'Work cargo is still in transit. Return or recover it before changing the job, warehouse, or authorized targets.'}</p>` : ''}`
         const cropPicker = `<div class="hs-work-plots"><b>${zh ? '授权田块（按格子）' : 'Authorized plots (by cell)'}</b>${plotOptions || `<span class="muted">${zh ? (order?.kind === 'harvest' ? '原授权田块已空；新种下作物后也可再授权。' : '当前没有可授权作物；种下作物后再委派。') : (order?.kind === 'harvest' ? 'Existing plots are empty; authorize newly planted crops here.' : 'No crops to authorize yet; plant crops before assigning.')}</span>`}</div><small>${zh ? '按原手采规则：基础 1 份作物，居民自身的采收特长可增加产量，另返 1 粒种子；不使用镰刀，不播种或施肥。没有成熟作物时，若仓库里有水桶，居民会照看这些田块：到水边装水，给待浇水的作物浇水，浇完把桶放回。' : 'Original hand-pick yield: base 1 crop; the resident’s own harvest skill may add yield, plus 1 returned seed. No sickle, sowing or fertilizing. When nothing is ripe and a bucket is in the warehouse, the resident tends these plots: fills it at water, waters what is dry, and puts it back.'}</small>`
-        const animalPicker = `<div class="hs-work-plots hs-work-animals"><b>${zh ? '授权动物（默认不勾选）' : 'Authorized animals (none by default)'}</b>${animalOptions || `<span class="muted">${zh ? '当前没有可显示的领地牲畜。' : 'No livestock is currently listed for this residence.'}</span>`}</div><small>${zh ? '每只动物每次消耗仓库中 1 份真实饲料。已饱食的自家动物仍保留授权，只在未饱食时取料；正常喂食可能触发繁殖，不会自动挤奶或出售鸡蛋。' : 'Each animal uses one real feed item from the warehouse per feeding. Fed owned animals may stay authorized and are fed only when hungry; normal feeding may trigger breeding. No automatic milking or egg sales.'}</small>`
-        const selectors = editable ? `<div class="hs-work-select">${editWarning}<label>${zh ? '岗位' : 'Job'} <select data-work-kind="${esc(person.id)}"><option value="harvest" ${draft.kind === 'harvest' ? 'selected' : ''}>${zh ? '手工采收员' : 'Hand harvester'}</option><option value="feed" ${draft.kind === 'feed' ? 'selected' : ''}>${zh ? '喂养员' : 'Feeder'}</option></select></label><label>${zh ? '实体仓库' : 'Real warehouse'} <select data-work-warehouse="${esc(person.id)}"><option value="">${zh ? '请选择仓库' : 'Choose a warehouse'}</option>${warehouses.map((box) => `<option value="${esc(box.id)}" ${box.id === draft!.warehouse ? 'selected' : ''} ${box.selectable ? '' : 'disabled'}>${esc(tx(box.name))} · (${box.x}, ${box.y})${box.selectable ? '' : ` — ${esc(tx(box.unavailableReason!))}`}</option>`).join('')}</select></label>
+        const animalPicker = `<div class="hs-work-plots hs-work-animals"><b>${zh ? '授权动物（默认不勾选）' : 'Authorized animals (none by default)'}</b>${animalOptions || `<span class="muted">${zh ? '当前没有可显示的领地牲畜。' : 'No livestock is currently listed for this residence.'}</span>`}</div><small>${zh ? '每只动物每次消耗仓库中 1 份真实饲料。已饱食的自家动物仍保留授权，只在未饱食时取料；正常喂食可能触发繁殖。先喂食；喂饱的授权奶牛用仓库里的空木桶挤奶，地上的鸡蛋捡回仓库。不会出售。' : 'Each animal uses one real feed item from the warehouse per feeding. Fed owned animals may stay authorized and are fed only when hungry; normal feeding may trigger breeding. Feeding comes first; then fed authorized cows are milked with an empty bucket from the warehouse, and eggs lying on the ground are gathered into it. Nothing is sold.'}</small>`
+        const selectors = editable ? `<div class="hs-work-select">${editWarning}<label>${zh ? '岗位' : 'Job'} <select data-work-kind="${esc(person.id)}"><option value="harvest" ${draft.kind === 'harvest' ? 'selected' : ''}>${zh ? '手工采收员' : 'Hand harvester'}</option><option value="feed" ${draft.kind === 'feed' ? 'selected' : ''}>${zh ? '饲养员' : 'Herd keeper'}</option></select></label><label>${zh ? '实体仓库' : 'Real warehouse'} <select data-work-warehouse="${esc(person.id)}"><option value="">${zh ? '请选择仓库' : 'Choose a warehouse'}</option>${warehouses.map((box) => `<option value="${esc(box.id)}" ${box.id === draft!.warehouse ? 'selected' : ''} ${box.selectable ? '' : 'disabled'}>${esc(tx(box.name))} · (${box.x}, ${box.y})${box.selectable ? '' : ` — ${esc(tx(box.unavailableReason!))}`}</option>`).join('')}</select></label>
           ${draft.kind === 'harvest' ? cropPicker : animalPicker}
-          <button class="hs-btn go" data-work-assign="${esc(person.id)}" ${!validWarehouse || !validTargets || changesWithCargo ? 'disabled' : ''}>${zh ? (order ? '保存岗位配置' : `委派${workKind(draft.kind)}`) : (order ? 'Save work assignment' : `Assign ${workKind(draft.kind).toLowerCase()}`)}</button>${order ? `<button class="hs-btn" data-work-edit="${esc(person.id)}" data-edit="cancel">${zh ? '取消修改' : 'Cancel changes'}</button>` : ''}</div>` : ''
+          <button class="hs-btn go primary" data-work-assign="${esc(person.id)}" ${!validWarehouse || !validTargets || changesWithCargo ? 'disabled' : ''}>${zh ? (order ? '保存岗位配置' : `委派${workKind(draft.kind)}`) : (order ? 'Save work assignment' : `Assign ${workKind(draft.kind).toLowerCase()}`)}</button>${order ? `<button class="hs-btn" data-work-edit="${esc(person.id)}" data-edit="cancel">${zh ? '取消修改' : 'Cancel changes'}</button>` : ''}</div>` : ''
         const orderTargets = order?.kind === 'feed'
           ? `${zh ? '授权动物' : 'Authorized animals'}: ${esc(assignedAnimals.join(' · ') || '—')}`
           : `${zh ? '授权田块' : 'Authorized plots'}: ${esc(assignedCells || '—')}`
-        const controls = order ? `<div class="hs-work-current"><b>${esc(workKind(order.kind))} · ${esc(status(order.status))}</b>${assignedWarehouse ? `<span>${esc(tx(assignedWarehouse.name))} · (${assignedWarehouse.x}, ${assignedWarehouse.y})</span>` : `<span>${zh ? '指定仓库当前不可用' : 'Selected warehouse is unavailable'}</span>`}<span>${orderTargets}</span>${order.blockedReason ? `<p class="hs-alert">${esc(tx(order.blockedReason))}</p>` : ''}${cargoLabel ? `<p>${zh ? '在途任务物资' : 'Task cargo'}: ${cargoLabel}</p>` : ''}<div class="hs-work-buttons">${order.status === 'working' ? `<button class="hs-btn" data-work-op="pause" data-worker="${esc(person.id)}">${zh ? '暂停' : 'Pause'}</button>` : order.status === 'paused' ? `<button class="hs-btn go" data-work-op="resume" data-worker="${esc(person.id)}">${zh ? '继续' : 'Resume'}</button>` : ''}${!draft.editing && person.eligible && !['revoked', 'recovery'].includes(order.status) ? `<button class="hs-btn" data-work-edit="${esc(person.id)}" data-edit="start">${zh ? '修改配置' : 'Change assignment'}</button>` : ''}<button class="hs-btn" data-work-op="revoke" data-worker="${esc(person.id)}">${zh ? '撤销岗位' : 'Revoke'}</button>${order.cargo.length ? `<button class="hs-btn" data-work-op="drop" data-worker="${esc(person.id)}">${zh ? '放下任务物资供取回' : 'Put task cargo down for recovery'}</button>` : ''}</div>${draft.editing ? selectors : ''}</div>` : person.eligible ? selectors : `<p class="muted">${esc(tx(person.eligibilityReason ?? { en: 'Not eligible for a work order.', zh: '目前不符合岗位条件。' }))}</p>`
+        const controls = order ? `<div class="hs-work-current"><b>${esc(workKind(order.kind))} · ${esc(status(order.status))}</b>${assignedWarehouse ? `<span>${esc(tx(assignedWarehouse.name))} · (${assignedWarehouse.x}, ${assignedWarehouse.y})</span>` : `<span>${zh ? '指定仓库当前不可用' : 'Selected warehouse is unavailable'}</span>`}<span>${orderTargets}</span>${order.blockedReason ? `<p class="hs-alert">${esc(tx(order.blockedReason))}</p>` : ''}${cargoLabel ? `<p>${zh ? '在途任务物资' : 'Task cargo'}: ${cargoLabel}</p>` : ''}<div class="hs-work-buttons">${order.status === 'working' ? `<button class="hs-btn" data-work-op="pause" data-worker="${esc(person.id)}">${zh ? '暂停' : 'Pause'}</button>` : order.status === 'paused' ? `<button class="hs-btn go primary" data-work-op="resume" data-worker="${esc(person.id)}">${zh ? '继续' : 'Resume'}</button>` : ''}${!draft.editing && person.eligible && !['revoked', 'recovery'].includes(order.status) ? `<button class="hs-btn" data-work-edit="${esc(person.id)}" data-edit="start">${zh ? '修改配置' : 'Change assignment'}</button>` : ''}<button class="hs-btn" data-work-op="revoke" data-worker="${esc(person.id)}">${zh ? '撤销岗位' : 'Revoke'}</button>${order.cargo.length ? `<button class="hs-btn" data-work-op="drop" data-worker="${esc(person.id)}">${zh ? '放下任务物资供取回' : 'Put task cargo down for recovery'}</button>` : ''}</div>${draft.editing ? selectors : ''}</div>` : person.eligible ? selectors : `<p class="muted">${esc(tx(person.eligibilityReason ?? { en: 'Not eligible for a work order.', zh: '目前不符合岗位条件。' }))}</p>`
         return `<li class="hs-resident-work"><div><b>${esc(tx(person.name))}</b><span>${zh ? `床位 ${bedNumbers.get(person.slot) ?? '—'}` : `Bed ${bedNumbers.get(person.slot) ?? '—'}`}</span></div>${controls}</li>`
       }).join('')
       const recoveries = (residence?.recoveries ?? []).map((recovery) => {
@@ -316,7 +316,7 @@ class HomesteadPanel implements GamePanel {
         ? claimableAnimals.map((animal) => {
           const selected = this.pendingAnimalClaimId === animal.id
           const control = selected
-            ? `<span>${zh ? `确定认领“${esc(tx(animal.name))}”吗？之后可在喂养岗位中手动授权。` : `Claim “${esc(tx(animal.name))}”? You can authorize it for feeding manually afterward.`}</span><div class="hs-work-buttons"><button class="hs-btn go" data-animal-claim-confirm="${esc(animal.id)}">${zh ? '确认认领' : 'Confirm claim'}</button><button class="hs-btn" data-animal-claim-cancel>${zh ? '取消' : 'Cancel'}</button></div>`
+            ? `<span>${zh ? `确定认领“${esc(tx(animal.name))}”吗？之后可在喂养岗位中手动授权。` : `Claim “${esc(tx(animal.name))}”? You can authorize it for feeding manually afterward.`}</span><div class="hs-work-buttons"><button class="hs-btn go primary" data-animal-claim-confirm="${esc(animal.id)}">${zh ? '确认认领' : 'Confirm claim'}</button><button class="hs-btn" data-animal-claim-cancel>${zh ? '取消' : 'Cancel'}</button></div>`
             : `<button class="hs-btn" data-animal-claim="${esc(animal.id)}">${zh ? '认领…' : 'Claim…'}</button>`
           return `<li class="hs-resident-work"><div><b>${esc(tx(animal.name))}</b><span>(${animal.x}, ${animal.y}) · ${animal.fed ? (zh ? '已饱食' : 'Fed') : (zh ? '待喂养' : 'Needs feed')}</span></div>${control}</li>`
         }).join('')
@@ -335,7 +335,7 @@ class HomesteadPanel implements GamePanel {
       </div>`
     }
     this.host.innerHTML = `<div class="sheet wood hs-sheet">
-      <div class="tabs-row"><b class="sheet-title">⚑ ${esc(tx(TITLE))}</b>${this.pageTabs(zh)}<button class="x" data-close>✕</button></div>
+      <div class="tabs-row"><b class="sheet-title">${esc(tx(TITLE))}</b>${this.pageTabs(zh)}<button class="x" data-close>✕</button></div>
       <div class="tab-body">${body}</div></div>`
     mountWindow(this.host.querySelector<HTMLElement>('.sheet')!, { size: 'lg', view: this.page, onClose: () => this.ctx.close() })
     this.wirePages()
@@ -492,8 +492,8 @@ class HomesteadPanel implements GamePanel {
     const step = (W / 2 - 12 - r0) / total
     const radius = (n: number) => r0 + n * step
     g.clearRect(0, 0, W, W)
-    // the mist: the whole ground, pale and grey
-    g.fillStyle = '#d9d4c6'
+    // the mist: the whole ground, the night's own colour
+    g.fillStyle = '#2b2652'
     g.beginPath()
     g.arc(cx, cy, radius(total), 0, Math.PI * 2)
     g.fill()
@@ -525,18 +525,18 @@ class HomesteadPanel implements GamePanel {
         g.lineWidth = 2
       } else {
         g.setLineDash([6, 5])
-        g.strokeStyle = 'rgba(110, 104, 92, 0.85)'
+        g.strokeStyle = 'rgba(169, 161, 198, 0.55)'
         g.lineWidth = 3
       }
       g.stroke()
       g.restore()
-      g.fillStyle = n <= level ? '#7a4a12' : '#6e685c'
-      g.font = '700 12px "Pixelify Sans", sans-serif'
+      g.fillStyle = n <= level ? '#2a1c08' : '#a9a1c6'
+      g.font = '12px "Fusion Pixel", monospace'
       g.textAlign = 'center'
       g.fillText(ROMAN[n - 1] ?? String(n), cx, cy - radius(n) + 14)
     }
-    g.strokeStyle = '#4a2a14'
-    g.lineWidth = 4
+    g.strokeStyle = '#9a7230'
+    g.lineWidth = 3
     g.beginPath()
     g.arc(cx, cy, radius(total) + 2, 0, Math.PI * 2)
     g.stroke()

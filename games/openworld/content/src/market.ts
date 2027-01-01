@@ -22,7 +22,11 @@ export const MARKET_RULES: Rule[] = [
     host: { type: 'resident/story' },
     on: 'time/period',
     tree: IF(
-      { all: [{ param: { key: 'name', cmp: 'market' } }, { prop: { role: 'host', key: 'sins.defeated.alberic', cmp: { gte: 1 }, default: 0 } }] },
+      { all: [
+        { param: { key: 'name', cmp: 'market' } },
+        { hour: { from: 0, to: 1 } },
+        { prop: { role: 'host', key: 'sins.defeated.alberic', cmp: { gte: 1 }, default: 0 } },
+      ] },
       IF(
         { prop: { role: 'host', key: DAYS, cmp: { gte: MARKET_EVERY - 1 }, default: 0 } },
         DO({ op: 'setProp', key: MARKET_FACT, value: 1 }, { op: 'setProp', key: DAYS, value: 0 }),

@@ -9,6 +9,7 @@
 //
 //   npx tsx games/openworld/tools/src/art/mill.ts
 
+import { writeIcon } from './png.ts'
 import { Raster, writeAtlas, type Palette } from './raster.ts'
 
 const PAL: Palette = {
@@ -65,6 +66,29 @@ for (let y = 41; y < 48; y++)
   for (let x = 0; x < 48; x++) if (wheel.get(x, y) !== null) wheel.set(x, y, (x * 7 + y * 3) % 5 === 0 ? 'f' : 'b')
 for (const [x, y] of [[10, 41], [11, 40], [14, 41], [31, 40], [32, 41], [35, 40], [6, 42], [40, 42], [22, 41], [20, 40], [26, 41]] as const) wheel.set(x, y, 'f')
 for (const [x, y, l] of [[3, 44, 6], [14, 45, 8], [27, 44, 7], [38, 45, 6]] as const) wheel.rect(x, y, l, 1, 'f')
+
+// The packed wheel needs a readable rim, hub and wake at inventory scale.
+writeIcon('Items/WaterWheel.png', [
+  '......kkkk......',
+  '..kk.khhgwk.kk..',
+  '.khgkhgggggkgwk.',
+  '.kghgk.gw.kggdk.',
+  '..khhg.gw.gwwk..',
+  '.khw.ghgwgw.kgk.',
+  'kkgk..khhk..kwkk',
+  'khggghhkdhgwggwk',
+  'kgwwwwgddgddwwdk',
+  'kkwk.ghgwgw.kdkk',
+  '.kgkwg.gw.gwkwk.',
+  '..kgwk.gw.kgdk..',
+  '.fkgghgggwwddka.',
+  '.aakdkkwwkkdkff.',
+  'kbaaffaabbffaabk',
+  '.kkkbbkkkkbbbkk.',
+], {
+  k: '#241829', d: '#75342c', w: '#ad5021', g: '#d87c2a', h: '#ffce72',
+  a: '#70c8fc', b: '#2862b0', f: '#eefbff',
+})
 
 // ------------------------------------------------------------------ the millstones
 const mill = new Raster(32, 32)

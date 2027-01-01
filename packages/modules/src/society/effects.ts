@@ -314,9 +314,11 @@ export function socialEffect(fx: EffectRunner, eff: SocialEffect, ev: GameEvent)
       if (w.prop(host, 'restocked') === day) return
       w.setProp(host, 'restocked', day)
       const have = (type: string) => (host.contents ?? []).filter((id) => w.get(id)?.type === type).length
+      // "type*count", or "type*count@fact": an entry that waits for a story fact (a pedlar's pack grows with the road)
       for (const part of String(w.prop(host, 'stock') ?? '').split('|').filter(Boolean)) {
-        const [type, count] = part.split('*')
-        if (!w.onto.hasType(type)) continue
+        const [entry, when] = part.split('@')
+        const [type, count] = entry.split('*')
+        if (!w.onto.hasType(type) || (when && !w.fact(when))) continue
         // gear comes at the merchant's level (its `gearLevel` prop; the first), its main stats scaled to it (engine
         // recipes.ts), and rolls its extras as it is made (engine affixes.ts)
         const def = w.onto.resolve(type)

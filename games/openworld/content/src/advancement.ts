@@ -28,7 +28,7 @@ export const HAZARDS = {
   caltrops: 'fixture/hazard/caltrops',
   sigil: 'fixture/hazard/binding_sigil',
 } as const
-export const SUMMONS = { hound: 'actor/summon/hound', wolf: 'actor/summon/wolf', skeleton: 'actor/summon/skeleton', hellguard: 'actor/summon/hell_guard', phantom: 'actor/summon/phantom', disciple: 'actor/summon/disciple', seraph: 'actor/summon/seraph' } as const
+export const SUMMONS = { hound: 'actor/summon/hound', wolf: 'actor/summon/wolf', skeleton: 'actor/summon/skeleton', hellguard: 'actor/summon/hell_guard', phantom: 'actor/summon/phantom', disciple: 'actor/summon/disciple', seraph: 'actor/summon/seraph', decoy: 'actor/summon/decoy', bait: 'actor/summon/bait' } as const
 
 const hazard = (id: string, en: string, zh: string, lasts: number, tags: string[] = []): TypeDef => ({ id, name: L(en, zh), tags: ['hazard', ...tags], sprite: `fixture:${id.split('/').pop()}`, stage: { lasts } })
 
@@ -51,11 +51,18 @@ export const ADVANCEMENT_TYPES: TypeDef[] = [
   { id: SUMMONS.skeleton, name: L('raised skeleton', '亡者骷髅'), sprite: 'creature:skeleton', tags: ['bone'], stage: { lasts: 300 }, props: { hp: 22, maxHp: 22, atk: 4 } },
   { id: SUMMONS.hellguard, name: L('guard of hell', '冥狱守卫'), sprite: 'creature:skeleton_demon', tags: ['bone'], stage: { lasts: 400 }, props: { hp: 60, maxHp: 60, atk: 8, def: 2 } },
   // a Phantom's shadow of itself: quick and hard to strike, gone soon
-  { id: SUMMONS.phantom, name: L('shadow double', '影分身'), sprite: 'creature:phantom', stage: { lasts: 150 }, props: { hp: 30, maxHp: 30, atk: 7 } },
+  { id: SUMMONS.phantom, name: L('shadow double', '影分身'), sprite: 'creature:phantom', tags: ['likeness'], stage: { lasts: 150 }, props: { hp: 30, maxHp: 30, atk: 7 } },
   // what an Evangelist calls: the faithful who come to fight at their side, and an angel out of the gate of heaven
   { id: SUMMONS.disciple, name: L('one of the faithful', '信徒'), sprite: 'creature:disciple', stage: { lasts: 300 }, props: { hp: 26, maxHp: 26, atk: 4 } },
   { id: SUMMONS.seraph, name: L('angel', '天使'), sprite: 'creature:seraph', tags: ['holy'], stage: { lasts: 300 }, props: { hp: 50, maxHp: 50, atk: 7, def: 2 } },
+  // what is set down to be struck in one's place (2026-12-25): a Shadowdancer's shadow left standing, a Hunter's straw man.
+  // Neither moves nor strikes (the skill sets it to stay: `stays`); what is near comes for it, and it is gone soon
+  { id: SUMMONS.decoy, name: L('lingering shadow', '留影'), sprite: 'creature:decoy', tags: ['likeness'], stage: { lasts: 60 }, props: { hp: 40, maxHp: 40, atk: 1 } },
+  { id: SUMMONS.bait, name: L('straw bait', '草人诱饵'), sprite: 'creature:bait', stage: { lasts: 80 }, props: { hp: 50, maxHp: 50, atk: 1 } },
 ]
+
+/** What a cleansing ends on the one told to be clean (a Cleric's Purify: actives.ts `cleanse`; a person's answer is body/stage). */
+export const CLEANSED = ['poisoned', 'burning', 'bleeding', 'frozen', 'electrified', 'mired', 'webbed', 'hexed', 'famished']
 
 /** Who steps onto a hazard and is not its owner (the caster: a trap is never one's own undoing) nor of the caster's side. */
 const trodBy = { all: [{ param: { key: 'how', cmp: 'under' } }, { is: { role: 'other', sel: { type: 'actor', notTags: ['faction:ally', 'faction:folk', 'airborne'] } } }, { not: { owns: ['other', 'host'] } }] } as const
@@ -86,7 +93,17 @@ export const ADVANCEMENT_RULES: Rule[] = [
   goes('adv/sigil-fades', HAZARDS.sigil, 'sparkle'),
   // told to mend (a Cleric's Prayer, a Healing Light, a Psalm, a Crown of Glory: actives.ts), a called beast or one of
   // the faithful mends by as much (a person does so by body/stage)
-  rule({ id: 'adv/summon-mends', doc: 'Told to mend, a called creature mends by as much.', host: { type: 'actor/summon' }, on: 'impulse/notify', tree: { if: { param: { key: 'what', cmp: 'mend' } }, then: DO({ op: 'heal', amount: { param: 'amount' } }, { op: 'vfx', fx: 'heal', at: 'tileOf:host' }), else: 'inherit' } }),
+  rule({
+    id: 'adv/summon-mends',
+    doc: 'Told to mend, a called creature mends by as much; told to be clean (a Purify), what ails it ends; told it is spent (a Bone Burst), it is gone.',
+    host: { type: 'actor/summon' },
+    on: 'impulse/notify',
+    tree: {
+      if: { param: { key: 'what', cmp: 'mend' } },
+      then: DO({ op: 'heal', amount: { param: 'amount' } }, { op: 'vfx', fx: 'heal', at: 'tileOf:host' }),
+      else: { if: { param: { key: 'what', cmp: 'cleanse' } }, then: DO(...CLEANSED.map((status): Effect => ({ op: 'removeStatus', status }))), else: { if: { param: { key: 'what', cmp: 'spent' } }, then: DO({ op: 'destroy' }), else: 'inherit' } },
+    },
+  }),
   rule({ id: 'adv/summon-goes', doc: 'A called beast, or the raised dead, goes back where it came from when its while is out.', host: { type: 'actor/summon' }, on: 'time/timer', tree: { if: { param: { key: 'status', cmp: 'stage' } }, then: DO({ op: 'vfx', fx: 'poof', at: 'tileOf:host' }, { op: 'destroy' }), else: 'inherit' } }),
 ]
 
@@ -135,7 +152,7 @@ const ASSASSIN: SkillDef[] = [
   A('army-of-the-dead', 'assassin', NE, ['raise-dead-plus', 'rot'], { kind: 'summon', creature: SUMMONS.skeleton, cooldown: 500, count: 4, power: 0.6, radius: 2, afflict: 'poisoned', ticks: 50 }, 'Army of the Dead', '亡者大军', 'The ground opens round you: every foe within 2 cells is struck (×0.6) and poisoned, and four skeletons climb out to fight at your side for 30 s.', '你周围的地面裂开：2 格内的敌人受到攻击（0.6 倍伤害）并中毒，四具骷髅爬出来，在你身边战斗 30 秒。', 2),
 
   // (the Shadowdancer: the veil and the back on one arm, the dodge and the critical on the other, a thousand shadows at the end)
-  T('shadow-poise', 'assassin', SD, [], 'Shadow Poise', '影舞', 'With a dagger: dodge +8%, critical chance +5%; a Backstab deals 30% more.', '持匕首时闪避 +8%，暴击率 +5%；背刺伤害再 +30%。', { passive: { when: OWN, dodge: 0.08, crit: 0.05 } }),
+  T('shadow-poise', 'assassin', SD, [], 'Shadow Poise', '影舞', 'With a short blade: dodge +8%, critical chance +5%; a Backstab deals 30% more.', '持短兵时闪避 +8%，暴击率 +5%；背刺伤害再 +30%。', { passive: { when: OWN, dodge: 0.08, crit: 0.05 } }),
   A('umbral-step', 'assassin', SD, ['shadow-poise'], { kind: 'veil', cooldown: 140, ticks: 20, sure: true }, 'Umbral Step', '影遁', 'Vanish for 2 s: no creature sees you, and your next blow is a sure critical.', '隐去身形 2 秒：怪物看不见你，下一击必定暴击。'),
   A('blur', 'assassin', SD, ['shadow-poise'], { kind: 'buff', cooldown: 240, ticks: 40, buff: { dodge: 0.35, moveHaste: 0.2 } }, 'Blur', '残影', 'For 4 s: dodge +35%, movement speed +20%.', '4 秒内闪避 +35%，移动速度 +20%。'),
   A('shade-stab', 'assassin', SD, ['umbral-step'], { kind: 'shadow-strike', cooldown: 160, power: 2.5, range: 5, count: 1, bleed: 40 }, 'Shade Stab', '影刺', 'Step behind the nearest foe within 5 cells and stab it (×2.5): it bleeds.', '闪到 5 格内最近敌人的背后刺出一击（2.5 倍伤害），使其流血。'),
@@ -144,7 +161,7 @@ const ASSASSIN: SkillDef[] = [
   A('shadow-dance', 'assassin', SD, ['blur'], { kind: 'buff', cooldown: 300, ticks: 60, buff: { attackHaste: 0.3, crit: 0.15 } }, 'Shadow Dance', '暗影之舞', 'For 6 s: attack speed +30%, critical chance +15%.', '6 秒内攻击速度 +30%，暴击率 +15%。'),
   T('night-veil', 'assassin', SD, ['shade-stab'], 'Night Veil', '夜幕', 'At night: dodge +10%, critical chance +10%.', '入夜后闪避 +10%，暴击率 +10%。', { passive: { when: { night: true }, dodge: 0.1, crit: 0.1 } }),
   T('umbral-step-plus', 'assassin', SD, ['unseen'], 'Umbral Step: Mastery', '影遁·精通', 'Umbral Step: cooldown −4 s, the veil 1 s longer.', '影遁：冷却 −4 秒，隐身多 1 秒。', { modifies: { skill: 'umbral-step', cooldown: -40, ticks: 10 } }),
-  T('deadly-grace', 'assassin', SD, ['riposte'], 'Deadly Grace', '致命优雅', 'With a dagger: dodge +5%, critical damage +25%.', '持匕首时闪避 +5%，暴击伤害 +25%。', { passive: { when: OWN, dodge: 0.05, critDamage: 0.25 } }),
+  T('deadly-grace', 'assassin', SD, ['riposte'], 'Deadly Grace', '致命优雅', 'With a short blade: dodge +5%, critical damage +25%.', '持短兵时闪避 +5%，暴击伤害 +25%。', { passive: { when: OWN, dodge: 0.05, critDamage: 0.25 } }),
   T('blur-plus', 'assassin', SD, ['shadow-dance'], 'Blur: Mastery', '残影·精通', 'Blur: cooldown −6 s, 1 s longer.', '残影：冷却 −6 秒，多持续 1 秒。', { modifies: { skill: 'blur', cooldown: -60, ticks: 10 } }),
   A('thousand-shadows', 'assassin', SD, ['umbral-step-plus', 'deadly-grace'], { kind: 'shadow-strike', cooldown: 300, power: 1.4, range: 4, count: 5 }, 'Thousand Shadows', '千影', 'Step behind up to five foes within 4 cells, one after another, striking each (×1.4).', '依次闪到 4 格内至多五个敌人背后，各攻击一次（1.4 倍伤害）。', 2),
 
@@ -153,7 +170,7 @@ const ASSASSIN: SkillDef[] = [
   A('binding-sigil', 'assassin', DH, ['hunters-lore'], { kind: 'field', leaves: HAZARDS.sigil, pattern: 'square', cooldown: 180 }, 'Binding Sigil', '封魔阵', 'Draw a binding sigil on the 3×3 two cells ahead for 8 s: a foe who walks in is hexed for 4 s (attack −2, defence −3, slower).', '在前方两格处的 3×3 范围画下封魔阵，持续 8 秒：走进去的敌人被打上咒印 4 秒（攻击 −2，防御 −3，移动变慢）。'),
   A('hunt-call', 'assassin', DH, ['hunters-lore'], { kind: 'buff', cooldown: 300, ticks: 60, buff: { party: true, damage: 0.2, attackHaste: 0.15 } }, 'Call of the Hunt', '狩魔号令', 'For 6 s, you and the companions within 6 cells: damage +20%, attack speed +15%.', '6 秒内，你和身边 6 格内的同伴伤害 +20%，攻击速度 +15%。'),
   A('chains-of-binding', 'assassin', DH, ['binding-sigil'], { kind: 'chain', cooldown: 180, power: 0.8, range: 6, count: 3, afflict: 'webbed', ticks: 20 }, 'Chains of Binding', '缚魔锁链', 'A chain at the first foe ahead that leaps on to 2 more nearby (×0.8 each), binding each for 2 s.', '一道锁链射向前方第一个敌人，再弹向附近的另外 2 个（每个 0.8 倍伤害），各缠住 2 秒。'),
-  T('hex-edge', 'assassin', DH, ['binding-sigil'], 'Hexing Edge', '咒刃', 'With a dagger: one blow in five hexes the struck for 4 s.', '持匕首攻击时，有五分之一的几率给目标打上咒印 4 秒。'),
+  T('hex-edge', 'assassin', DH, ['binding-sigil'], 'Hexing Edge', '咒刃', 'With a short blade: one blow in five hexes the struck for 4 s.', '持短兵攻击时，有五分之一的几率给目标打上咒印 4 秒。'),
   T('hunters-vigil', 'assassin', DH, ['hunt-call'], "Hunter's Vigil", '猎魔守望', 'You and the companions within 6 cells take 10% less combat damage.', '你和身边 6 格内的同伴受到的战斗伤害 −10%。', { passive: { party: true, taken: -0.1 } }),
   A('hex-wave', 'assassin', DH, ['hunt-call'], { kind: 'nova', cooldown: 220, power: 0.5, range: 3, afflict: 'hexed', ticks: 40 }, 'Hex Wave', '咒缚', 'Every foe within 3 cells is struck (×0.5) and hexed for 4 s.', '周围 3 格内的敌人受到攻击（0.5 倍伤害）并被打上咒印 4 秒。'),
   T('chains-plus', 'assassin', DH, ['chains-of-binding'], 'Chains of Binding: Mastery', '缚魔锁链·精通', 'Chains of Binding: 2 more foes, each bound 1 s longer.', '缚魔锁链：多弹 2 个敌人，各多缠住 1 秒。', { modifies: { skill: 'chains-of-binding', count: 2, ticks: 10 } }),
@@ -164,15 +181,15 @@ const ASSASSIN: SkillDef[] = [
 
   // Hell Sovereign (the Necromancer's third): the dead stronger, a guard of hell, a plague round one, the gate of the Styx
   T('hell-pact', 'assassin', HS, [], 'Hell Pact', '地狱契约', 'The dead you raise have 30% more health and strike 30% harder again; you and your companions within 6 cells draw back 1 health with each blow.', '你唤起的亡者生命、伤害再 +30%；你和身边 6 格内的同伴每次命中吸取 1 点生命。', { passive: { party: true, drain: 1 } }),
-  A('hell-guard', 'assassin', HS, ['hell-pact'], { kind: 'summon', creature: SUMMONS.hellguard, cooldown: 600, count: 1 }, 'Guard of Hell', '冥狱守卫', 'A guard of hell steps out of the ground, far stronger than a skeleton, and fights at your side for 40 s.', '一名冥狱守卫从地下走出，比骷髅强得多，在你身边战斗 40 秒。'),
+  A('hell-guard', 'assassin', HS, ['hell-pact'], { kind: 'summon', creature: SUMMONS.hellguard, cooldown: 600, count: 1, apart: 2, arrive: 10 }, 'Guard of Hell', '冥狱守卫', 'A guard of hell steps out of the ground, far stronger than a skeleton, and fights at your side for 40 s.', '一名冥狱守卫从地下走出，比骷髅强得多，在你身边战斗 40 秒。'),
   A('pestilence', 'assassin', HS, ['hell-pact'], { kind: 'rain', pattern: 'around', cooldown: 360, power: 0.4, count: 5, radius: 2, afflict: 'poisoned', ticks: 30 }, 'Pestilence', '瘟疫降临', 'A plague falls on the 5×5 round you, once a second for 5 s (×0.4 each), poisoning.', '在你周围 5×5 范围降下瘟疫，每秒一轮，持续 5 秒（每轮 0.4 倍伤害），并让敌人中毒。'),
   T('soul-harvest', 'assassin', HS, ['hell-guard'], 'Soul Harvest', '灵魂收割', 'Whenever the dead you raise fell a foe: you mend 3 health, and every skill is a second nearer.', '你唤起的亡者每击倒一个敌人，你恢复 3 点生命，所有技能冷却缩短 1 秒。'),
   T('plague-lord', 'assassin', HS, ['pestilence'], 'Plague Lord', '瘟疫领主', 'You and the companions within 6 cells: critical chance +15% against the poisoned.', '你和身边 6 格内的同伴攻击中毒的敌人时暴击率 +15%。', { passive: { party: true, when: { target: { status: ['poisoned'] } }, crit: 0.15 } }),
-  A('gate-of-the-styx', 'assassin', HS, ['soul-harvest', 'plague-lord'], { kind: 'summon', creature: SUMMONS.hellguard, cooldown: 600, count: 2, power: 1, radius: 3, afflict: 'poisoned', ticks: 50 }, 'Gate of the Styx', '冥河之门', 'The gate of the Styx opens beside you: every foe within 3 cells is struck (×1.0) and poisoned, and two guards of hell step out to fight at your side for 40 s.', '冥河之门在你身边打开：3 格内的敌人受到攻击（1.0 倍伤害）并中毒，两名冥狱守卫走出来，在你身边战斗 40 秒。', 2),
+  A('gate-of-the-styx', 'assassin', HS, ['soul-harvest', 'plague-lord'], { kind: 'summon', creature: SUMMONS.hellguard, cooldown: 600, count: 2, power: 1, radius: 3, afflict: 'poisoned', ticks: 50, apart: 2, arrive: 14 }, 'Gate of the Styx', '冥河之门', 'The gate of the Styx opens beside you: every foe within 3 cells is struck (×1.0) and poisoned, and two guards of hell step out to fight at your side for 40 s.', '冥河之门在你身边打开：3 格内的敌人受到攻击（1.0 倍伤害）并中毒，两名冥狱守卫走出来，在你身边战斗 40 秒。', 2),
   T('dominion-of-hell', 'assassin', HS, ['gate-of-the-styx'], 'Dominion of Hell', '地狱支配', 'You and the companions within 6 cells: damage +25%, attack speed +15%.', '你和身边 6 格内的同伴伤害 +25%，攻击速度 +15%。', { passive: { party: true, damage: 0.25, attackHaste: 0.15 }, cost: 2 }),
 
   // Phantom (the Shadowdancer's third): a double of oneself, a dodge that fades one out, the assassination
-  T('lethality', 'assassin', PH, [], 'Lethality', '致命', 'With a dagger: critical damage +30%.', '持匕首时暴击伤害 +30%。', { passive: { when: OWN, critDamage: 0.3 } }),
+  T('lethality', 'assassin', PH, [], 'Lethality', '致命', 'With a short blade: critical damage +30%.', '持短兵时暴击伤害 +30%。', { passive: { when: OWN, critDamage: 0.3 } }),
   A('shadow-double', 'assassin', PH, ['lethality'], { kind: 'summon', creature: SUMMONS.phantom, cooldown: 400, count: 1 }, 'Shadow Double', '影分身', 'A shadow of yourself steps out of yours and fights at your side for 15 s.', '一道你自己的影子从你身上分出来，在你身边战斗 15 秒。'),
   T('ghost', 'assassin', PH, ['lethality'], 'Ghost', '幽灵', 'Dodge +8%.', '闪避 +8%。', { passive: { dodge: 0.08 } }),
   T('fade', 'assassin', PH, ['ghost'], 'Fade', '消隐', 'Each blow you dodge melts you into the dark for 1 s: no creature sees you, and your next blow is a sure critical.', '每闪避一次攻击，你就隐入黑暗 1 秒：怪物看不见你，下一击必定暴击。'),
@@ -191,8 +208,21 @@ const ASSASSIN: SkillDef[] = [
 
   A('garrote', 'assassin', {}, ['backstab'], { kind: 'bash', cooldown: 120, power: 2, afflict: 'stunned', ticks: 10 }, 'Garrote', '锁喉', 'Seize the foe ahead (×2; Backstab applies) and stun it for 1 s.', '扼住前方的敌人（2 倍伤害，可触发背刺）并使其眩晕 1 秒。'),
   A('caltrops', 'assassin', {}, ['ambush'], { kind: 'field', leaves: HAZARDS.caltrops, pattern: 'square', cooldown: 160 }, 'Caltrops', '铁蒺藜', 'Scatter caltrops on the 3×3 two cells ahead for 6 s: foes who step on them are pricked and mired.', '在前方两格处的 3×3 范围撒下铁蒺藜，持续 6 秒：踩上去的敌人被刺伤并陷足。'),
-  T('light-step', 'assassin', {}, ['assassin-training'], 'Light Step', '轻步', 'With a dagger: movement speed +8%.', '持匕首时移动速度 +8%。', { passive: { when: OWN, moveHaste: 0.08 } }),
+  T('light-step', 'assassin', {}, ['assassin-training'], 'Light Step', '轻步', 'With a short blade: movement speed +8%.', '持短兵时移动速度 +8%。', { passive: { when: OWN, moveHaste: 0.08 } }),
   T('cut-deep', 'assassin', {}, ['envenom'], 'Cut Deep', '深切', 'Damage +10% against the bleeding.', '对流血中的敌人伤害 +10%。', { passive: { when: { target: { status: ['bleeding'] } }, damage: 0.1 } }),
+
+  // ---- more of each (2026-12-25): two of the first tree, two of each path, one of each third
+  A('backstep', 'assassin', {}, ['throwing-knives'], { kind: 'leap-shot', missile: 'knife', cooldown: 110, power: 1, range: 4, count: 2, afflict: 'mired', ticks: 25 }, 'Backstep', '后撤步', 'Spring 2 cells back and throw a knife ahead (×1.0): the foe it strikes is mired for 2.5 s.', '向后跃出 2 格，同时向前掷出一把飞刀（1.0 倍伤害），命中的敌人迟滞 2.5 秒。'),
+  A('rupture', 'assassin', {}, ['flurry'], { kind: 'detonate', status: 'bleeding', cooldown: 130, power: 2.4, range: 1 }, 'Rupture', '裂伤', 'Tear open the wound of every bleeding foe beside you (×2.4): the bleed in it is spent. On a foe not bleeding, a plain cut.', '撕开身边每个流血敌人的伤口（2.4 倍伤害），血就此流尽。对没有流血的敌人只是普通的一刀。'),
+  A('grasp-of-the-dead', 'assassin', NE, ['raise-dead'], { kind: 'quake', cooldown: 150, power: 0.8, afflict: 'webbed', ticks: 25 }, 'Grasp of the Dead', '亡者之握', 'The hands of the dead break out of the 3×3 two cells ahead and take hold of what stands there (×0.8): each foe is held for 2.5 s.', '亡者的手从前方两格处的 3×3 范围破土而出，抓住上面的东西（0.8 倍伤害）：敌人被缠住 2.5 秒。'),
+  A('bone-burst', 'assassin', NE, ['drive-the-dead'], { kind: 'sacrifice', cooldown: 160, power: 1.8, count: 3, radius: 1, afflict: 'poisoned', ticks: 40 }, 'Bone Burst', '骨爆', 'Up to three of the dead you raised burst where they stand: every foe within 1 cell of each is struck (×1.8) and poisoned, and the dead are spent.', '离你最近的至多三个亡者原地炸开：每个亡者 1 格内的敌人受到攻击（1.8 倍伤害）并中毒，炸开的亡者就此消失。'),
+  A('soul-siphon', 'assassin', HS, ['soul-harvest'], { kind: 'chain', cooldown: 180, power: 0.9, range: 6, count: 4, leech: 0.5 }, 'Soul Siphon', '噬魂', 'A tether of soul-fire at the first foe ahead that leaps on to 3 more nearby (×0.9 each): half the harm it does mends you.', '一道魂火连上前方第一个敌人，再跳向附近的另外 3 个（每个 0.9 倍伤害）：造成伤害的一半回到你身上。'),
+  A('decoy', 'assassin', SD, ['umbral-step'], { kind: 'summon', creature: SUMMONS.decoy, cooldown: 220, count: 1, stays: true, lure: 4, veil: 30 }, 'Decoy', '留影', 'Your shadow steps out of you and stands its ground for 6 s while you go unseen for 3 s: the foes within 4 cells turn on the shadow.', '你的影子从身上走出来，原地站 6 秒，你自己隐去身形 3 秒：4 格内的敌人转而攻击影子。'),
+  A('shadow-passage', 'assassin', SD, ['blur'], { kind: 'dash-strike', cooldown: 130, power: 1.6, range: 4, bleed: 40 }, 'Shadow Passage', '影渡', 'Pass as a shadow through the foes in up to 4 cells ahead: each you pass is cut (×1.6) and bleeds.', '化作一道影子穿过前方最多 4 格的敌人：沿途每个敌人受到攻击（1.6 倍伤害）并流血。'),
+  A('phantom-flurry', 'assassin', PH, ['shadow-double'], { kind: 'rain', pattern: 'around', missile: 'knife', cooldown: 300, power: 0.55, count: 6, radius: 1, every: 3 }, 'Phantom Flurry', '幻影乱刃', 'Your shadows cut at everything on the 3×3 where you stand, six times in under 2 s (×0.55 each).', '你的影子对你所站的 3×3 范围乱斩，不到 2 秒内六次（每次 0.55 倍伤害）。'),
+  A('demon-hook', 'assassin', DH, ['chains-of-binding'], { kind: 'shot', missile: 'knife', cooldown: 120, power: 0.9, range: 6, push: -5, afflict: 'webbed', ticks: 15 }, 'Demon Hook', '缚魔钩', 'Throw a hooked chain at the first foe ahead within 6 cells (×0.9) and haul it to your side: it is bound for 1.5 s.', '向 6 格内的第一个敌人掷出带钩的锁链（0.9 倍伤害），把它拽到你身边，并缠住 1.5 秒。'),
+  A('exorcise', 'assassin', DH, ['hex-wave'], { kind: 'detonate', status: 'hexed', cooldown: 150, power: 2.2, range: 5 }, 'Exorcise', '祓除', 'The hex in every hexed foe within 5 cells bursts (×2.2): the hex is spent.', '5 格内所有带咒印的敌人身上的咒印炸开（2.2 倍伤害），咒印随之消失。'),
+  A('wailing-host', 'assassin', GW, ['hunters-sanctum'], { kind: 'slam', cooldown: 260, power: 2, range: 5, afflict: 'hexed', ticks: 40 }, 'Wailing Host', '百鬼夜行', 'A host of ghosts runs down the 5×3 ahead (×2.0): every foe it passes through is hexed for 4 s.', '一队鬼魂沿前方 5×3 范围冲过去（2.0 倍伤害），被穿过的敌人打上咒印 4 秒。'),
 ]
 
 // --- the ranger (2026-11-12: the Hunter, the Sniper, the Skirmisher, each with a third of its own)
@@ -228,32 +258,32 @@ const RANGER: SkillDef[] = [
   A('killing-field', 'ranger', HU, ['spike-trap-plus', 'pack-bond'], { kind: 'field', leaves: HAZARDS.blast, pattern: 'ring', cooldown: 340 }, 'Killing Field', '杀戮场', 'Lay blast traps in a ring round you: each bursts under the foe that steps on it (fire).', '在你周围布下一圈爆炸陷阱：敌人踩上去就会爆炸（火焰）。', 2),
 
   // (the Sniper: the kill shot on one arm, the pin and the held breath on the other, the arrow through the heart at the end)
-  T('eagle-eye', 'ranger', SN, [], 'Sure Eye', '准星', 'With a bow: critical chance +5%, damage +10%.', '持弓时暴击率 +5%，伤害 +10%。', { passive: { when: OWN, crit: 0.05, damage: 0.1 } }),
-  A('deadeye', 'ranger', SN, ['eagle-eye'], { kind: 'shot', missile: 'arrow', cooldown: 160, power: 3.5, range: 7 }, 'Deadeye', '致命一击', 'One arrow, drawn to the ear, at the first foe ahead within 7 cells (×3.5).', '满弓一箭，射向 7 格内的第一个敌人（3.5 倍伤害）。'),
-  A('pinning-shot', 'ranger', SN, ['eagle-eye'], { kind: 'shot', missile: 'arrow', cooldown: 140, power: 1.5, range: 7, afflict: 'webbed', ticks: 20 }, 'Pinning Shot', '钉射', 'An arrow that pins the first foe ahead within 7 cells where it stands (×1.5): it is held for 2 s.', '一箭把 7 格内的第一个敌人钉在原地（1.5 倍伤害）：缠住 2 秒。'),
-  T('weak-point', 'ranger', SN, ['deadeye'], 'Weak Point', '弱点', 'With a bow, against a foe below half health: critical chance +15%.', '持弓攻击生命低于一半的敌人时，暴击率 +15%。', { passive: { when: { ...OWN, target: { wounded: 0.5 } }, crit: 0.15 } }),
-  T('patience', 'ranger', SN, ['deadeye'], 'Patience', '耐心', 'With a bow: each second you stand still, +10% damage, up to +40%.', '持弓时，每站定 1 秒伤害 +10%，最多 +40%。'),
+  T('eagle-eye', 'ranger', SN, [], 'Sure Eye', '准星', 'With a ranger weapon: critical chance +5%, damage +10%.', '持游侠武器时暴击率 +5%，伤害 +10%。', { passive: { when: OWN, crit: 0.05, damage: 0.1 } }),
+  A('deadeye', 'ranger', SN, ['eagle-eye'], { kind: 'shot', missile: 'arrow', cooldown: 160, power: 3.5, range: 7 }, 'Deadeye', '致命一击', 'Aim a powerful shot at the first foe ahead within 7 cells (×3.5).', '凝神一击，射向前方 7 格内的第一个敌人（3.5 倍伤害）。'),
+  A('pinning-shot', 'ranger', SN, ['eagle-eye'], { kind: 'shot', missile: 'arrow', cooldown: 140, power: 1.5, range: 7, afflict: 'webbed', ticks: 20 }, 'Pinning Shot', '钉射', 'Pin the first foe ahead within 7 cells (×1.5), holding it in place for 2 s.', '击中前方 7 格内第一个敌人（1.5 倍伤害），将其缠住 2 秒。'),
+  T('weak-point', 'ranger', SN, ['deadeye'], 'Weak Point', '弱点', 'With a ranger weapon, against a foe below half health: critical chance +15%.', '持游侠武器攻击生命低于一半的敌人时，暴击率 +15%。', { passive: { when: { ...OWN, target: { wounded: 0.5 } }, crit: 0.15 } }),
+  T('patience', 'ranger', SN, ['deadeye'], 'Patience', '耐心', 'With a ranger weapon: each second you stand still, +10% damage, up to +40%.', '持游侠武器时，每站定 1 秒伤害 +10%，最多 +40%。'),
   A('hold-breath', 'ranger', SN, ['pinning-shot'], { kind: 'buff', cooldown: 260, ticks: 50, buff: { crit: 0.25, critDamage: 0.3 } }, 'Hold Breath', '屏息', 'Hold your breath for 5 s: critical chance +25%, critical damage +30%.', '屏住呼吸 5 秒：暴击率 +25%，暴击伤害 +30%。'),
-  T('long-shot', 'ranger', SN, ['pinning-shot'], 'Long Shot', '远射', 'With a bow: arrows reach 2 cells farther, and strike 5% harder for each cell they fly beyond the second (up to +40%).', '持弓时射程 +2 格；箭每多飞 1 格（从第 3 格算起）伤害 +5%，最多 +40%。'),
-  T('killshot', 'ranger', SN, ['weak-point'], 'Killshot', '绝杀', 'With a bow, against a foe below a quarter of its health: damage +50%.', '持弓攻击生命低于四分之一的敌人时，伤害 +50%。', { passive: { when: { ...OWN, target: { wounded: 0.25 } }, damage: 0.5 } }),
+  T('long-shot', 'ranger', SN, ['pinning-shot'], 'Long Shot', '远射', 'Ranger weapons gain 2 cells of range. Each cell beyond the second adds 5% damage, up to 40%.', '持游侠武器时射程 +2 格。从第 3 格起，每远 1 格伤害 +5%，最多 +40%。'),
+  T('killshot', 'ranger', SN, ['weak-point'], 'Killshot', '绝杀', 'With a ranger weapon, against a foe below a quarter of its health: damage +50%.', '持游侠武器攻击生命低于四分之一的敌人时，伤害 +50%。', { passive: { when: { ...OWN, target: { wounded: 0.25 } }, damage: 0.5 } }),
   T('deadeye-plus', 'ranger', SN, ['patience'], 'Deadeye: Mastery', '致命一击·精通', 'Deadeye: damage +1.0×, cooldown −4 s.', '致命一击：伤害 +1.0 倍，冷却 −4 秒。', { modifies: { skill: 'deadeye', power: 1, cooldown: -40 } }),
   T('hold-breath-plus', 'ranger', SN, ['hold-breath'], 'Hold Breath: Mastery', '屏息·精通', 'Hold Breath: 2 s longer, cooldown −5 s.', '屏息：多持续 2 秒，冷却 −5 秒。', { modifies: { skill: 'hold-breath', ticks: 20, cooldown: -50 } }),
   T('pinning-shot-plus', 'ranger', SN, ['long-shot'], 'Pinning Shot: Mastery', '钉射·精通', 'Pinning Shot: holds 1 s longer, damage +0.5×.', '钉射：多缠住 1 秒，伤害 +0.5 倍。', { modifies: { skill: 'pinning-shot', ticks: 10, power: 0.5 } }),
-  A('heartseeker', 'ranger', SN, ['deadeye-plus', 'pinning-shot-plus'], { kind: 'pierce', cooldown: 320, power: 3, range: 8, sure: true }, 'Heartseeker', '穿心箭', 'An arrow through every foe in its line, up to 8 cells (×3), each a sure critical.', '一箭贯穿 8 格内直线上的所有敌人（3 倍伤害），必定暴击。', 2),
+  A('heartseeker', 'ranger', SN, ['deadeye-plus', 'pinning-shot-plus'], { kind: 'pierce', cooldown: 320, power: 3, range: 8, sure: true }, 'Heartseeker', '穿心箭', 'Pierce every foe in a line up to 8 cells away (×3). Each hit is a guaranteed critical.', '一击贯穿 8 格内直线上的所有敌人（3 倍伤害），必定暴击。', 2),
 
   // (the Skirmisher: the flit and the gust on one arm, quick arrows on the other, a dance of the gale at the end)
-  T('wind-step', 'ranger', SK, [], 'Wind Step', '风步', 'With a bow: movement speed +10%, attack speed +10%.', '持弓时移动速度 +10%，攻击速度 +10%。', { passive: { when: OWN, moveHaste: 0.1, attackHaste: 0.1 } }),
+  T('wind-step', 'ranger', SK, [], 'Wind Step', '风步', 'With a ranger weapon: movement speed +10%, attack speed +10%.', '持游侠武器时移动速度 +10%，攻击速度 +10%。', { passive: { when: OWN, moveHaste: 0.1, attackHaste: 0.1 } }),
   A('flit', 'ranger', SK, ['wind-step'], { kind: 'blink', cooldown: 60, range: 4 }, 'Flit', '掠影', 'Flit up to 4 cells ahead, through foes.', '向前掠出至多 4 格，可以穿过敌人。'),
-  A('arrow-flurry', 'ranger', SK, ['wind-step'], { kind: 'shot', missile: 'arrow', cooldown: 60, power: 0.45, range: 6, count: 4 }, 'Arrow Flurry', '连珠箭', 'Four quick arrows at the first foe ahead within 6 cells (×0.45 each).', '向 6 格内的第一个敌人连射 4 箭（每箭 0.45 倍伤害）。'),
+  A('arrow-flurry', 'ranger', SK, ['wind-step'], { kind: 'shot', missile: 'arrow', cooldown: 60, power: 0.45, range: 6, count: 4 }, 'Arrow Flurry', '连珠箭', 'Fire 4 quick shots at the first foe ahead within 6 cells (×0.45 each).', '向前方 6 格内的第一个敌人连射 4 次（每次 0.45 倍伤害）。'),
   T('lay-of-the-land', 'ranger', SK, ['flit'], 'Lay of the Land', '熟知地形', 'Movement speed +8%, dodge +8%.', '移动速度 +8%，闪避 +8%。', { passive: { moveHaste: 0.08, dodge: 0.08 } }),
-  A('crosswind', 'ranger', SK, ['flit'], { kind: 'nova', cooldown: 140, power: 0.6, range: 2, afflict: 'mired', ticks: 20 }, 'Crosswind', '横风', 'A gust off your bow: every foe within 2 cells is struck (×0.6) and mired for 2 s.', '弓上卷起一阵风：周围 2 格内的敌人受到攻击（0.6 倍伤害）并陷足 2 秒。'),
-  T('rapid-fire', 'ranger', SK, ['arrow-flurry'], 'Rapid Fire', '速射', 'With a bow: attack speed +15%.', '持弓时攻击速度 +15%。', { passive: { when: OWN, attackHaste: 0.15 } }),
-  A('ricochet', 'ranger', SK, ['arrow-flurry'], { kind: 'chain', cooldown: 100, power: 1.1, range: 6, count: 3 }, 'Ricochet', '跳弹', 'An arrow that strikes the first foe ahead and leaps on to 2 more nearby (×1.1 each).', '一箭射中前方第一个敌人，再弹向附近的另外 2 个（每次 1.1 倍伤害）。'),
+  A('crosswind', 'ranger', SK, ['flit'], { kind: 'nova', cooldown: 140, power: 0.6, range: 2, afflict: 'mired', ticks: 20 }, 'Crosswind', '横风', 'Raise a gust that hits every foe within 2 cells (×0.6) and mires them for 2 s.', '掀起一阵横风，攻击周围 2 格内的敌人（0.6 倍伤害），使其陷足 2 秒。'),
+  T('rapid-fire', 'ranger', SK, ['arrow-flurry'], 'Rapid Fire', '速射', 'With a ranger weapon: attack speed +15%.', '持游侠武器时攻击速度 +15%。', { passive: { when: OWN, attackHaste: 0.15 } }),
+  A('ricochet', 'ranger', SK, ['arrow-flurry'], { kind: 'chain', cooldown: 100, power: 1.1, range: 6, count: 3 }, 'Ricochet', '跳弹', 'Hit the first foe ahead, then ricochet to 2 more nearby (×1.1 each).', '射中前方第一个敌人，再弹向附近另外 2 个敌人（每次 1.1 倍伤害）。'),
   T('flit-plus', 'ranger', SK, ['lay-of-the-land'], 'Flit: Mastery', '掠影·精通', 'Flit: 2 cells farther, cooldown −2 s.', '掠影：距离 +2 格，冷却 −2 秒。', { modifies: { skill: 'flit', range: 2, cooldown: -20 } }),
   T('crosswind-plus', 'ranger', SK, ['crosswind'], 'Crosswind: Mastery', '横风·精通', 'Crosswind: reach +1 cell, mired 1 s longer.', '横风：范围 +1 格，陷足多 1 秒。', { modifies: { skill: 'crosswind', range: 1, ticks: 10 } }),
-  T('arrow-flurry-plus', 'ranger', SK, ['rapid-fire'], 'Arrow Flurry: Mastery', '连珠箭·精通', 'Arrow Flurry: 2 more arrows.', '连珠箭：多射 2 箭。', { modifies: { skill: 'arrow-flurry', count: 2 } }),
-  T('running-fight', 'ranger', SK, ['ricochet'], 'Running Fight', '游斗', 'With a bow, on the move: damage +15%, critical chance +8%.', '持弓移动中：伤害 +15%，暴击率 +8%。', { passive: { when: { ...OWN, moving: true }, damage: 0.15, crit: 0.08 } }),
-  A('gale-dance', 'ranger', SK, ['flit-plus', 'arrow-flurry-plus'], { kind: 'shadow-strike', cooldown: 300, power: 1.2, range: 5, count: 5 }, 'Gale Dance', '疾风之舞', 'Flit to up to five foes within 5 cells, one after another, loosing an arrow into each at arm\'s length (×1.2).', '依次掠到 5 格内至多五个敌人身边，贴身各射一箭（1.2 倍伤害）。', 2),
+  T('arrow-flurry-plus', 'ranger', SK, ['rapid-fire'], 'Arrow Flurry: Mastery', '连珠箭·精通', 'Arrow Flurry fires 2 more shots.', '连珠箭增加 2 次射击。', { modifies: { skill: 'arrow-flurry', count: 2 } }),
+  T('running-fight', 'ranger', SK, ['ricochet'], 'Running Fight', '游斗', 'With a ranger weapon, on the move: damage +15%, critical chance +8%.', '持游侠武器移动中：伤害 +15%，暴击率 +8%。', { passive: { when: { ...OWN, moving: true }, damage: 0.15, crit: 0.08 } }),
+  A('gale-dance', 'ranger', SK, ['flit-plus', 'arrow-flurry-plus'], { kind: 'shadow-strike', cooldown: 300, power: 1.2, range: 5, count: 5 }, 'Gale Dance', '疾风之舞', 'Dash to up to five foes within 5 cells in turn, firing once at each at close range (×1.2).', '依次掠到 5 格内至多五个敌人身边，贴身各射击一次（1.2 倍伤害）。', 2),
 
   // Greenwood Dawn (the Hunter's third): the forest sea's heart, the pack, the net, the birds rising at dawn, the hunt passed on
   T('greenwood-heart', 'ranger', GREENWOOD, [], 'Heart of the Greenwood', '森海之心', 'You and the companions within 6 cells, against your prey: damage +20%, critical chance +10%.', '你和身边 6 格内的同伴攻击猎物时，伤害 +20%，暴击率 +10%。', { passive: { party: true, when: HUNTED, damage: 0.2, crit: 0.1 } }),
@@ -266,29 +296,42 @@ const RANGER: SkillDef[] = [
 
   // Hawkeye (the Sniper's third): the hawk's sight — as far as the map goes, slower and twice as hard —, the arrow through
   // the sun, the sighted foe, one shot, one kill
-  T('hawks-sight', 'ranger', HAWKEYE, [], "Hawk's Sight", '鹰视', 'With a bow: your arrows fly until they strike something, as far as the map goes; you shoot 40% slower, and every arrow strikes twice as hard.', '持弓时，箭一直飞到射中东西为止，射程覆盖整张地图；射速 −40%，伤害翻倍。', { passive: { when: OWN, damage: 1, attackHaste: -0.4 } }),
-  A('sunpiercer', 'ranger', HAWKEYE, ['hawks-sight'], { kind: 'pierce', cooldown: 300, power: 5, range: MAP_WIDE }, 'Sunpiercer', '贯日', 'An arrow through every foe in its line, as far as the map goes (×5.0).', '一箭贯穿直线上的所有敌人，一直飞到地图尽头（5.0 倍伤害）。'),
+  T('hawks-sight', 'ranger', HAWKEYE, [], "Hawk's Sight", '鹰视', 'Shots from ranger weapons can cross the map until they hit a foe or wall. Fire 40% slower and deal double damage.', '持游侠武器时，射程覆盖整张地图，遇敌或墙壁停止。射速 −40%，伤害翻倍。', { passive: { when: OWN, damage: 1, attackHaste: -0.4 } }),
+  A('sunpiercer', 'ranger', HAWKEYE, ['hawks-sight'], { kind: 'pierce', cooldown: 300, power: 5, range: MAP_WIDE }, 'Sunpiercer', '贯日', 'Pierce every foe in a line across the map (×5.0).', '一击贯穿直线上的所有敌人，射程直达地图尽头（5.0 倍伤害）。'),
   A('sight-lock', 'ranger', HAWKEYE, ['hawks-sight'], { kind: 'mark', cooldown: 200, range: 20, ticks: 100, buff: { damage: 0.4 } }, 'Sighted', '锁定', 'Sight the nearest foe within 20 cells: for 10 s it takes 40% more from you.', '锁定 20 格内最近的敌人：10 秒内它受到你的伤害 +40%。'),
-  T('still-as-stone', 'ranger', HAWKEYE, ['sunpiercer'], 'Still as Stone', '如山', 'With a bow, standing still: damage +20%, critical damage +30%.', '持弓站定时，伤害 +20%，暴击伤害 +30%。', { passive: { when: { ...OWN, standing: true }, damage: 0.2, critDamage: 0.3 } }),
+  T('still-as-stone', 'ranger', HAWKEYE, ['sunpiercer'], 'Still as Stone', '如山', 'With a ranger weapon, standing still: damage +20%, critical damage +30%.', '持游侠武器站定时，伤害 +20%，暴击伤害 +30%。', { passive: { when: { ...OWN, standing: true }, damage: 0.2, critDamage: 0.3 } }),
   T('sight-lock-plus', 'ranger', HAWKEYE, ['sight-lock'], 'Sighted: Mastery', '锁定·精通', 'Sighted: 5 s longer, cooldown −5 s.', '锁定：多持续 5 秒，冷却 −5 秒。', { modifies: { skill: 'sight-lock', ticks: 50, cooldown: -50 } }),
-  A('one-shot', 'ranger', HAWKEYE, ['still-as-stone', 'sight-lock-plus'], { kind: 'shot', missile: 'arrow', cooldown: 600, power: 10, range: MAP_WIDE, sure: true }, 'One Shot, One Kill', '一箭封喉', 'One arrow at the first foe ahead, as far as the map goes (×10.0), a sure critical.', '一箭射向前方的第一个敌人，一直飞到地图尽头（10.0 倍伤害），必定暴击。', 2),
-  T('unblinking', 'ranger', HAWKEYE, ['one-shot'], 'Unblinking', '不瞬', 'From 6 cells or farther, every arrow of your bow is a sure critical.', '在 6 格及以外，你弓上射出的每一箭都必定暴击。', { cost: 2 }),
+  A('one-shot', 'ranger', HAWKEYE, ['still-as-stone', 'sight-lock-plus'], { kind: 'shot', missile: 'arrow', cooldown: 600, power: 10, range: MAP_WIDE, sure: true }, 'One Shot, One Kill', '一箭封喉', 'Strike the first foe ahead across the map (×10.0). The shot is a guaranteed critical.', '射向前方第一个敌人，射程直达地图尽头（10.0 倍伤害），必定暴击。', 2),
+  T('unblinking', 'ranger', HAWKEYE, ['one-shot'], 'Unblinking', '不瞬', 'Ranger weapon hits at 6 cells or farther are guaranteed criticals.', '用游侠武器击中 6 格及以外的目标，必定暴击。', { cost: 2 }),
 
   // Skywing (the Skirmisher's third): the sky's heart, the wingbeat, the flying feathers, ten thousand feathers falling, a
   // sky no blow can touch
-  T('sky-heart', 'ranger', SKYWING, [], 'Heart of the Sky', '苍穹之心', 'With a bow: attack speed +20%, movement speed +10%, dodge +8%; your arrows strike 15% lighter.', '持弓时攻击速度 +20%，移动速度 +10%，闪避 +8%；箭的伤害 −15%。', { passive: { when: OWN, attackHaste: 0.2, moveHaste: 0.1, dodge: 0.08, damage: -0.15 } }),
+  T('sky-heart', 'ranger', SKYWING, [], 'Heart of the Sky', '苍穹之心', 'With a ranger weapon, gain 20% attack speed, 10% movement speed and 8% dodge. Deal 15% less damage.', '持游侠武器时，攻击速度 +20%，移动速度 +10%，闪避 +8%，伤害 −15%。', { passive: { when: OWN, attackHaste: 0.2, moveHaste: 0.1, dodge: 0.08, damage: -0.15 } }),
   A('wingbeat', 'ranger', SKYWING, ['sky-heart'], { kind: 'buff', cooldown: 240, ticks: 50, buff: { attackHaste: 0.3, moveHaste: 0.25 } }, 'Wingbeat', '振翼', 'For 5 s: attack speed +30%, movement speed +25%.', '5 秒内攻击速度 +30%，移动速度 +25%。'),
-  A('flying-feathers', 'ranger', SKYWING, ['sky-heart'], { kind: 'multishot', cooldown: 100, power: 0.5, range: 6, count: 5, afflict: 'mired', ticks: 15 }, 'Flying Feathers', '飞羽', 'Five arrows side by side, each striking the first foe in its line (×0.5) and miring it for 1.5 s.', '并排射出 5 支箭，各自命中所在直线上的第一个敌人（0.5 倍伤害），并使其陷足 1.5 秒。'),
-  T('ride-the-wind', 'ranger', SKYWING, ['wingbeat'], 'Ride the Wind', '乘风', 'Each arrow of your bow that lands brings every skill 0.3 s nearer.', '你弓上射出的每一箭命中时，所有技能的冷却缩短 0.3 秒。'),
-  T('flying-feathers-plus', 'ranger', SKYWING, ['flying-feathers'], 'Flying Feathers: Mastery', '飞羽·精通', 'Flying Feathers: 2 more arrows, cooldown −2 s.', '飞羽：多射 2 支箭，冷却 −2 秒。', { modifies: { skill: 'flying-feathers', count: 2, cooldown: -20 } }),
-  A('falling-feathers', 'ranger', SKYWING, ['ride-the-wind', 'flying-feathers-plus'], { kind: 'rain', missile: 'arrow', pattern: 'around', cooldown: 420, power: 0.6, count: 5, radius: 2, ticks: 50, buff: { dodge: 0.3, moveHaste: 0.2 } }, 'Ten Thousand Feathers', '万羽天坠', 'Arrows fall like feathers on the 5×5 round you, once a second for 5 s (×0.6 each); for those 5 s you dodge 30% more and move 20% faster.', '箭像羽毛一样落在你周围 5×5 范围，每秒一轮，持续 5 秒（每轮 0.6 倍伤害）；这 5 秒内你闪避 +30%，移动速度 +20%。', 2),
+  A('flying-feathers', 'ranger', SKYWING, ['sky-heart'], { kind: 'multishot', cooldown: 100, power: 0.5, range: 6, count: 5, afflict: 'mired', ticks: 15 }, 'Flying Feathers', '飞羽', 'Fire down five lanes at once, hitting the first foe in each (×0.5) and miring it for 1.5 s.', '向前方五路同时射击，各命中该路第一个敌人（0.5 倍伤害），使其陷足 1.5 秒。'),
+  T('ride-the-wind', 'ranger', SKYWING, ['wingbeat'], 'Ride the Wind', '乘风', 'Each basic hit with a ranger weapon reduces every skill cooldown by 0.3 s.', '游侠武器普攻每命中一次，所有技能冷却缩短 0.3 秒。'),
+  T('flying-feathers-plus', 'ranger', SKYWING, ['flying-feathers'], 'Flying Feathers: Mastery', '飞羽·精通', 'Flying Feathers gains 2 lanes and its cooldown falls by 2 s.', '飞羽增加 2 路，冷却缩短 2 秒。', { modifies: { skill: 'flying-feathers', count: 2, cooldown: -20 } }),
+  A('falling-feathers', 'ranger', SKYWING, ['ride-the-wind', 'flying-feathers-plus'], { kind: 'rain', missile: 'arrow', pattern: 'around', cooldown: 420, power: 0.6, count: 5, radius: 2, ticks: 50, buff: { dodge: 0.3, moveHaste: 0.2 } }, 'Ten Thousand Feathers', '万羽天坠', 'Feathers fall on the 5×5 area around you once a second for 5 s (×0.6 each). Gain 30% dodge and 20% movement speed for the duration.', '飞羽落在你周围 5×5 范围，每秒一轮，持续 5 秒（每轮 0.6 倍伤害）。期间闪避 +30%，移动速度 +20%。', 2),
   T('sky-walker', 'ranger', SKYWING, ['falling-feathers'], 'Sky Walker', '天行者', 'Each blow you dodge brings every skill 1 s nearer, and your next blow is a sure critical.', '每闪避一次攻击，你所有技能的冷却缩短 1 秒，下一击必定暴击。', { cost: 2 }),
 
   // the first tree's four more
   A('volley', 'ranger', {}, ['ranger-archery'], { kind: 'rain', missile: 'arrow', cooldown: 90, power: 1, range: 6, count: 1 }, 'Volley', '齐射', 'One volley on the 3×3 round the first foe ahead (×1.0).', '向前方第一个敌人周围 3×3 范围齐射一轮（1.0 倍伤害）。'),
-  A('disengage', 'ranger', {}, ['fleet-archer'], { kind: 'leap-shot', cooldown: 140, power: 0.8, range: 6, count: 3, afflict: 'mired', ticks: 30 }, 'Disengage', '脱身', 'Leap 3 cells back and loose an arrow ahead (×0.8) that mires the foe it strikes.', '向后跃 3 格，同时向前射出一箭（0.8 倍伤害），使命中的敌人陷足。'),
-  T('keen-arrows', 'ranger', {}, ['steady-aim'], 'Keen Arrows', '锐箭', 'With a bow: critical damage +15%.', '持弓时暴击伤害 +15%。', { passive: { when: OWN, critDamage: 0.15 } }),
+  A('disengage', 'ranger', {}, ['fleet-archer'], { kind: 'leap-shot', cooldown: 140, power: 0.8, range: 6, count: 3, afflict: 'mired', ticks: 30 }, 'Disengage', '脱身', 'Leap 3 cells back and fire from the landing spot (×0.8), miring the foe you hit.', '向身后跃 3 格，从落点瞄准射击（0.8 倍伤害），使命中的敌人陷足。'),
+  T('keen-arrows', 'ranger', {}, ['steady-aim'], 'Keen Arrows', '锐箭', 'With a ranger weapon, critical damage +15%.', '持游侠武器时暴击伤害 +15%。', { passive: { when: OWN, critDamage: 0.15 } }),
   T('fleet-foot', 'ranger', {}, ['fleet-archer'], 'Fleet Foot', '疾足', 'Movement speed +5%, dodge +5%.', '移动速度 +5%，闪避 +5%。', { passive: { moveHaste: 0.05, dodge: 0.05 } }),
+
+  // ---- more of each (2026-12-25): two of the first tree, two of each path, one of each third
+  A('gale-arrow', 'ranger', {}, ['multishot'], { kind: 'shot', missile: 'arrow', cooldown: 90, power: 1.3, range: 6, push: 3 }, 'Gale Arrow', '劲风箭', 'An arrow with the wind behind it at the first foe ahead (×1.3): the foe is driven 3 cells back.', '一支带着风的箭射向前方第一个敌人（1.3 倍伤害），把它吹退 3 格。'),
+  A('fire-arrow', 'ranger', {}, ['concussive-shot'], { kind: 'fireball', missile: 'arrow', element: 'fire', cooldown: 130, power: 1.2, range: 6, radius: 1, afflict: 'burning', ticks: 30 }, 'Fire Arrow', '火矢', 'A burning arrow at the first foe ahead: the 3×3 round it bursts into flame (×1.2), and the struck burn for 3 s.', '一支燃烧的箭射向前方第一个敌人：它周围 3×3 范围燃起火来（1.2 倍伤害），被烧到的敌人燃烧 3 秒。'),
+  A('falcon-strike', 'ranger', HU, ['mark-prey'], { kind: 'shot', missile: 'hawk', cooldown: 110, power: 1.8, range: 7, bleed: 40, afflict: 'mired', ticks: 20 }, 'Falcon Strike', '鹰击', 'Your falcon stoops on the first foe ahead within 7 cells (×1.8): the foe bleeds and is mired for 2 s.', '你的猎鹰俯冲向 7 格内的第一个敌人（1.8 倍伤害）：敌人流血并迟滞 2 秒。'),
+  A('bait', 'ranger', HU, ['snare-trap'], { kind: 'summon', creature: SUMMONS.bait, pattern: 'cell', range: 4, cooldown: 240, count: 1, stays: true, lure: 5 }, 'Bait', '诱饵', 'Throw a straw man up to 4 cells ahead: for 8 s the foes within 5 cells of it go for it instead of you.', '向前方最多 4 格处扔出一个草人：8 秒内，草人周围 5 格的敌人转而攻击它。'),
+  A('rootsnare', 'ranger', GREENWOOD, ['the-pack'], { kind: 'nova', cooldown: 220, power: 0.6, range: 3, afflict: 'webbed', ticks: 25 }, 'Rootsnare', '盘根错节', 'Roots break out of the ground round you: every foe within 3 cells is struck (×0.6) and held for 2.5 s.', '树根从你周围的地面破土而出：3 格内的敌人受到攻击（0.6 倍伤害）并被缠住 2.5 秒。'),
+  A('explosive-arrow', 'ranger', SN, ['deadeye'], { kind: 'fireball', missile: 'arrow', cooldown: 170, power: 2, range: 7, radius: 1 }, 'Explosive Arrow', '爆裂箭', 'An arrow with a charge on its head at the first foe ahead within 7 cells: the 3×3 round it is blasted (×2.0).', '一支箭头绑着火药的箭射向 7 格内的第一个敌人：它周围 3×3 范围被炸开（2.0 倍伤害）。'),
+  A('crippling-shot', 'ranger', SN, ['hold-breath'], { kind: 'shot', missile: 'arrow', cooldown: 120, power: 1.6, range: 7, bleed: 40, afflict: 'mired', ticks: 40 }, 'Crippling Shot', '断筋箭', 'An arrow through the leg of the first foe ahead within 7 cells (×1.6): it bleeds and is mired for 4 s.', '一箭射穿 7 格内第一个敌人的腿（1.6 倍伤害）：它流血并迟滞 4 秒。'),
+  A('skyfall', 'ranger', HAWKEYE, ['sight-lock'], { kind: 'rain', missile: 'arrow', cooldown: 260, power: 3, range: 20, count: 1, radius: 1, afflict: 'stunned', ticks: 15 }, 'Skyfall', '天坠箭', 'One arrow loosed into the sky that comes down on the first foe ahead within 20 cells: the 3×3 round it is struck (×3.0) and stunned for 1.5 s.', '向天射出一箭，落在 20 格内的第一个敌人头上：它周围 3×3 范围受到攻击（3.0 倍伤害）并眩晕 1.5 秒。'),
+  A('vault', 'ranger', SK, ['crosswind'], { kind: 'shadow-strike', cooldown: 90, power: 1.4, range: 3, count: 1 }, 'Vault', '翻越', 'Vault over the nearest foe within 3 cells, land behind it and loose an arrow into its back (×1.4).', '从 3 格内最近的敌人头顶翻过去，落在它背后，贴身射出一箭（1.4 倍伤害）。'),
+  A('cyclone-shot', 'ranger', SK, ['ricochet'], { kind: 'whirlwind', cooldown: 130, power: 0.9, push: 2 }, 'Cyclone Shot', '旋身射', 'Spin where you stand, loosing arrows all round: every foe beside you is struck (×0.9) and driven 2 cells back.', '原地旋身，向四周放箭：身边的敌人受到攻击（0.9 倍伤害）并被吹退 2 格。'),
+  A('swoop', 'ranger', SKYWING, ['wingbeat'], { kind: 'leap', cooldown: 200, power: 2, range: 6, afflict: 'mired', ticks: 30 }, 'Swoop', '凌空击', 'Leap high and come down before the first foe ahead within 6 cells, arrows loosed straight down as you fall: the 3×3 round you is struck (×2.0) and mired for 3 s.', '高高跃起，落在 6 格内第一个敌人面前，下落时向正下方放箭：你周围 3×3 范围受到攻击（2.0 倍伤害）并迟滞 3 秒。'),
 ]
 
 // --- the mage (2026-11-05: a path an element, each with a third of its own)
@@ -377,6 +420,19 @@ const MAGE: SkillDef[] = [
   A('mana-ward', 'mage', {}, ['mana-shield'], { kind: 'ward', cooldown: 300, power: 0.3, ticks: 60 }, 'Mana Ward', '法力结界', 'A ward that takes the next 30% of your max health in harm before you do, for 6 s.', '一道结界，6 秒内替你承受至多 30% 生命上限的伤害。'),
   T('focus', 'mage', {}, ['mage-focus'], 'Focus', '凝神', 'Every skill\'s cooldown −5%.', '所有技能冷却 −5%。', { grant: { cdr: 0.05 } }),
   T('spell-power', 'mage', {}, ['elemental-attunement'], 'Spell Power', '法术强化', 'Active skills strike 10% harder.', '主动技能伤害 +10%。', { passive: { skillDamage: 0.1 } }),
+
+  // ---- more of each (2026-12-25): two of the first tree, two of each path, one of each third
+  A('arcane-torrent', 'mage', {}, ['arcane-missiles'], { kind: 'rain', pattern: 'beam', cooldown: 160, power: 0.45, range: 6, count: 6, every: 3 }, 'Arcane Torrent', '奥术洪流', 'Raw magic pours from your staff down the 6 cells you face, six pulses in under 2 s (×0.45 each) through every foe in the line; turn, and it turns with you.', '奥术从法杖里倾泻而出，冲刷你面前的 6 格，不到 2 秒内六次（每次 0.45 倍伤害），贯穿直线上的所有敌人；你转身，它也跟着转。'),
+  A('kinetic-wave', 'mage', {}, ['blink'], { kind: 'nova', cooldown: 140, power: 0.6, range: 2, push: 3 }, 'Kinetic Wave', '震荡波', 'A shock rolls out from you: every foe within 2 cells is struck (×0.6) and thrown 3 cells back.', '一道冲击从你身上荡开：2 格内的敌人受到攻击（0.6 倍伤害）并被震退 3 格。'),
+  A('comet', 'mage', CR, ['ice-spikes'], { kind: 'fireball', element: 'ice', missile: 'ice', cooldown: 170, power: 2, range: 6, radius: 1, afflict: 'frozen', ticks: 15, leaves: HAZARDS.frost }, 'Comet', '冰陨', 'A comet of ice falls on the first foe ahead within 6 cells: the 3×3 round it is struck (×2.0) and frozen for 1.5 s, and the ground there stays frozen for 6 s.', '一颗冰陨落在 6 格内的第一个敌人身上：它周围 3×3 范围受到攻击（2.0 倍伤害）并冻结 1.5 秒，那片地面冻住 6 秒。'),
+  A('ice-barrier', 'mage', CR, ['frost-armour'], { kind: 'ward', cooldown: 280, power: 0.4, ticks: 60 }, 'Ice Barrier', '冰晶壁垒', 'A shell of ice takes the next 40% of your max health in harm before you do, for 6 s.', '一层冰壳，6 秒内替你承受至多 40% 生命上限的伤害。'),
+  A('absolute-zero', 'mage', WINTER, ['cold-wave'], { kind: 'detonate', status: 'frozen', element: 'ice', cooldown: 200, power: 2.6, range: 6 }, 'Absolute Zero', '绝对零度', 'Every frozen foe within 6 cells shatters where it stands (×2.6): the ice on it is spent.', '6 格内所有冰冻中的敌人原地碎裂（2.6 倍伤害），身上的冰就此碎尽。'),
+  A('living-bomb', 'mage', PY, ['pyroblast'], { kind: 'doom', element: 'fire', cooldown: 180, power: 2.5, range: 6, ticks: 30, radius: 1 }, 'Living Bomb', '活体炸弹', 'Set a fire inside the nearest foe within 6 cells: in 3 s it bursts, and the foe and everything within 1 cell of it are struck (×2.5).', '在 6 格内最近的敌人体内埋下一团火：3 秒后炸开，它和它周围 1 格内的敌人都受到攻击（2.5 倍伤害）。'),
+  A('flamestrike', 'mage', PY, ['dragons-breath'], { kind: 'quake', element: 'fire', cooldown: 150, power: 1.5, afflict: 'burning', ticks: 30, leaves: HAZARDS.flame }, 'Flamestrike', '烈焰喷发', 'A pillar of fire breaks out of the 3×3 two cells ahead (×1.5): the struck burn, and the ground there burns for 5 s.', '前方两格处的 3×3 范围喷出一道火柱（1.5 倍伤害）：被烧到的敌人着火，那片地面继续燃烧 5 秒。'),
+  A('phoenix-flight', 'mage', WORLDFIRE, ['immolate'], { kind: 'slam', element: 'fire', cooldown: 300, power: 2.5, range: 7, afflict: 'burning', ticks: 40, mends: 0.15 }, 'Phoenix Flight', '凤凰于飞', 'A phoenix of fire flies down the 7×3 ahead (×2.5), setting every foe it passes burning; its warmth mends you and those who follow you within 6 cells 15% of each one\'s max health.', '一只火凤凰沿前方 7×3 范围飞过去（2.5 倍伤害），经过的敌人都着火；它的暖意为你和身边 6 格内的同伴恢复各自生命上限的 15%。'),
+  A('ball-lightning', 'mage', ST, ['thunder-spear'], { kind: 'rain', pattern: 'roll', element: 'lightning', cooldown: 180, power: 0.7, count: 6, radius: 1, every: 5, afflict: 'electrified', ticks: 5 }, 'Ball Lightning', '球状闪电', 'A ball of lightning rolls away from you, a cell every half second for 6 cells: at each, every foe within 1 cell of it is struck (×0.7) and electrified.', '一团球状闪电从你面前滚出去，每半秒滚 1 格，共 6 格：每到一格，它周围 1 格内的敌人受到攻击（0.7 倍伤害）并感电。'),
+  A('magnetize', 'mage', ST, ['lightning-step'], { kind: 'nova', element: 'lightning', cooldown: 170, power: 0.5, range: 4, push: -3, afflict: 'electrified', ticks: 10 }, 'Magnetize', '磁引', 'Every foe within 4 cells is struck (×0.5), drawn up to 3 cells toward you and electrified for 1 s.', '4 格内的敌人受到攻击（0.5 倍伤害），被吸向你最多 3 格，并感电 1 秒。'),
+  A('lightning-rod', 'mage', WRATH, ['judgement-bolt'], { kind: 'rain', pattern: 'follow', element: 'lightning', cooldown: 240, power: 0.9, range: 7, count: 6, radius: 0 }, 'Lightning Rod', '引雷', 'Mark the nearest foe within 7 cells for the sky: lightning strikes it once a second for 6 s (×0.9 each), wherever it goes — and the nearest foe to it, once it has fallen.', '把 7 格内最近的敌人指给天看：6 秒内每秒一道雷劈在它身上（每道 0.9 倍伤害），它走到哪里劈到哪里；它倒下后，雷转向它附近最近的敌人。'),
 ]
 
 // --- the swordsman (2026-11-03): three paths, each with a third of its own
@@ -388,30 +444,30 @@ const AVATAR = { path: 'sacrificer', tier: 3 }
 const SDEMON = { path: 'spellblade', tier: 3 }
 const SWORDSMAN: SkillDef[] = [
   // (the Sword Saint: the draw and the cut on one arm, the dance of the blade and the feet on the other, one flash at the end)
-  T('iaido-stance', 'swordsman', SS, [], 'Iaido Stance', '居合之心', 'Standing your ground (no step this second) with a katana: damage +30%.', '站定不动满 1 秒、持太刀时，伤害 +30%。', { passive: { when: { standing: true, weapon: 'own' }, damage: 0.3 } }),
-  A('iaido', 'swordsman', SS, ['iaido-stance'], { kind: 'dash-strike', cooldown: 120, power: 2.2, range: 4 }, 'Iaido', '拔刀斩', 'One flash of the drawn blade: through the foes in up to 4 cells ahead, each you pass struck (×2.2).', '拔刀一闪：穿过前方最多 4 格的敌人，沿途每个敌人受到攻击（2.2 倍伤害）。'),
+  T('iaido-stance', 'swordsman', SS, [], 'Iaido Stance', '居合之心', 'Standing your ground (no step this second) with a swordsman’s blade: damage +30%.', '站定不动满 1 秒、持佩刀时，伤害 +30%。', { passive: { when: { standing: true, weapon: 'own' }, damage: 0.3 } }),
+  A('iaido', 'swordsman', SS, ['iaido-stance'], { kind: 'dash-strike', cooldown: 120, power: 2.2, range: 4, count: 1 }, 'Iaido', '拔刀斩', 'One flash of the drawn blade: through the foes in up to 4 cells ahead, each you pass struck (×2.2).', '拔刀一闪：穿过前方最多 4 格的敌人，沿途每个敌人受到攻击（2.2 倍伤害）。'),
   A('phantom-sword-dance', 'swordsman', SS, ['iaido-stance'], { kind: 'arc', cooldown: 180, power: 0.7, count: 5 }, 'Phantom Sword Dance', '幻影剑舞', 'Phantom blades beside yours: five cuts across the three cells ahead (×0.7 each).', '化出剑影，对前方 3 格连斩五刀（每刀 0.7 倍伤害）。'),
   A('swallow-return', 'swordsman', SS, ['iaido'], { kind: 'dash-strike', cooldown: 160, power: 1.6, range: 3, count: 2 }, 'Swallow Return', '燕返', 'A cut forward through the foes, then back the way you came, as a swallow turns (×1.6 each way).', '向前斩出一刀，再像燕子回身一样斩回来（来回各 1.6 倍伤害）。'),
-  T('zanshin', 'swordsman', SS, ['iaido'], 'Zanshin', '残心', 'With a katana, against a foe at half its health or less: critical chance +20%.', '持太刀攻击生命不高于一半的敌人时，暴击率 +20%。', { passive: { when: { weapon: 'own', target: { wounded: 0.5 } }, crit: 0.2 } }),
+  T('zanshin', 'swordsman', SS, ['iaido'], 'Zanshin', '残心', 'With a swordsman’s blade, against a foe at half its health or less: critical chance +20%.', '持佩刀攻击生命不高于一半的敌人时，暴击率 +20%。', { passive: { when: { weapon: 'own', target: { wounded: 0.5 } }, crit: 0.2 } }),
   T('flowing-water', 'swordsman', SS, ['phantom-sword-dance'], 'Flowing Water', '流水', 'On the move (a step this second): attack speed +15%, dodge +6%.', '移动中（这一秒内走过一步）攻击速度 +15%，闪避 +6%。', { passive: { when: { moving: true }, attackHaste: 0.15, dodge: 0.06 } }),
   A('flash-step', 'swordsman', SS, ['phantom-sword-dance'], { kind: 'blink', cooldown: 100, range: 4 }, 'Shukuchi', '缩地', 'One step that covers up to 4 cells ahead.', '一步踏出，最多 4 格。'),
   T('swallow-plus', 'swordsman', SS, ['swallow-return'], 'Swallow Return: Mastery', '燕返·精通', 'Swallow Return: once more there and back, cooldown −2 s.', '燕返：多来回一次，冷却 −2 秒。', { modifies: { skill: 'swallow-return', count: 1, cooldown: -20 } }),
   T('iaido-plus', 'swordsman', SS, ['zanshin'], 'Iaido: Mastery', '拔刀斩·精通', 'Iaido: power +0.5, cooldown −3 s.', '拔刀斩：伤害倍率 +0.5，冷却 −3 秒。', { modifies: { skill: 'iaido', power: 0.5, cooldown: -30 } }),
   T('dance-plus', 'swordsman', SS, ['flowing-water'], 'Phantom Sword Dance: Mastery', '幻影剑舞·精通', 'Phantom Sword Dance: two cuts more.', '幻影剑舞：多斩两刀。', { modifies: { skill: 'phantom-sword-dance', count: 2 } }),
-  T('wind-blade', 'swordsman', SS, ['flash-step'], 'Wind Blade', '风之刃', 'With a katana: critical damage +25%.', '持太刀时暴击伤害 +25%。', { passive: { when: OWN, critDamage: 0.25 } }),
+  T('wind-blade', 'swordsman', SS, ['flash-step'], 'Wind Blade', '风之刃', 'With a swordsman’s blade: critical damage +25%.', '持佩刀时暴击伤害 +25%。', { passive: { when: OWN, critDamage: 0.25 } }),
   A('issen', 'swordsman', SS, ['iaido-plus', 'dance-plus'], { kind: 'slam', cooldown: 360, power: 3, range: 6, sure: true }, 'Issen', '一闪', 'One flash: everything in the 6 cells ahead, three wide, is cut (×3), a sure critical.', '一闪：斩开前方 6 格、3 格宽的一切（3 倍伤害），必定暴击。', 2),
 
   // Sword Heart (the Sword Saint's third): the still mind, the cut through the air, the draw farther, ten thousand swords
-  T('sword-heart', 'swordsman', SHEART, [], 'Sword Heart', '剑心通明', 'With a katana: critical chance +10%, critical damage +20%.', '持太刀时暴击率 +10%，暴击伤害 +20%。', { passive: { when: OWN, crit: 0.1, critDamage: 0.2 } }),
+  T('sword-heart', 'swordsman', SHEART, [], 'Sword Heart', '剑心通明', 'With a swordsman’s blade: critical chance +10%, critical damage +20%.', '持佩刀时暴击率 +10%，暴击伤害 +20%。', { passive: { when: OWN, crit: 0.1, critDamage: 0.2 } }),
   A('mirror-stance', 'swordsman', SHEART, ['sword-heart'], { kind: 'buff', cooldown: 300, ticks: 40, buff: { front: 0.6, crit: 0.2 } }, 'Still Water', '明镜止水', 'For 4 s: six blows in ten from the way you face are turned aside, critical chance +20%.', '4 秒内来自正面的攻击六成被格开，暴击率 +20%。'),
   A('void-slash', 'swordsman', SHEART, ['sword-heart'], { kind: 'pierce', missile: 'wave', cooldown: 140, power: 2, range: 6 }, 'Void Slash', '空斩', 'A cut that leaves the blade and flies: through every foe in its line, up to 6 cells (×2.0).', '一刀斩出剑气，贯穿直线上 6 格内的所有敌人（2.0 倍伤害）。'),
   T('no-mind', 'swordsman', SHEART, ['mirror-stance'], 'No Mind', '无念', 'Standing your ground (no step this second): critical chance +10%, skills rest 10% less.', '站定不动满 1 秒时，暴击率 +10%，技能冷却 −10%。', { passive: { when: { standing: true }, crit: 0.1, cdr: 0.1 } }),
   T('iaido-mastery', 'swordsman', SHEART, ['void-slash'], 'Iaido: Perfection', '拔刀斩·极', 'Iaido: 2 cells farther, and back again with a second cut.', '拔刀斩：多 2 格，并折回再斩一次。', { modifies: { skill: 'iaido', range: 2, count: 1 } }),
   A('ten-thousand-swords', 'swordsman', SHEART, ['no-mind', 'iaido-mastery'], { kind: 'rain', pattern: 'around', missile: 'knife', cooldown: 400, power: 1, count: 4, radius: 2 }, 'Ten Thousand Swords', '万剑归宗', 'Swords rain on the 5×5 round you, once a second for 4 s (×1.0 each).', '你周围 5×5 落下剑雨，每秒一轮，持续 4 秒（每轮 1.0 倍伤害）。', 2),
-  T('sword-god', 'swordsman', SHEART, ['ten-thousand-swords'], 'Sword God', '剑神', 'With a katana: damage +25%, attack speed +15%.', '持太刀时伤害 +25%，攻击速度 +15%。', { passive: { when: OWN, damage: 0.25, attackHaste: 0.15 }, cost: 2 }),
+  T('sword-god', 'swordsman', SHEART, ['ten-thousand-swords'], 'Sword God', '剑神', 'With a swordsman’s blade: damage +25%, attack speed +15%.', '持佩刀时伤害 +25%，攻击速度 +15%。', { passive: { when: OWN, damage: 0.25, attackHaste: 0.15 }, cost: 2 }),
 
   // (the Sacrificer: "suffering brings one near to god" taken at its word — health paid on one arm, blood drunk on the other, a sixth suffering at the end)
-  T('pain-pact', 'swordsman', SC, [], 'Pain Pact', '痛苦契约', 'With a katana: the more you are hurt, the harder you cut, up to +40% at the last of your health.', '持太刀时受伤越重，伤害越高：生命将尽时最多 +40%。'),
+  T('pain-pact', 'swordsman', SC, [], 'Pain Pact', '痛苦契约', 'With a swordsman’s blade: the more you are hurt, the harder you cut, up to +40% at the last of your health.', '持佩刀时受伤越重，伤害越高：生命将尽时最多 +40%。'),
   A('blood-offering', 'swordsman', SC, ['pain-pact'], { kind: 'buff', cost: 0.2, cooldown: 300, ticks: 80, buff: { damage: 0.5, crit: 0.1 } }, 'Blood Offering', '血祭', 'Pay 20% of your health: for 8 s damage +50%, critical chance +10%.', '付出 20% 生命：8 秒内伤害 +50%，暴击率 +10%。'),
   A('crimson-whirl', 'swordsman', SC, ['pain-pact'], { kind: 'whirlwind', cooldown: 120, power: 0.9, count: 2, bleed: 40 }, 'Crimson Whirl', '血旋', 'Turn twice where you stand: every foe round you is cut twice (×0.9 each) and bleeds.', '原地旋身两圈：周围的敌人各受到两次攻击（每次 0.9 倍伤害）并流血。'),
   A('rending-sacrifice', 'swordsman', SC, ['blood-offering'], { kind: 'arc', cost: 0.1, cooldown: 140, power: 3 }, 'Rending Sacrifice', '舍身斩', 'Pay 10% of your health: one cut across the three cells ahead (×3.0).', '付出 10% 生命：横斩前方 3 格（3.0 倍伤害）。'),
@@ -435,23 +491,23 @@ const SWORDSMAN: SkillDef[] = [
 
   // (the Spellblade: blade and spell together — the elements laid on the blade on one arm, spells cut off it on the other;
   // a cast readies the next blow, a blow brings the next cast nearer; the three elements at the end)
-  T('blade-and-spell', 'swordsman', SB, [], 'Blade and Spell', '剑法相生', 'With a katana: after you cast a skill, your next blow within 3 s strikes 50% harder and carries the skill\'s element.', '持太刀时，施放技能后 3 秒内的下一次普通攻击伤害 +50%，并带上该技能的元素。'),
-  A('flame-enchant', 'swordsman', SB, ['blade-and-spell'], { kind: 'buff', cooldown: 300, ticks: 100, buff: { imbue: 'fire', damage: 0.1 } }, 'Flame Enchantment', '烈焰附魔', 'Fire laid on the blade for 10 s: your katana\'s blows carry fire and strike 10% harder, one in four setting the struck burning.', '给刀身附上火焰，持续 10 秒：太刀的攻击带火焰，伤害 +10%，有 25% 的几率让敌人燃烧。'),
-  A('frost-enchant', 'swordsman', SB, ['flame-enchant'], { kind: 'buff', cooldown: 300, ticks: 100, buff: { imbue: 'ice', crit: 0.1 } }, 'Frost Enchantment', '寒霜附魔', 'Ice laid on the blade for 10 s: your katana\'s blows carry ice, critical chance +10%, one in five freezing the struck for 1 s.', '给刀身附上寒霜，持续 10 秒：太刀的攻击带冰霜，暴击率 +10%，有 20% 的几率冻结敌人 1 秒。'),
-  A('thunder-enchant', 'swordsman', SB, ['flame-enchant'], { kind: 'buff', cooldown: 300, ticks: 100, buff: { imbue: 'lightning', attackHaste: 0.15 } }, 'Thunder Enchantment', '雷霆附魔', 'Lightning laid on the blade for 10 s: your katana\'s blows carry lightning, attack speed +15%, one in five stunning the struck a moment.', '给刀身附上雷霆，持续 10 秒：太刀的攻击带雷电，攻击速度 +15%，有 20% 的几率让敌人感电 0.5 秒。'),
-  T('arcane-edge', 'swordsman', SB, ['frost-enchant'], 'Arcane Edge', '魔刃', 'With a katana: a blow that carries an element (an enchantment\'s, a skill\'s, the katana\'s own) strikes 20% harder.', '持太刀时，带元素的攻击（附魔、元素技能、带元素的太刀）伤害 +20%。'),
-  T('mana-tempered', 'swordsman', SB, ['thunder-enchant'], 'Mana-Tempered Steel', '魔力淬刃', 'With a katana: damage +10%, active skills strike 15% harder.', '持太刀时伤害 +10%，主动技能伤害 +15%。', { passive: { when: OWN, damage: 0.1, skillDamage: 0.15 } }),
+  T('blade-and-spell', 'swordsman', SB, [], 'Blade and Spell', '剑法相生', 'With a swordsman’s blade: after you cast a skill, your next blow within 3 s strikes 50% harder and carries the skill\'s element.', '持佩刀时，施放技能后 3 秒内的下一次普通攻击伤害 +50%，并带上该技能的元素。'),
+  A('flame-enchant', 'swordsman', SB, ['blade-and-spell'], { kind: 'buff', cooldown: 300, ticks: 100, buff: { imbue: 'fire', damage: 0.1 } }, 'Flame Enchantment', '烈焰附魔', 'Fire laid on the blade for 10 s: your blade\'s blows carry fire and strike 10% harder, one in four setting the struck burning.', '给刀身附上火焰，持续 10 秒：佩刀的攻击带火焰，伤害 +10%，有 25% 的几率让敌人燃烧。'),
+  A('frost-enchant', 'swordsman', SB, ['flame-enchant'], { kind: 'buff', cooldown: 300, ticks: 100, buff: { imbue: 'ice', crit: 0.1 } }, 'Frost Enchantment', '寒霜附魔', 'Ice laid on the blade for 10 s: your blade\'s blows carry ice, critical chance +10%, one in five freezing the struck for 1 s.', '给刀身附上寒霜，持续 10 秒：佩刀的攻击带冰霜，暴击率 +10%，有 20% 的几率冻结敌人 1 秒。'),
+  A('thunder-enchant', 'swordsman', SB, ['flame-enchant'], { kind: 'buff', cooldown: 300, ticks: 100, buff: { imbue: 'lightning', attackHaste: 0.15 } }, 'Thunder Enchantment', '雷霆附魔', 'Lightning laid on the blade for 10 s: your blade\'s blows carry lightning, attack speed +15%, one in five stunning the struck a moment.', '给刀身附上雷霆，持续 10 秒：佩刀的攻击带雷电，攻击速度 +15%，有 20% 的几率让敌人感电 0.5 秒。'),
+  T('arcane-edge', 'swordsman', SB, ['frost-enchant'], 'Arcane Edge', '魔刃', 'With a swordsman’s blade: a blow that carries an element (an enchantment\'s, a skill\'s, the blade\'s own) strikes 20% harder.', '持佩刀时，带元素的攻击（附魔、元素技能、带元素的佩刀）伤害 +20%。'),
+  T('mana-tempered', 'swordsman', SB, ['thunder-enchant'], 'Mana-Tempered Steel', '魔力淬刃', 'With a swordsman’s blade: damage +10%, active skills strike 15% harder.', '持佩刀时伤害 +10%，主动技能伤害 +15%。', { passive: { when: OWN, damage: 0.1, skillDamage: 0.15 } }),
   A('flame-slash', 'swordsman', SB, ['blade-and-spell'], { kind: 'arc', cooldown: 80, power: 1.6, element: 'fire', afflict: 'burning', ticks: 30 }, 'Flame Slash', '炎斩', 'A cut of fire across the three cells ahead (×1.6, fire), setting the struck burning for 3 s.', '带火的一刀，横斩前方 3 格（1.6 倍火焰伤害），让敌人燃烧 3 秒。'),
   A('thunder-thrust', 'swordsman', SB, ['flame-slash'], { kind: 'pierce', cooldown: 110, power: 1.8, range: 4, element: 'lightning' }, 'Thunder Thrust', '雷光突', 'A thrust that looses lightning off the point: through every foe in its line, up to 4 cells (×1.8, lightning).', '一记突刺，雷光从刀尖射出，贯穿直线上 4 格内的所有敌人（1.8 倍雷电伤害）。'),
   A('frost-ring', 'swordsman', SB, ['flame-slash'], { kind: 'whirlwind', cooldown: 140, power: 1, element: 'ice', afflict: 'frozen', ticks: 15 }, 'Frost Ring', '霜环斩', 'One turn where you stand, ice on the blade: every foe round you is struck (×1.0, ice) and frozen for 1.5 s.', '刀带寒霜，原地旋身一圈：周围的敌人受到攻击（1.0 倍冰霜伤害）并被冻结 1.5 秒。'),
   T('thunder-thrust-plus', 'swordsman', SB, ['thunder-thrust'], 'Thunder Thrust: Mastery', '雷光突·精通', 'Thunder Thrust: 2 cells farther, power +0.4.', '雷光突：距离 +2 格，伤害倍率 +0.4。', { modifies: { skill: 'thunder-thrust', range: 2, power: 0.4 } }),
-  T('blade-channel', 'swordsman', SB, ['frost-ring'], 'Channeling Blade', '剑引', 'Each blow of your katana that lands brings every skill 0.3 s nearer.', '太刀的普通攻击每命中一次，所有技能的冷却缩短 0.3 秒。'),
+  T('blade-channel', 'swordsman', SB, ['frost-ring'], 'Channeling Blade', '剑引', 'Each blow of your blade that lands brings every skill 0.3 s nearer.', '佩刀的普通攻击每命中一次，所有技能的冷却缩短 0.3 秒。'),
   A('trinity-cut', 'swordsman', SB, ['arcane-edge', 'blade-channel'], { kind: 'arc', cooldown: 360, power: 1.6, count: 3, element: 'all' }, 'Trinity Cut', '三元斩', 'Three cuts across the three cells ahead, fire, ice and lightning in turn (×1.6 each): the struck burn, freeze and are stunned.', '对前方 3 格连斩三刀，火、冰、雷依次落下（每刀 1.6 倍伤害），让敌人燃烧、冻结、感电。', 2),
 
   // the Spellblade's third: blade and spell as one, the three elements on the blade at once, the lightning cut, a falling
   // star, ten thousand thunders, no gap left between blade and spell
-  T('blade-spell-union', 'swordsman', SDEMON, [], 'Blade and Spell as One', '剑法合一', 'With a katana: damage +15%, every skill\'s cooldown −10%.', '持太刀时伤害 +15%，所有技能冷却 −10%。', { passive: { when: OWN, damage: 0.15, cdr: 0.1 } }),
-  A('prism-enchant', 'swordsman', SDEMON, ['blade-spell-union'], { kind: 'buff', cooldown: 400, ticks: 120, buff: { imbue: 'all', damage: 0.2 } }, 'Prism Enchantment', '三相附魔', 'Fire, ice and lightning laid on the blade at once for 12 s: your katana\'s blows carry each in turn and strike 20% harder.', '给刀身同时附上火、冰、雷，持续 12 秒：太刀的攻击依次带上三种元素，伤害 +20%。'),
+  T('blade-spell-union', 'swordsman', SDEMON, [], 'Blade and Spell as One', '剑法合一', 'With a swordsman’s blade: damage +15%, every skill\'s cooldown −10%.', '持佩刀时伤害 +15%，所有技能冷却 −10%。', { passive: { when: OWN, damage: 0.15, cdr: 0.1 } }),
+  A('prism-enchant', 'swordsman', SDEMON, ['blade-spell-union'], { kind: 'buff', cooldown: 400, ticks: 120, buff: { imbue: 'all', damage: 0.2 } }, 'Prism Enchantment', '三相附魔', 'Fire, ice and lightning laid on the blade at once for 12 s: your blade\'s blows carry each in turn and strike 20% harder.', '给刀身同时附上火、冰、雷，持续 12 秒：佩刀的攻击依次带上三种元素，伤害 +20%。'),
   A('raikiri', 'swordsman', SDEMON, ['blade-spell-union'], { kind: 'dash-strike', cooldown: 180, power: 2.6, range: 5, element: 'lightning', afflict: 'electrified', ticks: 8 }, 'Raikiri', '雷切', 'Lightning on the blade, through the foes in up to 5 cells ahead: each you pass is struck (×2.6, lightning) and stunned 0.8 s.', '刀身缠着雷光，穿过前方最多 5 格的敌人：沿途每个敌人受到攻击（2.6 倍雷电伤害）并感电 0.8 秒。'),
   T('ringing-blade', 'swordsman', SDEMON, ['prism-enchant'], 'Ringing Blade', '剑鸣', 'Blade and Spell: what a cast readies lasts 5 s and serves two blows.', '剑法相生：施法后的加成持续 5 秒，可用于两次普通攻击。'),
   A('meteor-cut', 'swordsman', SDEMON, ['raikiri'], { kind: 'leap', cooldown: 220, power: 2.4, range: 5, element: 'fire', afflict: 'burning', ticks: 40 }, 'Falling Star', '陨星斩', 'Leap at the first foe ahead (5 cells at most) and bring the blade down in fire on the 3×3 round you (×2.4, fire), setting it burning for 4 s.', '跃向前方 5 格内的第一个敌人，带火一刀劈下，波及周围 3×3（2.4 倍火焰伤害），让敌人燃烧 4 秒。'),
@@ -462,7 +518,20 @@ const SWORDSMAN: SkillDef[] = [
   A('sheath-cut', 'swordsman', {}, ['honed-blade'], { kind: 'buff', cooldown: 280, ticks: 30, buff: { crit: 0.5 } }, 'Noto', '纳刀', 'The blade back in its sheath, ready: for 3 s, critical chance +50%.', '收刀入鞘，蓄势待发：3 秒内暴击率 +50%。'),
   A('wind-cutter', 'swordsman', {}, ['cross-cut'], { kind: 'shot', cooldown: 90, power: 1.3, range: 5 }, 'Wind Cutter', '飞斩', 'A cut thrown off the blade at the first foe ahead within 5 cells (×1.3).', '挥出一道剑气，击中前方 5 格内的第一个敌人（1.3 倍伤害）。'),
   T('steady-breath', 'swordsman', {}, ['fleet-stance'], 'Steady Breath', '调息', 'Every skill\'s cooldown −5%.', '所有技能冷却 −5%。', { grant: { cdr: 0.05 } }),
-  T('edge-discipline', 'swordsman', {}, ['clean-cut'], 'Edge Discipline', '刃之修', 'With a katana: critical damage +15%.', '持太刀时暴击伤害 +15%。', { passive: { when: OWN, critDamage: 0.15 } }),
+  T('edge-discipline', 'swordsman', {}, ['clean-cut'], 'Edge Discipline', '刃之修', 'With a swordsman’s blade: critical damage +15%.', '持佩刀时暴击伤害 +15%。', { passive: { when: OWN, critDamage: 0.15 } }),
+
+  // ---- more of each (2026-12-25): two of the first tree, two of each path, one of each third
+  A('deflect', 'swordsman', {}, ['parry'], { kind: 'buff', cooldown: 160, ticks: 15, sure: true, buff: { front: 0.9 } }, 'Deflect', '弹返', 'Meet the blow: for 1.5 s nine blows in ten from the way you face are turned aside, and your next cut is a sure critical.', '迎着刀锋上去：1.5 秒内来自正面的攻击九成被弹开，你的下一刀必定暴击。'),
+  A('withdrawing-cut', 'swordsman', {}, ['step-cut'], { kind: 'leap-shot', missile: 'wave', cooldown: 110, power: 1.3, range: 4, count: 2 }, 'Withdrawing Cut', '退斩', 'Spring 2 cells back; the cut you leave behind flies on at the first foe ahead within 4 cells (×1.3).', '向后跃出 2 格，留下的那一刀化作剑气飞向前方 4 格内的第一个敌人（1.3 倍伤害）。'),
+  A('lingering-moon', 'swordsman', SS, ['swallow-return'], { kind: 'doom', cooldown: 150, power: 3.2, range: 2, ticks: 12, bleed: 40 }, 'Lingering Moon', '残月', 'A cut too fast to see through the nearest foe within 2 cells. You sheathe the blade; a moment later the cut opens (×3.2) and the foe bleeds.', '快得看不见的一刀，斩过 2 格内最近的敌人。你收刀入鞘；片刻之后刀痕才裂开（3.2 倍伤害），敌人流血。'),
+  A('kamaitachi', 'swordsman', SS, ['flash-step'], { kind: 'multishot', missile: 'wave', cooldown: 130, power: 1.1, range: 5, count: 3, through: true }, 'Kamaitachi', '镰鼬', 'Three cuts thrown off the blade side by side, each through every foe in its line for 5 cells (×1.1).', '并排斩出三道剑气，各自贯穿所在直线上 5 格内的所有敌人（1.1 倍伤害）。'),
+  A('setsugekka', 'swordsman', SHEART, ['mirror-stance'], { kind: 'flurry', cooldown: 220, power: 1.8, count: 3 }, 'Setsugekka', '雪月花', 'Snow, moon, flower: three cuts on the foe ahead (×1.8 each).', '雪、月、花：对面前的敌人连斩三刀（每刀 1.8 倍伤害）。'),
+  A('blood-lance', 'swordsman', SC, ['rending-sacrifice'], { kind: 'pierce', missile: 'blade', cost: 0.08, cooldown: 120, power: 2, range: 5, bleed: 40, leech: 0.3 }, 'Blood Lance', '血枪', 'Pay 8% of your health: a lance of your own blood through every foe in the 5 cells ahead (×2.0); they bleed, and three tenths of the harm comes back to you.', '付出 8% 生命：一道用自己的血凝成的枪贯穿前方 5 格内的所有敌人（2.0 倍伤害）；敌人流血，造成伤害的三成回到你身上。'),
+  A('exsanguinate', 'swordsman', SC, ['frenzy'], { kind: 'detonate', status: 'bleeding', cooldown: 170, power: 2.2, range: 3, leech: 0.5 }, 'Exsanguinate', '饮血祭', 'The blood of every bleeding foe within 3 cells is torn out of it (×2.2), and half the harm mends you: the bleed is spent.', '3 格内所有流血的敌人的血被扯出体外（2.2 倍伤害），造成伤害的一半回到你身上；血就此流尽。'),
+  A('blood-moon', 'swordsman', AVATAR, ['pain-spread'], { kind: 'rain', pattern: 'around', cost: 0.15, cooldown: 320, power: 0.9, count: 4, radius: 2, bleed: 40 }, 'Blood Moon', '血月', 'Pay 15% of your health: a red moon hangs over you, and blades of blood fall on the 5×5 round you once a second for 4 s (×0.9 each); the struck bleed.', '付出 15% 生命：一轮红月悬在你头顶，血刃落在你周围 5×5 范围，每秒一轮，持续 4 秒（每轮 0.9 倍伤害）；被击中的敌人流血。'),
+  A('prismatic-wave', 'swordsman', SB, ['thunder-thrust'], { kind: 'shot', element: 'all', missile: 'wave', cooldown: 110, power: 0.9, range: 5, count: 3 }, 'Prismatic Wave', '三色剑气', 'Three cuts thrown off the blade at the first foe ahead within 5 cells — fire, ice and lightning in turn (×0.9 each).', '向前方 5 格内的第一个敌人斩出三道剑气，火、冰、雷依次飞出（每道 0.9 倍伤害）。'),
+  A('frost-furrow', 'swordsman', SB, ['frost-ring'], { kind: 'slam', element: 'ice', cooldown: 160, power: 1.3, range: 3, afflict: 'frozen', ticks: 10, leaves: HAZARDS.frost }, 'Frost Furrow', '霜河斩', 'A cut along the ground that freezes it: everything in the 3 cells ahead, three wide, is struck (×1.3, ice) and frozen for 1 s, and the ground stays frozen for 6 s.', '贴着地面的一刀，把地面斩成冰河：前方 3 格、3 格宽的敌人受到攻击（1.3 倍冰霜伤害）并冻结 1 秒，地面冻住 6 秒。'),
+  A('dawnbreak', 'swordsman', SDEMON, ['prism-enchant'], { kind: 'slam', element: 'all', cooldown: 300, power: 1.2, range: 4, count: 3 }, 'Dawnbreak', '破晓', 'Three waves off the blade down the 4 cells ahead, three wide — fire, ice and lightning in turn (×1.2 each): the struck burn, freeze and are stunned.', '三道剑浪沿前方 4 格、3 格宽推过去，火、冰、雷依次落下（每道 1.2 倍伤害）：敌人燃烧、冻结、感电。'),
 ]
 
 // --- the cleric (2026-11-12): the Paladin, the Avenger, the Inquisitor, each with a third of its own
@@ -486,7 +555,7 @@ const CLERIC: SkillDef[] = [
   // (its picture its own: Second Wind's is `renew`)
   { ...A('renew', 'cleric', PA, ['healing-light'], { kind: 'buff', cooldown: 300, ticks: 100, buff: { party: true, regen: 2 } }, 'Renew', '复苏', 'For 10 s, you and your companions within 6 cells mend 2 a second.', '10 秒内，你和身边 6 格内的同伴每秒恢复 2 点生命。'), icon: 'cleric-renew' },
   T('blessed-hands', 'cleric', PA, ['healing-light'], 'Blessed Hands', '圣手', 'Your mending is 20% stronger.', '你的治疗效果 +20%。', { passive: { mend: 0.2 } }),
-  A('radiant-blow', 'cleric', PA, ['guardian-light'], { kind: 'bash', cooldown: 120, power: 2.2, afflict: 'stunned', ticks: 10 }, 'Radiant Blow', '圣耀之击', 'A blow of the cross full of light on the cell ahead (×2.2): the foe is stunned for 1 s.', '用满是圣光的十字架砸向前方一格（2.2 倍伤害），使敌人眩晕 1 秒。'),
+  A('radiant-blow', 'cleric', PA, ['guardian-light'], { kind: 'bash', cooldown: 120, power: 2.2, afflict: 'stunned', ticks: 10 }, 'Radiant Blow', '圣耀之击', 'Raise the cross to call down light on the foe one cell ahead (×2.2), stunning it for 1 s.', '举起十字架，召下圣光照击前方一格，造成 2.2 倍伤害并眩晕目标 1 秒。'),
   T('iron-faith', 'cleric', PA, ['guardian-light'], 'Iron Faith', '铁信', 'Combat damage taken −12%.', '受到的战斗伤害 −12%。', { passive: { taken: -0.12 } }),
   T('healing-light-plus', 'cleric', PA, ['renew'], 'Healing Light: Mastery', '治愈之光·精通', 'Healing Light: mends a tenth more, cooldown −4 s.', '治愈之光：多恢复十分之一，冷却 −4 秒。', { modifies: { skill: 'healing-light', power: 0.1, cooldown: -40 } }),
   T('merciful', 'cleric', PA, ['blessed-hands'], 'Merciful', '慈悲', 'You and your companions within 6 cells, at half health or less: combat damage taken −20%.', '你和身边 6 格内的同伴生命不高于一半时，受到的战斗伤害 −20%。', { passive: { party: true, when: { wounded: 0.5 }, taken: -0.2 } }),
@@ -556,6 +625,19 @@ const CLERIC: SkillDef[] = [
   A('ward-of-light', 'cleric', {}, ['prayer'], { kind: 'ward', cooldown: 240, power: 0.25, ticks: 60 }, 'Ward of Light', '光之护佑', 'A ward of light takes the next quarter of your health in harm, for 6 s.', '一层圣光护佑，在 6 秒内替你挡下相当于生命上限四分之一的伤害。'),
   T('pious', 'cleric', {}, ['steadfast'], 'Pious', '敬虔', 'Every skill\'s cooldown −5%.', '所有技能冷却 −5%。', { grant: { cdr: 0.05 } }),
   T('anointed', 'cleric', {}, ['blessed-arms'], 'Anointed', '受膏', 'With a cross: critical damage +15%.', '持十字架时暴击伤害 +15%。', { passive: { when: OWN, critDamage: 0.15 } }),
+
+  // ---- more of each (2026-12-25): two of the first tree, two of each path, one of each third
+  A('holy-nova', 'cleric', {}, ['rebuke'], { kind: 'nova', cooldown: 150, power: 0.9, range: 2, mends: 0.1 }, 'Holy Nova', '圣光新星', 'Light bursts out of you: every foe within 2 cells is struck (×0.9), and you and those who follow you within 6 cells mend a tenth of each one\'s max health.', '圣光从你身上迸开：2 格内的敌人受到攻击（0.9 倍伤害），你和身边 6 格内的同伴恢复各自生命上限的十分之一。'),
+  A('purify', 'cleric', {}, ['blessing'], { kind: 'mend', cooldown: 200, power: 0.1, range: 6, cleanse: true }, 'Purify', '净化', 'You and every companion within 6 cells are washed clean — of poison, fire, bleeding, frost, shock, mire, bindings, hexes and famine — and mend a tenth of each one\'s max health.', '洗净你和身边 6 格内每个同伴身上的中毒、燃烧、流血、冰冻、感电、迟滞、缠丝、咒印和饥馑，并恢复各自生命上限的十分之一。'),
+  A('aegis', 'cleric', PA, ['renew'], { kind: 'ward', cooldown: 260, power: 0.25, ticks: 60, range: 6 }, 'Aegis', '圣盾术', 'A shield of light on you and every companion within 6 cells: each takes the next quarter of its max health in harm, for 6 s.', '给你和身边 6 格内的每个同伴罩上一面光盾：6 秒内各自挡下相当于生命上限四分之一的伤害。'),
+  A('returning-cross', 'cleric', PA, ['radiant-blow'], { kind: 'pierce', missile: 'cross', cooldown: 130, power: 1.2, range: 5, count: 2 }, 'Returning Cross', '回旋十字', 'Throw a cross of light down the 5 cells ahead, and it comes back to your hand: every foe in the line is struck on its way out and again on its way home (×1.2 each).', '把一枚光之十字掷向前方 5 格，它会飞回你手里：直线上的敌人在它去时和回来时各受到一次攻击（每次 1.2 倍伤害）。'),
+  A('revelation', 'cleric', EVANGELIST, ['psalm'], { kind: 'rain', pattern: 'around', cooldown: 320, power: 0.7, count: 4, radius: 2, ticks: 40, buff: { party: true, regen: 3 } }, 'Revelation', '天启', 'Heaven opens over you: light falls on the 5×5 round you once a second for 4 s (×0.7 each), and for those 4 s you and your companions within 6 cells mend 3 a second.', '天在你头顶打开：光落在你周围 5×5 范围，每秒一轮，持续 4 秒（每轮 0.7 倍伤害）；这 4 秒内你和身边 6 格内的同伴每秒恢复 3 点生命。'),
+  A('pyre-of-the-guilty', 'cleric', AV, ['torment'], { kind: 'quake', cooldown: 150, power: 1.5, afflict: 'burning', ticks: 40 }, 'Pyre of the Guilty', '罪火', 'Black fire breaks out of the ground under the 3×3 two cells ahead (×1.5): the struck burn for 4 s.', '黑色的火从前方两格处 3×3 范围的地下冒出来（1.5 倍伤害），被烧到的敌人燃烧 4 秒。'),
+  A('fallen-wing', 'cleric', AV, ['wrath'], { kind: 'leap', cooldown: 170, power: 1.6, range: 4, bleed: 40 }, 'Fallen Wing', '堕翼', 'On black wings, fall on the first foe ahead within 4 cells: the 3×3 round you is struck (×1.6) and bleeds.', '展开黑色的翅膀，扑向 4 格内的第一个敌人：你周围 3×3 范围受到攻击（1.6 倍伤害）并流血。'),
+  A('road-of-sorrows', 'cleric', SENTENCE, ['thorn-crown'], { kind: 'slam', cooldown: 280, power: 2, range: 5, bleed: 40, afflict: 'knelt', ticks: 15 }, 'Road of Sorrows', '苦路', 'The road to the hill, laid before you: thorns run down the 5×3 ahead (×2.0), and every foe on it bleeds and is brought to its knees for 1.5 s.', '上山的那条路，铺在你面前：荆棘沿前方 5×3 范围长过去（2.0 倍伤害），路上的敌人流血并跪地 1.5 秒。'),
+  A('witch-hunt', 'cleric', IQ, ['shackles'], { kind: 'chain', cooldown: 170, power: 1, range: 6, count: 3, afflict: 'branded', ticks: 60 }, 'Witch Hunt', '猎巫', 'A brand thrown at the first foe ahead that leaps on to 2 more nearby (×1.0 each): each is branded a heretic for 6 s.', '一枚烙印掷向前方第一个敌人，再跳向附近的另外 2 个（每个 1.0 倍伤害）：各打上异端烙印 6 秒。'),
+  A('excommunicate', 'cleric', IQ, ['purging-flame'], { kind: 'detonate', status: 'branded', cooldown: 190, power: 3, range: 8 }, 'Excommunicate', '绝罚', 'Every branded foe within 8 cells is cast out (×3.0): the brand on it is spent.', '8 格内所有带异端烙印的敌人被逐出教门（3.0 倍伤害），烙印随之消失。'),
+  A('last-trumpet', 'cleric', DOOMSDAY, ['confess'], { kind: 'nova', cooldown: 300, power: 1.2, range: 4, afflict: 'branded', ticks: 60 }, 'The Last Trumpet', '末日号角', 'The last trumpet sounds: every foe within 4 cells is struck (×1.2) and branded a heretic for 6 s.', '最后的号角吹响：4 格内的敌人受到攻击（1.2 倍伤害），并打上异端烙印 6 秒。'),
 ]
 
 // ------------------------------------------------------------------ the colours their effects are drawn in
@@ -586,6 +668,10 @@ const OWN_LOOK: Record<string, string> = {
   'frost-ring': 'frost', raikiri: 'storm', 'meteor-cut': 'fire', 'ten-thousand-thunders': 'storm',
   // (an Avenger's black flame; an Inquisitor's brand and shackles)
   'black-flame': 'penance', 'brand-heretic': 'hex', shackles: 'steel',
+  // (2026-12-25) a wound torn open, a straw man, a charge on an arrow's head, ice along the ground, the Avenger's black fire and
+  // wings, the Inquisitor's brand thrown and burst
+  rupture: 'blood', bait: 'earth', 'explosive-arrow': 'fire', 'frost-furrow': 'frost',
+  'pyre-of-the-guilty': 'penance', 'fallen-wing': 'penance', 'witch-hunt': 'hex', excommunicate: 'hex',
 }
 const looked = (s: SkillDef): SkillDef => {
   if (!s.active) return s
@@ -594,7 +680,23 @@ const looked = (s: SkillDef): SkillDef => {
   return look ? { ...s, active: { ...s.active, look } } : s
 }
 
-/** Every skill the advancements add (and the first trees' four more each). */
+/**
+ * The colours one of a profession fights in (an ordinary blow's show, actives.ts attackShown): the profession's own
+ * before a path (``), its path's, the path's third's once advanced so far (`<path>:3`).
+ */
+export const PROFESSION_LOOKS: Record<string, Record<string, string>> = Object.fromEntries(
+  Object.entries(MASTERY_LOOK).map(([profession, own]) => [profession, { '': own }]),
+)
+/** (filled once the paths are listed: below) */
+const pathLooks = (paths: Record<string, PathDef[]>): void => {
+  for (const [profession, list] of Object.entries(paths))
+    for (const p of list) {
+      if (PATH_LOOK[p.id]) PROFESSION_LOOKS[profession][p.id] = PATH_LOOK[p.id]
+      if (THIRD_LOOK[p.id]) PROFESSION_LOOKS[profession][`${p.id}:3`] = THIRD_LOOK[p.id]
+    }
+}
+
+/** Every skill the advancements add (and the first trees' six more each). */
 export const ADVANCEMENT_SKILLS: SkillDef[] = [...ASSASSIN, ...RANGER, ...MAGE, ...SWORDSMAN, ...CLERIC].map(looked)
 
 // ------------------------------------------------------------------ the paths and masteries, as the trainer offers them
@@ -612,8 +714,8 @@ export const PATHS: Record<string, PathDef[]> = {
   ],
   ranger: [
     path('hunter', 'Hunter', '猎人', 'Traps, the mark and the hound: the ground made deadly before the foe arrives, the foe marked as your prey, a hound at your side.', '陷阱、标记与猎犬：在敌人来到之前把地面变成杀场，把敌人标记成猎物，带着猎犬一起狩猎。', ['Greenwood Dawn', '森海飞霞', 'The Hunter\'s own third: the heart of the greenwood, the pack, the net, the birds rising at dawn, the mark passed from prey to prey.', '猎人自己的第三转：森海之心，狼群，捕网，万鸟飞霞，猎物的印记一个传一个。']),
-    path('sharpshooter', 'Sniper', '狙击手', 'The one shot from afar: drawn slow, struck hard, the foe pinned where it stands.', '远处的致命一箭：拉弓慢，下手重，把敌人钉在原地。', ['Hawkeye', '鹰眼', 'The Sniper\'s own third: the hawk\'s sight — every arrow as far as the map goes, slower and twice as hard —, the arrow through the sun, the sighted foe, one shot, one kill.', '狙击手自己的第三转：鹰视——每一箭都能射到地图尽头，射得更慢，伤害翻倍——，贯日，锁定，一箭封喉。']),
-    path('skirmisher', 'Skirmisher', '漫游射手', 'Never still: quick feet and quick arrows, light ones and many, a gust to keep the foe off, in and out like an assassin.', '从不停下：脚快，箭快，箭轻但多，用一阵风把敌人推开，像刺客一样进进出出。', ['Skywing', '天空之翼', 'The Skirmisher\'s own third: the heart of the sky, the wingbeat, the flying feathers, ten thousand feathers falling, a sky no blow can touch.', '漫游射手自己的第三转：苍穹之心，振翼，飞羽，万羽天坠，天行者。']),
+    path('sharpshooter', 'Sniper', '狙击手', 'Take time to aim, then pin a distant foe with a single heavy shot.', '远距离瞄准，重击并牵制敌人。', ['Hawkeye', '鹰眼', 'Hawkeye trades speed for double damage and map-wide range. Mark a target and finish it in one shot.', '鹰视让射程覆盖整张地图，射速降低，伤害翻倍。锁定目标，一箭封喉。']),
+    path('skirmisher', 'Skirmisher', '漫游射手', 'Move between bursts of quick shots and use a gust of wind to keep foes at bay.', '边走边连射，用横风拖住追兵，再拉开距离。', ['Skywing', '天空之翼', 'The Skirmisher\'s own third: the heart of the sky, the wingbeat, the flying feathers, ten thousand feathers falling, a sky no blow can touch.', '漫游射手自己的第三转：苍穹之心，振翼，飞羽，万羽天坠，天行者。']),
   ],
   mage: [
     path('cryomancer', 'Cryomancer', '霜术师', 'Ice: foes frozen and then shattered, spikes of ice from the ground, the ground itself frozen.', '冰：冻住敌人再打碎，从地下冒出冰刺，把地面冻成冰。', ['Everwinter', '永冬', 'The Cryomancer\'s own third: a heart of winter, the glacier, the cold wave, a winter without end, time stilled.', '霜术师自己的第三转：冬之心，冰川，寒潮，永冬降临，凝时。']),
@@ -628,9 +730,11 @@ export const PATHS: Record<string, PathDef[]> = {
   swordsman: [
     path('swordsaint', 'Sword Saint', '剑圣', 'The cut and the way of the sword, nothing else: the draw, the swallow\'s return, the dance of phantom blades, feet never still.', '纯粹的斩击与剑道：拔刀一闪，燕返回斩，剑影连舞，步法飘忽。', ['Sword Heart', '剑心', 'The Sword Saint\'s own third: the still mind, the cut through the air, the draw farther, ten thousand swords.', '剑圣自己的第三转：明镜止水，空斩，拔刀斩更远，万剑归宗。']),
     path('sacrificer', 'Sacrificer', '献祭者', 'The Church teaches that suffering brings one near to god. The Sacrificer took it at its word and went past the Five: health paid for strength, the more hurt the stronger.', '圣教说苦难使人接近神。献祭者把这句话当了真，在五苦之外再给自己加刑：以生命换力量，伤得越重越强。', ['Mad Martyr', '狂殉者', 'The Sacrificer\'s own third: flesh given to the blade, the pain spread, the last offering, a body that will not fall.', '献祭者自己的第三转：血肉献刃，痛苦扩散，终末献祭，不灭之躯。']),
-    path('spellblade', 'Spellblade', '魔剑', 'Blade and spell together: fire, ice and lightning laid on the katana, spells cut off the blade; each cast makes the next blow harder, each blow brings the next cast nearer.', '物法双修：给太刀附上火、冰、雷，借刀施放法术；每施一次法，下一刀更重，每砍中一刀，法术冷却得更快。', ['Nightbreaker', '破夜之刃', 'The Spellblade\'s own third: blade and spell as one, the three elements on the blade at once, the lightning cut, a falling star, ten thousand thunders.', '魔剑自己的第三转：剑法合一，三相附魔，雷切，陨星斩，雷霆万钧。']),
+    path('spellblade', 'Spellblade', '魔剑', 'Blade and spell together: fire, ice and lightning laid on the blade, spells cut off the blade; each cast makes the next blow harder, each blow brings the next cast nearer.', '物法双修：给佩刀附上火、冰、雷，借刀施放法术；每施一次法，下一刀更重，每砍中一刀，法术冷却得更快。', ['Nightbreaker', '破夜之刃', 'The Spellblade\'s own third: blade and spell as one, the three elements on the blade at once, the lightning cut, a falling star, ten thousand thunders.', '魔剑自己的第三转：剑法合一，三相附魔，雷切，陨星斩，雷霆万钧。']),
   ],
 }
+
+pathLooks(PATHS)
 
 export const MASTERIES: Record<string, { name: Text; doc: Text; icon: string }> = {
   // (its name and its skills are the path's: Hell Sovereign, Phantom, Ghostwail; this one before a path is chosen)

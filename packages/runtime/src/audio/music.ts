@@ -120,6 +120,15 @@ class Strand {
     return this.cue.tracks!.length === 1 && !this.cue.rest
   }
 
+  /** A change of weather can change the mix without restarting the same combat loop. */
+  retune(name: string, cue: MusicCue, fade: number): boolean {
+    if (!this.loops || !this.voice || cue.rest || cue.tracks?.length !== 1 || cue.tracks[0] !== this.voice.file) return false
+    this.name = name
+    this.cue = cue
+    this.voice.fade(this.level * levelling(this.voice.file), fade)
+    return true
+  }
+
   /** The next piece: a shuffled round of them, never the one just played first in the next round. */
   private nextFile(): string {
     const tracks = this.cue.tracks!
@@ -307,13 +316,15 @@ export class MusicDirector {
     const over = this.overNow()
     if (over) {
       const target = over.name ? resolveCue(cues, over.name, this.moment) : undefined
+      const fightFade = target?.cue.fightFade ?? FADE.fightIn
       if (this.over?.name !== target?.name || !target) {
+        if (over.kind === 'fight' && this.overKind === 'fight' && target && this.over?.retune(target.name, target.cue, fightFade)) return
         const fadeOut = this.overKind === 'fight' ? FADE.fightOut : FADE.placeOut
-        this.over?.stop(over.kind === 'fight' ? FADE.fightIn : fadeOut)
-        this.over = target && new Strand(this.ctx, this.out, target.name, target.cue).start(over.kind === 'fight' ? FADE.fightIn : FADE[over.kind])
+        this.over?.stop(over.kind === 'fight' ? fightFade : fadeOut)
+        this.over = target && new Strand(this.ctx, this.out, target.name, target.cue).start(over.kind === 'fight' ? fightFade : FADE[over.kind])
       }
       this.overKind = over.kind
-      this.place?.pause(over.kind === 'fight' ? FADE.fightIn : FADE.placeOut)
+      this.place?.pause(over.kind === 'fight' ? fightFade : FADE.placeOut)
       return
     }
     if (this.over) {

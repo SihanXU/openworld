@@ -6,13 +6,19 @@
 // never game code.
 import type { Game, WorldIndex } from '@openworld/engine'
 
-/** Saves marked with it have the people's stock as the world has it now. */
-export const STOCK_LAYOUT = 'content.stock-v2'
+/** Saves marked with it have the people's stock as the world has it now (v3, 2026-11-26: entries that wait for a story fact, docs/logs/0023). */
+export const STOCK_LAYOUT = 'content.stock-v3'
 
+/** "type*count" or "type*count@fact" → keyed by the type and its fact, so a gated entry stays gated. */
 const parse = (s: string): Map<string, number> => new Map(s.split('|').filter(Boolean).map((part) => {
-  const [type, n] = part.split('*')
-  return [type, Math.max(1, Number(n) || 1)] as const
+  const [entry, when] = part.split('@')
+  const [type, n] = entry.split('*')
+  return [when ? `${type}@${when}` : type, Math.max(1, Number(n) || 1)] as const
 }))
+const format = (key: string, count: number) => {
+  const [type, when] = key.split('@')
+  return `${type}*${count}${when ? `@${when}` : ''}`
+}
 
 export function migrateStock(game: Game, index: WorldIndex): void {
   const w = game.engine.world
@@ -24,7 +30,7 @@ export function migrateStock(game: Game, index: WorldIndex): void {
     if (!e || typeof now !== 'string' || typeof kept !== 'string' || kept === now) continue
     const goods = parse(kept)
     for (const [type, count] of parse(now)) goods.set(type, Math.max(count, goods.get(type) ?? 0))
-    w.setProp(e, 'stock', [...goods].map(([type, count]) => `${type}*${count}`).join('|'))
+    w.setProp(e, 'stock', [...goods].map(([key, count]) => format(key, count)).join('|'))
   }
   w.setFact(STOCK_LAYOUT, true)
 }

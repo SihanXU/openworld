@@ -8,6 +8,7 @@
 // keys, until `max` are on the map. A creature comes with its behaviour, at home where it appears; now and
 // then one comes rare, under a name of its own and with its numbers raised (`rare`).
 
+import { calendarAt, rainy } from './calendar.ts'
 import { textOf, type Engine } from './engine.ts'
 import type { AppearDef, MapData, PropValue, RareDef, Text } from './types.ts'
 
@@ -41,6 +42,16 @@ export function appear(eng: Engine, what?: AppearDef): void {
 function now(eng: Engine, a: AppearDef): boolean {
   const w = eng.world
   if (a.weather && !a.weather.includes(w.calendar().weather)) return false
+  if (a.afterRain) {
+    if (rainy(w.calendar().weather)) return false
+    // Look back just one period, including short scripted showers. No timer to reset on a map visit.
+    const { tick, seed } = w.state
+    let wet = false
+    for (let t = Math.max(0, tick - APPEAR_TICK); t < tick; t++) {
+      if (rainy(calendarAt(t, seed, w.weather).weather)) { wet = true; break }
+    }
+    if (!wet) return false
+  }
   // at night: however long the story's night has grown
   if (a.night) return w.isNight()
   if (!a.hours) return true
@@ -82,6 +93,12 @@ function one(eng: Engine, active: string, a: AppearDef): void {
     if (!w.inBounds(active, x, y)) continue
     if (a.on && !a.on.includes(w.terrainAt(active, x, y))) continue
     if (!w.walkable(active, x, y) || w.placedAt(active, x, y).length) continue
+    if (a.openGround) {
+      if (!x || !y || x === map.width - 1 || y === map.height - 1 || map.portals.some(p => p.x === x && p.y === y)) continue
+      const ground = w.cellTop(active, x, y)
+      if (!ground || ground.frozenBy || w.prop(ground, 'owner') || eng.isProtected(ground) ||
+        w.covered(active, x, y) || w.regionsAt(active, x, y).length) continue
+    }
     const def = w.onto.resolve(type)
     const rare = a.rare && w.rand() < a.rare.chance ? rarify(a.rare, def.name ?? type.split('/').pop()!.replace(/_/g, ' '), { ...def.props, ...map.levelled?.[type] }) : undefined
     const props = { ...map.levelled?.[type], ...rare?.props }

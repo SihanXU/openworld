@@ -46,6 +46,12 @@ export interface EntitySnap {
   overlays?: string[]
   /** The posture a status of its draws it in (its `pose`, POSES): the first it has. */
   pose?: string
+  /**
+   * What lies on it for now that is no status (a module's frame hook fills it; the classes module: actives.ts `aurasOf`),
+   * drawn on it while it stays: `ward:<look>:<skill>`, `buff:<look>:<skill>`, `mark:<look>:<skill>` (on the marked),
+   * `veil`, `haste`, `rally`, `guard`, `aim`, `envenom`.
+   */
+  auras?: string[]
   tags: string[]
   name: Text
   hp?: number
@@ -60,6 +66,7 @@ export interface EntitySnap {
   sealed?: boolean
   element?: string
   open?: boolean
+  hasContents?: boolean
   held?: string // sprite key of the held item
   heldTags?: string[]
   /** A boss fight's body (the kits module's encounters, filled by its frame hook). */
@@ -215,7 +222,7 @@ export interface Frame {
     /** One's own look (docs/looks.md), before what is worn goes over it: what the dresser's panel edits. */
     look?: Look
     held?: ItemInfo
-    /** The skill bar's six slots (Shift+1–6): the active skill in each, ticks of its cooldown left and in all. */
+    /** The skill bar's six slots (1–6 with the skill bar up: F): the active skill in each, ticks of its cooldown left and in all. */
     skillbar: ({ id: string; left: number; cooldown: number; /** one has it now (what lent it is still worn) */ usable: boolean } | null)[]
     /** Every active skill one has now, and where it comes from (the skill panel). */
     actives: KnownActive[]
@@ -461,6 +468,8 @@ function typeName(eng: Engine, type: string, l: 'en' | 'zh'): string {
 
 export interface KeyView {
   label: Text
+  /** Mouse-aimed shot, ending at the first obstacle or selected cell. */
+  shot?: { x: number; y: number; blocked: boolean }
   /** The world has never seen this (an experiment): the modder will be asked (never where the AI setting turns its kind of work off). */
   unknown?: boolean
   /** It will ask first. */
@@ -593,6 +602,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id; view?: FrameView } = {
       ...(w.sealed(e) && { sealed: true }),
       element: (w.prop(e, 'element') as string | undefined) ?? undefined,
       open: !!e.statuses?.open,
+      ...(e.contents?.length && { hasContents: true }),
       held: held ? (w.onto.resolve(held.type).sprite ?? held.type) : undefined,
       heldTags: held ? [...w.onto.resolve(held.type).tags, ...(held.tags ?? [])] : undefined,
     })

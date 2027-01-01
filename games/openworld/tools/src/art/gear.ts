@@ -1,6 +1,6 @@
-// Worn gear the pack has no icon for (16x16, its look), drawn by code: pauldrons, a belt, an earring; a bow (the pack's
-// is its in-hand sprite, a flat arc that reads as a bowl); and the bundle any gear shows as while it lies on the ground
-// (its own icon only once picked up).
+// Gear drawn by code, 16x16: a bow (the pack's is its in-hand sprite, a flat arc that reads as a bowl); and the bundle
+// any gear shows as while it lies on the ground (its own icon only once picked up). The common pieces and weapons are
+// gear-icons.ts's (the pauldrons, belt and earring drawn here went there, 2026-12-14).
 //
 //   npx tsx games/openworld/tools/src/art/gear.ts
 
@@ -19,39 +19,6 @@ const PAL: Palette = {
   w: [236, 232, 220, 255],
   R: [204, 64, 64, 255],
 }
-
-// pauldrons: two curved plates over the shoulders, a strap between
-const pauldrons = new Raster(16, 16)
-for (const cx of [4, 11]) {
-  pauldrons.ellipse(cx, 8, 3.2, 2.6, 'S')
-  pauldrons.ellipse(cx, 7, 2, 1.4, 's')
-  pauldrons.line(cx - 3, 10, cx + 3, 10, 'D')
-}
-pauldrons.line(6, 7, 9, 7, 'L')
-pauldrons.outline('k')
-writeAtlas('Items/Pauldrons.png', [[pauldrons]], PAL)
-
-// a belt: a leather band coiled once, a gold buckle
-const belt = new Raster(16, 16)
-belt.ellipse(8, 8, 6, 4, 'L')
-belt.ellipse(8, 8, 4.4, 2.6, null as unknown as string)
-for (let x = 3; x <= 13; x++) belt.set(x, 5, 'l')
-belt.rect(6, 9, 4, 4, 'G')
-belt.rect(7, 10, 2, 2, null as unknown as string)
-belt.set(6, 9, 'g')
-belt.outline('k')
-writeAtlas('Items/Belt.png', [[belt]], PAL)
-
-// an earring: a small gold hoop and a blue drop
-const earring = new Raster(16, 16)
-earring.ellipse(8, 6, 3, 3, 'G')
-earring.ellipse(8, 6, 1.6, 1.6, null as unknown as string)
-earring.set(7, 3, 'g')
-earring.line(8, 9, 8, 10, 'G')
-earring.ellipse(8, 12, 1.6, 2, 'B')
-earring.set(7, 11, 's')
-earring.outline('k')
-writeAtlas('Items/Earring.png', [[earring]], PAL)
 
 // a bow: a recurved limb on the diagonal, a gold grip, an arrow nocked across it (red fletching, a steel head); the
 // string is drawn after the outline, so it stays a fine line

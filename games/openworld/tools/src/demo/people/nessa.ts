@@ -55,6 +55,6 @@ export const nessa: PersonDef = {
     line('fact:ch4.end', 'Five o\'clock. I measured it from the landing while the boat went out. I will measure the next one too, wherever I am.', '五点。船开出去的时候，我在渡口量的。下一次我也会量，不管我在哪儿。', { once: true }),
     line('fact:world.ch3', 'The flattest horizon in the Five Lands. If the sun is cheating, this is where I will catch it.', '五印之地最平的地平线。太阳要是在耍花样，我就在这儿逮住它。'),
     line('fact:ch3.scale', 'Six o\'clock tonight. Six. I am going south tomorrow, to the Fens. Something there does not let the dusk lift, and I want to see it.', '今晚六点。六点。我明天就往南，去林沼。那边有什么东西不让黄昏散去，我想亲眼看看。', { once: true }),
-    line('fact:ch1.crown', 'Four minutes. The sun set four minutes early tonight, on the day the first seal fell. I am sure it means nothing.', '四分钟。今晚太阳早落了四分钟，偏偏是第一道印倒下的那天。我相信这什么都不代表。', { once: true }),
+    line('fact:ch1.crown', 'Four minutes. My tables put sunset four minutes early on the day the first seal fell. I am sure it means nothing.', '四分钟。照我的表算，日落提前了四分钟，偏偏是第一道印倒下的那天。我相信这什么都不代表。', { once: true }),
   ],
 }
