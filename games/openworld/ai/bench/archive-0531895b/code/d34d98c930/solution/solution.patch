@@ -1,0 +1,279 @@
+diff --git a/packages/runtime/src/action.ts b/packages/runtime/src/action.ts
+new file mode 100644
+index 00000000..635aabf4
+--- /dev/null
++++ b/packages/runtime/src/action.ts
+@@ -0,0 +1,36 @@
++// The action (E, the right click) as Stardew's action button: one input that does what the thing aimed at
++// calls for, chosen from what the keys would do there (the frame's keys: worker.ts keyViews). The cursor shows it
++// (ui/cursor.ts), a press does it (main.ts). It has no page of its own: test/action.test.ts holds it to its table.
++
++import type { Frame, Key } from '@openworld/engine'
++
++/** A built thing or a fixture, set in a cell as part of a place (the engine's Controls.placeable). */
++export const placeable = (type: string) => type.startsWith('structure/') || type.startsWith('fixture/')
++
++/**
++ * The action, as Stardew's (design.md §5.2):
++ * - to someone, a word (handing them what is held is G's alone: an axe in hand is not given away by a word);
++ * - what the bare hands do something with is done (open, read, sleep, pick);
++ * - what can be taken is picked up (never what is another's: that is F's alone);
++ * - on the open ground or oneself — not on a thing the hands could try — what is held is set down if it is
++ *   set in a place (a bed, a workbench: G's act, which offers nothing where it cannot rest), else used on
++ *   oneself (eat, drink, put on; pointed at oneself, also what the world has never seen done: the modder's);
++ * - on a thing, else the bare hands try it (an experiment);
++ * - on the bare ground, nothing (dropping is the bag's: drag a thing out of it).
++ * A lesson that lets only some inputs work (docs/prologue.md) is kept: the action is the first of them that
++ * answers, and a thing the hands may not try is as the open ground.
++ */
++export function actionOf(k: Frame['keys'], held: string | undefined, allow?: readonly string[]): Key | undefined {
++  if (!k) return undefined
++  const may = (key: Key) => !allow || allow.includes(key)
++  const h = k.hands
++  if (h?.person && may('hands')) return 'hands'
++  if (h && !h.unknown && !h.ground && may('hands')) return 'hands'
++  if (k.take && !k.take.ground && !k.take.steal && may('take')) return 'take'
++  const open = !h || h.ground || !may('hands')
++  if (open && held && placeable(held) && k.put?.ground && !k.put.unknown && may('put')) return 'put'
++  // (an unknown use on oneself is among the keys only when the pointer is on oneself: worker.ts keyViews)
++  if (open && held && k.self && may('self')) return 'self'
++  if (h && !h.ground && may('hands')) return 'hands'
++  return undefined
++}
+diff --git a/packages/runtime/src/main.ts b/packages/runtime/src/main.ts
+index 9946d9e4..75e7fc16 100644
+--- a/packages/runtime/src/main.ts
++++ b/packages/runtime/src/main.ts
+@@ -14,7 +14,8 @@ import { writeSlot, type Slot } from './saves.ts'
+ import { Cover } from './ui/cover.ts'
+ import { DeathScreen } from './ui/death.ts'
+ import { locale, t, tx } from './ui/common.ts'
+-import { Cursor, actionOf } from './ui/cursor.ts'
++import { actionOf } from './action.ts'
++import { Cursor } from './ui/cursor.ts'
+ import { ModConsole } from './ui/dev.ts'
+ import { Hud } from './ui/hud.ts'
+ import { BuildingMode, setLearnedPlaceables } from './ui/building.ts'
+@@ -540,8 +541,8 @@ const typing = () => {
+ }
+ 
+ // The inputs (design.md §5.2), as Stardew Valley's: the action — E, or the right click — does what the
+-// thing aimed at calls for (talk, hand over, open, read, pick up, eat: ui/cursor.ts actionOf, which the
+-// cursor shows); F takes and G puts, plainly; the left click uses the held thing (or a bare blow). A short
++// thing aimed at calls for (talk, open, read, pick up, set down, eat: action.ts actionOf, which the cursor
++// shows); F takes and G puts or hands over, plainly; the left click uses the held thing (or a bare blow). A short
+ // press acts on the top of what is drawn where the pointer is; a long press opens the chooser of all of it
+ // the input reaches (people, things, items, the ground; for the action, the bare hands on it), so every
+ // event is reachable.
+@@ -573,14 +574,14 @@ function release(by: string): void {
+     if (k) act(k, mouseTile, true)
+   })
+ }
+-/** A key sent to act; with nothing pointed at, the action goes to what the keys found close by (worker.ts assist). */
++/** A key sent to act (with nothing pointed at, the worker sends it where the keys found something close by: assist). */
+ function act(key: Key, tile: Tile | undefined, action = false): void {
+   // a left click with nothing in hand on the bare ground that the world has never seen done (a fist on grass):
+   // nothing, as in Stardew — no question asked for a click in passing (held long, the click chooses the ground;
+   // Space still strikes ahead). With something in hand, the click asks as ever.
+   const spot = lastFrame?.keys?.use
+   if (key === 'use' && !action && !lastFrame?.player.held && spot?.ground && spot.unknown) return
+-  send({ t: 'key', key, tile, ...(action && !tile && { assist: true }) })
++  send({ t: 'key', key, tile })
+ }
+ /**
+  * The chooser's list arrived (after a long press): pick a layer, then the input acts on it. Time
+@@ -598,8 +599,9 @@ let afterKeys: (() => void) | undefined
+ function whenKeysKnown(f: () => void): void {
+   if (aimsAnswered >= aimsSent) return f()
+   afterKeys = f
+-  // (not waited on for long: a worker without a game answers nothing worth waiting for)
+-  setTimeout(() => afterKeys === f && ((afterKeys = undefined), f()), 150)
++  // the worker answers every aim at once; one it has not answered in a second (a stall) drops the press rather
++  // than act on a spot the pointer has left
++  setTimeout(() => afterKeys === f && (afterKeys = undefined), 1000)
+ }
+ 
+ /** Esc held this long skips the lesson at hand (docs/prologue.md, the drills). */
+diff --git a/packages/runtime/src/protocol.ts b/packages/runtime/src/protocol.ts
+index 6e90bb34..e0f08942 100644
+--- a/packages/runtime/src/protocol.ts
++++ b/packages/runtime/src/protocol.ts
+@@ -17,7 +17,7 @@ export type ToWorker =
+   /** Space: strike ahead with the held weapon (or a fist), again and again while it is held. */
+   | { t: 'attack'; on: boolean }
+   /** One of the four inputs (design.md §5.2): E hands, F take, left click use, right click put; on a chosen layer of the tile. */
+-  | { t: 'key'; key: Key; tile?: Tile; layer?: number; /** the left button dragged over a new cell: only if it sets something down */ drag?: boolean; /** the action with nothing pointed at: on what the keys found close by (worker.ts assist) */ assist?: boolean }
++  | { t: 'key'; key: Key; tile?: Tile; layer?: number; /** the left button dragged over a new cell: only if it sets something down */ drag?: boolean }
+   | { t: 'handUp'; up: boolean }
+   /** The same on an item in the bag or in the open chest (the inventory's context menu). */
+   | { t: 'keyOnItem'; key: Key; item: string }
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index cffcbf69..bb748965 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -592,8 +592,9 @@ export class WorldScene extends Phaser.Scene {
+    * it is drawn every animation frame (tickFocus). With the keys aiming (the pointer aims at nothing) the bare
+    * ground in front goes along with the player as drawn, who trails their cell while walking: the frame keeps
+    * beside them, and comes to rest on the cell as they stop; a thing the keys found (worker.ts assist) is framed
+-   * where it stands. While the keys walk the player the frame keeps to the ground ahead, faint and steady (no leap
+-   * to each thing passed, no pop): it goes to what the keys found once the player has stopped (settled).
++   * where it stands. While a key walks the player the frame keeps to the cell ahead, faint and steady (no leap
++   * to each thing passed, no pop), as the keys do then (worker.ts assist waits too): it goes to what the keys
++   * found once the key is let go.
+    */
+   focusOn(f: Frame): void {
+     // a frame made before the worker saw the latest aim tells the old spot: the frame waits for the new
+@@ -621,7 +622,7 @@ export class WorldScene extends Phaser.Scene {
+   private movedAt = -1e9
+   /** Set by main.ts: a key walks the player. */
+   walking: () => boolean = () => false
+-  /** The player has stopped a moment: the frame and the pointer's mark settle on what the keys found. */
++  /** The player has stopped a moment: the pointer's mark comes over what the keys found. */
+   settled(): boolean {
+     return this.time.now - this.movedAt >= 120
+   }
+@@ -638,9 +639,9 @@ export class WorldScene extends Phaser.Scene {
+     const found = this.focusGoal
+     this.focus?.clear()
+     if (!found) return void ((this.focusAt = undefined), (this.focusTo = undefined))
+-    // walked by the keys: the ground ahead, faint and steady, whatever is near (see focusOn)
++    // walked by a key: the cell ahead, faint and steady, whatever is near (see focusOn)
+     const front = this.focusFront
+-    const walking = this.keysAhead() && !this.settled() && !!front
++    const walking = this.keysAhead() && this.walking() && !!front
+     const goal = walking ? { ...found, ...front, w: 1, h: 1, color: 0xfff6dd, alpha: 0.35, ahead: true } : found
+     this.focus ??= this.add.graphics().setDepth(1e5)
+     const g = this.focus
+diff --git a/packages/runtime/src/ui/building.ts b/packages/runtime/src/ui/building.ts
+index 93a06088..e705256b 100644
+--- a/packages/runtime/src/ui/building.ts
++++ b/packages/runtime/src/ui/building.ts
+@@ -1,4 +1,5 @@
+ import type { Dir, Frame, PlacementPreview, PlacementRecipe, Recipe, Text } from '@openworld/engine'
++import { placeable } from '../action.ts'
+ import { game, ontology, perGame } from '../game.ts'
+ import type { Tile, ToWorker } from '../protocol.ts'
+ import { esc, locale, tx } from './common.ts'
+@@ -34,8 +35,6 @@ const turns = (type?: string): boolean => {
+ /** A block drawn a storey high (its front in the cell, its top a tile up): a wall, a door, stairs. */
+ const block = (type?: string) => !!type?.startsWith('structure/') && spaces(type).includes('volume')
+ 
+-/** A built thing or a fixture, set in a cell as part of a place (the engine's Controls.placeable). */
+-export const placeable = (type: string) => type.startsWith('structure/') || type.startsWith('fixture/')
+ const PUT_HELP: Text = { en: 'Set down one you carry (as G does); with none, one is made from what you carry first.', zh: '放下身上带着的一个（和 G 一样）；身上没有时，先用身上的材料现做一个。' }
+ 
+ const fromRecipe = (r: PlacementRecipe): Entry => ({ id: r.id, category: r.category, name: r.name, description: r.description, sprite: r.sprite, result: r.result, needs: r.needs.map((n) => ({ name: n.name, count: n.count, match: n.match, consume: n.consume })) })
+diff --git a/packages/runtime/src/ui/common.ts b/packages/runtime/src/ui/common.ts
+index dd3c9cc0..2cc6df1a 100644
+--- a/packages/runtime/src/ui/common.ts
++++ b/packages/runtime/src/ui/common.ts
+@@ -286,7 +286,7 @@ export function controlsTable(dev: boolean): string {
+   const rows: [string, string, string][] = [
+     ['WASD · ↑↓←→', 'move (Shift: walk)', '移动（Shift：慢走）'],
+     ['B', 'build / farm mode; left click or E places, Esc / RMB exits', '建筑 / 种植模式；左键或 E 放置，Esc / 右键退出'],
+-    ['E · right click', 'the action, as the cursor shows: talk, give what you hold, open, read, pick up, eat or drink what you hold (hold E: the bare hands on what you choose)', '行动，光标显示要做什么：说话、把手上的东西送人、打开、阅读、捡起、吃喝手上的东西（长按 E：空手作用于选中的东西）'],
++    ['E · right click', 'the action, as the cursor shows: talk, open, read, pick up, set down a bed; on the ground or yourself, eat, drink or put on what you hold (pointed at yourself, any use of it); hold E: the bare hands on what you choose', '行动，光标显示要做什么：说话、打开、阅读、捡起、放下床这类东西；对着地面或自己时，吃、喝、穿戴手上的东西（指着自己时，任何用法都行）；长按 E：空手作用于选中的东西'],
+     ['F', 'take: pick up, take down, take out', '拿：捡起、取下、取出'],
+     ['G', 'put the held thing there: set down, put in, hand it over', '放：把手上的东西放下、放进去、交给别人'],
+     ['left click', 'use the held thing on it; with empty hands, a blow; weapons strike; a wall, a floor or a bed in hand is set down there (hold and drag for a row)', '用手上的东西作用于它；空手就是一拳；武器就是攻击；拿着墙、地板、床这类东西就放在那里（按住拖动放一排）'],
+diff --git a/packages/runtime/src/ui/cursor.ts b/packages/runtime/src/ui/cursor.ts
+index ee5623fc..754f2641 100644
+--- a/packages/runtime/src/ui/cursor.ts
++++ b/packages/runtime/src/ui/cursor.ts
+@@ -1,5 +1,5 @@
+ // The action and the pointer, as in Stardew Valley. The action (E, the right click) is one input that does
+-// what the thing it is aimed at calls for (actionOf), and the cursor shows it at once: a glove over what it
++// what the thing it is aimed at calls for (action.ts actionOf), and the cursor shows it at once: a glove over what it
+ // opens, reads or picks up (or where what is held is set down: a bed, a workbench), a speech bubble over
+ // someone to talk to, a "?" where the world has never seen the act (the modder will be asked), a "!" where F
+ // would be a theft, and a faded arrow where nothing under the pointer is within reach (the act goes to the
+@@ -12,7 +12,7 @@ import type { Frame, Key } from '@openworld/engine'
+ import type { SpriteDef } from '../assets/types.ts'
+ import { catalog } from '../game.ts'
+ import { assetUrl } from '../render/assets.ts'
+-import { placeable } from './building.ts'
++import { actionOf } from '../action.ts'
+ 
+ type Mark = 'arrow' | 'hand' | 'talk'
+ type Badge = '?' | '!'
+@@ -102,28 +102,6 @@ function spotOf(k: Frame['keys']): { x: number; y: number } | undefined {
+   return v && { x: v.x, y: v.y }
+ }
+ 
+-/**
+- * The action, as Stardew's: to someone, a word (handing them what is held is G's alone: an axe in hand is not
+- * given away by a word); what the hands do something with is done (open, read, sleep, pick); what can be taken
+- * is picked up (never what is another's: that is F's alone); on the open ground, what is held is set down if it
+- * is set in a place (a bed, a workbench: G's act, which offers nothing where it cannot rest), else eaten, drunk
+- * or put on; on a thing, else the hands try it (an experiment). Nothing else: no act whose outcome is unknown or
+- * nothing is made on the bare ground (dropping is the bag's: drag a thing out of it). A lesson that lets only
+- * some inputs work (docs/prologue.md) is kept: the action is the first of them that answers.
+- */
+-export function actionOf(k: Frame['keys'], held: string | undefined, allow?: readonly string[]): Key | undefined {
+-  if (!k) return undefined
+-  const may = (key: Key) => !allow || allow.includes(key)
+-  const h = k.hands
+-  if (h?.person && may('hands')) return 'hands'
+-  if (h && !h.unknown && !h.ground && may('hands')) return 'hands'
+-  if (k.take && !k.take.ground && !k.take.steal && may('take')) return 'take'
+-  if (held && placeable(held) && k.put?.ground && !k.put.unknown && may('put')) return 'put'
+-  if (held && k.self && !k.self.unknown && may('self')) return 'self'
+-  if (h && !h.ground && may('hands')) return 'hands'
+-  return undefined
+-}
+-
+ /** The mark for the action (eating and drinking keep the arrow, as in Stardew). */
+ function lookOf(k: Frame['keys'], act: Key | undefined): Look {
+   const v = act && k?.[act]
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index 5f9cd4eb..7383604c 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -314,8 +314,9 @@ function keyViews(): Frame['keys'] {
+   // a person one points at sees one face them, and waits (npc.ts, attended)
+   const stand = w.posOf(w.player)
+   if (!moveDir && stand && aimTile && Math.abs(aimTile.x - stand.x) + Math.abs(aimTile.y - stand.y) === 1) c.face({ ...stand, x: aimTile.x, y: aimTile.y })
+-  // without the pointer, the keys find what is close by (assisted)
+-  assisted = aimTile ? undefined : assist(person)
++  // without the pointer, the keys find what is close by (assisted) — not while a key walks the player: then the
++  // cell in front, as the frame shows it
++  assisted = aimTile || moveDir ? undefined : assist(person)
+   const aim = aimTile ?? assisted
+   const out: NonNullable<Frame['keys']> = {}
+   for (const k of ['hands', 'take', 'put', 'use'] as Key[]) {
+@@ -650,16 +651,13 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+       case 'key': {
+         if (!game || paused || panel || game.engine.world.state.question) break
+         const c = game.engine.controls
+-        // the action with nothing pointed at goes to what the keys found close by, and the player turns to it;
+-        // F, G and a choice from the chooser go to the cell in front, as ever
+-        const assisting = !m.tile && !!m.assist && m.layer === undefined && !!assisted
+-        const tile = m.tile ?? (assisting ? assisted : undefined)
++        // with nothing pointed at, every key goes where the keys found something close by (the cell the frame
++        // shows), and the player turns to it
++        const tile = m.tile ?? assisted
+         const pos = game.engine.world.posOf(game.engine.world.player)
+-        if (assisting && pos) c.face({ ...pos, x: assisted!.x, y: assisted!.y })
+-        // the target the key's label named (one who walked a step off since stays it) — not one the labels found
+-        // close by, when this key does not go there
+-        const shown = m.layer || (!m.tile && !assisting && assisted) ? undefined : shownTarget[m.key]
+-        const plan = c.planFor(m.key, tile, m.layer, shown)
++        if (!m.tile && assisted && pos) c.face({ ...pos, x: assisted.x, y: assisted.y })
++        // the target the key's label named (one who walked a step off since stays it)
++        const plan = c.planFor(m.key, tile, m.layer, m.layer ? undefined : shownTarget[m.key])
+         // dragged over a cell, the left button only sets things down (never an experiment on what it passes)
+         if (!plan || (m.drag && !plan.sets)) break
+         const out = c.run(plan)
+@@ -703,8 +701,10 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+       }
+       case 'choices': {
+         if (!game) break
+-        const list = game.engine.controls.choices(m.key, m.tile).map((ch) => ({ layer: ch.layer, name: ch.name, label: ch.plan?.label, unknown: ch.plan?.unknown }))
+-        post({ t: 'choices', key: m.key, tile: m.tile, list })
++        // (with nothing pointed at, the cell the keys found close by: the one the frame shows, where the choice goes)
++        const tile = m.tile ?? assisted
++        const list = game.engine.controls.choices(m.key, tile).map((ch) => ({ layer: ch.layer, name: ch.name, label: ch.plan?.label, unknown: ch.plan?.unknown }))
++        post({ t: 'choices', key: m.key, tile, list })
+         break
+       }
+       case 'handUp':

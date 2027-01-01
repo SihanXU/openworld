@@ -1,0 +1,23 @@
+{
+ "id": "protect-ninth-nail",
+ "track": "code",
+ "system": "content",
+ "source": "history",
+ "difficulty": "medium",
+ "commit": "666d7e455b3d5e6422d30d363a397028eab61987",
+ "tags": [
+  "R2",
+  "content",
+  "engine",
+  "4-lines",
+  "2026-10-13"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "fe8c001d1c"
+}

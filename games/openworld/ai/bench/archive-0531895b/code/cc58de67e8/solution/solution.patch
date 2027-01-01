@@ -1,0 +1,199 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 950e9b63..0209d6b8 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -494,6 +494,8 @@ window.addEventListener('keydown', (e) => {
+     if (e.code === 'Escape') return hud.answer(false)
+     return
+   }
++  // a person's line open: F and G put it away and act (a turn-in's thanks does not hold up the next one)
++  if (hud.dialogOpen && !menu.anyOpen && (e.code === 'KeyF' || e.code === 'KeyG') && hud.dismissLine()) syncPause()
+   // an open dialogue: E (or Esc) moves it on — unless a menu lies over it (Esc closes that first)
+   if (hud.dialogOpen && !menu.anyOpen && (e.code === 'KeyE' || e.code === 'Escape')) {
+     e.preventDefault()
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index 2c16c9bc..d23c3404 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -466,6 +466,18 @@ export class Hud {
+   }
+ 
+   /** E (or a click) on an open dialog: the first press finishes the typing, the next moves on. */
++  /**
++   * A person's line (not a scene's, not a card, not a question) is put away at once: the next act
++   * does not wait for it (handing the smith five ores is five G presses, not ten keys).
++   */
++  dismissLine(): boolean {
++    if (this.questionOpen || this.cardOpen || this.sceneDialog || $('#dialog').classList.contains('hidden')) return false
++    clearInterval(this.typer)
++    this.typedAll = true
++    $('#dialog').classList.add('hidden')
++    return true
++  }
++
+   advanceDialog(): void {
+     if (this.questionOpen) return
+     if (this.cardOpen) {
+diff --git a/packages/content/src/ford.ts b/packages/content/src/ford.ts
+index 8793486a..17bbe48f 100644
+--- a/packages/content/src/ford.ts
++++ b/packages/content/src/ford.ts
+@@ -149,10 +149,17 @@ const FORD_RULES: Rule[] = [
+     on: 'seen',
+     tree: {
+       if: { all: [{ param: { key: 'act', cmp: 'take' } }, { param: { key: 'owner', cmp: 'mine' } }, is('target', { type: WAND }), fact('ford.charm', 1)] },
+-      then: { do: [say('That one is yours now. Mind the cold: it bites the hand that holds it.', '那根现在是你的了。小心寒气，它咬拿着它的手。')] },
++      then: { do: [say('That one is yours now. Mind the cold: it bites the hand that holds it.', '那根现在是你的了。小心寒气，它咬拿着它的手。'), { op: 'emit', impulse: 'notify', to: 'target', params: { what: 'yours' } }] },
+       else: 'inherit',
+     },
+   }),
++  story({
++    id: 'ford/wand-given',
++    doc: 'The wand the peddler gave away is no longer his: told so, it is nobody\'s (and so the one who holds it may keep it, and no one cries thief).',
++    host: { type: WAND },
++    on: 'impulse/notify',
++    tree: { if: { param: { key: 'what', cmp: 'yours' } }, then: { do: [{ op: 'setProp', key: 'owner', value: '' }] }, else: 'inherit' },
++  }),
+   // ---------------------------------------------------------------- the story keeps its own facts
+   story({
+     id: 'ford/story',
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index 0f783edf..087386d1 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -200,7 +200,7 @@ export const FORMS: Form[] = [
+   // potions
+   W('item/potion/healing', 'Healing Potion', '治疗药水', 'item:potion_red', { tags: ['drinkable', 'glass', 'fragile', 'magical'], props: { heal: 15 }, where: { temple: 1, shop: 1, dungeon: 1.5 } }),
+   W('item/potion/antidote', 'Antidote', '解毒剂', 'item:potion_green', { tags: ['drinkable', 'glass', 'fragile', 'magical'], props: { heal: 4 }, where: { temple: 1, shop: 0.5 } }),
+-  W('item/potion/fire_resist', 'Fireproof Draught', '抗火药剂', 'item:potion_orange', { tags: ['drinkable', 'glass', 'fragile', 'magical'], props: { heal: 2 }, where: { library: 0.5, shop: 0.3 } }),
++  W('item/potion/fire_resist', 'Fireproof Draught', '防火药剂', 'item:potion_orange', { tags: ['drinkable', 'glass', 'fragile', 'magical'], props: { heal: 2 }, where: { library: 0.5, shop: 0.3 } }),
+   W('item/potion/mystery', 'Murky Potion', '浑浊药水', 'item:potion_purple', { tags: ['drinkable', 'glass', 'fragile', 'magical', 'unknown'], where: { dungeon: 1, library: 0.5 } }),
+   // materials
+   W('item/material/log', 'Log', '木头', 'item:log', { tags: ['wooden', 'flammable', 'fuel'], props: { material: 'wood' }, where: { wild: 1, farm: 1, home: 0.5 } }),
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index cc49b62d..5e74c1f6 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -173,6 +173,9 @@ export const STATUSES: StatusDef[] = [
+   // water a line was cast into: nothing bites there until it settles
+   { id: 'stirred', name: { en: 'stirred up', zh: '搅浑' }, duration: 100 },
+   { id: 'frozen', name: { en: 'frozen', zh: '冰冻' }, duration: 40, clears: ['burning', 'wet'], immobilize: true, overlay: 'ice' },
++  // frozen a moment ago: it does not freeze again until this wears off (in the rain, a wet thing struck
++  // by ice again and again was held frozen through a whole fight)
++  { id: 'thawed', name: { en: 'thawing', zh: '刚解冻' }, duration: 80 },
+   { id: 'electrified', name: { en: 'electrified', zh: '感电' }, duration: 8, immobilize: true, overlay: 'spark' },
+   { id: 'oiled', name: { en: 'oiled', zh: '油污' }, duration: 900, overlay: 'oil' },
+   { id: 'lit', name: { en: 'lit', zh: '点燃' }, overlay: 'flame' },
+@@ -509,6 +512,8 @@ export function buildOntology(): Ontology {
+       { name: 'storm', every: 300, host: 'world' },
+       // the night's walkers crumble at dawn (their own)
+       { name: 'dawn', every: 5, host: { type: 'actor', tags: ['nightborn'] } },
++      // the dragon's whelps, their mother slain, scatter into the dark (quest.ts, mq/whelps-scatter)
++      { name: 'orphaned', every: 5, host: { type: 'actor/creature/whelp' } },
+     ],
+     // what appears on any map its `where` fits, besides each map's own: after dark, out in the wild,
+     // the dead and the bats, a few at a time, six to ten cells off (out of sight where they come)
+diff --git a/packages/content/src/quest.ts b/packages/content/src/quest.ts
+index 61ddfa06..8dc7d425 100644
+--- a/packages/content/src/quest.ts
++++ b/packages/content/src/quest.ts
+@@ -141,6 +141,13 @@ export const QUEST_RULES: Rule[] = [
+     ),
+   }),
+   // ---------------------------------------------------------------- the dragon
++  story({
++    id: 'mq/whelps-scatter',
++    doc: 'Once the dragon is slain, its whelps lose heart and scatter into the dark, one by one: the victory is not followed by a fight one can no longer win the story for.',
++    host: { type: 'actor/creature/whelp' },
++    on: 'time/period',
++    tree: IF(all({ param: { key: 'name', cmp: 'orphaned' } }, fact('mq.dragon', 1), { chance: 0.3 }), DO({ op: 'vfx', fx: 'poof', at: 'tileOf:host' }, log('A whelp shrieks and flees into the dark.', '一只幼龙尖叫着逃进了黑暗。'), { op: 'destroy' }), 'inherit'),
++  }),
+   story({
+     id: 'mq/dragon-whelps',
+     doc: 'Struck again once below half, the dragon shrieks and its whelps pour out of the dark (once); every blow still wounds it.',
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index a0ed7fde..8ffd876b 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -156,7 +156,7 @@ const ROOTS: Rule[] = [
+         ),
+         IF(
+           param('element', 'ice'),
+-          IF(has('host', 'burning'), DO(remove('burning'), vfx('steam')), IF(has('host', 'wet'), DO(add('frozen'), vfx('frost')), NOTHING)),
++          IF(has('host', 'burning'), DO(remove('burning'), vfx('steam')), IF(all(has('host', 'wet'), not(has('host', 'thawed'))), DO(add('frozen'), add('thawed'), vfx('frost')), NOTHING)),
+           IF(
+             param('element', 'lightning'),
+             IF(
+@@ -1443,10 +1443,10 @@ const BUILDING: Rule[] = [
+   }),
+   rule({
+     id: 'build/collapse',
+-    doc: 'A floor that loses what held it up (the wall under it broken) and has nothing else to hold it comes down: it breaks, and what stood on it falls.',
++    doc: 'A floor that loses what held it up (the wall under it broken) and has nothing else to hold it comes down: it breaks, and what stood on it falls. One taken down into a bag or a hand has not lost its footing: it was carried off.',
+     host: { props: { needsSupport: true } },
+     on: 'contact/end',
+-    tree: IF(all(param('how', 'support'), not({ rel: { role: 'host', how: 'support' } })), DO(vfx('dust', 'tileOf:host'), log('{host} comes down.', '{host}塌了下来。'), { op: 'setProp', key: 'hp', value: 0 }), 'inherit'),
++    tree: IF(all(param('how', 'support'), not({ rel: { role: 'host', how: 'support' } }), not({ rel: { role: 'host', how: 'in' } }), not({ rel: { role: 'host', how: 'held' } })), DO(vfx('dust', 'tileOf:host'), log('{host} comes down.', '{host}塌了下来。'), { op: 'setProp', key: 'hp', value: 0 }), 'inherit'),
+   }),
+ ]
+ 
+diff --git a/packages/content/src/village.ts b/packages/content/src/village.ts
+index 04c93956..bf709521 100644
+--- a/packages/content/src/village.ts
++++ b/packages/content/src/village.ts
+@@ -19,7 +19,7 @@ export const VILLAGE_QUESTS: QuestDef[] = [
+     done: L('Both home, and the warden down. Firstlight owes you. Tonight, after dark, the whole village gives thanks at the flame — stay for it.', '两个人都回来了，守卫也倒了。初原村欠你一份情。今晚天黑以后，全村会在圣火前感恩——留下来吧。'),
+     goals: [
+       { id: 'lina', kind: 'talk', npc: 'npc.lina', line: L('You came! The way out is clear? Then I am going home — tell Rowan I am all right.', '你来了！出去的路通了？那我回家了——跟罗万说我没事。'), label: L('Find Lina', '找到莉娜') },
+-      { id: 'oskar', kind: 'talk', npc: 'npc.oskar', line: L('About time. I will follow the girl home. Mind the warden.', '可算来了。我跟着那丫头回家。小心那个守卫。'), label: L('Find Oskar', '找到奥斯卡') },
++      { id: 'oskar', kind: 'talk', npc: 'npc.oskar', line: L('About time. I will follow the girl home. If the warden still walks, mind it.', '可算来了。我跟着那丫头回家。那个守卫要是还在，你小心点。'), label: L('Find Oskar', '找到奥斯卡') },
+       { id: 'warden', kind: 'defeat', type: 'actor/creature/undead/warden', count: 1, label: L('Put down the barrow warden', '打倒古墓守卫') },
+     ],
+     // the foragers go home once found (their schedules follow these facts); that night, the flame (docs/chapter-1.md)
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 4362097d..4f2db862 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -25,6 +25,11 @@ import { ART_SYSTEM, AUDIT_SYSTEM, FINALIZE, NO_JSON, REFLECT_SYSTEM, REVIEW_SYS
+ import { coarseTerms, signatureOf, type Signature } from './signature.ts'
+ import { auditOf, profileOf, safeName, type Attempt as AgentAttempt, type Episode as AgentEpisode, type Harness, type Profile, type SelfState } from '@lsw/agent'
+ 
++/** A backend that is out of quota or throttling says so in its error (claude-code's session limit, an HTTP 429, a provider's quota). */
++const BACKEND_DOWN = /session limit|usage limit|rate.?limit|quota|\b429\b|overloaded|insufficient_quota/i
++/** How long the service makes no calls after the backend said it is out (a request meanwhile gets `unavailable`). */
++const BACKEND_PAUSE_MS = 5 * 60_000
++
+ /** An episode of the patch pipeline: the request is the world's, the result a Patch. */
+ export type WorldEpisode = AgentEpisode<ModRequest, Patch>
+ type Episode = WorldEpisode
+@@ -165,9 +170,15 @@ export class Modder {
+     const base = this.opts.library.answeredByBase(req)
+     if (base) return { patch: null, outcome: 'failed', diagnostics: [`answered by the base rule "${base}" here: the client's base rules are older than the service's`] }
+     if (!this.opts.model) return { patch: null, outcome: 'unavailable' }
++    // the backend said it is out of quota (or throttling): no calls until the pause is over
++    if (Date.now() < this.downUntil) return { patch: null, outcome: 'unavailable', diagnostics: [`model unavailable: ${this.downWhy}`] }
+     return this.track(sig.key, this.episode(req, body.workspace, sig, { profile }))
+   }
+ 
++  /** When the backend may be called again after it said it is out of quota, and what it said. */
++  private downUntil = 0
++  private downWhy = ''
++
+   private async track(key: string, p: Promise<ResolveReply>): Promise<ResolveReply> {
+     this.inflight.set(key, p)
+     try {
+@@ -511,6 +522,14 @@ export class Modder {
+ 
+   /** What follows an episode once the player has their answer. */
+   private afterwards(ep: Episode, req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, h: Harness, ctx: ToolContext, eo: EpisodeOptions): void {
++    // a failure that is the backend's (out of quota, throttled) is no lesson and no reason to work the
++    // request again: nothing follows, and no call goes out for a while
++    if (ep.outcome === 'failed' && BACKEND_DOWN.test(ep.error ?? '')) {
++      this.downUntil = Date.now() + BACKEND_PAUSE_MS
++      this.downWhy = ep.error!
++      this.log(`model unavailable (${ep.error}): no calls for ${BACKEND_PAUSE_MS / 60000} min`)
++      return
++    }
+     const shipped = ep.attempts.at(-1)
+     const flags = ep.patch ? flagsOf(ep.patch, shipped?.derived) : []
+     // a review after the fact: for a rule that narrates only or did not generalize (and for every

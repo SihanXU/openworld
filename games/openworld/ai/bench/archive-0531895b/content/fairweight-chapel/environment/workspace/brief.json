@@ -1,0 +1,72 @@
+{
+ "split": "map",
+ "map": "fairweight.chapel",
+ "name": "Chapel of the Measure",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   15,
+   27
+  ],
+  "height": [
+   15,
+   25
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bench",
+   "name": "bench",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/altar",
+   "name": "altar",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 45
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 21
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
+  }
+ ]
+}

@@ -1,0 +1,88 @@
+{
+ "split": "map",
+ "map": "holyhall",
+ "name": "The Most Holy Hall",
+ "kind": "temple",
+ "bounds": {
+  "width": [
+   37,
+   63
+  ],
+  "height": [
+   63,
+   105
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/light/lamppost",
+   "name": "lamp post",
+   "min": 5
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/bearer_statue",
+   "name": "a statue of a Seal-bearer",
+   "min": 5
+  },
+  {
+   "kind": "object",
+   "id": "fixture/garden/cypress",
+   "name": "clipped cypress",
+   "min": 4
+  },
+  {
+   "kind": "object",
+   "id": "fixture/garden/topiary",
+   "name": "box topiary",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 936
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 247
+  },
+  {
+   "kind": "terrain",
+   "id": "paving",
+   "name": "paving",
+   "min": 96
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.48
+  },
+  {
+   "id": "empty",
+   "limit": 0.5
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "doorways",
+   "limit": 6
+  },
+  {
+   "id": "floors",
+   "limit": 3
+  }
+ ]
+}

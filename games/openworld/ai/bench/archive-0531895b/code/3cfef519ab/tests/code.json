@@ -1,0 +1,16 @@
+{
+ "tests": [
+  "games/openworld/content/test/quest-snapshot.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/quest-snapshot.test.ts::quest snapshot view memoizes carry counts by selector identity and resolved alias identity",
+  "games/openworld/content/test/quest-snapshot.test.ts::quest snapshot view shares nested item reads and clears carried data after a read throws",
+  "games/openworld/content/test/quest-snapshot.test.ts::quest snapshot view views only eligible carried items once while snapshotting the real rescue and stew quests"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/quest-snapshot.test.ts::quest snapshot view reads resident quests once without scanning the world while assembling a view",
+  "games/openworld/content/test/quest-snapshot.test.ts::quest snapshot view reflects a quest added or removed between snapshots",
+  "games/openworld/content/test/quest-snapshot.test.ts::quest snapshot view restores the scoped entity list when view assembly throws"
+ ]
+}

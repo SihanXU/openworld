@@ -1,0 +1,501 @@
+diff --git a/package.json b/package.json
+index 80619162..5361ffd1 100644
+--- a/package.json
++++ b/package.json
+@@ -19,6 +19,7 @@
+     "improve": "tsx packages/tools/src/improve.ts",
+     "engine-task": "tsx packages/tools/src/engine-tasks.ts",
+     "latency": "tsx packages/tools/src/latency.ts",
++    "curriculum:report": "tsx packages/tools/src/curriculum-report.ts",
+     "ford-live": "tsx packages/tools/src/ford-live.ts",
+     "test": "vitest run",
+     "typecheck": "tsc -p packages/engine && tsc -p packages/content && tsc -p packages/tools && tsc -p packages/agent && tsc -p packages/modder && tsc -p packages/client",
+diff --git a/packages/agent/src/model.ts b/packages/agent/src/model.ts
+index d7d1e11b..f5de6b90 100644
+--- a/packages/agent/src/model.ts
++++ b/packages/agent/src/model.ts
+@@ -246,7 +246,7 @@ export function scriptFromFile(path: string): ScriptedModel {
+ // ---------------------------------------------------------------- helpers
+ 
+ /** Best-effort JSON out of a model reply: strip code fences, else take the outermost {...}. */
+-export function parseJson(text: string): unknown {
++export function parseJson(text: string, onRepair?: () => void): unknown {
+   if (!text) return undefined
+   const t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim()
+   try {
+@@ -262,6 +262,73 @@ export function parseJson(text: string): unknown {
+     } catch {
+       /* fall through */
+     }
++    const fixed = repairBrackets(t.slice(a, b + 1))
++    if (fixed !== undefined) {
++      onRepair?.()
++      return fixed
++    }
++  }
++  return undefined
++}
++
++/**
++ * JSON whose only fault is its brackets — the commonest malformed answer from a model writing a
++ * deep tree: one `}` too many (an object closed early), or the closers missing at the end. Tries
++ * dropping one closer from the run just before the error, or appending the missing ones; up to a
++ * few rounds. Returns the value, or undefined when brackets are not the problem.
++ */
++export function repairBrackets(s: string): unknown {
++  const error = (x: string): { pos: number; end: boolean } | undefined => {
++    try {
++      JSON.parse(x)
++      return undefined
++    } catch (err) {
++      const m = /position (\d+)/.exec((err as Error).message)
++      const pos = m ? Number(m[1]) : x.length
++      return { pos, end: pos >= x.trimEnd().length || /end of (JSON|data)/i.test((err as Error).message) }
++    }
++  }
++  const missing = (x: string): string => {
++    const stack: string[] = []
++    let str = false
++    for (let i = 0; i < x.length; i++) {
++      const c = x[i]
++      if (str) {
++        if (c === '\\') i++
++        else if (c === '"') str = false
++      } else if (c === '"') str = true
++      else if (c === '{') stack.push('}')
++      else if (c === '[') stack.push(']')
++      else if (c === '}' || c === ']') stack.pop()
++    }
++    return stack.reverse().join('')
++  }
++  let cur = s
++  for (let round = 0; round < 4; round++) {
++    const e = error(cur)
++    if (!e) return JSON.parse(cur)
++    if (e.end) {
++      // a forgotten last brace or two; more than that is a truncated answer, not a typo
++      const tail = missing(cur)
++      if (!tail || tail.length > 2 || error(cur + tail)) return undefined
++      return JSON.parse(cur + tail)
++    }
++    // the nearest run of closers before the error (the parser may stumble a token or two later):
++    // one of them closed something too early
++    let i = e.pos - 1
++    while (i >= 0 && e.pos - i < 200 && cur[i] !== '}' && cur[i] !== ']') i--
++    let next: string | undefined
++    for (let j = i; j >= 0 && (cur[j] === '}' || cur[j] === ']'); j--) {
++      const cand = cur.slice(0, j) + cur.slice(j + 1)
++      const ce = error(cand)
++      if (!ce) return JSON.parse(cand)
++      if (ce.pos > e.pos) {
++        next = cand
++        break
++      }
++    }
++    if (next === undefined) return undefined
++    cur = next
+   }
+   return undefined
+ }
+diff --git a/packages/agent/src/state.ts b/packages/agent/src/state.ts
+index 79beeaac..f41b523b 100644
+--- a/packages/agent/src/state.ts
++++ b/packages/agent/src/state.ts
+@@ -35,6 +35,8 @@ export interface Attempt<P = unknown> {
+   derived?: string[]
+   /** Reviewer verdict on a valid draft, when the review stage ran. */
+   review?: { verdict: string; notes: string[] }
++  /** The answer as the model gave it, when no patch could be read from it (clipped). */
++  raw?: string
+ }
+ 
+ /**
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index ccac7de0..c8af8cd3 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -165,6 +165,7 @@ const AUTHORING_RULES = [
+   'Use only the listed event kinds, impulses, primitives, statuses, terrains, types and vfx. If you need a new type or status, add a `type`/`status` artifact to the same patch.',
+   'Every rule should carry at least one test (a small scenario + expectations). The triggering event is replayed automatically.',
+   'Give the player feedback: a `vfx` and/or a `say`/`log` line, so the outcome is visible.',
++  'Name slots ({actor}, {target}, {host}, …) read "you" when they are the player: write lines that read right either way — no verb or possessive straight after a slot ("a warm glow mends {target}", not "{actor} holds" or "{target}\'s wounds").',
+   'Keep emissions local and bounded: an area radius of at most 3, and a chance below 1 when it could cascade.',
+   'An act hosted by an instrument that consumes or changes it says so: `destroy` or `transform` the host.',
+   'Outcomes the world started by itself (origin "world") happen without the player asking: keep them small and legible, never harm a person, never touch the story\'s facts, and let people react with say/emote, a notice to the story (a topic), or goto.',
+@@ -808,7 +809,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+   const checkSel = (s: Selector | undefined, where: string) => {
+     if (!s) return
+     if (typeof s !== 'object') return errors.push(`${where}: selector must be an object`)
+-    if (s.type && !s.type.startsWith('tile/') && !known(s.type)) errors.push(`${where}.type: unknown type "${s.type}"`)
++    if (s.type && !s.type.startsWith('tile/') && !known(s.type)) errors.push(`${where}.type: unknown type "${s.type}"${s.type in onto.terrains ? ` — a terrain is named "tile/${s.type}"` : ''}`)
+     if (s.type?.startsWith('tile/') && !(s.type.slice(5) in onto.terrains)) errors.push(`${where}.type: unknown terrain "${s.type}"`)
+     for (const st of [...(s.status ?? []), ...(s.notStatus ?? [])]) if (!(st in onto.statuses)) errors.push(`${where}: unknown status "${st}"`)
+     if (s.kind && !['actor', 'item', 'fixture', 'tile', 'resident'].includes(s.kind)) errors.push(`${where}.kind invalid`)
+diff --git a/packages/modder/src/derive.ts b/packages/modder/src/derive.ts
+index 12046b34..a52ab924 100644
+--- a/packages/modder/src/derive.ts
++++ b/packages/modder/src/derive.ts
+@@ -82,13 +82,13 @@ const shape = (s: Selector): Selector => {
+   return rest
+ }
+ 
+-/** Another instance the selector also picks: a type of the same kind elsewhere in the tree, or another terrain. */
+-function sibling(sel: Selector, current: string, kind: string, onto: Ontology): string | undefined {
++/** Other instances the selector also picks, best first: types of the same kind elsewhere in the tree (another branch first), or other terrains. */
++function siblings(sel: Selector, current: string, kind: string, onto: Ontology): string[] {
+   const s = shape(sel)
+   if (kind === 'tile') {
+     const terrains = Object.values(onto.terrains).filter((t) => `tile/${t.id}` !== current && t.id !== current)
+     const view = (id: string, tags: string[] = []): View => ({ ref: { tile: { map: 'x', x: 0, y: 0 } }, kind: 'tile', type: `tile/${id}`, tags: new Set(tags), statuses: new Set(), props: {}, isPlayer: false })
+-    return terrains.find((t) => matchSelector(s, view(t.id, t.tags)))?.id
++    return terrains.filter((t) => matchSelector(s, view(t.id, t.tags))).map((t) => t.id)
+   }
+   const index = new OntologyIndex(onto)
+   const parent = current.split('/').slice(0, -1).join('/')
+@@ -101,7 +101,7 @@ function sibling(sel: Selector, current: string, kind: string, onto: Ontology):
+     return matchSelector(s, { ref: { e: id }, kind: r.kind, type: id, tags: new Set(r.tags), statuses: new Set(), props: r.props, isPlayer: false })
+   })
+   // prefer an instance from another branch: that is what tests the class, not the family
+-  return fits.find((id) => !isA(id, parent)) ?? fits[0]
++  return [...fits.filter((id) => !isA(id, parent)), ...fits.filter((id) => isA(id, parent))]
+ }
+ 
+ export interface Derived {
+@@ -127,21 +127,29 @@ export function deriveTests(patch: Patch, req: ModRequest, lib: RuleLibrary, ont
+       if (!expect) return a // not this rule's event: the validator will say so
+       const key = hostKey(req.scenario)
+       if (!key) return a
+-      const sc: Scenario = structuredClone(req.scenario)
++      const tile = key.startsWith('tile:') ? key.slice(5).split(',').map(Number) : undefined
++      const ent = tile ? undefined : req.scenario.entities.find((e) => e.key === key)
++      if (!tile && !ent) return a // a resident host: one of a kind
++      const others = tile ? siblings(r.host!, req.scenario.terrain![tile[1]][tile[0]], 'tile', cand.onto) : siblings(r.host!, ent!.type, new OntologyIndex(cand.onto).resolve(ent!.type).kind, cand.onto)
++      const swap = (other: string): Scenario => {
++        const sc: Scenario = structuredClone(req.scenario)
++        if (tile) sc.terrain![tile[1]][tile[0]] = other
++        else Object.assign(sc.entities.find((e) => e.key === key)!, { type: other, props: undefined, tags: undefined })
++        return sc
++      }
++      // the first instance this rule answers, or one it should answer but the hole is still open;
++      // an instance a more specific rule already answers (another patch, a base rule) says nothing
+       let other: string | undefined
+-      if (key.startsWith('tile:')) {
+-        const [x, y] = key.slice(5).split(',').map(Number)
+-        other = sibling(r.host!, sc.terrain![y][x], 'tile', cand.onto)
+-        if (other) sc.terrain![y][x] = other
+-      } else {
+-        const ent = sc.entities.find((e) => e.key === key)
+-        if (!ent) return a // a resident host: one of a kind
+-        const kind = new OntologyIndex(cand.onto).resolve(ent.type).kind
+-        other = sibling(r.host!, ent.type, kind, cand.onto)
+-        if (other) Object.assign(ent, { type: other, props: undefined, tags: undefined })
++      let sc: Scenario | undefined
++      for (const o of others.slice(0, 8)) {
++        const s = swap(o)
++        const res = replay(s, cand.onto, cand.lib).resolution
++        if (res.rule && res.rule.id !== r.id && res.defined) continue
++        ;[other, sc] = [o, s]
++        break
+       }
+-      if (!other) {
+-        notes.push(`${r.id}: no other instance of its host class to test on`)
++      if (!other || !sc) {
++        notes.push(`${r.id}: no other instance of its host class to test on${others.length ? ' (the others are answered by more specific rules)' : ''}`)
+         return a
+       }
+       const there = effectsOf(sc, r, cand.lib, cand.onto)
+diff --git a/packages/modder/src/fixes.ts b/packages/modder/src/fixes.ts
+index 45bea859..046d30d2 100644
+--- a/packages/modder/src/fixes.ts
++++ b/packages/modder/src/fixes.ts
+@@ -3,7 +3,7 @@
+ // the latency bench, every malformed first answer had a correct rule inside the wrong wrapper.
+ // Each fix is recorded on the attempt, so the episode shows what was changed and why.
+ 
+-import { PRIMITIVES, type Artifact, type Cond, type Effect, type ModRequest, type Patch, type Rule, type Tree, type ValidationResult } from '@lsw/engine'
++import { PRIMITIVES, type Artifact, type Cond, type Effect, type ModRequest, type Ontology, type Patch, type Rule, type Selector, type Tree, type ValidationResult } from '@lsw/engine'
+ 
+ const looksLikeRule = (x: Record<string, unknown>) => typeof x.on === 'string' && (!!x.tree || Array.isArray(x.do))
+ 
+@@ -97,3 +97,27 @@ export function narrowKinds(patch: Patch, req: ModRequest, res: ValidationResult
+   })
+   return fixes.length ? { patch: { ...patch, artifacts }, fixes } : undefined
+ }
++
++/**
++ * A selector naming a terrain by its bare id (`{type: "bush"}`) means the tile type `tile/bush`:
++ * qualify it, in the host and in every `is` condition, when no type of that name exists.
++ */
++export function qualifyTerrains(patch: Patch, onto: Ontology): { patch: Patch; fixes: string[] } {
++  const fixes: string[] = []
++  const types = new Set([...Object.keys(onto.types), ...patch.artifacts.flatMap((a) => (a.kind === 'type' && a.type?.id ? [a.type.id] : []))])
++  const sel = (s: Selector | undefined, id: string): Selector | undefined => {
++    if (!s?.type || s.type.startsWith('tile/') || types.has(s.type) || !(s.type in onto.terrains)) return s
++    fixes.push(`read type "${s.type}" in "${id}" as the terrain "tile/${s.type}"`)
++    return { ...s, type: `tile/${s.type}` }
++  }
++  const cond = (c: Cond, id: string): Cond => {
++    if ('all' in c) return { all: c.all.map((x) => cond(x, id)) }
++    if ('any' in c) return { any: c.any.map((x) => cond(x, id)) }
++    if ('not' in c) return { not: cond(c.not, id) }
++    if ('is' in c) return { is: { ...c.is, sel: sel(c.is.sel, id)! } }
++    return c
++  }
++  const tree = (t: Tree, id: string): Tree => (t && typeof t === 'object' && 'if' in t ? { if: cond(t.if, id), then: tree(t.then, id), ...(t.else !== undefined ? { else: tree(t.else, id) } : {}) } : t)
++  const artifacts = patch.artifacts.map((a) => (a.kind === 'rule' && a.rule ? { ...a, rule: { ...a.rule, host: sel(a.rule.host, a.rule.id), tree: tree(a.rule.tree, a.rule.id) } } : a))
++  return { patch: fixes.length ? { ...patch, artifacts } : patch, fixes }
++}
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 7334adf0..ab324b79 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -17,7 +17,7 @@
+ import { buildModSpec, type ModRequest, type ModWorkspace, type Patch, type ResolveBody, type ResolveReply } from '@lsw/engine'
+ import { briefOf, relatedRules } from './brief.ts'
+ import { changesNothing, deriveTests } from './derive.ts'
+-import { narrowKinds, normalizePatch } from './fixes.ts'
++import { narrowKinds, normalizePatch, qualifyTerrains } from './fixes.ts'
+ import type { WorldLibrary } from './library.ts'
+ import { Meter, parseJson, reflectAgent, runAgent, type AgentTask, type ChatMessage, type ChatOptions, type Model, type TaskSource } from '@lsw/agent'
+ import { materializeWorld } from './repo.ts'
+@@ -180,14 +180,20 @@ export class Modder {
+     try {
+       for (;;) {
+         const answer = await this.converse(model, messages, tools, h, ep)
+-        const { patch: draft, fixes } = normalizePatch(parseJson(answer))
++        let bracketsRepaired = false
++        const { patch: draft, fixes } = normalizePatch(parseJson(answer, () => (bracketsRepaired = true)))
++        if (bracketsRepaired) fixes.unshift('repaired the JSON brackets (one closed too early, or missing at the end)')
+         if (!draft) {
+-          ep.attempts.push({ phase, errors: ['no JSON patch in the answer'], warnings: [] })
++          // say what was wrong: no JSON at all, JSON that does not parse (and where), or JSON with no patch in it
++          const why = unreadable(answer)
++          ep.attempts.push({ phase, errors: [why], warnings: [], raw: answer.slice(0, 2000) })
+           if (repairs++ >= h.repair.maxRounds) break
+-          retry(NO_JSON, 'repair')
++          retry(why === NO_PATCH ? NO_JSON : `${why}\n\n${NO_JSON}`, 'repair')
+           continue
+         }
+         let patch: Patch = { ...draft, author: 'modder' }
++        const qualified = qualifyTerrains(patch, ctx.ontology)
++        if (qualified.fixes.length) ((patch = qualified.patch), fixes.push(...qualified.fixes))
+         let res = validate(patch)
+         // mechanical conflicts are fixed here, not with another model turn
+         const narrowed = res.ok ? undefined : narrowKinds(patch, req, res)
+@@ -450,3 +456,22 @@ function clipJson(x: unknown): unknown {
+   const s = JSON.stringify(x ?? {})
+   return s.length > 2000 ? `${s.slice(0, 2000)}…` : x
+ }
++
++const NO_PATCH = 'no JSON patch in the answer'
++
++/** Why no patch could be read from an answer, precisely enough to fix it (and to learn the right lesson). */
++function unreadable(answer: string): string {
++  const a = answer.indexOf('{')
++  const b = answer.lastIndexOf('}')
++  if (a < 0 || b <= a) return NO_PATCH
++  const text = answer.slice(a, b + 1)
++  try {
++    JSON.parse(text)
++    return 'the answer is JSON but holds no patch: answer {"patch": {"artifacts": [...]}, "summary": "..."}'
++  } catch (err) {
++    const msg = (err as Error).message
++    const at = Number(/position (\d+)/.exec(msg)?.[1] ?? -1)
++    const near = at >= 0 ? ` near …${text.slice(Math.max(0, at - 60), at)}⟨here⟩${text.slice(at, at + 20)}…` : ''
++    return `the answer's JSON does not parse (${msg.replace(/ in JSON at position \d+.*$/, '')})${near} — count the brackets of the tree`
++  }
++}
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index a74eb542..50146041 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -36,6 +36,7 @@ export function designSystem(spec: ModSpec, h: Harness): string {
+       ? '- Every rule has a one-line `doc` and player-visible feedback (vfx and/or log/say). Do not write tests: the harness replays your rule on another instance of its class and keeps that as its test.'
+       : '- Every rule has a one-line `doc`, player-visible feedback (vfx and/or log/say), and at least one test whose scenario uses ANOTHER instance of the host class than the triggering one (the triggering event is replayed automatically).',
+     '- Prefer outcomes that change something (a status, a transformation, an item). A rule that only narrates is right only when nothing happening is clearly the most plausible outcome, and then its class must stay narrow.',
++    '- Nothing for nothing: if the outcome makes something (a stick shaken from a tree, food), let it cost or run out — use the instrument up, or change or spend the host (a status that clears with time, a prop that counts down) — so it is not a faucet pressed forever.',
+     '- Your rule writes only its host; to affect anything else, emit an impulse to it and its receiver answers. Player-facing text is {"en": "...", "zh": "..."}; {host}, {actor}, {target}, {instrument}, {item} insert names.',
+     '- If nothing should happen, still define it: {"do": []} (no change) or a short in-world line of feedback is a valid answer.',
+     ...(h.addenda.length ? ['', 'Your own working notes:', ...h.addenda.map((a) => `- ${a}`)] : []),
+@@ -105,7 +106,9 @@ The rule was written because an event reached an outcome no rule defined (a play
+ - scope: does it cover the right CLASS — not one instance (too narrow), not unrelated things (too broad)?
+ - consistency with the neighbouring rules shown;
+ - feedback: does the player see what happened?
+-- no destructive surprises (destroying or taking things the player values without reason).
++- no destructive surprises (destroying or taking things the player values without reason);
++- no free repeatable gain: an outcome that makes something (a stick, food, a resource) must cost something or run out — the instrument used up, the host changed or spent (a status, a prop) — or the world gains a faucet the player can press forever;
++- the lines read right when a name slot is the player ("you"): no "{actor} holds", no "{target}'s".
+ Respond with JSON only: {"verdict": "ship" | "revise", "notes": ["..."]}. Default to "ship"; "revise" only for a real problem, with concrete notes.`
+ 
+ export function reviewUser(req: ModRequest, patch: Patch, outcome: string, neighbours: Rule[], flags: string[] = []): string {
+diff --git a/packages/tools/src/curriculum-report.ts b/packages/tools/src/curriculum-report.ts
+new file mode 100644
+index 00000000..65b5a4cf
+--- /dev/null
++++ b/packages/tools/src/curriculum-report.ts
+@@ -0,0 +1,35 @@
++// A curriculum run, summarised: each step (hole, act, host, outcome, first answer valid, time, cost, the undefined cells its patch answered, the rule), the late reviews, the revisions and escalations, the drafts that failed first, and the spend.  npm run curriculum:report -- [<data dir>]
++import { readFileSync, readdirSync } from 'node:fs'
++import { join } from 'node:path'
++
++const dir = process.argv[2] ?? 'var/curriculum-em'
++const runs = readdirSync(join(dir, 'runs')).sort()
++const steps = readFileSync(join(dir, 'runs', runs.at(-1)!), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
++const journal = readFileSync(join(dir, 'modder-state', 'journal.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
++const epDir = join(dir, 'modder-state', 'memory', 'episodes')
++const eps = readdirSync(epDir).map((f) => JSON.parse(readFileSync(join(epDir, f), 'utf8')))
++const byId = new Map(eps.map((e) => [e.id, e]))
++const rule = (id: string) => {
++  for (const e of eps) for (const a of e.patch?.artifacts ?? []) if (a.kind === 'rule' && a.rule.id === id) return a.rule
++  return undefined
++}
++console.log('| # | hole | act | host | outcome | 1st valid | s | $ | cells answered | rule |')
++console.log('|---|---|---|---|---|---|---|---|---|---|')
++for (const s of steps) {
++  const r = s.rules?.[0] ? rule(s.rules[0]) : undefined
++  console.log(`| ${s.step} | ${s.hole} | ${s.cell.verb} ${s.cell.hand ? s.cell.hand.split('/').pop() : 'hand'} → ${s.cell.target.replace('fixture/', '')} | ${s.host} | ${s.outcome} | ${s.firstValid ? 'yes' : 'no'} | ${(s.ms / 1000).toFixed(1)} | ${(s.cost ?? 0).toFixed(3)} | ${s.answered} | ${r ? `${r.id} [${r.on}] ${JSON.stringify(r.host)}` : '—'} |`)
++}
++console.log('\nREVIEWS')
++for (const j of journal.filter((x) => x.kind === 'review')) console.log(`- ${j.episode} ${j.rules.join(',')}: ${j.verdict}${j.flags?.length ? ` (flags ${j.flags.join('; ')})` : ''}${j.notes?.length ? ` — ${j.notes.join(' / ')}` : ''}`)
++console.log('\nREVISIONS / ESCALATIONS')
++for (const e of eps.filter((x) => x.revises || x.escalatedFrom)) console.log(`- ${e.id} ${e.revises ? `revises ${e.revises}` : `escalated from ${e.escalatedFrom}`} [${e.kind ?? 'world'} ${e.profile}]: ${e.outcome} after ${e.attempts.length} attempts, ${e.usage.calls} calls, $${(e.usage.cost ?? 0).toFixed(3)}${e.error ? ` (${e.error})` : ''} → ${e.rules.join(', ')}`)
++console.log('\nFAILED DRAFTS (first attempt errors)')
++for (const s of steps) {
++  const e = byId.get(s.episode)
++  if (e && e.attempts[0]?.errors.length) console.log(`- step ${s.step} ${s.summary}: ${e.attempts[0].errors.slice(0, 3).join(' | ')}${e.attempts[0].fixes?.length ? ` [fixes: ${e.attempts[0].fixes.join('; ')}]` : ''}`)
++}
++const lessons = journal.filter((x) => x.kind !== 'review').map((x) => x.kind)
++console.log('\nJOURNAL KINDS', [...new Set(lessons)].map((k) => `${k} ${lessons.filter((x) => x === k).length}`).join(', '))
++const spend = eps.reduce((a, e) => a + (e.usage.cost ?? 0), 0) + journal.reduce((a, j) => a + (j.usage?.cost ?? 0), 0)
++console.log(`\nspend: episodes $${eps.reduce((a, e) => a + (e.usage.cost ?? 0), 0).toFixed(3)} + background $${journal.reduce((a, j) => a + (j.usage?.cost ?? 0), 0).toFixed(3)} = $${spend.toFixed(3)}`)
++console.log(`undefined (all): ${steps[0].undefined + steps[0].answered} → ${steps.at(-1).undefined}`)
+diff --git a/packages/tools/src/curriculum.ts b/packages/tools/src/curriculum.ts
+index 0462b7ab..48b8dbd1 100644
+--- a/packages/tools/src/curriculum.ts
++++ b/packages/tools/src/curriculum.ts
+@@ -6,9 +6,14 @@
+ //
+ //   npm run curriculum -- [--n 20] [--seed 1] [--scope demo|all] [--checkpoint 10]
+ //                         [--improve-every 10] [--budget 5] [--engine]
++//                         [--profile live|offline] [--by hole] [--data <dir>]
++//   --profile live answers as a player would get it (one call; review after shipping; a failure
++//   escalates to the offline agent in the background); --by hole spreads the sample over the
++//   holes the cells reach. Every step is a row of <data>/runs/<time>.jsonl, with the coverage
++//   after it: how many undefined cells the patch answered (its class reaches further than the cell).
+ //   (model from .env / the environment, as for `npm run modder`)
+ 
+-import { appendFileSync } from 'node:fs'
++import { appendFileSync, mkdirSync } from 'node:fs'
+ import { join } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { ModPort, Rng, buildSandbox, type ModRequest, type Ontology, type RuleLibrary, type Scenario } from '@lsw/engine'
+@@ -17,7 +22,7 @@ import { improve, runAgent, type TaskSource } from '@lsw/agent'
+ import { openModder, type Modder } from '@lsw/modder'
+ import { FRONT, ORIGIN, sweep, targets, type Cell } from './coverage.ts'
+ import { engineSource, engineTask, engineTaskDefs } from './engine-tasks.ts'
+-import { pickWeighted, scopedTotals, worldScope, type Scope } from './scope.ts'
++import { pickByHole, pickWeighted, scopedTotals, worldScope, type Scope } from './scope.ts'
+ 
+ const SIZE = 9 // the request window is 7×7 around the target (or around the actor, using a thing on itself)
+ const SHIFT = { x: 4 - FRONT.x, y: 4 - FRONT.y }
+@@ -111,7 +116,10 @@ async function main(): Promise<void> {
+   const improveEvery = Number(flag('improve-every', '0'))
+   const budget = Number(flag('budget', '0'))
+   const withEngine = argv.includes('--engine')
+-  const modder = openModder({ log: (l) => console.log(`  ${l}`) })
++  const profile = flag('profile', 'offline') as 'live' | 'offline'
++  const byHole = flag('by') === 'hole'
++  const data = flag('data')
++  const modder = openModder({ log: (l) => console.log(`  ${l}`), ...(data ? { data } : {}) })
+   if (!modder.model) {
+     console.error('no model configured: set LSW_MODEL_KEY + LSW_MODEL (e.g. in .env), or LSW_MODEL_SCRIPT')
+     process.exit(1)
+@@ -121,7 +129,11 @@ async function main(): Promise<void> {
+   const scope = scopeName === 'all' ? undefined : worldScope(buildOntology())
+   const before = sweep(onto, [...library.lib.rules.values()])
+   const open = before.cells.filter((c) => c.outcome === 'undefined')
+-  const cells = scope ? pickWeighted(open, n, seed, scope) : pick(open, n, seed)
++  const cells = scope ? (byHole ? pickByHole(open, n, seed, scope) : pickWeighted(open, n, seed, scope)) : pick(open, n, seed)
++  const runs = join(state.dir, '..', 'runs')
++  mkdirSync(runs, { recursive: true })
++  const runFile = join(runs, `${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`)
++  let undefinedNow = before.totals.undefined
+   const sources: TaskSource[] = [modder.taskSource(), ...(withEngine ? [engineSource()] : [])]
+   console.log(`${scope ? `${scopedTotals(before.cells, scope).undefined} undefined in ${scopeName}` : `${open.length} undefined`}; taking ${cells.length} (seed ${seed}) with ${modder.model.name}`)
+   let since = state.episodes().length
+@@ -139,9 +151,34 @@ async function main(): Promise<void> {
+       counts.answered = (counts.answered ?? 0) + 1
+       continue
+     }
+-    const reply = await modder.resolve({ request: req }, 'offline') // nobody waits: the agent, quality first
++    const t0 = Date.now()
++    const reply = await modder.resolve({ request: req }, profile) // offline: nobody waits, the agent, quality first
+     counts[reply.outcome] = (counts[reply.outcome] ?? 0) + 1
+-    console.log(`${label}: ${reply.outcome}${reply.diagnostics?.length ? ` (${reply.diagnostics[0].slice(0, 200)})` : ''}`)
++    const ep = reply.episode ? state.episode(reply.episode) : undefined
++    // how far the answer reaches: the undefined cells it answered, this one and the rest of its class
++    const cov = sweep(library.fullOntology(), [...library.lib.rules.values()])
++    const answered = undefinedNow - cov.totals.undefined
++    undefinedNow = cov.totals.undefined
++    const row = {
++      step: i + 1,
++      cell,
++      summary: req.summary,
++      kind: req.event.kind,
++      host: req.event.host?.type,
++      hole: req.hole.rule,
++      outcome: reply.outcome,
++      episode: reply.episode,
++      rules: ep?.rules ?? [],
++      attempts: ep?.attempts.length,
++      firstValid: !!ep?.attempts[0] && !ep.attempts[0].errors.length,
++      calls: ep?.usage.calls,
++      cost: ep?.usage.cost,
++      ms: Date.now() - t0,
++      answered,
++      undefined: undefinedNow,
++    }
++    appendFileSync(runFile, JSON.stringify(row) + '\n')
++    console.log(`${label}: ${reply.outcome}${reply.diagnostics?.length ? ` (${reply.diagnostics[0].slice(0, 200)})` : ''} · ${(row.ms / 1000).toFixed(1)} s · answers ${answered} cell(s) · ${undefinedNow} undefined`)
+     // stage 2: an engine task now and then (the world's own code, as an SWE task)
+     if (withEngine && (i + 1) % 5 === 0) {
+       const defs = engineTaskDefs()
+@@ -171,6 +208,7 @@ async function main(): Promise<void> {
+   console.log('\noutcomes', counts)
+   console.log(`undefined interactions${scope ? ` in ${scopeName}` : ''}: ${scope ? scopedTotals(before.cells, scope).undefined : before.totals.undefined} → ${scope ? scopedTotals(after.cells, scope).undefined : after.totals.undefined}`)
+   console.log('self-state', state.stats())
++  console.log(`steps: ${runFile}`)
+ }
+ 
+ if (process.argv[1] === fileURLToPath(import.meta.url)) await main()
+diff --git a/packages/tools/src/scope.ts b/packages/tools/src/scope.ts
+index 80580bb4..5f83e17b 100644
+--- a/packages/tools/src/scope.ts
++++ b/packages/tools/src/scope.ts
+@@ -97,6 +97,26 @@ export function pickWeighted(cells: Cell[], n: number, seed: number, s: Scope):
+   return out
+ }
+ 
++/**
++ * A weighted sample spread over the holes the cells reach (`core/use`, `core/receive`,
++ * `core/strike`, …): each hole gets its share of n, and at least two, so the thousands of
++ * undefined uses do not crowd out the rarer kinds of question.
++ */
++export function pickByHole(cells: Cell[], n: number, seed: number, s: Scope): Cell[] {
++  const by = new Map<string, Cell[]>()
++  for (const c of cells) if (c.hole && inScope(c, s)) (by.get(c.hole) ?? by.set(c.hole, []).get(c.hole)!).push(c)
++  const total = [...by.values()].reduce((a, cs) => a + cs.length, 0)
++  const holes = [...by.keys()].sort()
++  const quota = new Map(holes.map((h) => [h, Math.min(by.get(h)!.length, Math.max(2, Math.round((n * by.get(h)!.length) / total)))]))
++  // trim the largest shares until the quotas add up to n
++  while ([...quota.values()].reduce((a, b) => a + b, 0) > n) {
++    const big = holes.reduce((a, b) => (quota.get(a)! >= quota.get(b)! ? a : b))
++    if (quota.get(big)! <= 2) break
++    quota.set(big, quota.get(big)! - 1)
++  }
++  return holes.flatMap((h, i) => pickWeighted(by.get(h)!, quota.get(h)!, seed + i, s))
++}
++
+ /** Outcome totals over the scope only. */
+ export function scopedTotals(cells: Cell[], s: Scope): Tally & { total: number } {
+   const t = { specific: 0, generic: 0, undefined: 0, total: 0 }

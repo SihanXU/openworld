@@ -1,0 +1,85 @@
+{
+ "split": "map",
+ "map": "catacombs",
+ "name": "The Catacombs of the Witnesses",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   22,
+   38
+  ],
+  "height": [
+   18,
+   32
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/niche",
+   "name": "a niche of the white-robed",
+   "min": 28
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/undead",
+   "name": "undead",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/fog",
+   "name": "wall of fog",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 80
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 52
+  },
+  {
+   "kind": "terrain",
+   "id": "marble",
+   "name": "marble floor",
+   "min": 14
+  }
+ ],
+ "maxObjects": 99,
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
+  }
+ ]
+}

@@ -1,0 +1,413 @@
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index f5615f2c..09854d3a 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -72,6 +72,8 @@ export const FALL_DAMAGE = 6
+ export const RAIN_COST = 1.5
+ /** How many storeys may stand above the ground (world-model.md §5.2). */
+ export const STOREYS = 4
++/** The largest a room may be, in cells (larger is out of doors). */
++export const ROOM_SIZE = 256
+ 
+ /**
+  * How well each capability and each edge works on each material category (world-model.md §6.1,
+@@ -300,6 +302,8 @@ const RESIDENTS: TypeDef[] = [
+   { id: 'resident/story', name: { en: 'the story', zh: '故事' } },
+   // a map's named area (world-model.md §5.4): entering and leaving it is the relation in-region
+   { id: 'region', name: { en: 'an area', zh: '区域' } },
++  // a room: found where cells are covered and walled all round (derived, read-only, world-model.md §5.4)
++  { id: 'region/room', name: { en: 'a room', zh: '房间' } },
+   // a cell of the overworld, standing for its local map (world-model.md §5.1, §5.6): it covers the
+   // cell's block of the overworld; empty hands on it go in (props.map: the map it stands for)
+   { id: 'site', name: { en: 'a place', zh: '地点' }, sprite: 'site', footprint: [3, 3] },
+@@ -428,7 +432,15 @@ export function buildOntology(): Ontology {
+     materials: MATERIAL_DEFS,
+     qualities: QUALITY_DEFS(),
+     efficiency: EFFICIENCY,
+-    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST, storeys: STOREYS },
++    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST, storeys: STOREYS, roomSize: ROOM_SIZE, riseHour: 6, rest: 0.5 },
++    // what makes a room what it is: a bed a bedroom (a night there gives everything back), a cooking fire a
++    // kitchen, a workbench or forge a workshop, three chests and more a storeroom (world-model.md §5.4)
++    roomRoles: [
++      { role: 'bedroom', needs: { type: 'fixture/furniture/bed' }, props: { rest: 1 } },
++      { role: 'kitchen', needs: { tags: ['cookware'] } },
++      { role: 'workshop', needs: { type: 'fixture/craft' } },
++      { role: 'storeroom', needs: { type: 'fixture/container' }, count: 3 },
++    ],
+     periods: [
+       { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index a19468ef..f81cfffd 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -99,9 +99,9 @@ const ROOTS: Rule[] = [
+   rule({ id: 'core/offered', doc: 'Something offered with no answer of its own: undefined.', on: 'impulse/offered', tree: HOLE() }),
+   rule({
+     id: 'core/restore',
+-    doc: 'Health or hunger given back.',
++    doc: 'Health or hunger given back; or a night\'s sleep (until it is time to rise, giving back as the room says).',
+     on: 'impulse/restore',
+-    tree: IF(param('which', 'hunger'), DO({ op: 'feed', amount: { param: 'amount' } }), DO({ op: 'heal', amount: { param: 'amount' } })),
++    tree: IF(param('which', 'sleep'), DO({ op: 'sleep' }), IF(param('which', 'hunger'), DO({ op: 'feed', amount: { param: 'amount' } }), DO({ op: 'heal', amount: { param: 'amount' } }))),
+   }),
+   rule({ id: 'core/notify', doc: 'News: noted, nothing changes, unless the host says.', on: 'impulse/notify', tree: NOTHING }),
+   rule({
+@@ -1155,7 +1155,8 @@ const WORLD_RULES: Rule[] = [
+       IF(
+         all(param('name', 'weather'), { weather: ['rain', 'storm'] }, { outdoors: true }),
+         // rain is water without force: it wets and douses, it does not wound (a fire slime steams in it)
+-        DO(emit('element', { map: true }, { element: 'water', power: 0 }, { filter: { type: 'actor' } }), emit('element', { map: true }, { element: 'water', power: 0 }, { filter: { status: ['burning'] } })),
++        // and falls only on what is out under the sky: under a roof one stays dry (world-model.md §5.3)
++        DO(emit('element', { map: true, sky: true }, { element: 'water', power: 0 }, { filter: { type: 'actor' } }), emit('element', { map: true, sky: true }, { element: 'water', power: 0 }, { filter: { status: ['burning'] } })),
+         IF(
+           all(param('name', 'storm'), { weather: ['storm'] }, { outdoors: true }),
+           DO({ op: 'lightning', power: 4 }),
+@@ -1286,6 +1287,13 @@ const JOURNEY: Rule[] = [
+ // ------------------------------------------------------------------ building (world-model.md §6.6, §6.7)
+ 
+ const BUILDING: Rule[] = [
++  rule({
++    id: 'bed/sleep',
++    doc: 'A bed, taken hold of: one lies down and sleeps until it is time to rise (a bed in a bedroom gives a full night\'s rest).',
++    host: { type: 'fixture/furniture/bed' },
++    on: 'impulse/handle',
++    tree: DO(log('You lie down.', '你躺了下来。'), emit('restore', 'actor', { which: 'sleep' })),
++  }),
+   rule({
+     id: 'build/stack',
+     doc: 'Something put on a built thing goes on top of it: it comes to rest on the lowest storey with room for it there (a floor laid over a wall, a bed set on a floor).',
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 6fe9100a..836a5861 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -28,6 +28,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   addTag: 'addTag {tag}',
+   removeTag: 'removeTag {tag}',
+   hurt: 'hurt {amount, element?, pierce?, blow?} — the host loses health, or durability (hp; its defence applies unless pierce); at none, threshold/cross "broken". blow: a strike\'s — times how well the instrument (what struck, else the striker\'s own body) works on the host\'s material (the efficiency table), and nothing if the instrument is softer than it ("too hard")',
++  sleep: 'sleep — the host sleeps until it is time to rise (time passes at once for the one at the keys), and wakes with what it was missing given back as its room says (a bedroom: all; elsewhere: half)',
+   fall: 'fall — with nothing under it on its storey, the host drops to the first floor below, struck by the drop beyond the safe height (the root of contact/end on)',
+   breakdown: 'breakdown — the host breaks into what it is made of (its makeup × the world\'s recovery rate, in its material), what it holds spills out, and it is gone (the root outcome of broken for anything with a makeup)',
+   heal: 'heal {amount}',
+@@ -289,6 +290,18 @@ export class EffectRunner {
+       case 'hurt':
+         if (host) eng.hurt(host, this.amount(ev, eff.amount), eff.element, eff.pierce, ev, eff.blow)
+         return
++      case 'sleep': {
++        // until it is time to rise; what a night gives back: as much as the best room it lies in says (a bedroom all)
++        if (!host) return
++        const params = w.onto.data.params
++        const at = w.posOf(host)
++        const rest = Math.max(params?.rest ?? 0.5, ...(at ? w.regionsAt(at.map, at.x, at.y, at.z).map((r) => w.num(r, 'rest', 0)) : []))
++        const missing = w.num(host, 'maxHp', 1) - w.num(host, 'hp', w.num(host, 'maxHp', 1))
++        if (missing > 0) eng.setProp(host, 'hp', w.num(host, 'hp') + Math.ceil(missing * Math.min(1, rest)), ev)
++        w.fx.push({ t: 'log', text: rest >= 1 ? { en: 'You sleep soundly, and wake rested.', zh: '你睡得很沉，醒来精神饱满。' } : { en: 'You sleep, after a fashion.', zh: '你勉强睡了一觉。' } })
++        if (host.id === w.state.player) eng.sleepUntil(params?.riseHour ?? 6)
++        return
++      }
+       case 'fall': {
+         // nothing under it on its storey: it drops to the first floor below, struck by the drop
+         if (!host || host.place.on !== 'tile' || !host.place.z || w.occupant(host.place.map, host.place.x, host.place.y, 'floor', host.place.z)) return
+@@ -585,7 +598,12 @@ export class EffectRunner {
+     if ('map' in to) {
+       const p = w.posOf(this.hostEntity(ev))
+       const map = p?.map ?? eng.activeMap
+-      return w.entitiesOnMap(map).filter((e) => !self({ e: e.id })).map((e) => ({ e: e.id }))
++      // the sky's: only what is out under it (world-model.md §5.3: rain does not fall under a roof)
++      const under = (e: Entity) => {
++        const at = w.posOf(e)
++        return !!at && !w.covered(at.map, at.x, at.y, at.z)
++      }
++      return w.entitiesOnMap(map).filter((e) => !self({ e: e.id }) && (!to.sky || under(e))).map((e) => ({ e: e.id }))
+     }
+     if ('area' in to) {
+       const c = this.pos(ev, to.area.at ?? 'host')
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 4c46282c..11723091 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -5,7 +5,7 @@
+ // containment, diffed after every outcome), sight, and the active, dormant and resident parts of
+ // the world. Pure, deterministic, no AI.
+ 
+-import { TICKS_PER_MINUTE, isNight } from './calendar.ts'
++import { TICKS_PER_HOUR, TICKS_PER_MINUTE, isNight } from './calendar.ts'
+ import { EffectRunner } from './effects.ts'
+ import { Controls } from './controls.ts'
+ import { Scenes } from './scenes.ts'
+@@ -798,6 +798,14 @@ export class Engine {
+     return true
+   }
+ 
++  /** The one at the keys sleeps until the hour comes round (the clock runs at once, as on a long step). */
++  sleepUntil(hour: number): void {
++    const w = this.world
++    const now = w.hour()
++    const hours = (hour - now + 24) % 24 || 24
++    this.fastForward = Math.round(hours * TICKS_PER_HOUR)
++  }
++
+   /**
+    * A fall of `levels` (world-model.md §5.5, D12): beyond the safe height each level hurts the
+    * faller, as a blow to itself (physics: defined, never asked).
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index faf6026e..0afc9ed8 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -195,7 +195,7 @@ const EVENTS: Record<string, string> = {
+   'act/craft': 'an actor crafts the recipe of param recipe from what it carries.',
+   'act/learn': 'an actor learns what it names: param skill (spending skill points) or param profession (at a trainer).',
+   'impulse/*': 'something was done to the host by another (source = the emitter; actor = whose act started it; instrument; item). See `impulses` for each kind and its params.',
+-  'contact/begin|stay|end': 'the host and other start, keep, or stop touching. Param how, from the host\'s side: on (I stand on other), under (other stands on me), in (I am inside other), contains (other is inside me), held (I am in other\'s hand), holds (other is in my hand), in-region (I stand in the region other: a named area of a map, type region), encloses (other stands in me, a region). Only where a stance (ground, air, water) meets a reach: a flyer never touches lava.',
++  'contact/begin|stay|end': 'the host and other start, keep, or stop touching. Param how, from the host\'s side: on (I stand on other), under (other stands on me), in (I am inside other), contains (other is inside me), held (I am in other\'s hand), holds (other is in my hand), in-region (I stand in the region other: a named area of a map, type region, or a room, region/room, found where cells are walled round and covered), encloses (other stands in me, a region). Only where a stance (ground, air, water) meets a reach: a flyer never touches lava.',
+   bump: 'the host and other collided: a step into something solid (param dir).',
+   'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status, or at the pace the status sets; actor: who gave it) or name (a declared period: hunger, vitals, forage, weather, storm, night, dawn).',
+   'time/timer': 'a status ran out on the host (param status; actor: who gave it).',
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 58c1e530..eff9016e 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -100,8 +100,10 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     return !!v && !!world.onto.resolve(v.type).makeup?.length
+   }
+   if ('outdoors' in c) {
+-    const host = roles.host
+-    const map = (host && world.refPos(host.ref)?.map) ?? world.posOf(world.player)?.map
++    // a thing with a place: its cell is not covered; the story and the world: the map one plays on has a sky
++    const p = roles.host && world.refPos(roles.host.ref)
++    if (p) return !world.covered(p.map, p.x, p.y, p.z)
++    const map = world.posOf(world.player)?.map
+     return !!map && (world.map(map)?.light ?? 'outdoor') === 'outdoor'
+   }
+   return false
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index db496ff4..92c73be1 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -120,6 +120,11 @@ export interface WorldParams {
+   rainCost?: number
+   /** How many storeys may stand above the ground (world-model.md §5.2). */
+   storeys?: number
++  /** The largest a room may be, in cells: larger is out of doors (world-model.md §5.4). */
++  roomSize?: number
++  /** The hour one rises; and how much of what is missing a night's sleep gives back outside a room that says more. */
++  riseHour?: number
++  rest?: number
+ }
+ 
+ /** The spaces of a cell (world-model.md §5.2): what one stands on, what fills it, what roots in it, a body. */
+@@ -186,6 +191,12 @@ export interface Ontology {
+   efficiency?: Record<string, Record<string, number>>
+   /** The world parameters. */
+   params?: WorldParams
++  /**
++   * What makes a room what it is (world-model.md §5.4, RimWorld's roles, as tags): a room with
++   * `count` things matching `needs` in it has the tag `role:<role>`, and the role's props (a
++   * bedroom's `rest`: how much a night's sleep there gives back).
++   */
++  roomRoles?: { role: string; needs: Selector; count?: number; props?: Record<string, PropValue> }[]
+   /** Clocks that make `time/period` events for the hosts they name. */
+   periods?: PeriodDef[]
+ }
+@@ -230,7 +241,7 @@ export type Place =
+   | { on: 'inside'; holder: Id } // in a container's contents or an actor's inventory
+   | { on: 'hand'; holder: Id } // the actor's single held-item slot
+   | { on: 'resident' } // a host on no map: the world, the story (design.md §5.5)
+-  | { on: 'area'; map: string; rects: [number, number, number, number][] } // a region: the cells it spans, as rectangles (world-model.md §5.4)
++  | { on: 'area'; map: string; rects: [number, number, number, number][]; z?: number } // a region: the cells it spans, as rectangles, on a storey (world-model.md §5.4)
+   | { on: 'none' }
+ 
+ export interface Entity {
+@@ -859,8 +870,8 @@ export type EmitTo =
+   | { named: Id }
+   | { area: { at?: RoleRef; radius: number } }
+   | { line: { from?: RoleRef; away: RoleRef; length: number; over?: string[] } }
+-  /** Everything on the host's map (the world's weather). */
+-  | { map: true }
++  /** Everything on the host's map (the world's weather); `sky`: only what is out under it (world-model.md §5.3). */
++  | { map: true; sky?: boolean }
+ 
+ /**
+  * The effect primitives. Every one writes only the host (design.md §5.6: read anything, write only
+@@ -883,6 +894,8 @@ export type Effect =
+   | { op: 'breakdown' }
+   /** With nothing under it on its storey, the host drops to the first floor below (and is struck by the drop). */
+   | { op: 'fall' }
++  /** The host sleeps until it is time to rise (time passes at once for the one at the keys); it wakes with health back as its room gives (a bedroom's `rest`). */
++  | { op: 'sleep' }
+   | { op: 'heal'; amount: Amount }
+   | { op: 'feed'; amount: Amount }
+   | { op: 'gainXp'; amount: Amount }
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 7ec5dfbc..84a41bbd 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -21,6 +21,7 @@ import type {
+   WorldState,
+ } from './types.ts'
+ import { DIRS } from './types.ts'
++import { matchSelector } from './rules.ts'
+ 
+ export const tileKey = (map: string, x: number, y: number) => `${map}:${x}:${y}`
+ /** A cell's key in the index: its tile, and its storey above the ground's. */
+@@ -33,6 +34,12 @@ export const refKey = (r: Ref): string => r.e
+ /** The other side's view of a relation (design.md §5.10). */
+ export const REVERSE: Record<string, string> = { on: 'under', in: 'contains', held: 'holds', 'in-region': 'encloses' }
+ 
++/** Does a thing match a selector (a view of it, read as a rule would)? */
++const matches = (w: World, e: Entity, sel: Parameters<typeof matchSelector>[0]): boolean => {
++  const v = w.view({ e: e.id })
++  return !!v && matchSelector(sel, v)
++}
++
+ /** The id of a map's authored region (world-model.md §5.4): a thing made from the map's named area. */
+ export const regionId = (map: string, name: string): string => `region.${map}.${name}`
+ 
+@@ -148,6 +155,10 @@ export class World {
+   private layers = new Map<string, { data: MapData; layers: Layers }>()
+   /** Each map's parts (from its data). */
+   private parts = new Map<string, { data: MapData; parts: Int32Array }>()
++  /** Each map's rooms, as of a count of changes to what takes a cell's spaces. */
++  private rooms = new Map<string, { version: number; data: MapData; shapes: { z: number; cells: [number, number][] }[] }>()
++  /** Changes to what takes a cell's spaces (a wall built, a floor laid, a tree felled): rooms are found again after one. */
++  private cellsVersion = 0
+   /** The static cell things asked for so far: built from the map's data, not state (world-model.md §4.6). */
+   private statics = new Map<Id, Entity>()
+   /** Things that currently carry statuses, by id. */
+@@ -174,6 +185,7 @@ export class World {
+   }
+ 
+   private indexAdd(e: Entity): void {
++    if (e.place.on === 'tile' && this.spacesOf(e).some((s) => s !== 'body')) this.cellsVersion++
+     if (e.place.on === 'area') {
+       let a = this.areas.get(e.place.map)
+       if (!a) this.areas.set(e.place.map, (a = new Set()))
+@@ -194,6 +206,7 @@ export class World {
+   }
+ 
+   private indexRemove(e: Entity): void {
++    if (e.place.on === 'tile' && this.spacesOf(e).some((s) => s !== 'body')) this.cellsVersion++
+     if (e.place.on === 'area') this.areas.get(e.place.map)?.delete(e.id)
+     if (e.place.on !== 'tile') return
+     for (const [x, y] of this.occupiedCells(e)) this.onTile.get(cellKey(e.place.map, x, y, e.place.z))?.delete(e.id)
+@@ -224,6 +237,8 @@ export class World {
+     if (!id) return undefined
+     const e = this.state.entities[id]
+     if (e) return e.place.on === 'none' && parseCellId(id) ? undefined : e
++    // a room: found, not kept (room.<z>.<x>.<y>.<map>; a map's id may hold dots)
++    if (id.startsWith('room.')) return this.roomsOf(id.split('.').slice(4).join('.')).find((r) => r.id === id)
+     const c = parseCellId(id)
+     return c && this.staticThing(c.map, c.x, c.y, c.space)
+   }
+@@ -345,13 +360,92 @@ export class World {
+     return out
+   }
+ 
+-  /** The regions a cell lies in (world-model.md §5.4). */
+-  regionsAt(map: string, x: number, y: number): Entity[] {
++  /**
++   * Is a cell covered (world-model.md §5.3)? Something above it on a higher storey takes its floor
++   * or its volume (a floor laid over, a roof); a map that is not out of doors (a cave, a house's
++   * inside) is covered everywhere.
++   */
++  covered(map: string, x: number, y: number, z = 0): boolean {
++    if ((this.state.maps[map]?.light ?? 'outdoor') !== 'outdoor') return true
++    const top = this.onto.data.params?.storeys ?? 4
++    for (let zz = z + 1; zz <= top; zz++) if (this.entitiesAt(map, x, y, zz).some((e) => this.spacesOf(e).some((s) => s === 'floor' || s === 'volume'))) return true
++    return false
++  }
++
++  /**
++   * A map's rooms (world-model.md §5.4, after Elin and RimWorld): each a largest connected set of
++   * cells one can stand in on a storey, every one covered, that flooding cannot leave (walls all
++   * round; no door is needed), no larger than the room size. Derived and read-only: things (regions)
++   * no rule writes, with the size and the roles what is in them gives. Recomputed when a cell's things change.
++   */
++  roomsOf(map: string): Entity[] {
++    const m = this.state.maps[map]
++    if (!m) return []
++    const hit = this.rooms.get(map)
++    // the shapes are kept until a cell's spaces change; the roles are read from what is in them each time
++    if (hit && hit.version === this.cellsVersion && hit.data === m) return hit.shapes.map((r) => this.room(map, r.z, r.cells))
++    const shapes: { z: number; cells: [number, number][] }[] = []
++    const top = this.onto.data.params?.storeys ?? 4
++    const limit = this.onto.data.params?.roomSize ?? 256
++    const stand = (x: number, y: number, z: number) => this.inBounds(map, x, y) && !!this.occupant(map, x, y, 'floor', z) && !this.solidAt(map, x, y, undefined, z)
++    for (let z = 0; z <= top; z++) {
++      const seen = new Set<number>()
++      for (let y0 = 0; y0 < m.height; y0++)
++        for (let x0 = 0; x0 < m.width; x0++) {
++          const i0 = y0 * m.width + x0
++          if (seen.has(i0) || !stand(x0, y0, z) || !this.covered(map, x0, y0, z)) continue
++          const cells: [number, number][] = []
++          let open = false
++          const queue: [number, number][] = [[x0, y0]]
++          seen.add(i0)
++          while (queue.length) {
++            const [x, y] = queue.pop()!
++            cells.push([x, y])
++            if (cells.length > limit) open = true
++            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
++              const nx = x + dx
++              const ny = y + dy
++              if (!this.inBounds(map, nx, ny)) { open = true; continue }
++              const j = ny * m.width + nx
++              if (seen.has(j) || !stand(nx, ny, z)) continue
++              if (!this.covered(map, nx, ny, z)) { open = true; continue }
++              seen.add(j)
++              queue.push([nx, ny])
++            }
++          }
++          if (open) continue
++          shapes.push({ z, cells })
++        }
++    }
++    this.rooms.set(map, { version: this.cellsVersion, data: m, shapes })
++    return shapes.map((r) => this.room(map, r.z, r.cells))
++  }
++
++  /** A room as a thing: an area of its cells, its size, its roles (what is in it says). */
++  private room(map: string, z: number, cells: [number, number][]): Entity {
++    const [x0, y0] = cells.reduce(([ax, ay], [x, y]) => [Math.min(ax, x), Math.min(ay, y)], [Infinity, Infinity])
++    const tags: string[] = []
++    const props: Record<string, PropValue> = { size: cells.length }
++    const inside = cells.flatMap(([x, y]) => this.placedAt(map, x, y, z))
++    for (const r of this.onto.data.roomRoles ?? []) {
++      const n = inside.filter((e) => matches(this, e, r.needs)).length
++      if (n < (r.count ?? 1)) continue
++      tags.push(`role:${r.role}`)
++      for (const [k, v] of Object.entries(r.props ?? {})) if (typeof v !== 'number' || typeof props[k] !== 'number' || v > (props[k] as number)) props[k] = v
++    }
++    return { id: `room.${z}.${x0}.${y0}.${map}`, type: 'region/room', tags, props, place: { on: 'area', map, rects: cells.map(([x, y]) => [x, y, 1, 1] as [number, number, number, number]), ...(z && { z }) } as Place }
++  }
++
++  /** The regions a cell lies in (world-model.md §5.4).
++   * The authored ones (a map's named areas) and the rooms a cell on storey z is in. */
++  regionsAt(map: string, x: number, y: number, z = 0): Entity[] {
+     const out: Entity[] = []
+     for (const id of this.areas.get(map) ?? []) {
+       const r = this.state.entities[id]
+       if (r?.place.on === 'area' && r.place.rects.some(([rx, ry, rw, rh]) => x >= rx && y >= ry && x < rx + rw && y < ry + rh)) out.push(r)
+     }
++    for (const r of this.roomsOf(map))
++      if (r.place.on === 'area' && (r.place.z ?? 0) === z && r.place.rects.some(([rx, ry]) => rx === x && ry === y)) out.push(r)
+     return out
+   }
+ 
+@@ -689,7 +783,7 @@ export class World {
+     }
+     // held up: by what holds it within its reach on the storey below (a floor laid over walls)
+     for (const s of this.supportersOf(e)) out.push(`support|${s.id}`)
+-    for (const r of this.regionsAt(p.map, p.x, p.y)) out.push(`in-region|${r.id}`)
++    for (const r of this.regionsAt(p.map, p.x, p.y, p.z)) out.push(`in-region|${r.id}`)
+     return out
+   }
+ 
+@@ -806,6 +900,7 @@ export class World {
+   /** Change an entity's type, re-indexing the cells it covers (a new type may have another footprint). */
+   transform(e: Entity, type: string): void {
+     this.guard('transform', e)
++    this.cellsVersion++
+     this.indexRemove(e)
+     e.type = type
+     this.indexAdd(e)

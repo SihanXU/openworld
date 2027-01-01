@@ -1,0 +1,25 @@
+{
+ "tests": [
+  "packages/editor/test/store.test.ts",
+  "packages/format/test/format.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/editor/test/store.test.ts::the editor's store keeps the compiled project while nothing changed (a save changes nothing), and compiles what changed again",
+  "packages/format/test/format.test.ts::the compiler with a cache, uses what it made last time of the files that are as they were, and makes anew what changed"
+ ],
+ "PASS_TO_PASS": [
+  "packages/editor/test/store.test.ts::the editor's store adds and removes files, and undoes either",
+  "packages/editor/test/store.test.ts::the editor's store after a stroke on a map, compiles that map alone and keeps the rest; the whole once editing rests, and says so",
+  "packages/editor/test/store.test.ts::the editor's store keeps an edit unsaved, and the compiled project shows it",
+  "packages/editor/test/store.test.ts::the editor's store makes an undone edit again, until another edit; a stroke again at once; an added or removed file too",
+  "packages/editor/test/store.test.ts::the editor's store undoes a stroke, however many cells it painted, at once; and a change that changes nothing is no edit",
+  "packages/format/test/format.test.ts::the compiler a project's rule of a library rule's id takes its place; its types go over the library's",
+  "packages/format/test/format.test.ts::the compiler compiles the starter clean, its world in the runtime's own format",
+  "packages/format/test/format.test.ts::the compiler finds rules that tie, rules that write past their host, and a root that inherits",
+  "packages/format/test/format.test.ts::the compiler finds what is wrong: unknown types, portals to nowhere, anchors on rock, rows of the wrong width, a person's day at no anchor",
+  "packages/format/test/format.test.ts::the compiler gear sets are keyed by id: a later file's set replaces the earlier's of its id and keeps the rest",
+  "packages/format/test/format.test.ts::the files the starter and the standard library are written as the format writes them (what the editor saves diffs clean)",
+  "packages/format/test/format.test.ts::the files writes a value on one line when it fits, and each member on its own when it does not"
+ ]
+}

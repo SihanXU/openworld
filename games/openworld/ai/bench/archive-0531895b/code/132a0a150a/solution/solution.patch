@@ -1,0 +1,2938 @@
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index 07a9fa53..5852a3d2 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -643,6 +643,8 @@ export const CATALOG: Catalog = {
+     'item:belt': icon('lsw/Items/Belt.png', 16, 16),
+     'item:earring': icon('lsw/Items/Earring.png', 16, 16),
+     'item:oath_thorn': icon('lsw/Items/OathThorn.png', 16, 16),
++    // an ingot (life.ts): the project's own (tools/src/art/skill-life-smithing.ts)
++    'item:ingot': icon('lsw/Items/Ingot.png', 16, 16),
+     // gear on the ground, before it is picked up (scene.ts): a wrapped bundle with a glint
+     'item:loot': icon('lsw/Items/Loot.png', 16, 16),
+     // one's belongings, bundled where one fell (content body/rise)
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index 9257da83..28fd231a 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -4,7 +4,7 @@
+ // grid above the bag, a click moving a stack to the other side.
+ 
+ import type { CodexEntry, CodexView, Frame, ItemInfo, Key, Rule, Text, Tree } from '@lsw/engine'
+-import { COIN, FORM_BY_ID, RECIPES, stationName } from '@lsw/content'
++import { COIN, FORM_BY_ID, RECIPES, SKILL_BY_ID, stationName } from '@lsw/content'
+ import { CATALOG } from '../assets/catalog.ts'
+ import { personLook } from '../assets/looks.ts'
+ import { assetUrl } from '../render/assets.ts'
+@@ -463,7 +463,9 @@ export class Menu {
+       // how many times what is carried makes it (the tools are not used up)
+       // (a station's recipe is made beside one: away from it, nothing is made however much is carried)
+       const here = !r.station || r.station === 'hands' || f.player.stations.includes(r.station)
+-      const times = here && (r.tools ?? []).every(tool) ? Math.min(...r.needs.map((n) => Math.floor(have(n.type) / n.count))) : 0
++      // (a recipe a skill teaches: known only once it is learned)
++      const knows = !r.skill || f.player.skills.includes(r.skill)
++      const times = knows && here && (r.tools ?? []).every(tool) ? Math.min(...r.needs.map((n) => Math.floor(have(n.type) / n.count))) : 0
+       const ok = times > 0
+       const needs = r.needs
+         .map((n) => {
+@@ -477,7 +479,7 @@ export class Menu {
+         }).join('')
+       return `<div class="recipe${ok ? '' : ' off'}">
+         <div class="slot" data-item="recipe:${r.id}"><div class="icon" data-icon="recipe:${r.id}"></div></div>
+-        <div class="rname">${esc(tx(r.name))}${r.station && r.station !== 'hands' && !shelf ? ` <span class="station${here ? '' : ' short'}">${esc(tx({ en: `at a ${stationName(r.station).en}`, zh: `需在${stationName(r.station).zh}旁` }))}</span>` : ''}</div>
++        <div class="rname">${esc(tx(r.name))}${r.station && r.station !== 'hands' && !shelf ? ` <span class="station${here ? '' : ' short'}">${esc(tx({ en: `at a ${stationName(r.station).en}`, zh: `需在${stationName(r.station).zh}旁` }))}</span>` : ''}${r.skill ? ` <span class="station${knows ? '' : ' short'}">${esc(tx({ en: `skill: ${tx(SKILL_BY_ID[r.skill]?.name)}`, zh: `需学会${tx(SKILL_BY_ID[r.skill]?.name)}` }))}</span>` : ''}</div>
+         <div class="needs">${needs}</div>
+         <button data-craft="${r.id}" ${ok ? '' : `disabled title="${esc(here ? t('needMore') : tx({ en: `Stand beside a ${stationName(r.station!).en}`, zh: `站到${stationName(r.station!).zh}旁边` }))}"`}>${verb}${shelf === 'sell' ? ` → ${r.count}` : r.count && r.count > 1 ? ` ×${r.count}` : ''}</button>
+         ${times > 1 ? `<button class="all" data-craft-all="${r.id}" title="${esc(t('craftAllTip'))}">${t('craftAll')} ×${times}</button>` : ''}
+diff --git a/packages/client/src/ui/skillIcons.ts b/packages/client/src/ui/skillIcons.ts
+index 4660e644..2f9a356d 100644
+--- a/packages/client/src/ui/skillIcons.ts
++++ b/packages/client/src/ui/skillIcons.ts
+@@ -32,6 +32,17 @@ export const SKILL_ART_KEYS = [
+   'rain-plus', 'concussive-plus', 'light-gear', 'deadly-shot', 'windwalker', 'marksman',
+   'frost-bolt', 'thunderstorm', 'meteor', 'fireball-plus', 'nova-plus', 'chain-plus',
+   'blink-plus', 'frost-bolt-plus', 'mana-surge', 'elementalist', 'arcane-barrier', 'elemental-master',
++  // the life branches (tools/src/art/skill-life-*.ts)
++  'sharp-axe', 'carpenter', 'forester', 'timber-master', 'prospector', 'heavy-pick', 'stonecutter', 'gem-finder',
++  'deep-vein', 'forager', 'herbalist', 'angler', 'bait-saver', 'lucky-catch', 'deep-fisher', 'master-angler',
++  'farmer', 'green-fingers', 'wide-hoe', 'bountiful', 'seed-merchant', 'perennial-keeper', 'fruit-farmer', 'berry-farmer',
++  'irrigation', 'sprinkler', 'composter', 'rich-soil', 'grain-farmer', 'root-farmer', 'gourd-farmer', 'herb-gardener',
++  'seed-saver', 'market-gardener', 'golden-harvest', 'master-farmer', 'herdsman', 'milker', 'egg-collector', 'breeder',
++  'butcher', 'beekeeper', 'cheesemaker', 'dairy-master', 'coop-keeper', 'hen-whisperer', 'quick-breeder', 'stockman',
++  'feed-maker', 'tanner', 'leatherworker', 'plucker', 'apiarist', 'royal-jelly', 'rancher', 'master-rancher',
++  'apprentice-smith', 'forge-builder', 'efficient-smelting', 'weaponsmith', 'armorsmith', 'fine-craft', 'steelworking', 'goldsmith',
++  'jeweler', 'ore-merchant', 'tool-smith', 'keen-edge', 'heavy-arms', 'master-weaponsmith', 'plate-work', 'reinforced',
++  'master-armorsmith', 'masterwork', 'legendary-smith', 'grandmaster-smith',
+ ] as const
+ 
+ const known = new Set<string>(SKILL_ART_KEYS)
+diff --git a/packages/content/src/homestead.ts b/packages/content/src/homestead.ts
+index 14c0a022..9c24fde1 100644
+--- a/packages/content/src/homestead.ts
++++ b/packages/content/src/homestead.ts
+@@ -5,7 +5,7 @@
+ // the rod). The coin is the Thornmark, the Held Ground's own. Buying and selling are made at the stall as anything is
+ // made at a station: what one gives is used up, what one gets comes into one's bag (engine `craft`).
+ 
+-import { TICKS_PER_DAY, type Effect, type Recipe, type Rule, type Text } from '@lsw/engine'
++import { TICKS_PER_DAY, type Cond, type Effect, type Recipe, type Rule, type Text, type Tree } from '@lsw/engine'
+ import { FORM_BY_ID } from './items.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ 
+@@ -39,15 +39,15 @@ const CROP_PRICE: Record<string, number> = {
+ /** What it pays for one of a fish (the rarer, the dearer: the Dawnscale bites only at first light). */
+ const FISH_PRICE: Record<string, number> = { sunfish: 6, perch: 8, catfish: 20, eel: 18, pike: 16, carp: 30, dawnscale: 80 }
+ 
+-/** A shelf's offer: `count` of a thing for `price` Thornmarks. */
++/** A shelf's offer: `count` of a thing for `price` Thornmarks (seeds: more for a Seed Merchant, life.ts). */
+ const buy = (group: string, type: string, count: number, price: number): Recipe => ({
+   id: `shop/buy/${type.split('/').slice(1).join('-')}`, group, name: nameOf(type), sprite: spriteOf(type),
+-  needs: [{ type: COIN, count: price }], make: { type }, station: 'stall', count,
++  needs: [{ type: COIN, count: price }], make: { type }, station: 'stall', count, ...(type.startsWith('item/seed/') && { bonus: 'buy:farm' }),
+ })
+-/** What the stall buys back: one of a thing for `price` Thornmarks. */
+-const sell = (type: string, price: number): Recipe => ({
++/** What the stall buys back: one of a thing for `price` Thornmarks (more for a Market Gardener's crops, a Rancher's goods: life.ts). */
++const sell = (type: string, price: number, bonus?: string): Recipe => ({
+   id: `shop/sell/${type.split('/').slice(1).join('-')}`, group: 'sell', name: nameOf(type), sprite: spriteOf(type),
+-  needs: [{ type, count: 1 }], make: { type: COIN }, station: 'stall', count: price,
++  needs: [{ type, count: 1 }], make: { type: COIN }, station: 'stall', count: price, ...(bonus && { bonus }),
+ })
+ 
+ export const SHOP_RECIPES: Recipe[] = [
+@@ -68,20 +68,33 @@ export const SHOP_RECIPES: Recipe[] = [
+   buy('fish', 'item/misc/bait', 5, 5),
+   buy('fish', 'item/tool/fishing_rod', 1, 25),
+   // what the stall buys back
+-  sell('item/material/wheat', 3),
+-  ...VEGETABLE_CROPS.map((c) => sell(`item/food/${c.id}`, CROP_PRICE[c.id] ?? 4)),
+-  sell('item/food/berries', 1),
+-  sell('item/material/herb', 3),
+-  sell('item/food/egg/raw', 4),
+-  sell('item/vessel/bucket/milk', 12),
++  sell('item/material/wheat', 3, 'sell:farm'),
++  ...VEGETABLE_CROPS.map((c) => sell(`item/food/${c.id}`, CROP_PRICE[c.id] ?? 4, 'sell:farm')),
++  sell('item/food/berries', 1, 'sell:farm'),
++  sell('item/material/herb', 3, 'sell:farm'),
++  sell('item/food/egg/raw', 4, 'sell:ranch'),
++  sell('item/vessel/bucket/milk', 12, 'sell:ranch'),
+   sell('item/food/fish/raw', 6),
+   ...Object.entries(FISH_PRICE).map(([id, price]) => sell(`item/food/fish/${id}`, price)),
+   sell('item/misc/old_boot', 1),
+ ]
+ 
+ const ANIMAL = { type: 'actor/creature/animal' }
+-/** What a beast fed does: fed for a day, and glad of it. */
+-const FED: Effect[] = [{ op: 'addStatus', status: 'fed', duration: FED_FOR }, { op: 'emote', mood: 'happy' }, { op: 'log', text: L('{host} eats happily.', '{host}吃得很开心。') }]
++/** What a beast fed does: fed for a day (two, fed by a Herdsman: life.ts), and glad of it. */
++const fedFor = (days: number): Effect[] => [{ op: 'addStatus', status: 'fed', duration: FED_FOR * days }, { op: 'emote', mood: 'happy' }, { op: 'log', text: L('{host} eats happily.', '{host}吃得很开心。') }]
++const FED = fedFor(1)
++const tagged = (id: string): Cond => ({ has: { role: 'actor', tag: `skill:${id}` } })
++/** Fed: for a day, or two for a Herdsman; with what else the feeding brings (a hen's egg, the call to a mate). */
++const fed = (...extra: Effect[]): Tree => ({ if: tagged('herdsman'), then: { do: [...fedFor(2), ...extra] }, else: { do: [...FED, ...extra] } })
++/** A hen fed by an Egg Collector lays at once (feedEggs); a Hen Whisperer's now and then hatches a chick. */
++const henFed = (...extra: Effect[]): Tree => {
++  const eggs: Effect = { op: 'spawn', type: 'item/food/egg/raw', at: 'tileOf:host', count: { prop: 'feedEggs', of: 'actor' }, still: true }
++  return { if: { all: [tagged('hen-whisperer'), { chance: 0.15 }] }, then: fed(eggs, { op: 'spawn', type: '@prop:host.babyType', at: 'tileOf:host' }, ...extra), else: fed(eggs, ...extra) }
++}
++/** Milked: for a day, half a day for a Milker's cow. */
++const MILKED: Tree = { if: tagged('milker'), then: { do: [{ op: 'addStatus', status: 'milked', duration: FED_FOR / 2 }] }, else: { do: [{ op: 'addStatus', status: 'milked', duration: FED_FOR }] } }
++/** Resting from young: a day, half a day when it was a Quick Breeder's feeding. */
++const rest = (...extra: Effect[]): Tree => ({ if: tagged('quick-breeder'), then: { do: [{ op: 'addStatus', status: 'bred', duration: FED_FOR / 2 }, ...extra] }, else: { do: [{ op: 'addStatus', status: 'bred', duration: FED_FOR }, ...extra] } })
+ 
+ export const HOMESTEAD_RULES: Rule[] = [
+   story({
+@@ -98,7 +111,16 @@ export const HOMESTEAD_RULES: Rule[] = [
+     doc: 'Feed given to a beast: it is told it is fed (and answers itself); the feed is eaten.',
+     host: { tags: ['feed'] },
+     on,
+-    tree: { if: { is: { role: 'target', sel: ANIMAL } }, then: { do: [{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'fed' } }, { op: 'destroy' }] }, else: 'inherit' },
++    // (a Stockman's feeding feeds the hungry beasts around too: life.ts)
++    tree: {
++      if: { is: { role: 'target', sel: ANIMAL } },
++      then: {
++        if: tagged('stockman'),
++        then: { do: [{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'fed' } }, { op: 'emit', impulse: 'notify', to: { area: { radius: 2 } }, params: { what: 'fed' }, filter: { ...ANIMAL, notStatus: ['fed'] } }, { op: 'destroy' }] },
++        else: { do: [{ op: 'emit', impulse: 'notify', to: 'target', params: { what: 'fed' } }, { op: 'destroy' }] },
++      },
++      else: 'inherit',
++    },
+   })),
+   story({
+     id: 'home/fed',
+@@ -107,8 +129,8 @@ export const HOMESTEAD_RULES: Rule[] = [
+     on: 'impulse/notify',
+     tree: {
+       if: { param: { key: 'what', cmp: 'fed' } },
+-      then: { do: FED },
+-      else: { if: { param: { key: 'what', cmp: 'milked' } }, then: { do: [{ op: 'addStatus', status: 'milked', duration: FED_FOR }] }, else: 'inherit' },
++      then: fed(),
++      else: { if: { param: { key: 'what', cmp: 'milked' } }, then: MILKED, else: 'inherit' },
+     },
+   }),
+   // breeding (Minecraft's): a cow or a hen fed calls to the fed of its kind close by; one not resting from young answers
+@@ -118,18 +140,23 @@ export const HOMESTEAD_RULES: Rule[] = [
+     doc: `A ${kind} fed (not resting from young) calls to the fed ${kind}s beside it; one that hears the call (fed, not resting) bears its young beside it, and both rest a day (the caller is told); told it is milked, a cow is milked for the day.`,
+     host: { type: `actor/creature/animal/${kind}` },
+     on: 'impulse/notify',
++    // (the feeder's skills shape it, life.ts: a Herdsman's feeding lasts, an Egg Collector's hen lays, a Breeder's beasts
++    // bear twins, a Quick Breeder's rest less, a Milker's cow is milked again sooner)
+     tree: {
+       if: { param: { key: 'what', cmp: 'fed' } },
+       // one resting from young does not call
+-      then: { if: { has: { role: 'host', status: 'bred' } }, then: { do: FED }, else: { do: [...FED, { op: 'emit', impulse: 'notify', to: { area: { radius: 3 } }, params: { what: 'mate' }, filter: { type: `actor/creature/animal/${kind}`, status: ['fed'], notStatus: ['bred'] } }] } },
++      then: { if: { has: { role: 'host', status: 'bred' } }, then: kind === 'chicken' ? henFed() : fed(), else: (kind === 'chicken' ? henFed : fed)({ op: 'emit', impulse: 'notify', to: { area: { radius: 3 } }, params: { what: 'mate' }, filter: { type: `actor/creature/animal/${kind}`, status: ['fed'], notStatus: ['bred'] } }) },
+       else: {
+-        // the call heard: the young born beside it, and the caller told so (both rest a day)
++        // the call heard: the young born beside it (twins, now and then, for a Breeder), and the caller told so (both rest)
+         if: { all: [{ param: { key: 'what', cmp: 'mate' } }, { has: { role: 'host', status: 'fed' } }, { not: { has: { role: 'host', status: 'bred' } } }] },
+-        then: { do: [{ op: 'spawn', type: '@prop:host.babyType', at: 'tileOf:host' }, { op: 'addStatus', status: 'bred', duration: FED_FOR }, { op: 'emit', impulse: 'notify', to: 'source', params: { what: 'rested' } }, { op: 'emote', mood: 'happy' }, { op: 'vfx', fx: 'sparkle' }, { op: 'log', text: L(kind === 'cow' ? 'A calf is born!' : 'A chick hatches!', kind === 'cow' ? '一头小牛出生了！' : '一只小鸡孵出来了！') }] },
++        then: (() => {
++          const born = (n: number): Tree => rest({ op: 'spawn', type: '@prop:host.babyType', at: 'tileOf:host', count: n }, { op: 'emit', impulse: 'notify', to: 'source', params: { what: 'rested' } }, { op: 'emote', mood: 'happy' }, { op: 'vfx', fx: 'sparkle' }, { op: 'log', text: n > 1 ? L(kind === 'cow' ? 'Twin calves are born!' : 'Two chicks hatch!', kind === 'cow' ? '一对双胞胎小牛出生了！' : '孵出了两只小鸡！') : L(kind === 'cow' ? 'A calf is born!' : 'A chick hatches!', kind === 'cow' ? '一头小牛出生了！' : '一只小鸡孵出来了！') })
++          return { if: { all: [tagged('breeder'), { chance: 0.3 }] }, then: born(2), else: born(1) } as Tree
++        })(),
+         else: {
+           if: { param: { key: 'what', cmp: 'rested' } },
+-          then: { do: [{ op: 'addStatus', status: 'bred', duration: FED_FOR }] },
+-          else: { if: { param: { key: 'what', cmp: 'milked' } }, then: { do: [{ op: 'addStatus', status: 'milked', duration: FED_FOR }] }, else: 'inherit' },
++          then: rest(),
++          else: { if: { param: { key: 'what', cmp: 'milked' } }, then: MILKED, else: 'inherit' },
+         },
+       },
+     },
+diff --git a/packages/content/src/index.ts b/packages/content/src/index.ts
+index a8aa383f..4247f8e1 100644
+--- a/packages/content/src/index.ts
++++ b/packages/content/src/index.ts
+@@ -21,3 +21,4 @@ export * from './wild.ts'
+ export * from './codex.ts'
+ export * from './haven.ts'
+ export * from './homestead.ts'
++export * from './life.ts'
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index 588f0ab0..3a301147 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -252,6 +252,8 @@ export const FORMS: Form[] = [
+   W('item/material/herb', 'Herb', '草药', 'item:herb', { tags: ['plant', 'flammable', 'medicinal', 'edible'], props: { heal: 3, food: 1 }, where: { wild: 3, temple: 1, farm: 0.5 } }),
+   W('item/material/fireweed', 'Fireweed', '火焰草', 'item:herb_red', { tags: ['plant', 'flammable', 'fiery', 'reagent'], where: { wild: 1, library: 0.5 } }),
+   W('item/material/frostcap', 'Frostcap', '霜盖菇', 'item:mushroom_blue', { tags: ['fungus', 'icy', 'reagent'], where: { wild: 0.8, dungeon: 0.5 } }),
++  // an ingot: smelted at a forge from ore (life.ts), its metal its material; worked on an anvil into gear
++  W('item/material/ingot', 'Ingot', '锭', 'item:ingot', { tags: ['metal', 'conductive'], materials: ['iron', 'steel', 'gold'], where: {} }),
+   W('item/material/feather', 'Feather', '羽毛', 'item:feather', { tags: ['lightweight', 'flammable'], where: { wild: 1, farm: 1 } }),
+   W('item/material/bone', 'Bone', '骨头', 'item:bone', { tags: ['bone'], where: { dungeon: 3, wild: 0.5 } }),
+   W('item/material/cloth', 'Bolt of Cloth', '布匹', 'item:cloth', { tags: ['cloth', 'flammable'], where: { shop: 2, home: 0.5 } }),
+diff --git a/packages/content/src/life.ts b/packages/content/src/life.ts
+new file mode 100644
+index 00000000..ca3fca92
+--- /dev/null
++++ b/packages/content/src/life.ts
+@@ -0,0 +1,330 @@
++// The life branches of the skill tree, deeper (docs/skill-tree.md): gathering, agriculture, husbandry and smithing, twenty
++// nodes each, and the content they work on that the world lacked — the smith's craft (ore smelted to ingots at a forge,
++// ingots worked into weapons, armour, tools and jewellery on an anvil, after Stardew's furnace and Minecraft's smithing),
++// a mushroom ring and reeds to forage, a beehive to take honey from, cheese from milk over a fire, feed from wheat,
++// compost, leather gear, and what the stall buys of all of it.
++//
++// A life skill works the way the existing ones do: a number it grants (`grant`, read by a rule as an Amount — "this many
++// more logs", `{ prop: 'fellLogs', of: 'actor' }`), or its tag a rule branches on (`skill:<id>`), or a recipe it teaches
++// (`Recipe.skill`); a maker's craft and a seller's trade are stats a recipe reads (`craft:<station>`, `<station>:power`,
++// `Recipe.bonus`). The rules that read them are in rules.ts and homestead.ts (felling, mining, fishing, tilling, watering,
++// harvesting, feeding, milking, breeding) and here (what is new).
++
++import type { Cond, Effect, Recipe, Rule, SkillDef, Text, Tree } from '@lsw/engine'
++import { FORM_BY_ID, MATERIALS } from './items.ts'
++
++const L = (en: string, zh: string): Text => ({ en, zh })
++const rule = (r: Omit<Rule, 'source'>): Rule => ({ ...r, source: { origin: 'base' } })
++const DO = (...effects: Effect[]): Tree => ({ do: effects })
++const IF = (cond: Cond, then: Tree, otherwise?: Tree): Tree => ({ if: cond, then, ...(otherwise !== undefined && { else: otherwise }) })
++const tag = (role: 'actor' | 'host' | 'instrument' | 'target', t: string): Cond => ({ has: { role, tag: t } })
++const has = (role: 'host' | 'target', status: string): Cond => ({ has: { role, status } })
++const param = (key: string, value: string): Cond => ({ param: { key, cmp: value } })
++const log = (en: string, zh: string): Effect => ({ op: 'log', text: L(en, zh) })
++const vfx = (fx: string, at?: 'tileOf:host' | 'actor'): Effect => ({ op: 'vfx', fx, ...(at && { at }) })
++/** So many more of something, by what the actor's skills grant (a missing grant reads none). */
++const more = (key: string, add = 0) => ({ prop: key, of: 'actor' as const, ...(add && { add }) })
++
++/** A day: how long a ring or a hive rests once its yield is taken. */
++const DAY = 14400
++
++// ---------------------------------------------------------------- recipes: the smith's, the ranch's, the farm's
++
++export const INGOT = 'item/material/ingot'
++/** An ingot of a metal: its name and its material's tags (what is made of it takes that metal). */
++const ingot = (metal: string) => ({ type: INGOT, name: L(`${MATERIALS[metal].en} Ingot`, `${MATERIALS[metal].zh}锭`), tags: [`material:${metal}`, ...MATERIALS[metal].tags] })
++const formName = (type: string): Text => {
++  const f = FORM_BY_ID[type]
++  return f ? L(f.en, f.zh) : L(type, type)
++}
++const sprite = (type: string) => FORM_BY_ID[type]?.sprite ?? 'item:bag'
++const needs = (...n: [string, number][]) => n.map(([type, count]) => ({ type, count }))
++
++const M = {
++  ironOre: 'item/material/iron_ore', goldOre: 'item/material/gold_ore', coal: 'item/material/coal', plank: 'item/material/plank',
++  log: 'item/material/log', stick: 'item/material/stick', stone: 'item/material/stone', leather: 'item/material/leather',
++  wheat: 'item/material/wheat', feed: 'item/material/feed', grass: 'item/material/grass', ash: 'item/material/ash',
++  fertilizer: 'item/material/fertilizer', honey: 'item/food/honey',
++}
++
++/** Smelting at a forge: ore and coal to an ingot (a smelter's `smelt` gives more of each). */
++const smelt = (id: string, metal: string, n: [string, number][], extra: Partial<Recipe> = {}): Recipe => ({
++  id: `smith/smelt-${id}`, name: ingot(metal).name, sprite: 'item:ingot', needs: needs(...n), make: ingot(metal), station: 'forge', bonus: 'smelt', ...extra,
++})
++/** Working ingots on an anvil (a smith's hammer carried): what is made takes the ingot's metal, and a quality from the smith's craft. */
++const forge = (type: string, n: [string, number][], level: number, skill?: string): Recipe => ({
++  id: `smith/${type.split('/').pop()}`, name: formName(type), sprite: sprite(type), needs: needs(...n), make: { type }, station: 'anvil', tools: ['tool:hammer'], level, ...(skill && { skill }),
++})
++/** Leather worked at a workbench (Leatherworker). */
++const leather = (type: string, count: number): Recipe => ({
++  id: `leather/${type.split('/').pop()}`, name: formName(type), sprite: sprite(type), needs: needs([M.leather, count]), make: { type }, station: 'workbench', skill: 'leatherworker', level: 1,
++})
++
++export const LIFE_RECIPES: Recipe[] = [
++  // the forge: iron for anyone; gold and steel for those who have learned them
++  smelt('iron', 'iron', [[M.ironOre, 2], [M.coal, 1]]),
++  smelt('gold', 'gold', [[M.goldOre, 2], [M.coal, 1]], { skill: 'goldsmith' }),
++  smelt('steel', 'steel', [[M.ironOre, 3], [M.coal, 3]], { skill: 'steelworking', level: 3 }),
++  // the anvil: weapons and armour, the heavy and the plate for those who know them
++  forge('item/weapon/blade/dagger', [[INGOT, 1], [M.plank, 1]], 1),
++  forge('item/weapon/polearm/spear', [[INGOT, 1], [M.stick, 2]], 1),
++  forge('item/weapon/blade/sword', [[INGOT, 2], [M.plank, 1]], 2),
++  forge('item/weapon/blunt/mace', [[INGOT, 3], [M.log, 1]], 2),
++  forge('item/armor/helmet', [[INGOT, 2]], 2),
++  forge('item/armor/shield', [[INGOT, 2], [M.plank, 2]], 2),
++  forge('item/weapon/blunt/warhammer', [[INGOT, 4], [M.log, 1]], 4, 'heavy-arms'),
++  forge('item/weapon/polearm/halberd', [[INGOT, 3], [M.stick, 2]], 4, 'heavy-arms'),
++  forge('item/armor/pauldrons', [[INGOT, 3]], 3, 'plate-work'),
++  forge('item/armor/breastplate', [[INGOT, 5]], 4, 'plate-work'),
++  // metal tools (Tool Smith): an iron pickaxe bites deeper than a stone one
++  forge('item/weapon/blade/axe', [[INGOT, 2], [M.stick, 1]], 1, 'tool-smith'),
++  forge('item/tool/pickaxe', [[INGOT, 2], [M.stick, 1]], 1, 'tool-smith'),
++  forge('item/tool/hoe', [[INGOT, 1], [M.stick, 2]], 1, 'tool-smith'),
++  forge('item/tool/sickle', [[INGOT, 1], [M.stick, 1]], 1, 'tool-smith'),
++  forge('item/tool/shovel', [[INGOT, 1], [M.stick, 2]], 1, 'tool-smith'),
++  // jewellery (Jeweler): a ring, an amulet, of the ingot's metal (gold is the dear one)
++  forge('item/valuable/ring', [[INGOT, 1]], 2, 'jeweler'),
++  forge('item/valuable/amulet', [[INGOT, 2]], 3, 'jeweler'),
++  // the smith's own stations, raised at home (Forge Builder)
++  { id: 'smith/forge', name: L("Smith's Forge", '铁匠炉'), sprite: 'fixture:forge', needs: needs([M.stone, 8], [M.coal, 2]), make: { type: 'fixture/craft/forge/smith', name: L("Smith's Forge", '铁匠炉') }, station: 'hands', skill: 'forge-builder' },
++  { id: 'smith/anvil', name: L("Smith's Anvil", '铁匠砧'), sprite: 'fixture:anvil', needs: needs([INGOT, 3]), make: { type: 'fixture/craft/anvil/smith', name: L("Smith's Anvil", '铁匠砧') }, station: 'forge', skill: 'forge-builder' },
++  // leather gear (Leatherworker)
++  leather('item/clothing/gloves', 1),
++  leather('item/clothing/boots', 2),
++  leather('item/armor/helmet', 2),
++  leather('item/armor/pauldrons', 2),
++  leather('item/armor/breastplate', 4),
++  // the ranch: feed from wheat (a feed-maker's hands make more of it), a bee box (Apiarist)
++  { id: 'ranch/feed', name: formName(M.feed), sprite: sprite(M.feed), needs: needs([M.wheat, 2]), make: { type: M.feed, name: formName(M.feed) }, station: 'hands', count: 3, bonus: 'feedMaking' },
++  { id: 'ranch/bee-box', name: L('Bee Box', '蜂箱'), sprite: 'fixture:beehive', needs: needs([M.plank, 4], [M.honey, 1]), make: { type: 'fixture/nature/beehive/box', name: L('Bee Box', '蜂箱') }, station: 'workbench', skill: 'apiarist' },
++  // the farm: compost from grass and ash (Composter)
++  { id: 'farm/compost', name: formName(M.fertilizer), sprite: sprite(M.fertilizer), needs: needs([M.grass, 3], [M.ash, 1]), make: { type: M.fertilizer, name: formName(M.fertilizer) }, station: 'hands', skill: 'composter' },
++]
++
++/** What the stall buys that it did not: ore and coal (an ore merchant gets more), and the ranch's goods (a rancher gets more). */
++const sell = (type: string, price: number, bonus: string): Recipe => ({
++  id: `shop/sell/${type.split('/').slice(1).join('-')}`, group: 'sell', name: formName(type), sprite: sprite(type), needs: needs([type, 1]), make: { type: 'item/misc/thornmark' }, station: 'stall', count: price, bonus,
++})
++export const LIFE_SELLS: Recipe[] = [
++  sell(M.ironOre, 4, 'sell:smith'),
++  sell(M.goldOre, 12, 'sell:smith'),
++  sell(M.coal, 2, 'sell:smith'),
++  sell(M.leather, 8, 'sell:ranch'),
++  sell('item/material/feather', 1, 'sell:ranch'),
++  sell(M.honey, 10, 'sell:ranch'),
++  sell('item/food/cheese', 14, 'sell:ranch'),
++]
++
++// ---------------------------------------------------------------- rules: what the new content does
++
++const broken = param('name', 'broken')
++
++export const LIFE_RULES: Rule[] = [
++  rule({
++    id: 'mine/vein',
++    doc: 'An ore vein broken breaks down into its ore (as anything made of something); a prospector gets more of its ore (mineOre), a gem-finder now and then a gem.',
++    host: { type: 'fixture/nature/vein' },
++    on: 'threshold/cross',
++    tree: IF(
++      broken,
++      IF(
++        { all: [tag('actor', 'skill:gem-finder'), { chance: 0.12 }] },
++        DO(vfx('sparkle', 'tileOf:host'), { op: 'spawn', type: 'item/gem', at: 'tileOf:host' }, log('Something glitters in the rubble — a gem!', '碎石里有东西在闪——是宝石！'), { op: 'spawn', type: '@prop:host.ore', at: 'tileOf:host', count: more('mineOre') }, vfx('dust', 'tileOf:host'), { op: 'breakdown' }),
++        DO({ op: 'spawn', type: '@prop:host.ore', at: 'tileOf:host', count: more('mineOre') }, vfx('dust', 'tileOf:host'), log('{host} breaks.', '{host}碎了。'), { op: 'breakdown' }),
++      ),
++      'inherit',
++    ),
++  }),
++  rule({
++    id: 'mine/stone',
++    doc: 'Rock or a boulder broken breaks down into stone; a stonecutter gets more (mineStone).',
++    host: { tags: ['rock', 'mineable'] },
++    on: 'threshold/cross',
++    tree: IF(broken, DO({ op: 'spawn', type: 'item/material/stone', at: 'tileOf:host', count: more('mineStone') }, vfx('dust', 'tileOf:host'), { op: 'breakdown' }), 'inherit'),
++  }),
++  ...(
++    [
++      ['cow', 'tanner'],
++      ['chicken', 'plucker'],
++    ] as const
++  ).map(([kind, hides]) =>
++    rule({
++      id: `ranch/fell-${kind}`,
++      doc: `A ${kind} felled is defeated as any creature is (combat/defeat: the striker learns from it, the story hears, it breaks down into its meat, lying still); a butcher gets more meat, a ${hides} its ${kind === 'cow' ? 'hide' : 'feathers'}.`,
++      host: { type: `actor/creature/animal/${kind}` },
++      on: 'threshold/cross',
++      tree: IF(
++        broken,
++        DO(
++          { op: 'emit', impulse: 'notify', to: 'actor', params: { what: 'defeat', xp: { prop: 'maxHp', of: 'host' } } },
++          { op: 'emit', impulse: 'notify', to: 'story', params: { what: 'defeat', type: { typeOf: 'host' } } },
++          { op: 'spawn', type: '@prop:host.meat', at: 'tileOf:host', count: more('butcher'), still: true },
++          { op: 'spawn', type: '@prop:host.hide', at: 'tileOf:host', count: more(hides), still: true },
++          vfx('poof', 'tileOf:host'),
++          log('{host} is defeated.', '{host}被打倒了。'),
++          { op: 'breakdown', still: true },
++        ),
++        'inherit',
++      ),
++    }),
++  ),
++  rule({
++    id: 'forage/mushrooms',
++    label: L('Pick mushrooms', '采蘑菇'),
++    doc: 'A hand on a mushroom ring picks its mushrooms (a forager more); it grows them again in a day.',
++    host: { type: 'fixture/nature/mushroom_ring' },
++    on: 'impulse/handle',
++    tree: IF(
++      has('host', 'picked'),
++      DO(log('Nothing left to pick — they grow back in a day.', '已经采光了——一天后会再长出来。')),
++      DO({ op: 'spawn', type: 'item/food/mushroom/raw', at: 'actor', into: 'contents', count: more('forage', 1) }, { op: 'addStatus', status: 'picked', duration: DAY }, vfx('leaves'), log('You pick the mushrooms.', '你采下了蘑菇。')),
++    ),
++  }),
++  rule({
++    id: 'forage/reeds',
++    label: L('Cut reeds', '割芦苇'),
++    doc: 'A sickle cuts reeds for grass (a forager more); they grow again in a day.',
++    host: { type: 'fixture/nature/reeds' },
++    on: 'impulse/strike',
++    tree: IF(
++      tag('instrument', 'tool:sickle'),
++      IF(has('host', 'picked'), DO(log('The reeds are cut short. Give them a day.', '芦苇已经割短了，过一天再来。')), DO({ op: 'spawn', type: 'item/material/grass', at: 'tileOf:host', count: more('forage', 2) }, { op: 'addStatus', status: 'picked', duration: DAY }, vfx('leaves'), log('You cut an armful of reeds.', '你割了一捆芦苇。'))),
++      'inherit',
++    ),
++  }),
++  rule({
++    id: 'ranch/honey',
++    label: L('Take honey', '取蜂蜜'),
++    doc: 'A hand on a beehive (or a bee box) takes its honey once a day — and the bees sting, unless one keeps bees (Beekeeper); a beekeeper takes more (honey).',
++    host: { type: 'fixture/nature/beehive' },
++    on: 'impulse/handle',
++    tree: IF(
++      has('host', 'picked'),
++      DO(log('The bees have not filled it again yet.', '蜜蜂还没把它重新酿满。')),
++      IF(
++        tag('actor', 'skill:beekeeper'),
++        DO({ op: 'spawn', type: M.honey, at: 'actor', into: 'contents', count: more('honey', 1) }, { op: 'addStatus', status: 'picked', duration: DAY }, vfx('sparkle'), log('You calm the bees and take the honey.', '你安抚好蜜蜂，取出了蜂蜜。')),
++        DO({ op: 'spawn', type: M.honey, at: 'actor', into: 'contents' }, { op: 'addStatus', status: 'picked', duration: DAY }, { op: 'emit', impulse: 'strike', to: 'actor', params: { power: 2, edge: 'pierce' } }, log('You take the honey — and the bees sting!', '你取到了蜂蜜——但被蜜蜂蜇了！')),
++      ),
++    ),
++  }),
++  rule({
++    id: 'ranch/cheese',
++    label: L('Make cheese', '做奶酪'),
++    doc: 'A bucket of milk heated over a lit fire (any cookware) makes cheese — two, more for a cheesemaker (cheese) — and the bucket is empty again.',
++    host: { type: 'item/vessel/bucket/milk' },
++    on: 'act/use',
++    tree: IF(
++      { is: { role: 'target', sel: { tags: ['cookware'], status: ['lit'] } } },
++      DO({ op: 'spawn', type: 'item/food/cheese', at: 'actor', into: 'contents', count: more('cheese', 2) }, { op: 'transform', into: 'item/vessel/bucket/empty' }, vfx('steam'), log('The milk curdles over the fire — cheese.', '牛奶在火上凝结——做成了奶酪。')),
++      'inherit',
++    ),
++  }),
++  rule({
++    id: 'farm/tilled',
++    doc: 'Diggable ground told it is tilled (a wide hoe\'s swing beside it) turns to farmland.',
++    host: { type: 'tile', tags: ['diggable'] },
++    on: 'impulse/notify',
++    tree: IF(param('what', 'till'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust')), 'inherit'),
++  }),
++  rule({
++    id: 'farm/watered',
++    doc: 'A growing crop told it is watered (a sprinkler\'s watering beside it) is watered.',
++    host: { type: 'fixture', tags: ['crop', 'growing'] },
++    on: 'impulse/notify',
++    tree: IF({ all: [param('what', 'water'), { not: has('host', 'watered') }] }, DO({ op: 'addStatus', status: 'watered' }, vfx('splash')), 'inherit'),
++  }),
++]
++
++// ---------------------------------------------------------------- the skills
++
++/** A life skill: an ability (its tag a rule reads) or a number granted; `cost` 2 for a capstone. */
++const S = (id: string, branch: string, requires: string[], en: string, zh: string, docEn: string, docZh: string, extra: Partial<SkillDef> = {}): SkillDef =>
++  ({ id, branch, icon: id, ...(requires.length && { requires }), ...(extra.grant ? {} : { ability: true }), ...extra, name: L(en, zh), doc: L(docEn, docZh) })
++const CAP = { cost: 2 }
++
++export const LIFE_SKILLS: SkillDef[] = [
++  // ---- gathering: the axe, the pick, the basket, the line (four already: long-reach, woodcutter, big-pack, firemaker)
++  S('sharp-axe', 'gathering', ['woodcutter'], 'Sharp Axe', '利斧', 'Your axe bites half again as deep into a tree.', '斧头砍树的伤害 +50%。'),
++  S('carpenter', 'gathering', ['sharp-axe'], 'Carpenter', '木匠', 'Splitting a log gives one more plank.', '劈开木头多得 1 块木板。', { grant: { splitPlanks: 1 } }),
++  S('forester', 'gathering', ['woodcutter'], 'Forester', '护林人', 'Every tree you fell drops an acorn.', '每砍倒一棵树都会掉一颗橡子。', { grant: { fellAcorns: 1 } }),
++  S('timber-master', 'gathering', ['carpenter', 'forester'], 'Timber Master', '木材大师', 'Capstone: every tree you fell gives one more log and one more stick.', '终极：每砍倒一棵树多得 1 根原木和 1 根树枝。', { ...CAP, grant: { fellLogs: 1, fellSticks: 1 } }),
++  S('prospector', 'gathering', ['long-reach'], 'Prospector', '探矿者', 'An ore vein you break gives one more ore.', '敲碎的矿脉多掉 1 块矿石。', { grant: { mineOre: 1 } }),
++  S('heavy-pick', 'gathering', ['prospector'], 'Heavy Pick', '重镐', 'Your pickaxe strikes half again as hard.', '镐的力量 +50%。'),
++  S('stonecutter', 'gathering', ['prospector'], 'Stonecutter', '碎石工', 'Rock and boulders you break give one more stone.', '敲碎的岩石和巨石多掉 1 块石头。', { grant: { mineStone: 1 } }),
++  S('gem-finder', 'gathering', ['heavy-pick'], 'Gem Finder', '寻宝者', 'An ore vein you break sometimes holds a gem (12%).', '敲碎矿脉时有 12% 几率找到宝石。'),
++  S('deep-vein', 'gathering', ['gem-finder', 'stonecutter'], 'Deep Vein', '矿脉专家', 'Capstone: an ore vein you break gives one more ore again.', '终极：敲碎的矿脉再多掉 1 块矿石。', { ...CAP, grant: { mineOre: 1 } }),
++  S('forager', 'gathering', ['long-reach'], 'Forager', '采集好手', 'Mushroom rings and reeds give one more; wild beehives aside.', '采蘑菇圈、割芦苇多得 1 份。', { grant: { forage: 1 } }),
++  S('herbalist', 'gathering', ['forager'], 'Herbalist', '草药学', 'A healing herb you eat heals twice as much.', '吃下的草药恢复的生命翻倍。'),
++  S('angler', 'gathering', ['long-reach'], 'Angler', '垂钓者', 'Fish bite more often: 85% on a baited hook, 50% without.', '鱼更容易咬钩：挂饵时 85%，不挂饵时 50%。'),
++  S('bait-saver', 'gathering', ['angler'], 'Bait Saver', '省饵', 'Half the time a fish takes your bait clean, the bait is still on the hook.', '鱼吃掉鱼饵却没上钩时，有一半几率鱼饵还在。'),
++  S('lucky-catch', 'gathering', ['angler'], 'Lucky Catch', '幸运鱼获', 'Golden carp and Dawnscales bite twice as often.', '金鳞鲤和晨鳞鱼上钩的几率翻倍。'),
++  S('deep-fisher', 'gathering', ['bait-saver'], 'Deep Fisher', '深水垂钓', 'Pike bite in any water, not only the deep.', '在任何水域都能钓到狗鱼，不只是深水。'),
++  S('master-angler', 'gathering', ['lucky-catch', 'deep-fisher'], 'Master Angler', '钓鱼大师', 'Capstone: every catch brings up one more fish.', '终极：每次钓到东西都额外多得 1 条鱼。', { ...CAP, grant: { fishExtra: 1 }, ability: true }),
++
++  // ---- agriculture: the hoe and the can, the harvest, the market, the crops one knows best
++  S('farmer', 'agriculture', [], 'Farmer', '农夫', 'A crop you harvest gives one more seed.', '收割作物多得 1 颗种子。', { grant: { seeds: 1 } }),
++  S('green-fingers', 'agriculture', ['farmer'], 'Green Fingers', '巧手采摘', 'Picking a ripe crop by hand gives two.', '用手采摘成熟作物得 2 份。', { grant: { pick: 1 } }),
++  S('wide-hoe', 'agriculture', ['farmer'], 'Wide Hoe', '宽锄', 'Tilling also tills the diggable ground around it (3×3).', '翻土时连同周围 3×3 的地一起翻好。'),
++  S('bountiful', 'agriculture', ['farmer'], 'Bountiful', '丰收', 'A crop you harvest with a sickle gives one more.', '用镰刀收割多得 1 份作物。', { grant: { harvest: 1 } }),
++  S('seed-merchant', 'agriculture', ['farmer'], 'Seed Merchant', '种子商人', 'Seeds and saplings bought at the stall come half again as many.', '在货摊买种子多得 50%。', { grant: { 'buy:farm': 0.5 } }),
++  S('perennial-keeper', 'agriculture', ['green-fingers'], 'Perennial Keeper', '多年生', 'A perennial you harvest keeps its fertilizer and its yield as it grows back.', '多年生作物收获后保留施肥效果和产量。'),
++  S('fruit-farmer', 'agriculture', ['perennial-keeper'], 'Fruit Farmer', '果蔬农', 'Tomatoes, corn, peppers and eggplants give two more at harvest.', '番茄、玉米、辣椒、茄子收获时多得 2 份。', { grant: { 'harvest:fruit': 2 } }),
++  S('berry-farmer', 'agriculture', ['perennial-keeper'], 'Berry Farmer', '浆果农', 'Berries, blueberries and strawberries give two more at harvest.', '浆果、蓝莓、草莓收获时多得 2 份。', { grant: { 'harvest:berry': 2 } }),
++  S('irrigation', 'agriculture', ['wide-hoe'], 'Irrigation', '引水', 'A crop you water stays watered twice as long.', '你浇过水的作物保湿时间翻倍。'),
++  S('sprinkler', 'agriculture', ['irrigation'], 'Sprinkler', '广域浇灌', 'Watering a crop waters the growing crops around it too.', '浇一株作物时，周围生长中的作物也一起浇上水。'),
++  S('composter', 'agriculture', ['wide-hoe'], 'Composter', '堆肥', 'Make fertilizer from three grass and an ash, by hand.', '学会堆肥：用 3 把草和 1 份灰烬手工做出肥料。'),
++  S('rich-soil', 'agriculture', ['composter'], 'Rich Soil', '沃土', 'Fertilizer or ash you work in gives one more at harvest again.', '施肥（或灰烬）让收成再多 1 份。', { grant: { fertilize: 1 } }),
++  S('grain-farmer', 'agriculture', ['bountiful'], 'Grain Farmer', '谷物农', 'Wheat gives two more at harvest.', '小麦收获时多得 2 份。', { grant: { 'harvest:grain': 2 } }),
++  S('root-farmer', 'agriculture', ['bountiful'], 'Root Farmer', '根茎农', 'Carrots, turnips, parsnips, potatoes and radishes give two more at harvest.', '胡萝卜、芜菁、防风草、土豆、小萝卜收获时多得 2 份。', { grant: { 'harvest:root': 2 } }),
++  S('gourd-farmer', 'agriculture', ['bountiful'], 'Gourd Farmer', '瓜农', 'Pumpkins, melons and cauliflower give one more at harvest.', '南瓜、甜瓜、花椰菜收获时多得 1 份。', { grant: { 'harvest:gourd': 1 } }),
++  S('herb-gardener', 'agriculture', ['bountiful'], 'Herb Gardener', '药圃', 'Herbs give two more at harvest.', '草药收获时多得 2 份。', { grant: { 'harvest:herb': 2 } }),
++  S('seed-saver', 'agriculture', ['seed-merchant'], 'Seed Saver', '留种', 'A plant you dig up gives two more seeds.', '用铲子挖出作物时多得 2 颗种子。', { grant: { digSeeds: 2 } }),
++  S('market-gardener', 'agriculture', ['seed-merchant'], 'Market Gardener', '菜贩', 'Crops sell for 25% more at the stall.', '在货摊卖作物多得 25% 的钱。', { grant: { 'sell:farm': 0.25 } }),
++  S('golden-harvest', 'agriculture', ['rich-soil', 'sprinkler'], 'Golden Harvest', '金色丰收', 'Capstone: a harvest sometimes (15%) yields twice over.', '终极：收割时有 15% 几率收成翻倍。', CAP),
++  S('master-farmer', 'agriculture', ['golden-harvest', 'market-gardener'], 'Master Farmer', '农场大师', 'Capstone: every harvest gives one more crop and one more seed again.', '终极：每次收割再多 1 份作物和 1 颗种子。', { ...CAP, grant: { harvest: 1, seeds: 1 }, ability: true }),
++
++  // ---- husbandry: the herd, the dairy, the coop, the hive, the hide
++  S('herdsman', 'husbandry', [], 'Herdsman', '牧人', 'An animal you feed stays fed for two days.', '你喂的动物饱腹状态持续两天。'),
++  S('milker', 'husbandry', ['herdsman'], 'Milker', '挤奶好手', 'A cow you milk can be milked again after half a day.', '挤过奶的牛半天后就能再挤。'),
++  S('egg-collector', 'husbandry', ['herdsman'], 'Egg Collector', '拾蛋', 'A hen you feed lays an egg at once.', '喂母鸡时它立刻下一个蛋。', { grant: { feedEggs: 1 } }),
++  S('breeder', 'husbandry', ['herdsman'], 'Breeder', '育种家', 'Animals you feed sometimes (30%) bear twins.', '你喂的动物繁殖时有 30% 几率生双胞胎。'),
++  S('butcher', 'husbandry', ['herdsman'], 'Butcher', '屠夫', 'A cow or hen you fell gives one more meat.', '宰杀牛或鸡多得 1 份肉。', { grant: { butcher: 1 } }),
++  S('beekeeper', 'husbandry', ['herdsman'], 'Beekeeper', '养蜂人', 'Bees do not sting you, and a hive gives you one more honey.', '取蜂蜜时不会被蜇，并多得 1 罐蜂蜜。', { grant: { honey: 1 } }),
++  S('cheesemaker', 'husbandry', ['milker'], 'Cheesemaker', '奶酪师', 'Milk over a fire gives one more cheese.', '用牛奶做奶酪多得 1 块。', { grant: { cheese: 1 } }),
++  S('dairy-master', 'husbandry', ['cheesemaker'], 'Dairy Master', '乳品大师', 'Milk over a fire gives one more cheese again.', '用牛奶做奶酪再多得 1 块。', { grant: { cheese: 1 } }),
++  S('coop-keeper', 'husbandry', ['egg-collector'], 'Coop Keeper', '鸡舍', 'A hen you feed lays one more egg at once.', '喂母鸡时它再多下一个蛋。', { grant: { feedEggs: 1 } }),
++  S('hen-whisperer', 'husbandry', ['coop-keeper'], 'Hen Whisperer', '母鸡知音', 'A hen you feed sometimes (15%) hatches a chick of its own.', '喂母鸡时有 15% 几率孵出一只小鸡。'),
++  S('quick-breeder', 'husbandry', ['breeder'], 'Quick Breeder', '繁育', 'Animals that bred from your feeding rest half a day, not a day.', '你喂的动物繁殖后只需休息半天。'),
++  S('stockman', 'husbandry', ['breeder'], 'Stockman', '畜群', 'Feeding one animal feeds the hungry ones around it too.', '喂一只动物时，周围没吃饱的动物也一起喂饱。'),
++  S('feed-maker', 'husbandry', ['stockman'], 'Feed Maker', '饲料师', 'Two wheat make five feed, not three.', '用 2 份小麦做饲料得 5 份（原来 3 份）。', { grant: { feedMaking: 0.67 } }),
++  S('tanner', 'husbandry', ['butcher'], 'Tanner', '制革', 'A cow you fell leaves its hide (leather).', '宰杀牛时得到 1 张皮革。', { grant: { tanner: 1 } }),
++  S('leatherworker', 'husbandry', ['tanner'], 'Leatherworker', '皮匠', 'Make leather gloves, boots, helmets, pauldrons and breastplates at a workbench.', '学会在工作台用皮革做手套、靴子、头盔、护肩和胸甲。'),
++  S('plucker', 'husbandry', ['butcher'], 'Plucker', '拔毛', 'A hen you fell leaves two feathers.', '宰杀鸡时得到 2 根羽毛。', { grant: { plucker: 2 } }),
++  S('apiarist', 'husbandry', ['beekeeper'], 'Apiarist', '蜂农', 'Build a bee box (four planks and a honey) at a workbench.', '学会在工作台用 4 块木板和 1 罐蜂蜜做蜂箱。'),
++  S('royal-jelly', 'husbandry', ['beekeeper'], 'Royal Jelly', '蜂王浆', 'A hive gives you one more honey again.', '取蜂蜜再多得 1 罐。', { grant: { honey: 1 } }),
++  S('rancher', 'husbandry', ['dairy-master', 'feed-maker'], 'Rancher', '牧场主', 'Milk, eggs, cheese, honey, leather and feathers sell for 25% more.', '牛奶、鸡蛋、奶酪、蜂蜜、皮革、羽毛在货摊多卖 25%。', { grant: { 'sell:ranch': 0.25 } }),
++  S('master-rancher', 'husbandry', ['rancher', 'leatherworker'], 'Master Rancher', '牧场大师', 'Capstone: one more of everything the ranch gives you — eggs, cheese, honey, meat.', '终极：牧场的每样产出都再多 1 份——鸡蛋、奶酪、蜂蜜、肉。', { ...CAP, grant: { feedEggs: 1, cheese: 1, honey: 1, butcher: 1 }, ability: true }),
++
++  // ---- smithing: the forge, the weapon, the armour, the craft itself
++  S('apprentice-smith', 'smithing', [], 'Apprentice Smith', '学徒铁匠', 'What you forge on an anvil is made as by a smith one level higher (its quality).', '在铁砧上锻造时，按高 1 级的水平决定品质。', { grant: { 'craft:anvil': 1 } }),
++  S('forge-builder', 'smithing', ['apprentice-smith'], 'Forge Builder', '筑炉', 'Build your own forge (eight stone, two coal) and anvil (three ingots, at a forge).', '学会自己搭熔炉（8 块石头、2 块煤）和铁砧（3 块锭，在熔炉旁做）。'),
++  S('efficient-smelting', 'smithing', ['apprentice-smith'], 'Efficient Smelting', '高效冶炼', 'Every smelting gives one more ingot.', '每次冶炼多得 1 块锭。', { grant: { smelt: 1 } }),
++  S('weaponsmith', 'smithing', ['apprentice-smith'], 'Weaponsmith', '武器锻造', 'Weapons you forge strike 1 harder.', '你锻造的武器威力 +1。', { grant: { 'anvil:power': 1 } }),
++  S('armorsmith', 'smithing', ['apprentice-smith'], 'Armorsmith', '护甲锻造', 'Armour you forge guards 1 better.', '你锻造的护甲防御 +1。', { grant: { 'anvil:def': 1 } }),
++  S('fine-craft', 'smithing', ['apprentice-smith'], 'Fine Craft', '精工', 'What you forge is made as by a smith two levels higher again.', '锻造时再按高 2 级的水平决定品质。', { grant: { 'craft:anvil': 2 } }),
++  S('steelworking', 'smithing', ['efficient-smelting'], 'Steelworking', '炼钢术', 'Smelt steel (three iron ore, three coal): the strongest common metal.', '学会炼钢（3 块铁矿、3 块煤），钢是最好的普通金属。'),
++  S('goldsmith', 'smithing', ['efficient-smelting'], 'Goldsmith', '金匠', 'Smelt gold (two gold ore, one coal).', '学会炼金（2 块金矿、1 块煤）。'),
++  S('jeweler', 'smithing', ['goldsmith'], 'Jeweler', '珠宝匠', 'Forge rings and amulets from ingots.', '学会用锭锻造戒指和护符。'),
++  S('ore-merchant', 'smithing', ['efficient-smelting'], 'Ore Merchant', '矿石商', 'Ore and coal sell for half again as much.', '矿石和煤在货摊多卖 50%。', { grant: { 'sell:smith': 0.5 } }),
++  S('tool-smith', 'smithing', ['forge-builder'], 'Tool Smith', '工具匠', 'Forge metal axes, pickaxes, hoes, sickles and shovels.', '学会锻造金属的斧头、镐、锄头、镰刀和铲子。'),
++  S('keen-edge', 'smithing', ['weaponsmith'], 'Keen Edge', '锋刃', 'Weapons you forge have +5% critical chance.', '你锻造的武器暴击率 +5%。', { grant: { 'anvil:critChance': 0.05 } }),
++  S('heavy-arms', 'smithing', ['weaponsmith'], 'Heavy Arms', '重兵器', 'Forge warhammers and halberds.', '学会锻造战锤和戟。'),
++  S('master-weaponsmith', 'smithing', ['keen-edge', 'heavy-arms'], 'Master Weaponsmith', '武器大师', 'Weapons you forge strike 2 harder again.', '你锻造的武器威力再 +2。', { grant: { 'anvil:power': 2 } }),
++  S('plate-work', 'smithing', ['armorsmith'], 'Plate Work', '板甲', 'Forge pauldrons and breastplates.', '学会锻造护肩和胸甲。'),
++  S('reinforced', 'smithing', ['armorsmith'], 'Reinforced', '加固', 'Armour you forge guards 1 better again.', '你锻造的护甲防御再 +1。', { grant: { 'anvil:def': 1 } }),
++  S('master-armorsmith', 'smithing', ['plate-work', 'reinforced'], 'Master Armorsmith', '护甲大师', 'Armour you forge guards 2 better again.', '你锻造的护甲防御再 +2。', { grant: { 'anvil:def': 2 } }),
++  S('masterwork', 'smithing', ['fine-craft'], 'Masterwork', '杰作', 'What you forge is now and then (15%) one quality better.', '锻造时有 15% 几率品质提升一级。', { grant: { 'anvil:masterwork': 0.15 } }),
++  S('legendary-smith', 'smithing', ['masterwork', 'steelworking'], 'Legendary Smith', '传奇锻造', 'Capstone: what you forge is sometimes (4%) Vowbound.', '终极：锻造时有 4% 几率打出「遗誓」品质。', { ...CAP, grant: { 'anvil:vowed': 0.04 } }),
++  S('grandmaster-smith', 'smithing', ['master-weaponsmith', 'master-armorsmith'], 'Grandmaster Smith', '宗师铁匠', 'Capstone: what you forge is made as by a smith three levels higher again.', '终极：锻造时再按高 3 级的水平决定品质。', { ...CAP, grant: { 'craft:anvil': 3 }, ability: true }),
++]
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index a5d7081c..4d43502b 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -179,6 +179,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'soaking', name: { en: 'soaking', zh: '泡温泉' }, duration: 8, clears: ['burning', 'frozen'], overlay: 'mend' },
+   // water a line was cast into: nothing bites there until it settles
+   { id: 'stirred', name: { en: 'stirred up', zh: '搅浑' }, duration: 100 },
++  // a mushroom ring picked, reeds cut, a hive's honey taken: none again until it grows back (life.ts)
++  { id: 'picked', name: { en: 'picked', zh: '已采' }, duration: 14400 },
+   { id: 'frozen', name: { en: 'frozen', zh: '冰冻' }, duration: 40, clears: ['burning', 'wet'], immobilize: true, overlay: 'ice' },
+   // frozen a moment ago: it does not freeze again until this wears off (in the rain, a wet thing struck
+   // by ice again and again was held frozen through a whole fight)
+@@ -322,8 +324,8 @@ const actorTypes: TypeDef[] = [
+   P('actor/companion/fairy', 'fairy', '精灵', { tags: ['fairy', 'winged'], sprite: 'creature:fairy' }),
+   // the meadow's animals: passive, they run when struck, and leave food behind (drop × drops)
+   P('actor/creature/animal', 'animal', '动物', { tags: ['animal'], props: { behaviour: 'passive', temper: 'wary', sight: 4 } }),
+-  P('actor/creature/animal/cow', 'cow', '牛', { tags: ['livestock', 'furry'], sprite: 'creature:cow', props: { hp: 10, maxHp: 10, atk: 0, speed: 7, babyType: 'actor/creature/animal/calf' }, makeup: [{ type: 'item/food/meat/raw', count: 4 }] }),
+-  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', stage: { lasts: LAYS_EVERY, yields: [{ type: 'item/food/egg/raw' }] }, props: { hp: 4, maxHp: 4, atk: 0, speed: 5, babyType: 'actor/creature/animal/chick' }, makeup: [{ type: 'item/food/chicken/raw', count: 2 }] }),
++  P('actor/creature/animal/cow', 'cow', '牛', { tags: ['livestock', 'furry'], sprite: 'creature:cow', props: { hp: 10, maxHp: 10, atk: 0, speed: 7, babyType: 'actor/creature/animal/calf', meat: 'item/food/meat/raw', hide: 'item/material/leather' }, makeup: [{ type: 'item/food/meat/raw', count: 4 }] }),
++  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', stage: { lasts: LAYS_EVERY, yields: [{ type: 'item/food/egg/raw' }] }, props: { hp: 4, maxHp: 4, atk: 0, speed: 5, babyType: 'actor/creature/animal/chick', meat: 'item/food/chicken/raw', hide: 'item/material/feather' }, makeup: [{ type: 'item/food/chicken/raw', count: 2 }] }),
+   // the young of a pair fed together (homestead.ts, Minecraft's breeding): they grow up in two days
+   P('actor/creature/animal/calf', 'calf', '小牛', { tags: ['livestock', 'furry', 'young'], sprite: 'creature:calf', stage: { lasts: GROWS_UP, into: 'actor/creature/animal/cow' }, props: { hp: 5, maxHp: 5, atk: 0, speed: 6 }, makeup: [{ type: 'item/food/meat/raw', count: 1 }] }),
+   P('actor/creature/animal/chick', 'chick', '小鸡', { tags: ['bird', 'feathered', 'young'], sprite: 'creature:chick', stage: { lasts: GROWS_UP, into: 'actor/creature/animal/chicken' }, props: { hp: 2, maxHp: 2, atk: 0, speed: 4 }, makeup: [{ type: 'item/material/feather', count: 1 }] }),
+@@ -335,6 +337,14 @@ const actorTypes: TypeDef[] = [
+   P('actor/creature/crab', 'giant crab', '巨蟹', { tags: ['shelled', 'watery'], sprite: 'creature:crab', props: { hp: 20, maxHp: 20, atk: 4, def: 3, speed: 7 } }),
+ ]
+ 
++/** What kind of crop each vegetable is (a farmer's specialty: life.ts). */
++const CROP_KIND: Record<string, string> = {
++  carrot: 'root', turnip: 'root', parsnip: 'root', potato: 'root', radish: 'root',
++  pumpkin: 'gourd', melon: 'gourd', cauliflower: 'gourd',
++  blueberry: 'berry', strawberry: 'berry',
++  tomato: 'fruit', corn: 'fruit', pepper: 'fruit', eggplant: 'fruit',
++}
++
+ /** A crop: sprout → young → ripe, siblings under one plant that names its yield and seed. */
+ function crop(id: string, en: string, zh: string, yieldType: string, young: [string, string], ripe: [string, string], ripeTags: string[] = [], tags: string[] = []): TypeDef[] {
+   const base = `fixture/crop/${id}`
+@@ -422,8 +432,12 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/tent', 'tent', '帐篷', ['cloth', 'flammable', 'shelter', 'opaque'], { solid: true, footprint: [3, 3] }),
+   F('fixture/sign/noticeboard', 'notice board', '布告栏', ['paper']),
+   F('fixture/craft', 'workstation', '工作台', [], { solid: true }),
+-  F('fixture/craft/anvil', 'anvil', '铁砧', ['metal', 'conductive', 'surface']),
+-  F('fixture/craft/forge', 'forge', '熔炉', ['stone', 'lightable', 'cookware']),
++  // the smith's stations (content life.ts): ore smelted at a forge, ingots worked on an anvil; a smith who has learned to
++  // build them (Forge Builder) can raise the portable kind at home
++  F('fixture/craft/anvil', 'anvil', '铁砧', ['metal', 'conductive', 'surface', 'station:anvil']),
++  F('fixture/craft/anvil/smith', 'smith\'s anvil', '铁匠砧', ['portable'], { sprite: 'fixture:anvil' }),
++  F('fixture/craft/forge', 'forge', '熔炉', ['stone', 'lightable', 'cookware', 'station:forge']),
++  F('fixture/craft/forge/smith', 'smith\'s forge', '铁匠炉', ['portable'], { sprite: 'fixture:forge' }),
+   F('fixture/craft/cauldron', 'cauldron', '坩埚', ['metal', 'conductive', 'lightable', 'cookware']),
+   F('fixture/craft/loom', 'loom', '织布机', ['wooden', 'flammable']),
+   // a station (world-model.md §6.4): what is made at a workbench is made beside one
+@@ -450,10 +464,11 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/nature/boulder', 'boulder', '巨石', ['stone', 'rock', 'mineable'], { props: { material: 'stone', maxHp: 12, hp: 12 }, makeup: [{ type: 'item/material/stone', count: 8 }] }),
+   // the old mine's veins: a pickaxe breaks them like a boulder, into the ore they hold
+   F('fixture/nature/vein', 'ore vein', '矿脉', ['stone', 'rock', 'mineable', 'vein'], { props: { material: 'ore', maxHp: 12, hp: 12 }, makeup: [{ type: 'item/material/stone', count: 2 }] }),
+-  F('fixture/nature/vein/iron', 'iron vein', '铁矿脉', [], { sprite: 'fixture:vein_iron', makeup: [{ type: 'item/material/iron_ore', count: 4 }] }),
+-  F('fixture/nature/vein/coal', 'coal seam', '煤层', [], { sprite: 'fixture:vein_coal', makeup: [{ type: 'item/material/coal', count: 4 }] }),
++  // `ore`: what a prospector gets more of (life.ts mine/vein)
++  F('fixture/nature/vein/iron', 'iron vein', '铁矿脉', [], { sprite: 'fixture:vein_iron', props: { ore: 'item/material/iron_ore' }, makeup: [{ type: 'item/material/iron_ore', count: 4 }] }),
++  F('fixture/nature/vein/coal', 'coal seam', '煤层', [], { sprite: 'fixture:vein_coal', props: { ore: 'item/material/coal' }, makeup: [{ type: 'item/material/coal', count: 4 }] }),
+   // the deep chamber's gold (the Old Mine): what the Held Ground's boundary stones are paid in (haven.ts, widening III)
+-  F('fixture/nature/vein/gold', 'gold vein', '金矿脉', [], { sprite: 'fixture:vein_gold', makeup: [{ type: 'item/material/gold_ore', count: 4 }] }),
++  F('fixture/nature/vein/gold', 'gold vein', '金矿脉', [], { sprite: 'fixture:vein_gold', props: { ore: 'item/material/gold_ore' }, makeup: [{ type: 'item/material/gold_ore', count: 4 }] }),
+   F('fixture/nature/haystack', 'haystack', '干草垛', ['plant', 'flammable', 'dry']),
+   F('fixture/nature/logpile', 'log pile', '柴堆', ['wooden', 'flammable']),
+   F('fixture/nature/logpile/stack', 'firewood', '柴垛', [], { sprite: 'fixture:firewood' }),
+@@ -468,6 +483,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/nature/moss', 'moss', '苔藓', ['plant'], { solid: false }),
+   F('fixture/nature/mushroom_ring', 'mushroom ring', '蘑菇圈', ['plant', 'fungus'], { solid: false }),
+   F('fixture/nature/beehive', 'beehive', '蜂巢', ['wooden', 'flammable', 'bees']),
++  // a bee box one builds (Apiarist, life.ts): honey as a wild hive gives it
++  F('fixture/nature/beehive/box', 'bee box', '蜂箱', ['portable'], { sprite: 'fixture:beehive' }),
+   F('fixture/nature/dead_tree', 'dead tree', '枯树', ['wooden', 'flammable', 'dry', 'tall', 'tree'], { props: { cuts: 0 } }),
+   F('fixture/nature/burrow', 'slime burrow', '史莱姆洞', ['stone', 'cave'], { solid: true, footprint: [3, 3] }),
+   F('fixture/ferry', 'ferry', '渡船', ['wooden', 'flammable'], { solid: true }),
+@@ -475,12 +492,13 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/ferry/raft', 'ferry raft', '渡筏', ['surface']),
+   F('fixture/fence', 'fence', '栅栏', ['wooden', 'flammable', 'turns'], { solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/stick', count: 2 }] }),
+   F('fixture/crop', 'crop', '作物', ['crop', 'plant'], { solid: false, props: { yield: 2 } }),
+-  ...crop('wheat', 'wheat', '麦子', 'item/material/wheat', ['young wheat', '青麦'], ['ripe wheat', '熟麦'], ['dry', 'flammable']),
+-  ...crop('herb', 'herb', '草药', 'item/material/herb', ['herb plant', '草药苗'], ['ripe herbs', '成熟的草药']),
+-  ...crop('berry', 'berry bush', '浆果丛', 'item/food/berries', ['berry bush', '浆果丛'], ['berry bush in fruit', '结果的浆果丛'], [], ['perennial']),
++  // each crop is of a kind (`crop:<kind>`): what a farmer who knows that kind gets more of (content life.ts)
++  ...crop('wheat', 'wheat', '麦子', 'item/material/wheat', ['young wheat', '青麦'], ['ripe wheat', '熟麦'], ['dry', 'flammable'], ['crop:grain']),
++  ...crop('herb', 'herb', '草药', 'item/material/herb', ['herb plant', '草药苗'], ['ripe herbs', '成熟的草药'], [], ['crop:herb']),
++  ...crop('berry', 'berry bush', '浆果丛', 'item/food/berries', ['berry bush', '浆果丛'], ['berry bush in fruit', '结果的浆果丛'], [], ['perennial', 'crop:berry']),
+   ...VEGETABLE_CROPS.flatMap((c) => crop(c.id, c.en.toLowerCase(), c.zh, `item/food/${c.id}`,
+     [`young ${c.en.toLowerCase()}`, `${c.zh}幼株`], [`ripe ${c.en.toLowerCase()}`, `成熟的${c.zh}`],
+-    [], c.perennial ? ['perennial'] : [])),
++    [], [...(c.perennial ? ['perennial'] : []), `crop:${CROP_KIND[c.id] ?? 'fruit'}`])),
+   F('fixture/crop/oak', 'oak', '橡树', [], { props: { seedType: 'item/seed/acorn' } }),
+   F('fixture/crop/oak/sapling', 'oak sapling', '橡树苗', ['sapling'], { sprite: 'fixture:oak_sapling', stage: GROWS_INTO_TREE }),
+   F('fixture/build', 'unfinished work', '半成品', ['unfinished'], { solid: true }),
+diff --git a/packages/content/src/recipes.ts b/packages/content/src/recipes.ts
+index 2086129d..9aed6300 100644
+--- a/packages/content/src/recipes.ts
++++ b/packages/content/src/recipes.ts
+@@ -6,8 +6,9 @@
+ import { OntologyIndex, deriveRecipes, type Recipe } from '@lsw/engine'
+ import { buildOntology } from './ontology.ts'
+ import { SHOP_RECIPES } from './homestead.ts'
++import { LIFE_RECIPES, LIFE_SELLS } from './life.ts'
+ 
+ /** What is made, and (the homestead's stall) what is bought and sold there. */
+-export const RECIPES: Recipe[] = [...deriveRecipes(new OntologyIndex(buildOntology())), ...SHOP_RECIPES]
++export const RECIPES: Recipe[] = [...deriveRecipes(new OntologyIndex(buildOntology())), ...LIFE_RECIPES, ...SHOP_RECIPES, ...LIFE_SELLS]
+ 
+ export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]))
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 846e7ebe..7805ba31 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -6,6 +6,7 @@
+ // undefined is the Mod port's.
+ 
+ import { HOMESTEAD_RULES } from './homestead.ts'
++import { LIFE_RULES } from './life.ts'
+ import { HUNGRY_BELOW, type Amount, type Cond, type Effect, type Text, type EmitTo, type Impulse, type PropValue, type RoleName, type RoleRef, type Rule, type Selector, type Tree } from '@lsw/engine'
+ 
+ const rule = (r: Omit<Rule, 'source'>): Rule => ({ ...r, source: { origin: 'base' } })
+@@ -586,7 +587,12 @@ const INSTRUMENTS: Rule[] = [
+     on: 'act/use',
+     tree: IF(
+       { same: ['actor', 'target'] },
+-      AS(L('Eat {instrument}', '吃掉{instrument}'), ASK(L('Eat {instrument}?', '要吃掉{instrument}吗？'), emit('restore', 'actor', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), emit('restore', 'actor', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), vfx('heal', 'actor'), log('You eat {host}.', '你吃掉了{host}。'), { op: 'destroy' })),
++      // (a Herbalist draws twice the good from it: life.ts)
++      IF(
++        tag('actor', 'skill:herbalist'),
++        AS(L('Eat {instrument}', '吃掉{instrument}'), ASK(L('Eat {instrument}?', '要吃掉{instrument}吗？'), emit('restore', 'actor', { which: 'hp', amount: { prop: 'heal', of: 'host', mul: 2, add: 2 } }), emit('restore', 'actor', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), vfx('heal', 'actor'), log('You eat {host}, and know what it is good for.', '你吃下{host}，你很清楚它的药效。'), { op: 'destroy' })),
++        AS(L('Eat {instrument}', '吃掉{instrument}'), ASK(L('Eat {instrument}?', '要吃掉{instrument}吗？'), emit('restore', 'actor', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), emit('restore', 'actor', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), vfx('heal', 'actor'), log('You eat {host}.', '你吃掉了{host}。'), { op: 'destroy' })),
++      ),
+       IF(is('target', FEEDS), AS(L('Give {instrument} to {target}', '给{target}吃{instrument}'), DO(emit('restore', 'target', { which: 'hp', amount: { prop: 'heal', of: 'host', add: 1 } }), emit('restore', 'target', { which: 'hunger', amount: { prop: 'food', of: 'host' } }), vfx('heal', 'target'), log('You give {target} {host}.', '你给{target}吃了{host}。'), { op: 'destroy' })), 'inherit'),
+     ),
+   }),
+@@ -700,7 +706,12 @@ const INSTRUMENTS: Rule[] = [
+       doc: `A ${t.slice(5)} works what it is used on: a blow with a ${edge} edge.`,
+       host: { tags: [t] },
+       on: 'act/use',
+-      tree: IF(any({ same: ['actor', 'target'] }, is('target', PERSON)), 'inherit', DO(emit('strike', 'target', { power: POWER, edge, ...WOUND }))),
++      tree: IF(
++        any({ same: ['actor', 'target'] }, is('target', PERSON)),
++        'inherit',
++        // (a Heavy Pick strikes half again as hard: life.ts)
++        t === 'tool:pickaxe' ? IF(tag('actor', 'skill:heavy-pick'), DO(emit('strike', 'target', { power: { param: 'power', mul: 1.5 }, edge, ...WOUND })), DO(emit('strike', 'target', { power: POWER, edge, ...WOUND }))) : DO(emit('strike', 'target', { power: POWER, edge, ...WOUND })),
++      ),
+     }),
+   ),
+   ...(['key', 'writing', 'tool:fishing'] as const).map((t) =>
+@@ -850,7 +861,8 @@ const PLACING: Rule[] = [
+ 
+ const LIVING_TREE: Selector = { type: 'tile', tags: ['tree', 'flammable'] }
+ const STUMP: Selector = { type: 'tile/stump' }
+-const FELL: Effect[] = [remove('notched'), { op: 'transform', into: 'tile/stump' }, { op: 'spawn', type: 'item/material/log', at: 'host', count: 2 }, { op: 'spawn', type: 'item/material/stick', at: 'host' }, vfx('leaves'), log('Timber!', '树倒了！')]
++// (two logs and a stick — more by what the feller's skills grant: Timber Master, Forester; content life.ts)
++const FELL: Effect[] = [remove('notched'), { op: 'transform', into: 'tile/stump' }, { op: 'spawn', type: 'item/material/log', at: 'host', count: { prop: 'fellLogs', of: 'actor', add: 2 } }, { op: 'spawn', type: 'item/material/stick', at: 'host', count: { prop: 'fellSticks', of: 'actor', add: 1 } }, { op: 'spawn', type: 'item/seed/acorn', at: 'host', count: { prop: 'fellAcorns', of: 'actor' } }, vfx('leaves'), log('Timber!', '树倒了！')]
+ 
+ const GROUND: Rule[] = [
+   rule({
+@@ -859,7 +871,8 @@ const GROUND: Rule[] = [
+     doc: 'An axe on a living tree bites into it: it loses durability (as any blow) and shows a notch, which heals if the tree is left alone.',
+     host: LIVING_TREE,
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:axe'), DO({ op: 'hurt', amount: POWER, blow: true }, add('notched'), vfx('leaves'), log('The axe bites into {host}.', '斧头砍进了{host}。')), 'inherit'),
++    // (a Sharp Axe bites half again as deep: life.ts)
++    tree: IF(tag('instrument', 'tool:axe'), IF(tag('actor', 'skill:sharp-axe'), DO({ op: 'hurt', amount: { param: 'power', mul: 1.5 }, blow: true }, add('notched'), vfx('leaves'), log('The axe bites deep into {host}.', '斧头深深砍进了{host}。')), DO({ op: 'hurt', amount: POWER, blow: true }, add('notched'), vfx('leaves'), log('The axe bites into {host}.', '斧头砍进了{host}。'))), 'inherit'),
+   }),
+   rule({
+     id: 'wood/heal',
+@@ -907,7 +920,8 @@ const GROUND: Rule[] = [
+     host: { type: 'item/material/log' },
+     on: 'impulse/strike',
+     // the two planks pop out (the magnet takes them in), as anything a rule drops
+-    tree: IF(tag('instrument', 'tool:axe'), DO(log('You split the log into planks.', '你把木头劈成了木板。'), { op: 'spawn', type: 'item/material/plank', at: 'tileOf:host' }, { op: 'spawn', type: 'item/material/plank', at: 'tileOf:host' }, vfx('dust'), { op: 'destroy' })),
++    // (a Carpenter gets more: life.ts)
++    tree: IF(tag('instrument', 'tool:axe'), DO(log('You split the log into planks.', '你把木头劈成了木板。'), { op: 'spawn', type: 'item/material/plank', at: 'tileOf:host', count: { prop: 'splitPlanks', of: 'actor', add: 2 } }, vfx('dust'), { op: 'destroy' })),
+   }),
+   rule({
+     id: 'farm/till',
+@@ -915,7 +929,8 @@ const GROUND: Rule[] = [
+     doc: 'A hoe turns diggable ground into farmland.',
+     host: { type: 'tile', tags: ['diggable'] },
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:hoe'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'))),
++    // (a Wide Hoe tills the diggable ground around too: life.ts farm/tilled)
++    tree: IF(tag('instrument', 'tool:hoe'), IF(tag('actor', 'skill:wide-hoe'), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust'), emit('notify', { area: { radius: 1 } }, { what: 'till' }, { filter: { type: 'tile', tags: ['diggable'] } })), DO({ op: 'transform', into: 'tile/farmland' }, vfx('dust')))),
+   }),
+   rule({
+     id: 'core/fish',
+@@ -928,10 +943,19 @@ const GROUND: Rule[] = [
+       IF(
+         has('host', 'stirred'),
+         DO(vfx('splash'), log('The water is stirred up. Let it settle.', '水被搅浑了，等它静下来。')),
++        // (an Angler's bite more often; a Bait Saver keeps the bait half the times it is taken clean: life.ts)
+         IF(
+           { prop: { role: 'instrument', key: 'bait', cmp: { gt: 0 } } },
+-          IF({ chance: 0.7 }, CATCH(true), DO(add('stirred'), emit('notify', 'instrument', { what: 'cast' }), vfx('splash'), log('The bait is taken clean. Nothing.', '鱼饵被啃光了。什么也没钓到。'))),
+-          IF({ chance: 0.35 }, CATCH(false), DO(add('stirred'), vfx('splash'), log('The float bobs. Nothing bites — yet.', '浮漂晃了晃。还没咬钩。'))),
++          IF(
++            any({ chance: 0.7 }, all(tag('actor', 'skill:angler'), { chance: 0.5 })),
++            CATCH(true),
++            IF(
++              all(tag('actor', 'skill:bait-saver'), { chance: 0.5 }),
++              DO(add('stirred'), vfx('splash'), log('Nothing bites — but the bait is still on the hook.', '没有咬钩——但鱼饵还挂在钩上。')),
++              DO(add('stirred'), emit('notify', 'instrument', { what: 'cast' }), vfx('splash'), log('The bait is taken clean. Nothing.', '鱼饵被啃光了。什么也没钓到。')),
++            ),
++          ),
++          IF(any({ chance: 0.35 }, all(tag('actor', 'skill:angler'), { chance: 0.23 })), CATCH(false), DO(add('stirred'), vfx('splash'), log('The float bobs. Nothing bites — yet.', '浮漂晃了晃。还没咬钩。'))),
+         ),
+       ),
+     ),
+@@ -1295,12 +1319,8 @@ const BUILD: Rule[] = [
+ const CROP: Selector = { type: 'fixture', tags: ['crop'] }
+ const GROWING: Selector = { type: 'fixture', tags: ['crop', 'growing'] }
+ const NOTHING_GROWS: Cond = { count: { role: 'target', in: 'tile', match: { tags: ['crop'] }, cmp: { eq: 0 } } }
+-const harvested: Effect[] = [
+-  { op: 'spawn', type: '@prop:host.yieldType', at: 'tileOf:host', count: { prop: 'yield', of: 'host' } },
+-  { op: 'spawn', type: '@prop:host.seedType', at: 'tileOf:host', count: 2 },
+-]
+ const picked: Effect[] = [
+-  { op: 'spawn', type: '@prop:host.yieldType', at: 'other', into: 'hand' },
++  { op: 'spawn', type: '@prop:host.yieldType', at: 'other', into: 'hand', count: { prop: 'pick', of: 'actor', add: 1 } },
+   { op: 'spawn', type: '@prop:host.seedType', at: 'tileOf:host' },
+ ]
+ /** A perennial goes back to its young stage, its fertilizer spent. */
+@@ -1312,18 +1332,64 @@ const regrow: Effect[] = [{ op: 'transform', into: '@prop:regrowType' }, remove(
+  * A baited cast is spent (the rod is told).
+  */
+ function CATCH(baited: boolean): Tree {
+-  const caught = (type: string, en: string, zh: string): Tree => DO(add('stirred'), { op: 'spawn', type, at: 'actor', into: 'contents' }, ...(baited ? [emit('notify', 'instrument', { what: 'cast' })] : []), vfx('splash'), log(en, zh))
+-  return IF(all({ hour: { from: 5, to: 8 } }, { chance: 0.03 }), caught('item/food/fish/dawnscale', 'The line glows as it comes up — a Dawnscale, scales like the first morning!', '鱼线出水时在发光——是晨鳞鱼，鳞片像第一个清晨！'),
+-    IF({ chance: 0.06 }, caught('item/food/fish/carp', 'Gold flashes in the water — a golden carp!', '水里闪过一道金光——是金鳞鲤！'),
++  // (a Master Angler brings up a fish more with every catch; a Lucky Catch finds the rare ones twice as often; a Deep
++  // Fisher finds pike in any water: life.ts)
++  const caught = (type: string, en: string, zh: string): Tree => DO(add('stirred'), { op: 'spawn', type, at: 'actor', into: 'contents' }, { op: 'spawn', type: 'item/food/fish/raw', at: 'actor', into: 'contents', count: { prop: 'fishExtra', of: 'actor' } }, ...(baited ? [emit('notify', 'instrument', { what: 'cast' })] : []), vfx('splash'), log(en, zh))
++  const lucky = (p: number): Cond => any({ chance: p }, all(tag('actor', 'skill:lucky-catch'), { chance: p }))
++  return IF(all({ hour: { from: 5, to: 8 } }, lucky(0.03)), caught('item/food/fish/dawnscale', 'The line glows as it comes up — a Dawnscale, scales like the first morning!', '鱼线出水时在发光——是晨鳞鱼，鳞片像第一个清晨！'),
++    IF(lucky(0.06), caught('item/food/fish/carp', 'Gold flashes in the water — a golden carp!', '水里闪过一道金光——是金鳞鲤！'),
+       IF({ chance: 0.08 }, caught('item/misc/old_boot', 'Something heavy... an old boot.', '沉甸甸的……是一只旧靴子。'),
+         IF(all({ weather: ['rain', 'storm'] }, { chance: 0.4 }), caught('item/food/fish/catfish', 'A whiskered head out of the rain — a catfish!', '雨里钻出一个长胡子的脑袋——是鲶鱼！'),
+           IF(all({ hour: { from: 20, to: 5 } }, { chance: 0.45 }), caught('item/food/fish/eel', 'It writhes on the line in the dark — an eel!', '黑暗里它在鱼线上扭动——是鳗鱼！'),
+-            IF(all(is('host', { type: 'tile/deepwater' }), { chance: 0.45 }), caught('item/food/fish/pike', 'Long and toothy, from the deep — a pike!', '又长又多牙，从深水里来——是狗鱼！'),
++            IF(all(any(is('host', { type: 'tile/deepwater' }), tag('actor', 'skill:deep-fisher')), { chance: 0.45 }), caught('item/food/fish/pike', 'Long and toothy, from the deep — a pike!', '又长又多牙，从深水里来——是狗鱼！'),
+               IF(all({ hour: { from: 6, to: 19 } }, { chance: 0.45 }), caught('item/food/fish/sunfish', 'A bright little sunfish!', '一条亮闪闪的太阳鱼！'),
+                 IF({ chance: 0.45 }, caught('item/food/fish/perch', 'A striped perch!', '一条带条纹的河鲈！'),
+                   caught('item/food/fish/raw', 'A tug — you reel in a fish!', '一沉——你拉上来一条鱼！')))))))))
+ }
+ 
++/** A crop watered: its status (twice as long for Irrigation), and the crops around told (a Sprinkler's). */
++function WATER(): Tree {
++  const around = emit('notify', { area: { radius: 1 } }, { what: 'water' }, { filter: { ...GROWING, notStatus: ['watered'] } })
++  const watered = (long: boolean, wide: boolean) => DO(add('watered', long ? 2400 : undefined), ...(wide ? [around] : []), vfx('splash'), log('You water {host}.', '你给{host}浇了水。'))
++  const wide = (long: boolean) => IF(tag('actor', 'skill:sprinkler'), watered(long, true), watered(long, false))
++  return IF(tag('actor', 'skill:irrigation'), wide(true), wide(false))
++}
++
++/**
++ * Harvesting a ripe crop with a sickle (farm/harvest, and one rule for each kind of crop: a farmer who knows that kind
++ * gets more of it): its yield, more for Bountiful (harvest) and the kind's skill (`harvest:<kind>`), and seeds (more for
++ * Farmer); a Golden Harvest now and then twice over; a perennial grows back — keeping its fertilizer and yield for a
++ * Perennial Keeper (content life.ts).
++ */
++function HARVEST(kind?: string): Tree {
++  const yieldOf: Effect[] = [
++    { op: 'spawn', type: '@prop:host.yieldType', at: 'tileOf:host', count: { prop: 'yield', of: 'host' } },
++    { op: 'spawn', type: '@prop:host.yieldType', at: 'tileOf:host', count: { prop: 'harvest', of: 'actor' } },
++    ...(kind ? [{ op: 'spawn', type: '@prop:host.yieldType', at: 'tileOf:host', count: { prop: `harvest:${kind}`, of: 'actor' } } as Effect] : []),
++    { op: 'spawn', type: '@prop:host.seedType', at: 'tileOf:host', count: { prop: 'seeds', of: 'actor', add: 2 } },
++  ]
++  const twice: Effect[] = [{ op: 'spawn', type: '@prop:host.yieldType', at: 'tileOf:host', count: { prop: 'yield', of: 'host' } }, log('A golden harvest — twice over!', '金色丰收——收成翻倍！')]
++  const after = (golden: boolean): Tree =>
++    IF(
++      tag('host', 'perennial'),
++      IF(tag('actor', 'skill:perennial-keeper'), DO(...yieldOf, ...(golden ? twice : []), log('You harvest {host}.', '你收割了{host}。'), { op: 'transform', into: '@prop:regrowType' }, vfx('leaves')), DO(...yieldOf, ...(golden ? twice : []), log('You harvest {host}.', '你收割了{host}。'), ...regrow, vfx('leaves'))),
++      DO(...yieldOf, ...(golden ? twice : []), log('You harvest {host}.', '你收割了{host}。'), vfx('leaves', 'tileOf:host'), { op: 'destroy' }),
++    )
++  return IF(all(tag('actor', 'skill:golden-harvest'), { chance: 0.15 }), after(true), after(false))
++}
++/** The harvest of whatever kind the crop is (one rule, farm/harvest: the kind decides which farmer's skill adds more). */
++function HARVEST_ANY(): Tree {
++  const kinds = (i: number): Tree => (i < CROP_KINDS.length ? IF(tag('host', `crop:${CROP_KINDS[i]}`), HARVEST(CROP_KINDS[i]), kinds(i + 1)) : HARVEST())
++  return IF(tag('instrument', 'tool:sickle'), kinds(0))
++}
++/** Picking a ripe crop by hand: one (two for Green Fingers) and a seed; a perennial grows back (as harvesting). */
++function PICK(): Tree {
++  const keep = (perennial: boolean): Tree => (perennial ? IF(tag('actor', 'skill:perennial-keeper'), DO(...picked, log('You pick {host}.', '你摘下了{host}。'), { op: 'transform', into: '@prop:regrowType' }, vfx('leaves')), DO(...picked, log('You pick {host}.', '你摘下了{host}。'), ...regrow, vfx('leaves'))) : DO(...picked, log('You pick {host}.', '你摘下了{host}。'), vfx('leaves', 'tileOf:host'), { op: 'destroy' }))
++  return IF(tag('host', 'perennial'), keep(true), keep(false))
++}
++/** The kinds of crop a farmer may know best (life.ts; ontology.ts crop:<kind>). */
++const CROP_KINDS = ['grain', 'herb', 'berry', 'root', 'gourd', 'fruit'] as const
++
+ const FARM: Rule[] = [
+   ...useOrPut.map((on) =>
+     rule({
+@@ -1351,7 +1417,8 @@ const FARM: Rule[] = [
+     doc: 'Water on a growing crop waters it (two hours later it grows a stage).',
+     host: GROWING,
+     on: 'impulse/element',
+-    tree: IF(all(param('element', 'water'), not(has('host', 'watered'))), DO(add('watered'), vfx('splash'), log('You water {host}.', '你给{host}浇了水。')), 'inherit'),
++    // (Irrigation: the water stays twice as long; a Sprinkler waters the growing crops around too: life.ts farm/watered)
++    tree: IF(all(param('element', 'water'), not(has('host', 'watered'))), WATER(), 'inherit'),
+   }),
+   ...useOrPut.map((on) =>
+     rule({
+@@ -1383,8 +1450,9 @@ const FARM: Rule[] = [
+       all(any(param('substance', 'ash'), param('substance', 'fertilizer')), not(has('host', 'fertilized'))),
+       IF(
+         param('substance', 'ash'),
+-        DO(add('fertilized'), { op: 'addProp', key: 'yield', delta: 1 }, vfx('sparkle'), log('You work ash into the soil.', '你把灰烬翻进了土里。')),
+-        DO(add('fertilized'), { op: 'addProp', key: 'yield', delta: 1 }, vfx('sparkle'), log('You work fertilizer into the soil.', '你把肥料翻进了土里。')),
++        // (Rich Soil: one more again: life.ts)
++        DO(add('fertilized'), { op: 'addProp', key: 'yield', delta: { prop: 'fertilize', of: 'actor', add: 1 } }, vfx('sparkle'), log('You work ash into the soil.', '你把灰烬翻进了土里。')),
++        DO(add('fertilized'), { op: 'addProp', key: 'yield', delta: { prop: 'fertilize', of: 'actor', add: 1 } }, vfx('sparkle'), log('You work fertilizer into the soil.', '你把肥料翻进了土里。')),
+       ),
+       'inherit',
+     ),
+@@ -1392,10 +1460,10 @@ const FARM: Rule[] = [
+   rule({
+     id: 'farm/harvest',
+     label: L('Harvest {target}', '收割{target}'),
+-    doc: 'A sickle harvests a ripe crop: its yield and two seeds (a perennial grows back).',
++    doc: 'A sickle harvests a ripe crop: its yield and two seeds (a perennial grows back); more by the harvester\'s skills — Bountiful, Farmer, the skill of the crop\'s kind (crop:<kind>), Golden Harvest, Perennial Keeper (life.ts).',
+     host: { type: 'fixture', tags: ['crop', 'ripe'] },
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:sickle'), IF(tag('host', 'perennial'), DO(...harvested, log('You harvest {host}.', '你收割了{host}。'), ...regrow, vfx('leaves')), DO(...harvested, log('You harvest {host}.', '你收割了{host}。'), vfx('leaves', 'tileOf:host'), { op: 'destroy' }))),
++    tree: HARVEST_ANY(),
+   }),
+   rule({
+     id: 'farm/pick',
+@@ -1403,7 +1471,7 @@ const FARM: Rule[] = [
+     doc: 'Picking a ripe crop by hand: one of the crop and one seed (a perennial grows back).',
+     host: { type: 'fixture', tags: ['crop', 'ripe'] },
+     on: 'impulse/taken',
+-    tree: IF(tag('host', 'perennial'), DO(...picked, log('You pick {host}.', '你摘下了{host}。'), ...regrow, vfx('leaves')), DO(...picked, log('You pick {host}.', '你摘下了{host}。'), vfx('leaves', 'tileOf:host'), { op: 'destroy' })),
++    tree: PICK(),
+   }),
+   rule({
+     id: 'farm/dig-up',
+@@ -1411,7 +1479,8 @@ const FARM: Rule[] = [
+     doc: 'A shovel lifts a plant and gives back its seed.',
+     host: CROP,
+     on: 'impulse/strike',
+-    tree: IF(tag('instrument', 'tool:shovel'), DO(log('You dig up {host}.', '你挖出了{host}。'), { op: 'transform', into: '@prop:seedType' }, vfx('dust'))),
++    // (a Seed Saver gets two seeds more: life.ts)
++    tree: IF(tag('instrument', 'tool:shovel'), DO(log('You dig up {host}.', '你挖出了{host}。'), { op: 'spawn', type: '@prop:host.seedType', at: 'tileOf:host', count: { prop: 'digSeeds', of: 'actor' } }, { op: 'transform', into: '@prop:seedType' }, vfx('dust'))),
+   }),
+ ]
+ 
+@@ -1636,4 +1705,4 @@ const SITES: Rule[] = [
+   }),
+ ]
+ 
+-export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...BUILDING, ...HOMESTEAD_RULES]
++export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...BUILDING, ...HOMESTEAD_RULES, ...LIFE_RULES]
+diff --git a/packages/content/src/skills.ts b/packages/content/src/skills.ts
+index 4abad026..429fe82d 100644
+--- a/packages/content/src/skills.ts
++++ b/packages/content/src/skills.ts
+@@ -5,6 +5,7 @@
+ 
+ import { Rng, type Entity, type ProfessionDef, type SkillDef } from '@lsw/engine'
+ import { FORM_BY_ID, makeItem } from './items.ts'
++import { LIFE_SKILLS } from './life.ts'
+ 
+ export const SKILL_DIRECTIONS = [
+   { id: 'combat', icon: 'sword', name: { en: 'Combat', zh: '战斗' } },
+@@ -229,7 +230,7 @@ export const PROFESSION_DEEPER: SkillDef[] = [
+   TALENT('elemental-master', 'mage', ['archmage', 'meteor'], 'Elemental Master', '元素大师', 'Capstone: every third skill you cast does not rest.', '终极天赋：每第 3 次施放的技能不进入冷却。', { cost: 2 }),
+ ]
+ 
+-SKILLS.push(...ACTIVE_SKILLS, ...PROFESSION_DEEPER)
++SKILLS.push(...ACTIVE_SKILLS, ...PROFESSION_DEEPER, ...LIFE_SKILLS)
+ 
+ /** A skill book that teaches one active skill (read: used on oneself), named for it: for loot, shops and quests to hand out. */
+ export const skillBook = (id: string): Omit<Entity, 'id' | 'place'> => {
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 848c3c21..62b35d7f 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -836,6 +836,7 @@ export class Controls {
+   canCraft(r: Recipe): boolean {
+     const p = this.w.player
+     const carried = [p.held, ...(p.contents ?? [])].map((id) => this.w.get(id)).filter((e): e is Entity => !!e && !e.frozenBy)
++    if (r.skill && !this.w.hasTag(p, `skill:${r.skill}`)) return false
+     return r.needs.every((n) => this.count(n.type) >= n.count) && (r.tools ?? []).every((tag) => carried.some((e) => this.w.hasTag(e, tag)))
+   }
+ 
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 7dab65c7..958637f2 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -621,6 +621,8 @@ export class EffectRunner {
+       case 'craft': {
+         const r = eng.recipes.get(String(ev.params?.recipe ?? ''))
+         if (!host || !r) return
++        // a recipe a skill teaches is made only by one who knows it
++        if (r.skill && !w.hasTag(host, `skill:${r.skill}`)) return
+         if (!r.needs.every((n) => Number.isSafeInteger(n.count) && n.count > 0)) return
+         const carried = [...(host.contents ?? []), ...(host.held ? [host.held] : [])].map((id) => w.get(id)!).filter(Boolean)
+         if (!r.needs.every((n) => carried.filter((e) => e.type === n.type && !e.frozenBy).length >= n.count)) return
+@@ -651,11 +653,25 @@ export class EffectRunner {
+             w.destroy(e)
+           }
+         }
+-        const quality = qualityFor(w.onto.data, w.num(host, 'level', 1), r.level ?? 1)
+-        const look = r.make.tags || r.make.name ? r.make : madeOf(w.onto.data, w.onto, r.make.type, material, quality)
++        // the quality a maker reaches: their level, and what they know of the station's craft (`craft:<station>`), against
++        // the recipe's; a smith's masterwork or legend now and then lifts it (`<station>:masterwork`, `<station>:vowed`)
++        const station = r.station ?? 'hands'
++        let quality = qualityFor(w.onto.data, w.num(host, 'level', 1) + w.stat(host, `craft:${station}`), r.level ?? 1)
++        const tiers = ['crude', 'common', 'fine', 'masterwork']
++        if (w.stat(host, `${station}:vowed`) > 0 && w.rand() < w.stat(host, `${station}:vowed`)) quality = 'vowed'
++        else if (quality && tiers.includes(quality) && w.stat(host, `${station}:masterwork`) > 0 && w.rand() < w.stat(host, `${station}:masterwork`)) quality = tiers[Math.min(tiers.length - 1, tiers.indexOf(quality) + 1)]
++        const look = structuredClone(r.make.tags || r.make.name ? r.make : madeOf(w.onto.data, w.onto, r.make.type, material, quality))
++        // what the maker's hand adds to what it makes there (a weaponsmith's edge: `<station>:power`, `:def`, `:critChance`)
++        for (const key of ['power', 'def', 'critChance'] as const) {
++          const add = w.stat(host, `${station}:${key}`)
++          const base = look.props?.[key] ?? w.onto.resolve(r.make.type).props[key]
++          if (add && typeof base === 'number') look.props = { ...look.props, [key]: Math.round((base + add) * 100) / 100 }
++        }
++        // how many: the recipe's, times what the maker's stat for it adds (a smelter's, a seller's)
++        const count = Math.max(1, Math.round((r.count ?? 1) * (1 + (r.bonus ? Math.max(0, w.stat(host, r.bonus)) : 0))))
+         let made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(look))
+         eng.touch({ e: made.id })
+-        for (let i = 1; i < (r.count ?? 1); i++) (made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(look))), eng.touch({ e: made.id })
++        for (let i = 1; i < count; i++) (made = w.create(r.make.type, { on: 'inside', holder: host.id }, structuredClone(look))), eng.touch({ e: made.id })
+         const p = w.posOf(host)
+         if (p) w.fx.push({ t: 'pickup', item: made.id, sprite: r.sprite, name: r.name, map: p.map, x: p.x, y: p.y })
+         return
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 956a9e6e..6e7346f6 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -920,6 +920,10 @@ export interface Recipe {
+   count?: number
+   /** A stall's shelf it is sold on (`farm`, `ranch`, `fish`), or `sell`: what the stall buys (the homestead). */
+   group?: string
++  /** A skill its maker must know (a recipe a skill teaches: steel, jewellery). */
++  skill?: string
++  /** A stat of the maker's that makes it give more: so many times more (a smelter's `smelt`, a farmer's `sell:farm`). */
++  bonus?: string
+ }
+ 
+ export interface Portal {
+diff --git a/packages/tools/src/art/skill-life-agriculture.ts b/packages/tools/src/art/skill-life-agriculture.ts
+new file mode 100644
+index 00000000..343247aa
+--- /dev/null
++++ b/packages/tools/src/art/skill-life-agriculture.ts
+@@ -0,0 +1,468 @@
++// The agriculture branch's skill icons (the life tree grown to twenty nodes a branch: tilling, watering, sowing,
++// harvesting, the crops of each kind and their market), 64x64, drawn by code in the look of the active skills' icons
++// (skill-actives.ts): one bold emblem, a dark outline, three or four tones a colour, a few bright accents — in a
++// farm's colours: soil browns, leaf greens, wheat gold, water blue.
++//
++//   npx tsx packages/tools/src/art/skill-life-agriculture.ts
++
++import { Raster, writeAtlas, type Palette } from './raster.ts'
++
++const PAL: Palette = {
++  k: [40, 18, 14, 255],
++  // steel
++  s1: [78, 84, 100, 255], s2: [138, 146, 162, 255], s3: [198, 205, 216, 255], s4: [246, 248, 252, 255],
++  // wood
++  w1: [86, 46, 26, 255], w2: [136, 80, 42, 255], w3: [188, 124, 68, 255],
++  // gold
++  g1: [146, 92, 28, 255], g2: [212, 150, 50, 255], g3: [250, 208, 98, 255], g4: [255, 240, 180, 255],
++  // straw and wheat
++  y1: [156, 112, 40, 255], y2: [214, 170, 70, 255], y3: [242, 210, 118, 255],
++  // red (tomato, strawberry)
++  r1: [116, 28, 30, 255], r2: [196, 50, 40, 255], r3: [240, 104, 74, 255], r4: [255, 190, 160, 255],
++  // orange (carrot, pumpkin)
++  o1: [168, 72, 22, 255], o2: [228, 120, 36, 255], o3: [252, 172, 76, 255],
++  // leaf green
++  l1: [34, 92, 40, 255], l2: [70, 150, 56, 255], l3: [132, 200, 82, 255], l4: [206, 240, 150, 255],
++  // soil
++  e1: [58, 36, 24, 255], e2: [96, 62, 38, 255], e3: [140, 96, 60, 255],
++  // water
++  i1: [40, 90, 160, 255], i2: [82, 150, 220, 255], i3: [160, 210, 246, 255], i4: [236, 250, 255, 255],
++  // purple (eggplant, blueberry)
++  v1: [52, 30, 84, 255], v2: [98, 60, 150, 255], v3: [150, 110, 206, 255],
++  // potato and seeds
++  u1: [120, 86, 50, 255], u2: [176, 134, 84, 255], u3: [216, 180, 122, 255],
++  // cloth (pouch, packets)
++  c1: [120, 96, 70, 255], c2: [182, 156, 118, 255], c3: [230, 214, 178, 255],
++  // skin
++  n1: [150, 90, 60, 255], n2: [204, 140, 100, 255], n3: [236, 184, 144, 255],
++}
++
++const S = 64
++type P = [number, number]
++type Ramp = [string, string, string, string?]
++
++const thick = (r: Raster, a: P, b: P, c: string, w: number) => r.line(a[0], a[1], b[0], b[1], c, w)
++
++function ball(r: Raster, cx: number, cy: number, rx: number, ramp: Ramp, ry = rx): void {
++  r.ellipse(cx, cy, rx, ry, ramp[0])
++  r.ellipse(cx - rx * 0.12, cy - ry * 0.12, rx * 0.82, ry * 0.82, ramp[1])
++  r.ellipse(cx - rx * 0.3, cy - ry * 0.3, rx * 0.5, ry * 0.5, ramp[2])
++  if (ramp[3]) r.ellipse(cx - rx * 0.42, cy - ry * 0.42, Math.max(1, rx * 0.18), Math.max(1, ry * 0.18), ramp[3])
++}
++
++function arc(r: Raster, cx: number, cy: number, rad: number, a0: number, a1: number, c: string, w = 1): void {
++  const steps = Math.max(8, Math.ceil(Math.abs(a1 - a0) * rad * 0.05))
++  let prev: P | undefined
++  for (let i = 0; i <= steps; i++) {
++    const a = ((a0 + ((a1 - a0) * i) / steps) * Math.PI) / 180
++    const p: P = [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]
++    if (prev) thick(r, prev, p, c, w)
++    prev = p
++  }
++}
++
++function sparkle(r: Raster, x: number, y: number, s: number, c: string, core = c): void {
++  r.line(x - s, y, x + s, y, c)
++  r.line(x, y - s, x, y + s, c)
++  r.set(x, y, core)
++}
++
++/** A leaf: a pointed ellipse along a direction, a vein down its middle. */
++function leaf(r: Raster, a: P, b: P, w: number, ramp: Ramp = ['l1', 'l2', 'l3']): void {
++  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
++  const d: P = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]
++  const n: P = [-d[1], d[0]]
++  const at = (t: number, o: number): P => [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o]
++  r.poly([a, at(len * 0.3, w), at(len * 0.65, w * 0.8), b, at(len * 0.65, -w * 0.8), at(len * 0.3, -w)], ramp[1])
++  r.poly([at(len * 0.2, w * 0.2), at(len * 0.35, w * 0.9), at(len * 0.6, w * 0.7), at(len * 0.85, w * 0.1)], ramp[2])
++  thick(r, a, at(len * 0.85, 0), ramp[0], 1)
++}
++
++/** A sprout: a stem and two small leaves. */
++function sprout(r: Raster, x: number, y: number, s = 1): void {
++  thick(r, [x, y], [x, y - 7 * s], 'l1', 1)
++  leaf(r, [x, y - 6 * s], [x - 6 * s, y - 10 * s], 2.2 * s)
++  leaf(r, [x, y - 7 * s], [x + 6 * s, y - 12 * s], 2.2 * s)
++}
++
++/** A wheat ear: a bare stalk, then a head of plump kernels in pairs along it, an awn at the tip. */
++function ear(r: Raster, base: P, tip: P, ramp: Ramp = ['y1', 'y2', 'y3'], head = 0.42): void {
++  const len = Math.hypot(tip[0] - base[0], tip[1] - base[1])
++  const d: P = [(tip[0] - base[0]) / len, (tip[1] - base[1]) / len]
++  const n: P = [-d[1], d[0]]
++  const start = len * (1 - head)
++  thick(r, base, [base[0] + d[0] * start, base[1] + d[1] * start], ramp[0], 1)
++  let side = 1
++  for (let t = start; t < len - 1; t += 2.6) {
++    const c: P = [base[0] + d[0] * t + n[0] * side * 1.6, base[1] + d[1] * t + n[1] * side * 1.6]
++    r.ellipse(c[0], c[1], 1.7, 1.7, ramp[0])
++    r.ellipse(c[0] - 0.3, c[1] - 0.3, 1.2, 1.2, ramp[1])
++    r.set(c[0] - 0.6, c[1] - 0.6, ramp[2])
++    side = -side
++  }
++  r.line(tip[0], tip[1], tip[0] + d[0] * 4, tip[1] + d[1] * 4, ramp[0])
++}
++
++/** A sheaf: stalks bound together low, the ears fanning out wide above the band. */
++function sheaf(r: Raster, cx: number, cy: number, ramp: Ramp, h = 30): void {
++  const base: P = [cx, cy + h * 0.5]
++  const band: P = [cx, cy + h * 0.12]
++  const tips: P[] = [-50, -28, -9, 9, 28, 50].map((a) => {
++    const rad = ((a - 90) * Math.PI) / 180
++    return [band[0] + Math.cos(rad) * h * 0.62, band[1] + Math.sin(rad) * h * 0.62]
++  })
++  // the bound stalks below the band
++  for (const dx of [-4, -2, 0, 2, 4]) thick(r, [band[0] + dx * 0.5, band[1]], [base[0] + dx, base[1]], ramp[0], 1)
++  for (const t of tips) ear(r, band, t, ramp, 0.55)
++  r.rect(cx - 4, band[1] - 1, 9, 4, 'w2')
++  r.rect(cx - 4, band[1] - 1, 9, 1, 'w3')
++}
++
++function tomato(r: Raster, x: number, y: number, s: number): void {
++  ball(r, x, y, s, ['r1', 'r2', 'r3', 'r4'], s * 0.88)
++  for (const a of [-60, -100, -140, -20]) {
++    const rad = (a * Math.PI) / 180
++    thick(r, [x, y - s * 0.75], [x + Math.cos(rad) * s * 0.55, y - s * 0.75 + Math.sin(rad) * s * 0.35], 'l2', 1)
++  }
++  r.set(x, y - s - 1, 'l1')
++}
++
++function carrot(r: Raster, a: P, b: P, w: number): void {
++  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
++  const d: P = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]
++  const n: P = [-d[1], d[0]]
++  r.poly([[a[0] + n[0] * w, a[1] + n[1] * w], b, [a[0] - n[0] * w, a[1] - n[1] * w]], 'o2')
++  thick(r, [a[0] + n[0] * w * 0.4, a[1] + n[1] * w * 0.4], [b[0] - d[0] * 3, b[1] - d[1] * 3], 'o3', 1)
++  for (let t = 5; t < len - 4; t += 5) r.line(a[0] + d[0] * t + n[0] * w * 0.5, a[1] + d[1] * t + n[1] * w * 0.5, a[0] + d[0] * t + n[0] * w * 0.1, a[1] + d[1] * t + n[1] * w * 0.1, 'o1')
++  leaf(r, a, [a[0] - d[0] * 9 + n[0] * 4, a[1] - d[1] * 9 + n[1] * 4], 1.6)
++  leaf(r, a, [a[0] - d[0] * 10 - n[0] * 3, a[1] - d[1] * 10 - n[1] * 3], 1.6)
++}
++
++function potato(r: Raster, x: number, y: number, s: number): void {
++  ball(r, x, y, s, ['u1', 'u2', 'u3'], s * 0.75)
++  for (const [dx, dy] of [[-0.3, 0.1], [0.25, -0.15], [0.4, 0.3]]) r.set(x + dx * s, y + dy * s, 'u1')
++}
++
++function pumpkin(r: Raster, x: number, y: number, s: number): void {
++  for (const dx of [-0.55, 0.55]) ball(r, x + dx * s, y, s * 0.6, ['o1', 'o2', 'o3'], s * 0.82)
++  ball(r, x, y, s * 0.62, ['o1', 'o2', 'o3'], s * 0.86)
++  r.line(x - s * 0.3, y - s * 0.5, x - s * 0.3, y + s * 0.6, 'o1')
++  r.line(x + s * 0.3, y - s * 0.5, x + s * 0.3, y + s * 0.6, 'o1')
++  thick(r, [x, y - s * 0.75], [x + 2, y - s * 1.15], 'w2', 2)
++  leaf(r, [x + 1, y - s * 0.85], [x + s * 0.8, y - s * 1.2], 2.4)
++}
++
++function eggplant(r: Raster, x: number, y: number, s: number): void {
++  ball(r, x, y + s * 0.25, s * 0.7, ['v1', 'v2', 'v3'], s)
++  ball(r, x - s * 0.15, y - s * 0.5, s * 0.45, ['v1', 'v2', 'v3'], s * 0.5)
++  r.poly([[x - s * 0.6, y - s * 0.75], [x + s * 0.4, y - s * 0.85], [x - s * 0.1, y - s * 1.15]], 'l2')
++  thick(r, [x - s * 0.1, y - s * 1.1], [x + 1, y - s * 1.5], 'l1', 1)
++}
++
++function pepper(r: Raster, a: P, b: P, w: number): void {
++  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
++  const d: P = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]
++  const n: P = [-d[1], d[0]]
++  const at = (t: number, o: number): P => [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o]
++  r.poly([at(0, w), at(len * 0.6, w * 0.8), b, at(len * 0.6, -w * 0.6), at(0, -w)], 'r2')
++  thick(r, at(2, w * 0.4), at(len * 0.7, w * 0.3), 'r3', 1)
++  thick(r, a, at(-4, 2), 'l2', 2)
++}
++
++function berry(r: Raster, x: number, y: number, s: number, ramp: Ramp): void {
++  ball(r, x, y, s, ramp)
++}
++
++function strawberry(r: Raster, x: number, y: number, s: number): void {
++  r.poly([[x - s, y - s * 0.4], [x + s, y - s * 0.4], [x + s * 0.7, y + s * 0.4], [x, y + s * 1.2], [x - s * 0.7, y + s * 0.4]], 'r2')
++  r.ellipse(x - s * 0.3, y - s * 0.1, s * 0.4, s * 0.35, 'r3')
++  for (const [dx, dy] of [[-0.5, 0], [0.4, 0.1], [0, 0.5], [-0.2, -0.2], [0.5, -0.3]]) r.set(x + dx * s, y + dy * s, 'g3')
++  r.poly([[x - s * 0.8, y - s * 0.5], [x, y - s * 1.1], [x + s * 0.8, y - s * 0.5], [x, y - s * 0.3]], 'l2')
++}
++
++function coin(r: Raster, x: number, y: number, s: number): void {
++  r.ellipse(x, y, s, s, 'g1')
++  r.ellipse(x - 0.5, y - 0.5, s - 1.2, s - 1.2, 'g2')
++  r.ellipse(x - 1, y - 1, s * 0.5, s * 0.5, 'g3')
++  r.line(x - 1, y - s * 0.45, x - 1, y + s * 0.45, 'g1')
++  r.set(x - s * 0.5, y - s * 0.5, 'g4')
++}
++
++function crown(r: Raster, x: number, y: number, w: number): void {
++  r.poly([[x - w, y + 5], [x - w, y - 3], [x - w * 0.5, y + 1], [x, y - 6], [x + w * 0.5, y + 1], [x + w, y - 3], [x + w, y + 5]], 'g2')
++  r.rect(x - w, y + 3, w * 2 + 1, 2, 'g1')
++  r.line(x - w + 1, y - 1, x - w + 1, y + 2, 'g3')
++  for (const dx of [-w, 0, w]) r.ellipse(x + dx, y + (dx === 0 ? -6 : -3), 1.2, 1.2, 'g3')
++  r.set(x, y + 3, 'r3')
++}
++
++/** A tilled furrow seen from above: a long mound with a dark groove. */
++function furrow(r: Raster, x0: number, y: number, x1: number): void {
++  r.rect(x0, y - 2, x1 - x0, 5, 'e2')
++  r.rect(x0, y - 2, x1 - x0, 1, 'e3')
++  r.rect(x0 + 1, y + 1, x1 - x0 - 2, 1, 'e1')
++}
++
++function hoe(r: Raster, top: P, head: P, wide = false): void {
++  thick(r, top, head, 'w2', 2)
++  thick(r, [top[0] + 1, top[1]], [head[0] + 1, head[1] - 1], 'w3', 1)
++  const hw = wide ? 9 : 5
++  r.poly([[head[0] - hw, head[1]], [head[0] + hw, head[1]], [head[0] + hw - 1, head[1] + 6], [head[0] - hw + 1, head[1] + 6]], 's2')
++  r.line(head[0] - hw, head[1], head[0] + hw, head[1], 's3')
++  r.line(head[0] - hw + 1, head[1] + 6, head[0] + hw - 1, head[1] + 6, 's1')
++}
++
++
++function droplet(r: Raster, x: number, y: number, s: number): void {
++  r.ellipse(x, y, s, s * 1.15, 'i1')
++  r.ellipse(x - s * 0.1, y, s * 0.75, s * 0.95, 'i2')
++  r.poly([[x - s * 0.6, y - s * 0.5], [x, y - s * 2.2], [x + s * 0.6, y - s * 0.5]], 'i2')
++  r.set(x - s * 0.35, y - s * 0.3, 'i4')
++}
++
++const out: Record<string, Raster> = {}
++const icon = (id: string, draw: (r: Raster) => void) => {
++  const r = new Raster(S, S)
++  draw(r)
++  out[id] = r
++}
++
++// ---------------------------------------------------------------- the agriculture branch
++
++icon('farmer', (r) => {
++  hoe(r, [46, 54], [18, 22])
++  // the straw hat: a wide brim and a crown, a red band
++  r.ellipse(34, 34, 22, 7, 'y1')
++  r.ellipse(34, 33, 20, 5.5, 'y2')
++  r.ellipse(30, 32, 12, 3, 'y3')
++  r.poly([[22, 32], [24, 18], [34, 14], [44, 18], [46, 32]], 'y2')
++  r.poly([[25, 30], [26, 19], [33, 16], [36, 17], [30, 30]], 'y3')
++  r.rect(23, 26, 23, 4, 'r2')
++  r.rect(23, 26, 23, 1, 'r3')
++  for (let x = 26; x < 44; x += 4) r.set(x, 22, 'y1')
++  r.outline('k')
++})
++
++icon('green-fingers', (r) => {
++  tomato(r, 26, 26, 11)
++  thick(r, [26, 14], [30, 8], 'l1', 1)
++  // a hand from below right, thumb and fingers closing on it
++  r.poly([[34, 58], [36, 40], [40, 34], [52, 32], [56, 38], [54, 50], [48, 58]], 'n2')
++  r.poly([[37, 56], [38, 42], [42, 37], [46, 37], [42, 46], [42, 56]], 'n3')
++  for (const [x, y] of [[40, 34], [45, 32], [50, 32]] as P[]) (r.ellipse(x, y, 2.6, 4, 'n2'), r.set(x - 1, y - 2, 'n3'))
++  r.poly([[33, 42], [30, 36], [33, 33], [37, 38]], 'n2')
++  r.line(41, 44, 49, 44, 'n1')
++  sparkle(r, 11, 12, 2, 'l4')
++  r.outline('k', ['l4'])
++})
++
++icon('bountiful', (r) => {
++  // the basket: a woven bowl, a handle
++  arc(r, 32, 30, 20, 180, 360, 'w2', 2)
++  tomato(r, 22, 28, 7)
++  pumpkin(r, 40, 28, 8)
++  carrot(r, [30, 26], [26, 12], 3)
++  eggplant(r, 32, 30, 6)
++  r.poly([[8, 32], [56, 32], [50, 54], [14, 54]], 'w2')
++  for (let y = 36; y < 54; y += 4) r.line(10 + (y - 32) * 0.12, y, 54 - (y - 32) * 0.12, y, 'w1')
++  for (let x = 14; x < 52; x += 6) r.line(x, 33, x + 1, 53, 'w3')
++  r.rect(8, 31, 49, 3, 'w3')
++  r.outline('k')
++})
++
++icon('rich-soil', (r) => {
++  r.ellipse(32, 46, 24, 10, 'e1')
++  r.ellipse(31, 44, 22, 8, 'e2')
++  r.ellipse(26, 41, 12, 4, 'e3')
++  for (const [x, y] of [[18, 45], [40, 46], [30, 49], [46, 42], [22, 40]] as P[]) r.set(x, y, 'e1')
++  sprout(r, 32, 40, 1.6)
++  sparkle(r, 12, 22, 3, 'g3', 'g4')
++  sparkle(r, 52, 20, 2, 'g3', 'g4')
++  sparkle(r, 48, 32, 2, 'l4')
++  r.outline('k', ['g3', 'g4', 'l4'])
++})
++
++icon('composter', (r) => {
++  // a sack of fertilizer, tied, leaves spilling
++  r.poly([[16, 56], [12, 34], [18, 22], [46, 22], [52, 34], [48, 56]], 'c2')
++  r.poly([[18, 54], [15, 34], [20, 24], [28, 24], [24, 54]], 'c3')
++  r.poly([[22, 22], [26, 14], [38, 14], [42, 22]], 'c1')
++  r.rect(22, 20, 20, 3, 'w1')
++  r.ellipse(32, 40, 9, 9, 'e2')
++  r.ellipse(31, 39, 6, 6, 'e3')
++  leaf(r, [32, 38], [27, 31], 2.4)
++  leaf(r, [32, 38], [38, 32], 2.4)
++  leaf(r, [44, 52], [56, 46], 3)
++  leaf(r, [16, 52], [6, 46], 3, ['l1', 'l2', 'l4'])
++  r.outline('k')
++})
++
++icon('wide-hoe', (r) => {
++  furrow(r, 6, 40, 58)
++  furrow(r, 6, 48, 58)
++  furrow(r, 6, 56, 58)
++  hoe(r, [52, 6], [26, 30], true)
++  r.outline('k')
++})
++
++icon('irrigation', (r) => {
++  furrow(r, 6, 54, 58)
++  // a channel of water running into the soil, a bucket tipping
++  r.rect(30, 48, 26, 4, 'i2')
++  r.rect(30, 48, 26, 1, 'i3')
++  thick(r, [24, 30], [30, 48], 'i2', 3)
++  thick(r, [25, 31], [30, 46], 'i3', 1)
++  droplet(r, 36, 40, 2)
++  droplet(r, 22, 42, 2)
++  r.ellipse(20, 20, 0, 0, 'k')
++  // the bucket, tipped
++  r.poly([[8, 12], [24, 8], [28, 26], [14, 28]], 'w2')
++  r.line(10, 16, 25, 13, 's2')
++  r.line(12, 23, 27, 20, 's2')
++  r.line(9, 13, 14, 27, 'w3')
++  r.ellipse(26, 17, 2.4, 9, 'w1')
++  r.ellipse(26, 17, 1.4, 7, 'i2')
++  arc(r, 16, 18, 10, 120, 240, 's2', 1)
++  r.outline('k')
++})
++
++icon('sprinkler', (r) => {
++  for (const x of [14, 32, 50]) sprout(r, x, 58, 1.1)
++  // a fan of droplets from above
++  for (const [x, y, s] of [[32, 10, 3], [20, 16, 2.6], [44, 16, 2.6], [12, 26, 2.2], [52, 26, 2.2], [26, 28, 2.2], [38, 28, 2.2], [32, 38, 1.8], [18, 38, 1.8], [46, 38, 1.8]] as [number, number, number][]) droplet(r, x, y, s)
++  r.outline('k')
++})
++
++icon('seed-saver', (r) => {
++  // a cloth pouch on its side, seeds spilling out
++  r.poly([[8, 34], [14, 22], [30, 18], [40, 26], [40, 48], [22, 54], [10, 48]], 'c2')
++  r.poly([[12, 34], [16, 25], [26, 22], [22, 46], [14, 46]], 'c3')
++  r.rect(36, 24, 4, 26, 'c1')
++  thick(r, [34, 22], [44, 18], 'w1', 2)
++  thick(r, [36, 30], [46, 34], 'w1', 1)
++  for (const [x, y] of [[46, 40], [50, 46], [44, 48], [54, 52], [48, 54], [56, 44], [42, 54], [52, 38]] as P[]) {
++    r.ellipse(x, y, 2, 1.5, 'u2')
++    r.set(x - 1, y - 1, 'u3')
++  }
++  r.outline('k')
++})
++
++icon('seed-merchant', (r) => {
++  // two seed packets, a picture on each, and a coin
++  const packet = (x: number, y: number, crop: (cx: number, cy: number) => void) => {
++    r.rect(x, y, 18, 26, 'c3')
++    r.rect(x, y, 18, 4, 'c1')
++    r.rect(x + 1, y + 6, 16, 14, 'c2')
++    crop(x + 9, y + 13)
++  }
++  packet(8, 12, (x, y) => carrot(r, [x - 3, y - 4], [x + 3, y + 5], 2.4))
++  packet(26, 18, (x, y) => tomato(r, x, y + 1, 5))
++  coin(r, 50, 46, 8)
++  sparkle(r, 54, 30, 2, 'g4')
++  r.outline('k', ['g4'])
++})
++
++icon('market-gardener', (r) => {
++  // a crate of vegetables and a coin
++  carrot(r, [18, 28], [12, 12], 3)
++  tomato(r, 28, 26, 7)
++  pumpkin(r, 42, 26, 7)
++  r.rect(8, 30, 40, 22, 'w2')
++  for (const y of [36, 44]) r.rect(8, y, 40, 1, 'w1')
++  r.rect(8, 30, 40, 2, 'w3')
++  r.rect(8, 30, 2, 22, 'w3')
++  r.rect(46, 30, 2, 22, 'w1')
++  coin(r, 50, 50, 8)
++  r.outline('k')
++})
++
++icon('perennial-keeper', (r) => {
++  // a berry bush, a circular arrow round it
++  arc(r, 32, 34, 23, 200, 520, 'l3', 2)
++  r.poly([[52, 26], [58, 34], [48, 34]], 'l3')
++  for (const [x, y, s] of [[32, 34, 10], [24, 38, 8], [40, 38, 8], [32, 28, 8]] as [number, number, number][]) ball(r, x, y, s, ['l1', 'l2', 'l3'])
++  for (const [x, y] of [[26, 34], [36, 30], [32, 40], [40, 38], [24, 40]] as P[]) berry(r, x, y, 2.4, ['v1', 'v2', 'v3'])
++  thick(r, [32, 44], [32, 52], 'w2', 2)
++  r.outline('k', ['l3'])
++})
++
++icon('herb-gardener', (r) => {
++  // a little raised bed, three herbs
++  r.rect(8, 44, 48, 12, 'w2')
++  r.rect(8, 44, 48, 2, 'w3')
++  r.rect(10, 46, 44, 3, 'e2')
++  for (const [x, h] of [[18, 22], [32, 28], [46, 20]] as P[]) {
++    thick(r, [x, 46], [x, 46 - h], 'l1', 1)
++    for (let t = 6; t < h; t += 5) {
++      leaf(r, [x, 46 - t], [x - 6, 46 - t - 4], 1.8, ['l1', 'l2', 'l4'])
++      leaf(r, [x, 46 - t - 2], [x + 6, 46 - t - 6], 1.8)
++    }
++  }
++  r.ellipse(32, 18, 2.2, 2.2, 'v3')
++  r.ellipse(46, 26, 1.8, 1.8, 'v3')
++  r.outline('k')
++})
++
++icon('berry-farmer', (r) => {
++  strawberry(r, 42, 38, 11)
++  for (const [x, y] of [[16, 22], [24, 18], [20, 30], [28, 26], [12, 30], [24, 34]] as P[]) berry(r, x, y, 5, ['v1', 'v2', 'v3'])
++  for (const [x, y] of [[16, 22], [24, 18], [20, 30], [28, 26], [12, 30], [24, 34]] as P[]) r.set(x, y - 4, 'v1')
++  leaf(r, [22, 14], [32, 8], 3)
++  r.outline('k')
++})
++
++icon('grain-farmer', (r) => {
++  sheaf(r, 32, 30, ['y1', 'y2', 'y3'], 44)
++  r.outline('k')
++})
++
++icon('root-farmer', (r) => {
++  carrot(r, [22, 16], [36, 54], 6)
++  potato(r, 44, 40, 11)
++  r.outline('k')
++})
++
++icon('gourd-farmer', (r) => {
++  pumpkin(r, 30, 38, 16)
++  thick(r, [44, 24], [54, 14], 'l1', 1)
++  arc(r, 54, 18, 4, 180, 450, 'l2', 1)
++  r.outline('k')
++})
++
++icon('fruit-farmer', (r) => {
++  eggplant(r, 46, 36, 10)
++  pepper(r, [16, 18], [12, 50], 5)
++  tomato(r, 30, 44, 10)
++  r.outline('k')
++})
++
++icon('golden-harvest', (r) => {
++  // a golden sheaf, glowing
++  // a soft ring of light behind it
++  arc(r, 32, 30, 24, 0, 360, 'g3', 2)
++  arc(r, 32, 30, 20, 0, 360, 'g4', 1)
++  for (let a = 0; a < 360; a += 30) {
++    const rad = (a * Math.PI) / 180
++    r.line(32 + Math.cos(rad) * 25, 30 + Math.sin(rad) * 25, 32 + Math.cos(rad) * 28, 30 + Math.sin(rad) * 28, 'g3')
++  }
++  sheaf(r, 32, 30, ['g1', 'g2', 'g3'], 44)
++  sparkle(r, 10, 14, 3, 'g3', 'g4')
++  sparkle(r, 54, 12, 3, 'g3', 'g4')
++  sparkle(r, 52, 50, 2, 'g3', 'g4')
++  sparkle(r, 12, 48, 2, 'g3', 'g4')
++  r.outline('k', ['g3', 'g4', 'y3'])
++})
++
++icon('master-farmer', (r) => {
++  // a sickle crossed with a wheat ear, a gold crown above
++  for (const [dx, dy] of [[-6, 2], [0, 0], [6, 2]] as P[]) ear(r, [18, 58], [38 + dx, 18 + dy], ['y1', 'y2', 'y3'], 0.5)
++  arc(r, 34, 34, 14, 200, 330, 's2', 3)
++  arc(r, 34, 34, 15, 205, 325, 's3', 1)
++  thick(r, [22, 40], [44, 58], 'w2', 3)
++  thick(r, [23, 40], [44, 56], 'w3', 1)
++  crown(r, 32, 10, 12)
++  r.outline('k')
++})
++
++for (const [id, r] of Object.entries(out)) writeAtlas(`Skills/${id}.png`, [[r]], PAL)
++console.log(`${Object.keys(out).length} agriculture skill icons → public/assets/lsw/Skills`)
+diff --git a/packages/tools/src/art/skill-life-gathering.ts b/packages/tools/src/art/skill-life-gathering.ts
+new file mode 100644
+index 00000000..ac483c98
+--- /dev/null
++++ b/packages/tools/src/art/skill-life-gathering.ts
+@@ -0,0 +1,431 @@
++// The gathering branch's skill icons (the life tree grown to twenty nodes a branch: woodcutting, mining, foraging and
++// fishing), 64x64, drawn by code in the look of the other skill icons (skill-actives.ts): one bold emblem, a dark
++// outline, three or four tones a colour, a few bright accents — in the earth's colours, wood, stone, leaf and water.
++//
++//   npx tsx packages/tools/src/art/skill-life-gathering.ts
++
++import { Raster, writeAtlas, type Palette } from './raster.ts'
++
++const PAL: Palette = {
++  k: [40, 18, 14, 255],
++  // steel
++  s1: [78, 84, 100, 255], s2: [138, 146, 162, 255], s3: [198, 205, 216, 255], s4: [246, 248, 252, 255],
++  // wood and bark
++  w1: [86, 46, 26, 255], w2: [136, 80, 42, 255], w3: [188, 124, 68, 255], w4: [226, 176, 112, 255],
++  // gold
++  g1: [146, 92, 28, 255], g2: [212, 150, 50, 255], g3: [250, 208, 98, 255], g4: [255, 242, 172, 255],
++  // leaf
++  l1: [36, 92, 40, 255], l2: [70, 146, 58, 255], l3: [124, 196, 84, 255], l4: [196, 236, 140, 255],
++  // stone
++  o1: [72, 70, 78, 255], o2: [116, 112, 120, 255], o3: [162, 158, 164, 255], o4: [206, 202, 206, 255],
++  // iron ore's rust
++  u1: [120, 58, 34, 255], u2: [176, 96, 56, 255],
++  // water
++  a1: [28, 58, 112, 255], a2: [46, 98, 168, 255], a3: [92, 156, 216, 255], a4: [180, 220, 246, 255],
++  // the deep
++  d1: [16, 26, 58, 255], d2: [26, 44, 92, 255],
++  // a gem's violet and a red float
++  v1: [76, 40, 140, 255], v2: [130, 84, 210, 255], v3: [196, 160, 255, 255],
++  r1: [150, 32, 30, 255], r2: [214, 62, 50, 255], r3: [246, 128, 104, 255],
++  // mushroom cream and pink bait
++  c1: [212, 196, 162, 255], c2: [244, 234, 206, 255], n1: [196, 110, 110, 255], n2: [236, 160, 150, 255],
++}
++
++const S = 64
++type P = [number, number]
++type Ramp = [string, string, string, string?]
++const NONE = null as unknown as string
++
++const thick = (r: Raster, a: P, b: P, c: string, w: number) => r.line(a[0], a[1], b[0], b[1], c, w)
++
++
++function arc(r: Raster, cx: number, cy: number, rad: number, a0: number, a1: number, c: string, w = 1): void {
++  const steps = Math.max(8, Math.ceil(Math.abs(a1 - a0) * rad * 0.05))
++  let prev: P | undefined
++  for (let i = 0; i <= steps; i++) {
++    const a = ((a0 + ((a1 - a0) * i) / steps) * Math.PI) / 180
++    const p: P = [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]
++    if (prev) thick(r, prev, p, c, w)
++    prev = p
++  }
++}
++
++function sparkle(r: Raster, x: number, y: number, s: number, c: string, core = c): void {
++  r.line(x - s, y, x + s, y, c)
++  r.line(x, y - s, x, y + s, c)
++  r.set(x, y, core)
++}
++
++/** A log lying across: a bark body and a ringed end on the left. */
++function log(r: Raster, x: number, y: number, len: number, rad: number): void {
++  r.rect(x, y - rad, len, rad * 2, 'w2')
++  r.rect(x, y - rad, len, Math.max(1, Math.round(rad * 0.5)), 'w3')
++  r.rect(x, y + rad - 1, len, 1, 'w1')
++  for (let i = x + 4; i < x + len - 2; i += 6) r.line(i, y - rad + 2, i + 2, y + rad - 2, 'w1')
++  r.ellipse(x, y, rad * 0.7, rad, 'w3')
++  r.ellipse(x, y, rad * 0.45, rad * 0.65, 'w4')
++  r.set(x, y, 'w2')
++}
++
++/** An axe: a wooden haft from `end` to `head`, a steel head at `head` facing `dir` (1 right, -1 left). */
++function axe(r: Raster, end: P, head: P, dir: 1 | -1, size = 1): void {
++  thick(r, end, head, 'w2', 3)
++  thick(r, [end[0] + 1, end[1]], [head[0] + 1, head[1]], 'w3', 1)
++  const [hx, hy] = head
++  const s = size
++  r.poly([[hx, hy - 6 * s], [hx + dir * 12 * s, hy - 10 * s], [hx + dir * 15 * s, hy], [hx + dir * 12 * s, hy + 10 * s], [hx, hy + 6 * s]], 's2')
++  r.poly([[hx + dir * 3, hy - 5 * s], [hx + dir * 11 * s, hy - 8 * s], [hx + dir * 11 * s, hy - 2 * s], [hx + dir * 3, hy - 2]], 's3')
++  thick(r, [hx + dir * 13 * s, hy - 8 * s], [hx + dir * 14 * s, hy + 8 * s], 's4', 1)
++  r.rect(hx - 2, hy - 7 * s, 4, 14 * s, 's1')
++}
++
++/** A pickaxe: a haft from `end` to `head`, a curved steel head across it. */
++function pickaxe(r: Raster, end: P, head: P, size = 1): void {
++  thick(r, end, head, 'w2', 3 + (size > 1 ? 1 : 0))
++  thick(r, [end[0] + 1, end[1]], [head[0] + 1, head[1]], 'w3', 1)
++  const [hx, hy] = head
++  const s = size
++  const pts: P[] = []
++  for (let i = -10; i <= 10; i++) pts.push([hx + i * 1.4 * s, hy + (i * i * 0.07 - 4) * s])
++  for (let i = 0; i < pts.length - 1; i++) thick(r, pts[i], pts[i + 1], 's2', 4 * s)
++  for (let i = 0; i < pts.length - 1; i++) thick(r, [pts[i][0], pts[i][1] - 1.5 * s], [pts[i + 1][0], pts[i + 1][1] - 1.5 * s], 's3', 1)
++  r.set(pts[0][0], pts[0][1], 's4')
++  r.set(pts[pts.length - 1][0], pts[pts.length - 1][1], 's4')
++  r.rect(hx - 3 * s, hy - 6 * s, 6 * s, 7 * s, 's1')
++}
++
++/** A rock: a lumpy stone body. */
++function rock(r: Raster, cx: number, cy: number, w: number, h: number, ramp: Ramp = ['o1', 'o2', 'o3', 'o4']): void {
++  r.poly([[cx - w, cy + h], [cx - w * 0.9, cy - h * 0.3], [cx - w * 0.4, cy - h], [cx + w * 0.5, cy - h * 0.9], [cx + w, cy - h * 0.1], [cx + w * 0.9, cy + h]], ramp[0])
++  r.poly([[cx - w * 0.8, cy + h * 0.7], [cx - w * 0.75, cy - h * 0.2], [cx - w * 0.35, cy - h * 0.8], [cx + w * 0.45, cy - h * 0.7], [cx + w * 0.75, cy], [cx + w * 0.6, cy + h * 0.6]], ramp[1])
++  r.poly([[cx - w * 0.6, cy - h * 0.1], [cx - w * 0.3, cy - h * 0.65], [cx + w * 0.2, cy - h * 0.6], [cx - w * 0.1, cy - h * 0.1]], ramp[2])
++  if (ramp[3]) r.set(cx - w * 0.3, cy - h * 0.55, ramp[3])
++}
++
++/** A fish swimming right: an oval body, a tail, an eye. */
++function fish(r: Raster, cx: number, cy: number, len: number, ramp: Ramp, dir: 1 | -1 = 1, slim = 0.32): void {
++  const h = len * slim
++  r.ellipse(cx, cy, len * 0.5, h, ramp[0])
++  r.ellipse(cx, cy - h * 0.2, len * 0.45, h * 0.7, ramp[1])
++  r.ellipse(cx + dir * len * 0.05, cy - h * 0.45, len * 0.28, h * 0.3, ramp[2])
++  const tx = cx - dir * len * 0.48
++  r.poly([[tx, cy], [tx - dir * len * 0.3, cy - h * 1.1], [tx - dir * len * 0.24, cy], [tx - dir * len * 0.3, cy + h * 1.1]], ramp[0])
++  r.poly([[cx - dir * len * 0.1, cy - h * 0.8], [cx + dir * len * 0.1, cy - h * 1.5], [cx + dir * len * 0.2, cy - h * 0.8]], ramp[0])
++  r.set(cx + dir * len * 0.33, cy - h * 0.25, 'k')
++  if (ramp[3]) r.set(cx + dir * len * 0.33 - dir, cy - h * 0.4, ramp[3])
++}
++
++/** Water's ripples: flat ellipse rings. */
++function ripples(r: Raster, cx: number, cy: number, rings: number[], c: string): void {
++  for (const rad of rings) {
++    for (let a = 0; a < 360; a += 4) {
++      const t = (a * Math.PI) / 180
++      r.set(cx + Math.cos(t) * rad, cy + Math.sin(t) * rad * 0.35, c)
++    }
++  }
++}
++
++/** A gold laurel under an emblem: two arcs of leaves meeting at the bottom. */
++function laurel(r: Raster, cx: number, cy: number, rad: number): void {
++  arc(r, cx, cy, rad, 110, 230, 'g2', 2)
++  arc(r, cx, cy, rad, -50, 70, 'g2', 2)
++  for (const a of [125, 150, 175, 200, 225, 55, 30, 5, -20, -45]) {
++    const t = (a * Math.PI) / 180
++    r.ellipse(cx + Math.cos(t) * rad, cy + Math.sin(t) * rad, 2, 1.3, 'g3')
++  }
++}
++
++const out: Record<string, Raster> = {}
++const icon = (id: string, draw: (r: Raster) => void) => {
++  const r = new Raster(S, S)
++  draw(r)
++  out[id] = r
++}
++
++// ---------------------------------------------------------------- woodcutting
++
++// Sharp Axe: an axe biting into an upright trunk, its edge gleaming
++icon('sharp-axe', (r) => {
++  // the trunk on the left, a notch where the axe went in
++  r.rect(8, 10, 18, 46, 'w2')
++  r.rect(8, 10, 6, 46, 'w1')
++  r.rect(18, 10, 4, 46, 'w3')
++  for (const y of [16, 30, 44]) r.line(10, y, 13, y + 4, 'w1')
++  r.poly([[26, 30], [18, 34], [26, 38]], NONE)
++  r.outline('k')
++  axe(r, [56, 56], [40, 34], -1, 1)
++  r.outline('k')
++  // the gleam on the edge, chips flying
++  for (const [x, y] of [[50, 12], [56, 20]] as const) sparkle(r, x, y, 3, 'g3', 'g4')
++  for (const [x, y] of [[30, 22], [34, 46], [30, 50]] as const) r.rect(x, y, 2, 2, 'w4')
++})
++
++// Carpenter: a log split into planks, a small saw across them
++icon('carpenter', (r) => {
++  for (const [y, c1, c2] of [[18, 'w3', 'w4'], [28, 'w2', 'w3'], [38, 'w3', 'w4']] as const) {
++    r.rect(8, y, 40, 8, c1)
++    r.rect(8, y, 40, 2, c2)
++    r.line(10, y + 5, 46, y + 5, 'w1')
++  }
++  r.outline('k')
++  // the saw: a toothed steel blade and a wooden handle
++  r.poly([[20, 54], [52, 34], [56, 40], [24, 58]], 's2')
++  thick(r, [21, 55], [53, 35], 's3', 1)
++  for (let i = 0; i < 9; i++) r.set(24 + i * 3.6, 58 - i * 2.2, 's1')
++  r.rect(52, 28, 8, 12, 'w2')
++  r.rect(53, 30, 6, 2, 'w3')
++  r.rect(55, 32, 2, 5, NONE)
++  r.outline('k')
++  for (const [x, y] of [[12, 52], [18, 48]] as const) r.rect(x, y, 2, 1, 'w4')
++})
++
++// Forester: an acorn and the sapling sprouting from it
++icon('forester', (r) => {
++  // the sapling
++  thick(r, [32, 36], [32, 14], 'l1', 2)
++  r.ellipse(24, 18, 8, 5, 'l2')
++  r.ellipse(40, 14, 8, 5, 'l2')
++  r.ellipse(24, 17, 5, 3, 'l3')
++  r.ellipse(40, 13, 5, 3, 'l3')
++  r.set(22, 16, 'l4')
++  r.set(38, 12, 'l4')
++  r.ellipse(32, 26, 6, 4, 'l2')
++  r.ellipse(31, 25, 3, 2, 'l3')
++  r.outline('k')
++  // the acorn below
++  r.ellipse(32, 46, 11, 12, 'w2')
++  r.ellipse(30, 47, 8, 9, 'w3')
++  r.set(27, 44, 'w4')
++  r.rect(20, 34, 24, 6, 'w1')
++  r.rect(22, 33, 20, 3, 'w2')
++  for (let x = 21; x < 44; x += 3) r.set(x, 36, 'w2')
++  r.outline('k')
++  // a little earth
++  for (const [x, y] of [[12, 56], [52, 56]] as const) sparkle(r, x, y, 2, 'l3', 'l4')
++})
++
++// Timber Master: a stack of logs, a gold laurel round it
++icon('timber-master', (r) => {
++  log(r, 14, 44, 32, 6)
++  log(r, 20, 32, 30, 6)
++  log(r, 14, 20, 26, 6)
++  r.outline('k')
++  laurel(r, 32, 34, 28)
++  // the crown on top
++  r.poly([[24, 8], [28, 2], [32, 7], [36, 2], [40, 8], [40, 11], [24, 11]], 'g2')
++  r.line(24, 10, 40, 10, 'g3')
++  r.set(28, 3, 'g4')
++  r.set(36, 3, 'g4')
++  r.outline('k')
++})
++
++// ---------------------------------------------------------------- mining
++
++// Prospector: a pickaxe over a rock that glints with ore
++icon('prospector', (r) => {
++  rock(r, 32, 46, 24, 12)
++  for (const [x, y] of [[20, 46], [34, 42], [42, 50]] as const) {
++    r.rect(x, y, 4, 3, 'u2')
++    r.set(x, y, 'g3')
++  }
++  r.rect(26, 52, 3, 2, 'u1')
++  r.outline('k')
++  pickaxe(r, [50, 34], [24, 14], 1)
++  r.outline('k')
++  for (const [x, y] of [[10, 36], [54, 14], [48, 40]] as const) sparkle(r, x, y, 2, 'g3', 'g4')
++})
++
++// Heavy Pick: a great pickaxe striking, impact lines round the point
++icon('heavy-pick', (r) => {
++  pickaxe(r, [54, 56], [28, 22], 1.35)
++  r.outline('k')
++  // the impact where the point lands
++  for (const [a, b] of [[[6, 46], [12, 42]], [[4, 36], [11, 37]], [[10, 54], [15, 48]]] as [P, P][]) thick(r, a, b, 'g3', 2)
++  r.rect(8, 56, 10, 3, 'o2')
++  r.rect(9, 56, 8, 1, 'o3')
++  r.outline('k')
++  sparkle(r, 18, 48, 3, 'g3', 'g4')
++})
++
++// Stonecutter: a stone split in two, chips flying out of the crack
++icon('stonecutter', (r) => {
++  rock(r, 22, 38, 14, 16)
++  rock(r, 44, 40, 13, 15)
++  // the crack between
++  r.line(31, 22, 33, 56, NONE)
++  r.line(32, 22, 34, 56, NONE)
++  r.outline('k')
++  for (const [x, y, s] of [[32, 14, 3], [24, 10, 2], [42, 12, 2], [14, 16, 2], [52, 20, 2]] as const) {
++    r.rect(x, y, s, s, 'o3')
++    r.set(x, y, 'o4')
++  }
++  r.outline('k')
++  sparkle(r, 32, 6, 3, 'g3', 'g4')
++})
++
++// Gem Finder: a rock cracked open, a sparkling gem inside it
++icon('gem-finder', (r) => {
++  rock(r, 32, 40, 24, 16)
++  // the hollow it shows, and the gem in it
++  r.ellipse(32, 38, 11, 9, 'o1')
++  r.poly([[24, 38], [28, 31], [36, 31], [40, 38], [32, 47]], 'v1')
++  r.poly([[26, 38], [29, 33], [35, 33], [38, 38], [32, 45]], 'v2')
++  r.poly([[28, 37], [30, 34], [33, 34], [32, 40]], 'v3')
++  r.line(26, 38, 38, 38, 'v1')
++  r.outline('k')
++  for (const [x, y, s] of [[44, 18, 3], [18, 20, 2], [52, 30, 2]] as const) sparkle(r, x, y, s, 'v3', 'g4')
++})
++
++// Deep Vein: dark rock with veins of gold and iron running through it, gold accents
++icon('deep-vein', (r) => {
++  rock(r, 32, 36, 26, 22, ['o1', 'o1', 'o2', 'o3'])
++  // the veins
++  const vein = (pts: P[], c1: string, c2: string) => {
++    for (let i = 0; i < pts.length - 1; i++) thick(r, pts[i], pts[i + 1], c1, 3)
++    for (let i = 0; i < pts.length - 1; i++) thick(r, pts[i], pts[i + 1], c2, 1)
++  }
++  vein([[12, 44], [22, 36], [30, 40], [40, 30], [52, 32]], 'g1', 'g3')
++  vein([[16, 26], [26, 24], [34, 18], [46, 20]], 'u1', 'u2')
++  vein([[22, 54], [32, 50], [44, 52]], 'g1', 'g2')
++  r.outline('k')
++  for (const [x, y, s] of [[40, 30, 3], [22, 36, 2], [54, 12, 2], [8, 14, 2]] as const) sparkle(r, x, y, s, 'g3', 'g4')
++})
++
++// ---------------------------------------------------------------- foraging
++
++// Forager: a woven basket, mushrooms and reeds in it
++icon('forager', (r) => {
++  // reeds standing up behind
++  for (const [x, top] of [[20, 10], [26, 6], [44, 8]] as const) {
++    thick(r, [x, 34], [x, top + 8], 'l2', 1)
++    r.ellipse(x, top + 5, 2, 5, 'w2')
++    r.set(x, top + 3, 'w3')
++  }
++  // mushrooms on the brim
++  for (const [x, y] of [[32, 24], [40, 26]] as const) {
++    r.rect(x - 1, y, 3, 8, 'c2')
++    r.ellipse(x, y, 6, 4, 'r2')
++    r.ellipse(x - 1, y - 1, 4, 2, 'r3')
++    r.set(x - 3, y - 1, 'c2')
++    r.set(x + 2, y - 2, 'c2')
++  }
++  r.outline('k')
++  // the basket
++  r.poly([[10, 32], [54, 32], [48, 56], [16, 56]], 'w2')
++  for (let y = 35; y < 55; y += 4) r.line(12 + (y - 32) * 0.2, y, 52 - (y - 32) * 0.2, y, 'w3')
++  for (let x = 16; x < 50; x += 6) r.line(x, 33, x + 1, 55, 'w1')
++  r.rect(8, 30, 48, 4, 'w3')
++  r.line(8, 30, 55, 30, 'w4')
++  r.outline('k')
++})
++
++// Herbalist: a green herb sprig over a stone mortar and pestle
++icon('herbalist', (r) => {
++  // the sprig
++  thick(r, [22, 40], [30, 8], 'l1', 2)
++  for (const [x, y, flip] of [[24, 30, -1], [27, 22, 1], [26, 16, -1], [30, 10, 1]] as const) {
++    r.ellipse(x + flip * 5, y, 5, 3, 'l2')
++    r.ellipse(x + flip * 5, y - 1, 3, 1.5, 'l3')
++  }
++  r.set(31, 8, 'l4')
++  r.outline('k')
++  // the mortar
++  r.poly([[24, 40], [60, 40], [54, 56], [30, 56]], 'o2')
++  r.rect(22, 38, 40, 4, 'o3')
++  r.line(22, 38, 61, 38, 'o4')
++  r.rect(30, 46, 24, 2, 'o1')
++  // the pestle
++  thick(r, [50, 40], [58, 20], 'w2', 3)
++  r.ellipse(58, 20, 3, 3, 'w3')
++  // green pulp in the bowl
++  r.rect(30, 39, 20, 2, 'l3')
++  r.outline('k')
++  sparkle(r, 12, 14, 2, 'l3', 'l4')
++})
++
++// ---------------------------------------------------------------- fishing
++
++// Angler: a rod bent over the water, a red float bobbing among ripples
++icon('angler', (r) => {
++  // the rod
++  thick(r, [8, 56], [38, 10], 'w2', 2)
++  r.line(9, 56, 38, 11, 'w3')
++  r.rect(8, 50, 4, 6, 'w1')
++  // the line down to the float
++  arc(r, 46, 14, 10, 200, 290, 's3', 1)
++  r.line(48, 22, 48, 40, 's3')
++  r.outline('k', ['s3'])
++  ripples(r, 48, 50, [8, 13], 'a3')
++  ripples(r, 48, 50, [4], 'a4')
++  // the float
++  r.ellipse(48, 44, 4, 5, 'r2')
++  r.rect(45, 45, 7, 4, 'c2')
++  r.set(47, 41, 'r3')
++  r.line(48, 37, 48, 39, 'k')
++  r.outline('k', ['a3', 'a4', 's3'])
++})
++
++// Bait Saver: a hook with a shrimp on it, a small green "+" — the bait is kept
++icon('bait-saver', (r) => {
++  r.line(30, 4, 30, 30, 's3')
++  // the hook
++  thick(r, [30, 30], [30, 44], 's2', 2)
++  arc(r, 24, 44, 6, 0, 180, 's2', 2)
++  thick(r, [18, 44], [18, 38], 's2', 2)
++  r.poly([[17, 38], [15, 41], [19, 41]], 's3')
++  // the shrimp curled on it
++  arc(r, 26, 42, 8, 200, 360, 'n1', 4)
++  arc(r, 26, 42, 8, 220, 340, 'n2', 1)
++  r.ellipse(34, 40, 3, 2.5, 'n2')
++  r.set(35, 39, 'k')
++  r.line(36, 38, 40, 34, 'n1')
++  r.outline('k', ['s3'])
++  // the plus: kept
++  r.rect(44, 18, 14, 4, 'l2')
++  r.rect(49, 13, 4, 14, 'l2')
++  r.rect(45, 19, 12, 1, 'l4')
++  r.rect(50, 14, 1, 12, 'l4')
++  r.outline('k', ['s3'])
++  sparkle(r, 50, 44, 2, 'g3', 'g4')
++})
++
++// Lucky Catch: a golden carp leaping, sparkles round it
++icon('lucky-catch', (r) => {
++  fish(r, 32, 30, 40, ['g1', 'g2', 'g3', 'g4'])
++  // the scales
++  for (const [x, y] of [[26, 30], [32, 32], [38, 30], [30, 26]] as const) arc(r, x, y, 2, 30, 150, 'g1', 1)
++  r.outline('k')
++  ripples(r, 32, 54, [10, 16], 'a3')
++  for (const [x, y, s] of [[10, 12, 3], [54, 12, 2], [52, 44, 3], [12, 42, 2]] as const) sparkle(r, x, y, s, 'g3', 'g4')
++})
++
++// Deep Fisher: a long pike in dark deep water, the light far above
++icon('deep-fisher', (r) => {
++  // the deep: a dark round pool
++  r.ellipse(32, 34, 28, 24, 'd1')
++  r.ellipse(32, 30, 24, 18, 'd2')
++  r.ellipse(32, 18, 18, 6, 'a1')
++  r.outline('k')
++  // the pike: long, lean, spotted
++  fish(r, 34, 36, 36, ['l1', 'l2', 'l3', 'l4'], 1, 0.17)
++  for (const [x, y] of [[26, 37], [32, 35], [38, 37], [44, 36]] as const) r.set(x, y, 'c2')
++  r.outline('k')
++  for (const [x, y] of [[20, 14], [30, 10], [44, 12]] as const) r.rect(x, y, 2, 2, 'a4')
++})
++
++// Master Angler: two fish crossed over a rod, gold accents
++icon('master-angler', (r) => {
++  thick(r, [6, 58], [58, 6], 'w2', 3)
++  r.line(7, 58, 58, 7, 'w3')
++  r.rect(6, 52, 5, 6, 'g2')
++  r.outline('k')
++  // two fish crossing, one each way
++  fish(r, 24, 22, 30, ['a1', 'a2', 'a3', 'a4'], 1)
++  fish(r, 40, 42, 30, ['g1', 'g2', 'g3', 'g4'], -1)
++  r.outline('k')
++  laurel(r, 32, 32, 29)
++  for (const [x, y] of [[52, 18], [12, 46]] as const) sparkle(r, x, y, 3, 'g3', 'g4')
++})
++
++for (const [id, r] of Object.entries(out)) writeAtlas(`Skills/${id}.png`, [[r]], PAL)
++console.log(`${Object.keys(out).length} gathering skill icons → public/assets/lsw/Skills`)
+diff --git a/packages/tools/src/art/skill-life-husbandry.ts b/packages/tools/src/art/skill-life-husbandry.ts
+new file mode 100644
+index 00000000..9e8fe6c1
+--- /dev/null
++++ b/packages/tools/src/art/skill-life-husbandry.ts
+@@ -0,0 +1,476 @@
++// The husbandry branch's skill icons (the life tree grown to twenty nodes a branch: herding, dairy, the coop,
++// breeding, the butcher's and the tanner's trades, bees, the ranch), 64x64, drawn by code in the look of the active
++// skills' icons (skill-actives.ts): one bold emblem, a dark outline, three or four tones a colour, a few bright
++// accents, in a warm ranch palette.
++//
++//   npx tsx packages/tools/src/art/skill-life-husbandry.ts
++
++import { Raster, writeAtlas, type Palette } from './raster.ts'
++
++const PAL: Palette = {
++  k: [40, 18, 14, 255],
++  // wood and leather
++  w1: [86, 46, 26, 255], w2: [136, 80, 42, 255], w3: [188, 124, 68, 255], w4: [226, 172, 112, 255],
++  // gold and honey
++  g1: [146, 92, 28, 255], g2: [212, 150, 50, 255], g3: [250, 208, 98, 255], g4: [255, 242, 172, 255],
++  // red (meat, hearts, the comb)
++  r1: [116, 28, 30, 255], r2: [188, 50, 44, 255], r3: [234, 98, 72, 255], r4: [252, 168, 150, 255],
++  // milk, eggs, white plumage
++  c1: [176, 166, 150, 255], c2: [222, 214, 198, 255], c3: [248, 244, 234, 255], c4: [255, 255, 255, 255],
++  // cheese
++  y1: [196, 140, 30, 255], y2: [240, 190, 60, 255], y3: [255, 224, 120, 255],
++  // steel
++  s1: [78, 84, 100, 255], s2: [138, 146, 162, 255], s3: [198, 205, 216, 255], s4: [246, 248, 252, 255],
++  // green (grass, feed)
++  p1: [56, 104, 40, 255], p2: [96, 156, 60, 255], p3: [156, 204, 96, 255],
++  // the bees' black
++  b1: [28, 28, 38, 255], b2: [58, 58, 74, 255],
++  // the bees' wings, the clock's face
++  i3: [200, 230, 246, 255], i4: [236, 250, 255, 255],
++  // the cow's brown and pink
++  n1: [110, 64, 40, 255], n2: [160, 102, 64, 255], n3: [210, 156, 112, 255], n4: [244, 176, 172, 255],
++}
++
++const S = 64
++type P = [number, number]
++type Ramp = [string, string, string, string?]
++const NONE = null as unknown as string
++
++const thick = (r: Raster, a: P, b: P, c: string, w: number) => r.line(a[0], a[1], b[0], b[1], c, w)
++
++
++function arc(r: Raster, cx: number, cy: number, rad: number, a0: number, a1: number, c: string, w = 1): void {
++  const steps = Math.max(8, Math.ceil(Math.abs(a1 - a0) * rad * 0.05))
++  let prev: P | undefined
++  for (let i = 0; i <= steps; i++) {
++    const a = ((a0 + ((a1 - a0) * i) / steps) * Math.PI) / 180
++    const p: P = [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]
++    if (prev) thick(r, prev, p, c, w)
++    prev = p
++  }
++}
++
++function sparkle(r: Raster, x: number, y: number, s: number, c: string, core = c): void {
++  r.line(x - s, y, x + s, y, c)
++  r.line(x, y - s, x, y + s, c)
++  r.set(x, y, core)
++}
++
++function heart(r: Raster, cx: number, cy: number, s: number): void {
++  r.ellipse(cx - s * 0.5, cy - s * 0.2, s * 0.55, s * 0.5, 'r2')
++  r.ellipse(cx + s * 0.5, cy - s * 0.2, s * 0.55, s * 0.5, 'r2')
++  r.poly([[cx - s * 1.05, cy - s * 0.05], [cx + s * 1.05, cy - s * 0.05], [cx, cy + s * 1.05]], 'r2')
++  r.set(cx - s * 0.6, cy - s * 0.4, 'r4')
++}
++
++function egg(r: Raster, cx: number, cy: number, s: number, ramp: Ramp = ['c1', 'c2', 'c3', 'c4']): void {
++  r.ellipse(cx, cy, s * 0.8, s, ramp[0])
++  r.ellipse(cx - s * 0.1, cy - s * 0.05, s * 0.66, s * 0.86, ramp[1])
++  r.ellipse(cx - s * 0.25, cy - s * 0.3, s * 0.3, s * 0.4, ramp[2])
++  if (ramp[3]) r.set(cx - s * 0.3, cy - s * 0.5, ramp[3])
++}
++
++/** A gold star (the dairy master's mark). */
++function star(r: Raster, cx: number, cy: number, s: number): void {
++  const pts: P[] = []
++  for (let i = 0; i < 10; i++) {
++    const a = (-90 + i * 36) * (Math.PI / 180)
++    const rad = i % 2 ? s * 0.45 : s
++    pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad])
++  }
++  r.poly(pts, 'g2')
++  r.poly(pts.slice(0, 5).map(([x, y]) => [cx + (x - cx) * 0.55, cy + (y - cy) * 0.55] as P), 'g3')
++  r.set(cx - 1, cy - 2, 'g4')
++}
++
++/** A hen in profile facing right: white body, red comb and wattle, gold beak. */
++function hen(r: Raster, cx: number, cy: number, s: number): void {
++  r.ellipse(cx, cy, s, s * 0.8, 'c2')
++  r.ellipse(cx - s * 0.15, cy - s * 0.1, s * 0.75, s * 0.6, 'c3')
++  // tail
++  r.poly([[cx - s * 0.8, cy - s * 0.2], [cx - s * 1.35, cy - s * 0.9], [cx - s * 1.1, cy + s * 0.1]], 'c2')
++  // head
++  r.ellipse(cx + s * 0.75, cy - s * 0.7, s * 0.42, s * 0.42, 'c3')
++  r.poly([[cx + s * 0.55, cy - s * 1.1], [cx + s * 0.7, cy - s * 1.35], [cx + s * 0.85, cy - s * 1.12], [cx + s * 1.0, cy - s * 1.3], [cx + s * 1.05, cy - s * 1.0]], 'r2')
++  r.poly([[cx + s * 1.1, cy - s * 0.78], [cx + s * 1.45, cy - s * 0.65], [cx + s * 1.1, cy - s * 0.52]], 'g2')
++  r.ellipse(cx + s * 1.0, cy - s * 0.38, s * 0.12, s * 0.18, 'r2')
++  r.set(cx + s * 0.85, cy - s * 0.78, 'k')
++  // wing
++  r.ellipse(cx - s * 0.1, cy + s * 0.05, s * 0.5, s * 0.32, 'c1')
++  // legs
++  thick(r, [cx - s * 0.2, cy + s * 0.75], [cx - s * 0.2, cy + s * 1.1], 'g2', 1)
++  thick(r, [cx + s * 0.2, cy + s * 0.75], [cx + s * 0.2, cy + s * 1.1], 'g2', 1)
++}
++
++/** A bee: striped body, pale wings. */
++function bee(r: Raster, cx: number, cy: number): void {
++  r.ellipse(cx - 1, cy - 3, 2.4, 1.8, 'i3')
++  r.ellipse(cx + 2, cy - 3, 2.4, 1.8, 'i4')
++  r.ellipse(cx, cy, 3.2, 2.4, 'g3')
++  r.line(cx - 1, cy - 2, cx - 1, cy + 2, 'b1')
++  r.line(cx + 1, cy - 2, cx + 1, cy + 2, 'b1')
++  r.set(cx + 3, cy, 'b1')
++}
++
++/** A milk bucket: wooden staves, iron hoops, milk at the brim. */
++function bucket(r: Raster, x: number, y: number, w: number, h: number): void {
++  r.poly([[x, y], [x + w, y], [x + w - 4, y + h], [x + 4, y + h]], 'w2')
++  for (let i = 1; i < 4; i++) r.line(x + (w * i) / 4, y + 1, x + 2 + ((w - 4) * i) / 4, y + h - 1, 'w1')
++  thick(r, [x + 1, y + 4], [x + w - 1, y + 4], 's2', 2)
++  thick(r, [x + 3, y + h - 4], [x + w - 3, y + h - 4], 's2', 2)
++  r.ellipse(x + w / 2, y, w / 2, 3, 'c3')
++  r.ellipse(x + w / 2 - 2, y - 1, w / 3, 1.5, 'c4')
++  arc(r, x + w / 2, y + 2, w / 2 + 2, 200, 340, 's1', 1)
++}
++
++const out: Record<string, Raster> = {}
++const icon = (id: string, draw: (r: Raster) => void) => {
++  const r = new Raster(S, S)
++  draw(r)
++  out[id] = r
++}
++
++// Herdsman: a shepherd's crook, a bell hanging from its hook
++icon('herdsman', (r) => {
++  thick(r, [22, 56], [36, 18], 'w2', 4)
++  thick(r, [23, 55], [36, 19], 'w3', 1)
++  arc(r, 42, 18, 7, 180, 360, 'w2', 4)
++  arc(r, 42, 18, 7, 190, 350, 'w3', 1)
++  thick(r, [49, 18], [49, 24], 'w2', 4)
++  // the bell on a cord from the hook
++  r.line(49, 26, 49, 30, 'w1')
++  r.poly([[44, 42], [46, 32], [52, 32], [54, 42]], 'g2')
++  r.poly([[46, 41], [47, 33], [49, 33], [49, 41]], 'g3')
++  r.ellipse(49, 43, 2, 2, 'g1')
++  r.outline('k')
++  sparkle(r, 12, 14, 2, 'g3', 'g4')
++  for (const [x, y] of [[58, 36], [40, 46]] as const) r.line(x, y, x + 3, y - 2, 'g3')
++})
++
++// Milker: a bucket of milk, a splash rising from it
++icon('milker', (r) => {
++  bucket(r, 16, 30, 32, 24)
++  for (const [x, y, s] of [[26, 18, 3], [34, 12, 2.6], [40, 20, 2.2], [30, 8, 1.8]] as const) {
++    r.ellipse(x, y, s, s, 'c3')
++    r.set(x - 1, y - 1, 'c4')
++  }
++  r.poly([[24, 28], [28, 20], [32, 26], [36, 18], [40, 28]], 'c3')
++  r.outline('k')
++})
++
++// Cheesemaker: a wedge of cheese with holes
++icon('cheesemaker', (r) => {
++  r.poly([[8, 44], [52, 24], [56, 46], [10, 54]], 'y1')
++  r.poly([[8, 44], [52, 24], [56, 28], [14, 46]], 'y3')
++  r.poly([[14, 46], [56, 28], [56, 46], [10, 54]], 'y2')
++  for (const [x, y, s] of [[24, 46, 2.5], [38, 42, 3], [48, 36, 2], [30, 51, 1.6]] as const) r.ellipse(x, y, s, s * 0.8, 'y1')
++  for (const [x, y] of [[30, 38], [42, 32]] as const) r.ellipse(x, y, 2, 1, 'y2')
++  r.outline('k')
++  sparkle(r, 54, 12, 2, 'g4', 'c4')
++})
++
++// Dairy Master: a cheese wheel and a milk bottle, a gold star
++icon('dairy-master', (r) => {
++  r.ellipse(24, 44, 16, 10, 'y1')
++  r.rect(8, 36, 33, 8, 'y1')
++  r.ellipse(24, 36, 16, 10, 'y3')
++  r.poly([[24, 36], [40, 34], [38, 40]], 'y2')
++  for (const [x, y] of [[14, 42], [20, 47], [30, 46]] as const) r.ellipse(x, y, 1.6, 1.2, 'y2')
++  // the bottle
++  r.rect(42, 22, 12, 30, 'c3')
++  r.rect(45, 14, 6, 9, 'c2')
++  r.rect(44, 12, 8, 3, 'r2')
++  r.line(44, 26, 44, 48, 'c4')
++  r.rect(42, 34, 12, 6, 'i3')
++  r.outline('k')
++  star(r, 16, 14, 8)
++  r.outline('k')
++})
++
++// Egg Collector: a wicker basket heaped with eggs
++icon('egg-collector', (r) => {
++  egg(r, 24, 30, 7)
++  egg(r, 38, 28, 7)
++  egg(r, 31, 24, 7)
++  egg(r, 18, 34, 6, ['n2', 'n3', 'w4'])
++  egg(r, 44, 34, 6, ['n2', 'n3', 'w4'])
++  r.poly([[8, 36], [56, 36], [50, 56], [14, 56]], 'w2')
++  for (let y = 40; y < 56; y += 4) r.line(10, y, 54, y, 'w1')
++  for (let x = 14; x < 52; x += 5) r.line(x, 37, x + 1, 55, 'w3')
++  arc(r, 32, 36, 24, 200, 340, 'w2', 2)
++  r.outline('k')
++})
++
++// Coop Keeper: a little coop, a hen by its door
++icon('coop-keeper', (r) => {
++  r.poly([[6, 26], [28, 8], [50, 26]], 'r1')
++  r.poly([[10, 25], [28, 11], [46, 25]], 'r2')
++  r.rect(10, 26, 36, 26, 'w2')
++  for (let x = 14; x < 46; x += 6) r.line(x, 27, x, 51, 'w1')
++  r.rect(22, 36, 12, 16, 'w1')
++  r.ellipse(28, 36, 6, 4, 'w1')
++  r.outline('k')
++  hen(r, 48, 46, 7)
++  r.outline('k')
++})
++
++// Hen Whisperer: a hen, a heart over her
++icon('hen-whisperer', (r) => {
++  hen(r, 28, 40, 13)
++  r.outline('k')
++  heart(r, 48, 14, 6)
++  r.outline('k')
++  sparkle(r, 12, 14, 2, 'r4', 'c4')
++})
++
++// Breeder: a calf and a chick, two little hearts over them
++icon('breeder', (r) => {
++  // the calf's head
++  r.ellipse(22, 40, 12, 11, 'n2')
++  r.ellipse(19, 36, 7, 5, 'n3')
++  r.ellipse(10, 32, 4, 3, 'n1')
++  r.ellipse(34, 32, 4, 3, 'n1')
++  r.ellipse(22, 47, 8, 5, 'n4')
++  r.set(19, 46, 'k')
++  r.set(25, 46, 'k')
++  r.set(17, 38, 'k')
++  r.set(27, 38, 'k')
++  // the chick
++  r.ellipse(46, 46, 8, 7, 'y2')
++  r.ellipse(48, 37, 6, 6, 'y3')
++  r.poly([[53, 37], [57, 38], [53, 39]], 'g1')
++  r.set(49, 36, 'k')
++  r.outline('k')
++  heart(r, 22, 14, 5)
++  heart(r, 44, 18, 4)
++  r.outline('k')
++})
++
++// Quick Breeder: a chick breaking out of its egg, a little clock
++icon('quick-breeder', (r) => {
++  egg(r, 28, 42, 15)
++  // the crack, and the shell's broken top
++  r.poly([[14, 34], [18, 30], [22, 35], [27, 29], [32, 35], [37, 29], [42, 34], [42, 26], [14, 26]], NONE)
++  r.ellipse(28, 26, 10, 9, 'y2')
++  r.ellipse(26, 23, 7, 6, 'y3')
++  r.poly([[36, 25], [41, 26], [36, 28]], 'g1')
++  r.set(31, 23, 'k')
++  r.poly([[14, 34], [18, 30], [22, 35], [27, 29], [32, 35], [37, 29], [42, 34], [42, 37], [14, 37]], 'c2')
++  r.outline('k')
++  // the clock
++  r.ellipse(50, 14, 9, 9, 'g2')
++  r.ellipse(50, 14, 7, 7, 'i4')
++  r.line(50, 14, 50, 9, 'k')
++  r.line(50, 14, 54, 14, 'k')
++  r.outline('k')
++})
++
++// Stockman: a wooden feed trough heaped with grain
++icon('stockman', (r) => {
++  r.poly([[6, 30], [58, 30], [52, 46], [12, 46]], 'w2')
++  r.poly([[8, 32], [56, 32], [54, 36], [10, 36]], 'w3')
++  r.rect(12, 46, 4, 10, 'w1')
++  r.rect(48, 46, 4, 10, 'w1')
++  // grain heaped above the rim
++  r.ellipse(32, 30, 22, 7, 'y2')
++  for (let i = 0; i < 18; i++) r.set(14 + ((i * 7) % 36), 26 + ((i * 3) % 6), i % 2 ? 'y3' : 'y1')
++  // a few stalks
++  for (const [x, h] of [[20, 14], [30, 18], [42, 15]] as const) {
++    r.line(x, 28, x + 2, 28 - h, 'p2')
++    r.ellipse(x + 2, 28 - h - 2, 1.6, 3, 'y2')
++  }
++  r.outline('k')
++})
++
++// Feed Maker: a sack of feed, wheat ears in its mouth
++icon('feed-maker', (r) => {
++  r.poly([[16, 26], [46, 26], [52, 56], [10, 56]], 'w3')
++  r.poly([[18, 28], [30, 28], [26, 54], [14, 54]], 'w4')
++  r.poly([[18, 26], [44, 26], [40, 20], [22, 20]], 'w3')
++  thick(r, [18, 26], [44, 26], 'w1', 2)
++  // the label
++  r.rect(24, 38, 14, 10, 'c3')
++  r.line(26, 42, 36, 42, 'y1')
++  r.line(26, 45, 33, 45, 'y1')
++  for (const [x, h, lean] of [[24, 16, -2], [31, 20, 0], [38, 16, 2]] as const) {
++    r.line(x, 22, x + lean, 22 - h, 'p2')
++    r.ellipse(x + lean, 22 - h - 2, 2, 4, 'y2')
++    r.set(x + lean - 1, 22 - h - 3, 'y3')
++  }
++  r.outline('k')
++})
++
++// Butcher: a cleaver over a cut of meat
++icon('butcher', (r) => {
++  r.ellipse(30, 44, 20, 12, 'r1')
++  r.ellipse(28, 42, 17, 9, 'r2')
++  r.ellipse(24, 40, 9, 4, 'r3')
++  r.ellipse(42, 44, 4, 3, 'c3')
++  r.ellipse(42, 44, 2, 1.5, 'c2')
++  // a ribbon of fat
++  arc(r, 30, 46, 14, 20, 160, 'r4', 1)
++  // the cleaver
++  r.poly([[30, 8], [54, 12], [52, 30], [28, 26]], 's2')
++  r.poly([[30, 8], [54, 12], [54, 15], [30, 11]], 's4')
++  r.line(28, 26, 52, 30, 's1')
++  r.ellipse(48, 15, 1.5, 1.5, 'k')
++  thick(r, [28, 18], [12, 15], 'w2', 4)
++  r.line(13, 14, 27, 16, 'w3')
++  r.outline('k')
++})
++
++// Tanner: a hide stretched on a wooden frame
++icon('tanner', (r) => {
++  r.rect(6, 8, 52, 4, 'w2')
++  r.rect(6, 52, 52, 4, 'w2')
++  r.rect(6, 8, 4, 48, 'w2')
++  r.rect(54, 8, 4, 48, 'w2')
++  r.poly([[16, 16], [24, 14], [32, 18], [40, 14], [48, 16], [46, 26], [50, 34], [46, 42], [48, 48], [40, 48], [32, 46], [24, 48], [16, 48], [18, 40], [14, 32], [18, 24]], 'w3')
++  r.poly([[22, 22], [32, 22], [40, 22], [42, 32], [40, 42], [24, 42], [20, 32]], 'w4')
++  // lacing to the frame
++  for (const [a, b] of [[[10, 16], [16, 18]], [[10, 32], [14, 32]], [[10, 46], [16, 46]], [[54, 18], [48, 18]], [[54, 32], [50, 33]], [[54, 46], [48, 46]], [[24, 12], [24, 15]], [[40, 12], [40, 15]], [[24, 52], [24, 48]], [[40, 52], [40, 48]]] as [P, P][]) r.line(a[0], a[1], b[0], b[1], 'c2')
++  r.outline('k')
++})
++
++// Plucker: a fan of feathers
++icon('plucker', (r) => {
++  const feather = (base: P, tip: P, ramp: Ramp) => {
++    const len = Math.hypot(tip[0] - base[0], tip[1] - base[1])
++    const d: P = [(tip[0] - base[0]) / len, (tip[1] - base[1]) / len]
++    const n: P = [-d[1], d[0]]
++    const at = (t: number, o: number): P => [base[0] + d[0] * t + n[0] * o, base[1] + d[1] * t + n[1] * o]
++    r.poly([at(len * 0.25, 0), at(len * 0.5, 5), at(len, 0), at(len * 0.55, -5)], ramp[1])
++    r.poly([at(len * 0.3, 0), at(len * 0.55, 3), at(len * 0.92, 0)], ramp[2])
++    thick(r, base, tip, ramp[0], 1)
++  }
++  feather([20, 56], [14, 12], ['c1', 'c3', 'c4'])
++  feather([28, 56], [36, 8], ['n1', 'w3', 'w4'])
++  feather([34, 56], [56, 20], ['c1', 'c2', 'c4'])
++  r.outline('k')
++  for (const [x, y] of [[50, 50], [10, 40]] as const) sparkle(r, x, y, 2, 'c3', 'c4')
++})
++
++// Leatherworker: a leather boot with white stitching, a needle
++icon('leatherworker', (r) => {
++  r.poly([[16, 10], [34, 10], [34, 38], [54, 44], [56, 54], [14, 54]], 'w2')
++  r.poly([[18, 12], [26, 12], [26, 50], [16, 50]], 'w3')
++  r.rect(14, 50, 42, 5, 'w1')
++  r.rect(15, 10, 20, 4, 'w1')
++  // the stitching
++  for (let y = 18; y < 46; y += 4) r.line(30, y, 30, y + 2, 'c3')
++  for (let x = 36; x < 52; x += 4) r.line(x, 46, x + 2, 46, 'c3')
++  // a needle and thread
++  thick(r, [44, 8], [58, 30], 's3', 1)
++  r.set(44, 8, 's4')
++  arc(r, 50, 22, 6, 90, 230, 'c3', 1)
++  r.outline('k')
++})
++
++// Beekeeper: a straw skep hive, bees about it
++icon('beekeeper', (r) => {
++  r.ellipse(30, 30, 18, 18, 'g1')
++  r.rect(12, 30, 37, 20, 'g1')
++  for (let i = 0; i < 5; i++) {
++    const y = 18 + i * 7
++    const half = i === 0 ? 10 : 17
++    thick(r, [30 - half, y], [30 + half, y], i % 2 ? 'g3' : 'g2', 4)
++  }
++  r.rect(10, 50, 41, 4, 'w2')
++  r.ellipse(30, 44, 5, 4, 'w1')
++  r.outline('k')
++  bee(r, 52, 16)
++  bee(r, 50, 34)
++  bee(r, 10, 14)
++  r.outline('k', ['i3', 'i4'])
++})
++
++// Apiarist: a wooden hive frame, honeycomb in it
++icon('apiarist', (r) => {
++  r.rect(10, 12, 44, 42, 'w2')
++  r.rect(14, 16, 36, 34, 'g2')
++  r.rect(8, 10, 48, 4, 'w1')
++  for (let y = 0; y < 5; y++)
++    for (let x = 0; x < 5; x++) {
++      const cx = 18 + x * 7 + (y % 2 ? 3.5 : 0)
++      const cy = 20 + y * 6.5
++      if (cx > 48) continue
++      r.ellipse(cx, cy, 2.8, 2.6, (x + y) % 3 ? 'g3' : 'g1')
++      r.set(cx - 1, cy - 1, 'g4')
++    }
++  r.outline('k')
++  bee(r, 56, 52)
++  r.outline('k', ['i3', 'i4'])
++})
++
++// Royal Jelly: a honey pot, a crowned queen bee over it
++icon('royal-jelly', (r) => {
++  r.ellipse(30, 44, 18, 13, 'w2')
++  r.ellipse(28, 41, 14, 9, 'w3')
++  r.rect(18, 26, 24, 8, 'w2')
++  r.ellipse(30, 26, 12, 3, 'g2')
++  // honey dripping over the lip
++  r.poly([[18, 28], [42, 28], [40, 36], [37, 30], [33, 38], [28, 31], [23, 36], [20, 30]], 'g3')
++  r.rect(22, 44, 16, 6, 'g4')
++  r.outline('k')
++  // the queen, crowned
++  r.ellipse(46, 18, 4, 3, 'i4')
++  r.ellipse(52, 18, 4, 3, 'i3')
++  r.ellipse(49, 22, 5, 3.5, 'g3')
++  r.line(47, 19, 47, 25, 'b1')
++  r.line(50, 19, 50, 25, 'b1')
++  r.poly([[44, 14], [46, 8], [48, 12], [50, 6], [52, 12], [54, 8], [56, 14]], 'g2')
++  r.set(50, 9, 'g4')
++  r.outline('k')
++})
++
++// Rancher: a wide-brimmed hat, a Thornmark coin before it
++icon('rancher', (r) => {
++  r.ellipse(30, 36, 26, 7, 'w2')
++  r.ellipse(30, 34, 24, 5, 'w3')
++  r.poly([[16, 34], [20, 14], [30, 18], [40, 14], [44, 34]], 'w2')
++  r.poly([[20, 32], [22, 17], [30, 20], [30, 32]], 'w3')
++  r.rect(17, 28, 27, 4, 'r2')
++  r.outline('k')
++  r.ellipse(46, 48, 10, 10, 'g1')
++  r.ellipse(45, 47, 8, 8, 'g2')
++  r.ellipse(43, 45, 4, 4, 'g3')
++  r.line(46, 42, 46, 54, 'g1')
++  r.line(42, 48, 50, 48, 'g1')
++  r.outline('k')
++})
++
++// Master Rancher: a cow's head under a gold crown, a laurel round it
++icon('master-rancher', (r) => {
++  // laurel
++  for (const side of [-1, 1]) {
++    arc(r, 32, 36, 24, side < 0 ? 100 : -10, side < 0 ? 190 : 80, 'p1', 2)
++    for (let i = 0; i < 5; i++) {
++      const a = ((side < 0 ? 105 + i * 18 : 3 + i * 18) * Math.PI) / 180
++      r.ellipse(32 + Math.cos(a) * 24, 36 + Math.sin(a) * 24, 2.4, 1.6, 'p2')
++    }
++  }
++  // the cow
++  r.ellipse(32, 36, 13, 14, 'c3')
++  r.ellipse(26, 30, 6, 6, 'n1')
++  r.ellipse(18, 26, 5, 3, 'c2')
++  r.ellipse(46, 26, 5, 3, 'c2')
++  r.poly([[18, 22], [12, 16], [20, 20]], 'c2')
++  r.poly([[46, 22], [52, 16], [44, 20]], 'c2')
++  r.ellipse(32, 45, 9, 6, 'n4')
++  r.set(29, 45, 'k')
++  r.set(35, 45, 'k')
++  r.set(27, 34, 'k')
++  r.set(37, 34, 'k')
++  r.outline('k')
++  // the crown
++  r.poly([[22, 20], [24, 8], [28, 14], [32, 4], [36, 14], [40, 8], [42, 20]], 'g2')
++  r.rect(22, 18, 21, 4, 'g1')
++  r.set(32, 7, 'g4')
++  r.set(24, 11, 'g3')
++  r.set(40, 11, 'g3')
++  r.outline('k')
++  for (const [x, y] of [[8, 54], [56, 54]] as const) sparkle(r, x, y, 2, 'g3', 'g4')
++})
++
++for (const [id, r] of Object.entries(out)) writeAtlas(`Skills/${id}.png`, [[r]], PAL)
++console.log(`${Object.keys(out).length} husbandry skill icons → public/assets/lsw/Skills`)
+diff --git a/packages/tools/src/art/skill-life-smithing.ts b/packages/tools/src/art/skill-life-smithing.ts
+new file mode 100644
+index 00000000..2a8671ef
+--- /dev/null
++++ b/packages/tools/src/art/skill-life-smithing.ts
+@@ -0,0 +1,513 @@
++// The smithing branch's skill icons (the life tree's forge: smelting, steel and gold, the weaponsmith's and the
++// armoursmith's arts, quality and the masters), 64x64, drawn by code in the look of the active skills' icons
++// (skill-actives.ts): one bold emblem, a dark outline, three or four tones a colour, a few bright accents — here the
++// forge's steel greys, glowing orange, coal black and gold. And the ingot the forge smelts (16x16, the look of the
++// gear icons, gear.ts): one neutral grey bar the game tints by its metal.
++//
++//   npx tsx packages/tools/src/art/skill-life-smithing.ts
++
++import { Raster, writeAtlas, type Palette } from './raster.ts'
++
++const PAL: Palette = {
++  k: [40, 18, 14, 255],
++  // steel
++  s1: [78, 84, 100, 255], s2: [138, 146, 162, 255], s3: [198, 205, 216, 255], s4: [246, 248, 252, 255],
++  // blue steel
++  u1: [44, 70, 112, 255], u2: [84, 124, 176, 255], u3: [150, 190, 230, 255], u4: [224, 240, 255, 255],
++  // iron of the anvil, coal
++  b1: [28, 28, 38, 255], b2: [58, 58, 74, 255], b3: [100, 100, 122, 255],
++  // wood
++  w1: [86, 46, 26, 255], w2: [136, 80, 42, 255], w3: [188, 124, 68, 255],
++  // gold
++  g1: [146, 92, 28, 255], g2: [212, 150, 50, 255], g3: [250, 208, 98, 255], g4: [255, 244, 196, 255],
++  // fire, glowing metal
++  f1: [196, 64, 28, 255], f2: [240, 126, 38, 255], f3: [255, 196, 76, 255], f4: [255, 242, 172, 255],
++  // red (the legendary aura)
++  r1: [116, 28, 30, 255], r2: [188, 50, 44, 255], r3: [234, 98, 72, 255],
++  // stone
++  e1: [78, 72, 70, 255], e2: [118, 110, 104, 255], e3: [160, 152, 142, 255],
++  // ore (rust-brown with flecks)
++  o1: [92, 52, 36, 255], o2: [142, 86, 58, 255], o3: [190, 128, 88, 255],
++  // purple (masterwork)
++  v1: [56, 28, 86, 255], v2: [106, 58, 148, 255], v3: [168, 108, 210, 255], v4: [226, 192, 252, 255],
++  // gem
++  c1: [24, 96, 120, 255], c2: [54, 170, 196, 255], c3: [170, 240, 250, 255],
++  // laurel green
++  l1: [46, 92, 40, 255], l2: [84, 148, 64, 255], l3: [148, 204, 104, 255],
++}
++
++const S = 64
++type P = [number, number]
++type Ramp = [string, string, string, string?]
++const STEEL: Ramp = ['s1', 's2', 's3', 's4']
++const BLUE: Ramp = ['u1', 'u2', 'u3', 'u4']
++const GOLD: Ramp = ['g1', 'g2', 'g3', 'g4']
++const NONE = null as unknown as string
++
++const thick = (r: Raster, a: P, b: P, c: string, w: number) => r.line(a[0], a[1], b[0], b[1], c, w)
++
++function ball(r: Raster, cx: number, cy: number, rad: number, ramp: Ramp): void {
++  r.ellipse(cx, cy, rad, rad, ramp[0])
++  r.ellipse(cx - rad * 0.12, cy - rad * 0.12, rad * 0.82, rad * 0.82, ramp[1])
++  r.ellipse(cx - rad * 0.3, cy - rad * 0.3, rad * 0.5, rad * 0.5, ramp[2])
++  if (ramp[3]) r.ellipse(cx - rad * 0.42, cy - rad * 0.42, Math.max(1, rad * 0.18), Math.max(1, rad * 0.18), ramp[3])
++}
++
++function arc(r: Raster, cx: number, cy: number, rad: number, a0: number, a1: number, c: string, w = 1): void {
++  const steps = Math.max(8, Math.ceil(Math.abs(a1 - a0) * rad * 0.05))
++  let prev: P | undefined
++  for (let i = 0; i <= steps; i++) {
++    const a = ((a0 + ((a1 - a0) * i) / steps) * Math.PI) / 180
++    const p: P = [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]
++    if (prev) thick(r, prev, p, c, w)
++    prev = p
++  }
++}
++
++function blade(r: Raster, a: P, b: P, h: number, ramp: Ramp = STEEL): void {
++  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
++  const d: P = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]
++  const n: P = [-d[1], d[0]]
++  const at = (t: number, o: number): P => [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o]
++  r.poly([at(0, h), at(len - h * 2.2, h), b, at(len - h * 2.2, -h), at(0, -h)], ramp[1])
++  thick(r, at(0, -h + 0.6), at(len - h * 2.2, -h + 0.6), ramp[0], 1)
++  thick(r, at(0, h * 0.35), at(len - h * 1.8, h * 0.35), ramp[2], 1)
++  if (ramp[3]) thick(r, at(len - h * 3, h * 0.35), at(len - 1, 0), ramp[3], 1)
++}
++
++function sword(r: Raster, hilt: P, point: P, h: number, grip = 7, ramp: Ramp = STEEL, guard: Ramp = GOLD): void {
++  const len = Math.hypot(point[0] - hilt[0], point[1] - hilt[1])
++  const d: P = [(point[0] - hilt[0]) / len, (point[1] - hilt[1]) / len]
++  const n: P = [-d[1], d[0]]
++  blade(r, hilt, point, h, ramp)
++  const g = h + 3
++  thick(r, [hilt[0] + n[0] * g, hilt[1] + n[1] * g], [hilt[0] - n[0] * g, hilt[1] - n[1] * g], guard[1], 2)
++  r.set(hilt[0] + n[0] * g, hilt[1] + n[1] * g, guard[2])
++  const end: P = [hilt[0] - d[0] * grip, hilt[1] - d[1] * grip]
++  thick(r, [hilt[0] - d[0] * 2, hilt[1] - d[1] * 2], end, 'w2', 2)
++  r.ellipse(end[0] - d[0], end[1] - d[1], 1.6, 1.6, guard[1])
++  r.set(end[0] - d[0] - 0.6, end[1] - d[1] - 0.6, guard[2])
++}
++
++function sparkle(r: Raster, x: number, y: number, s: number, c: string, core = c): void {
++  r.line(x - s, y, x + s, y, c)
++  r.line(x, y - s, x, y + s, c)
++  r.set(x, y, core)
++}
++
++/** Sparks flying up from a strike: short bright dashes. */
++function sparks(r: Raster, x: number, y: number, n = 5, spread = 10): void {
++  for (let i = 0; i < n; i++) {
++    const a = ((-160 + (140 * i) / Math.max(1, n - 1)) * Math.PI) / 180
++    const x0 = x + Math.cos(a) * 3
++    const y0 = y + Math.sin(a) * 3
++    const x1 = x + Math.cos(a) * spread
++    const y1 = y + Math.sin(a) * spread
++    r.line(x0, y0, x1, y1, i % 2 ? 'f3' : 'f2')
++    r.set(x1, y1, 'f4')
++  }
++}
++
++/** An anvil, its face at y, centred on cx, `w` wide. */
++function anvil(r: Raster, cx: number, y: number, w = 36): void {
++  const h = w / 2
++  // the horn to the left, the face, the waist, the foot
++  r.poly([[cx - h - 8, y + 1], [cx - h, y], [cx - h, y + 6], [cx - h - 2, y + 5]], 'b2')
++  r.rect(cx - h, y, w, 7, 'b2')
++  r.rect(cx - h, y, w, 2, 'b3')
++  r.poly([[cx - h * 0.45, y + 7], [cx + h * 0.45, y + 7], [cx + h * 0.3, y + 14], [cx - h * 0.3, y + 14]], 'b1')
++  r.rect(cx - h * 0.7, y + 14, w * 0.7, 5, 'b2')
++  r.line(cx - h * 0.7, y + 14, cx + h * 0.7 - 1, y + 14, 'b3')
++  r.line(cx - h + 2, y, cx + h - 3, y, 's2')
++}
++
++/** A smith's hammer: its head at `head`, the haft down to `end`. */
++function hammer(r: Raster, head: P, end: P, ramp: Ramp = STEEL, haft = 'w2'): void {
++  thick(r, head, end, haft, 3)
++  thick(r, [head[0] + 1, head[1]], [end[0] + 1, end[1]], 'w3', 1)
++  const len = Math.hypot(end[0] - head[0], end[1] - head[1])
++  const d: P = [(end[0] - head[0]) / len, (end[1] - head[1]) / len]
++  const n: P = [-d[1], d[0]]
++  const a: P = [head[0] + n[0] * 9, head[1] + n[1] * 9]
++  const b: P = [head[0] - n[0] * 7, head[1] - n[1] * 7]
++  thick(r, a, b, ramp[0], 9)
++  thick(r, a, b, ramp[1], 7)
++  thick(r, [a[0] - d[0] * 2, a[1] - d[1] * 2], [b[0] - d[0] * 2, b[1] - d[1] * 2], ramp[2], 2)
++  if (ramp[3]) r.set(a[0] - d[0] * 2, a[1] - d[1] * 2, ramp[3])
++}
++
++/** An ingot seen from the front and a little above: a trapezoid bar with a lit top. */
++function ingot(r: Raster, cx: number, cy: number, w: number, ramp: Ramp): void {
++  const h = w * 0.36
++  const top = w * 0.72
++  r.poly([[cx - w / 2, cy + h / 2], [cx + w / 2, cy + h / 2], [cx + top / 2, cy - h / 2], [cx - top / 2, cy - h / 2]], ramp[1])
++  r.poly([[cx - top / 2, cy - h / 2], [cx + top / 2, cy - h / 2], [cx + top / 2 - 2, cy - h / 2 - 3], [cx - top / 2 + 2, cy - h / 2 - 3]], ramp[2])
++  r.line(cx - top / 2 + 3, cy - h / 2 - 2, cx + top / 2 - 4, cy - h / 2 - 2, ramp[3] ?? ramp[2])
++  r.line(cx - w / 2 + 1, cy + h / 2 - 1, cx + w / 2 - 1, cy + h / 2 - 1, ramp[0])
++  r.line(cx - top / 2 + 2, cy - h / 2 + 2, cx - w / 2 + 3, cy + h / 2 - 2, ramp[2])
++}
++
++/** A laurel: two arcs of leaves under something, opening upwards. */
++function laurel(r: Raster, cx: number, cy: number, rad: number): void {
++  for (const side of [-1, 1]) {
++    // the stem, then leaves along it, pointing up its curve
++    arc(r, cx, cy, rad, side < 0 ? 100 : -20, side < 0 ? 200 : 80, 'l1', 1)
++    for (let i = 0; i < 5; i++) {
++      const deg = 90 + side * (25 + i * 22)
++      const a = (deg * Math.PI) / 180
++      const x = cx + Math.cos(a) * rad
++      const y = cy + Math.sin(a) * rad
++      const t = (deg + side * 90) * Math.PI / 180
++      const tip: P = [x + Math.cos(t) * 5, y + Math.sin(t) * 5]
++      r.poly([[x - 1.5, y], [tip[0], tip[1]], [x + 1.5, y]], 'l2')
++      r.ellipse((x + tip[0]) / 2, (y + tip[1]) / 2, 2, 2, i % 2 ? 'l2' : 'l3')
++    }
++  }
++}
++
++/** A crown: three points and a gold band. */
++function crown(r: Raster, cx: number, cy: number, w: number): void {
++  const h = w / 2
++  r.poly([[cx - h, cy + 5], [cx - h, cy - 4], [cx - h / 2, cy + 1], [cx, cy - 7], [cx + h / 2, cy + 1], [cx + h, cy - 4], [cx + h, cy + 5]], 'g2')
++  r.rect(cx - h, cy + 2, w, 4, 'g1')
++  r.line(cx - h + 1, cy + 2, cx + h - 1, cy + 2, 'g3')
++  r.set(cx, cy - 5, 'g4')
++  r.ellipse(cx, cy + 4, 1.4, 1.2, 'r2')
++}
++
++/** Flames rising from a line: tongues of fire, hottest at the core. */
++function flames(r: Raster, x0: number, x1: number, base: number, height: number): void {
++  const n = Math.max(3, Math.round((x1 - x0) / 6))
++  for (let i = 0; i < n; i++) {
++    const x = x0 + ((x1 - x0) * (i + 0.5)) / n
++    const tall = height * (i % 2 ? 0.8 : 1)
++    r.poly([[x - 4, base], [x + 4, base], [x, base - tall]], 'f1')
++    r.poly([[x - 2.5, base], [x + 2.5, base], [x, base - tall * 0.7]], 'f2')
++    r.poly([[x - 1.2, base], [x + 1.2, base], [x, base - tall * 0.4]], 'f3')
++  }
++}
++
++const out: Record<string, Raster> = {}
++const icon = (id: string, draw: (r: Raster) => void) => {
++  const r = new Raster(S, S)
++  draw(r)
++  out[id] = r
++}
++
++// Apprentice Smith: a smith's hammer raised over an anvil
++icon('apprentice-smith', (r) => {
++  anvil(r, 30, 36, 38)
++  r.outline('k')
++  hammer(r, [40, 14], [54, 34])
++  r.outline('k')
++  sparks(r, 24, 34, 4, 9)
++})
++
++// Forge Builder: a stone forge, its mouth full of fire
++icon('forge-builder', (r) => {
++  // the stone body and chimney
++  r.rect(12, 22, 40, 32, 'e2')
++  r.rect(26, 6, 12, 18, 'e2')
++  for (let y = 24; y < 54; y += 6) for (let x = 12 + ((y / 6) % 2) * 5; x < 52; x += 10) r.rect(x, y, 9, 5, 'e3')
++  for (let y = 8; y < 22; y += 6) r.rect(27, y, 10, 5, 'e3')
++  r.rect(26, 6, 12, 2, 'e1')
++  // the mouth, glowing
++  r.ellipse(32, 44, 12, 9, 'b1')
++  r.rect(20, 44, 24, 10, 'b1')
++  flames(r, 22, 42, 53, 14)
++  r.outline('k')
++  // smoke
++  r.ellipse(30, 3, 3, 2, 'e3')
++  r.ellipse(36, 2, 2, 1.5, 'e3')
++})
++
++// Efficient Smelting: a glowing crucible pouring out two ingots
++icon('efficient-smelting', (r) => {
++  // the crucible, tilted
++  r.poly([[8, 12], [32, 8], [34, 30], [14, 34]], 'e1')
++  r.poly([[11, 13], [30, 10], [31, 28], [15, 31]], 'e2')
++  r.ellipse(20, 11, 11, 4, 'f2')
++  r.ellipse(20, 11, 8, 2.5, 'f3')
++  r.set(18, 10, 'f4')
++  // the molten stream
++  thick(r, [31, 14], [38, 22], 'f2', 3)
++  thick(r, [31, 14], [38, 22], 'f3', 1)
++  r.outline('k')
++  // two ingots, still glowing
++  ingot(r, 32, 44, 22, ['f1', 'f2', 'f3', 'f4'])
++  ingot(r, 46, 54, 20, STEEL)
++  r.outline('k')
++  for (const [x, y] of [[50, 30], [56, 40], [8, 48]] as const) sparkle(r, x, y, 2, 'f3', 'f4')
++})
++
++// Steelworking: a blue-steel ingot with sparks off it
++icon('steelworking', (r) => {
++  ingot(r, 32, 40, 40, BLUE)
++  r.outline('k')
++  sparks(r, 32, 30, 7, 16)
++  sparkle(r, 50, 50, 3, 'u3', 'u4')
++  sparkle(r, 12, 52, 2, 'u3', 'u4')
++})
++
++// Goldsmith: a gold ingot, shining
++icon('goldsmith', (r) => {
++  ingot(r, 32, 38, 42, GOLD)
++  r.outline('k')
++  for (const [x, y, s] of [[14, 18, 3], [50, 16, 4], [54, 50, 2], [10, 50, 2]] as const) sparkle(r, x, y, s, 'g3', 'g4')
++})
++
++// Jeweler: a gold ring with a blue gem set in it
++icon('jeweler', (r) => {
++  r.ellipse(32, 40, 18, 14, 'g1')
++  r.ellipse(32, 40, 16, 12, 'g2')
++  r.ellipse(32, 41, 12, 8, NONE)
++  arc(r, 32, 40, 15, 200, 300, 'g3', 1)
++  // the setting and the gem
++  r.poly([[24, 24], [40, 24], [36, 30], [28, 30]], 'g1')
++  r.poly([[22, 16], [32, 8], [42, 16], [32, 28]], 'c1')
++  r.poly([[24, 16], [32, 10], [40, 16], [32, 25]], 'c2')
++  r.poly([[27, 15], [32, 11], [32, 18]], 'c3')
++  r.outline('k')
++  sparkle(r, 48, 10, 3, 'c3', 'g4')
++  sparkle(r, 12, 30, 2, 'g3', 'g4')
++})
++
++// Tool Smith: an iron pickaxe and a hoe, crossed
++icon('tool-smith', (r) => {
++  // the hoe: haft from lower right to upper left, a flat blade
++  thick(r, [52, 56], [16, 14], 'w2', 3)
++  r.poly([[10, 12], [22, 8], [24, 14], [12, 20]], 's2')
++  r.line(11, 18, 22, 13, 's3')
++  // the pickaxe: haft from lower left to upper right, a curved head
++  thick(r, [12, 56], [46, 14], 'w2', 3)
++  thick(r, [12, 56], [46, 14], 'w3', 1)
++  arc(r, 46, 28, 16, 225, 335, 's1', 4)
++  arc(r, 46, 28, 16, 230, 330, 's2', 2)
++  arc(r, 46, 28, 15, 245, 300, 's3', 1)
++  r.outline('k')
++})
++
++// Weaponsmith: a sword blade on the anvil, sparks off the strike
++icon('weaponsmith', (r) => {
++  anvil(r, 32, 40, 40)
++  r.outline('k')
++  sword(r, [10, 38], [56, 36], 2.5, 6)
++  r.outline('k')
++  sparks(r, 34, 34, 6, 13)
++})
++
++// Keen Edge: a sword's edge with a bright glint running along it
++icon('keen-edge', (r) => {
++  sword(r, [12, 54], [54, 10], 4, 8)
++  r.outline('k')
++  // the glint along the edge
++  thick(r, [24, 38], [48, 14], 's4', 1)
++  sparkle(r, 46, 16, 5, 's4', 's4')
++  sparkle(r, 30, 30, 3, 's3', 's4')
++  r.line(41, 11, 51, 21, 's3')
++})
++
++// Heavy Arms: a warhammer and a halberd, crossed
++icon('heavy-arms', (r) => {
++  // the halberd: haft lower left to upper right, axe blade and spike
++  thick(r, [10, 58], [48, 10], 'w2', 3)
++  r.poly([[42, 10], [56, 14], [54, 26], [44, 20]], 's2')
++  r.poly([[44, 12], [54, 15], [52, 22], [45, 18]], 's3')
++  r.poly([[46, 10], [52, 2], [50, 12]], 's2')
++  // the warhammer: haft lower right to upper left, a block head
++  thick(r, [54, 58], [16, 18], 'w2', 3)
++  thick(r, [8, 8], [26, 24], 's1', 10)
++  thick(r, [8, 8], [26, 24], 's2', 8)
++  thick(r, [9, 7], [20, 17], 's3', 2)
++  r.outline('k')
++})
++
++// Master Weaponsmith: a glowing sword with a gold hilt, a laurel round it
++icon('master-weaponsmith', (r) => {
++  laurel(r, 32, 34, 24)
++  r.outline('k')
++  sword(r, [32, 54], [32, 6], 4.5, 7, STEEL, GOLD)
++  r.outline('k')
++  thick(r, [33, 46], [33, 10], 's4', 1)
++  for (const [x, y] of [[20, 12], [46, 18], [50, 6]] as const) sparkle(r, x, y, 3, 'g3', 'g4')
++})
++
++// Armorsmith: a helmet on the anvil
++icon('armorsmith', (r) => {
++  anvil(r, 32, 42, 40)
++  r.outline('k')
++  // the helmet: a dome, a brow band, an eye slit
++  r.ellipse(32, 28, 13, 13, 's2')
++  r.rect(19, 28, 26, 14, 's2')
++  r.ellipse(28, 23, 6, 5, 's3')
++  r.set(25, 20, 's4')
++  r.rect(19, 30, 26, 3, 's1')
++  r.rect(22, 34, 20, 2, 'b1')
++  r.line(32, 15, 32, 28, 's3')
++  r.outline('k')
++  sparks(r, 48, 36, 3, 8)
++})
++
++// Plate Work: a steel breastplate
++icon('plate-work', (r) => {
++  r.poly([[12, 12], [24, 8], [32, 12], [40, 8], [52, 12], [54, 26], [48, 48], [32, 56], [16, 48], [10, 26]], 's2')
++  r.poly([[14, 14], [24, 10], [30, 14], [30, 52], [18, 46], [12, 26]], 's3')
++  r.line(32, 12, 32, 54, 's1')
++  r.line(16, 14, 24, 11, 's4')
++  // the plates' lines
++  r.line(14, 30, 50, 30, 's1')
++  r.line(16, 40, 48, 40, 's1')
++  for (const x of [18, 46]) r.set(x, 22, 's4')
++  // the neck and the arms are open
++  r.ellipse(32, 9, 8, 6, NONE)
++  r.ellipse(6, 22, 6, 9, NONE)
++  r.ellipse(58, 22, 6, 9, NONE)
++  r.outline('k')
++})
++
++// Reinforced: a round shield, a steel band across it and rivets round its rim
++icon('reinforced', (r) => {
++  r.ellipse(32, 32, 24, 24, 'w1')
++  r.ellipse(32, 32, 22, 22, 'w2')
++  arc(r, 32, 32, 18, 200, 290, 'w3', 2)
++  // the band
++  r.rect(10, 27, 44, 10, 's1')
++  r.rect(10, 28, 44, 7, 's2')
++  r.line(10, 29, 53, 29, 's3')
++  // the boss
++  ball(r, 32, 32, 6, STEEL)
++  // rivets round the rim and on the band
++  for (let i = 0; i < 10; i++) {
++    const a = (i * 36 * Math.PI) / 180
++    r.set(32 + Math.cos(a) * 20, 32 + Math.sin(a) * 20, 's3')
++  }
++  for (const x of [15, 22, 42, 49]) r.set(x, 31, 's4')
++  r.outline('k')
++})
++
++// Master Armorsmith: a gold-trimmed breastplate, a laurel round it
++icon('master-armorsmith', (r) => {
++  laurel(r, 32, 34, 26)
++  r.outline('k')
++  r.poly([[16, 14], [26, 10], [32, 14], [38, 10], [48, 14], [50, 26], [45, 44], [32, 52], [19, 44], [14, 26]], 'g2')
++  r.poly([[19, 16], [26, 13], [31, 16], [31, 49], [21, 43], [17, 26]], 's3')
++  r.poly([[33, 16], [38, 13], [45, 16], [47, 26], [43, 43], [33, 49]], 's2')
++  r.line(32, 14, 32, 50, 'g1')
++  r.line(18, 15, 26, 12, 'g4')
++  r.ellipse(32, 10, 6, 5, NONE)
++  r.ellipse(10, 24, 5, 8, NONE)
++  r.ellipse(54, 24, 5, 8, NONE)
++  r.ellipse(32, 28, 3, 3, 'r2')
++  r.set(31, 27, 'r3')
++  r.outline('k')
++  sparkle(r, 52, 8, 3, 'g3', 'g4')
++  sparkle(r, 12, 8, 2, 'g3', 'g4')
++})
++
++// Fine Craft: a hammer, a star of quality beside it
++icon('fine-craft', (r) => {
++  hammer(r, [22, 18], [44, 54])
++  r.outline('k')
++  // the star
++  const star: P[] = []
++  for (let i = 0; i < 10; i++) {
++    const a = ((-90 + i * 36) * Math.PI) / 180
++    const rad = i % 2 ? 5 : 11
++    star.push([46 + Math.cos(a) * rad, 20 + Math.sin(a) * rad])
++  }
++  r.poly(star, 'g2')
++  r.ellipse(45, 19, 3, 3, 'g3')
++  r.set(44, 17, 'g4')
++  r.outline('k')
++})
++
++// Masterwork: a gleaming ingot-bright blade head in a purple-gold starburst
++icon('masterwork', (r) => {
++  // the burst
++  for (let i = 0; i < 12; i++) {
++    const a = (i * 30 * Math.PI) / 180
++    const rad = i % 2 ? 18 : 28
++    thick(r, [32, 32], [32 + Math.cos(a) * rad, 32 + Math.sin(a) * rad], i % 2 ? 'g2' : 'v2', i % 2 ? 2 : 3)
++  }
++  r.ellipse(32, 32, 14, 14, 'v1')
++  r.ellipse(32, 32, 12, 12, 'v2')
++  r.outline('k')
++  // the piece: a short gleaming blade
++  sword(r, [24, 42], [42, 22], 3, 5, STEEL, GOLD)
++  r.outline('k')
++  sparkle(r, 42, 22, 3, 'v4', 'g4')
++  sparkle(r, 12, 12, 2, 'v3', 'v4')
++  sparkle(r, 52, 52, 2, 'g3', 'g4')
++})
++
++// Legendary Smith: a sword wreathed in an orange-red legendary aura
++icon('legendary-smith', (r) => {
++  // the aura: a flame-edged glow behind the blade
++  r.ellipse(32, 30, 16, 24, 'r1')
++  r.ellipse(32, 30, 13, 21, 'r2')
++  r.ellipse(32, 30, 9, 17, 'f1')
++  r.ellipse(32, 30, 5, 12, 'f2')
++  for (const [x, y] of [[18, 14], [46, 14], [16, 36], [48, 38], [32, 4]] as const) r.poly([[x - 3, y + 6], [x + 3, y + 6], [x, y - 2]], 'r2')
++  r.outline('k')
++  sword(r, [32, 56], [32, 8], 4, 7, ['s1', 's3', 's4', 'f4'], GOLD)
++  r.outline('k')
++  for (const [x, y] of [[10, 22], [54, 26], [52, 52]] as const) sparkle(r, x, y, 2, 'f3', 'f4')
++})
++
++// Ore Merchant: chunks of ore and a coin
++icon('ore-merchant', (r) => {
++  // ore chunks
++  for (const [x, y, s] of [[22, 42, 11], [38, 48, 9], [14, 52, 7]] as const) {
++    r.poly([[x - s, y + s * 0.4], [x - s * 0.6, y - s * 0.7], [x + s * 0.3, y - s], [x + s, y - s * 0.2], [x + s * 0.7, y + s * 0.7], [x - s * 0.3, y + s * 0.8]], 'o2')
++    r.poly([[x - s * 0.6, y - s * 0.6], [x + s * 0.3, y - s * 0.9], [x + s * 0.2, y - s * 0.2], [x - s * 0.5, y]], 'o3')
++    r.set(x + s * 0.4, y + s * 0.2, 's3')
++    r.set(x - s * 0.2, y + s * 0.3, 'g3')
++    r.set(x + s * 0.5, y - s * 0.4, 'o1')
++  }
++  r.outline('k')
++  // the coin
++  r.ellipse(44, 22, 13, 13, 'g1')
++  r.ellipse(43, 21, 11, 11, 'g2')
++  r.ellipse(43, 21, 7, 7, 'g1')
++  r.ellipse(43, 21, 6, 6, 'g2')
++  r.line(43, 16, 43, 26, 'g3')
++  r.set(39, 16, 'g4')
++  r.outline('k')
++  sparkle(r, 58, 10, 2, 'g3', 'g4')
++})
++
++// Grandmaster Smith: a golden hammer over a golden anvil, a crown above
++icon('grandmaster-smith', (r) => {
++  anvil(r, 30, 40, 38)
++  r.recolor({ b1: 'g1', b2: 'g2', b3: 'g3', s2: 'g4' })
++  r.outline('k')
++  hammer(r, [40, 24], [54, 42], GOLD, 'w2')
++  r.outline('k')
++  crown(r, 24, 18, 22)
++  r.outline('k')
++  for (const [x, y] of [[8, 30], [54, 10], [44, 58]] as const) sparkle(r, x, y, 2, 'g3', 'g4')
++})
++
++for (const [id, r] of Object.entries(out)) writeAtlas(`Skills/${id}.png`, [[r]], PAL)
++console.log(`${Object.keys(out).length} smithing skill icons → public/assets/lsw/Skills`)
++
++// the ingot the forge smelts (16x16, gear.ts's look): one neutral grey bar the game tints by its metal
++const ING: Palette = {
++  k: [31, 26, 36, 255],
++  D: [96, 104, 116, 255],
++  S: [150, 160, 172, 255],
++  s: [214, 222, 230, 255],
++  w: [246, 248, 252, 255],
++}
++const bar = new Raster(16, 16)
++// a bar seen at an angle: its top face (light), its front (mid), its shadowed foot
++// the long front face, the top face above it, the right end in shadow
++bar.poly([[1, 12], [11, 12], [10, 9], [2, 9]], 'S')
++bar.poly([[2, 9], [10, 9], [13, 6], [5, 6]], 's')
++bar.poly([[11, 12], [14, 9], [13, 6], [10, 9]], 'D')
++bar.line(6, 7, 12, 7, 'w')
++bar.line(1, 12, 11, 12, 'D')
++bar.set(3, 10, 's')
++bar.outline('k')
++writeAtlas('Items/Ingot.png', [[bar]], ING)
++console.log('the ingot → public/assets/lsw/Items/Ingot.png')
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index a616d37a..f171cfd2 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -398,6 +398,15 @@ function buildForest(): MapBuilder {
+   // the way on south, to Thornwood Hollow (docs/quests.md): opened last, so every draw above stays as it was
+   for (let y = m.h - 4; y < m.h; y++) for (const x of HOLLOW.forestSouth) m.set(x, y, 'grass')
+   m.path([[12, 23], [13, 26], [13, 29]], 'path', 1)
++  // what the forest gives a forager and a beekeeper (content life.ts): mushroom rings in the shade, wild hives among the
++  // trees — set last, at the first open grass of their patch, so every draw above stays as it was
++  const spots = (n: number, [rx, ry, rw, rh]: [number, number, number, number]): [number, number][] => {
++    const out: [number, number][] = []
++    for (let y = ry; y < ry + rh && out.length < n; y += 2) for (let x = rx; x < rx + rw && out.length < n; x += 3) if (m.get(x, y) === 'grass' && m.free(x, y)) out.push([x, y])
++    return out
++  }
++  for (const [x, y] of spots(3, [6, 14, 14, 10])) m.fixture('fixture/nature/mushroom_ring', x, y)
++  for (const [x, y] of spots(2, [22, 6, 14, 12])) m.fixture('fixture/nature/beehive', x, y)
+   return m
+ }
+ 

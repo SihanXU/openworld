@@ -1,0 +1,80 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Dig {target}",
+    "zh": "挖{target}"
+  },
+  "doc": "A shovel works what it is used on: a blow with a dig edge.",
+  "host": {
+    "tags": [
+      "tool:shovel"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "any": [
+        {
+          "same": [
+            "actor",
+            "target"
+          ]
+        },
+        {
+          "all": [
+            {
+              "is": {
+                "role": "target",
+                "sel": {
+                  "type": "actor/person"
+                }
+              }
+            },
+            {
+              "not": {
+                "has": {
+                  "role": "actor",
+                  "status": "drawn"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "then": "inherit",
+    "else": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "strike",
+          "to": "target",
+          "params": {
+            "power": {
+              "param": "power"
+            },
+            "edge": "dig",
+            "bleed": {
+              "param": "bleed"
+            },
+            "drain": {
+              "param": "drain"
+            },
+            "afflict": {
+              "param": "afflict"
+            },
+            "afflictFor": {
+              "param": "afflictFor"
+            },
+            "ends": {
+              "param": "ends"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

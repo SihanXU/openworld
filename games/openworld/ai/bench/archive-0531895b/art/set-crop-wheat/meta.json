@@ -1,0 +1,22 @@
+{
+ "id": "set-crop-wheat",
+ "track": "art",
+ "system": "crop",
+ "source": "heldout",
+ "difficulty": "hard",
+ "commit": "59467d9a8b1035e1674d3b4689e62be5b731d8c6",
+ "tags": [
+  "set",
+  "crop",
+  "16x24",
+  "3-pictures",
+  "stages"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 1800,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}

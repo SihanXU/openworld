@@ -1,0 +1,26 @@
+{
+ "tests": [
+  "packages/content/test/controls.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/content/test/controls.test.ts::completeness of the inputs an item in the bag is a target too (the context menu)",
+  "packages/content/test/controls.test.ts::completeness of the inputs each input makes exactly one event, of its own verb",
+  "packages/content/test/controls.test.ts::completeness of the inputs every (verb, instrument, target) is reachable from some input",
+  "packages/content/test/controls.test.ts::slots and the magnet the menu drops in front",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each E opens a container as a panel; the panel moves things through the rules",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each E talks to a person whatever is held; right click gives the held thing",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each F takes a loose item; right click places anything, tools included",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each an object used on bare ground is an experiment for the modder, not nothing",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each asks before sleeping (E) and before eating (left click on oneself)",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each experiments go to the Mod port: an object on a thing (left click), a bare hand (E)",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each left click works the ground with a tool",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each the chooser reaches any layer: the ground under a stick, the table under a pile",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each weapons strike (but on a person a blade is an interaction); a fist on a creature punches"
+ ],
+ "PASS_TO_PASS": [
+  "packages/content/test/controls.test.ts::slots and the magnet dropped items within two tiles fly into the bag",
+  "packages/content/test/controls.test.ts::slots and the magnet new kinds take free slots; the hand holds the selected stack; a changed held item keeps its slot",
+  "packages/content/test/controls.test.ts::the four inputs: one verb each stepping onto a tile in some state with no rule for it is undefined (source 5)"
+ ]
+}

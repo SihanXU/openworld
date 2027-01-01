@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/nature/moss",
+   "verb": "hands",
+   "rule": "forage/pick/moss",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/nature/moss",
+   "verb": "use",
+   "rule": "forage/pick/moss",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/nature/moss",
+   "verb": "use",
+   "rule": "forage/pick/moss",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "forage/pick/moss"
+}

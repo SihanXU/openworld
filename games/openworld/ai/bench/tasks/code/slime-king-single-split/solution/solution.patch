@@ -1,0 +1,63 @@
+diff --git a/games/openworld/content/src/kits.ts b/games/openworld/content/src/kits.ts
+index 791ff016..769f8a9c 100644
+--- a/games/openworld/content/src/kits.ts
++++ b/games/openworld/content/src/kits.ts
+@@ -116,7 +116,7 @@ const GLARE = skill('glare', 'Baleful Glare', '独眼凝视', { shape: 'line', a
+ 
+ // the Slime King: a heap of slime with a crown in it
+ const ROYAL_HOP = skill('royal_hop', 'Royal Bounce', '王之弹跳', { shape: 'circle', aim: 'target', radius: 2, move: 'leap', range: [2, 4], windup: 12, cooldown: 40, color: HARM })
+-const SPLIT = skill('split', 'Split', '分裂', { shape: 'circle', aim: 'self', radius: 0, range: [1, 8], windup: 10, cooldown: 600, below: 0.5, color: CALL })
++const SPLIT = skill('split', 'Split', '分裂', { shape: 'circle', aim: 'self', radius: 0, range: [1, 8], windup: 10, cooldown: 600, below: 0.5, spent: 'split', color: CALL })
+ 
+ /** The elites' kits, by type: two to four skills, a chain, a guard (kit-contract.test.ts, the elite tier). */
+ export const ELITE_KITS: Record<string, CreatureSkill[]> = {
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 6b13c097..0cbbfd2f 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -520,6 +520,8 @@ export interface KitSkill {
+   chance?: number
+   /** Taken up only under this share of its full health (a crab that shells up when hurt). */
+   below?: number
++  /** Never taken up once the caster carries this prop (a skill it uses once, its own rule setting the prop as it lands). */
++  spent?: string
+   /** Held, stunned or frozen, it keeps the skill and its wind-up waits (otherwise the skill is lost). */
+   steady?: boolean
+   /** Another skill of the same kit it winds up as soon as this one lands, aimed afresh (a second arrow, a second wave). */
+diff --git a/packages/format/schema/ontology.schema.json b/packages/format/schema/ontology.schema.json
+index 92d96549..80e66e02 100644
+--- a/packages/format/schema/ontology.schema.json
++++ b/packages/format/schema/ontology.schema.json
+@@ -2215,6 +2215,10 @@
+           "type": "number",
+           "description": "Taken up only under this share of its full health (a crab that shells up when hurt)."
+         },
++        "spent": {
++          "type": "string",
++          "description": "Never taken up once the caster carries this prop (a skill it uses once, its own rule setting the prop as it lands)."
++        },
+         "steady": {
+           "type": "boolean",
+           "description": "Held, stunned or frozen, it keeps the skill and its wind-up waits (otherwise the skill is lost)."
+diff --git a/packages/modules/src/kits/kit.ts b/packages/modules/src/kits/kit.ts
+index f45ba7e4..66524ebb 100644
+--- a/packages/modules/src/kits/kit.ts
++++ b/packages/modules/src/kits/kit.ts
+@@ -13,7 +13,8 @@ const dist = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.
+ export const skillKey = (e: Entity, skill: KitSkill) => `kit:${e.id}:${skill.id}`
+ 
+ /**
+- * May the caster at `pos` take this skill up against a foe at `at` now (its range, row, health, cooldown, chance)? The
++ * May the caster at `pos` take this skill up against a foe at `at` now (its range, row, health, whether it is spent,
++ * cooldown, chance)? The
+  * range and the row are measured from where the skill would be wound up (a large body's line from its edge).
+  */
+ export function ready(eng: Engine, e: Entity, skill: KitSkill, pos: Pos, at: Pos): boolean {
+@@ -23,6 +24,7 @@ export function ready(eng: Engine, e: Entity, skill: KitSkill, pos: Pos, at: Pos
+   if (skill.range && (d < skill.range[0] || d > skill.range[1])) return false
+   if (skill.aligned && from.x !== at.x && from.y !== at.y) return false
+   if (skill.below !== undefined && w.num(e, 'hp') > w.num(e, 'maxHp', 1) * skill.below) return false
++  if (skill.spent !== undefined && e.props?.[skill.spent] !== undefined) return false
+   if (!eng.ready(skillKey(e, skill))) return false
+   return w.rand() < (skill.chance ?? 1)
+ }

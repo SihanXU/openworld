@@ -1,0 +1,48 @@
+{
+ "map": {
+  "id": "fairweight.chapel",
+  "name": {"en":"Chapel of the Measure","zh":"衡量礼拜堂"},
+  "kind": "interior",
+  "region": "tithe",
+  "width": 21,
+  "height": 20,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "temple",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXVVVVVVV",
+   "VXFFFFFFFFFFFXXXXXXXV",
+   "VXFFFFFFFFFFFXFFFFFXV",
+   "VXFFFFFFFFFFFXFFFFFXV",
+   "VXFFFFFFFFFFFFFFFFFXV",
+   "VXFFFFFFFFFFFXFFFFFXV",
+   "VXFFFFFFFFFFFXFFFFFXV",
+   "VXFFFFFFFFFFFXFFFFFXV",
+   "VXFFFFFFFFFFFXXXXXXXV",
+   "VXFFFFFFFFFFFXVVVVVVV",
+   "VXXXXXFFFXXXXXVVVVVVV",
+   "VVVVVXXDXXVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"fairweight.chapel~1","type":"fixture/sacred/altar","name":{"en":"The altar of the Measure","zh":"衡量祭坛"},"place":{"on":"tile","map":"fairweight.chapel","x":7,"y":9}},
+  {"id":"fairweight.chapel~2","type":"fixture/light/candles","place":{"on":"tile","map":"fairweight.chapel","x":4,"y":9}},
+  {"id":"fairweight.chapel~3","type":"fixture/light/candles","place":{"on":"tile","map":"fairweight.chapel","x":10,"y":9}},
+  {"id":"fairweight.chapel~4","type":"fixture/furniture/bench","place":{"on":"tile","map":"fairweight.chapel","x":3,"y":12}},
+  {"id":"fairweight.chapel~5","type":"fixture/furniture/bench","place":{"on":"tile","map":"fairweight.chapel","x":9,"y":12}},
+  {"id":"fairweight.chapel~6","type":"fixture/furniture/bench","place":{"on":"tile","map":"fairweight.chapel","x":3,"y":14}},
+  {"id":"fairweight.chapel~7","type":"fixture/furniture/bench","place":{"on":"tile","map":"fairweight.chapel","x":9,"y":14}},
+  {"id":"fairweight.chapel~8","type":"fixture/furniture/bench","place":{"on":"tile","map":"fairweight.chapel","x":3,"y":16}},
+  {"id":"fairweight.chapel~9","type":"fixture/furniture/bench","place":{"on":"tile","map":"fairweight.chapel","x":9,"y":16}},
+  {"id":"fairweight.chapel~a","type":"fixture/container/chest","name":{"en":"The last almoner's box","zh":"上一任施赈人的箱子"},"place":{"on":"tile","map":"fairweight.chapel","x":16,"y":11}}
+ ]
+}

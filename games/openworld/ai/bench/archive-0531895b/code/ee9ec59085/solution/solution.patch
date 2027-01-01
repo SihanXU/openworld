@@ -1,0 +1,293 @@
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 1841b12e..706edcd7 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -191,7 +191,7 @@ export class EffectRunner {
+         // `@prop:key` reads the target type from the host's own prop (e.g. emptyType)
+         const into = eff.into.startsWith('@prop:') ? String(w.prop(host, eff.into.slice(6)) ?? '') : eff.into
+         if (!into || !w.onto.hasType(into)) return
+-        host.type = into
++        w.transform(host, into)
+         delete host.name
+         eng.touch({ e: host.id })
+         return
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 4e9913e2..7afbe1cc 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -118,6 +118,9 @@ export class Game {
+     // Early Iron Stomach saves used its delta as an absolute interval (faster, not slower).
+     for (const actor of Object.values(eng.world.state.entities))
+       if (actor.tags?.includes('skill:iron-stomach') && actor.props?.hungerEvery === 150) actor.props.hungerEvery = 450
++    // A save taken while an outcome was being worked out holds its participants, but the request
++    // itself is not saved: nobody will answer it, so they are let go (as after a time-out).
++    for (const e of Object.values(eng.world.state.entities)) delete e.frozenBy
+     return new Game(eng)
+   }
+ 
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 7c254ab0..e5f7164e 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -13,7 +13,7 @@ import { OntologyIndex, isA } from './ontology.ts'
+ import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf } from './rules.ts'
+ import { checkExpectations, replay } from './sandbox.ts'
+ import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Tree, TypeDef } from './types.ts'
+-import type { View } from './world.ts'
++import { RECENT_LINES, type View } from './world.ts'
+ 
+ // ---------------------------------------------------------------- contract
+ 
+@@ -305,6 +305,9 @@ export function signatureOf(eng: Engine, ev: GameEvent, res?: Resolution): strin
+   return `${hole}|${ev.kind}|${kind(ev.host)}|${roles}|${params}`
+ }
+ 
++/** Asks of one question that may go unanswered (no reply) before it is given up for the session. */
++const MAX_UNREACHABLE = 3
++
+ export class ModPort implements UndefinedSink {
+   provider?: ModProvider
+   records: UndefinedRecord[] = []
+@@ -316,6 +319,8 @@ export class ModPort implements UndefinedSink {
+   private seq = 0
+   /** Questions that failed this session: not asked again until the next one. */
+   private failed = new Set<string>()
++  /** Questions whose asking itself failed (no reply: the service restarting, a dropped connection), by count. */
++  private unreachable = new Map<string, number>()
+ 
+   constructor(private eng: Engine) {
+     eng.undefinedSink = this
+@@ -387,8 +392,11 @@ export class ModPort implements UndefinedSink {
+         }
+       })
+       .catch(() => {
++        // no reply at all is not an answer: the question may be asked again, a few times
+         rec.awaiting = false
+-        this.failed.add(rec.signature)
++        const n = (this.unreachable.get(rec.signature) ?? 0) + 1
++        this.unreachable.set(rec.signature, n)
++        if (n >= MAX_UNREACHABLE) this.failed.add(rec.signature)
+         this.fallback(id)
+       })
+   }
+@@ -492,6 +500,7 @@ export class ModPort implements UndefinedSink {
+     rec.rules = ruleIds
+     rec.status = 'patched'
+     this.failed.delete(rec.signature)
++    this.unreachable.delete(rec.signature)
+     this.unfreeze(rec.id)
+     eng.world.fx.push({ t: 'patched', request: rec.id, rule: ruleIds[0] ?? '' })
+     if (wasOpen && stillValid(eng, rec.event) && eng.resolveEvent(rec.event).defined) eng.replay(rec.event)
+@@ -643,10 +652,8 @@ export function buildRequest(eng: Engine, ev: GameEvent, res: Resolution, id: st
+         const i = info(eng, 'nearby', w.view({ e: e.id }), center)
+         if (i) nearby.push(i)
+       }
+-  const recent = w.fx
+-    .filter((f) => f.t === 'log' || f.t === 'say')
+-    .slice(-6)
+-    .map((f) => ('text' in f ? textOf(f.text) : ''))
++  // what was said lately: the lines already shown (drained each frame) and this frame's
++  const recent = [...w.recent, ...w.fx.flatMap((f) => (f.t === 'log' || f.t === 'say' ? [f.text] : []))].slice(-RECENT_LINES).map((t) => textOf(t))
+   const hostView = roles.host
+   const infos: Partial<Record<RoleName, EntityInfo>> = {}
+   for (const [k, v] of Object.entries(roles)) if (k !== 'host' && v) infos[k as RoleName] = info(eng, k, v, center)
+@@ -939,12 +946,13 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+   }
+   if (errors.length) return { ok: false, errors, warnings, overrides }
+ 
+-  // 4. no two patches tie (one event could reach both at equal specificity)
+-  for (const r of rules) {
+-    for (const other of ctx.library.patches()) {
++  // 4. no two patches tie (one event could reach both at equal specificity), the rules of this
++  //    patch among themselves included
++  rules.forEach((r, i) => {
++    for (const other of [...ctx.library.patches(), ...rules.slice(i + 1)]) {
+       if (rulesTie(r, other, onto)) errors.push(`rule "${r.id}" ties with "${other.id}" (same kind, same specificity, an event both could answer) — make it more specific or name a different host`)
+     }
+-  }
++  })
+   if (errors.length) return { ok: false, errors, warnings, overrides }
+ 
+   // candidate library
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 4c8abd25..c7e8784d 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -211,8 +211,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+     const first = ids && itemInfo(eng, ids[0])
+     return first ? { item: first, count: ids!.length } : null
+   })
+-  const fx = w.fx
+-  w.fx = []
++  const fx = w.drainFx()
+   const sc = w.state.scene
+   return {
+     tick: w.state.tick,
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index a8c853a0..37e3491e 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -14,6 +14,7 @@ import type {
+   Pos,
+   PropValue,
+   Ref,
++  Text,
+   TileState,
+   WorldState,
+ } from './types.ts'
+@@ -44,11 +45,16 @@ export function baseCovers(ex: number, ey: number, [w, d]: [number, number], x:
+   return x >= ex - Math.floor((w - 1) / 2) && x <= ex + Math.floor(w / 2) && y <= ey && y > ey - d
+ }
+ 
++/** How many recent lines a request carries as context. */
++export const RECENT_LINES = 6
++
+ export class World {
+   state: WorldState
+   onto: OntologyIndex
+   /** Output buffer drained by the host each frame. */
+   fx: FxEvent[] = []
++  /** The last lines logged or said, kept past the drain of `fx` (a request's recent context). */
++  recent: Text[] = []
+   /**
+    * Who may change the state now (design.md §5.13, A2): outcomes, the clock, loading, and the
+    * actor's own posture (what is in the hand, which way it faces). Anything else throws.
+@@ -417,7 +423,18 @@ export class World {
+     else this.attach(e)
+   }
+ 
++  /** Drain the output buffer (the host, once a frame), keeping its last lines in `recent`. */
++  drainFx(): FxEvent[] {
++    const fx = this.fx
++    this.fx = []
++    for (const f of fx) if (f.t === 'log' || f.t === 'say') this.recent.push(f.text)
++    if (this.recent.length > RECENT_LINES) this.recent.splice(0, this.recent.length - RECENT_LINES)
++    return fx
++  }
++
++  /** Change an entity's type, re-indexing the cells it covers (a new type may have another footprint). */
+   transform(e: Entity, type: string): void {
++    this.guard('transform')
+     this.indexRemove(e)
+     e.type = type
+     this.indexAdd(e)
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index 7122eb78..c154fd13 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -96,19 +96,32 @@ export class WorldLibrary {
+    * answering rule is returned, and no model is needed.
+    */
+   covering(req: ModRequest): { rule: string; patch: Patch } | undefined {
+-    let rule: string | undefined
+-    try {
+-      const rp = replay(req.scenario, this.fullOntology(), this.lib)
+-      rule = rp.resolution.defined ? rp.resolution.rule?.id : undefined
+-    } catch {
+-      return undefined
+-    }
++    const rule = this.answering(req)
+     if (!rule) return undefined
+     for (let i = this.log.length - 1; i >= 0; i--) {
+       const e = this.log[i]
+       if ('patch' in e && e.rules.includes(rule)) return { rule, patch: e.patch }
+     }
+-    return undefined // answered by a base rule the client lacks: a version skew, not the modder's job
++    return undefined // answered by a base rule the client lacks: see answeredByBase
++  }
++
++  /**
++   * A base rule of this service answers the request: the client's base rules are older than the
++   * service's (a version skew). No patch could fill a hole that is not one here, so no model is asked.
++   */
++  answeredByBase(req: ModRequest): string | undefined {
++    const rule = this.answering(req)
++    return rule && this.lib.rules.get(rule)?.source?.origin !== 'patch' ? rule : undefined
++  }
++
++  /** The rule that answers the request's event in the shared library, if any. */
++  private answering(req: ModRequest): string | undefined {
++    try {
++      const rp = replay(req.scenario, this.fullOntology(), this.lib)
++      return rp.resolution.defined ? rp.resolution.rule?.id : undefined
++    } catch {
++      return undefined
++    }
+   }
+ 
+   /** replaces: patch rules this patch takes the place of (a revision), judged as if they were gone. */
+@@ -121,9 +134,14 @@ export class WorldLibrary {
+     })
+   }
+ 
+-  /** Validate against the library as it is now and, if it passes, append it. Synchronous, so atomic. */
+-  commit(patch: Patch, req?: ModRequest, ws?: ModWorkspace, now = new Date(), replaces: string[] = []): CommitResult {
+-    const result = this.validate(patch, req, ws, replaces)
++  /**
++   * Validate against the library as it is now and, if it passes, append it. Synchronous, so atomic.
++   * The shared log must stand on its own for every client, so the commit is judged against the
++   * shared library alone: a patch that leans on one client's local types, statuses or rules fails
++   * here (and its diagnostics go back to the design as a repair).
++   */
++  commit(patch: Patch, req?: ModRequest, now = new Date(), replaces: string[] = []): CommitResult {
++    const result = this.validate(patch, req, undefined, replaces)
+     if (!result.ok) return { ok: false, result, rules: [] }
+     // a revision: the old rules leave the log first, so every client sees remove-then-add
+     for (const id of replaces) if (this.lib.rules.get(id)?.source?.origin === 'patch') this.remove(id, now)
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index ab324b79..521ac1b7 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -95,6 +95,8 @@ export class Modder {
+       const again = this.cover(req, sig)
+       if (again) return again
+     }
++    const base = this.opts.library.answeredByBase(req)
++    if (base) return { patch: null, outcome: 'failed', diagnostics: [`answered by the base rule "${base}" here: the client's base rules are older than the service's`] }
+     if (!this.opts.model) return { patch: null, outcome: 'unavailable' }
+     return this.track(sig.key, this.episode(req, body.workspace, sig, { profile }))
+   }
+@@ -226,7 +228,7 @@ export class Modder {
+             continue
+           }
+         }
+-        if (this.commit(ep, patch, req, ws, replaces)) break
++        if (this.commit(ep, patch, req, replaces)) break
+         // the library moved under us: someone else's patch may already answer this
+         const meanwhile = eo.revise ? undefined : library.covering(req)
+         if (meanwhile) {
+@@ -238,10 +240,10 @@ export class Modder {
+         if (repairs++ >= h.repair.maxRounds) break
+         retry(repairUser(ep.attempts.at(-1)!.errors, [], true), 'repair')
+       }
+-      if (ep.outcome === 'failed' && reviewed && this.commit(ep, reviewed, req, ws, replaces)) ep.error = 'the revision never validated; shipped the reviewed draft'
++      if (ep.outcome === 'failed' && reviewed && this.commit(ep, reviewed, req, replaces)) ep.error = 'the revision never validated; shipped the reviewed draft'
+     } catch (err) {
+       ep.error = (err as Error).message
+-      if (reviewed && ep.outcome === 'failed' && this.commit(ep, reviewed, req, ws, replaces)) ep.error += '; shipped the reviewed draft'
++      if (reviewed && ep.outcome === 'failed' && this.commit(ep, reviewed, req, replaces)) ep.error += '; shipped the reviewed draft'
+     }
+ 
+     ep.usage = { calls: model.calls, input: model.input, output: model.output, cost: model.cost }
+@@ -290,7 +292,7 @@ export class Modder {
+       if (eo.revise) ep.revises = eo.revise.episode.id
+       const { patch, problems } = repo.collect()
+       ep.patch = undefined
+-      if (run.submitted && patch && !problems.length) this.commit(ep, { ...patch, author: 'modder' }, req, ws, replaces)
++      if (run.submitted && patch && !problems.length) this.commit(ep, { ...patch, author: 'modder' }, req, replaces)
+       else if (problems.length) ep.attempts.push({ phase: 'repair', errors: problems, warnings: [] })
+       if (ep.outcome !== 'accepted') ep.outcome = 'failed'
+       state.recordEpisode(ep)
+@@ -351,10 +353,10 @@ export class Modder {
+   }
+ 
+   /** Append to the shared library; on failure the diagnostics land on the last attempt. */
+-  private commit(ep: Episode, patch: Patch, req: ModRequest, ws?: ModWorkspace, replaces: string[] = []): boolean {
++  private commit(ep: Episode, patch: Patch, req: ModRequest, replaces: string[] = []): boolean {
+     // the Threadbook says whose act taught the world this: the player's, or the world's own
+     patch = { ...patch, trigger: req.origin ?? 'player' }
+-    const c = this.opts.library.commit(patch, req, ws, this.now(), replaces)
++    const c = this.opts.library.commit(patch, req, this.now(), replaces)
+     if (!c.ok) {
+       ep.attempts.push({ phase: 'repair', patch, errors: c.result.errors, warnings: c.result.warnings })
+       return false

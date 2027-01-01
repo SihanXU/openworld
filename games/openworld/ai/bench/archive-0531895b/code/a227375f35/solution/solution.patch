@@ -1,0 +1,298 @@
+diff --git a/packages/agent/src/state.ts b/packages/agent/src/state.ts
+index f41b523b..87b3bff2 100644
+--- a/packages/agent/src/state.ts
++++ b/packages/agent/src/state.ts
+@@ -179,10 +179,18 @@ export interface Harness {
+   agent: AgentConfig
+   design: DesignConfig
+   repair: { maxRounds: number }
+-  /** blocking: the reviewer runs before the patch ships (else after it, and may trigger a revision) */
+-  review: { enabled: boolean; maxRounds: number; blocking?: boolean; reasoning?: Reasoning }
++  /**
++   * blocking: the reviewer runs before the patch ships (else after it, and may trigger a revision).
++   * unflagged: a review after the fact also for rules the harness flagged nothing in (else only
++   * for flagged ones: rules that only narrate, or did not generalize).
++   */
++  review: { enabled: boolean; maxRounds: number; blocking?: boolean; unflagged?: boolean; reasoning?: Reasoning }
+   recall: { episodes: number; lessons: number }
+-  reflect: { enabled: boolean; skillMinRecurrence: number; reasoning?: Reasoning }
++  /**
++   * batch: live episodes that went cleanly (accepted at the first answer, nothing flagged) are
++   * reflected on together, this many to a call; every other episode is reflected on at once.
++   */
++  reflect: { enabled: boolean; skillMinRecurrence: number; batch?: number; reasoning?: Reasoning }
+   /** Tools the design stage may call. */
+   tools: string[]
+   /** Instructions the modder has added to its own system prompt. */
+@@ -212,9 +220,9 @@ export const DEFAULT_HARNESS: Harness = {
+   agent: NAIVE_AGENT,
+   design: { toolRounds: 0, temperature: 0.3, brief: true, reasoning: 'low', tests: 'harness', hedgeMs: 7000, deadlineMs: 15000, retries: 1 },
+   repair: { maxRounds: 1 },
+-  review: { enabled: true, maxRounds: 1, blocking: false, reasoning: 'low' },
++  review: { enabled: true, maxRounds: 1, blocking: false, unflagged: false, reasoning: 'low' },
+   recall: { episodes: 4, lessons: 12 },
+-  reflect: { enabled: true, skillMinRecurrence: 3, reasoning: 'low' },
++  reflect: { enabled: true, skillMinRecurrence: 3, batch: 4, reasoning: 'low' },
+   tools: ['search_rules', 'get_rule', 'find_types', 'get_type', 'dry_run', 'read_skill', 'get_episode'],
+   addenda: [],
+   offline: {
+@@ -406,15 +414,22 @@ export class SelfState {
+   }
+ 
+   /** Apply a reflection: new lessons, revised ones, dropped ones; each change cites the episode. */
+-  applyLessons(ops: { add?: { text: string; terms?: string[] }[]; revise?: { id: string; text: string }[]; drop?: string[]; support?: string[] }, episode: string, defaultTerms: string[]): string[] {
++  /** `episode`: the episode the reflection was on, or the episodes of a batch (each is cited). */
++  applyLessons(ops: { add?: { text: string; terms?: string[] }[]; revise?: { id: string; text: string }[]; drop?: string[]; support?: string[] }, episode: string | string[], defaultTerms: string[]): string[] {
+     const now = this.now()
+     const touched: string[] = []
++    const eps = Array.isArray(episode) ? episode : [episode]
++    const cite = (l: Lesson) => {
++      let added = false
++      for (const e of eps) if (!l.episodes.includes(e)) (l.episodes.push(e), (added = true))
++      return added
++    }
+     for (const a of ops.add ?? []) {
+       const text = String(a?.text ?? '').trim()
+       if (!text || this.lessonList.some((l) => l.status === 'active' && l.text === text)) continue
+       const id = `L${this.lessonList.length + 1}`
+       const terms = Array.isArray(a.terms) && a.terms.length ? a.terms.map(String) : defaultTerms
+-      this.lessonList.push({ id, text, terms, episodes: [episode], status: 'active', created: now, updated: now })
++      this.lessonList.push({ id, text, terms, episodes: [...eps], status: 'active', created: now, updated: now })
+       touched.push(id)
+       this.note('lesson.add', { id, episode })
+     }
+@@ -424,13 +439,13 @@ export class SelfState {
+       if (!l || !text) continue
+       l.text = text
+       l.updated = now
+-      if (!l.episodes.includes(episode)) l.episodes.push(episode)
++      cite(l)
+       touched.push(l.id)
+       this.note('lesson.revise', { id: l.id, episode })
+     }
+     for (const id of ops.support ?? []) {
+       const l = this.lessonList.find((x) => x.id === id && x.status === 'active')
+-      if (l && !l.episodes.includes(episode)) (l.episodes.push(episode), touched.push(l.id))
++      if (l && cite(l)) touched.push(l.id)
+     }
+     for (const id of ops.drop ?? []) {
+       const l = this.lessonList.find((x) => x.id === id && x.status === 'active')
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 7c254ab0..040c51d1 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -204,13 +204,18 @@ const IMPULSES: Record<string, string> = {
+   notify: 'news for the host: params what (a key) and value — a topic for the story, the player\'s stage, a defeat for the one who struck.',
+ }
+ 
+-export function buildModSpec(onto: Ontology, lib: RuleLibrary): ModSpec {
++/**
++ * The ModSpec: the ontology, with the types and statuses `lib` adds (patches) when it is given.
++ * It carries no library version: a model's prompt built from it stays byte for byte the same
++ * while the library grows, so a provider's prompt cache keeps serving it.
++ */
++export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | 'statuses'>): ModSpec {
+   const types = { ...onto.types }
+-  for (const t of lib.types) types[t.id] = t
++  for (const t of lib?.types ?? []) types[t.id] = t
+   const statuses = { ...onto.statuses }
+-  for (const s of lib.statuses) statuses[s.id] = s
++  for (const s of lib?.statuses ?? []) statuses[s.id] = s
+   return {
+-    version: `lsw-modspec/2 lib@${lib.version}`,
++    version: 'lsw-modspec/2',
+     summary:
+       'Author RULES for a 2D JRPG world whose mechanics are data. Every happening is an event with one outcome. A rule belongs to a HOST type and answers one event kind (or a branch of kinds) with a condition tree whose leaves are effects, `inherit` or undefined. You are called because an event reached an undefined leaf (request.hole): write the host rule that gives it an outcome. Effects write only the host; to affect others, emit impulses (strike, element, coat, restore, push, taken, receive, offered, handle, notify), which their receivers answer.',
+     rule: {
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index ab324b79..b8e4630a 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -54,6 +54,8 @@ export class Modder {
+   private inflight = new Map<string, Promise<ResolveReply>>()
+   /** Work after the reply: reflections, late reviews, escalations, revisions (in order). */
+   private backlog: Promise<void> = Promise.resolve()
++  /** Live episodes that went cleanly, waiting to be reflected on together (harness reflect.batch). */
++  private clean: { ep: Episode; sig: Signature }[] = []
+ 
+   constructor(readonly opts: ModderOptions) {}
+ 
+@@ -164,9 +166,12 @@ export class Modder {
+     const validate = (p: Patch) => library.validate(p, req, ws, replaces)
+     const ctx: ToolContext = { library: lib, ontology: library.fullOntology(lib), request: req, state, validate, skillsRead: ep.skillsRead }
+     const tools = h.design.toolRounds > 0 ? buildTools(ctx, h.tools) : []
++    // the system prompt is the same for every request and every client (the base ontology), so
++    // it is served from the provider's prompt cache; what patches added goes in the user turn
++    const added = { types: lib.types.filter((t) => !(t.id in library.ontology.types)), statuses: lib.statuses.filter((s) => !(s.id in library.ontology.statuses)) }
+     const messages: ChatMessage[] = [
+-      { role: 'system', content: designSystem(buildModSpec(library.ontology, lib), h) },
+-      { role: 'user', content: designUser(req, recall, h.design.brief ? briefOf(req, lib, ctx.ontology) : undefined) + (eo.revise ? `\n\n${revisionUser(eo.revise.episode.patch!, eo.revise.notes)}` : '') },
++      { role: 'system', content: designSystem(buildModSpec(library.ontology), h) },
++      { role: 'user', content: designUser(req, recall, h.design.brief ? briefOf(req, lib, ctx.ontology) : undefined, added) + (eo.revise ? `\n\n${revisionUser(eo.revise.episode.patch!, eo.revise.notes)}` : '') },
+     ]
+ 
+     let repairs = 0
+@@ -333,8 +338,9 @@ export class Modder {
+   private afterwards(ep: Episode, req: ModRequest, ws: ModWorkspace | undefined, sig: Signature, h: Harness, ctx: ToolContext, eo: EpisodeOptions): void {
+     const shipped = ep.attempts.at(-1)
+     const flags = ep.patch ? flagsOf(ep.patch, shipped?.derived) : []
+-    // a review after the fact: always for a live rule that narrates only or did not generalize
+-    if (ep.outcome === 'accepted' && !eo.revise && h.review.enabled && (h.review.blocking === false || flags.length) && !shipped?.review)
++    // a review after the fact: for a rule that narrates only or did not generalize (and for every
++    // live rule when the harness says review.unflagged)
++    if (ep.outcome === 'accepted' && !eo.revise && h.review.enabled && (flags.length || (h.review.blocking === false && h.review.unflagged)) && !shipped?.review)
+       this.later(`review ${ep.id}`, async () => {
+         const model = new Meter(this.opts.model!)
+         const v = await this.review(model, req, ep.patch!, ctx, h, flags)
+@@ -347,7 +353,14 @@ export class Modder {
+         if (this.opts.library.covering(req)) return
+         await this.track(`${sig.key}#offline`, this.episode(req, ws, sig, { profile: 'offline', escalatedFrom: ep.id }))
+       })
+-    this.later(`reflect ${ep.id}`, () => this.reflect(ep, sig))
++    // what went wrong is reflected on at once; live episodes that went cleanly, a batch at a time
++    const clean = eo.profile === 'live' && !eo.revise && !eo.escalatedFrom && ep.outcome === 'accepted' && ep.attempts.length === 1 && !flags.length
++    if (clean && (h.reflect.batch ?? 1) > 1) {
++      this.clean.push({ ep, sig })
++      if (this.clean.length < h.reflect.batch!) return
++      const due = this.clean.splice(0)
++      this.later(`reflect ${due.map((d) => d.ep.id).join(', ')}`, () => this.reflect(due))
++    } else this.later(`reflect ${ep.id}`, () => this.reflect([{ ep, sig }]))
+   }
+ 
+   /** Append to the shared library; on failure the diagnostics land on the last attempt. */
+@@ -412,33 +425,38 @@ export class Modder {
+   }
+ 
+   /** The middle loop: what is worth keeping from this episode. */
+-  private async reflect(ep: Episode, sig: Signature): Promise<void> {
++  /** One reflection call: on one episode, or on a batch of clean ones (each cited by what it teaches). */
++  private async reflect(items: { ep: Episode; sig: Signature }[]): Promise<void> {
+     const { state } = this.opts
+     const h = state.harness()
+-    if (!h.reflect.enabled || !this.opts.model || ep.outcome === 'covered') return
++    const done = items.filter((i) => i.ep.outcome !== 'covered')
++    if (!h.reflect.enabled || !this.opts.model || !done.length) return
+     const model = new Meter(this.opts.model)
+-    const coarse = coarseTerms(sig)
+-    const similar = state.similarEpisodes(sig.terms, 8, ep.id)
++    const last = done[done.length - 1]
++    const ids = done.map((i) => i.ep.id)
++    const coarse = [...new Set(done.flatMap((i) => coarseTerms(i.sig)))]
++    const terms = [...new Set(done.flatMap((i) => i.sig.terms))]
++    const similar = state.similarEpisodes(last.sig.terms, 8, last.ep.id)
+     const r = await model.chat(
+       [
+         { role: 'system', content: REFLECT_SYSTEM.replace('{N}', String(h.reflect.skillMinRecurrence)) },
+-        { role: 'user', content: reflectUser(ep, coarse, state.relevantLessons(sig.terms, 20), state.skills(), similar) },
++        { role: 'user', content: reflectUser(done.length === 1 ? last.ep : done.map((i) => i.ep), coarse, state.relevantLessons(terms, 20), state.skills(), similar) },
+       ],
+       { json: true, temperature: 0.2, purpose: 'reflect', reasoning: h.reflect.reasoning, provider: profileOf(h, 'offline').design.provider },
+     )
+     const j = parseJson(r.content) as { lessons?: Parameters<SelfState['applyLessons']>[0]; skill?: { name?: unknown; description?: unknown; triggers?: unknown; body?: unknown } | null } | undefined
+-    const touched = j?.lessons && typeof j.lessons === 'object' ? state.applyLessons(j.lessons, ep.id, coarse) : []
++    const touched = j?.lessons && typeof j.lessons === 'object' ? state.applyLessons(j.lessons, done.length === 1 ? last.ep.id : ids, coarse) : []
+     let skill: string | undefined
+     const s = j?.skill
+     if (s && typeof s.name === 'string' && typeof s.body === 'string' && s.body.trim()) {
+       const name = safeName(s.name)
+       if (state.skill(name) || similar.length >= h.reflect.skillMinRecurrence) {
+         const triggers = Array.isArray(s.triggers) ? s.triggers.map(String) : coarse
+-        state.writeSkill({ name, description: String(s.description ?? name), triggers, body: s.body }, ep.id)
++        state.writeSkill({ name, description: String(s.description ?? name), triggers, body: s.body }, last.ep.id)
+         skill = name
+       }
+     }
+-    state.note('reflect', { episode: ep.id, lessons: touched, skill, usage: { calls: model.calls, input: model.input, output: model.output, cost: model.cost } })
++    state.note('reflect', { episode: done.length === 1 ? last.ep.id : ids, lessons: touched, skill, usage: { calls: model.calls, input: model.input, output: model.output, cost: model.cost } })
+   }
+ }
+ 
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index 50146041..9b90bb0f 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -1,7 +1,10 @@
+-// Every prompt the modder sends. The system prompt is stable per library version (the
+-// ModSpec is its bulk), so providers can cache it; everything per-request goes in the user turn.
++// Every prompt the modder sends. The design system prompt is the same for every request, every
++// client and every library version (the ModSpec of the base ontology is its bulk), so providers
++// serve it from their prompt cache; everything per request goes in the user turn, and only what
++// the model can use: the brief replaces the rules the request carries, and the scenario (the
++// harness replays it) is left out.
+ 
+-import type { ModRequest, ModSpec, Patch, Rule } from '@lsw/engine'
++import type { ModRequest, ModSpec, Patch, Rule, StatusDef, TypeDef } from '@lsw/engine'
+ import type { Harness, EpisodeEntry, Episode as AgentEpisode, Lesson, SkillMeta } from '@lsw/agent'
+ 
+ type Episode = AgentEpisode<ModRequest, Patch>
+@@ -52,9 +55,20 @@ export interface Recall {
+   skills: SkillMeta[]
+ }
+ 
+-export function designUser(req: ModRequest, recall: Recall, brief?: string): string {
+-  const out = [`# Request ${req.id}`, req.summary, '', '```json', JSON.stringify(req), '```']
++/** The request as the model reads it: no scenario (the harness replays it); with a brief, no rules (the brief has them). */
++export function requestView(req: ModRequest, brief: boolean): Omit<ModRequest, 'scenario'> {
++  const { scenario: _s, ...rest } = req
++  return brief ? { ...rest, context: { ...rest.context, rules: [] } } : rest
++}
++
++export function designUser(req: ModRequest, recall: Recall, brief?: string, added?: { types: TypeDef[]; statuses: StatusDef[] }): string {
++  const out = [`# Request ${req.id}`, req.summary, '', '```json', JSON.stringify(requestView(req, !!brief)), '```']
+   if (brief) out.push('', brief)
++  if (added && (added.types.length || added.statuses.length)) {
++    out.push('', '# Types and statuses added by patches (beyond the ModSpec; use them like any other)')
++    for (const t of added.types) out.push(`- type ${JSON.stringify({ id: t.id, kind: t.kind, tags: t.tags ?? [], name: t.name })}`)
++    for (const s of added.statuses) out.push(`- status ${JSON.stringify({ id: s.id, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })}`)
++  }
+   out.push('', '# Your skills (read one with read_skill)')
+   out.push(...(recall.skills.length ? recall.skills.map((s) => `- ${s.name}: ${s.description} (used ${s.uses}×, ${s.accepted} accepted)`) : ['(none yet)']))
+   out.push('', '# Lessons from your past episodes')
+@@ -157,12 +171,29 @@ Lessons:
+ Skills:
+ - A skill is a procedure you will follow again: when to use it, the steps, the checks, a template. Set "skill" to {"name": "kebab-case", "description": "when to use it, one line", "triggers": ["signature terms"], "body": "markdown"} only when this kind of work has recurred at least {N} times (see the similar episodes) and no skill of yours covers it, or to improve a skill you used (same name). Otherwise null.`
+ 
+-export function reflectUser(ep: Episode, coarse: string[], lessons: Lesson[], skills: SkillMeta[], similar: EpisodeEntry[]): string {
++/** One episode, or several that each went cleanly (reflected on together, to save calls). */
++export function reflectUser(eps: Episode | Episode[], coarse: string[], lessons: Lesson[], skills: SkillMeta[], similar: EpisodeEntry[]): string {
++  const list = Array.isArray(eps) ? eps : [eps]
++  return [
++    ...(list.length > 1 ? [`# ${list.length} episodes, each accepted at its first answer (reflect on them together)`, `signature terms: ${coarse.join(', ')}`, ''] : []),
++    ...list.flatMap((ep) => [...episodeSection(ep, list.length > 1 ? undefined : coarse), '']),
++    '## Your lessons on file (relevant ones)',
++    ...(lessons.length ? lessons.map((l) => `- [${l.id}] ${l.text} (from ${l.episodes.length} episode(s))`) : ['(none)']),
++    '',
++    '## Your skills',
++    ...(skills.length ? skills.map((s) => `- ${s.name}: ${s.description} (used ${s.uses}×, ${s.accepted} accepted)`) : ['(none)']),
++    '',
++    `## Similar past episodes (${similar.length})`,
++    ...(similar.length ? similar.map((e) => `- ${e.summary} → ${e.outcome}`) : ['(none)']),
++  ].join('\n')
++}
++
++function episodeSection(ep: Episode, coarse?: string[]): string[] {
+   const rules = (ep.patch?.artifacts ?? []).filter((a) => a.kind === 'rule').map((a) => (a.kind === 'rule' ? compactRule(a.rule) : ''))
+   return [
+     `# Episode ${ep.id}: ${ep.summary}`,
+     `outcome: ${ep.outcome} after ${ep.attempts.length} attempt(s), ${ep.usage.calls} model call(s)`,
+-    `signature terms: ${coarse.join(', ')}`,
++    ...(coarse ? [`signature terms: ${coarse.join(', ')}`] : []),
+     '',
+     '## Attempts',
+     ...ep.attempts.map((a, i) => `${i + 1}. ${a.phase}: ${a.errors.length ? a.errors.map((e) => `error: ${e}`).join(' | ') : 'valid'}${a.review ? ` · review ${a.review.verdict}${a.review.notes.length ? `: ${a.review.notes.join(' / ')}` : ''}` : ''}`),
+@@ -174,14 +205,5 @@ export function reflectUser(ep: Episode, coarse: string[], lessons: Lesson[], sk
+     '## Tools you used',
+     ep.tools.map((t) => t.name).join(', ') || '(none)',
+     `skills read: ${ep.skillsRead.join(', ') || '(none)'}`,
+-    '',
+-    '## Your lessons on file (relevant ones)',
+-    ...(lessons.length ? lessons.map((l) => `- [${l.id}] ${l.text} (from ${l.episodes.length} episode(s))`) : ['(none)']),
+-    '',
+-    '## Your skills',
+-    ...(skills.length ? skills.map((s) => `- ${s.name}: ${s.description} (used ${s.uses}×, ${s.accepted} accepted)`) : ['(none)']),
+-    '',
+-    `## Similar past episodes (${similar.length})`,
+-    ...(similar.length ? similar.map((e) => `- ${e.summary} → ${e.outcome}`) : ['(none)']),
+-  ].join('\n')
++  ]
+ }

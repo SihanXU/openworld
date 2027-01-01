@@ -1,0 +1,12 @@
+{
+ "cells": [
+  {
+   "hand": "item/seed/wheat",
+   "target": "tile:farmland",
+   "verb": "use",
+   "rule": "farm/sow",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "farm/sow"
+}

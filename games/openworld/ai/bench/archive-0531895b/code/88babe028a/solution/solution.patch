@@ -1,0 +1,82 @@
+diff --git a/games/openworld/client/src/catalog.ts b/games/openworld/client/src/catalog.ts
+index 8a9f5d38..24077d6b 100644
+--- a/games/openworld/client/src/catalog.ts
++++ b/games/openworld/client/src/catalog.ts
+@@ -1107,10 +1107,12 @@ export const CATALOG: Catalog = {
+     storm: { tracks: [M('28 - Tension')], rest: [20, 60] },
+     // a village: plays on with short rests; its dusk by the fire, its night all but silent
+     village: { tracks: [M('33 - Calm Village'), M('36 - Village'), M('4 - Village')], rest: [15, 40], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
++    // Firstlight's selected daytime theme; the evening, night and rain keep the village's existing music.
++    firstlight: { tracks: ['lsw/Audio/Musics/che-shui-ma-long.ogg'], rest: [15, 40], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
+     village_dusk: { tracks: [M('27 - Chill'), M('6 - Story')], rest: [20, 60] },
+     village_night: { tracks: [M('9 - Quiet'), M('22 - Dream')], rest: [120, 260] },
+     village_rain: { tracks: [M('27 - Chill'), M('16 - Melancholia')], rest: [30, 80] },
+-    haven: { like: 'village' },
++    haven: { tracks: ['lsw/Audio/Musics/che-shui-ma-long.ogg'], rest: [5, 5] },
+     // the mill on its brook, the river at the Reed Bend, the Ford
+     millbrook: { tracks: [M('31 - Sunny'), M('39 - Boat'), M('33 - Calm Village')], rest: [30, 90], at: { dusk: 'village_dusk', night: 'village_night', rain: 'village_rain', storm: 'village_rain' } },
+     river: { tracks: [M('39 - Boat'), M('18 - Aquatic')], rest: [40, 110], at: { dusk: 'river_dusk', night: 'field_night', rain: 'field_rain', storm: 'storm' } },
+@@ -1145,7 +1147,7 @@ export const CATALOG: Catalog = {
+     boss: { tracks: [M('24 - Final Area')] },
+     'boss:alberic': { tracks: [M('24 - Final Area')] },
+     'boss:alberic:2': { tracks: [M('10 - Dark Castle')] },
+-    'boss:dragon': { tracks: [M('34  - Fight')] },
++    'boss:dragon': { tracks: ['lsw/Audio/Musics/battle-thrill.ogg'] },
+     // the scenes' music (a scene's `music` command)
+     severin: { tracks: [M('14 - Curse')] },
+     sorrow: { tracks: [M('7 - Sad Theme'), M('29 - Lament')] },
+diff --git a/games/openworld/client/src/loudness.json b/games/openworld/client/src/loudness.json
+index 1d7f9cc6..31bd2345 100644
+--- a/games/openworld/client/src/loudness.json
++++ b/games/openworld/client/src/loudness.json
+@@ -37,5 +37,7 @@
+   "Audio/Musics/6 - Story.ogg": -15.4,
+   "Audio/Musics/7 - Sad Theme.ogg": -24.9,
+   "Audio/Musics/8 - End Theme.ogg": -11.9,
+-  "Audio/Musics/9 - Quiet.ogg": -14.7
++  "Audio/Musics/9 - Quiet.ogg": -14.7,
++  "lsw/Audio/Musics/battle-thrill.ogg": -10.2,
++  "lsw/Audio/Musics/che-shui-ma-long.ogg": -14.5
+ }
+diff --git a/games/openworld/tools/src/demo/village.ts b/games/openworld/tools/src/demo/village.ts
+index a2f62fce..b1027e6c 100644
+--- a/games/openworld/tools/src/demo/village.ts
++++ b/games/openworld/tools/src/demo/village.ts
+@@ -345,7 +345,8 @@ export function villageInteriors(): Interior[] {
+     cabin.building('decor_sacks', Pn.x, Pn.y + 3)
+   }
+   // the general store: the shop (shelves, the counter, Greta behind it), the storeroom behind it, her room
+-  const { m: store, P: ST } = flHouse('flstore', 'meadow.store', 'General Store', '杂货铺', 'floor_wood', ['shop', 'store', 'room'], { music: 'shop' })
++  // The shop shares the square's cue, so entering and leaving carries on the same piece (or its rest).
++  const { m: store, P: ST } = flHouse('flstore', 'meadow.store', 'General Store', '杂货铺', 'floor_wood', ['shop', 'store', 'room'], { music: 'firstlight' })
+   {
+     const S = ST.shop
+     for (const x of [S.x, S.x + 1, S.x + 2, S.x + 6, S.x + 7, S.x + 8]) store.fixture('fixture/container/shelf', x, S.y)
+diff --git a/games/openworld/tools/src/demo/world.ts b/games/openworld/tools/src/demo/world.ts
+index ca9035cc..a4432670 100644
+--- a/games/openworld/tools/src/demo/world.ts
++++ b/games/openworld/tools/src/demo/world.ts
+@@ -266,7 +266,7 @@ function buildMeadow(): MapBuilder {
+   // (60 x 40 since 2026-10-11; redrawn to the showcase's standard on 2026-10-26, docs/release-1.md §3: the ground laid in
+   // code — the woods round it, the square before the chapel, the east road from the Ford and the lanes north, west and
+   // south, the pond — the village's own buildings on it. What stands on it is placed here and in village.ts.)
+-  const m = new MapBuilder(FIRSTLIGHT.map, FIRSTLIGHT.name, 'village', 60, 40, 'grass', 'village', 'outdoor', 'frostfang')
++  const m = new MapBuilder(FIRSTLIGHT.map, FIRSTLIGHT.name, 'village', 60, 40, 'grass', 'firstlight', 'outdoor', 'frostfang')
+   firstlightGround(m)
+   // the houses with their doors (every one has a room behind it: village.ts), their yards and what the village uses
+   villageTown(m)
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 42a51cc2..c0da24f0 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -2121,7 +2121,9 @@ export class WorldScene extends Phaser.Scene {
+     const map = this.base
+     const light = (map.light ?? 'outdoor') as 'outdoor' | 'indoor' | 'dark'
+     // the hour and the weather first: a new map's music is chosen for them, not for the map before
+-    a.music.setMoment({ hour: f.hour, dusk: f.night.dusk, dawn: f.night.dawn, weather: this.weather })
++    // Music follows the world's weather even under a roof: a shop sharing its square's cue keeps playing it.
++    // The ambience and rain drawn on screen still use this.weather (clear indoors).
++    a.music.setMoment({ hour: f.hour, dusk: f.night.dusk, dawn: f.night.dawn, weather: f.calendar.weather })
+     a.music.setPlace(map.music, light)
+     a.music.setFight(!!f.player.fighting)
+     a.music.setScene(f.scene?.music)

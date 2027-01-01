@@ -1,0 +1,25 @@
+{
+ "id": "slime-king-single-split",
+ "track": "code",
+ "system": "content",
+ "source": "history",
+ "difficulty": "hard",
+ "commit": "14c7c4af8519cffc1a5a2bc1939c410ce4977ceb",
+ "tags": [
+  "R4",
+  "content",
+  "engine",
+  "format",
+  "modules",
+  "12-lines",
+  "2026-10-20"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "c62516134f"
+}

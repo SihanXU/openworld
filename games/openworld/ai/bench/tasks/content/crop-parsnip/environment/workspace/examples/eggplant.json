@@ -1,0 +1,10 @@
+{
+ "artifacts": [
+  {"kind":"type","type":{"id":"fixture/crop/eggplant","name":{"en":"eggplant","zh":"茄子"},"tags":["perennial","crop:fruit"],"sprite":"fixture:eggplant","props":{"yieldType":"item/food/eggplant","seedType":"item/seed/eggplant","growHours":2,"regrowType":"fixture/crop/eggplant/young"}}},
+  {"kind":"type","type":{"id":"fixture/crop/eggplant/sprout","name":{"en":"eggplant sprout","zh":"茄子嫩芽"},"tags":["growing"],"sprite":"fixture:eggplant_sprout","stage":{"into":"fixture/crop/eggplant/young","lasts":1200,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/eggplant/young","name":{"en":"young eggplant","zh":"茄子幼株"},"tags":["growing","ripening"],"sprite":"fixture:eggplant_young","stage":{"into":"fixture/crop/eggplant/ripe","lasts":1200,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/eggplant/ripe","name":{"en":"ripe eggplant","zh":"成熟的茄子"},"tags":["ripe"],"sprite":"fixture:eggplant_ripe"}},
+  {"kind":"type","type":{"id":"item/food/eggplant","name":{"en":"Eggplant","zh":"茄子"},"sprite":"item:eggplant","tags":["edible","plant","vegetable"],"props":{"value":12,"heal":2,"food":3}}},
+  {"kind":"type","type":{"id":"item/seed/eggplant","name":{"en":"Eggplant Seeds","zh":"茄子种子"},"sprite":"item:eggplant_seed","tags":["plantable"],"props":{"value":4.27,"cropType":"fixture/crop/eggplant/sprout","growHours":2,"regrows":true}}}
+ ]
+}

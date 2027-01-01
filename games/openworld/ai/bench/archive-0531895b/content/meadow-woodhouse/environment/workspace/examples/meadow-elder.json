@@ -1,0 +1,47 @@
+{
+ "map": {
+  "id": "meadow.elder",
+  "name": {"en":"The Elder's House","zh":"村长的家"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 22,
+  "height": 18,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXXXXXXXXV",
+   "VXdddddddddXdXddddddXV",
+   "VXdddddddddddXddddddXV",
+   "VXddddddddddddddddddXV",
+   "VXddcccccdddddddddddXV",
+   "VXddcccccddddXddddddXV",
+   "VXddcccccddddXddddddXV",
+   "VXdddddddddddXXXXXXXXV",
+   "VXdddddddddddXVVVVVVVV",
+   "VXXXXXdddXXXXXVVVVVVVV",
+   "VVVVVXXDXXVVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"meadow.elder~1","type":"fixture/container/bookshelf","place":{"on":"tile","map":"meadow.elder","x":2,"y":8}},
+  {"id":"meadow.elder~2","type":"fixture/container/bookshelf","place":{"on":"tile","map":"meadow.elder","x":3,"y":8}},
+  {"id":"meadow.elder~3","type":"fixture/container/bookshelf","place":{"on":"tile","map":"meadow.elder","x":4,"y":8}},
+  {"id":"meadow.elder~4","type":"fixture/light/fireplace","place":{"on":"tile","map":"meadow.elder","x":9,"y":8}},
+  {"id":"meadow.elder~5","type":"fixture/furniture/table","name":{"en":"The elder's desk","zh":"村长的书桌"},"place":{"on":"tile","map":"meadow.elder","x":6,"y":12}},
+  {"id":"meadow.elder~6","type":"fixture/furniture/chair","place":{"on":"tile","map":"meadow.elder","x":6,"y":13}},
+  {"id":"meadow.elder~7","type":"fixture/nature/plant","place":{"on":"tile","map":"meadow.elder","x":11,"y":15}},
+  {"id":"meadow.elder~8","type":"fixture/nature/plant","place":{"on":"tile","map":"meadow.elder","x":2,"y":15}},
+  {"id":"meadow.elder~9","type":"fixture/furniture/bed","place":{"on":"tile","map":"meadow.elder","x":15,"y":9}},
+  {"id":"meadow.elder~a","type":"fixture/container/drawers","place":{"on":"tile","map":"meadow.elder","x":17,"y":8}},
+  {"id":"meadow.elder~b","type":"fixture/container/chest","place":{"on":"tile","map":"meadow.elder","x":19,"y":12}}
+ ]
+}

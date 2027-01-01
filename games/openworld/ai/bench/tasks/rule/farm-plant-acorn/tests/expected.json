@@ -1,0 +1,380 @@
+{
+ "heldOut": "farm/plant-acorn",
+ "cases": [
+  {
+   "id": "1",
+   "said": "you use Acorn on grass",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/seed/acorn",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 2
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "tile:3,2",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | instrument: becomes fixture/crop/oak/sapling",
+    "now | instrument: gains status stage",
+    "now | instrument: moves from hand:actor to tile",
+    "now | instrument: owner = \"actor\"",
+    "later | instrument: becomes fixture/crop/oak/sapling",
+    "later | instrument: gains status stage",
+    "later | instrument: moves from hand:actor to tile",
+    "later | instrument: owner = \"actor\""
+   ]
+  },
+  {
+   "id": "2",
+   "said": "you use Acorn on dirt",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "dirt",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/seed/acorn",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 2
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "tile:3,2",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | instrument: becomes fixture/crop/oak/sapling",
+    "now | instrument: gains status stage",
+    "now | instrument: moves from hand:actor to tile",
+    "now | instrument: owner = \"actor\"",
+    "later | instrument: becomes fixture/crop/oak/sapling",
+    "later | instrument: gains status stage",
+    "later | instrument: moves from hand:actor to tile",
+    "later | instrument: owner = \"actor\""
+   ]
+  },
+  {
+   "id": "3",
+   "said": "you use Acorn on sand",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "sand",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/seed/acorn",
+      "x": 3,
+      "y": 3,
+      "heldBy": "actor"
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "act/use",
+     "params": {
+      "verb": "use",
+      "power": 2
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "target": "tile:3,2",
+     "host": "instrument"
+    }
+   },
+   "signature": [
+    "now | instrument: becomes fixture/crop/oak/sapling",
+    "now | instrument: gains status stage",
+    "now | instrument: moves from hand:actor to tile",
+    "now | instrument: owner = \"actor\"",
+    "later | instrument: becomes fixture/crop/oak/sapling",
+    "later | instrument: gains status stage",
+    "later | instrument: moves from hand:actor to tile",
+    "later | instrument: owner = \"actor\""
+   ]
+  }
+ ]
+}

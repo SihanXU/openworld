@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/furniture/pavilion",
+   "verb": "hands",
+   "rule": "furniture/pavilion",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/furniture/pavilion",
+   "verb": "use",
+   "rule": "furniture/pavilion",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/furniture/pavilion",
+   "verb": "use",
+   "rule": "furniture/pavilion",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "furniture/pavilion"
+}

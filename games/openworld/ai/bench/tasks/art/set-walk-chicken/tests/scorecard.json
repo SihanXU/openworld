@@ -1,0 +1,135 @@
+{
+ "split": "set",
+ "category": "walk",
+ "type": "actor/creature/animal/chicken",
+ "name": "chicken",
+ "pictures": [
+  "down-1",
+  "down-2",
+  "down-3",
+  "down-4",
+  "up-1",
+  "up-2",
+  "up-3",
+  "up-4",
+  "left-1",
+  "left-2",
+  "left-3",
+  "left-4",
+  "right-1",
+  "right-2",
+  "right-3",
+  "right-4"
+ ],
+ "rules": {
+  "w": 16,
+  "h": 16,
+  "solid": 255,
+  "quant": 1,
+  "maxFaint": 0,
+  "minDrawn": 40,
+  "maxDrawn": 197,
+  "minColours": 4,
+  "maxColours": 12,
+  "minLargest": 0.89,
+  "maxCopy": 0.9
+ },
+ "set": {
+  "chains": [
+   [
+    "down-1",
+    "down-2",
+    "down-3",
+    "down-4"
+   ],
+   [
+    "up-1",
+    "up-2",
+    "up-3",
+    "up-4"
+   ],
+   [
+    "left-1",
+    "left-2",
+    "left-3",
+    "left-4"
+   ],
+   [
+    "right-1",
+    "right-2",
+    "right-3",
+    "right-4"
+   ]
+  ],
+  "cyclic": true,
+  "minShared": {
+   "down-1": 0.9,
+   "down-2": 0.9,
+   "down-3": 0.9,
+   "down-4": 0.9,
+   "up-1": 0.9,
+   "up-2": 0.9,
+   "up-3": 0.9,
+   "up-4": 0.9,
+   "left-1": 0.9,
+   "left-2": 0.9,
+   "left-3": 0.9,
+   "left-4": 0.9,
+   "right-1": 0.9,
+   "right-2": 0.9,
+   "right-3": 0.9,
+   "right-4": 0.9
+  },
+  "maxColours": 12,
+  "minOverlap": 0.63,
+  "area": [
+   [
+    0.9,
+    1.22
+   ],
+   [
+    0.81,
+    1.1
+   ],
+   [
+    0.9,
+    1.17
+   ],
+   [
+    0.85,
+    1.1
+   ]
+  ],
+  "distinct": "chain",
+  "minDiffer": 1
+ },
+ "brief": "16 pictures, 16x16 pixels each, of one creature walking, four steps in each of four directions: \"chicken\", for a 2D role-playing game, in the style of the game's other sets of that kind. In order: down-1 (facing the viewer, step 1 of 4); down-2 (facing the viewer, step 2 of 4); down-3 (facing the viewer, step 3 of 4); down-4 (facing the viewer, step 4 of 4); up-1 (seen from behind, step 1 of 4); up-2 (seen from behind, step 2 of 4); up-3 (seen from behind, step 3 of 4); up-4 (seen from behind, step 4 of 4); left-1 (facing left, step 1 of 4); left-2 (facing left, step 2 of 4); left-3 (facing left, step 3 of 4); left-4 (facing left, step 4 of 4); right-1 (facing right, step 1 of 4); right-2 (facing right, step 2 of 4); right-3 (facing right, step 3 of 4); right-4 (facing right, step 4 of 4).",
+ "rubric": [
+  {
+   "id": "recognizable",
+   "basis": "instruction",
+   "ask": "Image 1 is the submitted set, enlarged, in the order the brief lists the pictures. Would a player recognise the creature as a chicken, in each of the four rows (facing the viewer, seen from behind, facing left, facing right)? Image 2 is the game's own drawing of the same set in the same order; the submission need not match it, only be as readable."
+  },
+  {
+   "id": "one-thing",
+   "basis": "art_bible#set",
+   "ask": "Do the pictures of image 1 read as one creature walking (\"chicken\"): the same colours used for the same materials, the same scale, the same weight of outline and way of shading in every picture, as they do in image 2?"
+  },
+  {
+   "id": "motion",
+   "ask": "In each row of image 1, do the four frames read as steps of one movement played in a loop: the creature keeps its place, size and shape while a part of it moves, and no frame jumps or changes the creature?",
+   "basis": "art_bible#set"
+  },
+  {
+   "id": "style",
+   "basis": "art_bible#style",
+   "ask": "Image 3 shows other complete sets of the same kind from the game, one set to a block. Does image 1 belong with them: the same pixel scale, the same use of outline and shades, colours of the same family?"
+  },
+  {
+   "id": "craft",
+   "basis": "art_bible#craft",
+   "ask": "Is every picture of image 1 a deliberate drawing: no stray pixels, no noise, no picture that is empty, cut off or an accident?"
+  }
+ ],
+ "pass": 1
+}

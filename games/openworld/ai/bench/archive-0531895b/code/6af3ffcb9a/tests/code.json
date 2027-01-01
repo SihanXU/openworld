@@ -1,0 +1,33 @@
+{
+ "tests": [
+  "games/openworld/content/test/life.test.ts",
+  "packages/runtime/test/pickup.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/life.test.ts::crafting and stall pickup feedback buying a five-piece pack announces all five of the purchased item",
+  "games/openworld/content/test/life.test.ts::crafting and stall pickup feedback buying with the seed merchant skill reports the final eight-piece output",
+  "games/openworld/content/test/life.test.ts::crafting and stall pickup feedback ordinary crafting reports its real quantity and the resulting custom name",
+  "games/openworld/content/test/life.test.ts::crafting and stall pickup feedback selling a sunfish announces six coins, while the shelf still names the fish",
+  "games/openworld/content/test/life.test.ts::crafting and stall pickup feedback selling all three fish reports each real payout without duplicating coins",
+  "packages/runtime/test/pickup.test.ts::pickup quantity messages keeps old single-piece events compatible with counted batches",
+  "packages/runtime/test/pickup.test.ts::pickup quantity messages shows all five pieces in one event without creating five flyers",
+  "packages/runtime/test/pickup.test.ts::pickup quantity messages shows coin proceeds separately from purchased bait in the current language",
+  "packages/runtime/test/pickup.test.ts::pickup quantity messages starts a fresh quantity when the previous message aggregation expires",
+  "packages/runtime/test/pickup.test.ts::pickup quantity messages sums quantities from consecutive batches, rather than counting events"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/life.test.ts::agriculture a harvest: a root farmer gets two more roots, a farmer a seed more; picking by hand gives two to green fingers",
+  "games/openworld/content/test/life.test.ts::agriculture a seed saver digs up two seeds more; a market gardener sells for more, a seed merchant buys more",
+  "games/openworld/content/test/life.test.ts::agriculture a wide hoe tills the ground around; sprinkler irrigation supplies both growth stages",
+  "games/openworld/content/test/life.test.ts::gathering a carpenter splits a log into three planks; a herbalist draws twice the good from a herb; a master angler brings up a fish more",
+  "games/openworld/content/test/life.test.ts::gathering a prospector gets an ore more from a vein; a heavy pick strikes harder; a stonecutter gets a stone more from a boulder",
+  "games/openworld/content/test/life.test.ts::husbandry a herdsman's feeding lasts two days; a stockman feeds the herd around; an egg collector's hen lays at once",
+  "games/openworld/content/test/life.test.ts::husbandry milk over a fire makes cheese (more for a cheesemaker); a butcher and a tanner take more from a cow; wheat makes feed (more for a feed maker)",
+  "games/openworld/content/test/life.test.ts::smithing a set's piece is of the metal it took and as well as its smith forges, under the set's name; what another named recipe makes is as the recipe says (Recipe.madeOf)",
+  "games/openworld/content/test/life.test.ts::smithing in an older save a Masterwork learned before the engine named the lift (`anvil:masterwork`) is the lift (`anvil:lift`) once loaded",
+  "games/openworld/content/test/life.test.ts::smithing ingots worked on an anvil with a hammer: the gear takes their metal; a weaponsmith's strikes harder, an armorsmith's guards better, a fine craftsman's is finer",
+  "games/openworld/content/test/life.test.ts::smithing ore and coal smelt to two bars at a forge (an efficient smelter gets twice that); steel and gold are for those who learned them",
+  "games/openworld/content/test/life.test.ts::the life branches have twenty nodes each gathering, agriculture, husbandry and smithing: twenty each, a capstone (two points) to each"
+ ]
+}

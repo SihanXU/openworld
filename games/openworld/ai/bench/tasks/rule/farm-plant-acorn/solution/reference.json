@@ -1,0 +1,71 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Plant {instrument}",
+    "zh": "种下{instrument}"
+  },
+  "doc": "An acorn takes root in any diggable ground and becomes a tree in two game days.",
+  "host": {
+    "tags": [
+      "acorn"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "all": [
+        {
+          "is": {
+            "role": "target",
+            "sel": {
+              "type": "tile",
+              "tags": [
+                "diggable"
+              ]
+            }
+          }
+        },
+        {
+          "count": {
+            "role": "target",
+            "in": "tile",
+            "match": {
+              "tags": [
+                "crop"
+              ]
+            },
+            "cmp": {
+              "eq": 0
+            }
+          }
+        }
+      ]
+    },
+    "then": {
+      "do": [
+        {
+          "op": "log",
+          "text": {
+            "en": "You plant an acorn.",
+            "zh": "你种下了一颗橡子。"
+          }
+        },
+        {
+          "op": "move",
+          "to": "target"
+        },
+        {
+          "op": "transform",
+          "into": "@prop:cropType"
+        },
+        {
+          "op": "vfx",
+          "fx": "dust"
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

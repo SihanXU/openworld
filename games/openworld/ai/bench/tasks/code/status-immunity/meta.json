@@ -1,0 +1,22 @@
+{
+ "id": "status-immunity",
+ "track": "code",
+ "system": "engine",
+ "source": "history",
+ "difficulty": "medium",
+ "commit": "fb7bb3a8c7b55f62b30c26d2aeb59813f11aad12",
+ "tags": [
+  "R2",
+  "engine",
+  "2-lines",
+  "2026-10-12"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "5eab2597e2"
+}

@@ -1,0 +1,14 @@
+{
+ "tests": [
+  "games/openworld/tools/test/provoked.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/provoked.test.ts::a monster struck from beyond its sight a ranged one comes into its own reach and shoots back",
+  "games/openworld/tools/test/provoked.test.ts::a monster struck from beyond its sight comes after the one who struck it and fights them"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/provoked.test.ts::a monster struck from beyond its sight forgets them once they stop, and goes home",
+  "games/openworld/tools/test/provoked.test.ts::a monster struck from beyond its sight stays where it is when nobody strikes it"
+ ]
+}

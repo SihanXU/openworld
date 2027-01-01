@@ -1,0 +1,2189 @@
+diff --git a/games/openworld/client/src/catalog.ts b/games/openworld/client/src/catalog.ts
+index a34a849d..5f3413e1 100644
+--- a/games/openworld/client/src/catalog.ts
++++ b/games/openworld/client/src/catalog.ts
+@@ -35,6 +35,12 @@ const HOLE = TS + 'TilesetHole.png'
+ const DESERT = TS + 'TilesetDesert.png'
+ const IFLOOR = TS + 'Interior/TilesetInteriorFloor.png'
+ const WALLS = TS + 'Interior/TilesetWallSimple.png'
++// the world map's own inked tiles and marks (tools/src/art/worldmap.ts)
++const WM_TILES = 'lsw/WorldMap/tiles.png'
++const WM_MARKS = 'lsw/WorldMap/marks.png'
++const WM_MARK = ['woods', 'woods2', 'mountains', 'mountains2', 'hills', 'hills2', 'village', 'town', 'ford', 'farm', 'mill', 'woods-place', 'hollow', 'barrow', 'mine', 'lair', 'pass', 'summit', 'shrine', 'camp', 'waystone', 'none']
++/** A mark of the world map (16x20, its foot on the cell's bottom). */
++const wm = (key: string) => px(WM_MARKS, WM_MARK.indexOf(key) * 16, 0, 16, 20)
+ // the project's own pixel art for what one builds
+ 
+ /** Tile-aligned sprite: (c, r) in tiles, w x h tiles, anchor defaults to bottom-centre of the rect. */
+@@ -164,12 +170,22 @@ export const CATALOG: Catalog = {
+     // Wooden deck / jetty (front edge with posts on the south side). Outside: TRANSPARENT — draw
+     // the water (or ground) under it. Plain plank tiles are also listed in `plain.bridge`.
+     bridge: { img: WATER, col: 0, row: 12 },
++    // the world map: the sea with its beach and inked coast, the river with its banks
++    ow_sea: { img: WM_TILES, col: 0, row: 0 },
++    ow_river: { img: WM_TILES, col: 0, row: 5 },
+   },
+ 
+   // -------------------------------------------------------------------------------------------
+   // Plain ground tiles (variants picked per position). Opaque 16x16 unless noted.
+   // -------------------------------------------------------------------------------------------
+   plain: {
++    // the world map's grounds (its woods, hills and mountains are marks drawn over the plains)
++    ow_plain: [[WM_TILES, 0, 10], [WM_TILES, 1, 10], [WM_TILES, 2, 10]],
++    ow_forest: [[WM_TILES, 0, 10], [WM_TILES, 1, 10]],
++    ow_hills: [[WM_TILES, 2, 10], [WM_TILES, 1, 10]],
++    ow_mountain: [[WM_TILES, 0, 10]],
++    ow_snow: [[WM_TILES, 3, 10], [WM_TILES, 4, 10]],
++    ow_road: [[WM_TILES, 5, 10]],
+     // The yellow-green grass that is the "outside" of path/water: col 0 plain, 1-4 with tufts.
+     grass: [[FLOOR, 0, 12], [FLOOR, 0, 12], [FLOOR, 1, 12], [FLOOR, 2, 12], [FLOOR, 3, 12], [FLOOR, 4, 12]],
+     drygrass: [[FLOOR, 0, 12], [FLOOR, 2, 12], [FLOOR, 3, 12]],
+@@ -256,10 +272,10 @@ export const CATALOG: Catalog = {
+       px(NATURE, 256, 128, 32, 32, 16, 31), // big grey rock
+     ],
+     stump: [t(NATURE, 4, 8), t(NATURE, 14, 18), t(NATURE, 12, 13), px(NATURE, 0, 128, 32, 32, 16, 29), px(NATURE, 32, 128, 32, 32, 16, 29)],
+-    // the overworld: woods and mountains drawn as the trees and rocks they stand for
+-    ow_forest: [px(NATURE, 32, 0, 32, 32, 16, 31), px(NATURE, 0, 0, 32, 32, 16, 31)],
+-    ow_mountain: [px(NATURE, 208, 128, 32, 32, 16, 31), px(NATURE, 256, 128, 32, 32, 16, 31)],
+-    ow_hills: [t(NATURE, 15, 9), t(NATURE, 7, 12)],
++    // the world map: woods, mountains and hills as inked marks, one to a cell
++    ow_forest: [wm('woods'), wm('woods2')],
++    ow_mountain: [wm('mountains'), wm('mountains2')],
++    ow_hills: [wm('hills'), wm('hills2')],
+     // Bare dead trees (the pack has no burnt trees; these read as charred).
+     charred_tree: [px(NATURE, 64, 0, 32, 32, 16, 31), t(NATURE, 4, 9)],
+     // Tall grass tufts. The pack's tufts are green: tint them golden (e.g. 0xe0c060) for dry
+@@ -411,7 +427,10 @@ export const CATALOG: Catalog = {
+     'fixture:trough': { base: t(ELEM, 6, 10) },
+     'fixture:sign': { base: t(ELEM, 0, 2) },
+     // a place on the overworld: a signpost where it is; the wild shows no mark of its own
+-    'site:place': { base: t(ELEM, 0, 2) },
++    'site:place': { base: wm('waystone') },
++    // the hand-made places, each by its kind; the Ford is its crossing
++    ...Object.fromEntries(['village', 'town', 'farm', 'mill', 'hollow', 'barrow', 'mine', 'lair', 'pass', 'summit', 'shrine', 'camp', 'waystone', 'ford'].map((k) => [`site:${k}`, { base: wm(k) }])),
++    'site:woods': { base: wm('woods-place') },
+     // what one builds, set in its cell: drawn as the wall, the floor, the stairs of the place
+     // the project's own (tools/src/art/structures.ts): a wall block (its fronts and tops, by
+     // what stands beside it), stairs by the way up, the edge of a floor laid a storey up
+@@ -422,7 +441,8 @@ export const CATALOG: Catalog = {
+     'structure:door': { base: t(ELEM, 8, 13) },
+     // an open door: the doorway's floor
+     'structure:door_open': { base: t(IFLOOR, 12, 1) },
+-    'site:wild': { base: t(DETAIL, 3, 2) },
++    // the wild: its ground is its picture
++    'site:wild': { base: wm('none') },
+     'fixture:noticeboard': { base: t(ELEM, 1, 2) },
+     'fixture:questboard': { base: t(ELEM, 1, 2) },
+     'fixture:craft': { base: t(HOUSE, 29, 15) },
+@@ -821,6 +841,8 @@ export const CATALOG: Catalog = {
+     cornerOptions: ui('lsw/Ui/Gear.png', 16, 16),
+     // over a profession trainer's head (scene.ts): crossed blades
+     trainerMark: ui('Ui/Skill Icon/Items & Weapon/Guard.png', 24, 24),
++    // a smith's: an anvil and a raised hammer (tools/src/art/smith-mark.ts)
++    smithMark: ui('lsw/Ui/SmithMark.png', 24, 24),
+     // the dragon of Cinder Peak, in parts (scene.ts composes them round its head): a wing, two body segments, the tail
+     dragonWing: ui('Actor/Boss/DragonGreen/Wing.png', 57, 57),
+     dragonBody1: ui('Actor/Boss/DragonGreen/Body1.png', 31, 27),
+diff --git a/games/openworld/client/src/game.ts b/games/openworld/client/src/game.ts
+index 2c755e86..1a34d041 100644
+--- a/games/openworld/client/src/game.ts
++++ b/games/openworld/client/src/game.ts
+@@ -32,9 +32,16 @@ import {
+   generateLook,
+   migrateBosses,
+   migrateCompanion,
++  migrateOverworld,
++  migrateWaypoints,
++  migrateSmithy,
++  SMITHY_LAYOUT,
++  WAYPOINTS_LAYOUT,
++  OVERWORLD_LAYOUT,
+   migrateFirstlight,
+   skillsForProfession,
+   stationName,
++  SHOPS,
+   wildChunkFor,
+ } from '@openworld-game/content'
+ import { CATALOG } from './catalog.ts'
+@@ -72,10 +79,22 @@ export const CLIENT_GAME: ClientGame = {
+     if (!w.fact(BOSS_LAYOUT)) game.engine.author(() => migrateBosses(game))
+     // the bird became a fairy
+     if (!w.fact(COMPANION_LAYOUT)) game.engine.author(() => migrateCompanion(game))
++    // the world map became a place to a tile
++    if (!w.fact(OVERWORLD_LAYOUT)) {
++      const overworld = await chunk('overworld')
++      game.engine.author(() => migrateOverworld(game, overworld))
++    }
++    // Cloudtop's waypoint statue was removed
++    if (!w.fact(WAYPOINTS_LAYOUT)) game.engine.author(() => migrateWaypoints(game))
++    // the smithies of Firstlight Village and the Held Ground
++    if (!w.fact(SMITHY_LAYOUT)) {
++      const maps = await Promise.all(['meadow', 'haven'].map(chunk))
++      game.engine.author(() => migrateSmithy(game, maps))
++    }
+   },
+   fresh(game) {
+     const w = game.engine.world
+-    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true)))
++    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true)))
+   },
+   summon(kit, at, id) {
+     const body = createBoss(kit, at, id)
+@@ -90,7 +109,7 @@ export const CLIENT_GAME: ClientGame = {
+     ],
+   },
+   items: { forms: FORM_BY_ID, materials: MATERIALS, relics: RELICS, coin: COIN },
+-  crafting: { recipes: RECIPES, stationName, placements: PLACEMENTS, buildings: BUILDINGS },
++  crafting: { recipes: RECIPES, stationName, placements: PLACEMENTS, buildings: BUILDINGS, shops: SHOPS },
+   skills: {
+     all: SKILLS,
+     directions: SKILL_DIRECTIONS,
+diff --git a/games/openworld/content/src/index.ts b/games/openworld/content/src/index.ts
+index d750b7f4..56ae0f0c 100644
+--- a/games/openworld/content/src/index.ts
++++ b/games/openworld/content/src/index.ts
+@@ -14,6 +14,10 @@ export * from './migrateFirstlight.ts'
+ export * from './bosses.ts'
+ export * from './migrateBosses.ts'
+ export * from './migrateCompanion.ts'
++export * from './migrateOverworld.ts'
++export * from './migrateWaypoints.ts'
++export * from './migrateSmithy.ts'
++export * from './village.ts'
+ export * from './boons.ts'
+ export * from './chapter1.ts'
+ export * from './wild.ts'
+diff --git a/games/openworld/content/src/migrateOverworld.ts b/games/openworld/content/src/migrateOverworld.ts
+new file mode 100644
+index 00000000..291ab351
+--- /dev/null
++++ b/games/openworld/content/src/migrateOverworld.ts
+@@ -0,0 +1,35 @@
++// Authored-content migration for the world map (2026-10-11): it was a block of 3 x 3 tiles to a place and is
++// one tile to a place now. An older save's places on it are the map's as it is now, and whatever stood on it
++// stands on the cell its old block was (or the nearest open one). It is the author's, run on loading (the
++// caller holds the author's hand: `engine.author`), never game code.
++import type { Game, MapChunk } from '@openworld/engine'
++
++/** Saves marked with it lay the world map out a place to a tile, its places as the map has them now (v2: sealed by the story). */
++export const OVERWORLD_LAYOUT = 'content.overworld-cells-v2'
++/** The first layout of a place to a tile (its places not yet sealed): only the places are made again. */
++const CELLS_V1 = 'content.overworld-cells-v1'
++const OLD_BLOCK = 3
++
++export function migrateOverworld(game: Game, overworld: MapChunk): void {
++  const w = game.engine.world
++  if (w.fact(OVERWORLD_LAYOUT)) return
++  const map = overworld.map
++  const on = Object.values(w.state.entities).filter((e) => e.place.on === 'tile' && e.place.map === map.id)
++  for (const e of on) if (e.type.startsWith('site')) w.destroy(e)
++  for (const e of overworld.entities) if (e.type.startsWith('site') && !w.get(e.id)) w.add(structuredClone(e))
++  if (w.fact(CELLS_V1)) return w.setFact(OVERWORLD_LAYOUT, true)
++  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && !w.isSolidTerrain(map.terrain[y * map.width + x])
++  for (const e of on) {
++    if (e.type.startsWith('site') || e.place.on !== 'tile') continue
++    const px = (e.place.x + 0.5) / OLD_BLOCK
++    const py = (e.place.y + 0.5) / OLD_BLOCK
++    let best: { x: number; y: number; d: number } | undefined
++    for (let y = 0; y < map.height; y++)
++      for (let x = 0; x < map.width; x++) {
++        const d = Math.hypot(x + 0.5 - px, y + 0.5 - py)
++        if (open(x, y) && (!best || d < best.d)) best = { x, y, d }
++      }
++    if (best) w.place(e, { ...e.place, x: best.x, y: best.y })
++  }
++  w.setFact(OVERWORLD_LAYOUT, true)
++}
+diff --git a/games/openworld/content/src/migrateSmithy.ts b/games/openworld/content/src/migrateSmithy.ts
+new file mode 100644
+index 00000000..ddab8f48
+--- /dev/null
++++ b/games/openworld/content/src/migrateSmithy.ts
+@@ -0,0 +1,29 @@
++// Authored-content migration for Firstlight's town and the Held Ground's smithy (2026-10-11). The village grew east
++// and south (its houses have doors now, and rooms behind them: the store, the smithy, the church, homes); the first
++// smithy stood in the open east of the square and moved indoors. An older save that has been to these maps has the
++// signs, lamps, forge and anvil the maps have now (`ADDED`);
++// the rooms and their people come as they are first loaded and as the world's people do. It is the author's, run on
++// loading (the caller holds the author's hand: `engine.author`), never game code.
++import type { Game, MapChunk } from '@openworld/engine'
++
++/** Saves marked with it have the town as it is now. */
++export const SMITHY_LAYOUT = 'content.town-v2'
++/** The open-air smithy of the first layout: gone indoors (its sign moved to the smithy's door). */
++const MOVED = ['village.forge', 'village.anvil', 'village.smithy.sign']
++/** What the town and the Held Ground's smithy put on maps an older save has seen. */
++const ADDED = ['village.store.sign', 'village.smithy.sign', 'village.church.sign', 'village.lamp.45', 'village.lamp.56', 'haven.forge', 'haven.anvil']
++
++export function migrateSmithy(game: Game, chunks: MapChunk[]): void {
++  const w = game.engine.world
++  if (w.fact(SMITHY_LAYOUT)) return
++  for (const id of MOVED) {
++    const e = w.get(id)
++    if (e) w.destroy(e)
++  }
++  for (const c of chunks) {
++    // a map not yet visited gets them when it is first loaded
++    if (!w.state.loadedMaps.includes(c.map.id)) continue
++    for (const e of c.entities) if (ADDED.includes(e.id) && !w.get(e.id)) w.add(structuredClone(e))
++  }
++  w.setFact(SMITHY_LAYOUT, true)
++}
+diff --git a/games/openworld/content/src/migrateWaypoints.ts b/games/openworld/content/src/migrateWaypoints.ts
+new file mode 100644
+index 00000000..ad24352f
+--- /dev/null
++++ b/games/openworld/content/src/migrateWaypoints.ts
+@@ -0,0 +1,18 @@
++// Authored-content migration for the waypoint statues: Cloudtop's was removed (2026-10-11); an older save's goes
++// with it (one who made it home rises where the world began). It is the author's, run on loading (the caller
++// holds the author's hand: `engine.author`), never game code.
++import type { Game } from '@openworld/engine'
++
++/** Saves marked with it hold no statue on Cloudtop. */
++export const WAYPOINTS_LAYOUT = 'content.waypoints-v2'
++const REMOVED = ['wp.summit']
++
++export function migrateWaypoints(game: Game): void {
++  const w = game.engine.world
++  if (w.fact(WAYPOINTS_LAYOUT)) return
++  for (const id of REMOVED) {
++    const e = w.get(id)
++    if (e) w.destroy(e)
++  }
++  w.setFact(WAYPOINTS_LAYOUT, true)
++}
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index d2617fd5..40ad777c 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -380,11 +380,16 @@ const RESIDENTS: TypeDef[] = [
+   { id: 'region', name: { en: 'an area', zh: '区域' } },
+   // a room: found where cells are covered and walled all round (derived, read-only, world-model.md §5.4)
+   { id: 'region/room', name: { en: 'a room', zh: '房间' } },
+-  // a cell of the overworld, standing for its local map (world-model.md §5.1, §5.6): it covers the
+-  // cell's block of the overworld; empty hands on it go in (props.map: the map it stands for)
+-  { id: 'site', name: { en: 'a place', zh: '地点' }, sprite: 'site', footprint: [3, 3], props: { handsRange: 0 } },
++  // a cell of the overworld, standing for its local map (world-model.md §5.1, §5.6): one cell, one
++  // place; empty hands on it go in (props.map: the map it stands for)
++  { id: 'site', name: { en: 'a place', zh: '地点' }, sprite: 'site', props: { handsRange: 0 } },
+   { id: 'site/wild', name: { en: 'the wild', zh: '荒野' }, sprite: 'site:wild' },
+   { id: 'site/place', name: { en: 'a place', zh: '地点' }, sprite: 'site:place' },
++  // a hand-made place is drawn as what it is on the world map: its kind is its icon
++  ...(['village', 'town', 'farm', 'mill', 'woods', 'hollow', 'barrow', 'mine', 'lair', 'pass', 'summit', 'shrine', 'camp', 'waystone'] as const).map((k) => ({ id: `site/place/${k}`, name: { en: 'a place', zh: '地点' }, sprite: `site:${k}` })),
++  // a place a barrier runs through (the Ford: the river): its cell is the barrier's on the world map, so one
++  // goes in from the cell beside it, on the side one stands — and only through it from bank to bank
++  { id: 'site/place/crossing', name: { en: 'a crossing', zh: '渡口' }, sprite: 'site:ford', props: { handsRange: 1 } },
+   // what one builds (world-model.md §6.6): a thing one carries and sets down — set in a cell it takes
+   // its space there (a wall the volume, a floor the floor, on the storey where it comes to rest), and
+   // can be picked up again; a floor needs holding up (walls hold what is laid over them, two cells round).
+@@ -424,6 +429,9 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/furniture/bench/log', 'log bench', '原木长凳', [], { solid: true, footprint: [3, 1], sprite: 'fixture:log_bench' }),
+   F('fixture/furniture/rack', 'cooking rack', '炊架', ['surface']),
+   F('fixture/furniture/counter', 'counter', '柜台', ['surface']),
++  // the general store's counter, the church's bookstand: shops whose offers are recipes (village.ts)
++  F('fixture/furniture/counter/store', 'general store counter', '杂货铺柜台', ['shop', 'station:store'], { sprite: 'fixture:counter' }),
++  F('fixture/furniture/bookstand', 'bookstand', '教堂书架', ['paper', 'shop', 'station:books'], { sprite: 'fixture:bookshelf' }),
+   F('fixture/furniture/stall', 'market stall', '市集摊位', ['cloth', 'surface']),
+   // a stall that trades (homestead.ts): its shelves are made at it as at a station
+   F('fixture/furniture/stall/trade', 'trading stall', '货摊', ['cloth', 'surface', 'stall', 'station:stall'], { sprite: 'fixture:stall' }),
+diff --git a/games/openworld/content/src/recipes.ts b/games/openworld/content/src/recipes.ts
+index 79167b56..31b6491a 100644
+--- a/games/openworld/content/src/recipes.ts
++++ b/games/openworld/content/src/recipes.ts
+@@ -7,8 +7,9 @@ import { OntologyIndex, deriveRecipes, type Recipe } from '@openworld/engine'
+ import { buildOntology } from './ontology.ts'
+ import { SHOP_RECIPES } from './homestead.ts'
+ import { LIFE_RECIPES, LIFE_SELLS } from './life.ts'
++import { VILLAGE_SHOP_RECIPES } from './village.ts'
+ 
+ /** What is made, and (the homestead's stall) what is bought and sold there. */
+-export const RECIPES: Recipe[] = [...deriveRecipes(new OntologyIndex(buildOntology())), ...LIFE_RECIPES, ...SHOP_RECIPES, ...LIFE_SELLS]
++export const RECIPES: Recipe[] = [...deriveRecipes(new OntologyIndex(buildOntology())), ...LIFE_RECIPES, ...SHOP_RECIPES, ...LIFE_SELLS, ...VILLAGE_SHOP_RECIPES]
+ 
+ export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]))
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index 4ca16769..d2eafd37 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -7,6 +7,8 @@
+ 
+ import { HOMESTEAD_RULES } from './homestead.ts'
+ import { LIFE_RULES } from './life.ts'
++import { CH1 } from './chapter1.ts'
++import { VILLAGE_SHOP_RULES } from './village.ts'
+ import { PERSON_NEWS, SOCIAL_RULES } from './social.ts'
+ import { type Amount, type Cond, type Effect, type Text, type EmitTo, type Impulse, type PropValue, type RoleName, type RoleRef, type Rule, type Selector, type Tree } from '@openworld/engine'
+ import { HUNGRY_BELOW } from '@openworld/modules'
+@@ -258,14 +260,14 @@ const BUNDLE = 'item/misc/bundle'
+ const BODIES: Rule[] = [
+   rule({
+     id: 'body/rise',
+-    doc: 'One who has fallen, told by the story to rise (the death screen\'s choice): one gets up, whole — leaving what one carried bundled where one fell, when one rises at home (but what one wears, the weapon in one\'s hand and what is important stay with one). Told of a home (a bed slept in, a waypoint woken), one keeps it.',
++    doc: 'One who has fallen, told by the story to rise (the death screen\'s choice): one gets up, whole — leaving what one carried bundled where one fell (one\'s coin loose beside it), when one rises at home (but what one wears, the weapon in one\'s hand and what is important stay with one). Told of a home (a bed slept in, a waypoint woken), one keeps it.',
+     host: ESSENTIAL,
+     on: 'impulse/notify',
+     tree: IF(
+       param('what', 'respawn'),
+       IF(
+         param('drop', true),
+-        DO({ op: 'dropContents', keepWorn: true, keep: ['important'], bundle: BUNDLE }, remove('down'), { op: 'setProp', key: 'hp', value: 1 }, { op: 'heal', amount: { prop: 'maxHp', of: 'host' } }, log('You rise again. What you carried lies bundled where you fell; what you wore and what matters most are still with you.', '你重新站了起来。身上的东西打成一包留在了倒下的地方；穿戴的装备和重要物品还在身上。')),
++        DO({ op: 'dropContents', keepWorn: true, keep: ['important'], bundle: BUNDLE, loose: ['currency'] }, remove('down'), { op: 'setProp', key: 'hp', value: 1 }, { op: 'heal', amount: { prop: 'maxHp', of: 'host' } }, log('You rise again. What you carried lies bundled where you fell, your coin scattered beside it; what you wore and what matters most are still with you.', '你重新站了起来。身上的东西打成一包留在了倒下的地方，钱撒在旁边；穿戴的装备和重要物品还在身上。')),
+         DO(remove('down'), { op: 'setProp', key: 'hp', value: 1 }, { op: 'heal', amount: { prop: 'maxHp', of: 'host' } }, log('You get up again.', '你重新站了起来。')),
+       ),
+       IF(param('what', 'home'), DO({ op: 'setProp', key: 'home', value: { param: 'value' } }), 'inherit'),
+@@ -1748,14 +1750,26 @@ const BUILDING: Rule[] = [
+   }),
+ ]
+ 
++/**
++ * The ways the story opens on the world map: a place whose `opensWhen` is the fact is sealed until the story
++ * sets it (as a portal's `opensWhen`), and says why. Beyond the White Knight on the East Road: Emberfall and
++ * all east of it.
++ */
++export const SITE_GATES: { fact: string; say: { en: string; zh: string } }[] = [
++  { fact: CH1.knight, say: L('The White Knight still holds the East Road. There is no way past him yet.', '白骑士还守在东大路上，暂时过不去。') },
++]
++
+ const SITES: Rule[] = [
+   rule({
+     id: 'site/enter',
+     label: L('Enter {target}', '进入{target}'),
+-    doc: 'Empty hands on a place of the overworld: one goes in — pushed into the map it stands for, on the side one stands.',
++    doc: 'Empty hands on a place of the overworld: one goes in — pushed into the map it stands for, on the side one stands; a place the story has not opened yet (its `opensWhen` fact unset) says why and stays shut.',
+     host: SITE,
+     on: 'impulse/handle',
+-    tree: DO(emit('push', 'actor', { map: { prop: 'map', of: 'host' } })),
++    tree: SITE_GATES.reduceRight<Tree>(
++      (open, g) => IF({ all: [{ prop: { role: 'host', key: 'opensWhen', cmp: g.fact } }, { prop: { role: 'story', key: g.fact, cmp: 0, default: 0 } }] }, AS(L('Sealed: {target}', '未开放：{target}'), DO(log(g.say.en, g.say.zh))), open),
++      DO(emit('push', 'actor', { map: { prop: 'map', of: 'host' } })),
++    ),
+   }),
+   rule({
+     id: 'site/far',
+@@ -1854,4 +1868,4 @@ const GENERAL: Rule[] = [
+   }),
+ ]
+ 
+-export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...SOCIAL_RULES, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...BUILDING, ...HOMESTEAD_RULES, ...GENERAL, ...LIFE_RULES]
++export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...SOCIAL_RULES, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...BUILDING, ...HOMESTEAD_RULES, ...GENERAL, ...LIFE_RULES, ...VILLAGE_SHOP_RULES]
+diff --git a/games/openworld/content/src/village.ts b/games/openworld/content/src/village.ts
+new file mode 100644
+index 00000000..b35958c4
+--- /dev/null
++++ b/games/openworld/content/src/village.ts
+@@ -0,0 +1,92 @@
++// Firstlight Village's shops (the houses one walks into: tools/src/demo/village.ts): the general store's counter and
++// the church's bookstand. Each is a station whose offers are recipes, as the Held Ground's stall's are
++// (homestead.ts): what one gives (Thornmarks, or a thing sold) and what one gets, at a fixed price, made beside it.
++// A hand on the counter or the stand opens the shop panel on its shelves (`shop:<station>`).
++
++import type { Recipe, Rule, Text } from '@openworld/engine'
++import { FORM_BY_ID } from './items.ts'
++import { COIN } from './homestead.ts'
++import { ACTIVE_SKILLS, skillBook } from './skills.ts'
++
++const L = (en: string, zh: string): Text => ({ en, zh })
++const nameOf = (type: string): Text => {
++  const f = FORM_BY_ID[type]
++  return f ? L(f.en, f.zh) : L(type, type)
++}
++const spriteOf = (type: string) => FORM_BY_ID[type]?.sprite ?? 'item:bag'
++
++/** A shop: the station its counter is, its name, and its shelves (the panel's tabs: group, English, Chinese). */
++export interface ShopDef {
++  station: string
++  name: Text
++  shelves: [group: string, en: string, zh: string][]
++}
++
++export const SHOPS: ShopDef[] = [
++  { station: 'stall', name: L("Alberic's stall", '阿尔贝里克的货摊'), shelves: [['farm', 'Farming', '农业'], ['ranch', 'Ranching', '牧业'], ['fish', 'Fishing', '渔业'], ['sell', 'Sell', '出售']] },
++  { station: 'store', name: L('General Store', '杂货铺'), shelves: [['supplies', 'Supplies', '杂货'], ['provisions', 'Provisions', '食物药水'], ['store-sell', 'Sell', '出售']] },
++  { station: 'books', name: L('Church Bookstand', '教堂书架'), shelves: [['books', 'Skill Books', '技能书'], ['books-profession', 'Profession', '职业技能书']] },
++]
++
++const buy = (station: string, group: string, type: string, count: number, price: number): Recipe => ({
++  id: `${station}/buy/${type.split('/').slice(1).join('-')}`, group, name: nameOf(type), sprite: spriteOf(type),
++  needs: [{ type: COIN, count: price }], make: { type }, station, count,
++})
++const sell = (station: string, type: string, price: number): Recipe => ({
++  id: `${station}/sell/${type.split('/').slice(1).join('-')}`, group: `${station}-sell`, name: nameOf(type), sprite: spriteOf(type),
++  needs: [{ type, count: 1 }], make: { type: COIN }, station, count: price,
++})
++
++/** The general store: what a traveller needs on the road, and what it buys back from the wild. */
++const STORE: Recipe[] = [
++  buy('store', 'supplies', 'item/light/torch', 1, 4),
++  buy('store', 'supplies', 'item/light/candle', 2, 3),
++  buy('store', 'supplies', 'item/light/lantern', 1, 25),
++  buy('store', 'supplies', 'item/tool/rope', 1, 8),
++  buy('store', 'supplies', 'item/tool/flint', 1, 6),
++  buy('store', 'supplies', 'item/tool/knife', 1, 12),
++  buy('store', 'supplies', 'item/vessel/flask/empty', 1, 3),
++  buy('store', 'supplies', 'item/vessel/bucket/empty', 1, 6),
++  buy('store', 'supplies', 'item/tool/fishing_rod', 1, 15),
++  buy('store', 'supplies', 'item/misc/bait', 5, 5),
++  buy('store', 'provisions', 'item/food/bread', 2, 4),
++  buy('store', 'provisions', 'item/food/cheese', 1, 5),
++  buy('store', 'provisions', 'item/food/apple', 3, 3),
++  buy('store', 'provisions', 'item/food/ale', 1, 4),
++  buy('store', 'provisions', 'item/potion/healing', 1, 20),
++  buy('store', 'provisions', 'item/potion/antidote', 1, 15),
++  sell('store', 'item/material/herb', 2),
++  sell('store', 'item/food/berries', 1),
++  sell('store', 'item/food/mushroom/raw', 2),
++  sell('store', 'item/material/feather', 1),
++  sell('store', 'item/material/leather', 4),
++  sell('store', 'item/food/egg/raw', 2),
++]
++
++/**
++ * The church's bookstand: a book for every skill one learns from books, the common ones on one shelf, the
++ * professions' on another, dearer (a profession's book teaches only one of that profession).
++ */
++const BOOKS: Recipe[] = ACTIVE_SKILLS.map((s) => {
++  const book = skillBook(s.id)
++  return {
++    id: `books/${s.id}`, group: s.profession ? 'books-profession' : 'books', name: book.name!, sprite: 'item:book',
++    needs: [{ type: COIN, count: s.profession ? 120 : 60 }], make: book, station: 'books',
++  }
++})
++
++export const VILLAGE_SHOP_RECIPES: Recipe[] = [...STORE, ...BOOKS]
++
++/** A hand on a shop's counter opens its panel (the stall's is homestead.ts home/stall). */
++export const VILLAGE_SHOP_RULES: Rule[] = [
++  { station: 'store', type: 'fixture/furniture/counter/store' },
++  { station: 'books', type: 'fixture/furniture/bookstand' },
++].map(({ station, type }) => ({
++  id: `village/shop-${station}`,
++  label: L('Trade at {target}', '在{target}交易'),
++  doc: `A hand on the ${station === 'store' ? 'general store\'s counter' : 'church\'s bookstand'}: its shelves are shown (the shop panel; buying and selling are made there).`,
++  host: { type },
++  on: 'impulse/handle',
++  tree: { do: [{ op: 'panel', panel: `shop:${station}` }] },
++  source: { origin: 'base' },
++}))
+diff --git a/games/openworld/tools/src/art/equip-slots.ts b/games/openworld/tools/src/art/equip-slots.ts
+new file mode 100644
+index 00000000..3f41554c
+--- /dev/null
++++ b/games/openworld/tools/src/art/equip-slots.ts
+@@ -0,0 +1,95 @@
++// The empty equipment slots' silhouettes (16x16 each, in the order of the bag's paper doll): what goes there, drawn as
++// a soft embossed shape the colour of the slot's own shadow — a helmet, an earring, a necklace, a pauldron, a
++// breastplate, a gauntlet, a ring, a belt, a sword, a boot, a shield.
++//
++//   npx tsx games/openworld/tools/src/art/equip-slots.ts
++
++import { Raster, writeAtlas, type Palette } from './raster.ts'
++
++const PAL: Palette = {
++  m: [122, 88, 52, 255], // the shape
++  d: [92, 62, 34, 255], // its shaded side
++  h: [255, 246, 220, 255], // the lit edge (the emboss)
++}
++
++const icon = (draw: (r: Raster) => void): Raster => {
++  const r = new Raster(16, 16)
++  draw(r)
++  // shade the right and lower edge, light the upper left: pressed into the paper
++  const out = new Raster(16, 16)
++  for (let y = 0; y < 16; y++)
++    for (let x = 0; x < 16; x++) {
++      const v = r.get(x, y)
++      if (v) out.set(x, y, r.get(x + 1, y) && r.get(x, y + 1) ? v : 'd')
++      else if (r.get(x + 1, y + 1)) out.set(x, y, 'h')
++    }
++  return out
++}
++
++const head = icon((r) => {
++  r.ellipse(8, 8, 6, 6, 'm')
++  r.rect(2, 8, 13, 5, 'm')
++  r.rect(4, 8, 3, 2, null as unknown as string)
++  r.rect(10, 8, 3, 2, null as unknown as string)
++  r.rect(7, 8, 2, 5, 'm')
++})
++const ear = icon((r) => {
++  r.line(8, 2, 8, 5, 'm')
++  r.line(7, 2, 9, 2, 'm')
++  r.ellipse(8, 7, 2, 2, 'm')
++  r.poly([[5.5, 9], [10.5, 9], [8, 14.5]], 'm')
++})
++const neck = icon((r) => {
++  for (let a = 0; a <= 12; a++) {
++    const t = (Math.PI * a) / 12
++    r.set(8 - Math.cos(t) * 6, 2 + Math.sin(t) * 7, 'm')
++  }
++  r.poly([[8, 9], [11, 12], [8, 15], [5, 12]], 'm')
++})
++const shoulders = icon((r) => {
++  r.ellipse(8, 9, 7, 5, 'm')
++  r.rect(1, 9, 15, 4, null as unknown as string)
++  r.ellipse(8, 11, 5.5, 2.5, 'm')
++  r.rect(1, 12, 15, 4, null as unknown as string)
++})
++const body = icon((r) => {
++  r.poly([[3, 2], [6, 2], [8, 4], [10, 2], [13, 2], [14, 6], [12, 7], [12, 14], [4, 14], [4, 7], [2, 6]], 'm')
++  r.line(8, 6, 8, 13, 'd')
++})
++const hands = icon((r) => {
++  // a gauntlet: four fingers apart, a thumb out to the side, the cuff
++  r.rect(4, 7, 8, 5, 'm')
++  for (const [x, top] of [[4, 3], [6, 2], [8, 2], [10, 3]] as const) r.rect(x, top, 1, 7 - top + 1, 'm')
++  for (const x of [5, 7, 9]) r.rect(x, 6, 1, 1, 'm')
++  r.poly([[11.5, 8], [14.5, 5.5], [15, 7], [12, 11]], 'm')
++  r.rect(3, 12, 10, 3, 'm')
++})
++const ring = icon((r) => {
++  r.ellipse(8, 10, 5, 4.5, 'm')
++  r.ellipse(8, 10, 3, 2.5, null as unknown as string)
++  r.poly([[6, 5], [10, 5], [8, 2]], 'm')
++  r.rect(6, 4, 5, 2, 'm')
++})
++const waist = icon((r) => {
++  r.rect(1, 6, 15, 4, 'm')
++  r.rect(6, 4, 5, 8, 'm')
++  r.rect(7, 6, 3, 4, null as unknown as string)
++  r.rect(8, 7, 1, 2, 'm')
++})
++const weapon = icon((r) => {
++  r.line(13, 2, 5, 10, 'm', 2)
++  r.line(3, 8, 8, 13, 'm', 2)
++  r.line(4, 11, 2, 13, 'm', 2)
++})
++const feet = icon((r) => {
++  r.rect(5, 2, 5, 9, 'm')
++  r.poly([[5, 9], [10, 9], [14, 11], [14, 14], [4, 14], [4, 11]], 'm')
++})
++const arm = icon((r) => {
++  r.poly([[3, 2], [13, 2], [13, 8], [8, 15], [3, 8]], 'm')
++  r.line(8, 4, 8, 12, 'd')
++  r.line(5, 6, 11, 6, 'd')
++})
++
++/** In the bag's order: ear head neck / shoulders body hands / ring waist ring / weapon feet arm (the second ring shares the first's). */
++writeAtlas('Ui/EquipSlots.png', [[ear, head, neck, shoulders, body, hands, ring, waist, weapon, feet, arm]], PAL)
+diff --git a/games/openworld/tools/src/art/smith-mark.ts b/games/openworld/tools/src/art/smith-mark.ts
+new file mode 100644
+index 00000000..d568e664
+--- /dev/null
++++ b/games/openworld/tools/src/art/smith-mark.ts
+@@ -0,0 +1,31 @@
++// The smith's mark over a smith's head (24x24, beside the trainer's crossed blades): an anvil with a hammer raised
++// over it.
++//
++//   npx tsx games/openworld/tools/src/art/smith-mark.ts
++
++import { Raster, writeAtlas, type Palette } from './raster.ts'
++
++const PAL: Palette = {
++  k: [36, 26, 22, 255],
++  a: [92, 98, 110, 255], // anvil
++  A: [150, 158, 172, 255],
++  h: [196, 202, 214, 255], // hammer head
++  w: [150, 98, 52, 255], // haft
++  f: [255, 196, 64, 255], // sparks
++}
++
++const r = new Raster(24, 24)
++// the anvil: a horn to the left, a face, a waist, a foot
++r.poly([[3, 12], [8, 11], [19, 11], [19, 15], [8, 15]], 'a')
++r.rect(8, 11, 11, 2, 'A')
++r.rect(10, 15, 7, 3, 'a')
++r.rect(7, 18, 13, 3, 'a')
++r.rect(7, 18, 13, 1, 'A')
++// the hammer, raised: a haft up to the right, its head across the top
++r.line(14, 9, 19, 3, 'w', 2)
++r.rect(15, 1, 7, 3, 'h')
++r.rect(15, 3, 7, 1, 'A')
++// sparks off the face
++for (const [x, y] of [[9, 8], [6, 7], [11, 6]] as const) r.set(x, y, 'f')
++r.outline('k')
++writeAtlas('Ui/SmithMark.png', [[r]], PAL)
+diff --git a/games/openworld/tools/src/art/worldmap.ts b/games/openworld/tools/src/art/worldmap.ts
+new file mode 100644
+index 00000000..7e251675
+--- /dev/null
++++ b/games/openworld/tools/src/art/worldmap.ts
+@@ -0,0 +1,393 @@
++// The overworld's own pictures (world-model.md §5.1): an inked map, not the ground one walks on — so the
++// world map never reads as another local map. One cell, one place; 16x16 tiles in a muted map palette with
++// dark ink lines:
++// - WorldMap/tiles.png: the sea's and the river's coasts as blob blocks (11 x 5 each, the layout of
++//   runtime/src/assets/ground.ts BLOB47), then a row of plain grounds (plains, snowfield, road);
++// - WorldMap/marks.png (16x20 frames): what stands on a cell — woods, mountains, hills — and the places'
++//   icons (a village, a town, the ford, a mine, …), drawn over the ground.
++//
++//   npx tsx games/openworld/tools/src/art/worldmap.ts
++
++import { BLOB47 } from '@openworld/runtime/src/assets/ground.ts'
++import { Raster, writeAtlas, type Palette } from './raster.ts'
++
++const PAL: Palette = {
++  k: [52, 40, 32, 255], // ink
++  D: [52, 92, 132, 255], // open sea
++  S: [70, 116, 156, 255],
++  h: [104, 156, 184, 255], // shallows
++  w: [176, 210, 222, 255], // wave strokes, foam
++  y: [222, 202, 146, 255], // sand
++  g: [146, 166, 96, 255], // plains
++  G: [126, 148, 80, 255],
++  q: [168, 184, 114, 255],
++  T: [58, 98, 60, 255], // woods
++  U: [88, 136, 76, 255],
++  b: [96, 70, 46, 255],
++  H: [172, 160, 102, 255], // hills
++  J: [136, 124, 78, 255],
++  m: [156, 146, 134, 255], // mountains
++  M: [110, 102, 96, 255],
++  W: [244, 244, 236, 255], // snow
++  n: [222, 230, 236, 255],
++  N: [196, 208, 220, 255],
++  r: [198, 168, 112, 255], // road
++  R: [178, 74, 58, 255], // roofs
++  P: [128, 50, 40, 255],
++  v: [234, 222, 192, 255], // walls
++  o: [140, 100, 60, 255], // timber
++  B: [72, 92, 142, 255], // slate
++  s: [150, 150, 146, 255], // stone
++  x: [36, 32, 38, 255], // dark openings
++  Y: [232, 192, 72, 255], // gold
++  f: [232, 112, 52, 255], // fire
++  e: [210, 70, 60, 255], // banner
++}
++
++const hash = (x: number, y: number, s = 0) => {
++  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0
++  h = Math.imul(h ^ (h >>> 13), 1274126177)
++  return (h ^ (h >>> 16)) >>> 0
++}
++
++// ---------------------------------------------------------------- the coasts: blob blocks
++
++/** How far a pixel of a tile is from the land round it, for the blob signature `sig` (N=1 … NW=128 the same). */
++function landDistance(sig: number, x: number, y: number): number {
++  const cx = x + 0.5
++  const cy = y + 0.5
++  const same = (bit: number) => (sig & bit) !== 0
++  let d = Infinity
++  if (!same(1)) d = Math.min(d, cy)
++  if (!same(4)) d = Math.min(d, 16 - cx)
++  if (!same(16)) d = Math.min(d, 16 - cy)
++  if (!same(64)) d = Math.min(d, cx)
++  const corner = (bit: number, a: number, b: number, px: number, py: number) => {
++    if (same(a) && same(b) && !same(bit)) d = Math.min(d, Math.hypot(cx - px, cy - py))
++  }
++  corner(2, 1, 4, 16, 0)
++  corner(8, 4, 16, 16, 16)
++  corner(32, 16, 64, 0, 16)
++  corner(128, 64, 1, 0, 0)
++  return d
++}
++
++/** A water tile: `bands` from the land inwards (up to a distance, a key), then the open water with its strokes. */
++function waterTile(sig: number, bands: [number, string][], deep: string, mid: string, wave: string, seed: number): Raster {
++  const r = new Raster(16, 16)
++  for (let y = 0; y < 16; y++)
++    for (let x = 0; x < 16; x++) {
++      // a little wobble so a coast is drawn by hand, not by a ruler
++      const d = landDistance(sig, x, y) + ((hash(x, y, seed) % 3) - 1) * 0.35
++      const band = bands.find(([upTo]) => d < upTo)
++      r.set(x, y, band ? band[1] : deep)
++    }
++  // wave strokes on the open water: short arcs, two to a tile
++  for (const [wx, wy, c] of [[3, 4, wave], [9, 11, wave], [10, 2, mid], [2, 12, mid]] as const) {
++    const ox = wx + (hash(sig, wx, seed) % 3)
++    const oy = wy + (hash(sig, wy, seed + 1) % 2)
++    const open = (px: number, py: number) => landDistance(sig, px, py) > bands[bands.length - 1][0] + 1
++    if (![0, 1, 2, 3].every((i) => open(ox + i, oy))) continue
++    r.set(ox, oy + 1, c)
++    r.set(ox + 1, oy, c)
++    r.set(ox + 2, oy, c)
++    r.set(ox + 3, oy + 1, c)
++  }
++  return r
++}
++
++/** The 11 x 5 blob block of a water: each signature's tile where BLOB47 puts it; the spare cells plain open water. */
++function blobBlock(make: (sig: number) => Raster): Raster[][] {
++  const rows: Raster[][] = Array.from({ length: 5 }, () => Array.from({ length: 11 }, () => make(255)))
++  for (const [sig, [c, r]] of Object.entries(BLOB47)) rows[r][c] = make(Number(sig))
++  return rows
++}
++
++// the sea: a sandy beach, an inked coastline, foam, the shallows, then open water
++const sea = blobBlock((sig) => waterTile(sig, [[1.6, 'y'], [2.6, 'k'], [3.4, 'w'], [5.5, 'h']], 'D', 'S', 'w', 1))
++// the river: a green bank, an inked line, a narrow run of water
++const river = blobBlock((sig) => waterTile(sig, [[3.2, 'g'], [4.2, 'k'], [5.4, 'h']], 'S', 'h', 'w', 2))
++
++// ---------------------------------------------------------------- plain grounds
++
++/** A ground of one colour, stippled by a seed (the map's paper grain). */
++function ground(base: string, dots: string[], seed: number, every = 9): Raster {
++  const r = new Raster(16, 16)
++  r.rect(0, 0, 16, 16, base)
++  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (hash(x, y, seed) % every === 0) r.set(x, y, dots[hash(y, x, seed) % dots.length])
++  return r
++}
++const road = (): Raster => {
++  const r = ground('g', ['q', 'G'], 31)
++  // a road east to west through the cell, inked at its edges, a dashed rut down its middle
++  r.rect(0, 6, 16, 4, 'r')
++  r.rect(0, 5, 16, 1, 'J')
++  r.rect(0, 10, 16, 1, 'J')
++  for (let x = 1; x < 16; x += 4) r.rect(x, 8, 2, 1, 'H')
++  return r
++}
++const grounds = [ground('g', ['q', 'G'], 11), ground('g', ['q', 'G'], 12), ground('g', ['q', 'G', 'q'], 13, 7), ground('n', ['N', 'W'], 21), ground('n', ['N', 'W'], 22, 7), road()]
++while (grounds.length < 11) grounds.push(ground('g', ['q', 'G'], 40 + grounds.length))
++
++// ---------------------------------------------------------------- what stands on a cell: 16x20
++
++const frame = () => new Raster(16, 20)
++
++/** A round-topped tree of the woods at (x, y) its foot. */
++function tree(r: Raster, x: number, y: number, s = 1): void {
++  r.rect(x, y - 2, 1, 2, 'b')
++  r.ellipse(x, y - 5 * s, 3 * s, 3.3 * s, 'T')
++  r.ellipse(x - 1, y - 6 * s, 1.6 * s, 1.4 * s, 'U')
++}
++function woods(seed: number): Raster {
++  const r = frame()
++  const spots: [number, number, number][] = seed === 0 ? [[4, 13, 1], [11, 12, 1], [7, 18, 1.1], [13, 18, 0.9]] : [[5, 12, 0.9], [11, 14, 1.1], [4, 18, 1], [10, 19, 1]]
++  for (const [x, y, s] of spots.sort((a, b) => a[1] - b[1])) tree(r, x, y, s)
++  r.outline('k')
++  return r
++}
++/** A peak: lit face, shaded face, a cap of snow. */
++function peak(r: Raster, x: number, base: number, h: number, half: number): void {
++  r.poly([[x - half, base], [x, base - h], [x + half, base]], 'm')
++  r.poly([[x, base - h], [x + half, base], [x + 1, base]], 'M')
++  r.poly([[x - half * 0.35, base - h * 0.62], [x, base - h], [x + half * 0.35, base - h * 0.62], [x + 0.5, base - h * 0.52]], 'W')
++}
++function mountains(seed: number): Raster {
++  const r = frame()
++  if (seed === 0) {
++    peak(r, 5, 19, 12, 5.5)
++    peak(r, 10.5, 19, 16, 6)
++  } else {
++    peak(r, 10, 19, 12, 5.5)
++    peak(r, 5, 19, 15, 5.5)
++  }
++  r.outline('k')
++  return r
++}
++function hills(seed: number): Raster {
++  const r = frame()
++  const hump = (x: number, y: number, rx: number, ry: number) => {
++    r.ellipse(x, y, rx, ry, 'H')
++    r.ellipse(x + rx * 0.35, y + ry * 0.25, rx * 0.6, ry * 0.7, 'J')
++    r.rect(x - rx - 1, y + 1, rx * 2 + 3, 4, null as unknown as string)
++  }
++  if (seed === 0) {
++    hump(5, 15, 4, 3)
++    hump(11, 17, 4, 3)
++  } else {
++    hump(10, 14, 4, 3)
++    hump(5, 17, 4, 3)
++  }
++  r.outline('k')
++  return r
++}
++
++/** A house: walls, a pitched roof of `roof`, a door. */
++function house(r: Raster, x: number, y: number, w: number, roof = 'R', shade = 'P'): void {
++  const top = y - 4 - Math.ceil(w / 2)
++  r.rect(x, y - 4, w, 4, 'v')
++  r.poly([[x - 1, y - 4], [x + w / 2, top], [x + w + 1, y - 4]], roof)
++  // the far slope in shade
++  r.poly([[x + w / 2, top], [x + w + 1, y - 4], [x + w / 2, y - 4]], shade)
++  r.rect(x + Math.floor(w / 2) - 1, y - 2, 1, 2, 'o')
++}
++const village = (): Raster => {
++  const r = frame()
++  house(r, 1, 14, 6)
++  house(r, 9, 13, 6, 'B', 'B')
++  house(r, 5, 19, 6)
++  r.outline('k')
++  return r
++}
++const town = (): Raster => {
++  const r = frame()
++  // a wall with a gate, roofs and a smoking forge behind
++  r.rect(1, 13, 14, 6, 's')
++  for (let x = 1; x < 15; x += 2) r.set(x, 12, 's')
++  r.rect(7, 15, 2, 4, 'x')
++  house(r, 2, 11, 5)
++  house(r, 9, 10, 5, 'B', 'B')
++  r.rect(12, 2, 2, 4, 's')
++  r.set(12, 1, 'M')
++  r.set(13, 0, 'M')
++  r.outline('k')
++  return r
++}
++const ford = (): Raster => {
++  const r = frame()
++  // two houses, one on each bank, a footbridge between them over the water
++  house(r, 0, 12, 5)
++  house(r, 11, 12, 5, 'B', 'B')
++  r.rect(2, 15, 12, 2, 'o')
++  for (let x = 3; x < 14; x += 3) r.rect(x, 17, 1, 2, 'o')
++  r.rect(2, 14, 12, 1, 'b')
++  r.outline('k')
++  return r
++}
++const farm = (): Raster => {
++  const r = frame()
++  house(r, 2, 11, 7)
++  // fields in rows, a fence
++  for (let y = 13; y < 19; y += 2) r.rect(1, y, 14, 1, 'H')
++  for (let y = 14; y < 19; y += 2) r.rect(1, y, 14, 1, 'U')
++  r.rect(11, 6, 3, 5, 'R')
++  r.outline('k')
++  return r
++}
++const mill = (): Raster => {
++  const r = frame()
++  r.poly([[5, 19], [6, 8], [10, 8], [11, 19]], 'v')
++  r.poly([[5, 9], [8, 5], [11, 9]], 'P')
++  r.rect(7, 16, 2, 3, 'o')
++  // the sails, a cross over the cap
++  r.line(3, 3, 13, 13, 'o')
++  r.line(13, 3, 3, 13, 'o')
++  r.rect(7, 7, 2, 2, 'b')
++  r.outline('k')
++  return r
++}
++const woodsPlace = (): Raster => {
++  const r = frame()
++  tree(r, 3, 12)
++  tree(r, 13, 12)
++  house(r, 5, 19, 6, 'o', 'b')
++  tree(r, 2, 19, 0.9)
++  tree(r, 14, 19, 0.9)
++  r.outline('k')
++  return r
++}
++const hollow = (): Raster => {
++  const r = frame()
++  tree(r, 4, 13, 1.1)
++  tree(r, 12, 13, 1.1)
++  tree(r, 8, 11, 1)
++  // a dark hollow under the trees, a mushroom ring
++  r.ellipse(8, 17, 4.5, 2, 'x')
++  for (const [x, y] of [[2, 18], [14, 18], [8, 19.5]] as const) (r.set(x, y, 'R'), r.set(x, y + 1, 'v'))
++  r.outline('k')
++  return r
++}
++const barrow = (): Raster => {
++  const r = frame()
++  r.ellipse(8, 15, 7, 4.5, 'G')
++  r.ellipse(6, 14, 4, 2.5, 'q')
++  // the stones of its door
++  r.rect(6, 15, 4, 4, 's')
++  r.rect(7, 16, 2, 3, 'x')
++  r.rect(5, 14, 6, 1, 'M')
++  r.outline('k')
++  return r
++}
++const cave = (dark: boolean) => (): Raster => {
++  const r = frame()
++  peak(r, 8, 19, 15, 7.5)
++  r.ellipse(8, 17, 3, 3, 'x')
++  r.rect(5, 17, 7, 3, 'x')
++  if (dark) {
++    // bones at the mouth, a red glow inside
++    r.set(7, 17, 'f')
++    r.set(9, 18, 'f')
++    r.rect(3, 19, 3, 1, 'W')
++    r.rect(11, 19, 2, 1, 'W')
++  } else {
++    // the mine's timbers and a cart rail
++    r.rect(5, 14, 7, 1, 'o')
++    r.rect(5, 14, 1, 6, 'o')
++    r.rect(11, 14, 1, 6, 'o')
++  }
++  r.outline('k')
++  return r
++}
++const pass = (): Raster => {
++  const r = frame()
++  peak(r, 3, 19, 13, 4)
++  peak(r, 13, 19, 13, 4)
++  // a watchtower in the gap
++  r.rect(6, 8, 4, 11, 's')
++  r.rect(5, 6, 6, 2, 'M')
++  r.rect(7, 12, 2, 3, 'x')
++  r.rect(7, 2, 1, 4, 'b')
++  r.rect(8, 2, 3, 2, 'e')
++  r.outline('k')
++  return r
++}
++const summit = (): Raster => {
++  const r = frame()
++  peak(r, 8, 19, 17, 8)
++  r.poly([[3, 12], [8, 2], [13, 12], [8, 8]], 'W')
++  // a flag on the top
++  r.rect(8, 0, 1, 4, 'b')
++  r.rect(9, 0, 3, 2, 'e')
++  r.outline('k')
++  return r
++}
++const shrine = (): Raster => {
++  const r = frame()
++  // dawn over a hill: the sun half risen behind it, its rays fanning out, a path up the slope
++  for (const [dx, dy] of [[-7, -1], [-5, -5], [0, -7], [5, -5], [7, -1]] as const) r.line(8, 12, 8 + dx, 12 + dy, 'Y')
++  r.ellipse(8, 12, 4, 4, 'f')
++  r.ellipse(8, 12, 3, 3, 'Y')
++  r.ellipse(8, 19, 8, 6.5, 'G')
++  r.ellipse(6, 17, 4, 2.5, 'q')
++  r.rect(0, 19, 16, 1, 'G')
++  r.line(8, 13, 10, 19, 'H')
++  r.outline('k')
++  return r
++}
++const camp = (): Raster => {
++  const r = frame()
++  peak(r, 11, 15, 12, 5)
++  // a tent and a fire at the foot of the trail
++  r.poly([[1, 19], [5, 12], [9, 19]], 'R')
++  r.poly([[5, 12], [9, 19], [5, 19]], 'P')
++  r.rect(4, 17, 2, 2, 'x')
++  r.rect(11, 18, 3, 1, 'b')
++  r.set(12, 17, 'f')
++  r.set(12, 16, 'Y')
++  r.outline('k')
++  return r
++}
++const waystone = (): Raster => {
++  const r = frame()
++  r.rect(7, 9, 3, 10, 's')
++  r.rect(8, 8, 1, 1, 's')
++  r.rect(8, 11, 1, 5, 'M')
++  // a signpost beside it
++  r.rect(3, 12, 1, 7, 'o')
++  r.rect(1, 12, 5, 2, 'v')
++  r.rect(12, 14, 1, 5, 'o')
++  r.rect(10, 14, 5, 2, 'v')
++  r.outline('k')
++  return r
++}
++
++/** The marks, in their order in WorldMap/marks.png (the catalogue's keys name them the same). */
++const MARKS = ['woods', 'woods2', 'mountains', 'mountains2', 'hills', 'hills2', 'village', 'town', 'ford', 'farm', 'mill', 'woods-place', 'hollow', 'barrow', 'mine', 'lair', 'pass', 'summit', 'shrine', 'camp', 'waystone', 'none'] as const
++const DRAW: Record<(typeof MARKS)[number], () => Raster> = {
++  woods: () => woods(0),
++  woods2: () => woods(1),
++  mountains: () => mountains(0),
++  mountains2: () => mountains(1),
++  hills: () => hills(0),
++  hills2: () => hills(1),
++  village,
++  town,
++  ford,
++  farm,
++  mill,
++  'woods-place': woodsPlace,
++  hollow,
++  barrow,
++  mine: cave(false),
++  lair: cave(true),
++  pass,
++  summit,
++  shrine,
++  camp,
++  waystone,
++  // the wild: no mark of its own (its ground is the picture)
++  none: frame,
++}
++
++writeAtlas('WorldMap/tiles.png', [...sea, ...river, grounds], PAL)
++writeAtlas('WorldMap/marks.png', [MARKS.map((k) => DRAW[k]())], PAL)
+diff --git a/games/openworld/tools/src/demo/overworld.ts b/games/openworld/tools/src/demo/overworld.ts
+index 73455500..fb6b3ead 100644
+--- a/games/openworld/tools/src/demo/overworld.ts
++++ b/games/openworld/tools/src/demo/overworld.ts
+@@ -1,41 +1,45 @@
+ // The overworld (world-model.md §5.1): a continent ringed by sea, every cell of it a local map —
+-// the hand-made ones where their edge links put them, the wild everywhere else. Each cell is a
+-// block of BLOCK × BLOCK tiles, so a map split by a barrier shows its parts side by side with the
+-// barrier between (the Ford: the west bank, the river, the far bank); the river and a mountain
+-// range carry the Ford's barrier across the continent, so only the Ford crosses it (D22).
++// the hand-made ones where their edge links put them, the wild everywhere else. One cell, one tile:
++// the world map is a map of places, drawn in its own inked style (tools/src/art/worldmap.ts), never
++// another stretch of ground. The river and a mountain range carry the Ford's barrier across the
++// continent, and the Ford's own cell is the river's (a crossing one goes into from either bank), so
++// only the Ford crosses it (D22).
+ 
+-import { OntologyIndex, World, type Entity, type MapData, type Text, type WorldState } from '@openworld/engine'
+-import { TERRAINS, buildOntology, decodeMap, wildId, type RawChunk } from '@openworld-game/content'
++import type { Entity, Text } from '@openworld/engine'
++import { CH1, TERRAINS, wildId, type RawChunk } from '@openworld-game/content'
+ import { MapBuilder, rng } from './builder.ts'
+ import { L } from './kit.ts'
+ 
+ export const OVERWORLD = 'overworld'
+-/** Tiles to a side of a cell's block. */
+-export const BLOCK = 3
++/** Tiles to a side of a cell: one, a place to a tile. */
++export const BLOCK = 1
+ /** Cells across and down the continent and its sea. */
+ export const CELLS = { w: 16, h: 12 }
+ /** The Ford's cell. */
+ export const FORD_CELL = { x: 7, y: 5 }
+-/** Minutes an overworld step lasts on plain ground (world-model.md §5.6). */
++/** Minutes an overworld step lasts on plain ground (world-model.md §5.6): a cell crossed. */
+ export const OVERWORLD_STEP = 30
+ 
+-/** The ground of each hand-made map's cell. */
+-const GROUND: Record<string, string> = {
+-  ford: 'ow_plain',
+-  meadow: 'ow_plain',
+-  pasture: 'ow_plain',
+-  forest: 'ow_forest',
+-  hollow: 'ow_forest',
+-  barrow: 'ow_hills',
+-  eastroad: 'ow_road',
+-  emberfall: 'ow_plain',
+-  mine: 'ow_hills',
+-  pass: 'ow_hills',
+-  lair: 'ow_hills',
+-  summit: 'ow_snow',
+-  mill: 'ow_plain',
+-  dawnhill: 'ow_hills',
+-  foot: 'ow_hills',
++/**
++ * Each hand-made map's cell on the world map: its ground, what it is drawn as (its site's kind), and the story's
++ * fact that opens it (content SITE_GATES; unset, it is sealed: the way the East Road's portal is).
++ */
++const PLACES: Record<string, { ground: string; kind: string; opensWhen?: string }> = {
++  ford: { ground: 'ow_river', kind: 'crossing' },
++  meadow: { ground: 'ow_plain', kind: 'village' },
++  pasture: { ground: 'ow_plain', kind: 'farm' },
++  forest: { ground: 'ow_plain', kind: 'woods' },
++  hollow: { ground: 'ow_plain', kind: 'hollow' },
++  barrow: { ground: 'ow_plain', kind: 'barrow' },
++  eastroad: { ground: 'ow_road', kind: 'waystone' },
++  emberfall: { ground: 'ow_plain', kind: 'town', opensWhen: CH1.knight },
++  mine: { ground: 'ow_plain', kind: 'mine', opensWhen: CH1.knight },
++  pass: { ground: 'ow_plain', kind: 'pass', opensWhen: CH1.knight },
++  lair: { ground: 'ow_plain', kind: 'lair', opensWhen: CH1.knight },
++  summit: { ground: 'ow_snow', kind: 'summit' },
++  mill: { ground: 'ow_plain', kind: 'mill' },
++  dawnhill: { ground: 'ow_plain', kind: 'shrine' },
++  foot: { ground: 'ow_plain', kind: 'camp' },
+ }
+ 
+ /**
+@@ -68,16 +72,9 @@ const wildName = (ground: string): Text => {
+   return { en: `The wild ${n.en}`, zh: `${n.zh ?? n.en}荒野` }
+ }
+ 
+-/** Where a hand-made map lies on the overworld: the top left of its cell's block. */
++/** Where a hand-made map lies on the overworld: its cell. */
+ export const siteOf = (cell: { x: number; y: number }) => ({ map: OVERWORLD, x: (FORD_CELL.x + cell.x) * BLOCK, y: (FORD_CELL.y + cell.y) * BLOCK, size: BLOCK })
+ 
+-/** A world holding the hand-made maps' data, to read their parts as the engine does. */
+-function partsWorld(chunks: RawChunk[]): World {
+-  const maps: Record<string, MapData> = Object.fromEntries(chunks.map((c) => [c.map.id, decodeMap(c.map)]))
+-  const state = { tick: 0, seed: 1, rng: 1, player: 'p', entities: {}, maps, loadedMaps: [], counter: 0, spawn: { map: 'ford', x: 0, y: 0 } } as WorldState
+-  return new World(state, new OntologyIndex(buildOntology()))
+-}
+-
+ /**
+  * The overworld map, with a site on each cell of land. `chunks` are the hand-made maps (their
+  * `site` set), `cells` where each lies (relative to the Ford's cell).
+@@ -99,59 +96,26 @@ export function buildOverworld(chunks: RawChunk[], cells: Map<string, { x: numbe
+     return d < 0.95 + (rng.next() - 0.5) * 0.25
+   }
+   const grounds = ['ow_plain', 'ow_plain', 'ow_forest', 'ow_forest', 'ow_hills']
+-  const block = (cx: number, cy: number, t: string) => m.rect(cx * BLOCK, cy * BLOCK, BLOCK, BLOCK, t)
+   const kept: { cx: number; cy: number; ground: string; map?: string }[] = []
+   for (let cy = 0; cy < CELLS.h; cy++)
+     for (let cx = 0; cx < CELLS.w; cx++) {
+       const k = `${cx},${cy}`
+       const id = handmade.get(k)
+       if (!id && barrier.has(k) && land(cx, cy)) {
+-        block(cx, cy, barrier.get(k)!)
++        m.set(cx, cy, barrier.get(k)!)
+         continue
+       }
+       if (!land(cx, cy)) continue
+-      const ground = id ? (GROUND[id] ?? 'ow_plain') : cy <= 2 ? (rng.chance(0.6) ? 'ow_snow' : 'ow_hills') : rng.pick(grounds)
+-      block(cx, cy, ground)
++      const ground = id ? (PLACES[id]?.ground ?? 'ow_plain') : cy <= 2 ? (rng.chance(0.6) ? 'ow_snow' : 'ow_hills') : rng.pick(grounds)
++      m.set(cx, cy, ground)
+       kept.push({ cx, cy, ground, map: id })
+     }
+-  // each hand-made block shows its map's parts: a tile of no part, or one that would touch
+-  // another part's tile, is the barrier between them (water: the river)
+-  const w = partsWorld(chunks)
+-  for (const k of kept) {
+-    if (!k.map) continue
+-    const parts = w.partsOf(k.map)!
+-    const data = w.map(k.map)!
+-    const tile: { part: number; count: number }[][] = []
+-    for (let j = 0; j < BLOCK; j++) {
+-      tile.push([])
+-      for (let i = 0; i < BLOCK; i++) {
+-        const part = w.regionPart(k.map, i, j, BLOCK)
+-        let count = 0
+-        for (let y = Math.floor((j * data.height) / BLOCK); y < Math.floor(((j + 1) * data.height) / BLOCK); y++)
+-          for (let x = Math.floor((i * data.width) / BLOCK); x < Math.floor(((i + 1) * data.width) / BLOCK); x++) if (parts[y * data.width + x] === part) count++
+-        tile[j].push({ part, count })
+-      }
+-    }
+-    for (let j = 0; j < BLOCK; j++)
+-      for (let i = 0; i < BLOCK; i++)
+-        for (const [di, dj] of [[1, 0], [0, 1]]) {
+-          const a = tile[j][i]
+-          const b = tile[j + dj]?.[i + di]
+-          if (!b || a.part < 0 || b.part < 0 || a.part === b.part) continue
+-          if (a.count <= b.count) a.part = -1
+-          else b.part = -1
+-        }
+-    for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) if (tile[j][i].part < 0) m.set(k.cx * BLOCK + i, k.cy * BLOCK + j, 'ow_river')
+-  }
+-  // the mountain trail's foot meets the Ford's west bank only: the corner above the far bank is rock
+-  const foot = cells.get('foot')
+-  if (foot) m.set((FORD_CELL.x + foot.x) * BLOCK + BLOCK - 1, (FORD_CELL.y + foot.y) * BLOCK + BLOCK - 1, 'ow_mountain')
+   // a site on each cell of land: the place it stands for
+   const names = new Map(chunks.map((c) => [c.map.id, c.map.name]))
+   const entities: Entity[] = []
+   for (const k of kept) {
+-    const place = { on: 'tile' as const, map: OVERWORLD, x: k.cx * BLOCK + 1, y: k.cy * BLOCK + BLOCK - 1 }
+-    if (k.map) entities.push({ id: `site.${k.map}`, type: 'site/place', name: names.get(k.map), place, props: { map: k.map } })
++    const place = { on: 'tile' as const, map: OVERWORLD, x: k.cx, y: k.cy }
++    if (k.map) entities.push({ id: `site.${k.map}`, type: `site/place/${PLACES[k.map]?.kind ?? 'village'}`, name: names.get(k.map), place, props: { map: k.map, ...(PLACES[k.map]?.opensWhen && { opensWhen: PLACES[k.map].opensWhen! }) } })
+     else entities.push({ id: `site.${k.cx}.${k.cy}`, type: 'site/wild', name: wildName(k.ground), place, props: { map: wildId(k.cx, k.cy), ground: k.ground } })
+   }
+   const chunk = m.chunk()
+diff --git a/games/openworld/tools/src/demo/people.ts b/games/openworld/tools/src/demo/people.ts
+index 7a639586..6612891e 100644
+--- a/games/openworld/tools/src/demo/people.ts
++++ b/games/openworld/tools/src/demo/people.ts
+@@ -20,6 +20,9 @@ import { joss } from './people/joss.ts'
+ import { pell } from './people/pell.ts'
+ import { brin } from './people/brin.ts'
+ import { alberic } from './people/alberic.ts'
++import { haldor } from './people/haldor.ts'
++import { greta } from './people/greta.ts'
++import { anselm } from './people/anselm.ts'
+ import { tam } from './people/tam.ts'
+ import { nessa } from './people/nessa.ts'
+ import { fennick } from './people/fennick.ts'
+@@ -30,7 +33,7 @@ import { cass } from './people/cass.ts'
+ import { vigo } from './people/vigo.ts'
+ 
+ // Chapter 1's (docs/chapter-1.md): the village's six, and the two the scenes bring on
+-export const PEOPLE: PersonDef[] = [hesper, tobin, mara, garrick, wren, bram, rowan, marta, mia, holt, gus, lina, oskar, ilse, joss, pell, nessa, fennick, edda, brin, tam, alberic, severin, courier, cass, vigo]
++export const PEOPLE: PersonDef[] = [hesper, tobin, mara, garrick, wren, bram, rowan, marta, mia, holt, gus, lina, oskar, ilse, joss, pell, nessa, fennick, edda, brin, tam, alberic, severin, courier, cass, vigo, haldor, greta, anselm]
+ 
+ /**
+  * Who keeps house together (docs/npc-sandbox.md §2.1): what one of them owns, all of them do; a theft from one
+diff --git a/games/openworld/tools/src/demo/people/alberic.ts b/games/openworld/tools/src/demo/people/alberic.ts
+index 508eaf5b..baad15e9 100644
+--- a/games/openworld/tools/src/demo/people/alberic.ts
++++ b/games/openworld/tools/src/demo/people/alberic.ts
+@@ -14,12 +14,17 @@ export const alberic: PersonDef = {
+   age: 341,
+   temperament: { personality: 'steadfast', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
+   ties: { 'npc.fennick': 'squire' },
++  // the Held Ground's smith too: a mark over his head (tag smith); he sells what the anvil needs
++  tags: ['smith'],
++  trade: { stock: [['item/tool/smith_hammer', 1], ['item/material/coal', 6], ['item/material/iron_ingot', 4], ['item/material/steel_bar', 2]] },
++  purse: 30,
+   schedules: {
+     // out of the world until he falls; then in the Held Ground he keeps
+     default: [[0, 24, 'offstage:alberic.hide', 'hold']],
+     'fact:sins.defeated.alberic': [
+       [22, 6, 'haven:alberic.bed', 'sleep'],
+-      [6, 22, 'haven:alberic.post', 'keep the held ground'],
++      [6, 14, 'haven:alberic.anvil', 'work the anvil', { uses: 'haven.forge', need: { status: ['lit'] } }],
++      [14, 22, 'haven:alberic.post', 'keep the held ground'],
+     ],
+   },
+   lines: [
+@@ -27,6 +32,7 @@ export const alberic: PersonDef = {
+     line('default', 'I will hold until I am relieved. You relieved me — so now I hold for you. It is the same vow, turned round.', '我将坚守，直到有人来接替我。你接替了我——所以现在我为你坚守。还是同一个誓言，只是转了个方向。'),
+     line('default', 'Plant what you like. Build what you like. Nothing here needs to kneel.', '想种什么就种什么。想建什么就建什么。这里没有什么需要下跪。'),
+     line('default', 'The mist is only the edge of what I can hold. Bring me what a wider ground needs, and I will push it back.', '迷雾只是我能守住的边界。把扩建所需的东西带给我，我就把它推远一些。'),
++    line('default', 'My father was a smith before I was a knight. The forge is lit; the anvil is yours whenever you carry a hammer. Bars and coal I keep, if you lack them.', '我当骑士之前，父亲是个铁匠。炉火一直点着；你手里拿着锻锤，铁砧随时归你用。缺锭缺煤的话，我这里有。'),
+     line('hour:evening', 'The sun goes down early. Earlier than it used to. I am sorry for that. I think I am.', '太阳落得早。比从前早。我很抱歉。我想我是抱歉的。'),
+     line('fact:q.templar', 'There was a squire, once. He carried my lance. I cannot see his face any more. If you meet him — tell him I am sorry I asked his name.', '从前有个侍从。他给我扛长枪。我已经想不起他的脸了。如果你遇见他——告诉他，我很抱歉问了他的名字。', { once: true, mood: 'sad' }),
+   ],
+diff --git a/games/openworld/tools/src/demo/people/anselm.ts b/games/openworld/tools/src/demo/people/anselm.ts
+new file mode 100644
+index 00000000..0dbf702d
+--- /dev/null
++++ b/games/openworld/tools/src/demo/people/anselm.ts
+@@ -0,0 +1,31 @@
++// Brother Anselm, who keeps Firstlight's church of the First Dawn and its bookstand: skill books copied in the
++// monastery over the pass before the storms, sold for what they cost to bring down (content village.ts). He has read
++// every one and can do none of it, and says so.
++
++import { line, type PersonDef } from '../person.ts'
++
++export const anselm: PersonDef = {
++  id: 'npc.anselm',
++  role: 'priest',
++  essential: true,
++  name: { en: 'Brother Anselm', zh: '安塞姆修士' },
++  gender: 'male',
++  look: { parts: { hair: 'hair.thin', face: 'face.weary', outfit: 'outfit.vestment', beard: null, hat: null }, colors: { hair: 'snow', eyes: 'storm', skin: 'light' } },
++  age: 68,
++  temperament: { personality: 'gentle', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
++  ties: { 'npc.ilse': 'the sister who keeps the Firstlight' },
++  purse: 10,
++  schedules: {
++    default: [
++      [21, 6, 'meadow.church:priest.bed', 'sleep'],
++      [6, 21, 'meadow.church:priest.stand', 'keep the bookstand'],
++    ],
++  },
++  lines: [
++    line('greeting:first', 'Welcome to the church of the First Dawn. The books on the stand teach what the hands can learn: a strike, a step, a word of fire. Take one to the light and read it — it will stay with you.', '欢迎来到初晓教堂。书架上的书教的是手能学会的东西：一击、一步、一句火焰的咒语。拿一本到光下读，它就会留在你身上。', { once: true }),
++    line('default', 'The common books are for anyone. The ones for a road — dagger, shield, bow or staff — are dearer, and teach only those who walk it.', '普通的书谁都能学。走某条路的书——匕首、盾、弓或法杖——贵一些，也只教走那条路的人。'),
++    line('default', 'I have read every book on that stand. I cannot do a single thing in them. Reading is not the same as learning; remember that.', '那个书架上的书我每一本都读过。书里的东西我一样也做不到。读了不等于学会，记住这一点。'),
++    line('hour:evening', 'The candles are lit at dusk. Sit, if you like. The benches do not ask why you came.', '黄昏时点上蜡烛。想坐就坐吧。长椅不会问你为什么来。'),
++    line('given', 'Thank you. The church will put it to use.', '谢谢你。教堂会派上用场的。'),
++  ],
++}
+diff --git a/games/openworld/tools/src/demo/people/garrick.ts b/games/openworld/tools/src/demo/people/garrick.ts
+index bc2da6de..57c7ba16 100644
+--- a/games/openworld/tools/src/demo/people/garrick.ts
++++ b/games/openworld/tools/src/demo/people/garrick.ts
+@@ -17,6 +17,8 @@ export const garrick: PersonDef = {
+   ties: { 'npc.mara': 'the elder who pays for his coal' },
+   // he sells what he makes, and a smith struck strikes back
+   fights: true,
++  // a mark over his head (tag smith)
++  tags: ['smith'],
+   trade: { stock: [['item/tool/pickaxe', 1], ['item/tool/hoe', 1], ['item/weapon/blade/dagger', 1]] },
+   purse: 60,
+   schedules: {
+diff --git a/games/openworld/tools/src/demo/people/greta.ts b/games/openworld/tools/src/demo/people/greta.ts
+new file mode 100644
+index 00000000..e0c4bb2f
+--- /dev/null
++++ b/games/openworld/tools/src/demo/people/greta.ts
+@@ -0,0 +1,32 @@
++// Greta, who keeps Firstlight's general store on the east road: lamps, rope, bread and potions over the counter, and
++// she buys what the wild gives (herbs, hides, eggs). She was a drover's wife; the drovers stopped coming, the store
++// did not. The counter is the shop (content village.ts): she stands behind it by day and sleeps at the back.
++
++import { line, type PersonDef } from '../person.ts'
++
++export const greta: PersonDef = {
++  id: 'npc.greta',
++  role: 'merchant',
++  essential: true,
++  name: { en: 'Greta', zh: '葛瑞塔' },
++  gender: 'female',
++  look: { parts: { hair: 'hair.bun', face: 'face.soft', outfit: 'outfit.workdress', hat: null }, colors: { hair: 'ash', eyes: 'hazel', skin: 'warm', 'outfit.1': 'moss', 'outfit.2': 'linen' } },
++  age: 52,
++  temperament: { personality: 'warm', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
++  ties: { 'npc.marta': 'buys her bread for the shelf' },
++  purse: 30,
++  schedules: {
++    default: [
++      [21, 7, 'meadow.store:keeper.bed', 'sleep'],
++      [7, 21, 'meadow.store:keeper.counter', 'keep the store'],
++    ],
++  },
++  lines: [
++    line('greeting:first', "Come in out of the wind. Lamps, rope, bread, a potion for the road — it is all on the shelves; the counter does the reckoning. And bring me herbs and hides, I pay fair.", '进来避避风。灯、绳子、面包、路上用的药水——都在架子上，到柜台结账。草药和皮子也拿来，我给公道价。', { once: true }),
++    line('default', 'A torch before you go into the woods. Two, if you go to the barrow.', '进林子之前带支火把。要去古墓的话，带两支。'),
++    line('default', 'Marta bakes, I sell. She says I sell it too cheap. I say she bakes it too well.', '玛尔塔烤，我卖。她说我卖得太便宜。我说是她烤得太好。'),
++    line('hour:evening', 'Closing soon. Buy now or buy tomorrow — the shelf will wait.', '快关门了。现在买还是明天买——架子会等你。'),
++    line('weather:rain', 'Rain brings customers. Nobody wants to be outside.', '下雨天客人多。谁都不想待在外头。'),
++    line('given', 'For me? I will put it in the window.', '给我的？我把它摆在窗边。'),
++  ],
++}
+diff --git a/games/openworld/tools/src/demo/people/haldor.ts b/games/openworld/tools/src/demo/people/haldor.ts
+new file mode 100644
+index 00000000..f39f0ce0
+--- /dev/null
++++ b/games/openworld/tools/src/demo/people/haldor.ts
+@@ -0,0 +1,39 @@
++// Haldor, the smith of Firstlight Village: once Garrick's apprentice in Emberfall, he came west when the storms cut
++// the road, to shoe the drovers' horses and mend the villagers' tools. He keeps the smithy on the east road (its forge and anvil inside)
++// and sells what a beginner at the anvil needs; the forge and the anvil are anyone's to use (docs: wiki 锻造).
++
++import { line, type PersonDef } from '../person.ts'
++
++const FORGE = { uses: 'smithy.forge', need: { status: ['lit'] } }
++
++export const haldor: PersonDef = {
++  id: 'npc.haldor',
++  role: 'smith',
++  essential: true,
++  name: { en: 'Haldor', zh: '哈尔多' },
++  gender: 'male',
++  look: { parts: { hair: 'hair.short', face: 'face.keen', outfit: 'outfit.apron', beard: 'beard.stubble', hat: null, mark: null }, colors: { hair: 'copper', eyes: 'hazel', skin: 'warm', 'outfit.1': 'darkleather' } },
++  age: 29,
++  temperament: { personality: 'steady', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
++  ties: { 'npc.garrick': 'the master who taught him, in Emberfall' },
++  // a smith struck strikes back; a mark over his head (tag smith) so he is easy to find
++  fights: true,
++  tags: ['smith'],
++  trade: { stock: [['item/tool/smith_hammer', 2], ['item/material/coal', 8], ['item/material/iron_ore', 4], ['item/material/iron_ingot', 4]] },
++  purse: 40,
++  schedules: {
++    default: [
++      [21, 6, 'meadow.smithy:smith.bed', 'sleep'],
++      [6, 21, 'meadow.smithy:smith.anvil', 'work the anvil', FORGE],
++    ],
++  },
++  lines: [
++    line('greeting:first', 'A new face! Haldor, the smith. The forge is lit and the anvil is free — bring ore and coal, carry a hammer, and you can make your own. I sell the hammer.', '新面孔！我是哈尔多，铁匠。炉子点着，铁砧空着——带上矿石和煤，手里拿着锻锤，你自己就能打。锻锤我这儿有卖。', { once: true }),
++    line('default', 'Two ore and a lump of coal in the forge make two bars. Then the anvil: a dagger, a spear, a helmet — start small.', '两块矿石加一块煤，放进炉子能炼出两块锭。然后上铁砧：匕首、长矛、头盔——先从小的打起。'),
++    line('default', 'The better you know the craft, the better what you make. Masterwork does not come on the first day.', '手艺越熟，打出来的东西越好。杰作可不是第一天就能出的。'),
++    line('default', 'Garrick taught me in Emberfall. He would say my welds are lazy. He would be right.', '加里克在余烬镇教过我。他会说我的焊缝偷懒。他说得对。'),
++    line('hour:evening', 'Last heat of the day. Then supper.', '今天最后一火。然后吃饭。'),
++    line('weather:rain', 'Rain on hot iron. Listen to it hiss.', '雨落在热铁上。听，滋滋响。'),
++    line('given', 'Thanks. It will go in the scrap pile — that is a compliment, here.', '谢了。它会进废料堆——在这儿，这是夸奖。'),
++  ],
++}
+diff --git a/games/openworld/tools/src/demo/prologue.ts b/games/openworld/tools/src/demo/prologue.ts
+index 8cd742e3..48bad380 100644
+--- a/games/openworld/tools/src/demo/prologue.ts
++++ b/games/openworld/tools/src/demo/prologue.ts
+@@ -20,7 +20,6 @@ export const PROLOGUE = {
+ export const PAT = {
+   /** where a new game begins: in the ruined watch shelter on Cloudtop */
+   spawn: [10, 5],
+-  summitStone: [25, 7],
+   /** the gap in the cut, Cloudtop's only way down */
+   cut: [20, 20],
+   /** the rune-cut seal stone: nothing in the world defines it */
+@@ -62,7 +61,6 @@ export function buildSummit(): MapBuilder {
+   for (const [x, y] of [[6, 13], [16, 12]] as const) m.item('item/material/stick', x, y)
+   for (const [x, y] of [[12, 14], [18, 13]] as const) m.item('item/material/stone', x, y)
+   for (const [x, y] of [[9, 14], [15, 14]] as const) m.item('item/material/grass', x, y)
+-  m.fixture('fixture/sacred/waypoint', ...PAT.summitStone, { id: 'wp.summit', name: L('Cloudtop statue', '云顶台地传送雕像') })
+   // the cut: a wall of rock across the plateau, one gap where the trail goes down; the plateau
+   // stands two levels above the land below it, a ramp through the gap (each row half a level lower)
+   const [cx, cy] = PAT.cut
+diff --git a/games/openworld/tools/src/demo/quest/haven.ts b/games/openworld/tools/src/demo/quest/haven.ts
+index 1d28e116..97f9aaab 100644
+--- a/games/openworld/tools/src/demo/quest/haven.ts
++++ b/games/openworld/tools/src/demo/quest/haven.ts
+@@ -41,6 +41,11 @@ export function buildHaven(): MapBuilder {
+   m.fixture('fixture/tent', hx - 4, hy - 3, { name: L("Alberic's tent", '阿尔贝里克的帐篷') })
+   m.anchor('alberic.bed', hx - 4, hy - 1)
+   m.anchor('alberic.post', hx + 1, hy + 1)
++  // the knight's forge: he was a smith's son before he was a knight; here he keeps the fire and works the anvil by
++  // day, and both are the steward's to lend (wiki 锻造)
++  m.fixture('fixture/craft/forge', hx + 6, hy - 2, { id: 'haven.forge', name: L("Alberic's forge", '阿尔贝里克的熔炉'), statuses: { lit: -1, fireproof: -1 } })
++  m.fixture('fixture/craft/anvil', hx + 6, hy, { id: 'haven.anvil', name: L("Alberic's anvil", '阿尔贝里克的铁砧') })
++  m.anchor('alberic.anvil', hx + 5, hy - 1)
+   m.fixture('fixture/container/chest', hx + 3, hy - 3, { id: 'haven.chest', statuses: { open: -1 }, name: L('The Held Ground\'s chest', '誓守之地的箱子') })
+   // a little tilled earth, ready to sow
+   for (let y = hy + 2; y < hy + 5; y++) for (let x = hx - 7; x < hx - 2; x++) m.set(x, y, 'farmland')
+diff --git a/games/openworld/tools/src/demo/village.ts b/games/openworld/tools/src/demo/village.ts
+new file mode 100644
+index 00000000..6027127f
+--- /dev/null
++++ b/games/openworld/tools/src/demo/village.ts
+@@ -0,0 +1,137 @@
++// Firstlight Village's houses one walks into (2026-10-11): the village grew east along the road from the Ford and
++// south down the forest trail. Every house has a door and a room behind it — the elder's, three families', two new
++// homes in the south lane — and the east road has the village's trades: the general store (Greta behind its
++// counter), the smithy (Haldor at the forge and anvil inside) and the church (Brother Anselm, who keeps the
++// bookstand of skill books). The shops' offers: content village.ts.
++
++import { MapBuilder } from './builder.ts'
++import { L } from './kit.ts'
++
++/** A building on the village map: its prefab, top left, and the door's name (its interior links there). */
++export interface TownHouse {
++  door: string
++  prefab: string
++  at: [number, number]
++}
++
++/** The houses that were there (now with doors), and the east road's and the south lane's new ones. */
++export const TOWN: TownHouse[] = [
++  { door: 'house.cook', prefab: 'house_plaster', at: [8, 5] },
++  { door: 'house.elder', prefab: 'house_wood', at: [19, 5] },
++  { door: 'house.guards', prefab: 'house_thatch', at: [28, 5] },
++  { door: 'house.wood', prefab: 'house_red', at: [7, 13] },
++  { door: 'store', prefab: 'store', at: [41, 14] },
++  { door: 'smithy', prefab: 'smithy', at: [47, 15] },
++  { door: 'church', prefab: 'temple', at: [52, 15] },
++  { door: 'house.lane', prefab: 'house_orange', at: [12, 31] },
++  { door: 'house.cabin', prefab: 'cabin', at: [30, 31] },
++]
++
++/** Stamp the village's houses with their doors, and the new streets: the east road's frontage, the south lane. */
++export function villageTown(m: MapBuilder): void {
++  for (const h of TOWN) {
++    // a house in a wood must stand on open ground
++    const def = { w: 4, h: 4 }
++    for (let y = h.at[1] - 1; y < h.at[1] + def.h + 1; y++) for (let x = h.at[0] - 1; x < h.at[0] + def.w + 1; x++) if (m.in(x, y) && ['tree', 'pine'].includes(m.get(x, y))) m.set(x, y, 'grass')
++    m.scenery(h.prefab, h.at[0], h.at[1], h.door)
++  }
++  // the east road's frontage: a short path from each door down to the road
++  for (const d of ['store', 'smithy', 'church']) {
++    const [x, y] = m.doors[d]
++    m.path([[x, y + 1], [x, 18]], 'path', 1)
++  }
++  m.fixture('fixture/sign', 40, 17, { id: 'village.store.sign', props: { text: "GENERAL STORE — Greta's. Lamps, rope, bread, potions; she buys herbs, hides and eggs.", text_zh: '杂货铺——葛瑞塔的店。灯、绳子、面包、药水；也收草药、皮子和鸡蛋。' } })
++  m.fixture('fixture/sign', 46, 17, { id: 'village.smithy.sign', props: { text: 'SMITHY — the forge smelts ore with coal; the anvil, with a hammer in hand, makes gear. Haldor sells hammers.', text_zh: '铁匠铺——熔炉用煤把矿石炼成锭；手里拿着锻锤，在铁砧上打造装备。锻锤找哈尔多买。' } })
++  m.fixture('fixture/sign', 51, 17, { id: 'village.church.sign', props: { text: 'CHURCH OF THE FIRST DAWN — skill books at the stand inside, from Brother Anselm.', text_zh: '初晓教堂——里面的书架上有技能书，找安塞姆修士。' } })
++  for (const [x, y] of [[45, 20], [56, 20]] as const) m.fixture('fixture/light/lamppost', x, y, { id: `village.lamp.${x}`, statuses: { lit: -1 } })
++  // the south lane: from the forest trail, west and east to the two new homes
++  const lane = m.doors['house.lane']
++  const cabin = m.doors['house.cabin']
++  m.path([[lane[0], lane[1] + 1], [lane[0], 35], [23, 35], [cabin[0], 35], [cabin[0], cabin[1] + 1]], 'path', 1)
++}
++
++/** A furnished room behind a door: its map, what stands in it. */
++export interface Interior {
++  door: string
++  map: MapBuilder
++}
++
++/** A plain room: walls, a floor, a door in its bottom wall (MapBuilder.room). */
++function room(id: string, en: string, zh: string, w: number, h: number, style: string, floor: string, music = 'interior'): MapBuilder {
++  const m = new MapBuilder(id, L(en, zh), 'interior', w, h, floor, music, 'indoor', 'frostfang')
++  m.room(style, floor)
++  return m
++}
++
++/** A family's home: beds along the top wall, a table and chairs, a hearth, a chest. */
++function home(id: string, en: string, zh: string, beds: number, style: string): MapBuilder {
++  const m = room(id, en, zh, 11, 8, style, 'floor_wood')
++  for (let i = 0; i < beds; i++) m.fixture('fixture/furniture/bed', 1 + i * 2, 1)
++  m.fixture('fixture/light/fireplace', 8, 1, { statuses: { lit: -1 } })
++  m.fixture('fixture/furniture/table', 5, 4)
++  for (const x of [4, 6]) m.fixture('fixture/furniture/chair', x, 4)
++  m.fixture('fixture/container/chest', 9, 5)
++  m.fixture('fixture/container/barrel', 1, 5)
++  return m
++}
++
++export function villageInteriors(): Interior[] {
++  // the elder's house: his desk and the village's books
++  const elder = room('meadow.elder', "The Elder's House", '村长的家', 12, 9, 'plaster', 'floor_wood')
++  elder.fixture('fixture/furniture/bed', 1, 1)
++  elder.fixture('fixture/container/bookshelf', 4, 1)
++  elder.fixture('fixture/container/bookshelf', 5, 1)
++  elder.fixture('fixture/light/fireplace', 9, 1, { statuses: { lit: -1 } })
++  elder.fixture('fixture/furniture/table', 6, 4, { name: L("The elder's desk", '村长的书桌'), tags: ['readable'], props: { text: 'A ledger of the village: who came, who went, who was owed what. The last pages are about the storms.', text_zh: '村子的账簿：谁来了，谁走了，谁欠谁什么。最后几页写的都是风暴。' } })
++  elder.fixture('fixture/furniture/chair', 6, 5)
++  elder.fixture('fixture/container/chest', 10, 6)
++  // the families'
++  const cook = home('meadow.cook', "Marta's House", '玛尔塔家', 3, 'plaster')
++  cook.fixture('fixture/container/pot', 9, 3)
++  const guards = home('meadow.guards', 'The Watch House', '守卫之家', 2, 'stone')
++  guards.fixture('fixture/furniture/rack', 9, 3, { name: L('Weapon rack', '兵器架') })
++  const wood = home('meadow.woodhouse', "The Woodcutter's House", '樵夫之家', 2, 'wood')
++  wood.fixture('fixture/container/woodpile', 9, 3, { statuses: { open: -1 } })
++  const lane = home('meadow.lane', 'The House in the Lane', '小巷人家', 2, 'plaster')
++  const cabin = home('meadow.cabin', 'The Little Cabin', '小木屋', 1, 'wood')
++  // the general store: shelves along the wall, the counter, Greta behind it
++  const store = room('meadow.store', 'General Store', '杂货铺', 12, 9, 'wood', 'floor_wood', 'shop')
++  for (const x of [1, 2, 3, 8, 9, 10]) store.fixture('fixture/container/shelf', x, 1)
++  store.fixture('fixture/furniture/counter/store', 5, 3, { id: 'store.counter', name: L("Greta's counter", '葛瑞塔的柜台'), statuses: { fireproof: -1 } })
++  store.fixture('fixture/furniture/counter', 6, 3)
++  store.anchor('keeper.counter', 5, 2)
++  for (const [x, y] of [[1, 5], [10, 5]] as const) store.fixture('fixture/container/barrel', x, y)
++  store.fixture('fixture/container/crate', 2, 6)
++  store.fixture('fixture/furniture/bed', 10, 3)
++  store.anchor('keeper.bed', 9, 3)
++  // the smithy: the forge and the anvil (anyone's to use, a hammer carried), Haldor at them
++  const smithy = room('meadow.smithy', 'The Smithy', '铁匠铺', 12, 9, 'stone', 'floor_stone')
++  smithy.fixture('fixture/craft/forge', 3, 2, { id: 'smithy.forge', name: L("Haldor's forge", '哈尔多的熔炉'), statuses: { lit: -1, fireproof: -1 } })
++  smithy.fixture('fixture/craft/anvil', 6, 3, { id: 'smithy.anvil', name: L("Haldor's anvil", '哈尔多的铁砧') })
++  smithy.anchor('smith.anvil', 7, 4)
++  smithy.fixture('fixture/container/barrel', 1, 5, { name: L('Quench barrel', '淬火桶') })
++  smithy.fixture('fixture/container/crate', 10, 5, { name: L('Coal crate', '煤箱') })
++  smithy.fixture('fixture/furniture/rack', 9, 1, { name: L('Tool rack', '工具架') })
++  smithy.fixture('fixture/furniture/bed', 10, 3)
++  smithy.anchor('smith.bed', 9, 3)
++  // the church: an altar, candles, benches, the bookstand of skill books, Brother Anselm beside it
++  const church = room('meadow.church', 'Church of the First Dawn', '初晓教堂', 14, 11, 'stone', 'floor_stone', 'temple')
++  church.fixture('fixture/sacred/altar', 7, 2, { name: L('The dawn altar', '晨光祭坛'), tags: ['readable'], props: { text: 'A flame painted on the stone behind the altar, and five small marks under it.', text_zh: '祭坛后的石壁上画着一团火，下面有五道小刻痕。' } })
++  for (const [x, y] of [[5, 2], [9, 2]] as const) church.fixture('fixture/light/candles', x, y, { statuses: { lit: -1 } })
++  for (const [x, y] of [[3, 6], [10, 6], [3, 8], [10, 8]] as const) church.fixture('fixture/furniture/bench', x, y)
++  church.fixture('fixture/furniture/bookstand', 11, 3, { id: 'church.books', name: L('The bookstand', '技能书架'), statuses: { fireproof: -1 } })
++  church.anchor('priest.stand', 11, 4)
++  church.fixture('fixture/furniture/bed', 1, 1)
++  church.anchor('priest.bed', 2, 2)
++  return [
++    { door: 'house.cook', map: cook },
++    { door: 'house.elder', map: elder },
++    { door: 'house.guards', map: guards },
++    { door: 'house.wood', map: wood },
++    { door: 'store', map: store },
++    { door: 'smithy', map: smithy },
++    { door: 'church', map: church },
++    { door: 'house.lane', map: lane },
++    { door: 'house.cabin', map: cabin },
++  ]
++}
+diff --git a/games/openworld/tools/src/demo/world.ts b/games/openworld/tools/src/demo/world.ts
+index c0496031..ef1b7771 100644
+--- a/games/openworld/tools/src/demo/world.ts
++++ b/games/openworld/tools/src/demo/world.ts
+@@ -22,6 +22,7 @@ import type { PersonDef, Slot } from './person.ts'
+ import { buildOverworld, placeCells, siteOf } from './overworld.ts'
+ import { HOUSEHOLDS, PEOPLE, householdOf } from './people.ts'
+ import { buildHaven } from './quest/haven.ts'
++import { villageInteriors, villageTown } from './village.ts'
+ import { VIGIL, buildChapel, buildDawnHill, buildMillCellar, buildMillbrook } from './quest/vigil.ts'
+ import { CHAPTER1_SCENES, CHAPTER1_STORY, HAVEN_STORY, buildOffstage, chapter1Barrow, chapter1EastRoad, chapter1Foot, chapter1Ford, chapter1Forest, chapter1Hollow, chapter1Pasture, chapter1Summit, chapter1Village } from './quest/chapter1.ts'
+ 
+@@ -231,7 +232,8 @@ const GRAZER: Omit<AiData, 'home'> = { behaviour: 'passive', temper: 'wary', sig
+ 
+ /** A starting village in a ring of woods, with homes, a shared square, pasture and a garden. */
+ function buildMeadow(): MapBuilder {
+-  const m = new MapBuilder(FIRSTLIGHT.map, FIRSTLIGHT.name, 'village', 40, 30, 'grass', 'village', 'outdoor', 'frostfang')
++  // (60 x 40 since 2026-10-11: it grew east along the road and south down the trail, so what stood keeps its cell)
++  const m = new MapBuilder(FIRSTLIGHT.map, FIRSTLIGHT.name, 'village', 60, 40, 'grass', 'village', 'outdoor', 'frostfang')
+   const open = (y: number) => WEST_GAP.includes(y)
+   // the woods all round, two to four deep, the east side open where the road comes in
+   for (let y = 0; y < m.h; y++)
+@@ -241,14 +243,15 @@ function buildMeadow(): MapBuilder {
+       if (y >= m.h - 4 && SOUTH_GAP.includes(x)) continue
+       if (edge < 2 || (edge < 4 && rng.chance(0.45 - edge * 0.1))) m.set(x, y, rng.chance(0.25) ? 'pine' : 'tree')
+     }
+-  for (const [cx, cy, r, p] of [[4, 4, 3, 0.7], [35, 4, 2.6, 0.7], [4, 26, 3, 0.75], [33, 26, 2.4, 0.7], [20, 2.5, 2, 0.6], [2.5, 15, 2, 0.6]] as const) clump(m, cx, cy, r, p)
++  for (const [cx, cy, r, p] of [[4, 4, 3, 0.7], [35, 4, 2.6, 0.7], [4, 26, 3, 0.75], [33, 26, 2.4, 0.7], [20, 2.5, 2, 0.6], [2.5, 15, 2, 0.6], [56, 4, 2.6, 0.7], [56, 36, 2.6, 0.7], [4, 36, 3, 0.7], [44, 33, 2.4, 0.6]] as const) clump(m, cx, cy, r, p)
+   // The east gate leads to a village square, then homes and the forest trail.
+-  m.path([[39, 19], [34, 19], [29, 17], [23, 16], [18, 17], [11, 16]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
++  m.path([[59, 19], [39, 19], [34, 19], [29, 17], [23, 16], [18, 17], [11, 16]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
+   // and a trail south, into the forest
+-  m.path([[23, 17], [24, 20], [23, 25], [23, 29]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
++  m.path([[23, 17], [24, 20], [23, 25], [23, 32], [23, 39]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
+   m.organic(21, 16, 4.6, 3, 'cobble', { only: (t) => t === 'grass' || t === 'path' })
+   // Four modest homes, paths to each door, a communal well and an evening fire.
+-  for (const [key, x, y] of [['house_plaster', 8, 5], ['house_wood', 19, 5], ['house_thatch', 28, 5], ['house_red', 7, 13]] as const) m.scenery(key, x, y)
++  // (every house has a door and a room behind it: village.ts)
++  villageTown(m)
+   m.path([[9, 8], [12, 11], [18, 16]], 'path', 1)
+   m.path([[20, 8], [20, 11], [20, 13]], 'path', 1)
+   m.path([[29, 8], [28, 11], [26, 15]], 'path', 1)
+@@ -573,6 +576,9 @@ export function buildFord(): FordWorld {
+   // the meadow west of the Ford, through the road's gap in the woods
+   reseed(4243)
+   const meadow = buildMeadow()
++  // the rooms behind the village's doors: homes, the store, the smithy, the church
++  const rooms = villageInteriors()
++  for (const r of rooms) meadow.linkInterior(r.door, r.map)
+   linkEdge(m, WEST_GAP.map((y) => [0, y]), [1, 0], meadow, WEST_GAP.map((y) => [meadow.w - 1, y]), [-1, 0])
+   // Firstlight's own country (docs/chapter-1.md §13): Millbrook west of it, Dawn Hill north; their cellar and chapel
+   reseed(4270)
+@@ -650,7 +656,7 @@ export function buildFord(): FordWorld {
+   const offstage = buildOffstage()
+   // the Held Ground the Oath-Thorn opens (docs/chapter-1.md §12): linked to nothing
+   const haven = buildHaven()
+-  const builders = [m, meadow, pasture, forest, hollow, barrow, ossuary, sanctum, mill, millcellar, dawnhill, chapel, road, ember, mine, pass, lair, summit, foot, tutorial, offstage, haven]
++  const builders = [m, meadow, ...rooms.map((r) => r.map), pasture, forest, hollow, barrow, ossuary, sanctum, mill, millcellar, dawnhill, chapel, road, ember, mine, pass, lair, summit, foot, tutorial, offstage, haven]
+   const at = placeMaps(builders, m)
+   for (const b of builders)
+     for (const [name, [x, y]] of Object.entries(b.anchors)) {
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 4cb63a2b..c183e90f 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -395,7 +395,9 @@ export class Controls {
+     if (key === 'hands' && layer === 0 && !a.pointed && (!p || p.unknown || (!p.changes && this.ground(p.target)))) {
+       const pos = this.w.posOf(this.w.player)
+       const own = pos && this.planAt(key, pos, undefined, 0)
+-      if (own && !own.unknown && own.changes) return own
++      // what one stands on answers even when its answer changes nothing (a place the story has not opened
++      // says why), where in front there is only the ground
++      if (own && !own.unknown && (own.changes || ((!p || this.ground(p.target)) && !this.ground(own.target)))) return own
+     }
+     return p
+   }
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 0864ca6c..e6051250 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -39,7 +39,7 @@ export const PRIMITIVES: Record<Exclude<Effect['op'], ModuleOp>, string> = {
+   pocket: 'pocket — the host (an actor) steps into a pocket place (param map, x, y: a place one carries, the Held Ground) and remembers where it stood (its prop pocket.return); in that place already, it steps back out where it was',
+   foe: 'foe {} — whoever started the chain (the one who struck) becomes the host\'s foe, attacked on sight',
+   open: 'open {} — the host opens or closes (toggles the `open` status)',
+-  dropContents: 'dropContents {still?, to?, keepWorn?, keep?, bundle?} — the host spills what it holds (its bag and its hand) onto its tile, or into a role\'s bag (to: a bundle opened); keepWorn: what it wears and the weapon in its hand stay with it; keep: so do things with any of these tags (important); bundle: what is spilled is packed into a new thing of that type on its tile',
++  dropContents: 'dropContents {still?, to?, keepWorn?, keep?, bundle?} — the host spills what it holds (its bag and its hand) onto its tile, or into a role\'s bag (to: a bundle opened); keepWorn: what it wears and the weapon in its hand stay with it; keep: so do things with any of these tags (important); bundle: what is spilled is packed into a new thing of that type on its tile; loose: things with any of these tags are left lying loose on the tile beside the bundle (coin)',
+   goto: 'goto {anchor, hours, activity?} — the host (a person) leaves its schedule for a named anchor of its map for some hours',
+   topic: "topic {id, days?} — the story's only: something happened that people will talk about (default 4 days); it keeps topic.<id> (the day) and topic.<id>.days as its own props. Others notify the story",
+   scene: 'scene {id} — the story\'s only: play a scripted scene',
+@@ -520,13 +520,15 @@ export class EffectRunner {
+         const to = eff.to ? this.ref(ev, eff.to) : undefined
+         const into = to && 'e' in to ? w.get(to.e) : undefined
+         if (eff.to && !into) return
+-        const pack = !into && eff.bundle && spilled.length ? w.create(eff.bundle, { on: 'tile', map: p.map, x: p.x, y: p.y }) : undefined
++        const loose = (c: Entity) => !into && (eff.loose ?? []).some((t) => w.hasTag(c, t))
++        const pack = !into && eff.bundle && spilled.some((c) => !loose(c)) ? w.create(eff.bundle, { on: 'tile', map: p.map, x: p.x, y: p.y }) : undefined
+         if (pack) eng.touch({ e: pack.id })
+         for (const c of spilled) {
+           eng.touch({ e: c.id })
+-          w.place(c, into ? { on: 'inside', holder: into.id } : pack ? { on: 'inside', holder: pack.id } : { on: 'tile', map: p.map, x: p.x, y: p.y })
++          const bundled = pack && !loose(c)
++          w.place(c, into ? { on: 'inside', holder: into.id } : bundled ? { on: 'inside', holder: pack.id } : { on: 'tile', map: p.map, x: p.x, y: p.y })
+           eng.touch({ e: c.id })
+-          if (into || pack) delete c.dropped
++          if (into || bundled) delete c.dropped
+           else if (!eff.still) c.dropped = true
+         }
+         if (into) eng.touch({ e: into.id })
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 3d0f1e6e..943a7547 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -64,6 +64,8 @@ export interface Entry {
+   rel: [number, number]
+   tile: [number, number]
+   size: number
++  /** Going in from beside a one-cell site, from the place one stood on: the map it stands for (one arrives by the way between them). */
++  from?: string
+ }
+ export const WORLD_HOST = 'world'
+ 
+@@ -1195,6 +1197,36 @@ export class Engine {
+     const site = map.site!
+     const part = w.partAt(map.id, x, y)
+     const at = [(x + 0.5) / map.width, (y + 0.5) / map.height]
++    // a place of one cell: out onto the cell beside it the way one left (one walks back onto the place to go
++    // in again), or onto the place itself where that is sea or rock. A place a barrier runs through (its cell
++    // the barrier's, or two parts to the map) only onto a cell its part's ways lead to, nearest where one left.
++    if (site.size === 1) {
++      const open = (tx: number, ty: number) => !w.map(site.map) || w.walkable(site.map, tx, ty, e.id)
++      const parted = new Set(w.partsOf(map.id)?.filter((p) => p >= 0)).size > 1
++      const linked = new Set(map.portals.filter((p) => w.partAt(map.id, p.x, p.y) === part).map((p) => p.to))
++      const leads = (tx: number, ty: number) => w.entitiesAt(site.map, tx, ty).some((s) => linked.has(String(s.props?.map)))
++      const ahead = { x: site.x + DIRS[dir][0], y: site.y + DIRS[dir][1] }
++      let to: { x: number; y: number } | undefined
++      if (open(ahead.x, ahead.y) && (!parted || leads(ahead.x, ahead.y))) to = ahead
++      else if (!parted && open(site.x, site.y)) to = { x: site.x, y: site.y }
++      else {
++        const out = [site.x + at[0] - 0.5 + DIRS[dir][0], site.y + at[1] - 0.5 + DIRS[dir][1]]
++        let best: { x: number; y: number; d: number; linked: boolean } | undefined
++        for (let dy = -1; dy <= 1; dy++)
++          for (let dx = -1; dx <= 1; dx++) {
++            const tx = site.x + dx
++            const ty = site.y + dy
++            if ((!dx && !dy) || !open(tx, ty)) continue
++            const l = leads(tx, ty)
++            const d = Math.hypot(tx - out[0], ty - out[1])
++            if (!best || (l && !best.linked) || (l === best.linked && d < best.d)) best = { x: tx, y: ty, d, linked: l }
++          }
++        to = best
++      }
++      e.facing = dir
++      this.travel(e, { map: site.map, x: to?.x ?? site.x, y: to?.y ?? site.y })
++      return
++    }
+     let best: { x: number; y: number; d: number; same: boolean } | undefined
+     for (let j = 0; j < site.size; j++)
+       for (let i = 0; i < site.size; i++) {
+@@ -1221,9 +1253,16 @@ export class Engine {
+     const size = through ? this.world.onto.resolve(through.type).footprint[0] : 1
+     const bx = through?.place.on === 'tile' ? through.place.x - Math.floor((size - 1) / 2) : 0
+     const by = through?.place.on === 'tile' ? through.place.y - (size - 1) : 0
+-    const rel: [number, number] = p ? [Math.min(1, Math.max(0, (p.x - bx + 0.5) / size)), Math.min(1, Math.max(0, (p.y - by + 0.5) / size))] : [0.5, 0.5]
++    const onIt = size === 1 && p && through?.place.on === 'tile' && p.x === through.place.x && p.y === through.place.y
++    // on a place of one cell: in on the side one came onto it from (behind one, as one faces)
++    const rel: [number, number] = onIt
++      ? [0.5 - DIRS[e.facing ?? 'down'][0] * 0.5, 0.5 - DIRS[e.facing ?? 'down'][1] * 0.5]
++      : p ? [Math.min(1, Math.max(0, (p.x - bx + 0.5) / size)), Math.min(1, Math.max(0, (p.y - by + 0.5) / size))] : [0.5, 0.5]
+     const tile: [number, number] = [Math.min(size - 1, Math.floor(rel[0] * size)), Math.min(size - 1, Math.floor(rel[1] * size))]
+-    const entry: Entry = { rel, tile, size }
++    // from beside a one-cell place, standing on another: one comes in by the way between the two maps
++    const beside = size === 1 && p && through?.place.on === 'tile' && (p.x !== through.place.x || p.y !== through.place.y)
++    const from = beside ? w.entitiesAt(p.map, p.x, p.y).find((s) => typeof s.props?.map === 'string')?.props?.map : undefined
++    const entry: Entry = { rel, tile, size, ...(typeof from === 'string' && { from }) }
+     this.mapKnown(map)
+     if (!w.map(map)) {
+       this.pendingTransition = { map, x: -1, y: -1, entry }
+@@ -1236,13 +1275,15 @@ export class Engine {
+   private entryPoint(e: Entity, map: string, entry: Entry): Pos {
+     const w = this.world
+     const m = w.map(map)!
+-    const part = w.regionPart(map, entry.tile[0], entry.tile[1], entry.size)
+-    const tx = entry.rel[0] * m.width
+-    const ty = entry.rel[1] * m.height
++    const ways = entry.from ? m.portals.filter((p) => p.to === entry.from) : []
++    // by the way from where one stood: next to it, on its side; otherwise in the part the tile shows, nearest its point
++    const part = ways.length ? w.partAt(map, ways[0].x, ways[0].y) : w.regionPart(map, entry.tile[0], entry.tile[1], entry.size)
++    const tx = ways.length ? ways.reduce((a, p) => a + p.x + 0.5, 0) / ways.length : entry.rel[0] * m.width
++    const ty = ways.length ? ways.reduce((a, p) => a + p.y + 0.5, 0) / ways.length : entry.rel[1] * m.height
+     let best: { x: number; y: number; d: number; same: boolean } | undefined
+     for (let y = 0; y < m.height; y++)
+       for (let x = 0; x < m.width; x++) {
+-        if (!w.fits(e, map, x, y)) continue
++        if (!w.fits(e, map, x, y) || (ways.length && m.portals.some((p) => p.x === x && p.y === y))) continue
+         const same = part < 0 || w.partAt(map, x, y) === part
+         const d = Math.hypot(x + 0.5 - tx, y + 0.5 - ty)
+         if (!best || (same && !best.same) || (same === best.same && d < best.d)) best = { x, y, d, same }
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 21178f93..a60af1e9 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -46,6 +46,10 @@ export interface EntitySnap {
+   look?: string | Look
+   hostile?: boolean
+   frozen?: boolean
++  /** The map it stands for (a place of the overworld: its `map`). */
++  leadsTo?: string
++  /** A way the story has not opened yet (its `opensWhen` fact unset, like a portal's): drawn sealed. */
++  sealed?: boolean
+   element?: string
+   open?: boolean
+   held?: string // sprite key of the held item
+@@ -381,6 +385,8 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       // this moment (a bat that wheels away is no friend)
+       hostile: e.ai ? eng.hostileTo(e, w.player) : undefined,
+       frozen: !!e.frozenBy,
++      ...(typeof e.props?.map === 'string' && { leadsTo: e.props.map }),
++      ...(typeof e.props?.opensWhen === 'string' && !w.fact(e.props.opensWhen) && { sealed: true }),
+       element: (w.prop(e, 'element') as string | undefined) ?? undefined,
+       open: !!e.statuses?.open,
+       held: held ? (w.onto.resolve(held.type).sprite ?? held.type) : undefined,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 4eba1a0a..ca1163ce 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -1448,7 +1448,7 @@ export type Effect =
+    * and the weapon in its hand, stay with it; `keep`: so do things with any of these tags (`important`). `bundle`: what
+    * is spilled is packed into a new thing of this type on the tile (nothing spilled, none is made).
+    */
+-  | { op: 'dropContents'; still?: boolean; to?: RoleRef; keepWorn?: boolean; keep?: string[]; bundle?: string }
++  | { op: 'dropContents'; still?: boolean; to?: RoleRef; keepWorn?: boolean; keep?: string[]; bundle?: string; loose?: string[] }
+   | { op: 'goto'; anchor: string; hours: number; activity?: string }
+   | { op: 'topic'; id: string; days?: number }
+   /**
+diff --git a/packages/format/schema/learned.schema.json b/packages/format/schema/learned.schema.json
+index 76ad9fb8..3d7d0c51 100644
+--- a/packages/format/schema/learned.schema.json
++++ b/packages/format/schema/learned.schema.json
+@@ -699,6 +699,12 @@
+             },
+             "bundle": {
+               "type": "string"
++            },
++            "loose": {
++              "type": "array",
++              "items": {
++                "type": "string"
++              }
+             }
+           },
+           "required": [
+diff --git a/packages/format/schema/quest.schema.json b/packages/format/schema/quest.schema.json
+index 31e21937..d7a464f3 100644
+--- a/packages/format/schema/quest.schema.json
++++ b/packages/format/schema/quest.schema.json
+@@ -1320,6 +1320,12 @@
+             },
+             "bundle": {
+               "type": "string"
++            },
++            "loose": {
++              "type": "array",
++              "items": {
++                "type": "string"
++              }
+             }
+           },
+           "required": [
+diff --git a/packages/format/schema/rules.schema.json b/packages/format/schema/rules.schema.json
+index 6b33158e..0d1c0874 100644
+--- a/packages/format/schema/rules.schema.json
++++ b/packages/format/schema/rules.schema.json
+@@ -680,6 +680,12 @@
+             },
+             "bundle": {
+               "type": "string"
++            },
++            "loose": {
++              "type": "array",
++              "items": {
++                "type": "string"
++              }
+             }
+           },
+           "required": [
+diff --git a/packages/format/schema/story.schema.json b/packages/format/schema/story.schema.json
+index f899c706..a7fefa55 100644
+--- a/packages/format/schema/story.schema.json
++++ b/packages/format/schema/story.schema.json
+@@ -1888,6 +1888,12 @@
+             },
+             "bundle": {
+               "type": "string"
++            },
++            "loose": {
++              "type": "array",
++              "items": {
++                "type": "string"
++              }
+             }
+           },
+           "required": [
+diff --git a/packages/runtime/src/assets/ground.ts b/packages/runtime/src/assets/ground.ts
+index 1c3a146b..d8822ac4 100644
+--- a/packages/runtime/src/assets/ground.ts
++++ b/packages/runtime/src/assets/ground.ts
+@@ -186,8 +186,10 @@ export class GroundAtlas {
+   }
+ }
+ 
+-/** Terrains drawn with another terrain's tiles (ice = frozen-looking water). */
+-// the overworld's grounds are drawn as the local ones they stand for
++/**
++ * Terrains drawn with another terrain's tiles (ice = frozen-looking water) — the overworld's grounds as the
++ * local ones they stand for, unless the catalogue draws them itself (a world map of its own: `ow_*` with tiles of their own).
++ */
+ const ALIAS: Record<string, string> = { ice: 'water', spring: 'grass', dirt: 'path', ow_sea: 'deepwater', ow_river: 'water', ow_road: 'path', ow_plain: 'grass', ow_forest: 'grass', ow_hills: 'drygrass', ow_mountain: 'grass', ow_snow: 'snow' }
+ /** Tints composited over a terrain's tiles. */
+ const TINT: Record<string, string> = {
+@@ -207,8 +209,11 @@ const UNDER: Record<string, string> = {
+ }
+ 
+ /** Autotile identity: terrains drawn from the same blob block join seamlessly (water + deep water). */
++/** The terrain whose tiles draw `terrain`: its own when the catalogue has them, else its alias's. */
++const drawnAs = (catalog: Catalog, terrain: string): string => (terrain.startsWith('ow_') && (catalog.blobs[terrain] || catalog.plain[terrain]) ? terrain : (ALIAS[terrain] ?? terrain))
++
+ export function groupOf(catalog: Catalog, terrain: string): string {
+-  const key = ALIAS[terrain] ?? terrain
++  const key = drawnAs(catalog, terrain)
+   const b = catalog.blobs[key]
+   return b ? `${b.img}|${b.col}|${b.row}` : terrain
+ }
+@@ -227,7 +232,7 @@ function fullTile(atlasTiles: (img: string, c: number, r: number) => void, catal
+ /** Resolve the atlas tile index for a cell. `terrainAt` returns the terrain at map coords. */
+ export function groundTile(atlas: GroundAtlas, catalog: Catalog, terrainAt: (x: number, y: number) => string, x: number, y: number, shoreless = false): number {
+   const t = terrainAt(x, y)
+-  const key = ALIAS[t] ?? t
++  const key = drawnAs(catalog, t)
+   const tint = TINT[t]
+   // an alias draws as its terrain, over that terrain's underlay (the overworld's snowfield is snow over grass)
+   const below = UNDER[t] ?? UNDER[key]
+diff --git a/packages/runtime/src/game.ts b/packages/runtime/src/game.ts
+index b2550618..54249d39 100644
+--- a/packages/runtime/src/game.ts
++++ b/packages/runtime/src/game.ts
+@@ -101,6 +101,8 @@ export interface ClientGame extends GameDef {
+   crafting: {
+     recipes: Recipe[]
+     stationName(station: string): Words
++    /** Shops: a station whose offers are recipes (grouped on shelves, the shop panel's tabs). Without: the stall's. */
++    shops?: { station: string; shelves: [group: string, en: string, zh: string][] }[]
+     /** Everything the build palette places: buildings and the farm's work. */
+     placements: PlacementRecipe[]
+     buildings: PlacementRecipe[]
+diff --git a/packages/runtime/src/main.ts b/packages/runtime/src/main.ts
+index 8a1eb8c3..aef5c505 100644
+--- a/packages/runtime/src/main.ts
++++ b/packages/runtime/src/main.ts
+@@ -26,6 +26,7 @@ import { Minimap } from './ui/worldmap.ts'
+ import { AfterSave } from './afterSave.ts'
+ import './styles.css'
+ import './ui/game.css'
++import './ui/polish.css'
+ 
+ const PARAMS = new URLSearchParams(location.search)
+ /** Where this game's saves are kept (its own, beside other games' on the same page). */
+@@ -324,8 +325,9 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       if (board && board.t === 'panel' && board.by) menu.openBoard(board.by)
+       // a woken waypoint statue: the companion's boons
+       if (m.frame.fx.some((x) => x.t === 'panel' && x.panel === 'boons')) menu.openBoons()
+-      // the Held Ground's stall: its shelves (homestead.ts)
+-      if (m.frame.fx.some((x) => x.t === 'panel' && x.panel === 'shop')) menu.open('shop')
++      // a shop: the Held Ground's stall, a store's counter, a bookstand (`shop:<station>`), on its shelves
++      const shop = m.frame.fx.find((x) => x.t === 'panel' && (x.panel === 'shop' || x.panel.startsWith('shop:')))
++      if (shop && shop.t === 'panel') menu.openShop(shop.panel === 'shop' ? 'stall' : shop.panel.slice(5))
+       reaim()
+       dev.setPerf(m.perf, fps)
+       // the open codex follows what is met
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 83938928..0ea90fee 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -95,6 +95,8 @@ const CELL_OVERLAY: Record<string, string> = { burning: 'fire', frozen: 'ice', e
+ const STEP: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+ 
+ /** Terrain objects and decor groups that grow loose: drawn a few pixels off the tile grid. */
++/** The tags that put a mark over a person's head (the catalogue's `<tag>Mark`), first first. */
++const ROLE_MARKS = ['trainer', 'smith']
+ const LOOSE = new Set(['drygrass', 'flowers', 'bush'])
+ /** The ground a stocked pond's fish shadows swim in. */
+ const FISH_WATER = new Set(['water', 'deepwater'])
+@@ -146,6 +148,9 @@ export class WorldScene extends Phaser.Scene {
+   /** A boss fight under way: the camera holds still over the arena, zoomed out, until it ends. */
+   private bossCam?: { id: string; x: number; y: number }
+   private focus?: Phaser.GameObjects.Graphics
++  /** The map one last came out of, and its mark on the overworld (where one just was); the seals on places not open yet. */
++  private cameFrom?: string
++  private marks?: Phaser.GameObjects.Graphics
+   private bossWarnings?: Phaser.GameObjects.Graphics
+   private bossPreview?: { id: string; mode: Exclude<BossPreviewMode, 'live'>; startedAt?: number }
+   private darkness = 0
+@@ -262,8 +267,11 @@ export class WorldScene extends Phaser.Scene {
+     this.bossCam = undefined
+     this.focus?.destroy()
+     this.focus = undefined
++    this.marks?.destroy()
++    this.marks = undefined
+     this.layer?.destroy()
+     this.tilemap?.destroy()
++    if (this.base && this.base.id !== map.id) this.cameFrom = this.base.id
+     this.base = map
+     this.fishWater = []
+     if (map.fish) {
+@@ -468,6 +476,7 @@ export class WorldScene extends Phaser.Scene {
+       v.body.setAlpha(behind ? 0.55 : 1)
+     }
+     this.drawFocus(f)
++    this.drawMarks()
+     for (const fx of f.fx) this.playFx(fx)
+     this.weather = (this.base.light ?? 'outdoor') === 'outdoor' ? f.calendar.weather : 'sun'
+     this.updateNight(f)
+@@ -488,10 +497,12 @@ export class WorldScene extends Phaser.Scene {
+       this.tweens.add({ targets: text, y: -T * 1.45 - 2, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
+       v.quest = { mark, text }
+     }
+-    // a profession trainer is marked over the head (the quest mark, when there is one, comes first)
++    // what one is for, over the head — a profession trainer's crossed blades, a smith's anvil (the catalogue's
++    // `<tag>Mark`); the quest mark, when there is one, comes first
+     for (const v of this.views.values()) {
+-      const icon = catalog().ui.trainerMark
+-      const show = !!icon && v.snap.tags.includes('trainer') && !v.quest
++      const tag = ROLE_MARKS.find((t) => v.snap.tags.includes(t))
++      const icon = tag ? catalog().ui[`${tag}Mark`] : undefined
++      const show = !!icon && !v.quest
+       if (show && !v.role) {
+         v.role = this.add.image(0, -T * 1.35, icon.img).setOrigin(0.5, 1).setScale(0.5)
+         v.head.add(v.role)
+@@ -540,6 +551,40 @@ export class WorldScene extends Phaser.Scene {
+     if (this.arrows.innerHTML !== out) this.arrows.innerHTML = out
+   }
+ 
++  /**
++   * On the overworld: the place one just came out of (a gold ring that breathes, a pin bobbing over it), and a
++   * padlock on each place the story has not opened yet (its picture dimmed).
++   */
++  private drawMarks(): void {
++    if (this.base?.kind !== 'overworld') return
++    this.marks ??= this.add.graphics().setDepth(1e5 - 1)
++    const g = this.marks.clear()
++    const now = this.time.now / 1000
++    for (const v of this.views.values()) {
++      const s = v.snap
++      if (!s.leadsTo) continue
++      v.body.setTint(s.sealed ? 0x8a8a8a : 0xffffff)
++      if (s.sealed) {
++        // a padlock in the cell's top right
++        const x = s.x * T + 10
++        const y = s.y * T + 1
++        g.lineStyle(1.5, 0x2a2026, 1).beginPath().arc(x + 2.5, y + 4, 2, Math.PI, 0).strokePath()
++        g.fillStyle(0x2a2026, 1).fillRect(x - 0.5, y + 3.5, 7, 6)
++        g.fillStyle(0xe8c050, 1).fillRect(x + 0.5, y + 4.5, 5, 4)
++        g.fillStyle(0x2a2026, 1).fillRect(x + 2.5, y + 5.5, 1, 2)
++      }
++      if (s.leadsTo === this.cameFrom) {
++        const a = 0.55 + 0.35 * Math.sin(now * 3)
++        g.lineStyle(1, 0xffd860, a).strokeRoundedRect(s.x * T + 0.5, s.y * T + 0.5, T - 1, T - 1, 3)
++        const bob = Math.sin(now * 4) * 1.5
++        const px = s.x * T + T / 2
++        const py = s.y * T - 7 + bob
++        g.fillStyle(0x2a2026, 1).fillTriangle(px - 4, py - 1, px + 4, py - 1, px, py + 5)
++        g.fillStyle(0xffd860, 1).fillTriangle(px - 3, py, px + 3, py, px, py + 3.5)
++      }
++    }
++  }
++
+   /** Outline the tile the inputs aim at: the mouse's own or neighbour tile, or the one in front. */
+   private drawFocus(f: Frame): void {
+     const k = f.keys?.hands ?? f.keys?.take ?? f.keys?.put ?? f.keys?.use ?? f.keys?.self
+diff --git a/packages/runtime/src/ui/menu.ts b/packages/runtime/src/ui/menu.ts
+index 911f7b44..51bc35f1 100644
+--- a/packages/runtime/src/ui/menu.ts
++++ b/packages/runtime/src/ui/menu.ts
+@@ -4,10 +4,10 @@
+ // grid above the bag, a click moving a stack to the other side.
+ 
+ import type { CodexEntry, CodexView, Frame, ItemInfo, Key, Look, Recipe, Rule, Text, Tree } from '@openworld/engine'
+-import { catalog, game } from '../game.ts'
++import { catalog, game, professionById } from '../game.ts'
+ import { personLook } from '../assets/looks.ts'
+ import { FH, FW, composeSprite } from '../assets/figure/sprite.ts'
+-import { artEpoch, assetUrl } from '../render/assets.ts'
++import { artEpoch, assetUrl, cssAssetUrl } from '../render/assets.ts'
+ import type { LibraryView } from '../protocol.ts'
+ import { SkillTree } from './skilltree.ts'
+ import { WorldMap } from './worldmap.ts'
+@@ -21,6 +21,9 @@ export type Tab = 'inventory' | 'craft' | 'options' | 'shop'
+ const ICONS: Record<Tab, string> = { inventory: '🎒', craft: '🔨', options: '⚙', shop: '🏪' }
+ /** The stall's shelves (homestead.ts), and what it buys back. */
+ const SHELVES: [group: string, en: string, zh: string][] = [['farm', 'Farming', '农业'], ['ranch', 'Ranching', '牧业'], ['fish', 'Fishing', '渔业'], ['sell', 'Sell', '出售']]
++/** The game's shops (a station each, its shelves); without any, the stall's. */
++const shops = () => game().crafting.shops ?? [{ station: 'stall', shelves: SHELVES }]
++const shopStations = () => new Set(shops().map((s) => s.station))
+ const ROW = SLOT_KEYS.length
+ 
+ /** The body's slots as the bag shows them (a paper doll, three across), by the `wear:` key; the two hands last (the main hand: the weapon kept ready). */
+@@ -31,6 +34,10 @@ const EQUIP: [key: string, en: string, zh: string, ghost: string][][] = [
+   [['weapon', 'Main hand', '主手', '⚔'], ['feet', 'Feet', '脚', '▁'], ['arm', 'Off hand', '副手', '🛡']],
+ ]
+ 
++/** Each body slot's silhouette in Ui/EquipSlots.png (tools/src/art/equip-slots.ts), drawn while it is empty. */
++const SILHOUETTE: Record<string, number> = { ear: 0, head: 1, neck: 2, shoulders: 3, body: 4, hands: 5, ring: 6, 'ring.2': 6, waist: 7, weapon: 8, feet: 9, arm: 10 }
++const silhouette = (key: string) => `<span class="eq-sil" style='--sil:${cssAssetUrl('lsw/Ui/EquipSlots.png')};--i:${SILHOUETTE[key] ?? 0}'></span>`
++
+ type CodexTab = 'items' | 'people' | 'creatures' | 'threads'
+ 
+ /** What a thread does, in the player's language: its label (on the rule or on its first answer), its roles named plainly. */
+@@ -155,6 +162,8 @@ export class Menu {
+   private frame?: Frame
+   /** The stall's shelf shown (homestead.ts). */
+   private shelf = 'farm'
++  /** The shop open (its station): the stall, a store's counter, the church's bookstand. */
++  private shopStation = 'stall'
+   private codex?: CodexView
+   private codexTab: CodexTab = 'items'
+   private skills: SkillTree
+@@ -222,6 +231,14 @@ export class Menu {
+     return this.menuOpen || this.journalOpen || this.chestOpen || this.skillsOpen || this.worldmap.open || this.profession.open || this.boons.open || this.quests.open || this.skillPanel.open
+   }
+ 
++  /** Open the shop panel on a station's shelves (the first shelf, when it is another shop than the last). */
++  openShop(station = 'stall'): void {
++    const shop = shops().find((s) => s.station === station) ?? shops()[0]
++    if (shop.station !== this.shopStation || !shop.shelves.some(([g]) => g === this.shelf)) this.shelf = shop.shelves[0][0]
++    this.shopStation = shop.station
++    this.open('shop')
++  }
++
+   open(tab?: Tab): void {
+     if (tab) this.tab = tab
+     $('#journal').classList.add('hidden')
+@@ -345,7 +362,9 @@ export class Menu {
+     if (this.tab === 'shop') $('#menuSheet').querySelectorAll<HTMLButtonElement>('[data-shelf]').forEach((b) => (b.onclick = () => ((this.shelf = b.dataset.shelf!), this.render())))
+     if (f) {
+       this.liveSig = this.sigOf(f)
+-      if (this.tab === 'inventory') this.paintIcons?.([...f.player.slots.filter(Boolean).map((s) => s!.item), ...Object.values(f.player.worn ?? {})])
++      // (the purse's coin: its icon as the crafting panel paints a material's)
++      if (this.tab === 'inventory') this.paintPortrait(f)
++      if (this.tab === 'inventory') this.paintIcons?.([...f.player.slots.filter(Boolean).map((s) => s!.item), ...Object.values(f.player.worn ?? {}), ...craftInfos().filter((i) => i.id === `need:${game().items.coin}`)])
+       if (this.tab === 'craft' || this.tab === 'shop') {
+         const infos = craftInfos()
+         for (const it of infos) this.registerTip?.(it.id, it)
+@@ -354,8 +373,19 @@ export class Menu {
+     }
+   }
+ 
++  /** The player's portrait in the character sheet (the anime bust; the sprite's head while its layers come). */
++  private paintPortrait(f: Frame, tries = 12): void {
++    const host = $('#menuSheet').querySelector<HTMLElement>('.cs-portrait')
++    const c = host && this.facesetOf?.(f.player.id)
++    if (!host || !c) return
++    host.classList.toggle('bust', c.dataset.bust === '1')
++    host.replaceChildren(c)
++    // the bust's layers may still be coming: look again shortly
++    if (c.dataset.bust !== '1' && tries > 0) setTimeout(() => this.menuOpen && this.tab === 'inventory' && this.paintPortrait(f, tries - 1), 400)
++  }
++
+   private sigOf(f: Frame): string {
+-    return `${this.tab}|${locale.value}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${f.player.offhand?.id}:${f.player.offhand?.works}|${Object.entries(f.player.worn ?? {}).map(([k, v]) => k + v.id).join()}|${f.player.stations.join()}|${this.picked}|${artEpoch}`
++    return `${this.tab}|${locale.value}|${f.player.hp}/${f.player.maxHp}|${f.player.hunger}|${f.player.purse}|${String(f.player.props.level)}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${f.player.offhand?.id}:${f.player.offhand?.works}|${Object.entries(f.player.worn ?? {}).map(([k, v]) => k + v.id).join()}|${f.player.stations.join()}|${this.picked}|${artEpoch}`
+   }
+ 
+   // ---------------------------------------------------------------- inventory
+@@ -377,19 +407,47 @@ export class Menu {
+     // the off hand greyed while what is there does not work (another profession's shield)
+     const worn = f.player.worn ?? {}
+     const off = f.player.offhand
+-    const doll = EQUIP.map((row) => row.map(([key, en, zh2, ghost]) => {
+-      if (!key) return '<div class="eq-gap"></div>'
++    // the character sheet (world-model.md §6.8): the portrait in its frame, the body's slots down either side of it, the
++    // main and the off hand beneath; the off hand greyed while what is there does not work (another profession's shield)
++    const cell = ([key, en, zh2, ghost]: (typeof EQUIP)[number][number]) => {
+       const it = worn[key]
+       const dim = key === 'arm' && off && !off.works ? ' off' : ''
+-      return `<div class="eq-cell"><div class="slot eq-slot${dim}" data-wear="${key}" title="${zh ? zh2 : en}${it ? ` · ${esc(tx(it.name))}` : ''}" ${it ? `data-item="${it.id}"` : ''}>${it ? `<div class="icon" data-icon="${it.id}"></div>` : `<span class="ghost">${ghost}</span>`}</div><span class="eq-name">${zh ? zh2 : en}</span></div>`
+-    }).join('')).join('')
+-    const equip = `<div class="inv-equip"><span class="muted small">${zh ? '装备' : 'Equipment'}</span><div class="eq-grid">${doll}</div></div>`
+-    return `<div class="inv-wrap"><div class="inv">${rows}</div>${equip}</div>
++      return `<div class="eq-cell"><div class="slot eq-slot${dim}${it ? ' has' : ''}" data-wear="${key}" title="${zh ? zh2 : en}${it ? ` · ${esc(tx(it.name))}` : ''}" ${it ? `data-item="${it.id}"` : ''}>${it ? `<div class="icon" data-icon="${it.id}"></div>` : silhouette(key)}</div><span class="eq-name">${zh ? zh2 : en}</span></div>`
++    }
++    const byKey = Object.fromEntries(EQUIP.flat().map((e) => [e[0], e]))
++    const col = (keys: string[]) => `<div class="cs-col">${keys.map((k) => cell(byKey[k])).join('')}</div>`
++    const p = f.player
++    const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0)
++    const gear = Object.values(worn)
++    const sum = (key: string) => gear.reduce((n, it) => n + num(it.props[key]), 0)
++    const level = Math.max(1, num(p.props.level) || 1)
++    const prof = typeof p.props.profession === 'string' ? professionById()[p.props.profession] : undefined
++    const stat = (label: string, value: string, cls = '') => `<div class="cs-stat${cls}"><span>${label}</span><b>${value}</b></div>`
++    const pct = (v: number) => `${Math.round(v * 100)}%`
++    const stats = [
++      stat(zh ? '生命' : 'Health', `${p.hp} / ${p.maxHp}`, ' cs-hp'),
++      stat(zh ? '饱食' : 'Food', `${p.hunger} / ${p.maxHunger}`, ' cs-food'),
++      stat(zh ? '攻击' : 'Attack', String(num(p.props.atk) + sum('atk'))),
++      stat(zh ? '武器威力' : 'Weapon', String(num(worn.weapon?.props.power) || '—')),
++      stat(zh ? '防御' : 'Defence', String(num(p.props.def) + sum('def'))),
++      stat(zh ? '暴击' : 'Critical', pct(num(p.props.critChance) + sum('critChance'))),
++    ].join('')
++    const sheet = `<div class="cs">
++        <div class="cs-head"><span class="cs-lv">${zh ? '等级' : 'Lv'} ${level}</span><span class="cs-prof">${prof ? esc(tx(prof.name)) : zh ? '无职业' : 'No profession'}</span></div>
++        <div class="cs-doll">
++          ${col(['head', 'ear', 'neck', 'shoulders', 'body'])}
++          <div class="cs-figure"><div class="cs-portrait" data-portrait="${p.id}"></div><div class="cs-hands">${cell(byKey.weapon)}${cell(byKey.arm)}</div></div>
++          ${col(['hands', 'ring', 'ring.2', 'waist', 'feet'])}
++        </div>
++        <div class="cs-stats">${stats}</div>
++      </div>`
++    return `<div class="inv-wrap">${sheet}<div class="inv-side"><div class="inv-title"><span>${zh ? '行囊' : 'Pack'}</span><span class="purse" title="${zh ? '身上带的钱' : 'Coin carried'}"><span class="icon" data-icon="need:${game().items.coin}"></span><b>${p.purse ?? this.coinsOf(f)}</b><small>${zh ? '银荆币' : 'Thornmarks'}</small></span></div><div class="inv">${rows}</div>
+       <div class="inv-foot">
+         <button id="bOrganize">⇅ ${t('organize')}</button>
+         <button id="bDrop" ${this.picked === undefined ? 'disabled' : ''}>⤓ ${t('dropHere')}</button>
+-        <span class="muted small">${zh ? '点击拿起、再点击交换 · Shift+点击：在快捷栏和背包间移动 · Tab：换一行到快捷栏 · “丢下”放到面前 · 拿起装备点右边的装备栏穿上（右键也可以），点装备栏卸下 · 右键：对它用手上的东西、放进去、空手摆弄' : 'Click to pick up, again to swap · Shift+click: between the toolbar and the bag · Tab: the next row to the toolbar · Drop sets it down in front · pick up something wearable and click the equipment beside the bag to put it on (or right click it), click a worn piece to take it off · right click: use or put the held thing on it, or handle it'}</span>
+       </div>
++      <div class="inv-help muted small">${zh ? '点击拿起、再点击交换 · Shift+点击：快捷栏↔背包 · Tab：换一行到快捷栏 · 拿起装备点左边的装备栏穿上（右键也可以），点装备栏卸下 · 右键：对它用手上的东西、放进去、空手摆弄' : 'Click to pick up, again to swap · Shift+click: toolbar ↔ bag · Tab: next row to the toolbar · pick up something wearable and click its slot on the left to put it on (or right click), click a worn piece to take it off · right click: use or put the held thing on it, or handle it'}</div>
++    </div></div>
+ `
+   }
+ 
+@@ -465,12 +523,18 @@ export class Menu {
+ 
+   /** Don't Starve's panel: each recipe, what it needs against what is carried, and a button that makes it. */
+   /** The stall (homestead.ts): its shelves as tabs, one's coin, and the shelf's offers made as recipes are. */
++  /** The coin one carries: every stack of the game's coin in the bag (and in hand). */
++  private coinsOf(f: Frame): number {
++    return f.player.slots.reduce((n, s) => n + (s && s.item.type === game().items.coin ? s.count : 0), 0)
++  }
++
+   private shopHtml(f?: Frame): string {
+     if (!f) return ''
+     const zh = locale.value === 'zh'
+-    const coins = f.player.slots.reduce((n, s) => n + (s && s.item.type === game().items.coin ? s.count : 0), 0)
+-    const tabs = SHELVES.map(([g, en, zh2]) => `<button class="cx-tab${g === this.shelf ? ' on' : ''}" data-shelf="${g}">${zh ? zh2 : en}</button>`).join('')
+-    const away = !f.player.stations.includes('stall') ? `<div class="muted small">${zh ? '站到货摊旁边才能交易。' : 'Stand beside the stall to trade.'}</div>` : ''
++    const coins = this.coinsOf(f)
++    const shop = shops().find((s) => s.station === this.shopStation) ?? shops()[0]
++    const tabs = shop.shelves.map(([g, en, zh2]) => `<button class="cx-tab${g === this.shelf ? ' on' : ''}" data-shelf="${g}">${zh ? zh2 : en}</button>`).join('')
++    const away = !f.player.stations.includes(shop.station) ? `<div class="muted small">${zh ? `站到${tx(game().crafting.stationName(shop.station))}旁边才能交易。` : `Stand beside the ${tx(game().crafting.stationName(shop.station))} to trade.`}</div>` : ''
+     return `<div class="shop-head"><div class="cx-tabs">${tabs}</div><span class="coins"><span class="icon" data-icon="need:${game().items.coin}"></span>${coins}</span></div>${away}${this.craftHtml(f, this.shelf)}`
+   }
+ 
+@@ -479,8 +543,8 @@ export class Menu {
+     const have = (type: string) => f.player.slots.reduce((n, s) => n + (s && s.item.type === type ? s.count : 0), 0)
+     const tool = (tag: string) => f.player.slots.some((s) => s?.item.tags.includes(tag))
+     // the crafting panel shows what is made; the stall's offers are the stall's (its own tab)
+-    const list = shelf ? game().crafting.recipes.filter((r) => r.station === 'stall' && r.group === shelf) : allRecipes().filter((r) => r.station !== 'stall')
+-    const verb = shelf === 'sell' ? (locale.value === 'zh' ? '出售' : 'Sell') : shelf ? (locale.value === 'zh' ? '购买' : 'Buy') : t('craftIt')
++    const list = shelf ? game().crafting.recipes.filter((r) => r.station === this.shopStation && r.group === shelf) : allRecipes().filter((r) => !shopStations().has(r.station ?? ''))
++    const verb = shelf === 'sell' || shelf?.endsWith('-sell') ? (locale.value === 'zh' ? '出售' : 'Sell') : shelf ? (locale.value === 'zh' ? '购买' : 'Buy') : t('craftIt')
+     const rows = list.map((r) => {
+       // how many times what is carried makes it (the tools are not used up)
+       // (a station's recipe is made beside one: away from it, nothing is made however much is carried)

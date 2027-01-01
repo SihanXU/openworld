@@ -1,0 +1,52 @@
+{
+ "map": {
+  "id": "millhouse",
+  "name": {"en":"The Mill","zh":"磨坊"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 26,
+  "height": 19,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXXXXVVVVVVVVV",
+   "VXffffXffffffff>XXXXXXXXXV",
+   "VXfHHfffffffffffXfffffffXV",
+   "VXfHHfffffffffffXfffffffXV",
+   "VXffffffffffffffXfffffffXV",
+   "VXffffffffffffffffcccfffXV",
+   "VXffffffffffffffXfcccfffXV",
+   "VXffffffffffffffXfffffffXV",
+   "VXffffffffffffffXfffffffXV",
+   "VXfffffffffXffXfXXXXXXXXXV",
+   "VXXXXXfffXXXXXXXXVVVVVVVVV",
+   "VVVVVXXDXXVVVVVVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"millhouse~1","type":"fixture/container/sack","name":{"en":"Flour sack","zh":"面粉袋"},"place":{"on":"tile","map":"millhouse","x":2,"y":13}},
+  {"id":"millhouse~2","type":"fixture/container/sack","name":{"en":"Flour sack","zh":"面粉袋"},"place":{"on":"tile","map":"millhouse","x":2,"y":14}},
+  {"id":"millhouse~3","type":"fixture/container/sack","name":{"en":"Flour sack","zh":"面粉袋"},"place":{"on":"tile","map":"millhouse","x":3,"y":14}},
+  {"id":"millhouse~4","type":"fixture/container/sack","name":{"en":"Grain sack","zh":"麦袋"},"place":{"on":"tile","map":"millhouse","x":5,"y":9}},
+  {"id":"millhouse~7","type":"fixture/furniture/table/long","place":{"on":"tile","map":"millhouse","x":9,"y":13}},
+  {"id":"millhouse~8","type":"fixture/container/barrel","place":{"on":"tile","map":"millhouse","x":12,"y":13}},
+  {"id":"millhouse~9","type":"fixture/container/crate","place":{"on":"tile","map":"millhouse","x":12,"y":14}},
+  {"id":"millhouse~a","type":"fixture/light/candles","place":{"on":"tile","map":"millhouse","x":8,"y":8}},
+  {"id":"millhouse~b","type":"fixture/craft/workbench","name":{"en":"The millwright's bench","zh":"磨坊木工台"},"place":{"on":"tile","map":"millhouse","x":3,"y":16}},
+  {"id":"millhouse~c","type":"fixture/light/fireplace","place":{"on":"tile","map":"millhouse","x":18,"y":9}},
+  {"id":"millhouse~d","type":"fixture/furniture/bed","place":{"on":"tile","map":"millhouse","x":22,"y":10}},
+  {"id":"millhouse~e","type":"fixture/furniture/table","place":{"on":"tile","map":"millhouse","x":19,"y":12}},
+  {"id":"millhouse~f","type":"fixture/furniture/chair","place":{"on":"tile","map":"millhouse","x":18,"y":12}},
+  {"id":"millhouse~g","type":"fixture/nature/plant","place":{"on":"tile","map":"millhouse","x":17,"y":15}},
+  {"id":"millhouse~h","type":"fixture/container/chest","place":{"on":"tile","map":"millhouse","x":22,"y":15}}
+ ]
+}

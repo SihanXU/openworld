@@ -1,0 +1,22 @@
+{
+ "tests": [
+  "games/openworld/content/test/wellbeing.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/wellbeing.test.ts::the society's way: what cures it, bought a hurt person with coin and nothing at hand buys a healing draught of a merchant and drinks it (the goal names no food)"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/wellbeing.test.ts::the circle one keeps one's household and one's own things are cared for, a stranger and his things not",
+  "games/openworld/content/test/wellbeing.test.ts::the goal: away, toward, an act in the rain one goes in under a roof, a farmer works on; the sheltered stay in until it stops, then their day takes them out",
+  "games/openworld/content/test/wellbeing.test.ts::the goal: away, toward, an act one on fire runs to the wet ground that puts it out (the rules say mud wets what stands on it, and wet clears burning)",
+  "games/openworld/content/test/wellbeing.test.ts::the goal: away, toward, an act one standing where it burns steps off it",
+  "games/openworld/content/test/wellbeing.test.ts::the goal: away, toward, an act the hungry eat what they carry",
+  "games/openworld/content/test/wellbeing.test.ts::what a place does to one a burning cell sets one burning, which harms (a danger); a cell beside it, nothing",
+  "games/openworld/content/test/wellbeing.test.ts::what a place does to one rain wets one under the sky, not under a roof",
+  "games/openworld/content/test/wellbeing.test.ts::what one cares for one's own crate on fire: an empty bucket filled at the water, and the fire put out; another's is not one's to see to",
+  "games/openworld/content/test/wellbeing.test.ts::what puts it right a bucket of water puts out a fire; an empty bucket at the water becomes one",
+  "games/openworld/content/test/wellbeing.test.ts::what puts it right food cures hunger (it fills the bar the status is drawn under); a stone does not",
+  "games/openworld/content/test/wellbeing.test.ts::what weighs on one burning harms (its pulse costs health): a danger; wet is minded, not harm; the weathered and those who endure it do not mind it"
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "item/tool/sickle",
+   "target": "fixture/container/chest",
+   "verb": "use",
+   "rule": "use/sickle",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/sickle",
+   "target": "fixture/container/barrel",
+   "verb": "use",
+   "rule": "use/sickle",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/sickle",
+   "target": "fixture/container/woodpile",
+   "verb": "use",
+   "rule": "use/sickle",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "use/sickle"
+}

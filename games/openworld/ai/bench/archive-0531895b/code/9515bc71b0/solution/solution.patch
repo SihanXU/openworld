@@ -1,0 +1,1774 @@
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index e4a11bed..0df08fc5 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -499,8 +499,8 @@ export class WorldScene extends Phaser.Scene {
+ 
+   private textureFor(e: EntitySnap): { img: string; frame: string; ax: number; ay: number; actor?: EView['actor'] } {
+     // a thing the world learned, with a picture of its own
+-    if (e.kind !== 'actor' && e.sprite?.startsWith('art:') && this.textures.exists(e.sprite)) return { img: e.sprite, frame: '__BASE', ax: 8, ay: 14 }
+-    if (e.kind === 'actor') {
++    if (!e.tags.includes('agent') && e.sprite?.startsWith('art:') && this.textures.exists(e.sprite)) return { img: e.sprite, frame: '__BASE', ax: 8, ay: 14 }
++    if (e.tags.includes('agent')) {
+       const a = this.actorDef(e)
+       if (a) {
+         const { img, fw, fh } = actorFrames(this, a.key, a.def)
+@@ -508,7 +508,7 @@ export class WorldScene extends Phaser.Scene {
+         return { img, frame: `${a.key}:${col},0`, ax: fw / 2, ay: a.def.anchorY ?? fh, actor: { key: a.key, rows: a.def.rows, cols: a.def.cols, tint: a.def.tint, scale: a.def.scale } }
+       }
+     }
+-    if (e.kind === 'fixture') {
++    if ((!e.tags.includes('agent') && !e.tags.includes('portable'))) {
+       const f = this.fixtureDef(e)
+       if (f) {
+         // a look of its own among the type's variants, kept for its life
+@@ -531,7 +531,7 @@ export class WorldScene extends Phaser.Scene {
+     const t = this.textureFor(e)
+     const root = this.add.container(e.x * T + T / 2, (e.y + 1) * T)
+     let shadow: Phaser.GameObjects.Ellipse | undefined
+-    if (e.kind === 'actor') {
++    if (e.tags.includes('agent')) {
+       const [width, depth] = e.boss?.footprint ?? [1, 1]
+       shadow = this.add.ellipse(0, -depth * 4, width * 11, depth * 6, 0x000000, 0.22)
+       root.add(shadow)
+@@ -539,9 +539,9 @@ export class WorldScene extends Phaser.Scene {
+     const body = this.add.sprite(0, 0, t.img, t.frame)
+     body.setOrigin(t.ax / body.width, t.ay / body.height)
+     if (t.actor?.scale) body.setScale(t.actor.scale)
+-    if (e.kind === 'item') body.setScale(0.8)
++    if ((!e.tags.includes('agent') && e.tags.includes('portable'))) body.setScale(0.8)
+     // small growth and litter sit a little off the grid, never in rows
+-    if (e.kind === 'fixture' && this.fixtureDef(e)?.loose) body.setPosition((hashStr(e.id, 23) % 9) - 4, (hashStr(e.id, 29) % 5) - 2)
++    if ((!e.tags.includes('agent') && !e.tags.includes('portable')) && this.fixtureDef(e)?.loose) body.setPosition((hashStr(e.id, 23) % 9) - 4, (hashStr(e.id, 29) % 5) - 2)
+     const hp = this.add.graphics()
+     root.add([body, hp])
+     const v: EView = { snap: e, root, body, shadow, hp, key: `${t.img}|${t.frame}`, movingUntil: 0, phase: Math.random() * 1000, actor: t.actor }
+@@ -614,13 +614,13 @@ export class WorldScene extends Phaser.Scene {
+           v.walker = { x: px, y: py, t: v.walker?.t ?? now }
+           v.movingUntil = now + this.stepAvg
+         } else {
+-          const dur = e.tags.includes('companion') ? 110 : e.kind === 'actor' && (e.look || e.appearance) ? 380 : 330
++          const dur = e.tags.includes('companion') ? 110 : e.tags.includes('agent') && (e.look || e.appearance) ? 380 : 330
+           this.tweens.add({ targets: v.root, x: px, y: py, duration: dur, ease: 'Linear' })
+           v.movingUntil = this.time.now + dur
+         }
+       }
+     }
+-    if (e.kind !== 'actor') {
++    if (!e.tags.includes('agent')) {
+       const t = this.textureFor(e)
+       const k = `${t.img}|${t.frame}`
+       if (k !== v.key) {
+@@ -636,7 +636,7 @@ export class WorldScene extends Phaser.Scene {
+     }
+     // items lie on top of the fixture sharing their tile (a table, a counter), under actors
+     // what lies flat on the ground (moss, leaves, pebbles) is under all that stands
+-    v.root.setDepth(e.kind === 'fixture' && this.fixtureDef(e)?.ground ? -45 : py + (e.kind === 'actor' ? 2 : e.kind === 'item' ? 1 : 0))
++    v.root.setDepth((!e.tags.includes('agent') && !e.tags.includes('portable')) && this.fixtureDef(e)?.ground ? -45 : py + (e.tags.includes('agent') ? 2 : (!e.tags.includes('agent') && e.tags.includes('portable')) ? 1 : 0))
+     // status overlay + tint
+     const top = OVERLAY_OF.find(([s]) => e.statuses.includes(s))
+     const want = top?.[1]
+@@ -654,10 +654,10 @@ export class WorldScene extends Phaser.Scene {
+     else if (v.actor?.tint) v.body.setTint(v.actor.tint).setTintMode(Phaser.TintModes.OVERLAY)
+     else v.body.clearTint()
+     // a thing an act waits on shimmers; one who is down lies on the ground
+-    v.body.setAlpha(e.frozen && e.kind !== 'actor' ? 0.75 : 1)
++    v.body.setAlpha(e.frozen && !e.tags.includes('agent') ? 0.75 : 1)
+     v.body.setAngle(!e.boss && e.statuses.includes('down') ? 90 : 0)
+     // held item (small, at the hand)
+-    if (e.held && e.kind === 'actor') {
++    if (e.held && e.tags.includes('agent')) {
+       const d = CATALOG.items[e.held]
+       if (d) {
+         const [frame] = spriteFrames(this, `ico:${e.held}`, d)
+@@ -673,7 +673,7 @@ export class WorldScene extends Phaser.Scene {
+     if (!lit && v.glow) (v.glow.destroy(), (v.glow = undefined))
+     // hp bar
+     v.hp.clear()
+-    if (e.kind === 'actor' && !e.boss && e.maxHp && e.hp !== undefined && (e.hp < e.maxHp || e.hostile) && e.id !== this.playerId) {
++    if (e.tags.includes('agent') && !e.boss && e.maxHp && e.hp !== undefined && (e.hp < e.maxHp || e.hostile) && e.id !== this.playerId) {
+       const w = 14
+       const top2 = -v.body.displayHeight - 3
+       v.hp.fillStyle(0x000000, 0.6).fillRect(-w / 2, top2, w, 2)
+diff --git a/packages/client/src/ui/dev.ts b/packages/client/src/ui/dev.ts
+index 7fd50036..dcefcf07 100644
+--- a/packages/client/src/ui/dev.ts
++++ b/packages/client/src/ui/dev.ts
+@@ -209,7 +209,7 @@ export class ModConsole {
+       body.innerHTML = `<div class="pad world-tab">
+         <div id="devTools" class="dev-tools">
+           <div class="row"><input id="dGive" list="dTypes" placeholder="item/material/iron_ore" spellcheck="false"><button id="bGive">Give</button></div>
+-          <datalist id="dTypes">${(this.spec?.ontology.types ?? []).filter((t) => t.kind === 'item').map((t) => `<option value="${esc(t.id)}">`).join('')}</datalist>
++          <datalist id="dTypes">${(this.spec?.ontology.types ?? []).filter((t) => t.id === 'item' || t.id.startsWith('item/')).map((t) => `<option value="${esc(t.id)}">`).join('')}</datalist>
+           <div class="row"><input id="dMap" placeholder="map (blank: this one)" spellcheck="false"><input id="dX" type="number" placeholder="x"><input id="dY" type="number" placeholder="y"><button id="bGo">Teleport</button></div>
+           <div class="row"><button id="bForge">Emberfall, by the lit forge</button><input id="dHour" type="number" min="0" max="23" placeholder="hour"><button id="bHour">Set hour</button></div>
+         </div>
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index 70bbd9fa..cd135d99 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -167,7 +167,7 @@ export class Hud {
+     for (const id of frozen)
+       if (!this.dotEls.has(id)) {
+         const el = document.createElement('div')
+-        const actor = f.entities.find((e) => e.id === id)?.kind === 'actor'
++        const actor = !!f.entities.find((e) => e.id === id)?.tags.includes('agent')
+         el.className = actor ? 'pending-dots working' : 'pending-dots'
+         el.innerHTML = actor ? '<span class="gear">✦</span><i></i><i></i><i></i>' : '…'
+         $('#labels').appendChild(el)
+diff --git a/packages/client/src/ui/template.ts b/packages/client/src/ui/template.ts
+index 4c07d477..9c644838 100644
+--- a/packages/client/src/ui/template.ts
++++ b/packages/client/src/ui/template.ts
+@@ -9,7 +9,7 @@ export function template(r: RecordView): Patch {
+   const ev = req.event
+   const host = ev.host
+   const leaf = (t?: { type: string }) => (t ? t.type.split('/').pop()! : 'thing')
+-  const hostType = !host ? undefined : host.kind === 'tile' ? host.type : host.typeChain.length > 1 ? host.typeChain[host.typeChain.length - 2] : host.type
++  const hostType = !host ? undefined : host.type.startsWith('tile/') ? host.type : host.typeChain.length > 1 ? host.typeChain[host.typeChain.length - 2] : host.type
+   // the host as the scenario names it (its role's key); a tile or a resident has no entity to expect
+   const sc = req.scenario.event
+   const hostKey = sc.host ?? sc.instrument ?? sc.actor ?? sc.target
+@@ -22,7 +22,7 @@ export function template(r: RecordView): Patch {
+         kind: 'rule',
+         rule: {
+           id: `patch/${leaf(host)}-${ev.kind.replace('/', '-')}`,
+-          host: hostType ? { type: hostType } : { kind: 'fixture' },
++          host: { type: hostType ?? 'fixture' },
+           on: ev.kind,
+           doc: 'TODO: one-line description',
+           tree: { do: [{ op: 'vfx', fx: 'sparkle' }, { op: 'log', text: { en: 'TODO: what happens', zh: 'TODO：发生了什么' } }] },
+diff --git a/packages/client/src/ui/worldmap.ts b/packages/client/src/ui/worldmap.ts
+index 788c8017..495b2e4a 100644
+--- a/packages/client/src/ui/worldmap.ts
++++ b/packages/client/src/ui/worldmap.ts
+@@ -214,7 +214,7 @@ export class Minimap {
+ 
+ function dotColor(e: EntitySnap): string | undefined {
+   if (e.type === 'fixture/sacred/waypoint') return e.statuses.includes('attuned') ? '#5ff0ff' : '#3a7f8a'
+-  if (e.kind !== 'actor') return undefined
++  if (!e.tags.includes('agent')) return undefined
+   if (e.tags.includes('companion')) return '#ffd23f'
+   if (e.tags.includes('person')) return '#5aa0ff'
+   if (e.tags.includes('animal')) return '#e8d2a0'
+diff --git a/packages/content/src/bosses.ts b/packages/content/src/bosses.ts
+index dc6016fe..370c5055 100644
+--- a/packages/content/src/bosses.ts
++++ b/packages/content/src/bosses.ts
+@@ -46,8 +46,8 @@ export const BOSSES: BossDef[] = [
+ ]
+ export const BOSS_BY_ID = Object.fromEntries(BOSSES.map((b) => [b.id, b]))
+ export const BOSS_TYPES: TypeDef[] = [
+-  { id: 'actor/creature/sin', kind: 'actor', name: L('Sin sovereign', '原罪领主'), tags: ['boss'], props: { range: 1 } },
+-  ...BOSSES.map((b): TypeDef => ({ id: `actor/creature/sin/${b.id}`, kind: 'actor', name: b.name, sprite: `boss:sin:${b.id}`, footprint: b.footprint,
++  { id: 'actor/creature/sin', name: L('Sin sovereign', '原罪领主'), tags: ['boss'], props: { range: 1 } },
++  ...BOSSES.map((b): TypeDef => ({ id: `actor/creature/sin/${b.id}`, name: b.name, sprite: `boss:sin:${b.id}`, footprint: b.footprint,
+     tags: b.id === 'envy' ? ['small'] : ['large'], props: { hp: b.hp, maxHp: b.hp, def: b.defense, atk: b.skills[0].damage, speed: 8 } })),
+ ]
+ export const BOSS_STATUSES: StatusDef[] = [
+@@ -86,7 +86,7 @@ export const BOSS_RULES: Rule[] = [
+     id: 'sins/afflict',
+     source: { origin: 'base' },
+     doc: 'What a sin\'s skill leaves clinging to a body: a mire that slows it, a trance that holds it.',
+-    host: { kind: 'actor' },
++    host: { type: 'actor' },
+     on: 'impulse/coat',
+     tree: {
+       if: { param: { key: 'substance', cmp: 'mired' } },
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index a072cef2..098bfa76 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -215,38 +215,38 @@ export const FORMS: Form[] = [
+ /** Types derived from the catalogue (plus the roots). */
+ export function itemTypes(): TypeDef[] {
+   const roots: TypeDef[] = [
+-    { id: 'item', kind: 'item', name: { en: 'item', zh: '物品' }, tags: ['portable'] },
+-    { id: 'item/weapon', kind: 'item', name: { en: 'weapon', zh: '武器' }, tags: ['weapon'] },
+-    { id: 'item/weapon/blade', kind: 'item', tags: ['sharp', 'blade'] },
+-    { id: 'item/weapon/blunt', kind: 'item', tags: ['blunt'] },
+-    { id: 'item/weapon/polearm', kind: 'item', tags: ['sharp', 'long'] },
+-    { id: 'item/weapon/ranged', kind: 'item', tags: ['ranged'] },
+-    { id: 'item/weapon/magic', kind: 'item', tags: ['magical', 'focus'] },
+-    { id: 'item/armor', kind: 'item', tags: ['armor', 'wearable'] },
+-    { id: 'item/clothing', kind: 'item', tags: ['wearable', 'clothing'] },
+-    { id: 'item/tool', kind: 'item', tags: ['tool'] },
+-    { id: 'item/light', kind: 'item', tags: ['light'] },
+-    { id: 'item/vessel', kind: 'item', tags: ['vessel'] },
+-    { id: 'item/vessel/bucket', kind: 'item', name: { en: 'Bucket', zh: '木桶' }, tags: ['wooden'] },
+-    { id: 'item/vessel/flask', kind: 'item', name: { en: 'Flask', zh: '瓶子' }, tags: ['glass', 'fragile'] },
+-    { id: 'item/vessel/waterskin', kind: 'item', name: { en: 'Waterskin', zh: '水袋' }, tags: ['leather'] },
+-    { id: 'item/food', kind: 'item', tags: ['food'] },
+-    { id: 'item/food/fish', kind: 'item', name: { en: 'Fish', zh: '鱼' }, tags: ['edible'] },
+-    { id: 'item/food/meat', kind: 'item', name: { en: 'Meat', zh: '肉' }, tags: ['edible'] },
+-    { id: 'item/food/mushroom', kind: 'item', name: { en: 'Mushroom', zh: '蘑菇' }, tags: ['edible', 'fungus'] },
+-    { id: 'item/food/egg', kind: 'item', name: { en: 'Egg', zh: '蛋' }, tags: ['edible'] },
+-    { id: 'item/potion', kind: 'item', tags: ['potion'] },
+-    { id: 'item/material', kind: 'item', tags: ['material'] },
+-    { id: 'item/seed', kind: 'item', name: { en: 'Seeds', zh: '种子' }, tags: ['seed', 'plant'] },
+-    { id: 'item/valuable', kind: 'item', tags: ['valuable'] },
+-    { id: 'item/document', kind: 'item', tags: ['document'] },
+-    { id: 'item/misc', kind: 'item', tags: [] },
++    { id: 'item', name: { en: 'item', zh: '物品' }, tags: ['portable'] },
++    { id: 'item/weapon', name: { en: 'weapon', zh: '武器' }, tags: ['weapon'] },
++    { id: 'item/weapon/blade', tags: ['sharp', 'blade'] },
++    { id: 'item/weapon/blunt', tags: ['blunt'] },
++    { id: 'item/weapon/polearm', tags: ['sharp', 'long'] },
++    { id: 'item/weapon/ranged', tags: ['ranged'] },
++    { id: 'item/weapon/magic', tags: ['magical', 'focus'] },
++    { id: 'item/armor', tags: ['armor', 'wearable'] },
++    { id: 'item/clothing', tags: ['wearable', 'clothing'] },
++    { id: 'item/tool', tags: ['tool'] },
++    { id: 'item/light', tags: ['light'] },
++    { id: 'item/vessel', tags: ['vessel'] },
++    { id: 'item/vessel/bucket', name: { en: 'Bucket', zh: '木桶' }, tags: ['wooden'] },
++    { id: 'item/vessel/flask', name: { en: 'Flask', zh: '瓶子' }, tags: ['glass', 'fragile'] },
++    { id: 'item/vessel/waterskin', name: { en: 'Waterskin', zh: '水袋' }, tags: ['leather'] },
++    { id: 'item/food', tags: ['food'] },
++    { id: 'item/food/fish', name: { en: 'Fish', zh: '鱼' }, tags: ['edible'] },
++    { id: 'item/food/meat', name: { en: 'Meat', zh: '肉' }, tags: ['edible'] },
++    { id: 'item/food/mushroom', name: { en: 'Mushroom', zh: '蘑菇' }, tags: ['edible', 'fungus'] },
++    { id: 'item/food/egg', name: { en: 'Egg', zh: '蛋' }, tags: ['edible'] },
++    { id: 'item/potion', tags: ['potion'] },
++    { id: 'item/material', tags: ['material'] },
++    { id: 'item/seed', name: { en: 'Seeds', zh: '种子' }, tags: ['seed', 'plant'] },
++    { id: 'item/valuable', tags: ['valuable'] },
++    { id: 'item/document', tags: ['document'] },
++    { id: 'item/misc', tags: [] },
+   ]
+   return [
+     ...roots,
+     ...FORMS.map((f) => ({
+       id: f.id,
+-      kind: 'item' as const,
++      type: 'item' as const,
+       name: { en: f.en, zh: f.zh },
+       sprite: f.sprite,
+       tags: f.tags ?? [],
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 014f9b7b..abd438ee 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -139,10 +139,9 @@ export const VFX = [
+   'shatter',
+ ]
+ 
+-const P = (id: string, en: string, zh: string, extra: Partial<TypeDef> = {}): TypeDef => ({ id, kind: 'actor', name: { en, zh }, ...extra })
++const P = (id: string, en: string, zh: string, extra: Partial<TypeDef> = {}): TypeDef => ({ id, name: { en, zh }, ...extra })
+ const F = (id: string, en: string, zh: string, tags: string[], extra: Partial<TypeDef> = {}): TypeDef => ({
+   id,
+-  kind: 'fixture',
+   name: { en, zh },
+   tags,
+   sprite: 'fixture:' + id.split('/').pop(),
+@@ -176,7 +175,8 @@ export const PERSON_ROLES: [string, string, string][] = [
+ ]
+ 
+ const actorTypes: TypeDef[] = [
+-  P('actor', 'creature', '生物'),
++  // an agent acts by itself, with a body that takes its cells (world-model.md §4.2)
++  P('actor', 'creature', '生物', { tags: ['agent'], props: { level: 1 } }),
+   P('actor/person', 'person', '人', {
+     tags: ['person', 'living', 'talkable', 'faction:folk', 'essential'],
+     props: { hp: 20, maxHp: 20, atk: 1, def: 0, speed: 2, sight: 7 },
+@@ -241,13 +241,14 @@ function crop(id: string, en: string, zh: string, yieldType: string, young: [str
+ 
+ /** The resident hosts (design.md §5.5): the world (its clocks: the ground's yield, the weather) and the story (its facts and scenes). */
+ const RESIDENTS: TypeDef[] = [
+-  { id: 'resident', kind: 'resident', name: { en: 'the world', zh: '世界' } },
+-  { id: 'resident/world', kind: 'resident', name: { en: 'the world', zh: '世界' } },
+-  { id: 'resident/story', kind: 'resident', name: { en: 'the story', zh: '故事' } },
++  { id: 'resident', name: { en: 'the world', zh: '世界' } },
++  { id: 'resident/world', name: { en: 'the world', zh: '世界' } },
++  { id: 'resident/story', name: { en: 'the story', zh: '故事' } },
+ ]
+ 
+ const fixtureTypes: TypeDef[] = [
+-  F('fixture', 'thing', '物件', []),
++  // what stands in a cell can be stood or set on, by what walks (its reach)
++  F('fixture', 'thing', '物件', [], { reach: ['ground'] }),
+   F('fixture/container', 'container', '容器', ['container'], { solid: true }),
+   F('fixture/container/chest', 'chest', '箱子', ['wooden', 'flammable'], { solid: true, props: { capacity: 12 } }),
+   F('fixture/container/barrel', 'barrel', '木桶', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 4 } }),
+@@ -354,14 +355,14 @@ export function buildOntology(): Ontology {
+     // the lines whose crossing is an event, and the clocks (design.md §5.7)
+     thresholds: [{ name: 'defeated', prop: 'hp', lte: 0 }],
+     periods: [
+-      { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { kind: 'actor', props: { maxHunger: { gt: 0 } } } },
+-      { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { kind: 'actor', props: { maxHunger: { gt: 0 } } } },
++      { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
++      { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'forage', every: FORAGE_EVERY, host: 'world' },
+       { name: 'weather', every: 60, host: 'world' },
+       { name: 'storm', every: 300, host: 'world' },
+       // the night's walkers come (the world's), and crumble at dawn (their own)
+       { name: 'night', every: NIGHT_EVERY, host: 'world' },
+-      { name: 'dawn', every: 5, host: { kind: 'actor', tags: ['nightborn'] } },
++      { name: 'dawn', every: 5, host: { type: 'actor', tags: ['nightborn'] } },
+     ],
+     elements: ELEMENTS,
+     vfx: [...VFX, ...BOSSES.flatMap((b) => b.skills.map((s) => s.fx))],
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 4b686456..206ebe04 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -50,7 +50,7 @@ const ROOTS: Rule[] = [
+     id: 'core/put',
+     doc: 'Putting the host somewhere: an actor is offered it, anything else receives it.',
+     on: 'act/put',
+-    tree: IF(is('target', { kind: 'actor' }), DO(emit('offered', 'target', undefined, { item: 'host' })), DO(emit('receive', 'target', undefined, { item: 'host' }))),
++    tree: IF(is('target', { type: 'actor' }), DO(emit('offered', 'target', undefined, { item: 'host' })), DO(emit('receive', 'target', undefined, { item: 'host' }))),
+   }),
+   rule({ id: 'core/take', doc: 'Taking the target with the hands: it is taken (and answers how).', on: 'act/take', tree: DO(emit('taken', 'target', { into: { param: 'into' }, quiet: { param: 'quiet' } }, { other: 'actor' })) }),
+   rule({ id: 'core/hands', doc: 'A bare hand on the target: it is handled (and answers how).', on: 'act/hands', tree: DO(emit('handle', 'target')) }),
+@@ -103,7 +103,7 @@ const ROOTS: Rule[] = [
+     id: 'core/push',
+     doc: 'A pushed actor steps (or gets out of where it cannot be); a pushed thing is undefined.',
+     on: 'impulse/push',
+-    tree: IF(is('host', { kind: 'actor' }), IF(param('ashore', true), DO({ op: 'ashore' }), DO({ op: 'step' })), HOLE()),
++    tree: IF(is('host', { type: 'actor' }), IF(param('ashore', true), DO({ op: 'ashore' }), DO({ op: 'step' })), HOLE()),
+   }),
+   rule({
+     id: 'core/element',
+@@ -166,7 +166,7 @@ const ROOTS: Rule[] = [
+       IF(
+         all(param('how', 'under'), has('host', 'electrified')),
+         DO(emit('element', 'other', { element: 'lightning', power: 2 })),
+-        IF(all(param('how', 'under'), is('host', { kind: 'tile' }), any(has('host', 'wet'), tag('host', 'wet-ground'))), DO(emit('element', 'other', { element: 'water', power: 1 })), NOTHING),
++        IF(all(param('how', 'under'), is('host', { type: 'tile' }), any(has('host', 'wet'), tag('host', 'wet-ground'))), DO(emit('element', 'other', { element: 'water', power: 1 })), NOTHING),
+       ),
+     ),
+   }),
+@@ -181,8 +181,8 @@ const ROOTS: Rule[] = [
+ // ------------------------------------------------------------------ actors: bodies
+ 
+ const PERSON: Selector = { type: 'actor/person' }
+-const ACTOR: Selector = { kind: 'actor' }
+-const ESSENTIAL: Selector = { kind: 'actor', tags: ['essential'] }
++const ACTOR: Selector = { type: 'actor' }
++const ESSENTIAL: Selector = { type: 'actor', tags: ['essential'] }
+ 
+ const BODIES: Rule[] = [
+   rule({
+@@ -243,7 +243,7 @@ const BODIES: Rule[] = [
+   rule({
+     id: 'fire/scorch',
+     doc: 'A burning body hurts now and then.',
+-    host: { kind: 'actor', status: ['burning'] },
++    host: { type: 'actor', status: ['burning'] },
+     on: 'time/period',
+     tree: IF(all(param('status', 'burning'), { chance: 0.5 }), DO({ op: 'hurt', amount: 1, element: 'fire', pierce: true })),
+   }),
+@@ -299,21 +299,21 @@ const BODIES: Rule[] = [
+   rule({
+     id: 'body/bleed',
+     doc: 'A bleeding body loses 1 health a second, through any defence (Hemorrhage\'s wound): in the name of whoever opened it.',
+-    host: { kind: 'actor', status: ['bleeding'] },
++    host: { type: 'actor', status: ['bleeding'] },
+     on: 'time/period',
+     tree: IF(param('status', 'bleeding'), DO({ op: 'hurt', amount: 1, pierce: true }), 'inherit'),
+   }),
+   rule({
+     id: 'body/adrenaline',
+     doc: 'Adrenaline (the skill): while the rush lasts the body mends 1 a second.',
+-    host: { kind: 'actor', status: ['adrenaline'], tags: ['skill:adrenaline'] },
++    host: { type: 'actor', status: ['adrenaline'], tags: ['skill:adrenaline'] },
+     on: 'time/period',
+     tree: IF(param('status', 'adrenaline'), DO({ op: 'heal', amount: 1 }), 'inherit'),
+   }),
+   rule({
+     id: 'body/hunger',
+     doc: 'Hunger (Minecraft\'s food bar): it drains; well fed (90 % and up) the body heals, starving (0) it loses health, but never the last point.',
+-    host: { kind: 'actor', props: { maxHunger: { gt: 0 } }, notStatus: ['down'] },
++    host: { type: 'actor', props: { maxHunger: { gt: 0 } }, notStatus: ['down'] },
+     on: 'time/period',
+     tree: IF(
+       param('name', 'hunger'),
+@@ -509,54 +509,54 @@ const INSTRUMENTS: Rule[] = [
+     doc: 'A rope used on a fixture is tied to it (it receives the rope).',
+     host: { type: 'item/tool/rope' },
+     on: 'act/use',
+-    tree: IF(is('target', { kind: 'fixture' }), DO(emit('receive', 'target', undefined, { item: 'host' }))),
++    tree: IF(is('target', { type: 'fixture' }), DO(emit('receive', 'target', undefined, { item: 'host' }))),
+   }),
+ ]
+ 
+ // ------------------------------------------------------------------ receiving, being taken, being handled
+ 
+-const CONTAINER: Selector = { kind: 'fixture', tags: ['container'] }
++const CONTAINER: Selector = { type: 'fixture', tags: ['container'] }
+ 
+ const PLACING: Rule[] = [
+   rule({
+     id: 'core/receive-ground',
+     doc: 'Open ground takes what is put down on it.',
+-    host: { kind: 'tile', notTags: ['solid', 'liquid'] },
++    host: { type: 'tile', notTags: ['solid', 'liquid'] },
+     on: 'impulse/receive',
+     tree: IF({ none: 'item' }, 'inherit', DO(taken('tile'), log('You put down {item}.', '你放下了{item}。'))),
+   }),
+   rule({
+     id: 'core/receive-solid',
+     doc: 'Solid ground (walls, trees, rock) takes nothing.',
+-    host: { kind: 'tile', tags: ['solid'], notTags: ['liquid'] },
++    host: { type: 'tile', tags: ['solid'], notTags: ['liquid'] },
+     on: 'impulse/receive',
+     tree: IF({ none: 'item' }, 'inherit', DO(say('There is no room there.', '那里放不下。', 'actor'))),
+   }),
+   rule({
+     id: 'core/receive-water',
+     doc: 'Water refuses what is put in it, so nothing is lost.',
+-    host: { kind: 'tile', tags: ['water'] },
++    host: { type: 'tile', tags: ['water'] },
+     on: 'impulse/receive',
+     tree: IF({ none: 'item' }, 'inherit', DO(log('It would sink.', '会沉下去的。'))),
+   }),
+   rule({
+     id: 'core/receive-lava',
+     doc: 'Lava takes what is put in it (and burns what can burn).',
+-    host: { kind: 'tile', tags: ['molten'] },
++    host: { type: 'tile', tags: ['molten'] },
+     on: 'impulse/receive',
+     tree: IF({ none: 'item' }, 'inherit', DO(taken('tile'), vfx('fire_burst'))),
+   }),
+   rule({
+     id: 'core/receive-item',
+     doc: 'Something put on a loose item lies beside it.',
+-    host: { kind: 'item' },
++    host: { type: 'item' },
+     on: 'impulse/receive',
+     tree: IF({ none: 'item' }, 'inherit', DO(taken('tile'), log('You put down {item}.', '你放下了{item}。'))),
+   }),
+   rule({
+     id: 'core/receive-surface',
+     doc: 'A table, counter, bench or altar takes what is set on it (it lies on that tile).',
+-    host: { kind: 'fixture', tags: ['surface'] },
++    host: { type: 'fixture', tags: ['surface'] },
+     on: 'impulse/receive',
+     tree: IF({ none: 'item' }, 'inherit', DO(taken('tile'), log('You set {item} on {host}.', '你把{item}放在了{host}上。'))),
+   }),
+@@ -614,7 +614,7 @@ const PLACING: Rule[] = [
+   rule({
+     id: 'core/read',
+     doc: 'A hand on something written: it is read.',
+-    host: { kind: 'fixture', tags: ['readable'] },
++    host: { type: 'fixture', tags: ['readable'] },
+     on: 'impulse/handle',
+     tree: DO({ op: 'say', text: '@line' }),
+   }),
+@@ -622,9 +622,9 @@ const PLACING: Rule[] = [
+ 
+ // ------------------------------------------------------------------ the ground and the trees
+ 
+-const LIVING_TREE: Selector = { kind: 'tile', tags: ['tree', 'flammable'] }
+-const STUMP: Selector = { kind: 'tile', type: 'tile/stump' }
+-const NOBODY_HERE: Cond = { count: { role: 'host', in: 'tile', match: { kind: 'actor' }, cmp: { eq: 0 } } }
++const LIVING_TREE: Selector = { type: 'tile', tags: ['tree', 'flammable'] }
++const STUMP: Selector = { type: 'tile/stump' }
++const NOBODY_HERE: Cond = { count: { role: 'host', in: 'tile', match: { type: 'actor' }, cmp: { eq: 0 } } }
+ const FELL: Effect[] = [remove('notched'), { op: 'setTerrain', terrain: 'stump' }, add('regrowing'), { op: 'spawn', type: 'item/material/log', at: 'host', count: 2 }, { op: 'spawn', type: 'item/material/stick', at: 'host' }, vfx('leaves'), log('Timber!', '树倒了！')]
+ 
+ const GROUND: Rule[] = [
+@@ -660,7 +660,7 @@ const GROUND: Rule[] = [
+   rule({
+     id: 'wood/char',
+     doc: 'An axe breaks a charred tree down to coal and ash.',
+-    host: { kind: 'tile', type: 'tile/charred_tree' },
++    host: { type: 'tile/charred_tree' },
+     on: 'impulse/strike',
+     tree: IF(tag('instrument', 'tool:axe'), DO({ op: 'setTerrain', terrain: 'ash' }, { op: 'spawn', type: 'item/material/coal', at: 'host' }, vfx('dust'), log('The charred wood crumbles to coal.', '焦木碎成了煤炭。'))),
+   }),
+@@ -674,21 +674,21 @@ const GROUND: Rule[] = [
+   rule({
+     id: 'farm/till',
+     doc: 'A hoe turns diggable ground into farmland.',
+-    host: { kind: 'tile', tags: ['diggable'] },
++    host: { type: 'tile', tags: ['diggable'] },
+     on: 'impulse/strike',
+     tree: IF(tag('instrument', 'tool:hoe'), DO({ op: 'setTerrain', terrain: 'farmland' }, vfx('dust'))),
+   }),
+   rule({
+     id: 'mine/rock',
+     doc: 'A pickaxe breaks rock into gravel and a stone.',
+-    host: { kind: 'tile', tags: ['mineable', 'rock'] },
++    host: { type: 'tile', tags: ['mineable', 'rock'] },
+     on: 'impulse/strike',
+     tree: IF(tag('instrument', 'tool:pickaxe'), DO({ op: 'setTerrain', terrain: 'gravel' }, { op: 'spawn', type: 'item/material/stone', at: 'host' }, vfx('dust'), log('The rock breaks apart.', '岩石碎开了。'))),
+   }),
+   rule({
+     id: 'mine/crack',
+     doc: 'A pickaxe cracks a boulder: two blows chip stones off, the third breaks it into stones.',
+-    host: { kind: 'fixture', tags: ['mineable', 'rock'] },
++    host: { type: 'fixture', tags: ['mineable', 'rock'] },
+     on: 'impulse/strike',
+     tree: IF(
+       tag('instrument', 'tool:pickaxe'),
+@@ -709,7 +709,7 @@ const GROUND: Rule[] = [
+   rule({
+     id: 'core/fish',
+     doc: 'A line cast into water: sometimes something bites.',
+-    host: { kind: 'tile', tags: ['water'] },
++    host: { type: 'tile', tags: ['water'] },
+     on: 'impulse/handle',
+     tree: IF(
+       tag('instrument', 'tool:fishing'),
+@@ -719,42 +719,42 @@ const GROUND: Rule[] = [
+   rule({
+     id: 'element/freeze-water',
+     doc: 'Ice turns water into walkable ice, spreading a little; that ice thaws in time.',
+-    host: { kind: 'tile', type: 'tile/water' },
++    host: { type: 'tile/water' },
+     on: 'impulse/element',
+     tree: IF(param('element', 'ice'), DO({ op: 'setTerrain', terrain: 'ice' }, add('chilled'), emit('element', { area: { radius: 1 } }, { element: 'ice', power: 1 }, { chance: 0.7, filter: { type: 'tile/water' } }), vfx('frost')), 'inherit'),
+   }),
+   rule({
+     id: 'element/thaw-ice',
+     doc: 'Fire on ice turns it back to water.',
+-    host: { kind: 'tile', type: 'tile/ice' },
++    host: { type: 'tile/ice' },
+     on: 'impulse/element',
+     tree: IF(param('element', 'fire'), DO({ op: 'setTerrain', terrain: 'water' }, vfx('steam')), 'inherit'),
+   }),
+   rule({
+     id: 'frost/thaw',
+     doc: 'Ice that magic made thaws back to water.',
+-    host: { kind: 'tile', type: 'tile/ice' },
++    host: { type: 'tile/ice' },
+     on: 'time/timer',
+     tree: IF(param('status', 'chilled'), DO({ op: 'setTerrain', terrain: 'water' }, vfx('splash'))),
+   }),
+   rule({
+     id: 'water/ashore',
+     doc: 'Whoever finds water closing over them (the ice gave way) is put ashore.',
+-    host: { kind: 'tile', tags: ['water'] },
++    host: { type: 'tile', tags: ['water'] },
+     on: 'contact/begin',
+-    tree: IF(all(param('how', 'under'), is('other', { kind: 'actor' })), DO(emit('push', 'other', { ashore: true }))),
++    tree: IF(all(param('how', 'under'), is('other', { type: 'actor' })), DO(emit('push', 'other', { ashore: true }))),
+   }),
+   rule({
+     id: 'water/no-fire',
+     doc: 'Burning never takes hold on water.',
+-    host: { kind: 'tile', tags: ['water'] },
++    host: { type: 'tile', tags: ['water'] },
+     on: 'threshold/gain',
+     tree: IF(param('status', 'burning'), DO(remove('burning'), vfx('steam'))),
+   }),
+   rule({
+     id: 'element/conduct',
+     doc: 'Lightning on conductive ground (water) charges it and arcs to the conductive and the wet around.',
+-    host: { kind: 'tile', tags: ['conductive'] },
++    host: { type: 'tile', tags: ['conductive'] },
+     on: 'impulse/element',
+     tree: IF(
+       param('element', 'lightning'),
+@@ -765,21 +765,21 @@ const GROUND: Rule[] = [
+   rule({
+     id: 'fire/burn-out-ground',
+     doc: 'Burnt ground is ash; a burnt tree is charred.',
+-    host: { kind: 'tile', tags: ['flammable'] },
++    host: { type: 'tile', tags: ['flammable'] },
+     on: 'time/timer',
+     tree: IF(param('status', 'burning'), IF(tag('host', 'tree'), DO({ op: 'setTerrain', terrain: 'charred_tree' }, vfx('smoke')), DO({ op: 'setTerrain', terrain: 'ash' }, vfx('smoke')))),
+   }),
+   rule({
+     id: 'ground/receive-growth',
+     doc: 'Ground where a tree is felled leaves a stump; where a sapling grows up, a tree.',
+-    host: { kind: 'tile', notTags: ['solid'] },
++    host: { type: 'tile', notTags: ['solid'] },
+     on: 'impulse/receive',
+     tree: IF(param('what', 'stump'), DO({ op: 'setTerrain', terrain: 'stump' }), IF(param('what', 'tree'), DO({ op: 'setTerrain', terrain: 'tree' }, vfx('leaves')), 'inherit')),
+   }),
+   rule({
+     id: 'water/bridge',
+     doc: 'A plank laid on shallow water, or a trunk fallen across it, makes a stretch of bridge.',
+-    host: { kind: 'tile', type: 'tile/water' },
++    host: { type: 'tile/water' },
+     on: 'impulse/receive',
+     tree: IF(any(param('what', 'plank'), param('what', 'trunk')), DO({ op: 'setTerrain', terrain: 'bridge' }, vfx('splash')), 'inherit'),
+   }),
+@@ -790,10 +790,10 @@ const GROUND: Rule[] = [
+ const FIRE: Rule[] = [
+   ...(
+     [
+-      ['fire/spread', { kind: 'tile', tags: ['flammable'], status: ['burning'] }, 0.07],
+-      ['fire/spread-dry', { kind: 'tile', tags: ['flammable', 'dry'], status: ['burning'] }, 0.3],
+-      ['fire/spread-thing', { kind: 'fixture', tags: ['flammable'], status: ['burning'] }, 0.1],
+-      ['fire/spread-dry-thing', { kind: 'fixture', tags: ['flammable', 'dry'], status: ['burning'] }, 0.3],
++      ['fire/spread', { type: 'tile', tags: ['flammable'], status: ['burning'] }, 0.07],
++      ['fire/spread-dry', { type: 'tile', tags: ['flammable', 'dry'], status: ['burning'] }, 0.3],
++      ['fire/spread-thing', { type: 'fixture', tags: ['flammable'], status: ['burning'] }, 0.1],
++      ['fire/spread-dry-thing', { type: 'fixture', tags: ['flammable', 'dry'], status: ['burning'] }, 0.3],
+     ] as [string, Selector, number][]
+   ).map(([id, host, chance]) =>
+     rule({
+@@ -808,14 +808,14 @@ const FIRE: Rule[] = [
+   rule({
+     id: 'fire/fiery-touch',
+     doc: 'A fiery creature sets alight the dry, flammable things it comes up against or walks over.',
+-    host: { kind: 'actor', tags: ['fiery'] },
++    host: { type: 'actor', tags: ['fiery'] },
+     on: 'contact/begin',
+     tree: IF(is('other', { tags: ['flammable', 'dry'], notStatus: ['wet', 'burning', 'frozen'] }), DO(emit('element', 'other', { element: 'fire', power: 1 }))),
+   }),
+   rule({
+     id: 'fire/fiery-bump',
+     doc: 'A fiery creature that runs up against something dry and flammable sets it alight.',
+-    host: { kind: 'actor', tags: ['fiery'] },
++    host: { type: 'actor', tags: ['fiery'] },
+     on: 'bump',
+     tree: IF(is('other', { tags: ['flammable', 'dry'], notStatus: ['wet', 'burning', 'frozen'] }), DO(emit('element', 'other', { element: 'fire', power: 1 }), vfx('fire_burst', 'other'))),
+   }),
+@@ -825,7 +825,7 @@ const FIRE: Rule[] = [
+     rule({
+       id: on === 'contact/begin' ? 'lava/burn' : 'lava/burn-on',
+       doc: 'Lava burns what lies on it, and goes on burning it.',
+-      host: { kind: 'tile', tags: ['molten'] },
++      host: { type: 'tile', tags: ['molten'] },
+       on,
+       tree: IF(param('how', 'under'), DO(emit('element', 'other', { element: 'fire', power: 6 }))),
+     }),
+@@ -833,35 +833,35 @@ const FIRE: Rule[] = [
+   rule({
+     id: 'fire/burn-out-thing',
+     doc: 'A burnt thing leaves ash and what it held.',
+-    host: { kind: 'fixture', tags: ['flammable'] },
++    host: { type: 'fixture', tags: ['flammable'] },
+     on: 'time/timer',
+     tree: IF(param('status', 'burning'), DO({ op: 'dropContents' }, { op: 'spawn', type: 'item/material/ash', at: 'tileOf:host' }, vfx('smoke', 'tileOf:host'), { op: 'destroy' })),
+   }),
+   rule({
+     id: 'fire/burn-out-item',
+     doc: 'A burnt item is ash.',
+-    host: { kind: 'item', tags: ['flammable'] },
++    host: { type: 'item', tags: ['flammable'] },
+     on: 'time/timer',
+     tree: IF(param('status', 'burning'), DO({ op: 'transform', into: 'item/material/ash' }, vfx('smoke', 'tileOf:host'))),
+   }),
+   rule({
+     id: 'water/freeze-tile',
+     doc: 'Water that freezes is ice (thin: it thaws).',
+-    host: { kind: 'tile', type: 'tile/water' },
++    host: { type: 'tile/water' },
+     on: 'threshold/gain',
+     tree: IF(param('status', 'frozen'), DO({ op: 'setTerrain', terrain: 'ice' }, remove('frozen'), add('chilled'))),
+   }),
+   rule({
+     id: 'combat/break',
+     doc: 'Breakable fixtures shatter under a blow and spill their contents; fragile ones under earth too.',
+-    host: { kind: 'fixture', tags: ['breakable'] },
++    host: { type: 'fixture', tags: ['breakable'] },
+     on: 'impulse/strike',
+     tree: DO({ op: 'dropContents' }, vfx('poof', 'tileOf:host'), { op: 'destroy' }),
+   }),
+   rule({
+     id: 'element/shatter-fragile',
+     doc: 'Earth shatters what is fragile.',
+-    host: { kind: 'fixture', tags: ['fragile'] },
++    host: { type: 'fixture', tags: ['fragile'] },
+     on: 'impulse/element',
+     tree: IF(param('element', 'earth'), DO({ op: 'dropContents' }, vfx('shatter', 'tileOf:host'), { op: 'destroy' }), 'inherit'),
+   }),
+@@ -888,7 +888,7 @@ const give = (id: string, material: string, on: Selector, when: Cond | undefined
+ const become = (id: string, on: string, what: string, into: string, en: string, zh: string, props: Record<string, number> = {}): Rule =>
+   rule({
+     id,
+-    host: { type: on, kind: 'item' },
++    host: { type: on },
+     on: 'impulse/receive',
+     tree: IF(param('what', what), DO({ op: 'transform', into }, ...Object.entries(props).map(([key, value]): Effect => ({ op: 'setProp', key, value })), vfx('dust'), log(en, zh)), 'inherit'),
+   })
+@@ -904,7 +904,7 @@ const undo = (id: string, from: string, tool: string, back: [string, Amount][]):
+ 
+ const BUILD: Rule[] = [
+   // a chest (or a crate) from a frame of planks
+-  give('build/plank-to-plank', PLANK, { type: PLANK, kind: 'item' }),
++  give('build/plank-to-plank', PLANK, { type: PLANK }),
+   become('build/start-frame', PLANK, 'plank', FRAME, 'Two planks make a frame.', '两块木板搭成了框架。', { planks: 2 }),
+   give('build/plank-to-frame', PLANK, { type: FRAME }, { prop: { role: 'target', key: 'planks', cmp: { lt: 4 } } }),
+   rule({
+@@ -957,7 +957,7 @@ const BUILD: Rule[] = [
+     }),
+   ),
+   // a fence from stakes
+-  give('build/stick-to-stick', STICK, { type: STICK, kind: 'item' }),
++  give('build/stick-to-stick', STICK, { type: STICK }),
+   become('build/stakes', STICK, 'stick', 'fixture/build/stakes', 'Two sticks make stakes.', '两根树枝立成了木桩。'),
+   rule({
+     id: 'build/fence',
+@@ -967,7 +967,7 @@ const BUILD: Rule[] = [
+   }),
+   undo('build/unstake', 'fixture/build/stakes', 'tool:axe', [[STICK, 2]]),
+   // a campfire from a ring of stones and two sticks
+-  give('build/stone-to-stone', STONE, { type: STONE, kind: 'item' }),
++  give('build/stone-to-stone', STONE, { type: STONE }),
+   become('build/ring', STONE, 'stone', RING, 'Two stones make a fire ring.', '两块石头围成了火圈。', { sticks: 0 }),
+   give('build/stick-to-ring', STICK, { type: RING }),
+   rule({
+@@ -986,7 +986,7 @@ const BUILD: Rule[] = [
+     [STICK, { prop: 'sticks', of: 'host' }],
+   ]),
+   // a sign from a plank on a stick, written with a quill while carrying ink
+-  give('build/plank-to-stick', PLANK, { type: STICK, kind: 'item' }),
++  give('build/plank-to-stick', PLANK, { type: STICK }),
+   become('build/post', STICK, 'plank', 'fixture/build/post', 'A plank on a stick: a sign post.', '木板架在树枝上，成了牌子立柱。'),
+   rule({
+     id: 'build/sign',
+@@ -1020,8 +1020,8 @@ const BUILD: Rule[] = [
+ // set of rules grows and harvests every plant. Watering starts a timer (`watered`); when it runs
+ // out the crop moves on a stage. Ash fertilizes: one more of the crop at harvest.
+ 
+-const CROP: Selector = { kind: 'fixture', tags: ['crop'] }
+-const GROWING: Selector = { kind: 'fixture', tags: ['crop', 'growing'] }
++const CROP: Selector = { type: 'fixture', tags: ['crop'] }
++const GROWING: Selector = { type: 'fixture', tags: ['crop', 'growing'] }
+ const NOTHING_GROWS: Cond = { count: { role: 'target', in: 'tile', match: { tags: ['crop'] }, cmp: { eq: 0 } } }
+ const harvested: Effect[] = [
+   { op: 'spawn', type: '@prop:host.yieldType', at: 'tileOf:host', count: { prop: 'yield', of: 'host' } },
+@@ -1050,7 +1050,7 @@ const FARM: Rule[] = [
+       doc: 'An acorn takes root in any diggable ground and becomes a tree in two game days.',
+       host: { tags: ['acorn'] },
+       on,
+-      tree: IF(all(is('target', { kind: 'tile', tags: ['diggable'] }), NOTHING_GROWS), DO(log('You plant an acorn.', '你种下了一颗橡子。'), { op: 'move', to: 'target' }, { op: 'transform', into: '@prop:cropType' }, add('rooting'), vfx('dust'))),
++      tree: IF(all(is('target', { type: 'tile', tags: ['diggable'] }), NOTHING_GROWS), DO(log('You plant an acorn.', '你种下了一颗橡子。'), { op: 'move', to: 'target' }, { op: 'transform', into: '@prop:cropType' }, add('rooting'), vfx('dust'))),
+     }),
+   ),
+   rule({
+@@ -1080,14 +1080,14 @@ const FARM: Rule[] = [
+   rule({
+     id: 'farm/harvest',
+     doc: 'A sickle harvests a ripe crop: its yield and two seeds (a perennial grows back).',
+-    host: { kind: 'fixture', tags: ['crop', 'ripe'] },
++    host: { type: 'fixture', tags: ['crop', 'ripe'] },
+     on: 'impulse/strike',
+     tree: IF(tag('instrument', 'tool:sickle'), IF(tag('host', 'perennial'), DO(...harvested, log('You harvest {host}.', '你收割了{host}。'), ...regrow, vfx('leaves')), DO(...harvested, log('You harvest {host}.', '你收割了{host}。'), vfx('leaves', 'tileOf:host'), { op: 'destroy' }))),
+   }),
+   rule({
+     id: 'farm/pick',
+     doc: 'Picking a ripe crop by hand: one of the crop and one seed (a perennial grows back).',
+-    host: { kind: 'fixture', tags: ['crop', 'ripe'] },
++    host: { type: 'fixture', tags: ['crop', 'ripe'] },
+     on: 'impulse/taken',
+     tree: IF(tag('host', 'perennial'), DO(...picked, log('You pick {host}.', '你摘下了{host}。'), ...regrow, vfx('leaves')), DO(...picked, log('You pick {host}.', '你摘下了{host}。'), vfx('leaves', 'tileOf:host'), { op: 'destroy' })),
+   }),
+@@ -1113,7 +1113,7 @@ const WORLD_RULES: Rule[] = [
+   rule({
+     id: 'animal/lay-egg',
+     doc: 'A hen lays an egg where she stands, then starts on the next.',
+-    host: { kind: 'actor', tags: ['lays-eggs'] },
++    host: { type: 'actor', tags: ['lays-eggs'] },
+     on: 'time/timer',
+     tree: IF(param('status', 'laying'), DO({ op: 'spawn', type: 'item/food/egg/raw', at: 'tileOf:host', still: true }, add('laying'))),
+   }),
+@@ -1128,7 +1128,7 @@ const WORLD_RULES: Rule[] = [
+       IF(
+         all(param('name', 'weather'), { weather: ['rain', 'storm'] }, { outdoors: true }),
+         // rain is water without force: it wets and douses, it does not wound (a fire slime steams in it)
+-        DO(emit('element', { map: true }, { element: 'water', power: 0 }, { filter: { kind: 'actor' } }), emit('element', { map: true }, { element: 'water', power: 0 }, { filter: { status: ['burning'] } })),
++        DO(emit('element', { map: true }, { element: 'water', power: 0 }, { filter: { type: 'actor' } }), emit('element', { map: true }, { element: 'water', power: 0 }, { filter: { status: ['burning'] } })),
+         IF(
+           all(param('name', 'storm'), { weather: ['storm'] }, { outdoors: true }),
+           DO({ op: 'lightning', power: 4 }),
+@@ -1154,7 +1154,7 @@ const WORLD_RULES: Rule[] = [
+ 
+ // ------------------------------------------------------------------ the prologue, the village, professions (docs/prologue.md, quests.md, skill-tree.md)
+ 
+-const COMPANION: Selector = { kind: 'actor', tags: ['companion'] }
++const COMPANION: Selector = { type: 'actor', tags: ['companion'] }
+ const WAYPOINT: Selector = { type: 'fixture/sacred/waypoint' }
+ 
+ const JOURNEY: Rule[] = [
+@@ -1182,7 +1182,7 @@ const JOURNEY: Rule[] = [
+   rule({
+     id: 'night/dawn',
+     doc: 'The night-born crumble away in daylight, a few at a time.',
+-    host: { kind: 'actor', tags: ['nightborn'] },
++    host: { type: 'actor', tags: ['nightborn'] },
+     on: 'time/period',
+     tree: IF(all(param('name', 'dawn'), { hour: { from: 5, to: 21 } }, { chance: 0.5 }), DO(vfx('poof', 'tileOf:host'), { op: 'destroy' }), 'inherit'),
+   }),
+@@ -1232,7 +1232,7 @@ const JOURNEY: Rule[] = [
+   rule({
+     id: 'fixture/receive',
+     doc: 'Something put on a thing nothing else defines (a grass tuft, a boulder, a statue): undefined — the AI may answer — and with no answer it is set down on that thing\'s tile.',
+-    host: { kind: 'fixture' },
++    host: { type: 'fixture' },
+     on: 'impulse/receive',
+     tree: IF({ none: 'item' }, 'inherit', HOLE(taken('tile'), log('You set {item} down by {host}.', '你把{item}放在了{host}旁。'))),
+   }),
+@@ -1254,7 +1254,7 @@ const JOURNEY: Rule[] = [
+   rule({
+     id: 'mine/vein',
+     doc: 'A pickaxe on an ore vein: the third blow breaks it into what it holds (iron ore, coal).',
+-    host: { kind: 'fixture', type: 'fixture/nature/vein' },
++    host: { type: 'fixture/nature/vein' },
+     on: 'impulse/strike',
+     tree: IF(
+       tag('instrument', 'tool:pickaxe'),
+diff --git a/packages/engine/src/combat.ts b/packages/engine/src/combat.ts
+index 5120d989..080e82c0 100644
+--- a/packages/engine/src/combat.ts
++++ b/packages/engine/src/combat.ts
+@@ -71,7 +71,7 @@ export interface Strike {
+ /** Contextual bonuses are additive, then the critical multiplier applies before defence. */
+ export function combatStrike(w: World, a: Entity, target: Entity | undefined, base: number, range: number, weapon: Entity | undefined, primary: boolean): Strike {
+   const out: Strike = { power: base, critical: false, charged: false, comboHits: 0, bleed: 0, drain: 0 }
+-  if (!target || w.kindOf(target) !== 'actor' || w.num(target, 'hp') <= 0 || w.hasStatus({ e: target.id }, 'down')) return out
++  if (!target || !w.isAgent(target) || w.num(target, 'hp') <= 0 || w.hasStatus({ e: target.id }, 'down')) return out
+   const melee = range <= 1
+   if (melee && weapon && w.hasTag(weapon, 'blade') && assassin(w, a, 'assassin-training')) out.power += 1
+   // the professions' weapon training: the warrior's melee arms, the ranger's bow, the mage's focus
+@@ -151,7 +151,7 @@ export function combatStrike(w: World, a: Entity, target: Entity | undefined, ba
+  * chains, the windows a defeat opens. Immunity and misses consume no charge and build no combo.
+  */
+ export function finishCombatStrike(w: World, a: Entity, target: Entity | undefined, strike: Strike, before: number, range: number, primary: boolean): void {
+-  const landed = !!target && w.kindOf(target) === 'actor' && before > 0 && w.num(target, 'hp') < before
++  const landed = !!target && w.isAgent(target) && before > 0 && w.num(target, 'hp') < before
+   const weapon = w.get(a.held)
+   if (primary && landed) {
+     const state = (a.combat ??= {})
+@@ -196,7 +196,7 @@ export function finishCombatStrike(w: World, a: Entity, target: Entity | undefin
+ /** Only non-piercing damage attributed to another actor is direct combat damage. Runs in the struck one's own outcome (`hurt`). */
+ export function combatDamage(eng: Engine, e: Entity, damage: number, attacker: Entity | undefined, pierce: boolean): number {
+   const w = eng.world
+-  if (pierce || !attacker || attacker.id === e.id || w.kindOf(attacker) !== 'actor') return damage
++  if (pierce || !attacker || attacker.id === e.id || !w.isAgent(attacker)) return damage
+   const state = (e.combat ??= {})
+   // untouchable for a moment (Phantom Step after a dash, Phoenix after a fall)
+   if ((state.guardUntil ?? 0) > w.state.tick) return 0
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 4441bc2e..1b4c0676 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -152,9 +152,11 @@ export class Controls {
+     const ok = (r: Ref) => ('e' in r ? w.posOf(w.get(r.e))?.map === at.map : r.tile.map === at.map && w.inBounds(r.tile.map, r.tile.x, r.tile.y))
+     const sig = (r: Ref) => ('e' in r ? r.e : `${r.tile.x},${r.tile.y}`)
+     const es = w.entitiesAt(at.map, at.x, at.y)
+-    const of = (k: string) => es.filter((e) => w.kindOf(e) === k)
+-    // in the order they are drawn: people and creatures over items, items over the fixture they lie on
+-    const standing: Ref[] = [...of('actor'), ...of('item').reverse(), ...of('fixture')].map((e) => ({ e: e.id }))
++    // in the order they are drawn: bodies over what can be carried, that over what it lies on
++    const bodies = es.filter((e) => w.isAgent(e))
++    const loose = es.filter((e) => !w.isAgent(e) && w.isPortable(e)).reverse()
++    const ground = es.filter((e) => !w.isAgent(e) && !w.isPortable(e))
++    const standing: Ref[] = [...bodies, ...loose, ...ground].map((e) => ({ e: e.id }))
+     let out: Ref[] = stack ? [...stack.filter(ok), ...standing] : standing
+     // a bird overhead is the last thing the keys meet (it is drawn on top, but rarely what is meant)
+     const aloft = (r: Ref) => 'e' in r && !!w.get(r.e) && w.hasTag(w.get(r.e)!, 'airborne')
+@@ -582,7 +584,7 @@ export class Controls {
+     for (let dy = -reach; dy <= reach; dy++)
+       for (let dx = -reach; dx <= reach; dx++)
+         for (const e of w.entitiesAt(here.map, here.x + dx, here.y + dy)) {
+-          if (!e.dropped || e.frozenBy || w.kindOf(e) !== 'item') continue
++          if (!e.dropped || e.frozenBy || !w.isPortable(e)) continue
+           const k = this.key(e)
+           if (!by.has(k)) {
+             if (free <= 0) continue
+diff --git a/packages/engine/src/creatures.ts b/packages/engine/src/creatures.ts
+index c35ff253..92cb34df 100644
+--- a/packages/engine/src/creatures.ts
++++ b/packages/engine/src/creatures.ts
+@@ -19,7 +19,7 @@ const LEASH = 8
+ export function stepCreatures(eng: Engine, active: string): void {
+   const w = eng.world
+   const night = isNight(w.hour())
+-  const actors = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && w.kindOf(e) === 'actor')
++  const actors = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && w.isAgent(e))
+   let fires: Pos[] | undefined
+   for (const e of actors) {
+     if (!e.ai || e.boss || e.place.on !== 'tile' || eng.busy(e)) continue
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index cdc38096..3575ad90 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -158,7 +158,7 @@ export class EffectRunner {
+     const eng = this.eng
+     const w = eng.world
+     const host = this.hostEntity(ev)
+-    if (RESIDENT_ONLY.has(eff.op) && (!host || w.kindOf(host) !== 'resident')) throw new Error(`${eff.op} is the story's and the world's only`)
++    if (RESIDENT_ONLY.has(eff.op) && (!host || !w.isPlaceless(host))) throw new Error(`${eff.op} is the story's and the world's only`)
+     switch (eff.op) {
+       case 'spawn': {
+         const type = this.typeOf(ev, eff.type)
+@@ -171,12 +171,12 @@ export class EffectRunner {
+           if (!place) continue
+           const made = w.create(type, place)
+           // an actor never appears on top of another, or in a wall: it takes the nearest free tile
+-          if (place.on === 'tile' && w.kindOf(made) === 'actor' && !w.walkable(place.map, place.x, place.y, made.id)) {
++          if (place.on === 'tile' && w.isAgent(made) && !w.walkable(place.map, place.x, place.y, made.id)) {
+             const free = eng.nearestFree({ map: place.map, x: place.x, y: place.y })
+             if (free) w.place(made, (place = { on: 'tile', map: free.map, x: free.x, y: free.y }))
+           }
+           // a creature a rule brings (a dragon's whelps) comes with the behaviour its type names, at home where it appears
+-          if (place.on === 'tile' && w.kindOf(made) === 'actor' && w.hasTag(made, 'creature') && !made.ai) {
++          if (place.on === 'tile' && w.isAgent(made) && w.hasTag(made, 'creature') && !made.ai) {
+             const behaviour = (w.prop(made, 'behaviour') as AiData['behaviour'] | undefined) ?? 'melee'
+             const temper = (w.prop(made, 'temper') as AiData['temper'] | undefined) ?? 'aggressive'
+             made.facing = 'down'
+@@ -184,7 +184,7 @@ export class EffectRunner {
+           }
+           eng.touch({ e: made.id })
+           // an item a rule drops on the ground pops out for the player's magnet (unless it lies still: taken with F)
+-          if (place.on === 'tile' && w.kindOf(made) === 'item' && !eff.still) made.dropped = true
++          if (place.on === 'tile' && w.isPortable(made) && !eff.still) made.dropped = true
+         }
+         return
+       }
+@@ -289,7 +289,8 @@ export class EffectRunner {
+         return
+       }
+       case 'gainXp': {
+-        if (!host || w.kindOf(host) !== 'actor') return
++        // a thing that has a level can learn (any thing with the prop, not only people)
++        if (!host || w.prop(host, 'level') === undefined) return
+         const n = Math.round(this.amount(ev, eff.amount))
+         if (n <= 0) return
+         const up = gainXp(w, host, n)
+@@ -433,7 +434,7 @@ export class EffectRunner {
+         return
+       }
+       case 'say': {
+-        const ref = eff.who && host && w.kindOf(host) === 'resident' ? this.roleRef(ev, eff.who) : ev.host
++        const ref = eff.who && host && w.isPlaceless(host) ? this.roleRef(ev, eff.who) : ev.host
+         const who = ref && 'e' in ref ? w.get(ref.e) : undefined
+         if (!who) return
+         if (eff.text === '@given') {
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 5d57a434..0b17d7bd 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -184,7 +184,7 @@ export class Engine {
+     // a thing on a dormant map receives it when the player comes (design.md §5.12); people and residents at once
+     const at = 'tile' in ev.host ? ev.host.tile : w.posOf(host)
+     // (an act is made by one who acts now — a companion following its leader off a map — and resolves at once)
+-    if (at && at.map !== this.activeMap && !ev.kind.startsWith('act/') && !(host && (host.npc || w.kindOf(host) === 'resident'))) {
++    if (at && at.map !== this.activeMap && !ev.kind.startsWith('act/') && !(host && (host.npc || w.isPlaceless(host)))) {
+       const d = ((w.state.dormant ??= {})[at.map] ??= { since: w.state.tick, inbox: [] })
+       d.inbox.push(ev)
+       return { defined: false }
+@@ -394,7 +394,7 @@ export class Engine {
+       if (x === b.x && y === b.y) return true
+       const tags = w.onto.terrain(w.terrainAt(map, x, y))?.tags ?? []
+       if (tags.some((t) => OPAQUE_TERRAIN.includes(t))) return false
+-      if (w.entitiesAt(map, x, y).some((o) => w.kindOf(o) === 'fixture' && (w.hasTag(o, 'opaque') || w.hasTag(o, 'tall')))) return false
++      if (w.entitiesAt(map, x, y).some((o) => w.hasTag(o, 'opaque') || w.hasTag(o, 'tall'))) return false
+     }
+     return true
+   }
+@@ -406,7 +406,8 @@ export class Engine {
+     const at = w.posOf(doer)
+     if (!doer || !at) return
+     for (const e of w.entitiesOnMap(at.map)) {
+-      if (e.id === doer.id || e.place.on !== 'tile' || w.kindOf(e) !== 'actor' || this.asleep(e) || this.busy(e)) continue
++      // a seer is anything with sight of its own
++      if (e.id === doer.id || e.place.on !== 'tile' || !(w.num(e, 'sight') > 0) || this.asleep(e) || this.busy(e)) continue
+       const p = e.place
+       if (Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) > this.sightOf(e, p)) continue
+       if (!this.lineOfSight(at.map, p, at)) continue
+@@ -435,7 +436,7 @@ export class Engine {
+    */
+   hostileTo(a: Entity, b: Entity): boolean {
+     const w = this.world
+-    if (!a.ai || a.id === b.id || w.kindOf(b) !== 'actor' || b.place.on !== 'tile' || w.hasStatus({ e: b.id }, 'down')) return false
++    if (!a.ai || a.id === b.id || !w.isAgent(b) || b.place.on !== 'tile' || w.hasStatus({ e: b.id }, 'down')) return false
+     if (a.ai.foes?.includes(b.id)) return true
+     const t = a.ai.temper
+     if (t === 'wary' || (t === 'nocturnal' && !isNight(w.hour()))) return false
+@@ -564,12 +565,12 @@ export class Engine {
+         hosts.add(r.e)
+         const e = w.get(r.e)
+         addTile(w.posOf(e))
+-        // where it was: the tiles of its old relations, and whoever lay on it (a fixture moved or gone)
++        // where it was: the tiles of its old relations, and whoever lay on it (a thing with a reach moved or gone)
+         for (const k of rel[r.e] ?? []) {
+           const to = k.slice(k.indexOf('|') + 1)
+           if (to.startsWith('t|')) tiles.add(to.slice(2).split('#')[0])
+         }
+-        if (!e || w.kindOf(e) === 'fixture') for (const [h, ks] of Object.entries(rel)) if (ks.includes(`on|${r.e}`)) hosts.add(h)
++        if (!e || w.reachOf(e).length) for (const [h, ks] of Object.entries(rel)) if (ks.includes(`on|${r.e}`)) hosts.add(h)
+       }
+     }
+     for (const t of tiles) {
+@@ -584,7 +585,7 @@ export class Engine {
+     const w = this.world
+     const rel = (w.state.relations ??= {})
+     const e = w.get(key)
+-    const now = e && e.place.on !== 'none' && w.kindOf(e) !== 'resident' ? w.relationsOf(e) : []
++    const now = e && e.place.on !== 'none' && !w.isPlaceless(e) ? w.relationsOf(e) : []
+     const was = rel[key] ?? []
+     if (now.length) rel[key] = now
+     else delete rel[key]
+@@ -821,8 +822,8 @@ export class Engine {
+       const y = start.y + dy * i
+       if (!w.inBounds(start.map, x, y)) break
+       last = { map: start.map, x, y }
+-      // an actor first, then a fixture (a blow on the well is a blow on the well)
+-      const victim = w.actorAt(start.map, x, y, a.id) ?? w.entitiesAt(start.map, x, y).find((e) => w.kindOf(e) === 'fixture')
++      // a body first, then what stands there and cannot be carried (a blow on the well is a blow on the well)
++      const victim = w.actorAt(start.map, x, y, a.id) ?? w.entitiesAt(start.map, x, y).find((e) => !w.isAgent(e) && !w.isPortable(e))
+       if (victim) {
+         target = { e: victim.id }
+         break
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index b7e8a06b..aa3ebf27 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -34,7 +34,6 @@ export interface EntityInfo {
+   role: string
+   id?: string
+   name: string
+-  kind: string
+   type: string
+   typeChain: string[]
+   tags: string[]
+@@ -81,7 +80,7 @@ export interface ModSpec {
+   primitives: Record<string, string>
+   expectations: string[]
+   ontology: {
+-    types: { id: string; kind: string; tags: string[]; name?: string }[]
++    types: { id: string; tags: string[]; name?: string }[]
+     statuses: { id: string; duration?: number; immobilize?: boolean; moveDelay?: number; clears?: string[] }[]
+     terrains: { id: string; tags: string[]; solid?: boolean; liquid?: boolean }[]
+     elements: string[]
+@@ -245,8 +244,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+       note: 'patches may not contain undefined leaves',
+     },
+     selector: {
+-      kind: 'actor | item | fixture | tile | resident (the story, the world)',
+-      type: 'is-a match on the slash-path type hierarchy (prefix)',
++      type: 'is-a match on the slash-path type hierarchy (prefix): everything is one tree of things — actor (agents, with bodies), item (portable), fixture, tile/<terrain>, resident/story, resident/world. There are no kinds.',
+       tags: 'all of these tags',
+       notTags: 'none of these tags',
+       status: 'all of these statuses',
+@@ -281,7 +279,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+     ],
+     ontology: {
+       // without types: the model is shown the request's own types (the brief) and asks for the rest (the router)
+-      types: opts.types === false ? [] : Object.values(types).map((t) => ({ id: t.id, kind: t.kind, tags: t.tags ?? [], name: t.name ? textOf(t.name) : undefined })),
++      types: opts.types === false ? [] : Object.values(types).map((t) => ({ id: t.id, tags: t.tags ?? [], name: t.name ? textOf(t.name) : undefined })),
+       statuses: Object.values(statuses).map((s) => ({ id: s.id, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })),
+       terrains: Object.values(onto.terrains).map((t) => ({ id: t.id, tags: t.tags ?? [], solid: t.solid, liquid: t.liquid })),
+       elements: onto.elements,
+@@ -379,7 +377,7 @@ export class ModPort implements UndefinedSink {
+     // they are at work on it (no other act, no step) until the patch or the default comes
+     for (const r of [ev.host, ...Object.values(ev.roles), ...(ev.cause ? [{ e: ev.cause }] : [])]) {
+       const e = r && 'e' in r ? w.get(r.e) : undefined
+-      if (e && w.kindOf(e) !== 'resident') e.frozenBy = rec.id
++      if (e && !w.isPlaceless(e)) e.frozenBy = rec.id
+     }
+     this.ask(rec)
+     return true
+@@ -620,12 +618,11 @@ function info(eng: Engine, role: string, v: View | undefined, origin?: { x: numb
+   if (!v) return undefined
+   const w = eng.world
+   const p = w.refPos(v.ref)
+-  const chain = v.kind === 'tile' ? [v.type] : w.onto.resolve(v.type).chain
++  const chain = 'tile' in v.ref ? [v.type] : w.onto.resolve(v.type).chain
+   return {
+     role,
+     id: v.id,
+     name: eng.nameOf(v.ref),
+-    kind: v.kind,
+     type: v.type,
+     typeChain: chain,
+     tags: [...v.tags],
+@@ -751,7 +748,7 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+   const keyOf = new Map<string, string>()
+   const addEntity = (id: string, key: string) => {
+     const e = w.get(id)
+-    if (!e || keyOf.has(id) || w.kindOf(e) === 'resident') return
++    if (!e || keyOf.has(id) || w.isPlaceless(e)) return
+     const p = w.posOf(e)
+     if (!p) return
+     keyOf.set(id, key)
+@@ -778,7 +775,7 @@ export function buildScenario(eng: Engine, ev: GameEvent): Scenario {
+     if ('tile' in r) return `tile:${r.tile.x - ox},${r.tile.y - oy}`
+     const e = w.get(r.e)
+     if (!e) return undefined
+-    if (w.kindOf(e) === 'resident') return e.id
++    if (w.isPlaceless(e)) return e.id
+     // make sure holders come first so held/inside links resolve
+     if (e.place.on === 'hand' || e.place.on === 'inside') {
+       const h = e.place.holder
+@@ -838,8 +835,6 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (a?.kind === 'type') {
+       const t = a.type
+       if (!t?.id || typeof t.id !== 'string') errors.push(`${where}: type.id required`)
+-      else if (!['actor', 'item', 'fixture'].includes(t.kind)) errors.push(`${where}: type.kind must be actor|item|fixture`)
+-      else if (!t.id.startsWith(t.kind + '/')) errors.push(`${where}: type id must start with "${t.kind}/"`)
+       else {
+         const problems = newTypeProblems(t, onto, patch)
+         if (problems.length) errors.push(...problems.map((p) => `${where} (type "${t.id}"): ${p}`))
+@@ -859,10 +854,10 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+   const checkSel = (s: Selector | undefined, where: string) => {
+     if (!s) return
+     if (typeof s !== 'object') return errors.push(`${where}: selector must be an object`)
+-    if (s.type && !s.type.startsWith('tile/') && !known(s.type)) errors.push(`${where}.type: unknown type "${s.type}"${s.type in onto.terrains ? ` — a terrain is named "tile/${s.type}"` : closest(s.type, onto)}`)
++    if (s.type && s.type !== 'tile' && !s.type.startsWith('tile/') && !known(s.type)) errors.push(`${where}.type: unknown type "${s.type}"${s.type in onto.terrains ? ` — a terrain is named "tile/${s.type}"` : closest(s.type, onto)}`)
+     if (s.type?.startsWith('tile/') && !(s.type.slice(5) in onto.terrains)) errors.push(`${where}.type: unknown terrain "${s.type}"`)
+     for (const st of [...(s.status ?? []), ...(s.notStatus ?? [])]) if (!(st in onto.statuses)) errors.push(`${where}: unknown status "${st}"`)
+-    if (s.kind && !['actor', 'item', 'fixture', 'tile', 'resident'].includes(s.kind)) errors.push(`${where}.kind invalid`)
++    if ('kind' in s) errors.push(`${where}.kind: there are no kinds; select by type (actor, item, fixture, tile/…, resident/…), tags or props`)
+     if (s.id) warnings.push(`${where}: instance-bound selector (id) — prefer types/tags`)
+   }
+   const role = (r: unknown, where: string) => {
+@@ -962,7 +957,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (!('do' in t) || !Array.isArray(t.do)) return void errors.push(`${where}: a leaf is {do: Effect[]}`)
+     t.do.forEach((e, j) => checkEffect(e, `${where}.do[${j}]`, resident))
+     // a world event's people are never harmed by what it learns
+-    if (ctx.world && host && (host.type ? isA(host.type, 'actor/person') || isA('actor/person', host.type) : host.kind === 'actor' || !host.kind))
++    if (ctx.world && host && (host.type ? isA(host.type, 'actor/person') || isA('actor/person', host.type) : !host.type))
+       for (const [j, e] of t.do.entries()) if (e.op === 'hurt' || e.op === 'destroy') errors.push(`${where}.do[${j}]: a world event may not harm a person (${e.op})`)
+   }
+   const ids = new Set<string>()
+@@ -980,7 +975,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (!r.host || typeof r.host !== 'object' || !Object.keys(r.host).length) errors.push(`${where}: name the host — a patch answers for a class of thing, never for anything at all`)
+     else checkSel(r.host, `${where}.host`)
+     if ('when' in (r as object) || 'do' in (r as object)) errors.push(`${where}: this is the earlier rule shape (when/do); write {host, on, tree}`)
+-    const resident = r.host?.kind === 'resident' || !!r.host?.type?.startsWith('resident/')
++    const resident = !!r.host?.type && isA(r.host.type, 'resident')
+     if (r.tree === undefined) errors.push(`${where}: tree required`)
+     else checkTree(r.tree, `${where}.tree`, resident, r.host)
+     if (r.tree !== undefined && leaves(r.tree).every((l) => l === 'inherit')) errors.push(`${where}: every leaf inherits — the rule answers nothing`)
+@@ -1052,7 +1047,6 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+ 
+ /** Could one thing be the host of both rules? Contradictory constraints rule it out, and so does the ontology. */
+ export function hostsOverlap(x: Selector, y: Selector, onto?: Ontology): boolean {
+-  if (x.kind && y.kind && x.kind !== y.kind) return false
+   if (x.type && y.type && !isA(x.type, y.type) && !isA(y.type, x.type)) return false
+   if (x.id && y.id && x.id !== y.id) return false
+   if (x.tags?.some((t) => y.notTags?.includes(t)) || y.tags?.some((t) => x.notTags?.includes(t))) return false
+@@ -1086,18 +1080,16 @@ function satisfiable(x: Selector, y: Selector, onto: Ontology): boolean {
+   const need = [...(x.tags ?? []), ...(y.tags ?? [])]
+   const forbid = [...(x.notTags ?? []), ...(y.notTags ?? [])]
+   const free = new Set(onto.instanceTags ?? [])
+-  const kind = x.kind ?? y.kind
+   const type = [x.type, y.type].filter(Boolean).sort((p, q) => q!.length - p!.length)[0]
+   const ok = (tags: Set<string>) => need.every((t) => tags.has(t) || free.has(t)) && !forbid.some((t) => tags.has(t))
+-  if (kind === 'tile' || type?.startsWith('tile/')) return Object.values(onto.terrains).some((t) => (!type || isA(`tile/${t.id}`, type)) && ok(new Set(t.tags ?? [])))
++  if (type && isA(type, 'tile')) return Object.values(onto.terrains).some((t) => (!type || isA(`tile/${t.id}`, type)) && ok(new Set(t.tags ?? [])))
+   const index = new OntologyIndex(onto)
+   for (const id of Object.keys(onto.types)) {
+     if (type && !isA(id, type)) continue
+     const r = index.resolve(id)
+-    if (kind && r.kind !== kind) continue
+     if (ok(new Set(r.tags))) return true
+   }
+-  if (!kind && !type) return Object.values(onto.terrains).some((t) => ok(new Set(t.tags ?? [])))
++  if (!type) return Object.values(onto.terrains).some((t) => ok(new Set(t.tags ?? [])))
+   return false
+ }
+ 
+@@ -1153,7 +1145,6 @@ function consistent(lits: Literal[], hosts: Selector[], onto: Ontology): boolean
+     const merged: Selector = {}
+     for (const s of sels) {
+       if (s.type) merged.type = !merged.type || isA(s.type, merged.type) ? s.type : merged.type
+-      if (s.kind) merged.kind = s.kind
+       for (const k of ['tags', 'notTags', 'status', 'notStatus'] as const) if (s[k]?.length) merged[k] = [...(merged[k] ?? []), ...s[k]!]
+     }
+     for (let i = 0; i < sels.length; i++) for (let j = i + 1; j < sels.length; j++) if (!hostsOverlap(sels[i], sels[j], onto)) return false
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index 0bbb4486..f3c7c4aa 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -1,11 +1,10 @@
+ // The is-a hierarchy. Type ids are slash paths, so `a isA b` is a prefix test; the
+ // registry merges tags/props/sprite down the chain and caches the result per type.
+ 
+-import type { EntityKind, Ontology, PropValue, StatusDef, TerrainDef, TypeDef } from './types.ts'
++import type { Ontology, PropValue, StatusDef, TerrainDef, TypeDef } from './types.ts'
+ 
+ export interface ResolvedType {
+   id: string
+-  kind: EntityKind | 'tile'
+   tags: string[]
+   props: Record<string, PropValue>
+   sprite?: string
+@@ -84,7 +83,6 @@ export class OntologyIndex {
+     const chain: string[] = []
+     const tags = new Set<string>()
+     const props: Record<string, PropValue> = {}
+-    let kind: ResolvedType['kind'] = parts[0] === 'tile' ? 'tile' : (parts[0] as EntityKind)
+     let sprite: string | undefined
+     let solid = false
+     let footprint: [number, number] = [1, 1]
+@@ -95,7 +93,6 @@ export class OntologyIndex {
+       const def = this.data.types[p]
+       if (!def) continue
+       chain.push(p)
+-      kind = def.kind
+       for (const t of def.tags ?? []) tags.add(t)
+       Object.assign(props, def.props ?? {})
+       if (def.sprite) sprite = def.sprite
+@@ -104,7 +101,7 @@ export class OntologyIndex {
+       if (def.reach) reach = def.reach
+       if (def.name) name = def.name
+     }
+-    const r: ResolvedType = { id, kind, tags: [...tags], props, sprite, solid, footprint, reach, name, chain, depth: parts.length }
++    const r: ResolvedType = { id, tags: [...tags], props, sprite, solid, footprint, reach, name, chain, depth: parts.length }
+     this.cache.set(id, r)
+     return r
+   }
+diff --git a/packages/engine/src/placement.ts b/packages/engine/src/placement.ts
+index 20a44dbb..af54442f 100644
+--- a/packages/engine/src/placement.ts
++++ b/packages/engine/src/placement.ts
+@@ -56,7 +56,7 @@ function plan(eng: Engine, actorId: Id, recipe: PlacementRecipe, at: Pos) {
+   if (actor.place.map !== at.map || Math.max(Math.abs(actor.place.x - at.x), Math.abs(actor.place.y - at.y)) > 1)
+     return fail('Move next to the target.', '请走到目标格旁边。')
+   const es = w.entitiesAt(at.map, at.x, at.y)
+-  if (recipe.empty && es.some((e) => recipe.empty === 'all' || w.kindOf(e) !== 'actor')) return fail('This tile is occupied.', '这格有东西，无法放置。')
++  if (recipe.empty && es.some((e) => recipe.empty === 'all' || !w.isAgent(e))) return fail('This tile is occupied.', '这格有东西，无法放置。')
+   if (recipe.excludeTerrain?.includes(w.terrainAt(at.map, at.x, at.y))) return fail('Already prepared.', '这格已经是耕地了。')
+   const tile = { tile: at }
+   const entity = es.find((e) => !e.frozenBy && matchSelector(recipe.site, w.view({ e: e.id })))
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 42128231..971b9492 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -29,7 +29,6 @@ export function cmp(v: PropValue | undefined, c: Cmp): boolean {
+ export function matchSelector(sel: Selector | undefined, v: View | undefined): boolean {
+   if (!sel) return true
+   if (!v) return false
+-  if (sel.kind && v.kind !== sel.kind) return false
+   if (sel.type && !isA(v.type, sel.type)) return false
+   if (sel.id && v.id !== sel.id) return false
+   for (const t of sel.tags ?? []) if (!v.tags.has(t)) return false
+@@ -179,14 +178,47 @@ export const isHole = (l: Leaf): l is { undefined: true; default?: import('./typ
+ 
+ // ---------------------------------------------------------------- specificity
+ 
++/**
++ * Rules written before there were no kinds (world-model.md §4.1) selected `{kind: 'actor'}`;
++ * the kind names are the type tree's roots, so such a selector is `{type: 'actor'}` (or, when it
++ * also named a type, just that type). Applied in place to a rule's host, its conditions' selectors
++ * and its emissions' filters whenever a rule enters a library (old saves, old patches).
++ */
++export function selectByType(rule: Rule): Rule {
++  const fix = (s: unknown): void => {
++    if (!s || typeof s !== 'object' || !('kind' in s)) return
++    const sel = s as { kind?: unknown; type?: string }
++    if (typeof sel.kind === 'string' && !sel.type) sel.type = sel.kind
++    delete sel.kind
++  }
++  const tree = (t: unknown): void => {
++    if (!t || typeof t !== 'object') return
++    const node = t as Record<string, unknown>
++    if ('if' in node) (cond(node.if), tree(node.then), tree(node.else))
++    for (const e of (Array.isArray(node.do) ? node.do : []).concat(Array.isArray(node.default) ? node.default : [])) fix((e as { filter?: unknown })?.filter)
++  }
++  const cond = (c: unknown): void => {
++    if (!c || typeof c !== 'object') return
++    const node = c as Record<string, unknown>
++    for (const k of ['all', 'any']) if (Array.isArray(node[k])) (node[k] as unknown[]).forEach(cond)
++    if (node.not) cond(node.not)
++    if (node.is && typeof node.is === 'object') fix((node.is as { sel?: unknown }).sel)
++  }
++  fix(rule.host)
++  tree(rule.tree)
++  return rule
++}
++
+ /** Lexicographic: (instance-bound, host type depth, host constraints, event kind depth). */
+ export type Spec = [number, number, number, number]
+ 
+ export function specOf(rule: Rule): Spec {
+   const s = rule.host ?? {}
+   const inst = s.id ? 1 : 0
+-  const depth = s.type ? typeDepth(s.type) : 0
+-  const n = (s.kind ? 1 : 0) + (s.tags?.length ?? 0) + (s.notTags?.length ?? 0) + (s.status?.length ?? 0) + (s.notStatus?.length ?? 0) + Object.keys(s.props ?? {}).length
++  // a type below the root is one level deeper; naming a root type (actor, item, fixture, tile) is
++  // one constraint, as naming its kind was before there were none
++  const depth = s.type ? typeDepth(s.type) - 1 : 0
++  const n = (s.type ? 1 : 0) + (s.tags?.length ?? 0) + (s.notTags?.length ?? 0) + (s.status?.length ?? 0) + (s.notStatus?.length ?? 0) + Object.keys(s.props ?? {}).length
+   return [inst, depth, n, rule.on.split('/').length]
+ }
+ 
+@@ -256,6 +288,7 @@ export class RuleLibrary {
+   }
+ 
+   private put(r: Rule): void {
++    selectByType(r)
+     this.rules.set(r.id, r)
+     this.specs.set(r.id, specOf(r))
+     this.rebuild(r.on.split('/')[0])
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index ab0b01d6..abf352f1 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -71,7 +71,7 @@ function fill(eng: Engine, sc: Scenario, player: string): void {
+       facing: 'down',
+     }
+     const r = w.onto.resolve(s.type)
+-    if (r.kind === 'actor') {
++    if (r.tags.includes('agent')) {
+       e.props = { hp: 20, maxHp: 20, atk: 1, def: 0, ...r.props, ...e.props }
+     }
+     w.add(e)
+@@ -115,7 +115,7 @@ export function replay(sc: Scenario, ontology: Ontology, lib: RuleLibrary): Repl
+   }
+   const ev = scenarioEvent(sc, eng)
+   const hpBefore: Record<string, number> = {}
+-  for (const e of Object.values(eng.world.state.entities)) if (eng.world.kindOf(e) === 'actor') hpBefore[e.id] = eng.world.num(e, 'hp')
++  for (const e of Object.values(eng.world.state.entities)) if (eng.world.prop(e, 'maxHp') !== undefined) hpBefore[e.id] = eng.world.num(e, 'hp')
+   const resolution = eng.resolveEvent(ev)
+   try {
+     const a = ev.kind.startsWith('act/') && ev.roles.actor && 'e' in ev.roles.actor ? ev.roles.actor.e : undefined
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index c7e8784d..54c4537e 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -21,7 +21,6 @@ export interface ItemInfo {
+ export interface EntitySnap {
+   id: Id
+   type: string
+-  kind: string
+   sprite: string
+   x: number
+   y: number
+@@ -161,7 +160,6 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+     entities.push({
+       id: e.id,
+       type: e.type,
+-      kind: r.kind,
+       sprite: r.sprite ?? e.type,
+       x: e.place.x,
+       y: e.place.y,
+@@ -169,8 +167,8 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       statuses: Object.keys(e.statuses ?? {}),
+       tags: [...r.tags, ...(e.tags ?? [])],
+       name: e.name ?? r.name ?? e.type.split('/').pop()!,
+-      hp: r.kind === 'actor' ? w.num(e, 'hp') : undefined,
+-      maxHp: r.kind === 'actor' ? w.num(e, 'maxHp', 1) : undefined,
++      hp: w.prop(e, 'maxHp') !== undefined ? w.num(e, 'hp') : undefined,
++      maxHp: w.prop(e, 'maxHp') !== undefined ? w.num(e, 'maxHp', 1) : undefined,
+       appearance: e.npc?.appearance ?? (e.id === w.state.player ? PLAYER_LOOK : e.npc ? PLAYER_LOOK : undefined),
+       look: e.look ?? e.npc?.look,
+       hostile: e.ai ? e.ai.state === 'chase' : undefined,
+@@ -259,7 +257,7 @@ function questsOf(eng: Engine, entities: EntitySnap[]): Frame['quests'] {
+   const marks: Record<Id, '!' | '?'> = {}
+   if (eng.quests.defs.length)
+     for (const e of entities) {
+-      if (e.kind !== 'actor' || !e.tags.includes('person')) continue
++      if (!e.tags.includes('person')) continue
+       const m = eng.quests.mark(e.id)
+       if (m) marks[e.id] = m
+     }
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 9e42c903..27abf8f1 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -20,8 +20,6 @@ export const DIRS: Record<Dir, [number, number]> = {
+ 
+ // ------------------------------------------------------------------ ontology
+ 
+-export type EntityKind = 'actor' | 'item' | 'fixture' | 'resident'
+-
+ /**
+  * A 16x16 icon as data: one string per row, one character per pixel ("." transparent), each
+  * other character a colour of the palette. Things the world learned carry their own picture
+@@ -33,9 +31,13 @@ export interface PixelArt {
+ }
+ 
+ /** A node in the is-a hierarchy. Type ids are slash paths: `item/container/bucket`. */
++/**
++ * A type of thing (world-model.md §4). There are no kinds: everything descends from the one root,
++ * and whatever the engine asks of a thing is data here, inherited down the type path (the tags
++ * `agent` — acts by itself with a body — and `portable`, the stances it `reach`es, its props).
++ */
+ export interface TypeDef {
+   id: string
+-  kind: EntityKind | 'tile'
+   name?: Text
+   /** Tags inherited by every instance (instances may add more). */
+   tags?: string[]
+@@ -53,7 +55,7 @@ export interface TypeDef {
+    * while it is there. Default [1, 1].
+    */
+   footprint?: [number, number]
+-  /** Fixtures: the stances it acts on (default `ground`). A thing's own stance is its `stance` prop. */
++  /** The stances it acts on: what can stand or lie on it (none by default). A thing's own stance is its `stance` prop. */
+   reach?: string[]
+ }
+ 
+@@ -680,9 +682,7 @@ export interface GameEvent {
+ 
+ /** Selects the entity or tile filling a role. All given constraints must hold. */
+ export interface Selector {
+-  /** `tile`, `actor`, `item`, `fixture`, `resident`. */
+-  kind?: EntityKind | 'tile' | 'resident'
+-  /** Is-a match against the type hierarchy (prefix on slash paths). */
++  /** Is-a match against the type hierarchy (prefix on slash paths): `actor`, `item/food`, `tile/grass`… */
+   type?: string
+   /** All of these tags. */
+   tags?: string[]
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 8c1f7640..4d2c633e 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -6,7 +6,6 @@ import { nextRandom } from './rng.ts'
+ import type {
+   Dir,
+   Entity,
+-  EntityKind,
+   FxEvent,
+   Id,
+   MapData,
+@@ -30,13 +29,11 @@ export const REVERSE: Record<string, string> = { on: 'under', in: 'contains', he
+ /** A uniform read-only view of whatever fills an event role. */
+ export interface View {
+   ref: Ref
+-  kind: EntityKind | 'tile'
+   type: string
+   tags: Set<string>
+   statuses: Set<string>
+   props: Record<string, PropValue>
+   id?: Id
+-  isPlayer: boolean
+   entity?: Entity
+ }
+ 
+@@ -102,10 +99,10 @@ export class World {
+     const of = target === 'fact' ? 'a fact' : name('id' in target ? { e: target.id } : target)
+     throw new WriteError(`${what} of ${of} in an outcome of ${name(s.host)}: an outcome writes only its host (design.md §5.13, A3)`)
+   }
+-  /** Whether an outcome of `s.host` may write `target`: itself, what it holds, what it made; facts if it is a resident. */
++  /** Whether an outcome of `s.host` may write `target`: itself, what it holds, what it made; facts if it keeps no place (the story, the world). */
+   private reaches(s: { host: Ref; made: Set<Id> }, target: Entity | Ref | 'fact'): boolean {
+     const h = s.host
+-    if (target === 'fact') return 'e' in h && !!this.get(h.e) && this.kindOf(this.get(h.e)!) === 'resident'
++    if (target === 'fact') return 'e' in h && !!this.get(h.e) && this.isPlaceless(this.get(h.e)!)
+     if ('tile' in target) return 'tile' in h && h.tile.map === target.tile.map && h.tile.x === target.tile.x && h.tile.y === target.tile.y
+     if (!('e' in h)) return false
+     let e: Entity | undefined = 'id' in target ? target : this.get(target.e)
+@@ -168,9 +165,9 @@ export class World {
+     this.onMap.get(e.place.map)?.delete(e.id)
+   }
+ 
+-  /** Actors occupy every base cell; fixtures retain their existing anchor/solidAt queries. */
++  /** Agents occupy every base cell; other things keep their anchor tile (solidAt reads their footprint). */
+   occupiedCells(e: Entity, x = e.place.on === 'tile' ? e.place.x : 0, y = e.place.on === 'tile' ? e.place.y : 0): [number, number][] {
+-    const [width, depth] = this.kindOf(e) === 'actor' ? this.onto.resolve(e.type).footprint : [1, 1]
++    const [width, depth] = this.isAgent(e) ? this.onto.resolve(e.type).footprint : [1, 1]
+     const cells: [number, number][] = []
+     for (let dy = 0; dy < depth; dy++) for (let dx = 0; dx < width; dx++) cells.push([x - Math.floor((width - 1) / 2) + dx, y - dy])
+     return cells
+@@ -220,12 +217,26 @@ export class World {
+     return out
+   }
+ 
+-  kindOf(e: Entity): EntityKind {
+-    return this.onto.resolve(e.type).kind as EntityKind
++  // ---------------------------------------------------------------- what a thing is, as data (world-model.md §4.2)
++
++  /** Does it act by itself, with a body that takes its cells? (the `agent` tag) */
++  isAgent(e: Entity): boolean {
++    return this.hasTag(e, 'agent')
++  }
++
++  /** Can it be carried? (the `portable` tag) */
++  isPortable(e: Entity): boolean {
++    return this.hasTag(e, 'portable')
++  }
++
++  /** Does it keep no place on any map (the story, the world)? */
++  isPlaceless(e: Entity): boolean {
++    return e.place.on === 'resident'
+   }
+ 
++  /** A body standing on the tile: an agent that does not fly over it. */
+   actorAt(map: string, x: number, y: number, ignore?: Id): Entity | undefined {
+-    return this.entitiesAt(map, x, y).find((e) => e.id !== ignore && this.kindOf(e) === 'actor' && !this.hasTag(e, 'airborne'))
++    return this.entitiesAt(map, x, y).find((e) => e.id !== ignore && this.isAgent(e) && !this.hasTag(e, 'airborne'))
+   }
+ 
+   /** Map position of an entity, following holders (an item in a hand is where the hand is). Residents have none. */
+@@ -306,7 +317,7 @@ export class World {
+         for (const e of this.entitiesAt(map, x + dx, y + dy)) {
+           if (e.id === ignore) continue
+           const r = this.onto.resolve(e.type)
+-          if (r.kind === 'fixture' && r.solid && this.covers(e, map, x, y)) return e
++          if (r.solid && !this.isAgent(e) && this.covers(e, map, x, y)) return e
+         }
+     return undefined
+   }
+@@ -329,7 +340,7 @@ export class World {
+     if (!this.inBounds(map, x, y)) return false
+     if (this.blocked(map, x, y, ignore)) return false
+     for (const e of this.entitiesAt(map, x, y)) {
+-      if (e.id === ignore || this.kindOf(e) !== 'actor') continue
++      if (e.id === ignore || !this.isAgent(e)) continue
+       if (ghostNpcs && e.npc) continue
+       // a bird over the path is no wall
+       if (this.hasTag(e, 'airborne')) continue
+@@ -352,14 +363,15 @@ export class World {
+   }
+ 
+   /** The stances a fixture acts on. */
++  /** The stances a thing acts on: what can stand or lie on it (none unless its type says). */
+   reachOf(e: Entity): string[] {
+-    return this.onto.resolve(e.type).reach ?? ['ground']
++    return this.onto.resolve(e.type).reach ?? []
+   }
+ 
+   /**
+    * A thing's own relations, as `how|key`: on its tile (keyed with its terrain, so ice thawing to
+-   * water underfoot is a new contact) and on the fixtures there, when its stance
+-   * is in their reach (a flyer touches neither lava nor flowers); in its holder; held in a hand.
++   * water underfoot is a new contact) and on the things there whose reach includes its stance
++   * (a flyer touches neither lava nor flowers); in its holder; held in a hand.
+    */
+   relationsOf(e: Entity): string[] {
+     const p = e.place
+@@ -369,8 +381,9 @@ export class World {
+     const st = this.stanceOf(e)
+     const out: string[] = []
+     if (this.tileReach(p.map, p.x, p.y).includes(st)) out.push(`on|t|${tileKey(p.map, p.x, p.y)}#${this.terrainAt(p.map, p.x, p.y)}`)
+-    if (this.kindOf(e) !== 'fixture')
+-      for (const f of this.entitiesAt(p.map, p.x, p.y)) if (f.id !== e.id && this.kindOf(f) === 'fixture' && this.reachOf(f).includes(st)) out.push(`on|${f.id}`)
++    // what has a reach of its own is ground for others, not something that lies on them
++    if (!this.reachOf(e).length)
++      for (const f of this.entitiesAt(p.map, p.x, p.y)) if (f.id !== e.id && this.reachOf(f).includes(st)) out.push(`on|${f.id}`)
+     return out
+   }
+ 
+@@ -385,12 +398,10 @@ export class World {
+       const st = this.tileState(map, x, y)?.statuses
+       return {
+         ref,
+-        kind: 'tile',
+         type: `tile/${terrain}`,
+         tags: new Set(def?.tags ?? []),
+         statuses: new Set(st ? Object.keys(st) : []),
+         props: {},
+-        isPlayer: false,
+       }
+     }
+     const e = this.get(ref.e)
+@@ -400,13 +411,11 @@ export class World {
+     for (const t of e.tags ?? []) tags.add(t)
+     return {
+       ref,
+-      kind: r.kind,
+       type: e.type,
+       tags,
+       statuses: new Set(e.statuses ? Object.keys(e.statuses) : []),
+       props: { ...r.props, ...(e.props ?? {}) },
+       id: e.id,
+-      isPlayer: e.id === this.state.player,
+       entity: e,
+     }
+   }
+diff --git a/packages/modder/src/brief.ts b/packages/modder/src/brief.ts
+index f09c8ca6..7451c54f 100644
+--- a/packages/modder/src/brief.ts
++++ b/packages/modder/src/brief.ts
+@@ -10,12 +10,13 @@ import { compactRule } from './tools.ts'
+ const MAX_RELATED = 24
+ const MAX_FULL = 4
+ 
+-/** Does a host selector name this thing's class (type, tags, or kind), statuses aside? */
++/** Does a host selector name this thing's class (its type or tags), statuses aside? */
+ function names(sel: Selector | undefined, e: EntityInfo): number {
+   if (!sel) return 0
+-  if (sel.type) return e.typeChain.includes(sel.type) || isA(e.type, sel.type) ? 3 : 0
++  // a root type (actor, item, fixture, tile) names the class only loosely
++  if (sel.type) return e.typeChain.includes(sel.type) || isA(e.type, sel.type) ? (sel.type.includes('/') ? 3 : 1) : 0
+   if (sel.tags?.length) return sel.tags.every((t) => e.tags.includes(t)) ? 2 : sel.tags.some((t) => e.tags.includes(t)) ? 1 : 0
+-  return sel.kind === e.kind ? 1 : 0
++  return 0
+ }
+ 
+ /**
+@@ -54,7 +55,7 @@ export function briefOf(req: ModRequest, lib: RuleLibrary, onto: Ontology): stri
+   if (ev.kind === 'stuck' || ev.kind === 'broken') out.push(`- anchors on this map (for goto): ${req.context.anchors?.join(', ') || '—'}`)
+   const line = (role: string, e: EntityInfo) => {
+     let props = ''
+-    if (e.kind !== 'tile' && e.type in onto.types) {
++    if (e.type in onto.types) {
+       const r = index.resolve(e.type)
+       props = Object.keys(r.props).length ? ` default props ${JSON.stringify(r.props)}` : ''
+     }
+@@ -66,7 +67,7 @@ export function briefOf(req: ModRequest, lib: RuleLibrary, onto: Ontology): stri
+   // the relative directory: what else lives beside each role's type (the router's first place to look)
+   const dirs = new Map<string, string[]>()
+   for (const e of [ev.host, ...Object.values(ev.roles)]) {
+-    if (!e || e.kind === 'tile') continue
++    if (!e || isA(e.type, 'tile')) continue
+     const parent = e.type.split('/').slice(0, -1).join('/')
+     if (parent.includes('/')) (dirs.get(parent) ?? dirs.set(parent, []).get(parent)!).push(e.type.split('/').at(-1)!)
+   }
+diff --git a/packages/modder/src/derive.ts b/packages/modder/src/derive.ts
+index a52ab924..af2c4d46 100644
+--- a/packages/modder/src/derive.ts
++++ b/packages/modder/src/derive.ts
+@@ -82,12 +82,12 @@ const shape = (s: Selector): Selector => {
+   return rest
+ }
+ 
+-/** Other instances the selector also picks, best first: types of the same kind elsewhere in the tree (another branch first), or other terrains. */
+-function siblings(sel: Selector, current: string, kind: string, onto: Ontology): string[] {
++/** Other instances the selector also picks, best first: types under the same root elsewhere in the tree (another branch first), or other terrains. */
++function siblings(sel: Selector, current: string, tile: boolean, onto: Ontology): string[] {
+   const s = shape(sel)
+-  if (kind === 'tile') {
++  if (tile) {
+     const terrains = Object.values(onto.terrains).filter((t) => `tile/${t.id}` !== current && t.id !== current)
+-    const view = (id: string, tags: string[] = []): View => ({ ref: { tile: { map: 'x', x: 0, y: 0 } }, kind: 'tile', type: `tile/${id}`, tags: new Set(tags), statuses: new Set(), props: {}, isPlayer: false })
++    const view = (id: string, tags: string[] = []): View => ({ ref: { tile: { map: 'x', x: 0, y: 0 } }, type: `tile/${id}`, tags: new Set(tags), statuses: new Set(), props: {} })
+     return terrains.filter((t) => matchSelector(s, view(t.id, t.tags))).map((t) => t.id)
+   }
+   const index = new OntologyIndex(onto)
+@@ -95,10 +95,11 @@ function siblings(sel: Selector, current: string, kind: string, onto: Ontology):
+   const leafTypes = Object.keys(onto.types)
+     .filter((id) => id !== current && !Object.keys(onto.types).some((o) => o.startsWith(id + '/')))
+     .sort()
++  const root = current.split('/')[0]
+   const fits = leafTypes.filter((id) => {
+     const r = index.resolve(id)
+-    if (r.kind !== kind) return false
+-    return matchSelector(s, { ref: { e: id }, kind: r.kind, type: id, tags: new Set(r.tags), statuses: new Set(), props: r.props, isPlayer: false })
++    if (id.split('/')[0] !== root) return false
++    return matchSelector(s, { ref: { e: id }, type: id, tags: new Set(r.tags), statuses: new Set(), props: r.props })
+   })
+   // prefer an instance from another branch: that is what tests the class, not the family
+   return [...fits.filter((id) => !isA(id, parent)), ...fits.filter((id) => isA(id, parent))]
+@@ -130,7 +131,7 @@ export function deriveTests(patch: Patch, req: ModRequest, lib: RuleLibrary, ont
+       const tile = key.startsWith('tile:') ? key.slice(5).split(',').map(Number) : undefined
+       const ent = tile ? undefined : req.scenario.entities.find((e) => e.key === key)
+       if (!tile && !ent) return a // a resident host: one of a kind
+-      const others = tile ? siblings(r.host!, req.scenario.terrain![tile[1]][tile[0]], 'tile', cand.onto) : siblings(r.host!, ent!.type, new OntologyIndex(cand.onto).resolve(ent!.type).kind, cand.onto)
++      const others = tile ? siblings(r.host!, req.scenario.terrain![tile[1]][tile[0]], true, cand.onto) : siblings(r.host!, ent!.type, false, cand.onto)
+       const swap = (other: string): Scenario => {
+         const sc: Scenario = structuredClone(req.scenario)
+         if (tile) sc.terrain![tile[1]][tile[0]] = other
+diff --git a/packages/modder/src/fixes.ts b/packages/modder/src/fixes.ts
+index 046d30d2..60108aea 100644
+--- a/packages/modder/src/fixes.ts
++++ b/packages/modder/src/fixes.ts
+@@ -3,7 +3,7 @@
+ // the latency bench, every malformed first answer had a correct rule inside the wrong wrapper.
+ // Each fix is recorded on the attempt, so the episode shows what was changed and why.
+ 
+-import { PRIMITIVES, type Artifact, type Cond, type Effect, type ModRequest, type Ontology, type Patch, type Rule, type Selector, type Tree, type ValidationResult } from '@lsw/engine'
++import { PRIMITIVES, selectByType, type Artifact, type Cond, type Effect, type ModRequest, type Ontology, type Patch, type Rule, type Selector, type Tree, type ValidationResult } from '@lsw/engine'
+ 
+ const looksLikeRule = (x: Record<string, unknown>) => typeof x.on === 'string' && (!!x.tree || Array.isArray(x.do))
+ 
+@@ -48,6 +48,13 @@ export function normalizePatch(x: unknown): { patch?: Patch; fixes: string[] } {
+     }
+     artifacts.push(a as unknown as Artifact) // let the validator say what is wrong with it
+   }
++  // there are no kinds (world-model.md §4.1): a selector naming one selects by that root type
++  for (const a of artifacts) {
++    if (a?.kind !== 'rule' || !a.rule) continue
++    const before = JSON.stringify(a.rule)
++    selectByType(a.rule)
++    if (JSON.stringify(a.rule) !== before) fixes.push(`rule "${a.rule.id}" selected by kind: now by its root type`)
++  }
+   return { patch: { ...(o as object), artifacts } as Patch, fixes }
+ }
+ 
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index 45e63308..8199571f 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -79,7 +79,7 @@ export function designUser(req: ModRequest, recall: Recall, brief?: string, adde
+   if (brief) out.push('', brief)
+   if (added && (added.types.length || added.statuses.length)) {
+     out.push('', '# Types and statuses added by patches (beyond the ModSpec; use them like any other)')
+-    for (const t of added.types) out.push(`- type ${JSON.stringify({ id: t.id, kind: t.kind, tags: t.tags ?? [], name: t.name })}`)
++    for (const t of added.types) out.push(`- type ${JSON.stringify({ id: t.id, tags: t.tags ?? [], name: t.name })}`)
+     for (const s of added.statuses) out.push(`- status ${JSON.stringify({ id: s.id, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })}`)
+   }
+   out.push('', '# Your skills (read one with read_skill)')
+@@ -268,7 +268,7 @@ export function createUser(creations: Creation[]): string {
+     '# Create',
+     `The world is making ${creations.length === 1 ? 'a new thing' : 'new things'}: ${creations.map((c) => `${c.id} (${c.name.en} / ${c.name.zh})`).join(', ')}.`,
+     'Write the patch with, for each, a type artifact beside your rule(s):',
+-    '{"kind": "type", "type": {"id": "<parent>/<snake_case>", "kind": "item|fixture|actor", "name": {"en": "...", "zh": "..."}, "tags": ["only what it adds to its parent"], "props": {}}}',
++    '{"kind": "type", "type": {"id": "<parent>/<snake_case>", "name": {"en": "...", "zh": "..."}, "tags": ["only what it adds to its parent"], "props": {}}}',
+     '- The parent must exist; the new type inherits its tags and its rules, so choose the parent whose behaviour fits (an ingot under item/material, a dish under item/food).',
+     '- Its name is what a player would call it, in both languages; it must not be another name for a thing the world has.',
+     '- Do not draw it: an artist draws its icon next.',
+diff --git a/packages/modder/src/signature.ts b/packages/modder/src/signature.ts
+index f97c4eeb..26162cb0 100644
+--- a/packages/modder/src/signature.ts
++++ b/packages/modder/src/signature.ts
+@@ -23,7 +23,6 @@ function roleTerms(role: string, e: EntityInfo | undefined): string[] {
+     const parts = t.split('/')
+     for (let i = 1; i <= parts.length; i++) out.add(`${role}:${parts.slice(0, i).join('/')}`)
+   }
+-  out.add(`${role}:kind:${e.kind}`)
+   for (const t of e.tags ?? []) out.add(`${role}#${t}`)
+   for (const s of e.statuses ?? []) out.add(`${role}!${s}`)
+   return [...out]
+diff --git a/packages/modder/src/tools.ts b/packages/modder/src/tools.ts
+index e713e4e8..76005068 100644
+--- a/packages/modder/src/tools.ts
++++ b/packages/modder/src/tools.ts
+@@ -102,7 +102,7 @@ export function buildTools(ctx: ToolContext, allowed: string[]): Tool[] {
+           if (prefix && !isA(id, prefix)) continue
+           const r = index.resolve(id)
+           if (tag && !r.tags.includes(tag)) continue
+-          out.push(`${id} [${r.kind}] ${r.tags.join(',')}`)
++          out.push(`${id} ${r.tags.join(',')}`)
+         }
+         if (!out.length) return '(no type matches)'
+         return out.slice(0, 80).join('\n') + (out.length > 80 ? `\n… ${out.length - 80} more` : '')
+@@ -110,17 +110,17 @@ export function buildTools(ctx: ToolContext, allowed: string[]): Tool[] {
+     },
+     {
+       name: 'get_type',
+-      description: 'Resolve one type: its ancestor chain, kind, all tags (inherited) and default props.',
++      description: 'Resolve one type: its ancestor chain, all tags (inherited) and default props.',
+       parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+       run: (a) => {
+         const id = str(a.id)
+         if (id.startsWith('tile/')) {
+           const t = ctx.ontology.terrains[id.slice(5)]
+-          return t ? JSON.stringify({ kind: 'tile', ...t, id }) : `(no terrain "${id.slice(5)}")`
++          return t ? JSON.stringify({ ...t, id }) : `(no terrain "${id.slice(5)}")`
+         }
+         if (!(id in ctx.ontology.types)) return `(no type "${id}")`
+         const r = index.resolve(id)
+-        return JSON.stringify({ id, kind: r.kind, chain: r.chain, tags: r.tags, props: r.props, name: r.name ? textOf(r.name) : undefined })
++        return JSON.stringify({ id, chain: r.chain, tags: r.tags, props: r.props, name: r.name ? textOf(r.name) : undefined })
+       },
+     },
+     {
+diff --git a/packages/tools/src/coverage.ts b/packages/tools/src/coverage.ts
+index 337466ad..b40f0eb4 100644
+--- a/packages/tools/src/coverage.ts
++++ b/packages/tools/src/coverage.ts
+@@ -101,7 +101,7 @@ export function targets(onto: Ontology): Target[] {
+   const place = (id: string, type: string, statuses: string[] = [], tags: string[] = []) =>
+     out.push({ id, scenario: (sc) => (sc.entities.push({ key: 'target', type, ...FRONT, statuses, tags }), 'target') })
+ 
+-  const fixtures = Object.keys(onto.types).filter((id) => onto.types[id].kind === 'fixture')
++  const fixtures = Object.keys(onto.types).filter((id) => id === 'fixture' || id.startsWith('fixture/'))
+   for (const type of fixtures.filter((id) => !fixtures.some((o) => o.startsWith(id + '/')))) {
+     const tags = tagsOf(onto, type)
+     place(type, type)
+@@ -179,10 +179,10 @@ export function sweep(onto: Ontology = buildOntology(), rules: Rule[] = BASE_RUL
+ 
+ const zero = (): Tally => ({ specific: 0, generic: 0, undefined: 0 })
+ 
+-/** True when a selector picks a thing out by what it is for, not merely by kind or material. */
++/** True when a selector picks a thing out by what it is for, not merely by a root type (actor, item, fixture, tile) or material. */
+ function purposeful(sel: Selector | undefined): boolean {
+   if (!sel) return false
+-  return !!sel.type || !!sel.id || (sel.tags ?? []).some((t) => !MATERIAL_TAGS.has(t))
++  return !!sel.type?.includes('/') || !!sel.id || (sel.tags ?? []).some((t) => !MATERIAL_TAGS.has(t))
+ }
+ 
+ /** The selectors a condition singles things out by: `is` patterns and what it counts. */
+@@ -208,7 +208,7 @@ function summarize(cells: Cell[], fired: { cell: Cell; rules: string[] }[], onto
+   const index = new OntologyIndex(onto)
+   const view = (type: string): View => {
+     const r = index.resolve(type)
+-    return { ref: { e: type }, kind: r.kind, type, tags: new Set(r.tags), statuses: new Set<string>(), props: r.props, isPlayer: false }
++    return { ref: { e: type }, type, tags: new Set(r.tags), statuses: new Set<string>(), props: r.props }
+   }
+   const fits = (sel: Selector, v: View) => matchSelector({ ...sel, status: undefined, notStatus: undefined, props: undefined }, v)
+   const totals = zero()

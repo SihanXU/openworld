@@ -1,0 +1,59 @@
+{
+ "map": "abbey.hall",
+ "name": "The Chapter Hall",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   21,
+   32
+  ],
+  "height": [
+   15,
+   25
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "item/document/letter",
+   "name": "Letter",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/table",
+   "name": "table",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/chair",
+   "name": "chair",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/brazier",
+   "name": "brazier",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/bookshelf",
+   "name": "bookshelf",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 51
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 28
+  }
+ ]
+}

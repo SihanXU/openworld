@@ -1,0 +1,22 @@
+{
+ "id": "combat-come-to--companion-fairy",
+ "track": "rule",
+ "system": "combat",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+ "tags": [
+  "spec",
+  "time/timer",
+  "actor/companion",
+  "play"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

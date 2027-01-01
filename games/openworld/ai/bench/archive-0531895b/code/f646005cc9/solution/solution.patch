@@ -1,0 +1,301 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index df829b17..cc590cf0 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -282,13 +282,13 @@ let startingFrom: SaveData | undefined
+ let quietSave = false
+ 
+ const cover = new Cover(WORLD, {
+-  start: async (s, data, difficulty) => {
++  start: async (s, data, game) => {
+     slot = s
+     startingFrom = data?.save
+     quietSave = true
+     const library = await kvGet<LibraryData>('library')
+     const base = new URL(`${import.meta.env.BASE_URL}${WORLD}/`, location.href).href
+-    send({ t: 'init', base, save: data?.save, library, modder: MODDER, difficulty })
++    send({ t: 'init', base, save: data?.save, library, modder: MODDER, difficulty: game?.difficulty, start: game?.start })
+   },
+   toggleLocale: () => {
+     locale.set(locale.value === 'en' ? 'zh' : 'en')
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index 13452c20..f8884c18 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -6,7 +6,7 @@ import type { Aim, Difficulty, Dir, Frame, Key, LibraryData, MapData, ModSpec, P
+ export type Tile = Aim
+ 
+ export type ToWorker =
+-  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string; /** a new game's difficulty */ difficulty?: Difficulty }
++  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string }
+   /** The one at the keys, fallen, rises again: where they fell, or at home (the death screen). */
+   | { t: 'respawn'; home: boolean }
+   /** Hold a direction (null: stop); `walk`: Shift, slower than the default run. */
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 407f9f5e..7e6fbd35 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -391,6 +391,8 @@ export class WorldScene extends Phaser.Scene {
+     const unknown = ks.length > 0 && ks.every((v) => v!.unknown)
+     this.focus.clear()
+     if (f.scene || !f.keys) return
++    // past the map's edge there is nothing to aim at (an edge that leads nowhere: the tutorial's)
++    if (this.base && (tx < 0 || ty < 0 || tx >= this.base.width || ty >= this.base.height)) return
+     // the whole of a target that covers more than its cell (a place of the overworld: its block)
+     const [rx, ry, rw, rh] = k?.rect ?? [tx, ty, 1, 1]
+     this.focus.lineStyle(1, unknown ? 0xf0b85a : 0xffffff, 0.6).strokeRoundedRect(rx * T + 0.5, ry * T + 0.5, rw * T - 1, rh * T - 1, 2)
+diff --git a/packages/client/src/ui/cover.ts b/packages/client/src/ui/cover.ts
+index b7d74af7..fd044ddc 100644
+--- a/packages/client/src/ui/cover.ts
++++ b/packages/client/src/ui/cover.ts
+@@ -46,9 +46,15 @@ function pines(): string {
+   return out
+ }
+ 
++/** How a new game begins: its difficulty, and where (a start of the world's other than its first: the tutorial skipped). */
++export interface NewGame {
++  difficulty: Difficulty
++  start?: string
++}
++
+ export interface CoverHandlers {
+-  /** Start a slot: from its save, or a new game in it at a difficulty (any save there is overwritten). */
+-  start(slot: Slot, data: SlotData | undefined, difficulty?: Difficulty): void
++  /** Start a slot: from its save, or a new game in it (any save there is overwritten). */
++  start(slot: Slot, data: SlotData | undefined, game?: NewGame): void
+   toggleLocale(): void
+ }
+ 
+@@ -57,6 +63,8 @@ export class Cover {
+   private panel: 'new' | 'load' | 'help' | undefined
+   /** The difficulty a new game starts at (Minecraft's choice): normal unless chosen. */
+   private difficulty: Difficulty = 'normal'
++  /** Whether a new game begins with the tutorial (else at the foot of the mountain: the world's start `skip`). */
++  private tutorial = true
+ 
+   constructor(
+     private world: string,
+@@ -106,7 +114,7 @@ export class Cover {
+         <div class="cv-main">
+           <div class="cv-kicker">${zh ? '一个规则即代码的世界' : 'A world whose rules are code'}</div>
+           <h1 class="cv-title">OpenWorld</h1>
+-          <div class="cv-sub">${zh ? '从云顶台地出发。这个世界从没见过的事，它会学会，并且记住。' : 'Set out from Cloudtop. What the world has never seen, it learns — and remembers.'}</div>
++          <div class="cv-sub">${zh ? '这个世界从没见过的事，它会学会，并且记住。' : 'What the world has never seen, it learns — and remembers.'}</div>
+           <div class="cv-menu">
+             ${latest ? `<button class="cv-btn primary" id="cvContinue">${t('cvContinue')}<small>${esc(this.line(this.slots[latest - 1]!.summary))}</small></button>` : ''}
+             <button class="cv-btn${latest ? '' : ' primary'}" id="cvNew">${t('newGame')}</button>
+@@ -164,12 +172,19 @@ export class Cover {
+       ['hardcore', zh ? '极限' : 'Hardcore', zh ? '只有一条命' : 'one life'],
+     ]
+     const pick = this.panel === 'new' ? `<div class="cv-diff">${levels.map(([id, name, note]) => `<button class="cv-btn small${this.difficulty === id ? ' primary' : ''}" data-diff="${id}">${name}<small>${note}</small></button>`).join('')}</div>` : ''
+-    return head + pick + `<div class="cv-slots">${cards}</div><div class="cv-note muted">${t('cvNote')}</div>`
++    // the tutorial, or not: then the game begins at the foot of the mountain
++    const ways: [boolean, string, string][] = [
++      [true, zh ? '新手教程' : 'Tutorial', zh ? '从头学起' : 'learn the ropes first'],
++      [false, zh ? '跳过教程' : 'Skip the tutorial', zh ? '直接从山脚开始' : 'begin at the foot of the mountain'],
++    ]
++    const way = this.panel === 'new' ? `<div class="cv-diff">${ways.map(([on, name, note]) => `<button class="cv-btn small${this.tutorial === on ? ' primary' : ''}" data-tutorial="${on}">${name}<small>${note}</small></button>`).join('')}</div>` : ''
++    return head + pick + way + `<div class="cv-slots">${cards}</div><div class="cv-note muted">${t('cvNote')}</div>`
+   }
+ 
+   private wirePanel(): void {
+     $('#cvClose').onclick = () => ((this.panel = undefined), this.render())
+     document.querySelectorAll<HTMLButtonElement>('#intro [data-diff]').forEach((b) => (b.onclick = () => ((this.difficulty = b.dataset.diff as Difficulty), this.render())))
++    document.querySelectorAll<HTMLButtonElement>('#intro [data-tutorial]').forEach((b) => (b.onclick = () => ((this.tutorial = b.dataset.tutorial === 'true'), this.render())))
+     document.querySelectorAll<HTMLButtonElement>('#intro [data-act]').forEach((b) => {
+       const slot = Number(b.dataset.slot) as Slot
+       const d = this.slots[slot - 1]
+@@ -181,7 +196,7 @@ export class Cover {
+           case 'new':
+             if (d && !confirm(t('cvConfirmOverwrite').replace('{n}', String(slot)))) return
+             this.busy()
+-            return this.on.start(slot, undefined, this.difficulty)
++            return this.on.start(slot, undefined, { difficulty: this.difficulty, ...(!this.tutorial && { start: 'skip' }) })
+           case 'export':
+             if (d) exportSlot(this.world, slot, d)
+             return
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index d12dca14..3a567133 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -407,7 +407,7 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+     }
+     for (const id of game.engine.world.state.loadedMaps) if (id !== here) delete game.engine.world.state.maps[id]
+   } else {
+-    game = Game.create(index, ontology, lib)
++    game = Game.create(index, ontology, lib, init.start)
+     // a new game is already the world as it is now: no migration is due (the author's, on creating it)
+     const w = game.engine.world
+     game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact('game.difficulty', init.difficulty ?? 'normal')))
+diff --git a/packages/content/src/prologue.ts b/packages/content/src/prologue.ts
+index f0fc7422..bc8cf348 100644
+--- a/packages/content/src/prologue.ts
++++ b/packages/content/src/prologue.ts
+@@ -11,6 +11,9 @@ const L = (en: string, zh: string): Text => ({ en, zh })
+ /** The stage at which the prologue is over (the player has reached the Ford). */
+ export const PROLOGUE_DONE = 10
+ 
++/** The stage a game that skips the tutorial begins at: at the foot of the mountain, before the seal stone. */
++export const PROLOGUE_AT_FOOT = 8
++
+ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
+   1: { title: L('Follow Pip', '跟着小啾'), hint: L('WASD or the arrows move you (Shift walks). Out of the shelter.', 'WASD 或方向键移动（按住 Shift 慢走）。先走出小屋。') },
+   2: { title: L('Find something to eat', '找点吃的'), hint: L('F picks up what lies in front of you. Hold it (1–0) and left click yourself to eat.', 'F 捡起面前的东西。用 1–0 拿在手上，左键点自己就能吃。') },
+@@ -83,12 +86,12 @@ export const PROLOGUE_BEATS: StepDef[] = [
+   },
+   {
+     id: 'relic',
+-    when: at(8, { map: 'foot', region: 'relic' }),
++    when: at(PROLOGUE_AT_FOOT, { map: 'foot', region: 'relic' }),
+     say: L('Try anything on it: use what you hold, put something on it, strike it. Whatever you do, the world learns.', '对它做点什么吧：用手里的东西、放点东西上去、打它一下。不管你做什么，世界都会学着回应。'),
+   },
+   {
+     id: 'tried',
+-    when: at(8, { facts: { 'world.experiments': { gte: 1 } } }),
++    when: at(PROLOGUE_AT_FOOT, { facts: { 'world.experiments': { gte: 1 } } }),
+     props: { prologue: 9 },
+     say: L('Did you see? The world answers what it has never seen. What it learns is kept in the Threadbook — J. Now, down to the Ford!', '看到了吗？世界会回应它从没见过的事。它学会的都记在织线簿里——按 J。走吧，下山去渡口！'),
+   },
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 19d41341..79affdb4 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -23,6 +23,12 @@ export interface MapMeta {
+   at?: { x: number; y: number }
+ }
+ 
++/** A place a new game may begin, and what the player is there (the story's stage they begin at). */
++export interface StartDef {
++  at: Pos
++  props?: Record<string, PropValue>
++}
++
+ /** The generated world's global index (the per-map chunks are fetched lazily). */
+ export interface WorldIndex {
+   name: Text
+@@ -30,6 +36,8 @@ export interface WorldIndex {
+   version: string
+   seed: number
+   start: Pos
++  /** Other places a new game may begin, by name (a tutorial skipped); `start` is the default. */
++  starts?: Record<string, StartDef>
+   /** The hour of day 1 a new game begins at (default 06:00). */
+   startHour?: number
+   maps: MapMeta[]
+@@ -75,7 +83,11 @@ export class Game {
+     engine.controls.magnetic = true
+   }
+ 
+-  static create(index: WorldIndex, ontology: Ontology, library: RuleLibrary): Game {
++  /** A new game, at the world's start or at one of its other starts (`start`, a name in `index.starts`). */
++  static create(index: WorldIndex, ontology: Ontology, library: RuleLibrary, start?: string): Game {
++    const from = start ? index.starts?.[start] : undefined
++    if (start && !from) throw new Error(`no start ${start}`)
++    const at = from?.at ?? index.start
+     const state: WorldState = {
+       tick: (((index.startHour ?? START_HOUR) - START_HOUR + 24) % 24) * TICKS_PER_HOUR,
+       seed: index.seed,
+@@ -85,16 +97,18 @@ export class Game {
+       maps: {},
+       loadedMaps: [],
+       counter: 0,
+-      spawn: index.start,
++      spawn: at,
+     }
+     const eng = new Engine(state, ontology, library)
+     for (const m of index.maps) eng.graph[m.id] = m.portals
+     eng.ensureResidents()
+     eng.author(() => {
+-      eng.world.add(structuredClone(index.player))
++      const player = structuredClone(index.player)
++      if (from?.props) player.props = { ...player.props, ...structuredClone(from.props) }
++      eng.world.add(player)
+       for (const n of index.npcs) addTree(eng, n)
+       // companions start beside the start, following the player (companion.ts)
+-      for (const c of index.companions ?? []) eng.world.add({ ...structuredClone(c), place: { on: 'tile', map: index.start.map, x: index.start.x - 1, y: index.start.y }, props: { ...c.props, companion: index.player.id } })
++      for (const c of index.companions ?? []) eng.world.add({ ...structuredClone(c), place: { on: 'tile', map: at.map, x: at.x - 1, y: at.y }, props: { ...c.props, companion: index.player.id } })
+     })
+     loadContent(eng, index)
+     return new Game(eng)
+diff --git a/packages/tools/src/demo/prologue.ts b/packages/tools/src/demo/prologue.ts
+index 683c1acf..0044b6d7 100644
+--- a/packages/tools/src/demo/prologue.ts
++++ b/packages/tools/src/demo/prologue.ts
+@@ -120,3 +120,26 @@ export function buildFoot(): MapBuilder {
+   m.appear = GROUND_YIELD
+   return m
+ }
++
++// =================================================================== the tutorial
++
++/** The tutorial plot: where a new game begins unless the player skips it (then: the Mountain Foot). */
++export const TUTORIAL = {
++  size: [20, 14],
++  spawn: [10, 7],
++  /** where a game that skips the tutorial begins: the trail coming down onto the foot */
++  skip: [20, 3],
++} as const
++
++/**
++ * The tutorial: an empty plot of grass and nothing else, with no way out — it lies on no cell of
++ * the overworld and has no portal, so its edges are the world's edge. Nothing appears on it and
++ * nothing comes out of its dark.
++ */
++export function buildTutorial(): MapBuilder {
++  const [w, h] = TUTORIAL.size
++  const m = new MapBuilder('tutorial', L('Tutorial', '新手教程'), 'wild', w, h, 'grass', 'Village', 'outdoor', 'frostfang')
++  m.zone = 'peaceful'
++  m.anchors.spawn = [TUTORIAL.spawn[0], TUTORIAL.spawn[1]]
++  return m
++}
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index f7274e7d..dcb2d9fe 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -10,14 +10,14 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+ import { dirname, join, resolve } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { tickAt, type AiData, type Entity, type MapMeta, type Pos, type StepDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@lsw/engine'
+-import { BOSSES, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, type RawChunk } from '@lsw/content'
++import { BOSSES, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_AT_FOOT, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, type RawChunk } from '@lsw/content'
+ import { CATALOG } from '../../../client/src/assets/catalog.ts'
+ import { MapBuilder, itemOf, linkEdge, reseed, rng } from './builder.ts'
+ import { GROUND_YIELD, appears, clump, lay } from './kit.ts'
+ import { plantGarden } from './garden.ts'
+ import { EAST_ROAD, EMBERFALL, LAIR, MINE, PASS, buildEastRoad, buildEmberfall, buildLair, buildMine, buildPass } from './quest/maps.ts'
+ import { QUEST_SCENES } from './quest/scenes.ts'
+-import { PAT, PROLOGUE, buildFoot, buildSlope, buildSummit } from './prologue.ts'
++import { PROLOGUE, TUTORIAL, buildFoot, buildSlope, buildSummit, buildTutorial } from './prologue.ts'
+ import { BARROW, HOLLOW, buildBarrow, buildHollow } from './hollow.ts'
+ import type { PersonDef, Slot } from './person.ts'
+ import { buildOverworld, placeCells, siteOf } from './overworld.ts'
+@@ -549,12 +549,15 @@ export function buildFord(): FordWorld {
+   const slope = buildSlope()
+   reseed(4252)
+   const foot = buildFoot()
++  foot.anchors.skip = [TUTORIAL.skip[0], TUTORIAL.skip[1]]
++  // the tutorial: a plot of its own, linked to nothing
++  const tutorial = buildTutorial()
+   linkEdge(summit, row(summit, summit.h - 1, PROLOGUE.summitSouth), [0, -1], slope, row(slope, 0, PROLOGUE.slopeNorth), [0, 1])
+   linkEdge(slope, row(slope, slope.h - 1, PROLOGUE.slopeSouth), [0, -1], foot, row(foot, 0, PROLOGUE.footNorth), [0, 1])
+   linkEdge(foot, row(foot, foot.h - 1, PROLOGUE.footSouth), [0, -1], m, row(m, 0, PROLOGUE.fordNorth), [0, 1])
+   // towns and camps are peaceful: nothing comes out of the dark there (nightspawn.ts); everywhere else is a combat zone
+   for (const b of [m, meadow, ember, summit]) b.zone = 'peaceful'
+-  const builders = [m, meadow, pasture, forest, hollow, barrow, road, ember, mine, pass, lair, summit, slope, foot]
++  const builders = [m, meadow, pasture, forest, hollow, barrow, road, ember, mine, pass, lair, summit, slope, foot, tutorial]
+   const at = placeMaps(builders, m)
+   for (const b of builders)
+     for (const [name, [x, y]] of Object.entries(b.anchors)) {
+@@ -593,8 +596,10 @@ export function buildFord(): FordWorld {
+     name: L('The Ford', '渡口'),
+     version: VERSION,
+     seed: 4242,
+-    // a new game begins on the mountain (docs/prologue.md)
+-    start: { map: summit.id, x: PAT.spawn[0], y: PAT.spawn[1] },
++    // a new game begins in the tutorial; one that skips it, at the foot of the mountain before the
++    // seal stone (docs/prologue.md)
++    start: { map: tutorial.id, x: TUTORIAL.spawn[0], y: TUTORIAL.spawn[1] },
++    starts: { skip: { at: { map: foot.id, x: TUTORIAL.skip[0], y: TUTORIAL.skip[1] }, props: { prologue: PROLOGUE_AT_FOOT } } },
+     startHour: START_HOUR,
+     maps: [...builders.map((b, i) => metaOf(b, chunks[i])), { id: overworld.map.id, name: overworld.map.name, kind: overworld.map.kind, region: overworld.map.region, width: overworld.map.width, height: overworld.map.height, portals: [], npcs: 0, items: 0 }],
+     npcs,

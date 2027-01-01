@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "item/seed/acorn",
+   "target": "tile:grass",
+   "verb": "use",
+   "rule": "farm/plant-acorn",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/seed/acorn",
+   "target": "tile:dirt",
+   "verb": "use",
+   "rule": "farm/plant-acorn",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/seed/acorn",
+   "target": "tile:sand",
+   "verb": "use",
+   "rule": "farm/plant-acorn",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "farm/plant-acorn"
+}

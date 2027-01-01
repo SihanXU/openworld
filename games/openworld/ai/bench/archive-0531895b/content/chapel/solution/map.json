@@ -1,0 +1,47 @@
+{
+ "map": {
+  "id": "chapel",
+  "name": {"en":"Chapel of the First Dawn","zh":"初晓礼拜堂"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 21,
+  "height": 21,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "temple",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVXXXXXXXVVVVVVVVV",
+   "VVVVVXFFFFFXVVVVVVVVV",
+   "VVXXXXFFFFFXXXXXXXXXV",
+   "VVXFFFFFFFFFFFXFFFFXV",
+   "VVXFFFFFFFFFFFXFFFFXV",
+   "VVXFFFFFFFFFFFFFFFFXV",
+   "VVXFFFFFFFFFFFXFFFFXV",
+   "VVXFFFFFFF....XFFFFXV",
+   "VVXFFFFFF.....XXXXXXV",
+   "VVXFFFFFFF....XVVVVVV",
+   "VVXFFFFFF.....XVVVVVV",
+   "VVXFFFFFFF....XVVVVVV",
+   "VVXXXXXFFFXXXXXVVVVVV",
+   "VVVVVVXXDXXVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"chapel~1","type":"fixture/sacred/altar/hearth","name":{"en":"The first hearth","zh":"最初的火坛"},"place":{"on":"tile","map":"chapel","x":8,"y":8}},
+  {"id":"chapel~2","type":"fixture/light/candles","place":{"on":"tile","map":"chapel","x":6,"y":8}},
+  {"id":"chapel~3","type":"fixture/light/candles","place":{"on":"tile","map":"chapel","x":10,"y":8}},
+  {"id":"chapel~4","type":"fixture/furniture/pew/old","place":{"on":"tile","map":"chapel","x":5,"y":12}},
+  {"id":"chapel~5","type":"fixture/furniture/pew/old","place":{"on":"tile","map":"chapel","x":5,"y":14}},
+  {"id":"chapel~6","type":"fixture/furniture/pew/old","place":{"on":"tile","map":"chapel","x":11,"y":12}},
+  {"id":"chapel~7","type":"fixture/nature/boulder","name":{"en":"A fallen stone","zh":"坠落的石块"},"place":{"on":"tile","map":"chapel","x":12,"y":15}},
+  {"id":"chapel~c8","type":"actor/creature/beast/bat","place":{"on":"tile","map":"chapel","x":8,"y":13}}
+ ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Sit on {target}",
+    "zh": "坐在{target}上"
+  },
+  "doc": "A hand on a seat asks the actor to sit at it; the native posture checks the source cell and ends when the actor moves.",
+  "host": {
+    "type": "fixture/furniture/bench"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "emit",
+        "impulse": "settle",
+        "to": "actor",
+        "params": {
+          "pose": "sit"
+        }
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

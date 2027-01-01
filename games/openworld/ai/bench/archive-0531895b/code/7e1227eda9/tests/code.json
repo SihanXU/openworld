@@ -1,0 +1,19 @@
+{
+ "tests": [
+  "packages/ai/test/gate.test.ts",
+  "packages/ai/test/repo.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/ai/test/gate.test.ts::the gate a turn ended twice frees one place, once",
+  "packages/ai/test/gate.test.ts::the gate never lets more in than its limit: a turn that ends goes to the one waiting, not to one arriving then",
+  "packages/ai/test/gate.test.ts::the gate wakes the waiting by priority: live (0) before offline (1)",
+  "packages/ai/test/repo.test.ts::a world task as a repository a dry modder (a trial run, detect.ts) judges the repository's answer and keeps nothing"
+ ],
+ "PASS_TO_PASS": [
+  "packages/ai/test/repo.test.ts::a world task as a repository an agent that tries to write into the real repository cannot",
+  "packages/ai/test/repo.test.ts::a world task as a repository lays the world out as files, and turns what the agent added into a patch",
+  "packages/ai/test/repo.test.ts::a world task as a repository runs the validator as the repository's tests",
+  "packages/ai/test/repo.test.ts::a world task as a repository the offline modder works the request as a repository and commits what it wrote"
+ ]
+}

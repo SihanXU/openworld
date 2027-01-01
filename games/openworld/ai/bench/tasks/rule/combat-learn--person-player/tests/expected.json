@@ -1,0 +1,429 @@
+{
+ "heldOut": "combat/learn",
+ "cases": [
+  {
+   "id": "1",
+   "said": "you is sent notify (faith) from high altar",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "carpet_royal",
+      "carpet_royal",
+      "floor_stone",
+      "floor_stone"
+     ],
+     [
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "carpet_royal",
+      "carpet_royal",
+      "floor_stone",
+      "floor_stone"
+     ],
+     [
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "carpet_royal",
+      "carpet_royal",
+      "floor_stone",
+      "floor_stone"
+     ],
+     [
+      "marble",
+      "marble",
+      "marble",
+      "carpet_royal",
+      "carpet_royal",
+      "marble",
+      "marble"
+     ],
+     [
+      "marble",
+      "marble",
+      "marble",
+      "carpet_royal",
+      "carpet_royal",
+      "marble",
+      "marble"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "statuses": [
+       "hungry"
+      ],
+      "props": {
+       "hp": 21,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 11,
+       "visited.summit": 1,
+       "visited.lair": 1,
+       "visited.whiteveil.church": 1
+      }
+     },
+     {
+      "key": "source",
+      "type": "fixture/sacred/altar/high",
+      "x": 3,
+      "y": 2,
+      "tags": [
+       "readable"
+      ],
+      "statuses": [
+       "prayed"
+      ],
+      "props": {
+       "text": "A high altar of white stone. Carved round its foot, many figures in robes lie side by side with their faces covered. Over them: THEY WERE TOLD TO REST YET A LITTLE WHILE.",
+       "text_zh": "一座白石砌的高祭坛。坛脚四周刻着许多穿袍子的人，脸盖着，并排躺着。他们上方刻着：他们被吩咐再安息片时。"
+      }
+     },
+     {
+      "key": "n1",
+      "type": "fixture/light/candelabrum",
+      "x": 1,
+      "y": 2,
+      "statuses": [
+       "lit"
+      ]
+     },
+     {
+      "key": "n2",
+      "type": "fixture/light/candelabrum",
+      "x": 6,
+      "y": 2,
+      "statuses": [
+       "lit"
+      ]
+     },
+     {
+      "key": "n3",
+      "type": "fixture/sacred/statue/martyr",
+      "x": 0,
+      "y": 3
+     },
+     {
+      "key": "n4",
+      "type": "actor/companion/fairy",
+      "x": 5,
+      "y": 6,
+      "props": {
+       "companion": "player",
+       "hp": 5
+      }
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/notify",
+     "params": {
+      "what": "faith",
+      "delta": 4
+     },
+     "actor": "actor",
+     "source": "source",
+     "host": "actor"
+    },
+    "cells": [
+     {
+      "x": 0,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 1,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 2,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 3,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/carpet_royal"
+     },
+     {
+      "x": 4,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/carpet_royal"
+     },
+     {
+      "x": 5,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 6,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "world.experiments": 5
+     }
+    }
+   },
+   "signature": [
+    "now | actor: faith = 4",
+    "later | actor: faith = 4"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "you is sent notify (faith) from altar",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone"
+     ],
+     [
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone"
+     ],
+     [
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone"
+     ],
+     [
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone"
+     ],
+     [
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone",
+      "floor_stone"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 3,
+      "statuses": [
+       "hungry"
+      ],
+      "props": {
+       "hp": 21,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 10,
+       "visited.summit": 1,
+       "visited.whiteveil": 1,
+       "visited.confluence": 1,
+       "home": "confluence~2e",
+       "visited.holiest": 1,
+       "visited.lair": 1,
+       "visited.holy.quarter-6.home-8": 1,
+       "visited.fairweight.chapel": 1
+      }
+     },
+     {
+      "key": "source",
+      "type": "fixture/sacred/altar",
+      "x": 4,
+      "y": 2,
+      "tags": [
+       "readable"
+      ],
+      "statuses": [
+       "prayed"
+      ],
+      "props": {
+       "text": "An altar of pale stone. Carved over it, a man standing in one pan of a scale, the other pan heaped with sheaves. The man's pan is the higher. Under it: HIS FLESH AT LAST WAS LIGHTER THAN SIN. BLESSED ARE THE LIGHT.",
+       "text_zh": "一座浅色石头砌的祭坛。上方刻着一个人站在一杆秤的一只盘里，另一只盘里堆满了麦捆。人站的那只盘子更高。底下刻着：其肉身终轻于罪。轻者有福。"
+      }
+     },
+     {
+      "key": "n1",
+      "type": "fixture/light/candles",
+      "x": 1,
+      "y": 2,
+      "statuses": [
+       "lit"
+      ]
+     },
+     {
+      "key": "n2",
+      "type": "actor/companion/fairy",
+      "x": 1,
+      "y": 3,
+      "props": {
+       "companion": "player",
+       "wear:ring": "carry.0",
+       "wear:body": "carry.101"
+      }
+     },
+     {
+      "key": "n3",
+      "type": "fixture/furniture/bench",
+      "x": 0,
+      "y": 5
+     },
+     {
+      "key": "n4",
+      "type": "fixture/furniture/bench",
+      "x": 6,
+      "y": 5
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/notify",
+     "params": {
+      "what": "faith",
+      "delta": 4
+     },
+     "actor": "actor",
+     "source": "source",
+     "host": "actor"
+    },
+    "cells": [
+     {
+      "x": 0,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 1,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 2,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 3,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 4,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 5,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     },
+     {
+      "x": 6,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/floor_stone"
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "world.experiments": 67,
+      "seen.rite": 6107,
+      "fin.rite": 1,
+      "fin.way": 1
+     }
+    }
+   },
+   "signature": [
+    "now | actor: faith = 4",
+    "later | actor: faith = 4"
+   ]
+  }
+ ]
+}

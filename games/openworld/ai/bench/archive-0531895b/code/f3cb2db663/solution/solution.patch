@@ -1,0 +1,394 @@
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index a81dd105..5646386c 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -91,7 +91,7 @@ export class Controls {
+       return front && { at: front }
+     }
+     if (at.stack?.[0]?.e === p.id) return { at: pos, pointed: true }
+-    if (this.reachable(at)) return { at: { map: pos.map, x: at.x, y: at.y }, stack: at.stack, pointed: true }
++    if (this.reachable(at)) return { at: { ...pos, x: at.x, y: at.y }, stack: at.stack, pointed: true }
+     // beyond every input's reach: step back along the line to the pointer until a spot is reached
+     const dx = at.x - pos.x
+     const dy = at.y - pos.y
+@@ -100,7 +100,7 @@ export class Controls {
+     const step = (v: number) => Math.sign(v) * Math.round(Math.abs(v))
+     for (let i = n - 1; i >= 1; i--) {
+       const spot = { x: pos.x + step((dx * i) / n), y: pos.y + step((dy * i) / n) }
+-      if (this.reachable(spot)) return { at: { map: pos.map, ...spot } }
++      if (this.reachable(spot)) return { at: { ...pos, ...spot } }
+     }
+     return { at: pos }
+   }
+@@ -111,7 +111,7 @@ export class Controls {
+     const pos = w.posOf(w.player)
+     if (!pos) return false
+     if (at.x === pos.x && at.y === pos.y) return true
+-    const here: Pos = { map: pos.map, x: at.x, y: at.y }
++    const here: Pos = { ...pos, x: at.x, y: at.y }
+     return (['hands', 'take', 'put', 'use'] as Key[]).some((k) => this.planAt(k, here, at.stack, 0))
+   }
+ 
+@@ -139,25 +139,25 @@ export class Controls {
+    */
+   layers(at: Pos, stack?: Ref[]): Ref[] {
+     const w = this.w
+-    const ok = (r: Ref) => w.posOf(w.get(r.e))?.map === at.map
++    const ok = (r: Ref) => { const p = w.refPos(r); return p?.map === at.map && (p.z ?? 0) === (at.z ?? 0) }
+     // a cell drawn at the point (a tree's canopy) is named by any of its ids: it is what makes it up on top
+     const cellOf = (r: Ref): Ref => {
+       const c = !w.get(r.e) && parseCellId(r.e)
+-      return c ? w.cellRef(c.map, c.x, c.y) : r
++      return c ? w.cellRef(c.map, c.x, c.y, c.z) : r
+     }
+     const sig = (r: Ref) => r.e
+     // what stands there, and what bigger stands beside it and covers it with its base (a tent, a place on the overworld)
+-    const es = [...w.entitiesAt(at.map, at.x, at.y), ...w.coveringAt(at.map, at.x, at.y)]
++    const es = [...w.entitiesAt(at.map, at.x, at.y, at.z), ...w.coveringAt(at.map, at.x, at.y, at.z)]
++    const cell = (e: Entity) => w.isTerrain(e) || w.spacesOf(e).includes('floor')
+     // in the order they are drawn: bodies over what can be carried, that over what it lies on
+     const bodies = es.filter((e) => w.isAgent(e))
+-    const loose = es.filter((e) => !w.isAgent(e) && w.isPortable(e)).reverse()
++    const loose = es.filter((e) => !w.isAgent(e) && w.isPortable(e) && !cell(e)).reverse()
+     // what stands there, then what makes up the cell, top first: what fills it, roots in it, the floor
+-    const cell = (e: Entity) => w.isTerrain(e)
+     const ground = es.filter((e) => !w.isAgent(e) && !w.isPortable(e) && !cell(e))
+     const made = es.filter(cell).sort((a, b) => w.cellRank(b) - w.cellRank(a))
+     const standing: Ref[] = [...bodies, ...loose, ...ground].map((e) => ({ e: e.id }))
+     // the view's cells of this very tile are its make-up, under what stands on it (they come last, below)
+-    const own = (r: Ref) => { const c = parseCellId(r.e); return !!c && c.map === at.map && c.x === at.x && c.y === at.y }
++    const own = (r: Ref) => { const e = w.get(r.e); const c = parseCellId(r.e) ?? (e && cell(e) ? w.posOf(e) : undefined); return !!c && c.map === at.map && c.x === at.x && c.y === at.y && (c.z ?? 0) === (at.z ?? 0) }
+     let out: Ref[] = stack ? [...stack.filter((r) => !own(r)).map(cellOf).filter(ok), ...standing] : standing
+     // a bird overhead is the last thing the keys meet (it is drawn on top, but rarely what is meant)
+     const aloft = (r: Ref) => 'e' in r && !!w.get(r.e) && w.hasTag(w.get(r.e)!, 'airborne')
+@@ -416,7 +416,7 @@ export class Controls {
+       if (slots.includes(k)) continue
+       const free = slots.indexOf(null)
+       if (free >= 0) slots[free] = k
+-      else if (here) for (const e of items) this.posture(e, { on: 'tile', map: here.map, x: here.x, y: here.y })
++      else if (here) for (const e of items) this.posture(e, { on: 'tile', ...here })
+     }
+     // the hand holds one of the selected stack (or nothing)
+     const want = slots[p.selected]
+@@ -499,7 +499,7 @@ export class Controls {
+     const keys = slots.filter((k): k is string => !!k).sort((a, b) => Number(!isTool(typeOf(a))) - Number(!isTool(typeOf(b))) || typeOf(a).localeCompare(typeOf(b)))
+     const held = p.selected !== undefined ? slots[p.selected] : null
+     this.stow()
+-    p.slots = [...keys, ...Array(SLOT_COUNT - keys.length).fill(null)]
++    p.slots = [...keys, ...Array(this.slotCount() - keys.length).fill(null)]
+     if (held) p.selected = Math.min(ROW - 1, p.slots.indexOf(held)) === p.slots.indexOf(held) ? p.slots.indexOf(held) : p.selected
+     this.sync()
+   }
+@@ -512,10 +512,10 @@ export class Controls {
+     const here = w.posOf(p)
+     if (!k || !here) return
+     const front = w.front(p)
+-    const to = front && w.inBounds(front.map, front.x, front.y) && w.passable(front.map, front.x, front.y) ? front : here
++    const to = front && w.inBounds(front.map, front.x, front.y) && !w.blocked(front.map, front.x, front.y, undefined, front.z) ? front : here
+     const items = this.carried().get(k) ?? []
+     // put on the cell: on what is on top of it there
+-    const onto = w.cellTop(to.map, to.x, to.y)
++    const onto = w.cellTop(to.map, to.x, to.y, to.z)
+     if (!onto) return
+     for (const e of all ? items : items.slice(0, 1)) if (!e.frozenBy) this.eng.act('put', p.id, { e: onto.id }, { instrument: { e: e.id } })
+     this.sync()
+@@ -625,7 +625,7 @@ export class Controls {
+     const reach = MAGNET + w.num(p, 'magnet')
+     for (let dy = -reach; dy <= reach; dy++)
+       for (let dx = -reach; dx <= reach; dx++)
+-        for (const e of w.entitiesAt(here.map, here.x + dx, here.y + dy)) {
++        for (const e of w.entitiesAt(here.map, here.x + dx, here.y + dy, here.z)) {
+           if (!e.dropped || e.frozenBy || !w.isPortable(e)) continue
+           const k = this.key(e)
+           if (!by.has(k)) {
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 10a7dffc..3e84ed0a 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -41,7 +41,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   topic: "topic {id, days?} — the story's only: something happened that people will talk about (default 4 days); it keeps topic.<id> (the day) and topic.<id>.days as its own props. Others notify the story",
+   scene: 'scene {id} — the story\'s only: play a scripted scene',
+   craft: 'craft {} — the host uses up what the act\'s recipe needs from what it carries and gets what it makes',
+-  grow: 'grow — the host\'s stage clock ran out (param status): it becomes what its stage says next and leaves what the stage yields; a condition the stage needs, unmet, makes it wait (world-model.md §6.5; the root of time/timer)',
++  grow: 'grow — the host\'s stage clock ran out (params status, at: its deadline): it becomes what its stage says next and leaves what the stage yields; a condition the stage needs, unmet, makes it wait (world-model.md §6.5; the root of time/timer)',
+   lightning: 'lightning {power} — the world\'s: a bolt seeks what stands tall near the player and emits element lightning to it',
+   ashore: 'ashore {} — the host gets out of where it cannot be, to the nearest free tile',
+   fallback: 'fallback {} — the story\'s: run the broken invariant\'s authored fallback',
+@@ -216,7 +216,8 @@ export class EffectRunner {
+           w.destroy(host)
+           return
+         }
+-        w.transform(host, into)
++        const at = ev.kind === 'time/timer' && typeof ev.params?.at === 'number' ? ev.params.at : w.state.tick
++        w.transform(host, into, at)
+         delete host.name
+         // a thing become another is whole as what it is now (a felled tree's stump, a regrown tree)
+         if (host.props?.hp !== undefined && w.onto.resolve(into).props.maxHp !== undefined) w.setProp(host, 'hp', undefined)
+@@ -526,16 +527,17 @@ export class EffectRunner {
+         const st = w.onto.resolve(host.type).stage
+         const clock = st?.clock ?? 'stage'
+         if (!st || ev.params?.status !== clock) return
++        const at = typeof ev.params?.at === 'number' ? ev.params.at : w.state.tick
+         if (st.needs && !evalCond(st.needs, rolesOf(ev, w), w, ev)) {
+           // not yet (no light, someone standing on it): it waits, and looks again
+-          w.setStatus({ e: host.id }, clock, w.state.tick + (st.wait ?? st.lasts ?? TICKS_PER_HOUR))
++          w.setStatus({ e: host.id }, clock, at + (st.wait ?? st.lasts ?? TICKS_PER_HOUR))
+           return
+         }
+         for (const y of st.yields ?? []) this.apply({ op: 'spawn', type: y.type, at: 'tileOf:host', count: y.count ?? 1, still: true }, ev)
+         if (st.fx) this.apply({ op: 'vfx', fx: st.fx, at: 'tileOf:host' }, ev)
+         if (st.into) this.apply({ op: 'transform', into: st.into }, ev)
+         // a stage with nothing next begins again (a hen lays, and lays again)
+-        else if (st.lasts) w.setStatus({ e: host.id }, clock, w.state.tick + st.lasts)
++        else if (st.lasts) w.setStatus({ e: host.id }, clock, at + st.lasts)
+         return
+       }
+       case 'lightning':
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 83d22a71..4d058037 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -214,20 +214,24 @@ export class Engine {
+   flush(): void {
+     if (this.flushing) return
+     this.flushing = true
+-    let n = 0
+     try {
+-      while (this.q.length) {
+-        if (n++ >= EVENT_BUDGET) {
+-          this.later.push(...this.q.splice(0))
+-          break
+-        }
+-        this.dispatch(this.q.shift()!)
+-      }
++      this.drain()
+     } finally {
+       this.flushing = false
+     }
+   }
+ 
++  private drain(): void {
++    let n = 0
++    while (this.q.length) {
++      if (n++ >= EVENT_BUDGET) {
++        this.later.push(...this.q.splice(0))
++        break
++      }
++      this.dispatch(this.q.shift()!)
++    }
++  }
++
+   /** Resolve one event and run its outcome (design.md §5.6). */
+   dispatch(ev: GameEvent): Resolution {
+     const w = this.world
+@@ -1077,14 +1081,19 @@ export class Engine {
+   private catchUp(map: string): void {
+     const w = this.world
+     const now = w.state.tick
+-    const due: { ref: Ref; status: string; at: number }[] = []
+-    for (const key of [...w.statusful]) {
+-      const ref = w.keyRef(key)
+-      if (w.refPos(ref)?.map !== map) continue
+-      for (const [status, exp] of Object.entries(w.statusesOf(ref) ?? {})) if (exp !== NO_EXPIRY && exp <= now) due.push({ ref, status, at: exp })
++    for (let n = 0; n < EVENT_BUDGET; n++) {
++      let due: { ref: Ref; status: string; at: number } | undefined
++      for (const key of w.statusful) {
++        const ref = w.keyRef(key)
++        if (w.refPos(ref)?.map !== map) continue
++        for (const [status, exp] of Object.entries(w.statusesOf(ref) ?? {}))
++          if (exp !== NO_EXPIRY && exp <= now && (!due || exp < due.at)) due = { ref, status, at: exp }
++      }
++      if (!due) break
++      this.expire(due.ref, due.status)
++      // Entry may be inside an outcome: finish the timer's chain before looking for its next clock.
++      this.drain()
+     }
+-    due.sort((a, b) => a.at - b.at)
+-    for (const d of due) this.expire(d.ref, d.status)
+   }
+ 
+   // ---------------------------------------------------------------- combat
+@@ -1107,6 +1116,8 @@ export class Engine {
+     const element = (weapon && (w.prop(weapon, 'element') as string | undefined)) || (w.prop(a, 'element') as string | undefined)
+     const start = w.posOf(a)
+     if (!start) return
++    const cp = chosen && w.refPos(chosen)
++    if (chosen && (!cp || !this.inReach('use', a, chosen, weapon ? { e: weapon.id } : undefined))) return
+     const [dx, dy] = DIRS[a.facing ?? 'down']
+     let target: Ref | undefined
+     let last: Pos | undefined
+@@ -1114,34 +1125,34 @@ export class Engine {
+       const x = start.x + dx * i
+       const y = start.y + dy * i
+       if (!w.inBounds(start.map, x, y)) break
+-      last = { map: start.map, x, y }
++      last = { ...start, x, y }
+       // a body first, then what stands there and cannot be carried (a blow on the well is a blow on the well)
+       // (the ground of a cell is not in the way: a blow goes on to what the cell's top is, where it stops)
+-      const victim = w.actorAt(start.map, x, y, a.id) ?? w.entitiesAt(start.map, x, y).find((e) => !w.isAgent(e) && !w.isPortable(e) && !w.isTerrain(e))
++      const victim = w.actorAt(start.map, x, y, a.id, start.z) ?? w.entitiesAt(start.map, x, y, start.z).find((e) => !w.isAgent(e) && !w.isPortable(e) && !w.isTerrain(e))
+       if (victim) {
+         target = { e: victim.id }
+         break
+       }
+-      if (w.blocked(start.map, x, y) && i > 1) break
++      if (w.blocked(start.map, x, y, undefined, start.z)) break
+     }
+     if (!target && last) {
+-      const top = w.cellTop(last.map, last.x, last.y)
++      const top = w.cellTop(last.map, last.x, last.y, last.z)
+       if (top) target = { e: top.id }
+     }
+     // a melee blow on the layer the player chose; a cast at a tile the player chose lands there when it lies on the bolt's way
+-    const cp = chosen && w.refPos(chosen)
+-    if (chosen && cp && cp.map === start.map && range <= 1 && Math.max(Math.abs(cp.x - start.x), Math.abs(cp.y - start.y)) <= 1) target = chosen
+-    else if (chosen && cp && cp.map === start.map && range > 1 && last) {
++    if (chosen && cp) {
+       const d = Math.abs(cp.x - start.x) + Math.abs(cp.y - start.y)
+       const onRay = cp.x - start.x === dx * d && cp.y - start.y === dy * d
+-      if (onRay && d >= 1 && d <= Math.abs(last.x - start.x) + Math.abs(last.y - start.y)) (target = chosen), (last = cp)
++      if (range <= 1 || d === 0) (target = chosen), (last = cp)
++      else if (onRay && last && d <= Math.abs(last.x - start.x) + Math.abs(last.y - start.y)) (target = chosen), (last = cp)
++      else return
+     }
+     const base = w.stat(a, 'atk', 1) + (weapon ? w.num(weapon, 'power', 0) : 0)
+     if (!target) {
+       finishCombatStrike(w, a, undefined, { power: base, critical: false, charged: false, comboHits: 0, bleed: 0, drain: 0 }, 0, range, true)
+       return
+     }
+-    if (range > 1 && last) w.fx.push({ t: 'vfx', fx: `bolt:${element ?? 'none'}:${a.facing}:${Math.abs(last.x - start.x) + Math.abs(last.y - start.y)}`, map: start.map, x: start.x, y: start.y })
++    if (range > 1 && last && (last.x !== start.x || last.y !== start.y)) w.fx.push({ t: 'vfx', fx: `bolt:${element ?? 'none'}:${a.facing}:${Math.abs(last.x - start.x) + Math.abs(last.y - start.y)}`, map: start.map, x: start.x, y: start.y })
+     else w.fx.push({ t: 'vfx', fx: `swing:${a.facing}`, map: start.map, x: start.x, y: start.y })
+     // the attacker's talents shape the blow (combat.ts): its power, a critical; the act carries it
+     const victim = 'e' in target ? w.get(target.e) : undefined
+@@ -1154,7 +1165,7 @@ export class Engine {
+       for (const s of [1, -1]) {
+         const x = start.x + dx + dy * s
+         const y = start.y + dy + dx * s
+-        const side = w.inBounds(start.map, x, y) ? w.actorAt(start.map, x, y, a.id) : undefined
++        const side = w.inBounds(start.map, x, y) ? w.actorAt(start.map, x, y, a.id, start.z) : undefined
+         if (!side || !w.hasTag(side, 'creature') || ('e' in target && target.e === side.id)) continue
+         const sideHp = w.num(side, 'hp')
+         const sideStrike = combatStrike(w, a, side, base, range, weapon, false)
+@@ -1225,9 +1236,10 @@ export class Engine {
+   /** A status runs out (the clock clears it): a time/timer event (its actor: who gave it). */
+   private expire(ref: Ref, status: string): void {
+     const w = this.world
++    const at = w.statusesOf(ref)?.[status] ?? w.state.tick
+     const roles = this.givenBy(ref, status)
+     this.write(() => w.clearStatus(ref, status))
+-    this.offer({ kind: 'time/timer', host: ref, roles, params: { status }, cause: roles.actor && 'e' in roles.actor ? roles.actor.e : undefined, origin: 'world' })
++    this.offer({ kind: 'time/timer', host: ref, roles, params: { status, at }, cause: roles.actor && 'e' in roles.actor ? roles.actor.e : undefined, origin: 'world' })
+   }
+ 
+   /** The roles of a status's time events: who gave it, while they are still about. */
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index c13646bb..200b383d 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -199,7 +199,7 @@ const EVENTS: Record<string, string> = {
+   'contact/begin|stay|end': 'the host and other start, keep, or stop touching. Param how, from the host\'s side: on (I stand on other), under (other stands on me), in (I am inside other), contains (other is inside me), held (I am in other\'s hand), holds (other is in my hand), in-region (I stand in the region other: a named area of a map, type region, or a room, region/room, found where cells are walled round and covered), encloses (other stands in me, a region). Only where a stance (ground, air, water) meets a reach: a flyer never touches lava.',
+   bump: 'the host and other collided: a step into something solid (param dir).',
+   'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status, or at the pace the status sets; actor: who gave it) or name (a declared period: hunger, vitals, appear, weather, storm, dawn).',
+-  'time/timer': 'a status ran out on the host (param status; actor: who gave it).',
++  'time/timer': 'a status ran out on the host (params status, at: its scheduled deadline; actor: who gave it).',
+   'threshold/gain|lose': 'the host gained or lost a status (param status).',
+   'threshold/cross': 'a prop of the host came to a declared line (param name: broken at hp 0 — for every thing with durability: a person goes down, a tree falls, a rock breaks into its makeup — starving at hunger 0; param prop).',
+   seen: 'the host (an actor) saw someone act: roles actor (the doer), target, instrument; params act (the verb), owner (mine | another | nobody: whose the target was before), defined (the world had an answer for the act and all it set going).',
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index eb353688..cd1772cd 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -928,7 +928,7 @@ export interface GameEvent {
+   /**
+    * The event's parameters: an act's `verb`; an impulse's `power`, `element`, `edge`, `substance`,
+    * `which`, `amount`, `dir`, `into`, `what`; a contact's `how`; a period's `name` or `status`; a
+-   * timer's `status`; a threshold's `status` or `name`; a seen act's `act` and `owner`; stuck's
++   * timer's `status` and scheduled `at`; a threshold's `status` or `name`; a seen act's `act` and `owner`; stuck's
+    * `activity`; broken's `invariant`; `attack` on an act that is a blow.
+    */
+   params?: Record<string, PropValue>
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index f663dcdf..f559b8eb 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -355,11 +355,11 @@ export class World {
+   }
+ 
+   /** What makes up a cell on top, of the things drawn as its ground: what fills it, else what roots in it, else its floor. */
+-  cellTop(map: string, x: number, y: number): Entity | undefined {
++  cellTop(map: string, x: number, y: number, z = 0): Entity | undefined {
+     let top: Entity | undefined
+     let rank = -1
+-    for (const e of this.entitiesAt(map, x, y)) {
+-      if (!this.isTerrain(e)) continue
++    for (const e of this.entitiesAt(map, x, y, z)) {
++      if (!this.isTerrain(e) && !this.spacesOf(e).includes('floor')) continue
+       for (const s of this.spacesOf(e)) {
+         const r = CELL_RANK[s]
+         if (r !== undefined && r > rank) [top, rank] = [e, r]
+@@ -369,8 +369,8 @@ export class World {
+   }
+ 
+   /** A cell as a reference: what makes it up on top (its floor's id if nothing does: a reference to nothing). */
+-  cellRef(map: string, x: number, y: number): Ref {
+-    return { e: this.cellTop(map, x, y)?.id ?? cellId(map, x, y, 'floor') }
++  cellRef(map: string, x: number, y: number, z = 0): Ref {
++    return { e: this.cellTop(map, x, y, z)?.id ?? cellId(map, x, y, 'floor', z) }
+   }
+ 
+   /** The things of a map's cells that the state keeps (changed, made there, or gone): what differs from its data. */
+@@ -676,11 +676,11 @@ export class World {
+ 
+   /**
+    * How many cells from a place to a thing (Chebyshev: the eight round are 1): to the nearest cell
+-   * its base covers (a tent, a place of the overworld); 0 for what one carries. Off the map: none.
++   * its base covers (a tent, a place of the overworld); 0 for what one carries. Off the map or storey: none.
+    */
+   distance(from: Pos, e: Entity): number | undefined {
+     const p = this.posOf(e)
+-    if (!p || p.map !== from.map) return undefined
++    if (!p || p.map !== from.map || (p.z ?? 0) !== (from.z ?? 0)) return undefined
+     if (e.place.on !== 'tile') return Math.max(Math.abs(p.x - from.x), Math.abs(p.y - from.y))
+     const [fw, fd] = this.onto.resolve(e.type).footprint
+     let best = Infinity
+@@ -697,7 +697,7 @@ export class World {
+     const p = this.posOf(e)
+     if (!p) return undefined
+     const [dx, dy] = DIRS[dir]
+-    return { map: p.map, x: p.x + dx, y: p.y + dy }
++    return { ...p, x: p.x + dx, y: p.y + dy }
+   }
+ 
+   // ---------------------------------------------------------------- terrain & tiles
+@@ -915,10 +915,10 @@ export class World {
+    * A thing that comes to be what it is starts its stage's clock (world-model.md §6.5), unless it
+    * is already running (a thing loaded) or the stage's clock is another status, given by what gives it.
+    */
+-  private startStage(e: Entity): void {
++  private startStage(e: Entity, at = this.state.tick): void {
+     const st = this.onto.resolve(e.type).stage
+     if (!st?.lasts || st.clock || e.statuses?.stage !== undefined) return
+-    this.setStatus({ e: e.id }, 'stage', this.state.tick + st.lasts)
++    this.setStatus({ e: e.id }, 'stage', at + st.lasts)
+   }
+ 
+   /** A map's cells whose static things are in a stage start their clocks (kept from then on): a map's stumps grow back too. */
+@@ -983,7 +983,7 @@ export class World {
+   }
+ 
+   /** Change an entity's type, re-indexing the cells it covers (a new type may have another footprint). */
+-  transform(e: Entity, type: string): void {
++  transform(e: Entity, type: string, at = this.state.tick): void {
+     this.guard('transform', e)
+     this.cellsVersion++
+     this.indexRemove(e)
+@@ -991,7 +991,7 @@ export class World {
+     this.indexAdd(e)
+     // what it was, it no longer is: a stage begins again from the start (or none)
+     if (e.statuses?.stage !== undefined) this.clearStatus({ e: e.id }, 'stage')
+-    this.startStage(e)
++    this.startStage(e, at)
+   }
+ 
+   destroy(e: Entity): void {

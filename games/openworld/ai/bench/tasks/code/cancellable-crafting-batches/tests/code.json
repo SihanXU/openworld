@@ -1,0 +1,30 @@
+{
+ "tests": [
+  "games/openworld/client/test/craft-batch.test.ts",
+  "games/openworld/content/test/craft-all.test.ts",
+  "packages/runtime/test/menu-context.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/client/test/craft-batch.test.ts::scheduled crafting yields between turns and keeps exactly the completed sales when cancelled",
+  "games/openworld/content/test/craft-all.test.ts::making and selling all carried materials bounds a recipe that returns its ingredient to the initial stock",
+  "games/openworld/content/test/craft-all.test.ts::making and selling all carried materials can stop between sales and resume without losing fish or money",
+  "games/openworld/content/test/craft-all.test.ts::making and selling all carried materials does not count refused sales when the station is gone",
+  "games/openworld/content/test/craft-all.test.ts::making and selling all carried materials makes all 666 logs into 1332 planks, keeping the required axe",
+  "games/openworld/content/test/craft-all.test.ts::making and selling all carried materials sells all 1678 sunfish for exactly 10068 coins",
+  "games/openworld/content/test/craft-all.test.ts::making and selling all carried materials stops when a required tool is no longer carried",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle cancels a batch on close even before its first progress frame",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle cancels a batch on open even before its first progress frame",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle cancels a batch on openJournal even before its first progress frame"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/craft-all.test.ts::making and selling all carried materials still honors an explicit batch limit",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle closes after choosing a row and runs its action only once",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle closes the popup when opening the journal hides the bag",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle closes the popup when switching to another menu tab",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle closes the popup when the open chest disappears from the frame",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle does not retain window listeners across repeated panel closes and reopens",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle keeps outside dismissal available after a press inside the popup",
+  "packages/runtime/test/menu-context.test.ts::inventory context menu lifecycle removes the popup and disables its old action when the owning panel closes"
+ ]
+}

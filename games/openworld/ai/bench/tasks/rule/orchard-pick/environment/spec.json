@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/orchard/apple_fruiting",
+   "verb": "hands",
+   "rule": "orchard/pick",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/orchard/apple_fruiting",
+   "verb": "use",
+   "rule": "orchard/pick",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/orchard/apple_fruiting",
+   "verb": "use",
+   "rule": "orchard/pick",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "orchard/pick"
+}

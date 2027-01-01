@@ -1,0 +1,147 @@
+{
+  "artifacts": [
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/cloudberry",
+        "name": {
+          "en": "cloudberry",
+          "zh": "\u4e91\u8393"
+        },
+        "tags": [
+          "perennial",
+          "crop:fruit"
+        ],
+        "sprite": "fixture:cloudberry",
+        "props": {
+          "yieldType": "item/food/cloudberry",
+          "seedType": "item/seed/cloudberry",
+          "growHours": 4,
+          "regrowType": "fixture/crop/cloudberry/young"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/cloudberry/sprout",
+        "name": {
+          "en": "cloudberry sprout",
+          "zh": "\u4e91\u8393\u5ae9\u82bd"
+        },
+        "tags": [
+          "growing"
+        ],
+        "sprite": "fixture:cloudberry_sprout",
+        "stage": {
+          "into": "fixture/crop/cloudberry/young",
+          "lasts": 2400,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/cloudberry/young",
+        "name": {
+          "en": "young cloudberry",
+          "zh": "\u4e91\u8393\u5e7c\u682a"
+        },
+        "tags": [
+          "growing",
+          "ripening"
+        ],
+        "sprite": "fixture:cloudberry_young",
+        "stage": {
+          "into": "fixture/crop/cloudberry/ripe",
+          "lasts": 2400,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/cloudberry/ripe",
+        "name": {
+          "en": "ripe cloudberry",
+          "zh": "\u6210\u719f\u7684\u4e91\u8393"
+        },
+        "tags": [
+          "ripe"
+        ],
+        "sprite": "fixture:cloudberry_ripe"
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/food/cloudberry",
+        "name": {
+          "en": "Cloudberry",
+          "zh": "\u4e91\u8393"
+        },
+        "sprite": "item:cloudberry",
+        "tags": [
+          "edible",
+          "plant",
+          "vegetable"
+        ],
+        "props": {
+          "value": 16,
+          "heal": 3,
+          "food": 6
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/seed/cloudberry",
+        "name": {
+          "en": "Cloudberry Seeds",
+          "zh": "\u4e91\u8393\u79cd\u5b50"
+        },
+        "sprite": "item:cloudberry_seed",
+        "tags": [
+          "plantable"
+        ],
+        "props": {
+          "value": 1.92,
+          "cropType": "fixture/crop/cloudberry/sprout",
+          "growHours": 4,
+          "regrows": true
+        }
+      }
+    }
+  ]
+}

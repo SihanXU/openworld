@@ -1,0 +1,15 @@
+{
+ "tests": [
+  "packages/runtime/test/research-window.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/runtime/test/research-window.test.ts::a craftsperson thinking holds no one up a problem that comes after one walked away is said as one",
+  "packages/runtime/test/research-window.test.ts::a craftsperson thinking holds no one up an answer that comes after one walked away is kept for that craftsperson and said on the message line",
+  "packages/runtime/test/research-window.test.ts::a craftsperson thinking holds no one up the thinking beginning or ending is said, so the pause follows it",
+  "packages/runtime/test/research-window.test.ts::a craftsperson thinking holds no one up walking away while they think leaves the question asked: the world goes on, nothing is cancelled"
+ ],
+ "PASS_TO_PASS": [
+  "packages/runtime/test/research-window.test.ts::a craftsperson thinking holds no one up walking away when nothing is being thought over ends the talk as before"
+ ]
+}

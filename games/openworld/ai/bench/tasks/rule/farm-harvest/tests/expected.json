@@ -1,0 +1,263 @@
+{
+ "heldOut": "farm/harvest",
+ "cases": [
+  {
+   "id": "1",
+   "said": "ripe wheat is sent strike (cut) from Sickle",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/sickle",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "fixture/crop/wheat/ripe",
+      "x": 3,
+      "y": 3
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/strike",
+     "params": {
+      "power": 4,
+      "edge": "cut"
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: is gone (was fixture/crop/wheat/ripe)",
+    "now | new: 2 x item/material/wheat",
+    "now | new: 2 x item/seed/wheat",
+    "later | host: is gone (was fixture/crop/wheat/ripe)",
+    "later | new: 2 x item/material/wheat",
+    "later | new: 2 x item/seed/wheat"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "ripe wheat is sent strike (cut) from Barley Sickle",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/tool/sickle/tithe_barley_sickle",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "fixture/crop/wheat/ripe",
+      "x": 3,
+      "y": 3
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/strike",
+     "params": {
+      "power": 4,
+      "edge": "cut"
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: is gone (was fixture/crop/wheat/ripe)",
+    "now | new: 2 x item/material/wheat",
+    "now | new: 2 x item/seed/wheat",
+    "later | host: is gone (was fixture/crop/wheat/ripe)",
+    "later | new: 2 x item/material/wheat",
+    "later | new: 2 x item/seed/wheat"
+   ]
+  }
+ ]
+}

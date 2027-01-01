@@ -1,0 +1,103 @@
+diff --git a/packages/engine/src/behaviour.ts b/packages/engine/src/behaviour.ts
+index ebd6e6d8..dd464704 100644
+--- a/packages/engine/src/behaviour.ts
++++ b/packages/engine/src/behaviour.ts
+@@ -17,7 +17,9 @@
+ // - idle: a step now and then.
+ // Every goal acts with the acts and moves the player has; one that cannot go on reports `stuck`.
+ // A monster that takes a foe up (to fight or to flee) after five seconds without one shows it noticed: the startled
+-// person's emote, "!" over its head (npc.ts). Kept for the map in hand only, as the people's runtime is.
++// person's emote, "!" over its head (npc.ts); one that gives up on a foe still about (out of its sight, or past its
++// leash) shows it lost it, "?" (the `lost` fx), once in five seconds. Kept for the map in hand only, as the people's
++// runtime is.
+ // Behaviour is the game's own logic, not the AI interface (design.md §5.4): its acts' outcomes are.
+ 
+ import { fight, home, idle, sceneOf, type Scene } from './creatures.ts'
+@@ -52,6 +54,8 @@ const FORGET = 50
+ 
+ export class Behaviour {
+   private engaged = new Map<Id, number>()
++  private hunting = new Set<Id>()
++  private lost = new Map<Id, number>()
+   private map?: string
+ 
+   constructor(private eng: Engine) {}
+@@ -73,14 +77,21 @@ export class Behaviour {
+       const e = w.state.entities[id]
+       if (typeof e.props?.companion === 'string' && !(e.place.on === 'tile' && e.place.map === active)) movers.push(e)
+     }
+-    if (active !== this.map) this.engaged.clear(), (this.map = active)
+-    for (const e of movers) this.turn(e, sc), this.notice(e)
++    if (active !== this.map) this.engaged.clear(), this.hunting.clear(), this.lost.clear(), (this.map = active)
++    for (const e of movers) this.turn(e, sc), this.notice(e, sc)
+   }
+ 
+-  private notice(e: Entity): void {
++  private notice(e: Entity, sc: Scene): void {
+     const ai = e.ai
+-    if (!ai || e.npc || e.boss || e.props?.companion !== undefined || (ai.state !== 'chase' && ai.state !== 'flee')) return
+-    const w = this.eng.world, now = w.state.tick, last = this.engaged.get(e.id)
++    if (!ai || e.npc || e.boss || e.props?.companion !== undefined) return
++    const w = this.eng.world, now = w.state.tick
++    if (ai.state !== 'chase' && ai.state !== 'flee') {
++      if (!this.hunting.delete(e.id) || now - (this.lost.get(e.id) ?? -Infinity) <= FORGET) return
++      if (sc.actors.some((o) => o.place.on === 'tile' && w.num(o, 'hp', 1) > 0 && this.eng.hostileTo(e, o))) w.fx.push({ t: 'lost', who: e.id }), this.lost.set(e.id, now)
++      return
++    }
++    if (ai.state === 'chase') this.hunting.add(e.id)
++    const last = this.engaged.get(e.id)
+     if (last === undefined || now - last > FORGET) {
+       w.fx.push({ t: 'emote', who: e.id, mood: 'surprised' })
+       for (const [id, t] of this.engaged) if (now - t > FORGET) this.engaged.delete(id)
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 2e181fb0..af419140 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -2334,6 +2334,8 @@ export type FxEvent =
+   | { t: 'vfx'; fx: string; map: string; x: number; y: number; angle?: number; span?: number; /** Identity of a persistent effect, such as a thrown inventory instance. */ instance?: Id; /** Simulation-aligned duration supplied by trusted engine code. */ durationMs?: number; /** Fixed contact tick, allowing the renderer to account for snapshot delivery. */ untilTick?: number; /** who made it (a blow's swing, a bolt loosed): drawn wielding it wherever they are drawn now */ who?: Id }
+   | { t: 'say'; who: Id; text: Text; mood?: Mood; scene?: boolean; /** said to another (one person telling another): heard in passing, not a talk with the one at the keys */ to?: Id; /** called out (a companion leading the way): a bubble, never the talk's box */ aside?: boolean }
+   | { t: 'emote'; who: Id; mood: Mood }
++  /** a monster that was after a foe has lost it (out of sight, or past its leash) while that foe is still about: a "?" over its head */
++  | { t: 'lost'; who: Id }
+   | { t: 'fade'; dir: 'out' | 'in' }
+   | { t: 'card'; text: Text; art?: string }
+   | { t: 'strike'; map: string; x: number; y: number }
+diff --git a/packages/runtime/src/ui/hud.ts b/packages/runtime/src/ui/hud.ts
+index 49117db3..ec689760 100644
+--- a/packages/runtime/src/ui/hud.ts
++++ b/packages/runtime/src/ui/hud.ts
+@@ -2,7 +2,7 @@
+ // it, the bag and skill tree buttons bottom right, the toolbar at the bottom with health, hunger and experience above it (Minecraft's way),
+ // messages bottom left, the map name as it fades in (what the inputs would do is the pointer's mark and the tip
+ // over the framed spot: ui/cursor.ts), the dialogue box and the yes/no question, speech bubbles and floating numbers,
+-// and the "!" a creature that notices a foe shows, popped up a moment over it as action games do.
++// and the "!" a creature that notices a foe shows, or the "?" of one that has lost it, popped up a moment over it as action games do.
+ 
+ import { bindSlotKeys, itemSlotHtml, placeFloating, windowManager } from './components/index.ts'
+ import { xpToNext, type Frame, type FxEvent, type ItemInfo, type Mood, type TalkOption, type Text } from '@openworld/engine'
+@@ -873,8 +873,10 @@ export class Hud {
+       case 'emote':
+         // the speaker of the open line shows it on their face too
+         if (fx.who === this.dialogWho && !$('#dialog').classList.contains('hidden') && !this.questionOpen) this.showFace(fx.who, fx.mood)
+-        if (fx.mood === 'surprised' && this.creature(frame, fx.who)) return this.alert(fx.who)
++        if (fx.mood === 'surprised' && this.creature(frame, fx.who)) return this.alert(fx.who, '!')
+         return this.bubble(fx.who, MOOD_GLYPH[fx.mood])
++      case 'lost':
++        return this.alert(fx.who, '?')
+       case 'card':
+         return this.openCard(tx(fx.text), fx.art)
+       case 'fade':
+@@ -994,11 +996,11 @@ export class Hud {
+     return !!e && !e.look && !e.tags.includes('person')
+   }
+ 
+-  private alert(who: string): void {
++  private alert(who: string, glyph: string): void {
+     this.alerts.get(who)?.el.remove()
+     const el = document.createElement('div')
+     el.className = 'alert'
+-    el.innerHTML = '<span>!</span>'
++    el.innerHTML = `<span>${glyph}</span>`
+     $('#labels').appendChild(el)
+     this.alerts.set(who, { el, until: performance.now() + 900, who })
+   }

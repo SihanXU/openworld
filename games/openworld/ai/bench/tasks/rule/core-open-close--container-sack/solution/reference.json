@@ -1,0 +1,219 @@
+{
+  "id": "patch/reference",
+  "doc": "A hand opens or closes a container; a key locks or unlocks it; a lockpick, worked at a lock, may spring it (and one who sees it knows what it is).",
+  "host": {
+    "type": "fixture",
+    "tags": [
+      "container"
+    ]
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "instrument",
+        "tag": "lockpick"
+      }
+    },
+    "then": {
+      "if": {
+        "has": {
+          "role": "host",
+          "tag": "locked"
+        }
+      },
+      "then": {
+        "if": {
+          "chance": 0.5
+        },
+        "then": {
+          "do": [
+            {
+              "op": "removeTag",
+              "tag": "locked"
+            },
+            {
+              "op": "open"
+            },
+            {
+              "op": "vfx",
+              "fx": "sparkle"
+            },
+            {
+              "op": "log",
+              "text": {
+                "en": "Click — the lock gives.",
+                "zh": "咔哒——锁开了。"
+              }
+            }
+          ],
+          "label": {
+            "en": "Pick the lock of {target}",
+            "zh": "撬{target}的锁"
+          }
+        },
+        "else": {
+          "do": [
+            {
+              "op": "log",
+              "text": {
+                "en": "The pick slips. Try again.",
+                "zh": "撬锁器滑了一下。再试试。"
+              }
+            }
+          ]
+        }
+      },
+      "else": {
+        "do": [
+          {
+            "op": "log",
+            "text": {
+              "en": "It is not locked.",
+              "zh": "它没有上锁。"
+            }
+          }
+        ]
+      }
+    },
+    "else": {
+      "if": {
+        "has": {
+          "role": "instrument",
+          "tag": "key"
+        }
+      },
+      "then": {
+        "if": {
+          "has": {
+            "role": "host",
+            "tag": "locked"
+          }
+        },
+        "then": {
+          "do": [
+            {
+              "op": "removeTag",
+              "tag": "locked"
+            },
+            {
+              "op": "open"
+            },
+            {
+              "op": "vfx",
+              "fx": "sparkle"
+            },
+            {
+              "op": "log",
+              "text": {
+                "en": "Click. It opens.",
+                "zh": "咔哒一声，开了。"
+              }
+            }
+          ],
+          "label": {
+            "en": "Unlock {target}",
+            "zh": "打开{target}的锁"
+          }
+        },
+        "else": {
+          "if": {
+            "has": {
+              "role": "host",
+              "status": "open"
+            }
+          },
+          "then": "inherit",
+          "else": {
+            "do": [
+              {
+                "op": "addTag",
+                "tag": "locked"
+              },
+              {
+                "op": "vfx",
+                "fx": "sparkle"
+              },
+              {
+                "op": "log",
+                "text": {
+                  "en": "Click. It is locked.",
+                  "zh": "咔哒一声，锁上了。"
+                }
+              }
+            ],
+            "label": {
+              "en": "Lock {target}",
+              "zh": "锁上{target}"
+            }
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "has": {
+            "role": "host",
+            "tag": "locked"
+          }
+        },
+        "then": {
+          "do": [
+            {
+              "op": "say",
+              "text": {
+                "en": "Locked.",
+                "zh": "锁住了。"
+              },
+              "who": "actor"
+            }
+          ],
+          "label": {
+            "en": "Try {target}",
+            "zh": "试着打开{target}"
+          }
+        },
+        "else": {
+          "if": {
+            "has": {
+              "role": "host",
+              "status": "open"
+            }
+          },
+          "then": {
+            "do": [
+              {
+                "op": "open"
+              },
+              {
+                "op": "vfx",
+                "fx": "dust"
+              }
+            ],
+            "label": {
+              "en": "Close {target}",
+              "zh": "关上{target}"
+            }
+          },
+          "else": {
+            "do": [
+              {
+                "op": "open"
+              },
+              {
+                "op": "vfx",
+                "fx": "dust"
+              }
+            ],
+            "label": {
+              "en": "Open {target}",
+              "zh": "打开{target}"
+            }
+          }
+        }
+      }
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

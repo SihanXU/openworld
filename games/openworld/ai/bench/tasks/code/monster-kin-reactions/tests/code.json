@@ -1,0 +1,14 @@
+{
+ "tests": [
+  "games/openworld/tools/test/kinfall.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/kinfall.test.ts::kin fallen a bat felled: the bat beside it breaks and runs from the one who felled it",
+  "games/openworld/tools/test/kinfall.test.ts::kin fallen a spider dozing by day, its kin felled near it, wakes in a rage and lies down no more while it lasts",
+  "games/openworld/tools/test/kinfall.test.ts::kin fallen a wolf felled: its packmate rages, quicker and harder; one of another kin does not"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/kinfall.test.ts::kin fallen one felled too far off goes unseen by its kin"
+ ]
+}

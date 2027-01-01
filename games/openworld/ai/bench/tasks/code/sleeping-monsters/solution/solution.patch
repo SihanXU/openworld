@@ -1,0 +1,220 @@
+diff --git a/games/openworld/content/src/kits.ts b/games/openworld/content/src/kits.ts
+index 432ea88e..6c1626f2 100644
+--- a/games/openworld/content/src/kits.ts
++++ b/games/openworld/content/src/kits.ts
+@@ -198,18 +198,24 @@ export const ELITE_RULES: Rule[] = [
+ 
+ /**
+  * How each kind moves in a fight (the kits module's rout goal before its kit, tactics after): those that fight from afar keep back
+- * (`keepAway` cells), the wolves run when badly hurt (`fleeBelow`) and go round as a pack (`pack`).
++ * (`keepAway` cells), the wolves run when badly hurt (`fleeBelow`) and go round as a pack (`pack`); the living sleep at
++ * their hour (`dozes`, the doze goal, docs/creatures.md §25): the beasts, the slimes, the crab and the whelp at night, the
++ * bat and the spider by day. The dead, the golems, the spirits, the imp and the sporecap never do.
+  */
+-export const CREATURE_TACTICS: Record<string, { keepAway?: number; fleeBelow?: number; pack?: boolean; harry?: number; rally?: number }> = {
++export const CREATURE_TACTICS: Record<string, { keepAway?: number; fleeBelow?: number; pack?: boolean; harry?: number; rally?: number; dozes?: 'night' | 'day' }> = {
+   [`${C}/imp/fire_imp`]: { keepAway: 3 },
+   [`${C}/wisp/storm_wisp`]: { keepAway: 3 },
+   [`${C}/undead/ghost`]: { keepAway: 2 },
+-  [`${C}/beast/wolf`]: { fleeBelow: 0.2, pack: true },
+-  [`${C}/beast/frost_wolf`]: { fleeBelow: 0.2, pack: true },
++  [`${C}/beast/wolf`]: { fleeBelow: 0.2, pack: true, dozes: 'night' },
++  [`${C}/beast/frost_wolf`]: { fleeBelow: 0.2, pack: true, dozes: 'night' },
++  [`${C}/beast/boar`]: { dozes: 'night' },
++  [`${C}/crab`]: { dozes: 'night' },
++  [`${C}/whelp`]: { dozes: 'night' },
++  ...Object.fromEntries(['green', 'fire', 'frost', 'spark', 'water'].map((k) => [`${C}/slime/${k}_slime`, { dozes: 'night' as const }])),
+   [BOG_WISP]: { keepAway: 3 },
+   [RESTLESS]: { keepAway: 3 },
+-  [`${C}/beast/bat`]: { harry: 2 },
+-  [`${C}/spider`]: { harry: 2 },
++  [`${C}/beast/bat`]: { harry: 2, dozes: 'day' },
++  [`${C}/spider`]: { harry: 2, dozes: 'day' },
+   [`${C}/undead/zombie`]: { rally: 8 },
+   [`${C}/undead/skeleton`]: { rally: 8 },
+ }
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index d830de6a..5bc86668 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -346,6 +346,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'adrenaline', name: { en: 'adrenaline', zh: '肾上腺素' }, duration: 50, every: 10 },
+   // knocked senseless a moment (a Shield Bash, a Charge, actives.ts): it cannot move or strike
+   { id: 'stunned', name: { en: 'stunned', zh: '眩晕' }, duration: 15, immobilize: true },
++  // a minor monster asleep at its kind's hour (kits module doze.ts): curled up, it ends as it moves; the first blow on it is a sneak strike (rules.ts combat/struck)
++  { id: 'dozing', name: { en: 'dozing', zh: '打盹' }, pose: 'sit', untilMove: true },
+   // a slime that came off a felled one (rules.ts combat/split): half its size, and it splits no further
+   { id: 'split_off', name: { en: 'split off', zh: '分裂体' } },
+ ]
+@@ -795,7 +797,7 @@ export function buildOntology(): Ontology {
+   for (const kind of Object.keys(CREATURE_ROLES)) types[kind] = { ...types[kind], tags: [...(types[kind].tags ?? []), 'elemental-affinity'], props: { ...types[kind].props, ...affinityOf(types, kind) } }
+   // how each moves in a fight: keeping back, fleeing hurt, a pack's flank (kits.ts CREATURE_TACTICS)
+   for (const [kind, t] of Object.entries(CREATURE_TACTICS))
+-    types[kind] = { ...types[kind], ...(t.pack && { tags: [...(types[kind].tags ?? []), 'pack'] }), props: { ...types[kind].props, ...(t.keepAway && { keepAway: t.keepAway }), ...(t.fleeBelow && { fleeBelow: t.fleeBelow }), ...(t.harry && { harry: t.harry }), ...(t.rally && { rally: t.rally }) } }
++    types[kind] = { ...types[kind], ...(t.pack && { tags: [...(types[kind].tags ?? []), 'pack'] }), props: { ...types[kind].props, ...(t.keepAway && { keepAway: t.keepAway }), ...(t.fleeBelow && { fleeBelow: t.fleeBelow }), ...(t.harry && { harry: t.harry }), ...(t.rally && { rally: t.rally }), ...(t.dozes && { dozes: t.dozes }) } }
+   return {
+     // the systems this game takes from the engine's modules (module.ts), installed in this order
+     modules: MODULES,
+@@ -813,7 +815,7 @@ export function buildOntology(): Ontology {
+     kits: { ...KITS, ...ELITE_KITS, ...BOSS_KITS },
+     encounters: BOSS_ENCOUNTERS,
+     // danger first of all (but a boss's fight): what harms one is left or put right (engine wellbeing.ts)
+-    goals: ['encounter', 'danger', 'rout', 'kit', 'tactics', 'threat', 'social', 'follow', 'need', 'residentWork', 'schedule', 'home', 'idle'],
++    goals: ['encounter', 'danger', 'doze', 'rout', 'kit', 'tactics', 'threat', 'social', 'follow', 'need', 'residentWork', 'schedule', 'home', 'idle'],
+     // the people's social life (docs/npc-sandbox.md): deeds and their fines, the watches, the numbers, the talk panel's verbs
+     deeds: DEEDS,
+     laws: LAWS,
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index fba45515..a6bd0c66 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -90,6 +90,7 @@ const POWER: Amount = { param: 'power' }
+ /** The tools that knock a built thing loose whole (core/strike): it can be picked up and set up again elsewhere. */
+ const KNOCKS_LOOSE = ['tool:axe', 'tool:pickaxe', 'tool:hammer']
+ const ELEMENT = { param: 'element' }
++const SNEAK_STRIKE: Effect[] = [remove('dozing'), { op: 'hurt', amount: { param: 'power', mul: 2 }, blow: true }, { op: 'foe' }, vfx('hit'), log('{host} is struck in its sleep!', '{host}在睡梦中挨了一记偷袭！')]
+ /** What a blow carries beyond its power, passed on to the strike (combat.ts): a bleed it opens, health it draws back, a relic's affliction, a status it ends (Shatter, a detonation). */
+ const WOUND = { bleed: { param: 'bleed' }, drain: { param: 'drain' }, afflict: { param: 'afflict' }, afflictFor: { param: 'afflictFor' }, ends: { param: 'ends' } }
+ /** What burning takes from a thing with durability (nothing from one without: it cannot break). */
+@@ -385,16 +386,20 @@ const BODIES: Rule[] = [
+   }),
+   rule({
+     id: 'combat/struck',
+-    doc: 'An actor struck takes the blow as anything with durability does — as well as what struck works on what it is made of (world-model.md §6.1, §6.8; a frozen one shatters under a blunt or earthen blow); the one who struck becomes its foe; the element of the blow reaches it.',
++    doc: 'An actor struck takes the blow as anything with durability does — as well as what struck works on what it is made of (world-model.md §6.1, §6.8; a frozen one shatters under a blunt or earthen blow; one dozing takes the first blow twice over, a sneak strike, and wakes: docs/creatures.md §25); the one who struck becomes its foe; the element of the blow reaches it.',
+     host: ACTOR,
+     on: 'impulse/strike',
+     tree: IF(
+       all(has('host', 'frozen'), any(param('edge', 'blunt'), param('element', 'earth'))),
+       DO(remove('frozen'), { op: 'hurt', amount: { param: 'power', mul: 1.5 }, blow: true }, { op: 'foe' }, vfx('shatter')),
+       IF(
+-        { param: { key: 'element', cmp: { ne: '' } } },
+-        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
+-        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit')),
++        has('host', 'dozing'),
++        IF({ param: { key: 'element', cmp: { ne: '' } } }, DO(...SNEAK_STRIKE, emit('element', 'host', { element: ELEMENT, power: POWER })), DO(...SNEAK_STRIKE)),
++        IF(
++          { param: { key: 'element', cmp: { ne: '' } } },
++          DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
++          DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit')),
++        ),
+       ),
+     ),
+   }),
+diff --git a/packages/modules/src/kits/doze.ts b/packages/modules/src/kits/doze.ts
+new file mode 100644
+index 00000000..c5b75508
+--- /dev/null
++++ b/packages/modules/src/kits/doze.ts
+@@ -0,0 +1,37 @@
++// The doze goal (docs/creatures.md §25): a minor monster at rest sleeps at its kind's hour, as Breath of the Wild's camps
++// sleep through the night and Monster Hunter's monsters curl up in their nests. Its kind's prop `dozes` says when: `night`
++// or `day`. Back near where it lives, with no foe in its sight, it settles into the status `dozing` (a posture: it ends as
++// it moves) and holds still while it lasts. It stirs for a foe come within WAKE cells unless that foe goes sneaking, for
++// one that struck it, for one of its kind fighting within ROUSE cells, and as its hour ends; then the goals after this one
++// take it up, and its first step gets it up. The first blow on one asleep is the struck rule's to weigh (content rules.ts).
++// As behaviour it only asks: its own settle impulse puts it down, and its own step gets it up (design.md §5.4).
++
++import { homeNow, provokedBy, type Engine, type Entity, type Scene } from '@openworld/engine'
++
++export const DOZING = 'dozing'
++const WAKE = 3
++const ROUSE = 4
++const HOME_NEAR = 2
++const LOOK = 3
++
++export function dozeGoal(eng: Engine, e: Entity, sc: Scene): boolean {
++  const w = eng.world, ai = e.ai, when = w.prop(e, 'dozes')
++  if (!ai || e.boss || e.npc || e.place.on !== 'tile' || (when !== 'night' && when !== 'day') || !w.onto.status(DOZING)) return false
++  const at = e.place
++  const within = (o: Entity, r: number) => o.place.on === 'tile' && Math.abs(o.place.x - at.x) + Math.abs(o.place.y - at.y) <= r
++  const foe = (o: Entity) => o.id !== e.id && eng.hostileTo(e, o) && w.num(o, 'hp', 1) > 0
++  const stirred = sc.actors.some((o) => (foe(o) && (provokedBy(eng, e, o) || (within(o, WAKE) && !w.hasStatus({ e: o.id }, 'sneaking')))) || (o.id !== e.id && o.type === e.type && o.ai?.state === 'chase' && within(o, ROUSE)))
++  const hour = (when === 'night') === sc.night
++  if (w.hasStatus({ e: e.id }, DOZING)) {
++    if (!hour || stirred) return false
++    ai.state = 'idle'
++    eng.setCooldown(e.id, LOOK)
++    return true
++  }
++  if (!hour || stirred || ai.state === 'chase' || ai.state === 'flee') return false
++  const home = homeNow(e, sc)
++  if (Math.abs(home.x - at.x) + Math.abs(home.y - at.y) > HOME_NEAR || sc.actors.some((o) => foe(o) && within(o, ai.sight))) return false
++  eng.queue({ kind: 'impulse/settle', host: { e: e.id }, roles: { source: { e: e.id }, actor: { e: e.id } }, params: { pose: 'sit', status: DOZING }, cause: e.id, origin: 'world' })
++  eng.setCooldown(e.id, LOOK)
++  return true
++}
+diff --git a/packages/modules/src/kits/index.ts b/packages/modules/src/kits/index.ts
+index a7eb8871..306d938e 100644
+--- a/packages/modules/src/kits/index.ts
++++ b/packages/modules/src/kits/index.ts
+@@ -9,6 +9,7 @@ import { Kits } from './cast.ts'
+ import { encounter, kitFrame, telegraphsOn } from './encounter.ts'
+ import { kitGoal } from './kit.ts'
+ import { tacticsGoal } from './tactics.ts'
++import { dozeGoal } from './doze.ts'
+ import { unleash } from './unleash.ts'
+ import { rally } from './rally.ts'
+ 
+@@ -17,6 +18,7 @@ export * from './encounter.ts'
+ export * from './kit.ts'
+ export * from './pattern.ts'
+ export * from './tactics.ts'
++export * from './doze.ts'
+ export * from './unleash.ts'
+ export * from './rally.ts'
+ 
+@@ -30,6 +32,8 @@ export const kitsModule: EngineModule = {
+     // how a minor monster moves in a fight (tactics.ts): keeping away, fleeing hurt, flanking with its pack
+     rout: { paced: true, urgent: true, run: (eng, e, sc) => tacticsGoal(eng, e, sc, 'rout') },
+     tactics: { paced: true, urgent: true, run: (eng, e, sc) => tacticsGoal(eng, e, sc, 'place') },
++    // a minor monster asleep at its kind's hour (doze.ts)
++    doze: { paced: true, urgent: true, run: dozeGoal },
+   },
+   effects: { unleash, rally },
+   spec: {
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 381dc071..f2b5f4d7 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -66,6 +66,8 @@ interface EView {
+   quest?: { mark: string; text: Phaser.GameObjects.Text }
+   /** What it is, over its head while no quest mark is: the catalogue's `<tag>Mark` for one of its tags. */
+   role?: Phaser.GameObjects.Image
++  /** A "z" rising over one asleep (a monster dozing). */
++  zz?: Phaser.GameObjects.Text
+   /** The player: the tile it walks to; drawn chasing it at the walking pace (walk()). */
+   walker?: { x: number; y: number; t: number }
+   /** A flyer (a companion): where it heads; it is drawn gliding there, not stepped tile by tile. */
+@@ -807,6 +809,14 @@ export class WorldScene extends Phaser.Scene {
+         this.tweens.add({ targets: v.role, y: -2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
+       }
+       v.role?.setVisible(show)
++      // a monster dozing (docs/creatures.md §25) breathes a "z" over its head
++      const dozing = v.snap.statuses.includes('dozing')
++      if (dozing && !v.zz) {
++        v.zz = this.add.text(5, 0, 'z', { fontFamily: 'Pixelify Sans, monospace', fontSize: '16px', color: '#e8f0ff', stroke: '#22304a', strokeThickness: 3, fontStyle: 'bold' }).setOrigin(0.5, 1).setResolution(2).setScale(0.5)
++        this.markLayer(v).add(v.zz)
++        this.tweens.add({ targets: v.zz, y: -6, alpha: 0.2, duration: 1200, repeat: -1, ease: 'Sine.easeOut' })
++      }
++      if (!dozing && v.zz) (this.tweens.killTweensOf(v.zz), v.zz.destroy(), (v.zz = undefined))
+       this.positionHeadMarks(v)
+     }
+   }
+@@ -843,7 +853,7 @@ export class WorldScene extends Phaser.Scene {
+ 
+   /** Keep visible marks three pixels above the body's displayed top, regardless of scale or posture. */
+   private positionHeadMarks(v: EView): void {
+-    if (!v.markLayer || (!v.quest && !v.role?.visible)) return
++    if (!v.markLayer || (!v.quest && !v.role?.visible && !v.zz)) return
+     v.markLayer.setPosition(0, v.body.getBounds().top - v.root.y - 3)
+   }
+ 
+@@ -1897,6 +1907,7 @@ export class WorldScene extends Phaser.Scene {
+     this.tweens.killTweensOf(v.root)
+     if (v.role) this.tweens.killTweensOf(v.role)
+     if (v.quest) this.tweens.killTweensOf(v.quest.text)
++    if (v.zz) this.tweens.killTweensOf(v.zz)
+     v.head.destroy()
+     v.glow?.destroy()
+     for (const s of v.dragon?.segments ?? []) s.destroy()

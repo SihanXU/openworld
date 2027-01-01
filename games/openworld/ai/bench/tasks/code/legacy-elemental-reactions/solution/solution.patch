@@ -1,0 +1,48 @@
+diff --git a/games/openworld/content/src/affinities.ts b/games/openworld/content/src/affinities.ts
+index e806c3ba..4b78a7ac 100644
+--- a/games/openworld/content/src/affinities.ts
++++ b/games/openworld/content/src/affinities.ts
+@@ -5,6 +5,8 @@
+ // weakness count, so a frost wolf is immune to ice and as weak to fire as any beast. After Pokémon's chart (a dragon
+ // fears the cold), Monster Hunter's weakness stars and Elin's resistances, kept to a few reads a player can learn by the
+ // look of a thing.
++// Only kinds marked elemental-affinity use these factors instead of the legacy elemental reactions.
++// Unmarked actors (including bosses) retain those reactions' original multipliers.
+ 
+ import type { TypeDef } from '@openworld/engine'
+ import { ELEMENTS } from './elements.ts'
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index 7bd0d3e0..eb29ff16 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -790,7 +790,7 @@ export function buildOntology(): Ontology {
+   // each minor kind's level and numbers, from one curve through its role (levels.ts)
+   for (const [kind, stats] of Object.entries(CREATURE_STATS)) types[kind] = { ...types[kind], props: { ...types[kind].props, ...stats } }
+   // what each minor kind makes of the elements, from its element and its nature (affinities.ts)
+-  for (const kind of Object.keys(CREATURE_ROLES)) types[kind] = { ...types[kind], props: { ...types[kind].props, ...affinityOf(types, kind) } }
++  for (const kind of Object.keys(CREATURE_ROLES)) types[kind] = { ...types[kind], tags: [...(types[kind].tags ?? []), 'elemental-affinity'], props: { ...types[kind].props, ...affinityOf(types, kind) } }
+   // how each moves in a fight: keeping back, fleeing hurt, a pack's flank (kits.ts CREATURE_TACTICS)
+   for (const [kind, t] of Object.entries(CREATURE_TACTICS))
+     types[kind] = { ...types[kind], ...(t.pack && { tags: [...(types[kind].tags ?? []), 'pack'] }), props: { ...types[kind].props, ...(t.keepAway && { keepAway: t.keepAway }), ...(t.fleeBelow && { fleeBelow: t.fleeBelow }) } }
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index 93d189cf..2f55e866 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -417,7 +417,7 @@ const BODIES: Rule[] = [
+       ),
+       IF(
+         param('element', 'water'),
+-        IF(tag('host', 'fiery'), IF({ param: { key: 'power', cmp: { gt: 0 } } }, DO({ op: 'hurt', amount: { param: 'power' } }, add('wet'), vfx('steam')), DO(add('wet'), vfx('steam'))), 'inherit'),
++        IF(tag('host', 'fiery'), IF({ param: { key: 'power', cmp: { gt: 0 } } }, IF(tag('host', 'elemental-affinity'), DO({ op: 'hurt', amount: { param: 'power' } }, add('wet'), vfx('steam')), DO({ op: 'hurt', amount: { param: 'power', mul: 1.2 } }, add('wet'), vfx('steam'))), DO(add('wet'), vfx('steam'))), 'inherit'),
+         IF(
+           param('element', 'ice'),
+           IF(tag('host', 'icy'), DO({ op: 'heal', amount: 2 }, vfx('frost')), 'inherit'),
+@@ -426,7 +426,7 @@ const BODIES: Rule[] = [
+             IF(
+               has('host', 'wet'),
+               DO(remove('wet'), add('electrified'), { op: 'hurt', amount: { param: 'power', mul: 0.8 } }, emit('element', { area: { radius: 2 } }, { element: 'lightning', power: 4 }, { chance: 0.9, filter: { status: ['wet'] } }), vfx('sparks')),
+-              IF(tag('host', 'charged'), NOTHING, IF(tag('host', 'construct'), DO({ op: 'hurt', amount: { param: 'power' } }, vfx('sparks')), DO(add('electrified'), vfx('sparks')))),
++              IF(tag('host', 'charged'), NOTHING, IF(tag('host', 'construct'), IF(tag('host', 'elemental-affinity'), DO({ op: 'hurt', amount: { param: 'power' } }, vfx('sparks')), DO({ op: 'hurt', amount: { param: 'power', mul: 0.5 } }, vfx('sparks'))), DO(add('electrified'), vfx('sparks')))),
+             ),
+             IF(param('element', 'wind'), DO({ op: 'step', away: 'source', tiles: 2 }, vfx('gust')), 'inherit'),
+           ),

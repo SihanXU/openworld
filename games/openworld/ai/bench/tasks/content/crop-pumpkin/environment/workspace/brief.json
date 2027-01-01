@@ -1,0 +1,48 @@
+{
+ "split": "crop",
+ "crop": "pumpkin",
+ "name": {
+  "en": "Pumpkin",
+  "zh": "南瓜"
+ },
+ "seed": "item/seed/pumpkin",
+ "produce": "item/food/pumpkin",
+ "plant": "fixture/crop/pumpkin",
+ "perennial": false,
+ "waterings": [
+  2,
+  2
+ ],
+ "hours": [
+  6,
+  10
+ ],
+ "harvest": {
+  "produce": [
+   2,
+   2
+  ],
+  "seeds": [
+   2,
+   2
+  ]
+ },
+ "food": [
+  5,
+  7
+ ],
+ "worth": {
+  "perHour": [
+   0.75,
+   5.5
+  ],
+  "seed": [
+   0.8,
+   6.4
+  ]
+ },
+ "tools": {
+  "water": "item/vessel/bucket/water",
+  "sickle": "item/tool/sickle"
+ }
+}

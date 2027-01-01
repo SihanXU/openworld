@@ -1,0 +1,302 @@
+diff --git a/games/openworld/client/src/game.ts b/games/openworld/client/src/game.ts
+index 5d646b4a..4ea17b35 100644
+--- a/games/openworld/client/src/game.ts
++++ b/games/openworld/client/src/game.ts
+@@ -40,8 +40,10 @@ import {
+   migrateSmithy,
+   migrateHaven,
+   migrateHavenHeart,
+-  migrateLodges,
+-  LODGES_LAYOUT,
++  migratePlots,
++  PLOTS_LAYOUT,
++  migrateStock,
++  STOCK_LAYOUT,
+   migrateTents,
+   HAVEN_LAYOUT,
+   SMITHY_LAYOUT,
+@@ -107,8 +109,14 @@ export const CLIENT_GAME: ClientGame = {
+     if (!w.fact(HAVEN_LAYOUT)) game.engine.author(() => migrateHaven(game))
+     // its heart is the planted sword, not an altar
+     game.engine.author(() => migrateHavenHeart(game))
+-    // the residents' tents' plots (a home ground's beds: content social.ts residence)
+-    if (!w.fact(LODGES_LAYOUT)) game.engine.author(() => migrateLodges(game, HAVEN_UPGRADES.filter((u) => u.id.startsWith('lodge') && u.plot).map((u) => ({ id: u.id, at: u.plot! }))))
++    // the plots at the Held Ground's heart (its buildings, the residents' tents) and Cass's loom on Firstlight's square
++    // (only for maps a save has been to: the others come as built)
++    if (!w.fact(PLOTS_LAYOUT)) {
++      const maps = await Promise.all(['haven', 'meadow'].filter((id) => w.state.loadedMaps.includes(id)).map(chunk))
++      game.engine.author(() => migratePlots(game, maps))
++    }
++    // the people who traded before keep what they sold and sell what they sell now
++    if (!w.fact(STOCK_LAYOUT)) game.engine.author(() => migrateStock(game, index))
+     // the tents have rooms behind their flaps (only for maps a save has been to: the others come as built)
+     const tentMaps = ['ford', 'forest', 'haven'].filter((id) => w.state.loadedMaps.includes(id))
+     if (tentMaps.length) {
+@@ -118,7 +126,7 @@ export const CLIENT_GAME: ClientGame = {
+   },
+   fresh(game) {
+     const w = game.engine.world
+-    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(COMPANION_NAME, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true), w.setFact(HAVEN_LAYOUT, true), w.setFact(LODGES_LAYOUT, true)))
++    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(COMPANION_NAME, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true), w.setFact(HAVEN_LAYOUT, true), w.setFact(PLOTS_LAYOUT, true), w.setFact(STOCK_LAYOUT, true)))
+   },
+   summon(kit, at, id) {
+     const body = createBoss(kit, at, id)
+diff --git a/games/openworld/content/src/game.ts b/games/openworld/content/src/game.ts
+index ceaeee84..8d762cd1 100644
+--- a/games/openworld/content/src/game.ts
++++ b/games/openworld/content/src/game.ts
+@@ -6,6 +6,10 @@ import { HUNGER_EVERY } from '@openworld/modules'
+ import { STORY_RULES } from './ford.ts'
+ import { TERRAIN_CHARS, buildOntology } from './ontology.ts'
+ import { BASE_RULES } from './rules.ts'
++import { SET_DEFS, setOfSlot } from './sets.ts'
++
++/** The forged sets' ids (each profession's armour; its trinkets are `<id>_trinkets`). */
++const FORGED = new Set(SET_DEFS.map((s) => s.id))
+ 
+ /** This game's own save history: what its older saves kept that the world reads otherwise now. */
+ function upgradeSave(eng: Engine): void {
+@@ -21,6 +25,13 @@ function upgradeSave(eng: Engine): void {
+       if (e.props?.nightborn) (w.setProp(e, 'nightborn', undefined), w.addTag(e, 'nightborn'))
+       // a smith's Masterwork was its station's `<station>:masterwork` before the engine named the lift `<station>:lift`
+       for (const [key, v] of Object.entries(e.props ?? {})) if (key.endsWith(':masterwork') && typeof v === 'number') (w.setProp(e, `${key.slice(0, -':masterwork'.length)}:lift`, v), w.setProp(e, key, undefined))
++      // a forged piece carried its profession's one set whatever its slot; a profession's gear is two sets now, its armour
++      // and its trinkets, and the weapon and the off hand are in neither (sets.ts): each piece takes its slot's
++      const set = e.props?.set
++      if (typeof set === 'string' && FORGED.has(set)) {
++        const now = setOfSlot(set, String(w.prop(e, 'slot')))
++        if (now !== set) w.setProp(e, 'set', now)
++      }
+     }
+ }
+ 
+diff --git a/games/openworld/content/src/index.ts b/games/openworld/content/src/index.ts
+index db282c70..2b042fc6 100644
+--- a/games/openworld/content/src/index.ts
++++ b/games/openworld/content/src/index.ts
+@@ -19,6 +19,7 @@ export * from './migrateWaypoints.ts'
+ export * from './migrateSmithy.ts'
+ export * from './migrateHaven.ts'
+ export * from './migrateTents.ts'
++export * from './migrateStock.ts'
+ export * from './village.ts'
+ export * from './sets.ts'
+ export * from './trophies.ts'
+diff --git a/games/openworld/content/src/migrateHaven.ts b/games/openworld/content/src/migrateHaven.ts
+index 0ab8adb8..98bc2133 100644
+--- a/games/openworld/content/src/migrateHaven.ts
++++ b/games/openworld/content/src/migrateHaven.ts
+@@ -1,8 +1,9 @@
+ // Authored-content migration for the Held Ground's widenings (2026-10-11): they were Alberic's errands (quests haven1–3)
+-// and are the planted sword's own now, its materials laid at it in its panel (haven.ts). An older save's widening
+-// errands go — how far the ground goes (`haven.size`) stays, and what was carried toward one is still carried. It is
+-// the author's, run on loading (the caller holds the author's hand: `engine.author`), never game code.
+-import type { Game } from '@openworld/engine'
++// and are the steward's panel now, what each asks handed to him into the ground's stock (haven.ts). An older save's
++// widening errands go — how far the ground goes (`haven.size`) stays, and what was carried toward one is still carried.
++// It is the author's, run on loading (the caller holds the author's hand: `engine.author`), never game code.
++import type { Game, MapChunk } from '@openworld/engine'
++import { HAVEN_UPGRADES } from './haven.ts'
+ 
+ /** Saves marked with it widen the Held Ground at its heart. */
+ export const HAVEN_LAYOUT = 'content.haven-heart-v1'
+@@ -28,14 +29,31 @@ export function migrateHaven(game: Game): void {
+   w.setFact(HAVEN_LAYOUT, true)
+ }
+ 
+-/** Saves marked with it have the residents' tents' plots staked out (2026-10-12). */
+-export const LODGES_LAYOUT = 'content.haven-lodges-v1'
++/**
++ * Saves marked with it have the plots staked out at the Held Ground's heart (its buildings, 2026-10-11; the residents'
++ * tents, 2026-10-12) and Cass's loom on Firstlight's square (2026-10-11), Firstlight's waypoint statue moved aside for it.
++ */
++export const PLOTS_LAYOUT = 'content.haven-plots-v1'
++/** What the Held Ground and Firstlight put on maps an older save has seen: each plot (it becomes its building once built), the loom. */
++const ADDED = [...HAVEN_UPGRADES.filter((u) => u.plot).map((u) => `haven.plot.${u.id}`), 'village.loom']
++/** What moved to make room: Firstlight's waypoint statue stood where the loom stands. */
++const MOVED = ['wp.village']
+ 
+-/** A Held Ground already in a save gets the plots its residents' tents will stand on (a fresh one is built with them). */
+-export function migrateLodges(game: Game, plots: { id: string; at: readonly [number, number] }[]): void {
++/**
++ * A Held Ground or a Firstlight already in a save gets the plots and the loom the maps have now (a map not yet visited
++ * gets them when it is first loaded). A plot comes as it is staked out; a building its steward has already been given
++ * the materials for (`haven.build.<id>`) rises on it at its next look (haven.ts, the plot's rule).
++ */
++export function migratePlots(game: Game, chunks: MapChunk[]): void {
+   const w = game.engine.world
+-  if (w.fact(LODGES_LAYOUT)) return
+-  if (w.get('haven.heart'))
+-    for (const p of plots) if (!w.get(`haven.plot.${p.id}`)) w.create(`fixture/build/plot/${p.id}`, { on: 'tile', map: 'haven', x: p.at[0], y: p.at[1] }, { id: `haven.plot.${p.id}` })
+-  w.setFact(LODGES_LAYOUT, true)
++  if (w.fact(PLOTS_LAYOUT)) return
++  for (const c of chunks) {
++    if (!w.state.loadedMaps.includes(c.map.id)) continue
++    for (const e of c.entities) {
++      if (ADDED.includes(e.id) && !w.get(e.id)) w.add(structuredClone(e))
++      const moved = MOVED.includes(e.id) ? w.get(e.id) : undefined
++      if (moved?.place.on === 'tile' && e.place.on === 'tile' && (moved.place.x !== e.place.x || moved.place.y !== e.place.y)) w.place(moved, structuredClone(e.place))
++    }
++  }
++  w.setFact(PLOTS_LAYOUT, true)
+ }
+diff --git a/games/openworld/content/src/migrateOverworld.ts b/games/openworld/content/src/migrateOverworld.ts
+index 291ab351..c7b7d1f2 100644
+--- a/games/openworld/content/src/migrateOverworld.ts
++++ b/games/openworld/content/src/migrateOverworld.ts
+@@ -1,13 +1,15 @@
+-// Authored-content migration for the world map (2026-10-11): it was a block of 3 x 3 tiles to a place and is
+-// one tile to a place now. An older save's places on it are the map's as it is now, and whatever stood on it
+-// stands on the cell its old block was (or the nearest open one). It is the author's, run on loading (the
+-// caller holds the author's hand: `engine.author`), never game code.
++// Authored-content migration for the world map. It was a block of 3 x 3 tiles to a place and is one tile to a place
++// (2026-10-11); the Pilgrim's Road put four places between the Ford and the East Road and moved the east along
++// (2026-10-12). An older save's places on it are the map's as it is now, and whatever stood on it stands on the cell its
++// old block was (or the nearest open one) — and so does where one will come back to out of the Held Ground (the
++// Oath-Thorn's `pocket.return`, kept as "map,x,y"). It is the author's, run on loading (the caller holds the author's
++// hand: `engine.author`), never game code.
+ import type { Game, MapChunk } from '@openworld/engine'
+ 
+-/** Saves marked with it lay the world map out a place to a tile, its places as the map has them now (v2: sealed by the story). */
+-export const OVERWORLD_LAYOUT = 'content.overworld-cells-v2'
+-/** The first layout of a place to a tile (its places not yet sealed): only the places are made again. */
+-const CELLS_V1 = 'content.overworld-cells-v1'
++/** Saves marked with it lay the world map out a place to a tile, its places as the map has them now (v3: the Pilgrim's Road). */
++export const OVERWORLD_LAYOUT = 'content.overworld-cells-v3'
++/** A place to a tile before the Pilgrim's Road: the scale is the same, only the places are made again. */
++const CELLS_V2 = 'content.overworld-cells-v2'
+ const OLD_BLOCK = 3
+ 
+ export function migrateOverworld(game: Game, overworld: MapChunk): void {
+@@ -17,19 +19,39 @@ export function migrateOverworld(game: Game, overworld: MapChunk): void {
+   const on = Object.values(w.state.entities).filter((e) => e.place.on === 'tile' && e.place.map === map.id)
+   for (const e of on) if (e.type.startsWith('site')) w.destroy(e)
+   for (const e of overworld.entities) if (e.type.startsWith('site') && !w.get(e.id)) w.add(structuredClone(e))
+-  if (w.fact(CELLS_V1)) return w.setFact(OVERWORLD_LAYOUT, true)
+-  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height && !w.isSolidTerrain(map.terrain[y * map.width + x])
+-  for (const e of on) {
+-    if (e.type.startsWith('site') || e.place.on !== 'tile') continue
+-    const px = (e.place.x + 0.5) / OLD_BLOCK
+-    const py = (e.place.y + 0.5) / OLD_BLOCK
++  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height
++  const open = (x: number, y: number) => inside(x, y) && !w.isSolidTerrain(map.terrain[y * map.width + x])
++  /** Where a cell of the save's world map is now: a block's own cell (`scaled`), else the cell itself if one may stand there; the nearest open cell to it. */
++  const cellOf = (x: number, y: number, scaled: boolean): { x: number; y: number } | undefined => {
++    const px = scaled ? (x + 0.5) / OLD_BLOCK : x + 0.5
++    const py = scaled ? (y + 0.5) / OLD_BLOCK : y + 0.5
++    if (open(Math.floor(px), Math.floor(py))) return { x: Math.floor(px), y: Math.floor(py) }
+     let best: { x: number; y: number; d: number } | undefined
+-    for (let y = 0; y < map.height; y++)
+-      for (let x = 0; x < map.width; x++) {
+-        const d = Math.hypot(x + 0.5 - px, y + 0.5 - py)
+-        if (open(x, y) && (!best || d < best.d)) best = { x, y, d }
++    for (let cy = 0; cy < map.height; cy++)
++      for (let cx = 0; cx < map.width; cx++) {
++        const d = Math.hypot(cx + 0.5 - px, cy + 0.5 - py)
++        if (open(cx, cy) && (!best || d < best.d)) best = { x: cx, y: cy, d }
+       }
+-    if (best) w.place(e, { ...e.place, x: best.x, y: best.y })
++    return best && { x: best.x, y: best.y }
++  }
++  // a save laid out a place to a tile already kept its cells; one of 3 x 3 tiles to a place scales them down
++  const blocks = !w.fact(CELLS_V2)
++  for (const e of on) {
++    if (e.type.startsWith('site') || e.place.on !== 'tile') continue
++    const c = cellOf(e.place.x, e.place.y, blocks)
++    if (c && (c.x !== e.place.x || c.y !== e.place.y)) w.place(e, { ...e.place, x: c.x, y: c.y })
++  }
++  // where one comes back to out of the Held Ground: the same (a cell off the map is the old scale's, left unmoved by
++  // the first layout's own migration)
++  for (const e of Object.values(w.state.entities)) {
++    const back = e.props?.['pocket.return']
++    if (typeof back !== 'string') continue
++    const [m, sx, sy] = back.split(',')
++    const [x, y] = [Number(sx), Number(sy)]
++    if (m !== map.id || !Number.isFinite(x) || !Number.isFinite(y)) continue
++    const c = cellOf(x, y, blocks || !inside(x, y))
++    if (c) w.setProp(e, 'pocket.return', `${m},${c.x},${c.y}`)
+   }
++  if (w.story) w.setProp(w.story, CELLS_V2, undefined)
+   w.setFact(OVERWORLD_LAYOUT, true)
+ }
+diff --git a/games/openworld/content/src/migrateSmithy.ts b/games/openworld/content/src/migrateSmithy.ts
+index ddab8f48..177e2325 100644
+--- a/games/openworld/content/src/migrateSmithy.ts
++++ b/games/openworld/content/src/migrateSmithy.ts
+@@ -1,25 +1,18 @@
+ // Authored-content migration for Firstlight's town and the Held Ground's smithy (2026-10-11). The village grew east
+-// and south (its houses have doors now, and rooms behind them: the store, the smithy, the church, homes); the first
+-// smithy stood in the open east of the square and moved indoors. An older save that has been to these maps has the
+-// signs, lamps, forge and anvil the maps have now (`ADDED`);
+-// the rooms and their people come as they are first loaded and as the world's people do. It is the author's, run on
+-// loading (the caller holds the author's hand: `engine.author`), never game code.
++// and south (its houses have doors now, and rooms behind them: the store, the smithy, the church, homes). An older save
++// that has been to these maps has the signs, lamps, forge and anvil the maps have now (`ADDED`); the rooms and their
++// people come as they are first loaded and as the world's people do. It is the author's, run on loading (the caller
++// holds the author's hand: `engine.author`), never game code.
+ import type { Game, MapChunk } from '@openworld/engine'
+ 
+ /** Saves marked with it have the town as it is now. */
+ export const SMITHY_LAYOUT = 'content.town-v2'
+-/** The open-air smithy of the first layout: gone indoors (its sign moved to the smithy's door). */
+-const MOVED = ['village.forge', 'village.anvil', 'village.smithy.sign']
+ /** What the town and the Held Ground's smithy put on maps an older save has seen. */
+ const ADDED = ['village.store.sign', 'village.smithy.sign', 'village.church.sign', 'village.lamp.45', 'village.lamp.56', 'haven.forge', 'haven.anvil']
+ 
+ export function migrateSmithy(game: Game, chunks: MapChunk[]): void {
+   const w = game.engine.world
+   if (w.fact(SMITHY_LAYOUT)) return
+-  for (const id of MOVED) {
+-    const e = w.get(id)
+-    if (e) w.destroy(e)
+-  }
+   for (const c of chunks) {
+     // a map not yet visited gets them when it is first loaded
+     if (!w.state.loadedMaps.includes(c.map.id)) continue
+diff --git a/games/openworld/content/src/migrateStock.ts b/games/openworld/content/src/migrateStock.ts
+new file mode 100644
+index 00000000..3ee94756
+--- /dev/null
++++ b/games/openworld/content/src/migrateStock.ts
+@@ -0,0 +1,30 @@
++// Authored-content migration for the people's trade (2026-10-11): every person sells what fits who they are, and the
++// merchants of before sell more. A person's goods are its `stock` ("type*count|…": what each morning's restock fills
++// back to), and loading a save only gives a person the props it never had (engine game.ts) — so one who already traded
++// in an older save would keep its shorter list for good. Each such list takes in what the world's has now: every kind
++// it sells, at least as many. It is the author's, run on loading (the caller holds the author's hand: `engine.author`),
++// never game code.
++import type { Game, WorldIndex } from '@openworld/engine'
++
++/** Saves marked with it have the people's stock as the world has it now. */
++export const STOCK_LAYOUT = 'content.stock-v2'
++
++const parse = (s: string): Map<string, number> => new Map(s.split('|').filter(Boolean).map((part) => {
++  const [type, n] = part.split('*')
++  return [type, Math.max(1, Number(n) || 1)] as const
++}))
++
++export function migrateStock(game: Game, index: WorldIndex): void {
++  const w = game.engine.world
++  if (w.fact(STOCK_LAYOUT)) return
++  for (const n of index.npcs) {
++    const now = n.props?.stock
++    const e = w.get(n.id)
++    const kept = e?.props?.stock
++    if (!e || typeof now !== 'string' || typeof kept !== 'string' || kept === now) continue
++    const goods = parse(kept)
++    for (const [type, count] of parse(now)) goods.set(type, Math.max(count, goods.get(type) ?? 0))
++    w.setProp(e, 'stock', [...goods].map(([type, count]) => `${type}*${count}`).join('|'))
++  }
++  w.setFact(STOCK_LAYOUT, true)
++}
+diff --git a/games/openworld/content/src/quests/side.ts b/games/openworld/content/src/quests/side.ts
+index cb984995..b05d5850 100644
+--- a/games/openworld/content/src/quests/side.ts
++++ b/games/openworld/content/src/quests/side.ts
+@@ -175,5 +175,5 @@ export const SIDE_QUESTS: QuestDef[] = [
+     asks: [{ id: 'band', text: L('The wedding band', '婚戒'), carry: { type: 'item/valuable/band' }, count: 1, where: 'eastroad:kingdom' }],
+     reward: { xp: 30, items: [{ type: 'item/food/egg/raw', count: 2 }, { type: 'item/food/bread', count: 1 }, gear('item/clothing/gloves', 'hands', "Edda's Work Gloves", '艾达的干活手套', 'fine', { def: 1 })], regard: { giver: 20 } },
+   }),
+-  // (the Held Ground's widenings are its heart's own now, not errands: haven.ts HAVEN_TIERS)
++  // (the Held Ground's widenings are its steward's panel now, not errands: haven.ts HAVEN_UPGRADES)
+ ]

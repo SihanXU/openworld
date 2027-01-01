@@ -1,0 +1,40 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick up {target}",
+    "zh": "捡起{target}"
+  },
+  "doc": "A hand on tuft picks it up: grass in the bag, and it is gone from the ground.",
+  "host": {
+    "type": "fixture/nature/tuft"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "spawn",
+        "type": "item/material/grass",
+        "at": "actor",
+        "into": "contents",
+        "count": 1
+      },
+      {
+        "op": "destroy"
+      },
+      {
+        "op": "vfx",
+        "fx": "leaves"
+      },
+      {
+        "op": "log",
+        "text": {
+          "en": "You pull up the tuft of grass.",
+          "zh": "你拔起了这丛草。"
+        }
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

@@ -1,0 +1,432 @@
+{
+ "heldOut": "body/wear",
+ "cases": [
+  {
+   "id": "1",
+   "said": "villager is sent offered (the thing: Helmet)",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/armor/helmet",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "actor/person/villager",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 20,
+       "maxHp": 20,
+       "atk": 1,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 960,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/offered",
+     "params": {
+      "wear": true
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "item": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: wear:head = \"instrument\"",
+    "now | instrument: moves from hand:actor to inside:host",
+    "later | host: wear:head = \"instrument\"",
+    "later | instrument: moves from hand:actor to inside:host"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "villager is sent offered (the thing: Parrying Dagger)",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/armor/parrying_dagger",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "actor/person/villager",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 20,
+       "maxHp": 20,
+       "atk": 1,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 960,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/offered",
+     "params": {
+      "wear": true
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "item": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | instrument: moves from hand:actor to inside:host",
+    "later | instrument: moves from hand:actor to inside:host"
+   ]
+  },
+  {
+   "id": "3",
+   "said": "villager is sent offered (the thing: Breastplate)",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/armor/breastplate",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "actor/person/villager",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "hp": 20,
+       "maxHp": 20,
+       "atk": 1,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 960,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/offered",
+     "params": {
+      "wear": true
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "item": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: wear:body = \"instrument\"",
+    "now | instrument: moves from hand:actor to inside:host",
+    "later | host: wear:body = \"instrument\"",
+    "later | instrument: moves from hand:actor to inside:host"
+   ]
+  }
+ ]
+}

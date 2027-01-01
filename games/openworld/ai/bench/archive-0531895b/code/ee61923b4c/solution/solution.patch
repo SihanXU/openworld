@@ -1,0 +1,119 @@
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 68f65766..eecabf1c 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -190,6 +190,7 @@ const AUTHORING_RULES = [
+   'Things with durability (props.maxHp) already lose it to blows and fire, and break into their makeup: a blow on a tree, rock or a wall is defined. A new type that can break names props.material and what it leaves (makeup [{type, count}] or a rule of its own on threshold/cross "broken").',
+   'An act hosted by an instrument that consumes or changes it says so: `destroy` or `transform` the host.',
+   'Outcomes the world started by itself (origin "world") happen without the player asking: keep them small and legible, never harm a person, never touch the story\'s facts, and let people react with say/emote, a notice to the story (a topic), or goto.',
++  'A topic a patch raises (notify the story, what "topic", value <id>) is news of its own: a new snake_case id. The story\'s own topics (the crown, the slain dragon, ...) are raised by the story when they happen; a patch raising one is refused.',
+ ]
+ 
+ const EVENTS: Record<string, string> = {
+@@ -312,6 +313,11 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+ const WINDOW = 3 // tiles around the host in the scenario (7x7)
+ const TIMEOUT_TICKS = 100 // 10 s: then the default (the record stays patchable)
+ 
++/** Is a story fact protected: a listed prefix ending in "." (`ford.`), or a listed key itself and what hangs from it (`topic.crown`, `topic.crown.days`). */
++function isProtected(key: string, list: string[] = []): boolean {
++  return list.some((p) => key === p || key.startsWith(p.endsWith('.') ? p : `${p}.`))
++}
++
+ /**
+  * A library as a save kept it: the base rules fresh from content, then the patches' types and
+  * statuses, then each patch rule validated again as it comes back (a save is a file: what it holds
+@@ -1102,11 +1108,15 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       if (typeof e.to === 'object' && ('area' in e.to || 'map' in e.to) && (e.chance === undefined || e.chance >= 1)) warnings.push(`${where}: an emission to an area with chance 1 can cascade`)
+       checkSel(e.filter, `${where}.filter`)
+     }
++    // the story's own news is told by the story when it happens: a patch raises only topics of its own
++    // (a notice to the story, or the story's own `topic`), never one the story raises (its protected `topic.<id>`)
++    const raised = e.op === 'topic' ? e.id : e.op === 'emit' && e.impulse === 'notify' && e.params?.what === 'topic' ? e.params?.value : undefined
++    if (typeof raised === 'string' && isProtected(`topic.${raised}`, ctx.protectedFacts)) errors.push(`${where}: the story raises the topic "${raised}" itself when it happens; a patch may raise a topic of its own (a new id)`)
+     // the boundaries of what the world does by itself
+     if (ctx.world) {
+       // the story's facts are its props: a world event's patch on the story may not change its protected ones
+       const fact = (e.op === 'setProp' || e.op === 'addProp') && resident ? e.key : undefined
+-      if (fact && (ctx.protectedFacts ?? []).some((p) => fact.startsWith(p))) errors.push(`${where}: a world event may not change the story's fact "${fact}"`)
++      if (fact && isProtected(fact, ctx.protectedFacts)) errors.push(`${where}: a world event may not change the story's fact "${fact}"`)
+       if (e.op === 'setProp' && e.key === 'quest') errors.push(`${where}: a world event may not change the story's stage`)
+     }
+   }
+diff --git a/packages/engine/src/story.ts b/packages/engine/src/story.ts
+index 7eba3bca..e64134f3 100644
+--- a/packages/engine/src/story.ts
++++ b/packages/engine/src/story.ts
+@@ -14,10 +14,10 @@
+ import type { Engine } from './engine.ts'
+ import { astar } from './path.ts'
+ import { DIRS } from './types.ts'
+-import { cmp } from './rules.ts'
++import { cmp, isDo, isHole, leaves } from './rules.ts'
+ import { regionId } from './world.ts'
+ import { calendarAt, isNight, tickAt } from './calendar.ts'
+-import type { Dir, Effect, Entity, Id, Lesson, Pos, Ref, SceneCmd, StepCond, StepDef, Text } from './types.ts'
++import type { Dir, Effect, Entity, Id, Lesson, Pos, Ref, Rule, SceneCmd, StepCond, StepDef, Text } from './types.ts'
+ 
+ const MOVE_STEP_TICKS = 4
+ const MOVE_TIMEOUT = 900
+@@ -31,6 +31,22 @@ const LESSON_AFTER_SAY = 30
+  * prop the leader is still within, and that stage's objective — its title, how to go about it,
+  * and the counts it waits on.
+  */
++/**
++ * The topics the story raises itself: its steps' `topic` commands and its own rules' `topic` effects
++ * (named, not passed in a param). They are its news, told when it happens; a patch may not raise
++ * one (mod.ts, through the protected facts `topic.<id>`), only a topic of its own.
++ */
++export function storyTopics(steps: StepDef[], rules: Rule[]): string[] {
++  const out = new Set<string>()
++  for (const d of steps) for (const c of d.script ?? []) if ('topic' in c) out.add(c.topic)
++  for (const r of rules)
++    for (const l of leaves(r.tree)) {
++      const effects = isDo(l) ? l.do : isHole(l) ? (l.default ?? []) : []
++      for (const e of effects) if (e.op === 'topic' && !e.id.startsWith('@')) out.add(e.id)
++    }
++  return [...out]
++}
++
+ export interface Guide {
+   /** The leader's prop that holds the stage ('prologue', 'quest'). */
+   prop: string
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 1c847f56..cee1d2ce 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -9,8 +9,8 @@
+ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+ import { dirname, join, resolve } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+-import { tickAt, type AiData, type Entity, type MapMeta, type Pos, type StepDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@lsw/engine'
+-import { BOSSES, CH1_QUESTS, HAVEN_QUESTS, codexEntries, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_AT_FOOT, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, PLAYER_LOOK, generateLook, type RawChunk } from '@lsw/content'
++import { storyTopics, tickAt, type AiData, type Entity, type MapMeta, type Pos, type StepDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@lsw/engine'
++import { BOSSES, CH1_QUESTS, HAVEN_QUESTS, codexEntries, FIRSTLIGHT, INVARIANTS, OBJECTIVES, VILLAGE_QUESTS, PROLOGUE_AT_FOOT, PROLOGUE_BEATS, PROLOGUE_DONE, PROLOGUE_OBJECTIVES, PROTECTED_FACTS, STORY_RULES, PLAYER_LOOK, generateLook, type RawChunk } from '@lsw/content'
+ import { MapBuilder, itemOf, linkEdge, reseed, rng } from './builder.ts'
+ import { GROUND_YIELD, appears, clump, lay } from './kit.ts'
+ import { plantGarden } from './garden.ts'
+@@ -649,6 +649,8 @@ export function buildFord(): FordWorld {
+     else if (e.type.startsWith('actor/creature')) creatures++
+   }
+   const metaOf = (b: MapBuilder, c: RawChunk): MapMeta => ({ id: b.id, name: b.name, kind: b.kind, region: b.region, width: b.w, height: b.h, portals: b.portals, npcs: npcs.filter((n) => n.place.on === 'tile' && n.place.map === b.id).length, items: c.entities.filter((e) => e.type.startsWith('item/')).length, at: at.get(b.id) })
++  // the story's one script (world-model.md §6.12): the tutorial's beats, then the scenes
++  const steps = [...PROLOGUE_BEATS, ...FIRSTLIGHT_BEATS, ...scenes, ...CHAPTER1_STORY, ...CHAPTER1_SCENES, ...HAVEN_STORY, ...QUEST_SCENES]
+   const index: WorldIndex = {
+     name: L('The Ford', '渡口'),
+     version: VERSION,
+@@ -684,10 +686,10 @@ export function buildFord(): FordWorld {
+     ],
+     waypoints: chunks.flatMap((c) => c.entities.filter((e) => e.type === 'fixture/sacred/waypoint').map((e) => ({ id: e.id, map: c.map.id, x: (e.place as { x: number }).x, y: (e.place as { y: number }).y, name: e.name ?? L('Waypoint', '传送雕像') }))),
+     stats: { maps: builders.length, npcs: npcs.length, creatures, items, itemKinds: kinds.size, fixtures },
+-    // the story's one script (world-model.md §6.12): the tutorial's beats, then the scenes
+-    steps: [...PROLOGUE_BEATS, ...FIRSTLIGHT_BEATS, ...scenes, ...CHAPTER1_STORY, ...CHAPTER1_SCENES, ...HAVEN_STORY, ...QUEST_SCENES],
++    steps,
+     invariants: INVARIANTS,
+-    protectedFacts: PROTECTED_FACTS,
++    // the story's facts, and the topics it raises itself (its news: no patch raises one)
++    protectedFacts: [...PROTECTED_FACTS, ...storyTopics(steps, STORY_RULES).map((t) => `topic.${t}`)],
+     weather: [
+       { day: 1, from: 0, to: 17, weather: 'cloud' },
+       { day: 1, from: 17, to: 20, weather: 'storm' },

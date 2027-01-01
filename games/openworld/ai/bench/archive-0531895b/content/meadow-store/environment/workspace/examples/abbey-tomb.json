@@ -1,0 +1,45 @@
+{
+ "map": {
+  "id": "abbey.tomb",
+  "name": {"en":"The Priors' Tomb","zh":"院长墓穴"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 24,
+  "height": 21,
+  "portals": [],
+  "zone": "combat",
+  "light": "dark",
+  "music": "crypt",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVXXXXXXXXXXVVVVVVV",
+   "VVXXXXXXwwwwwwwwXXXXXXVV",
+   "VVXFFFFFFFFFFFFFFFFFFXVV",
+   "VVXFFFFFFFccccFFFFFFFXVV",
+   "VVXFFFFFFFccccFFFFFFFXVV",
+   "VVXFFFFFFFccccFFFFFFFXVV",
+   "VVXFFFFFFFccccFFFFFFFXVV",
+   "VVXFFFFFFFccccFFFFFFFXVV",
+   "VVXFFFFFFFccccFFFFFFFXVV",
+   "VVXFFFFFFFccccFFFFFFFXVV",
+   "VVXFFFFFFFccccFFFFFFFXVV",
+   "VVXXXXXXXXFFFFXXXXXXXXVV",
+   "VVVVVVVVVXFFFFXVVVVVVVVV",
+   "VVVVVVVVVXXDXXXVVVVVVVVV",
+   "VVVVVVVVVVXXXVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"abbey.tomb~1","type":"fixture/light/brazier","place":{"on":"tile","map":"abbey.tomb","x":3,"y":8}},
+  {"id":"abbey.tomb~2","type":"fixture/light/brazier","place":{"on":"tile","map":"abbey.tomb","x":20,"y":8}},
+  {"id":"abbey.tomb~3","type":"fixture/light/brazier","place":{"on":"tile","map":"abbey.tomb","x":3,"y":16}},
+  {"id":"abbey.tomb~4","type":"fixture/light/brazier","place":{"on":"tile","map":"abbey.tomb","x":20,"y":16}},
+  {"id":"abbey.abbot","type":"actor/creature/undead/skeleton","name":{"en":"Prior Wendel, the Last Keeper","zh":"最后的看守·温德尔院长"},"place":{"on":"tile","map":"abbey.tomb","x":12,"y":9}},
+  {"id":"abbey.tomb~6","type":"fixture/fog","name":{"en":"The keeper's fog","zh":"看守的雾门"},"place":{"on":"tile","map":"abbey.tomb","x":11,"y":19}}
+ ]
+}

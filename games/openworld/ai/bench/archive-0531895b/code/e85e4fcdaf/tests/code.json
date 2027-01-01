@@ -1,0 +1,24 @@
+{
+ "tests": [
+  "packages/editor/test/api.test.ts",
+  "packages/editor/test/store.test.ts",
+  "packages/engine/test/boundaries.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/editor/test/api.test.ts::the editor's service lists the projects and reads one",
+  "packages/editor/test/api.test.ts::the editor's service makes a new project from the starter, its own id and name, without the starter's tests",
+  "packages/editor/test/api.test.ts::the editor's service writes a file as the format writes it, and the compiler sees it",
+  "packages/editor/test/api.test.ts::the editor's service writes nothing outside the format's files",
+  "packages/editor/test/store.test.ts::the editor's store adds and removes files, and undoes either",
+  "packages/editor/test/store.test.ts::the editor's store keeps an edit unsaved, and the compiled project shows it",
+  "packages/editor/test/store.test.ts::the editor's store undoes a stroke, however many cells it painted, at once; and a change that changes nothing is no edit"
+ ],
+ "PASS_TO_PASS": [
+  "packages/engine/test/boundaries.test.ts::the engine side imports no game (docs/engine-split.md, S1) a package's code imports only what its rule allows, and nothing of a game's",
+  "packages/engine/test/boundaries.test.ts::the engine side imports no game (docs/engine-split.md, S1) a package's tests leave the game alone, but for those still listed, each of which still needs it",
+  "packages/engine/test/boundaries.test.ts::the engine side imports no game (docs/engine-split.md, S1) every package has a rule",
+  "packages/engine/test/boundaries.test.ts::the engine side imports no game (docs/engine-split.md, S1) no game imports another game",
+  "packages/engine/test/boundaries.test.ts::the engine side imports no game (docs/engine-split.md, S1) the scan sees every way of importing"
+ ]
+}

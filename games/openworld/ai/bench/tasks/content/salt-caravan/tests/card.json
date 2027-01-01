@@ -1,0 +1,192 @@
+{
+  "runes": {
+    "burning": [
+      3,
+      4
+    ],
+    "wet": [
+      4,
+      4
+    ],
+    "push": [
+      3,
+      3
+    ],
+    "stunned": [
+      4,
+      5
+    ],
+    "frozen": [
+      4,
+      4
+    ],
+    "electrified": [
+      3,
+      4
+    ]
+  },
+  "hunger": 43,
+  "boards": [
+    [
+      [
+        [
+          "stunned",
+          "electrified",
+          "push",
+          2,
+          2,
+          18
+        ],
+        [
+          "stunned",
+          "burning",
+          "electrified",
+          3,
+          2,
+          20
+        ],
+        [
+          "burning",
+          "electrified",
+          "frozen",
+          4,
+          5,
+          20
+        ]
+      ],
+      [
+        [
+          "stunned",
+          "push",
+          "frozen",
+          3,
+          4,
+          20
+        ],
+        [
+          "burning",
+          "stunned",
+          "electrified",
+          3,
+          2,
+          16
+        ],
+        [
+          "push",
+          "frozen",
+          "stunned",
+          2,
+          4,
+          20
+        ]
+      ]
+    ],
+    [
+      [
+        [
+          "push",
+          "wet",
+          "burning",
+          3,
+          2,
+          18
+        ],
+        [
+          "frozen",
+          "electrified",
+          "stunned",
+          3,
+          4,
+          20
+        ],
+        [
+          "push",
+          "wet",
+          "stunned",
+          4,
+          4,
+          20
+        ]
+      ],
+      [
+        [
+          "electrified",
+          "burning",
+          "frozen",
+          4,
+          4,
+          18
+        ],
+        [
+          "wet",
+          "push",
+          "stunned",
+          4,
+          4,
+          20
+        ],
+        [
+          "wet",
+          "frozen",
+          "stunned",
+          5,
+          3,
+          20
+        ]
+      ]
+    ]
+  ],
+  "changes": {
+    "burning": [
+      -2,
+      4,
+      3,
+      -2
+    ],
+    "wet": [
+      -2,
+      0,
+      3,
+      -2
+    ],
+    "push": [
+      -2,
+      3,
+      -4,
+      -4
+    ],
+    "stunned": [
+      -2,
+      -3,
+      -4,
+      3
+    ],
+    "frozen": [
+      4,
+      3,
+      -4,
+      4
+    ],
+    "electrified": [
+      -3,
+      -1,
+      0,
+      3
+    ]
+  },
+  "lenses": {
+    "reach": [
+      0,
+      -2
+    ],
+    "force": [
+      0,
+      0
+    ],
+    "light": [
+      1,
+      1
+    ]
+  },
+  "kind": "channel"
+}

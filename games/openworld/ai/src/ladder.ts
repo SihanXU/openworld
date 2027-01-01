@@ -21,7 +21,7 @@
 // links them in, its own packages to its own copies, as the engine tasks' workspace does.
 
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -201,8 +201,11 @@ export type Statuses = Record<string, string>
 /** vitest's JSON report as test → status, the test named by its file and its full name. */
 export function statuses(report: { testResults?: { name: string; assertionResults?: { fullName: string; status: string }[] }[] } | undefined, ws: string): Statuses {
   const out: Statuses = {}
+  // vitest names a file by its real path: a workspace reached through a link (macOS's /var is one) is named as it is,
+  // or every test would carry the path of the machine it was validated on
+  const real = existsSync(ws) ? realpathSync(ws) : ws
   for (const f of report?.testResults ?? []) {
-    const file = relative(ws, f.name).split(sep).join('/')
+    const file = relative(f.name.startsWith(real + sep) ? real : ws, f.name).split(sep).join('/')
     for (const a of f.assertionResults ?? []) out[`${file}::${a.fullName}`] = a.status
   }
   return out

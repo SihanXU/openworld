@@ -1,0 +1,2031 @@
+diff --git a/packages/editor/src/app/context.ts b/packages/editor/src/app/context.ts
+index 3f0475d4..52205b59 100644
+--- a/packages/editor/src/app/context.ts
++++ b/packages/editor/src/app/context.ts
+@@ -23,7 +23,10 @@ export interface Ctx {
+   showMap(id: string, at?: { x: number; y: number }): void
+   /** Draw the panels again (the selection or the project changed). */
+   refresh(): void
+-  playtest(at?: { map: string; x: number; y: number }): Promise<void>
++  /** Save and play: from the start, a cell, or (`scene`) with a step of the story begun at once. */
++  playtest(at?: { map: string; x: number; y: number }, o?: { scene?: string }): Promise<void>
++  /** Ask for a cell on a map (the canvas shown, the maps to choose among): the cell picked, or none (Esc). */
++  pick(why: string, map?: string): Promise<{ map: string; x: number; y: number } | undefined>
+   /** Open a mode, at a file of it (the validation panel's links). */
+   open(mode: string, file?: string, at?: string): void
+ }
+diff --git a/packages/editor/src/app/events.ts b/packages/editor/src/app/events.ts
+new file mode 100644
+index 00000000..b20532a0
+--- /dev/null
++++ b/packages/editor/src/app/events.ts
+@@ -0,0 +1,189 @@
++// OpenWorld's "events" as the editor makes them (docs/engine-split.md §16 E2, RPG Maker's quick events): a door
++// to another map, a chest and what is in it, a sign with its words, a bed, a merchant with a stock and a purse, a
++// person who gives a favour — each the format's data (a map's things and portals, a person's file, a quest's
++// file), never a script of one instance; and "its own kind" (E-b): a thing given a child type of its own, so that
++// rules written for that type are its behaviour alone while the model stays rules on types. Pure.
++
++import type { Entity, QuestDef, RawChunk, Rule, Text } from '@openworld/engine'
++import type { PersonFile } from '@openworld/format'
++import { charOf, EditError, newId, paint, type Cell } from './mapEdit.ts'
++
++const inMap = (m: RawChunk['map'], c: Cell) => c.x >= 0 && c.y >= 0 && c.x < m.width && c.y < m.height
++
++/**
++ * A door at a cell leading to a place (another map's cell, or this one's): the cell a door (when the game writes
++ * one), a portal on it. With `back`, a portal at that cell of the place's map leading back to the cell before this
++ * door (below it, the way a door is left).
++ */
++export function door(here: RawChunk, at: Cell, to: { map: string; x: number; y: number; label?: Text }, chars: Record<string, string>, back?: { chunk: RawChunk; at: Cell; label?: Text }): void {
++  if (!inMap(here.map, at)) throw new EditError('the door is off the map')
++  const d = charOf(chars, 'door')
++  if (d) paint(here, 'ground', [at], d)
++  here.map.portals = here.map.portals.filter((p) => !(p.x === at.x && p.y === at.y))
++  here.map.portals.push({ x: at.x, y: at.y, to: to.map, tx: to.x, ty: to.y, ...(to.label && { label: to.label }) })
++  if (back) wayBack(here.map, at, back, chars)
++}
++
++/** The way back from a door: a door at a cell of the other map, its portal leading to the cell before the door (below it). */
++export function wayBack(here: RawChunk['map'], at: Cell, back: { chunk: RawChunk; at: Cell; label?: Text }, chars: Record<string, string>): void {
++  const m = back.chunk.map
++  if (!inMap(m, back.at)) throw new EditError('the way back is off its map')
++  const d = charOf(chars, 'door')
++  if (d) paint(back.chunk, 'ground', [back.at], d)
++  m.portals = m.portals.filter((p) => !(p.x === back.at.x && p.y === back.at.y))
++  const out = { x: at.x, y: Math.min(here.height - 1, at.y + 1) }
++  m.portals.push({ x: back.at.x, y: back.at.y, to: here.id, tx: out.x, ty: out.y, ...(back.label && { label: back.label }) })
++}
++
++/** Things of a kind, so many of each, inside a holder (a chest, a person's bag): their entities, each with an id of its own. */
++export function contents(holder: string, mapId: string, items: { type: string; count: number }[], taken: Set<string>): Entity[] {
++  return items.flatMap(({ type, count }) => Array.from({ length: Math.max(0, Math.floor(count)) }, () => ({ id: newId(mapId, type, taken), type, place: { on: 'inside' as const, holder } })))
++}
++
++/** A thing set down in a cell, with props of its own: its entity, added to the map. */
++export function setDown(ch: RawChunk, type: string, at: Cell, taken: Set<string>, extra: Partial<Entity> = {}): Entity {
++  if (!inMap(ch.map, at)) throw new EditError('the cell is off the map')
++  const e: Entity = { id: newId(ch.map.id, type, taken), type, place: { on: 'tile', map: ch.map.id, x: at.x, y: at.y }, ...extra }
++  ch.entities.push(e)
++  return e
++}
++
++/** A chest (any container) at a cell and what it holds: the chest's id. */
++export function chest(ch: RawChunk, type: string, at: Cell, items: { type: string; count: number }[], taken: Set<string>): string {
++  const c = setDown(ch, type, at, taken)
++  ch.entities.push(...contents(c.id, ch.map.id, items, taken))
++  return c.id
++}
++
++/** A sign (a readable fixture) with its words (`text`, and `text_zh` beside it: what the standard library's `core/read` says). */
++export function sign(ch: RawChunk, type: string, at: Cell, text: Text, taken: Set<string>): string {
++  const en = typeof text === 'string' ? text : text.en
++  const zh = typeof text === 'string' ? undefined : text.zh
++  return setDown(ch, type, at, taken, { props: { text: en, ...(zh && { text_zh: zh }) } }).id
++}
++
++/** A person's id from a name (npc.<word>), one no other thing has. */
++export function personId(name: string, taken: Set<string>): string {
++  const base = `npc.${name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'someone'}`
++  if (!taken.has(base)) return base
++  for (let n = 2; ; n++) if (!taken.has(`${base}${n}`)) return `${base}${n}`
++}
++
++export interface PersonSpec {
++  id: string
++  name: Text
++  type: string
++  at: { map: string; x: number; y: number }
++  /** A first line (the default key). */
++  line?: Text
++}
++
++/** A person standing at a cell, with a line to say (their day is the people mode's). */
++export function person(o: PersonSpec): PersonFile {
++  return { id: o.id, type: o.type, name: o.name, place: { on: 'tile', ...o.at }, facing: 'down', npc: { role: o.type.split('/').pop()!, schedule: [], person: { lines: o.line ? [{ key: 'default', text: o.line }] : [] } } }
++}
++
++/**
++ * A merchant (the society module's trade, docs/npc-sandbox.md §2.10): a person tagged `merchant`, a stock they keep
++ * (`type*n|…`, restocked by the module) and carry, and a purse of the game's coin.
++ */
++export function merchant(o: PersonSpec & { stock: { type: string; count: number }[]; purse: number; coin?: string }): PersonFile {
++  const p = person(o)
++  const items = o.stock.flatMap(({ type, count }, i) => Array.from({ length: Math.max(0, Math.floor(count)) }, (_, j) => ({ id: `${o.id}.stock${i}.${j}`, type, place: { on: 'inside' as const, holder: o.id } })))
++  const coins = o.coin ? Array.from({ length: Math.max(0, Math.floor(o.purse)) }, (_, i) => ({ id: `${o.id}.coin${i}`, type: o.coin!, place: { on: 'inside' as const, holder: o.id } })) : []
++  return {
++    ...p,
++    tags: ['merchant'],
++    props: { purse: o.purse, stock: o.stock.filter((s) => s.count > 0).map((s) => `${s.type}*${s.count}`).join('|') },
++    _items: [...items, ...coins],
++  }
++}
++
++/** The favours a quest giver can ask (RPG Maker's quick events, made a quest of Bethesda's shape: aliases, objectives, stages). */
++export type Favour =
++  | { kind: 'bring'; what: string; count: number }
++  | { kind: 'talk'; to: string; toName: Text }
++  | { kind: 'defeat'; what: string; count: number }
++
++export interface FavourSpec {
++  id: string
++  title: Text
++  giver: string
++  favour: Favour
++  /** What the giver asks, says while it runs, and says at the end. */
++  ask: Text
++  waiting?: Text
++  thanks: Text
++  reward: { xp?: number; items?: { type: string; count: number }[] }
++}
++
++const both = (en: string, zh: string): Text => ({ en, zh })
++
++/**
++ * A favour as a quest (the starter's `firewood` is one): it begins when its giver is spoken to; its objective
++ * counts by itself (what the taker carries, what they fell) or is a word with someone; then back to the giver,
++ * who takes what was asked, rewards and thanks.
++ */
++export function favourQuest(o: FavourSpec): QuestDef {
++  const f = o.favour
++  const aliases: QuestDef['aliases'] = { giver: { id: o.giver, essential: true } }
++  const objectives: NonNullable<QuestDef['objectives']> = []
++  const stages: QuestDef['stages'] = []
++  if (f.kind === 'talk') {
++    aliases.other = { id: f.to, essential: true }
++    objectives.push({ id: 'talk', text: both('Speak to {other}', '和{other}谈谈'), target: 'other', talk: true })
++    stages.push({ n: 10, log: o.ask, show: ['talk'], say: o.ask })
++    stages.push({ n: 100, on: { talk: 'other' }, done: ['talk'], say: o.thanks, by: 'other', reward: o.reward, complete: true, log: both('Spoke to {other}.', '和{other}谈过了。') })
++  } else {
++    const sel = { type: f.what }
++    objectives.push({ id: 'what', text: f.kind === 'bring' ? both('Bring', '带来') : both('Defeat', '打倒'), count: f.kind === 'bring' ? { carry: sel } : { kill: sel }, need: f.count })
++    objectives.push({ id: 'back', text: both('Back to {giver}', '回去找{giver}'), target: 'giver', talk: true })
++    stages.push({ n: 10, log: o.ask, show: ['what'], say: o.ask })
++    stages.push({ n: 20, on: { objectives: ['what'] }, show: ['back'], log: both('Done. Back to {giver}.', '完成了。回去找{giver}。') })
++    stages.push({
++      n: 100,
++      on: { all: [{ talk: 'giver' }, { objectives: ['what'] }] },
++      done: ['back'],
++      say: o.thanks,
++      ...(f.kind === 'bring' && { take: [{ match: sel, count: f.count }] }),
++      reward: o.reward,
++      complete: true,
++      log: both('Back to {giver}: done.', '回去找了{giver}：完成了。'),
++    })
++  }
++  return { id: o.id, kind: 'side', title: o.title, summary: o.ask, aliases, objectives, stages, start: { auto: { talk: 'giver' } }, ...(o.waiting && { waiting: o.waiting }) }
++}
++
++/** A quest's id from its title (lower case words), one no other quest has. */
++export function questId(title: string, taken: Set<string>): string {
++  const base = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'favour'
++  if (!taken.has(base)) return base
++  for (let n = 2; ; n++) if (!taken.has(`${base}_${n}`)) return `${base}_${n}`
++}
++
++// ------------------------------------------------------------------ its own kind (E-b)
++
++/** The child type a thing's own kind would be: its type's path and a word from its name or id, free in the ontology. */
++export function ownKindId(e: Entity, types: Record<string, unknown>): string {
++  const word = (typeof e.name === 'string' ? e.name : e.name?.en ?? e.id.split('.').pop() ?? 'own').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'own'
++  const base = `${e.type}/${word}`
++  if (!types[base]) return base
++  for (let n = 2; ; n++) if (!types[`${base}_${n}`]) return `${base}_${n}`
++}
++
++/**
++ * The first rule a thing's own kind is given: a hand on it says something, the author writes the rest. (Not for a
++ * person: their kind's hand is their talk, which a rule of its own would take over.)
++ */
++export function ownKindRule(type: string, name: Text): Rule {
++  const en = typeof name === 'string' ? name : name.en
++  const zh = typeof name === 'string' ? en : (name.zh ?? en)
++  return {
++    id: `${type.split('/').slice(-2).join('/')}/hands`,
++    label: { en: 'Look at {target}', zh: '看看{target}' },
++    doc: `What a hand on ${en} does (its own kind: the rules written for it are its behaviour alone).`,
++    host: { type },
++    on: 'impulse/handle',
++    tree: { if: { same: ['host', 'actor'] }, then: 'inherit', else: { do: [{ op: 'log', text: { en: `${en}: nothing yet.`, zh: `${zh}：还没有什么。` } }] } },
++  }
++}
+diff --git a/packages/editor/src/app/findMode.ts b/packages/editor/src/app/findMode.ts
+new file mode 100644
+index 00000000..55ed9b57
+--- /dev/null
++++ b/packages/editor/src/app/findMode.ts
+@@ -0,0 +1,66 @@
++// Find (docs/engine-split.md §16 E2, RPG Maker's event searcher): the story's facts, each with where it is set and
++// where it is read; and any id — a type and the kinds under it, a person, a thing, a map, a quest, a step, a rule —
++// with every place of the project that names it, each a link to where it is edited.
++
++import type { PersonFile } from '@openworld/format'
++import type { QuestDef } from '@openworld/engine'
++import type { Ctx, Mode } from './context.ts'
++import { factUses, modeOf, usesOf, type Use } from './usage.ts'
++import { namesOf } from './triggers.ts'
++import { esc, tx } from './ui.ts'
++
++export class FindMode implements Mode {
++  id = 'find'
++  label = 'Find'
++  private query = ''
++
++  private files(ctx: Ctx): { file: string; data: unknown }[] {
++    const s = ctx.store
++    return [s.game && { file: 'game.json', data: s.game }, ...(['ontology', 'rules', 'maps', 'people', 'quests', 'story', 'client', 'learned'] as const).flatMap((f) => s.list(f))].filter(Boolean) as { file: string; data: unknown }[]
++  }
++
++  render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void {
++    const facts = [...factUses(this.files(ctx)).keys()].sort()
++    const n = namesOf(ctx)
++    const pick = (label: string, ids: [string, string][]) => `<details ${ids.length <= 12 ? 'open' : ''}><summary>${esc(label)} <small class="muted">${ids.length}</small></summary><div class="palette list">${ids.map(([id, name]) => `<button data-q="${esc(id)}" class="${id === this.query || `fact:${id}` === this.query ? 'on' : ''}">${esc(name)}<small>${esc(name === id ? '' : id)}</small></button>`).join('')}</div></details>`
++    left.innerHTML = `<h3>Find</h3><input id="fdQuery" placeholder="an id, a type, fact:<key>" value="${esc(this.query)}">
++      ${pick('The story\'s facts', facts.map((f) => [`fact:${f}`, f]))}
++      ${pick('People', ctx.store.list<PersonFile>('people').map((p) => [p.data.id, tx(p.data.name) || p.data.id]))}
++      ${pick('Quests', ctx.store.list<QuestDef>('quests').map((q) => [q.data.id, tx(q.data.title) || q.data.id]))}
++      ${pick('Steps', n.steps.map((s) => [s, s]))}
++      ${pick('Maps', n.maps.map((m) => [m, m]))}`
++    const q = left.querySelector<HTMLInputElement>('#fdQuery')!
++    q.onchange = () => ((this.query = q.value.trim()), ctx.refresh())
++    left.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => ((this.query = b.dataset.q!), ctx.refresh())))
++    right.innerHTML = `<h3>Find</h3><p class="muted">Where a fact is set and read; where an id is named — a value or a key in any file of the project (a type: the kinds under it too). Each place opens where it is edited.</p>`
++  }
++
++  main(ctx: Ctx, el: HTMLElement): void {
++    const q = this.query
++    if (!q) return void (el.innerHTML = '<p class="muted">Choose a fact, a person, a quest, a step or a map on the left, or type an id.</p>')
++    const files = this.files(ctx)
++    let uses: Use[]
++    let what: string
++    if (q.startsWith('fact:')) {
++      uses = factUses(files).get(q.slice(5)) ?? []
++      what = `the fact <code>${esc(q.slice(5))}</code>`
++    } else {
++      const type = !!ctx.onto().types[q]
++      uses = usesOf(files, q, type)
++      what = `${type ? 'the kind' : ''} <code>${esc(q)}</code>${type ? ' and the kinds under it' : ''}`
++    }
++    const groups = (['set', 'read', 'names'] as const).map((how) => [how, uses.filter((u) => u.how === how)] as const).filter(([, us]) => us.length)
++    const label = { set: 'Set', read: 'Read', names: 'Named' }
++    el.innerHTML = `<h3>${uses.length} place${uses.length === 1 ? '' : 's'} name ${what}</h3>
++      ${groups.map(([how, us]) => `<div class="box"><h3>${label[how]} (${us.length})</h3><ul class="things">${us.map((u, i) => `<li><a data-use="${how}:${i}">${esc(u.file)}</a> <small class="muted">${esc(u.at ? `${u.at} · ` : '')}${esc(u.path)}</small></li>`).join('')}</ul></div>`).join('') || '<p class="muted">Nowhere in the project.</p>'}`
++    el.querySelectorAll<HTMLElement>('[data-use]').forEach((a) => {
++      const [how, i] = a.dataset.use!.split(':')
++      const u = groups.find(([h]) => h === how)![1][Number(i)]
++      a.onclick = () => ctx.open(modeOf(u.file), u.file, u.at)
++    })
++  }
++
++  focus(_ctx: Ctx, _file: string, at?: string): void {
++    if (at) this.query = at
++  }
++}
+diff --git a/packages/editor/src/app/form.ts b/packages/editor/src/app/form.ts
+new file mode 100644
+index 00000000..92430e34
+--- /dev/null
++++ b/packages/editor/src/app/form.ts
+@@ -0,0 +1,100 @@
++// A form drawn as HTML and wired after it is in the page (docs/engine-split.md §16 E2): each control is given what
++// it does when changed or clicked, by an id of the form's; nested forms (a quest's triggers in triggers) are
++// functions that add their controls to the same form. The editor draws its panels anew after every edit, so a
++// control writes its value and the panel is drawn again from the project.
++
++import type { Text } from '@openworld/engine'
++import { enOf, esc, textOf, zhOf } from './ui.ts'
++
++type On = (el: HTMLInputElement & HTMLSelectElement & HTMLTextAreaElement) => void
++
++export class Form {
++  private n = 0
++  private handlers = new Map<string, On>()
++
++  /** A control's id, and what it does. */
++  on(fn: On): string {
++    const id = `f${this.n++}`
++    this.handlers.set(id, fn)
++    return id
++  }
++
++  /** Wire the controls drawn under an element (buttons and links on a click, the rest on a change). */
++  wire(root: HTMLElement): void {
++    root.querySelectorAll<HTMLElement>('[data-f]').forEach((el) => {
++      const fn = this.handlers.get(el.dataset.f!)
++      if (!fn) return
++      const click = el.tagName === 'BUTTON' || el.tagName === 'A'
++      if (click) el.onclick = (e) => (e.preventDefault(), fn(el as never))
++      else (el as HTMLInputElement).onchange = () => fn(el as never)
++    })
++  }
++
++  text(value: string | undefined, set: (v: string) => void, o: { placeholder?: string; list?: string; wide?: boolean; title?: string } = {}): string {
++    return `<input data-f="${this.on((el) => set(el.value.trim()))}" value="${esc(value ?? '')}"${o.placeholder ? ` placeholder="${esc(o.placeholder)}"` : ''}${o.list ? ` list="${esc(o.list)}"` : ''}${o.wide ? ' class="wide"' : ''}${o.title ? ` title="${esc(o.title)}"` : ''}>`
++  }
++
++  num(value: number | undefined, set: (v: number | undefined) => void, o: { min?: number; max?: number; step?: number; placeholder?: string } = {}): string {
++    return `<input type="number" data-f="${this.on((el) => set(el.value === '' ? undefined : Number(el.value)))}" value="${value ?? ''}"${o.min !== undefined ? ` min="${o.min}"` : ''}${o.max !== undefined ? ` max="${o.max}"` : ''}${o.step !== undefined ? ` step="${o.step}"` : ''}${o.placeholder ? ` placeholder="${esc(o.placeholder)}"` : ''}>`
++  }
++
++  select(options: (string | [string, string])[], cur: string | undefined, set: (v: string) => void, o: { none?: string } = {}): string {
++    const opts = options.map((x) => (typeof x === 'string' ? [x, x] : x))
++    const known = opts.some(([v]) => v === (cur ?? ''))
++    return `<select data-f="${this.on((el) => set(el.value))}">${o.none !== undefined ? `<option value="">${esc(o.none)}</option>` : ''}${!known && cur ? `<option value="${esc(cur)}" selected>${esc(cur)}</option>` : ''}${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
++  }
++
++  check(on: boolean | undefined, label: string, set: (v: boolean) => void): string {
++    return `<label class="chip"><input type="checkbox" data-f="${this.on((el) => set(el.checked))}" ${on ? 'checked' : ''}>${esc(label)}</label>`
++  }
++
++  /** A text in both languages: two fields, a plain string when only the first is written. */
++  words(t: Text | undefined, set: (t: Text | undefined) => void, o: { placeholder?: string; area?: boolean } = {}): string {
++    let cur = t
++    const put = (en: string, zh: string) => ((cur = en.trim() ? textOf(en, zh) : undefined), set(cur))
++    const field = (v: string, fn: On, ph: string) => (o.area ? `<textarea rows="2" data-f="${this.on(fn)}" placeholder="${esc(ph)}">${esc(v)}</textarea>` : `<input data-f="${this.on(fn)}" value="${esc(v)}" placeholder="${esc(ph)}">`)
++    return `<span class="words">${field(enOf(t), (el) => put(el.value, zhOf(cur)), o.placeholder ?? 'English')}${field(zhOf(t), (el) => put(enOf(cur), el.value), '中文')}</span>`
++  }
++
++  button(label: string, fn: () => void, o: { cls?: string; title?: string } = {}): string {
++    return `<button data-f="${this.on(() => fn())}"${o.cls ? ` class="${o.cls}"` : ''}${o.title ? ` title="${esc(o.title)}"` : ''}>${esc(label)}</button>`
++  }
++
++  link(label: string, fn: () => void, o: { cls?: string; title?: string } = {}): string {
++    return `<a data-f="${this.on(() => fn())}"${o.cls ? ` class="${o.cls}"` : ''}${o.title ? ` title="${esc(o.title)}"` : ''}>${esc(label)}</a>`
++  }
++
++  /** A value written as JSON (the "advanced" field): read back on change, and refused when it is not JSON. */
++  json(value: unknown, set: (v: unknown) => void, bad: (msg: string) => void, rows = 3): string {
++    return `<textarea class="json" rows="${rows}" data-f="${this.on((el) => {
++      const t = el.value.trim()
++      if (!t) return set(undefined)
++      try {
++        set(JSON.parse(t))
++      } catch (e) {
++        bad(`not JSON: ${(e as Error).message}`)
++      }
++    })}">${esc(value === undefined ? '' : JSON.stringify(value))}</textarea>`
++  }
++}
++
++/** A value typed in a field: a number, true or false, else the text. */
++export function valueOf(s: string): string | number | boolean {
++  const t = s.trim()
++  if (t === 'true') return true
++  if (t === 'false') return false
++  if (t !== '' && Number.isFinite(Number(t))) return Number(t)
++  return t
++}
++
++/** A record's entries changed one at a time: the key renamed, the value set, the entry removed (none: the record gone). */
++export function setKey<V>(rec: Record<string, V> | undefined, old: string | undefined, key: string | undefined, value: V | undefined): Record<string, V> | undefined {
++  const out: Record<string, V> = {}
++  for (const [k, v] of Object.entries(rec ?? {})) {
++    if (k === old) {
++      if (key && value !== undefined) out[key] = value
++    } else out[k] = v
++  }
++  if (old === undefined && key && value !== undefined) out[key] = value
++  return Object.keys(out).length ? out : undefined
++}
+diff --git a/packages/editor/src/app/main.ts b/packages/editor/src/app/main.ts
+index 57cb511f..d81fd995 100644
+--- a/packages/editor/src/app/main.ts
++++ b/packages/editor/src/app/main.ts
+@@ -12,6 +12,7 @@ import type { PersonFile } from '@openworld/format'
+ import type { RawChunk } from '@openworld/engine'
+ import type { Ctx, Mode } from './context.ts'
+ import { MapMode } from './mapMode.ts'
++import { mapTree, paintMinis } from './mapTree.ts'
+ import { PeopleMode } from './peopleMode.ts'
+ import { ProblemsPanel } from './problems.ts'
+ import { Store } from './store.ts'
+@@ -59,18 +60,48 @@ async function openProject(id: string): Promise<void> {
+       ctx.refresh()
+     },
+     refresh,
+-    async playtest(at) {
++    async playtest(at, o) {
+       await save()
+-      const where = at ?? (ctx.sel.cell ? { map: ctx.map, ...ctx.sel.cell } : undefined)
+-      window.open(`/runtime/play/?game=/games/${encodeURIComponent(id)}/&playtest=1&modder=off${where ? `&at=${encodeURIComponent(`${where.map},${where.x},${where.y}`)}` : ''}`, '_blank')
++      const where = at ?? (o?.scene ? undefined : ctx.sel.cell ? { map: ctx.map, ...ctx.sel.cell } : undefined)
++      window.open(`/runtime/play/?game=/games/${encodeURIComponent(id)}/&playtest=1&modder=off${where ? `&at=${encodeURIComponent(`${where.map},${where.x},${where.y}`)}` : ''}${o?.scene ? `&scene=${encodeURIComponent(o.scene)}` : ''}`, '_blank')
+     },
+     open(m, file, at) {
+       const next = modes.find((x) => x.id === m)
+       if (!next) return
++      if (picking) endPick(undefined)
+       mode = next
+-      if (file) next.focus?.(ctx, file, at)
++      if (file || at) next.focus?.(ctx, file ?? '', at)
+       refresh()
+     },
++    pick(why, map) {
++      picking?.done(undefined)
++      return new Promise((done) => {
++        picking = { why, done }
++        if (map && store.mapFile(map)) ctx.map = map
++        canvas.show(store.compiled(), ctx.map)
++        refresh()
++      })
++    },
++  }
++  // a cell asked for (a scene's move, a trigger's spot): the canvas shown with the maps to choose among, until one is clicked or Esc
++  let picking: { why: string; done: (p?: { map: string; x: number; y: number }) => void; hover?: { x: number; y: number } } | undefined
++  function endPick(p?: { map: string; x: number; y: number }): void {
++    const k = picking
++    picking = undefined
++    k?.done(p)
++    refresh()
++  }
++  function pickPanel(): void {
++    const left = $('#left')
++    left.innerHTML = `<h3>Pick a cell</h3><p>${esc(picking!.why)}: click it on the map.</p><button id="pkCancel">Cancel (Esc)</button><h3>Maps</h3>${mapTree(ctx)}`
++    paintMinis(ctx, left)
++    left.querySelectorAll<HTMLButtonElement>('[data-map]').forEach((b) => (b.onclick = () => ctx.showMap(b.dataset.map!)))
++    $<HTMLButtonElement>('#pkCancel').onclick = () => endPick(undefined)
++    $('#right').innerHTML = '<p class="muted">The cell you click is written into the field that asked for it.</p>'
++    canvas.setOverlay((g, T) => {
++      const h = picking?.hover
++      if (h) (g.fillStyle(0xffd23f, 0.35), g.fillRect(h.x * T, h.y * T, T, T), g.lineStyle(2, 0xffd23f, 1), g.strokeRect(h.x * T, h.y * T, T, T))
++    })
+   }
+   // the renderer loads the game's pictures as it starts: a changed catalogue starts it again (when it is next shown)
+   let pictures = false
+@@ -79,16 +110,20 @@ async function openProject(id: string): Promise<void> {
+     document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => (b.onclick = () => ctx.open(b.dataset.mode!)))
+     // a mode with a middle of its own draws there; the canvas waits (and keeps its place) behind it
+     const center = $('#center')
+-    $('#canvas').classList.toggle('hidden', !!mode.main)
+-    center.classList.toggle('hidden', !mode.main)
+-    if (mode.main) mode.main(ctx, center)
++    const main = picking ? undefined : mode.main
++    $('#canvas').classList.toggle('hidden', !!main)
++    center.classList.toggle('hidden', !main)
++    if (picking) pickPanel()
++    else if (main) main.call(mode, ctx, center)
+     else if (pictures) {
+       pictures = false
+       useGame(clientGameOf(store.compiled().bundle, `/games/${encodeURIComponent(id)}/bundle.json`))
+       canvas.reset()
+     }
+-    mode.render(ctx, $('#left'), $('#right'))
+-    canvas.setOverlay(mode.overlay?.(ctx))
++    if (!picking) {
++      mode.render(ctx, $('#left'), $('#right'))
++      canvas.setOverlay(mode.overlay?.(ctx))
++    }
+     const n = store.unsaved()
+     $('#status').textContent = n ? `${n} unsaved` : 'saved'
+     $<HTMLButtonElement>('#save').disabled = !n
+@@ -133,6 +168,11 @@ async function openProject(id: string): Promise<void> {
+   }
+   canvas.onCell = (c, ev) => {
+     if (ev === 'hover' || ev === 'drag' || ev === 'rdrag' || ev === 'leave') $('#sbCell').innerHTML = cellInfo(c)
++    if (picking) {
++      if (ev === 'hover' || ev === 'leave') (picking.hover = ev === 'leave' ? undefined : c), canvas.redraw()
++      if (ev === 'down') endPick({ map: ctx.map, ...c })
++      return
++    }
+     mode.cell?.(ctx, c, ev)
+   }
+   // the canvas follows the project: drawn again a frame after an edit (a stroke is many)
+@@ -158,11 +198,12 @@ async function openProject(id: string): Promise<void> {
+     const k = e.key.toLowerCase()
+     if (mod && k === 's') return (e.preventDefault(), void save().then(() => toast('Saved.')))
+     const t = e.target as HTMLElement
++    if (picking && e.key === 'Escape') return endPick(undefined)
+     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable) return
+     if (mod && k === 'z' && !e.shiftKey) return (e.preventDefault(), void store.undo())
+     if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) return (e.preventDefault(), void store.redo())
+-    if (mode.keydown?.(ctx, e)) return e.preventDefault()
+-    if (mode.main || mod || e.altKey) return
++    if (!picking && mode.keydown?.(ctx, e)) return e.preventDefault()
++    if ((mode.main && !picking) || mod || e.altKey) return
+     if (k === 'g') grid()
+     else if (k === '+' || k === '=') step(1)
+     else if (k === '-') step(-1)
+diff --git a/packages/editor/src/app/mapMode.ts b/packages/editor/src/app/mapMode.ts
+index 8b807745..9ae4a504 100644
+--- a/packages/editor/src/app/mapMode.ts
++++ b/packages/editor/src/app/mapMode.ts
+@@ -6,12 +6,17 @@
+ // things are dragged to move and nudged with the arrows. Every stroke is the format's data: a map file's rows,
+ // heights, stamps, rooms, portals, anchors, regions and entities with ids of their own (mapEdit.ts).
+ 
+-import type { Entity, Portal, RawChunk } from '@openworld/engine'
++import type { Entity, Portal, RawChunk, Rule } from '@openworld/engine'
+ import { paintOrganic, paintPath, scatter, yard, type PersonFile } from '@openworld/format'
+ import type { Catalog } from '@openworld/runtime/src/assets/types.ts'
+ import type { CellEvent } from './canvas.ts'
+ import type { Ctx, Mode } from './context.ts'
++import { contents, ownKindId, ownKindRule } from './events.ts'
++import { Form } from './form.ts'
+ import { mapSettings, wireMapSettings } from './mapForms.ts'
++import { rulesMode } from './modes.ts'
++import { setEntry } from './ontologyFiles.ts'
++import { QuickEvents, type QuickKind } from './quickEvents.ts'
+ import { mapTree, overview, paintMinis } from './mapTree.ts'
+ import {
+   EditError,
+@@ -52,7 +57,7 @@ import { enOf, esc, parseValue, textOf, toast, tx, zhOf } from './ui.ts'
+ type LayerId = 'ground' | 'height' | 'things' | 'marks'
+ type Tool =
+   | 'pencil' | 'rect' | 'ellipse' | 'fill' | 'select' | 'building' | 'room' | 'path' | 'organic'
+-  | 'pick' | 'put' | 'putRect' | 'erase' | 'scatter' | 'yard'
++  | 'pick' | 'put' | 'putRect' | 'erase' | 'scatter' | 'yard' | 'quick'
+   | 'mark' | 'portal' | 'anchor' | 'region' | 'start'
+ 
+ /** A layer's tools: the tool, its name, what it does, its key. */
+@@ -84,7 +89,8 @@ const LAYERS: { id: LayerId; label: string; tip: string; tools: [Tool, string, s
+   {
+     id: 'things', label: 'Things', tip: 'the things on the map, and the people standing there',
+     tools: [
+-      ['pick', 'Select', 'click a thing or a person: drag to move, the arrows nudge, Delete removes, Ctrl+C / Ctrl+V copy', 'S'],
++      ['pick', 'Select', 'click a thing or a person: drag to move, the arrows nudge, Delete removes, Ctrl+C / Ctrl+V copy; a double click opens it', 'S'],
++      ['quick', 'Quick', 'a door, a chest, a sign, a bed, a person, a merchant or a quest giver: choose it, fill it in, click where it goes', 'Q'],
+       ['put', 'Set down', 'the kind chosen, in each cell clicked or dragged over', 'P'],
+       ['putRect', 'Rectangle', 'one in every cell of a box', 'R'],
+       ['erase', 'Erase', 'take away the things in the cells (drag; the brush size)', 'X'],
+@@ -148,6 +154,8 @@ export class MapMode implements Mode {
+   private density = 0.15
+   /** The world overview in the middle instead of the map. */
+   main?: (ctx: Ctx, el: HTMLElement) => void
++  /** The Things layer's quick events. */
++  private quick = new QuickEvents()
+ 
+   private get tool(): Tool {
+     return this.tools[this.layer]
+@@ -217,7 +225,9 @@ export class MapMode implements Mode {
+       parts.push(`<h3>Ground</h3><div class="palette grid">${chars.map(([c, id]) => `<button data-char="${esc(c)}" class="pic ${c === this.char ? 'on' : ''}" title="${esc(id)} (${esc(c)}); right-click on the map picks one"><canvas data-pic="t:${esc(id)}" width="32" height="32" style="background:${esc(onto.terrains[id]?.color ?? '#555')}"></canvas><small>${esc(tx(onto.terrains[id]?.name) || id)}</small></button>`).join('')}</div>`)
+     }
+     if (this.layer === 'height' && this.tool !== 'select') parts.push(`<h3>Height</h3><div class="palette row">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((h) => `<button data-height="${h}" class="${h === this.height ? 'on' : ''}">${h}</button>`).join('')}</div><p class="muted">Half levels: 2 is a level. One walks at most half a level up or down.</p>`)
+-    if (this.layer === 'things' && this.tool !== 'pick' && this.tool !== 'erase') parts.push(this.thingPalette(ctx, pics))
++    const quick = this.layer === 'things' && this.tool === 'quick' ? new Form() : undefined
++    if (quick) parts.push(this.quick.panel(ctx, quick, () => ctx.refresh()))
++    else if (this.layer === 'things' && this.tool !== 'pick' && this.tool !== 'erase') parts.push(this.thingPalette(ctx, pics))
+     if (this.layer === 'marks' && (this.tool === 'anchor' || this.tool === 'region')) parts.push(`<label>its name <input id="markName" value="${esc(this.markName)}" placeholder="${this.tool === 'anchor' ? 'well (or the next spot)' : 'square (or the next area)'}"></label>`)
+     parts.push(`<h3>Maps <a id="mOverview" class="x" title="every map, laid out by its edges, its portals' lines">world ▸</a></h3>${mapTree(ctx)}`)
+     parts.push(`<details><summary>New map</summary>
+@@ -228,6 +238,10 @@ export class MapMode implements Mode {
+         <button id="nmMake">Make the map</button>
+       </details>`)
+     left.innerHTML = parts.join('')
++    if (quick) {
++      quick.wire(left)
++      left.querySelectorAll<HTMLElement>('[data-quick]').forEach((b) => (b.onclick = () => ((this.quick.kind = b.dataset.quick as QuickKind), ctx.refresh())))
++    }
+     paintPics(left, ctx.store.id, pics)
+     paintMinis(ctx, left)
+     this.wireLeft(ctx, left)
+@@ -332,7 +346,7 @@ export class MapMode implements Mode {
+     if (ev === 'hover' || ev === 'drag' || ev === 'rdrag') this.hover = c
+     if (ev === 'hover') return void ((this.paste || this.preview()) && ctx.canvas.redraw())
+     if (ev === 'rdown' || ev === 'rdrag' || ev === 'rup') return this.picker(ctx, c, ev)
+-    if (ev === 'double') return
++    if (ev === 'double') return this.open(ctx, c)
+     if (ev === 'down') this.stroke++
+     const s = this.stroke
+     // a block being pasted goes where it is clicked, whatever the tool
+@@ -376,6 +390,9 @@ export class MapMode implements Mode {
+         return
+       case 'pick':
+         return this.pick(ctx, c, ev)
++      case 'quick':
++        if (ev === 'down') void this.quick.place(ctx, c).then((sel) => sel && ((ctx.sel = { cell: c, ...sel }), ctx.refresh()))
++        return
+       case 'put': {
+         if (!this.thing) return ev === 'down' ? toast('Choose a kind of thing first.', 'warn') : undefined
+         const ch = this.chunk(ctx)
+@@ -513,6 +530,30 @@ export class MapMode implements Mode {
+     ctx.refresh()
+   }
+ 
++  /**
++   * A double click (RPG Maker's on an event): a person opens in the people mode, a thing at its kind in the database
++   * (its fields and the rules on it), a portal in its settings, a door that leads nowhere offers the room behind it.
++   */
++  private open(ctx: Ctx, c: Cell): void {
++    if (!(this.tool === 'pick' || this.tool === 'mark' || this.tool === 'select')) return
++    const ch = this.chunk(ctx)
++    if (!ch) return
++    const top = this.topAt(ctx, c)
++    if (top?.kind === 'person') {
++      const f = ctx.store.list<PersonFile>('people').find((p) => p.data.id === top.id)?.file
++      ctx.sel = { person: top.id }
++      return ctx.open('people', f)
++    }
++    const pi = ch.map.portals.findIndex((p) => p.x === c.x && p.y === c.y)
++    if (pi >= 0 && (this.layer === 'marks' || !top)) return void ((this.layer = 'marks'), (this.tools.marks = 'mark'), (ctx.sel = { cell: c, portal: pi }), ctx.refresh())
++    if (top?.kind === 'entity') {
++      const e = ch.entities.find((x) => x.id === top.id)
++      if (e) return ctx.open('database', '', e.type)
++    }
++    ctx.sel = { cell: c }
++    ctx.refresh()
++  }
++
+   /** The top thing in a cell: a person standing there first, then the last thing set down. */
+   private topAt(ctx: Ctx, c: Cell): { kind: 'entity' | 'person'; id: string } | undefined {
+     const person = ctx.store.list<PersonFile>('people').find((p) => p.data.place.on === 'tile' && p.data.place.map === ctx.map && p.data.place.x === c.x && p.data.place.y === c.y)
+@@ -794,8 +835,10 @@ export class MapMode implements Mode {
+       if (si !== undefined) parts.push(`<p>Building <b>${esc(m.stamps![si].key)}</b> at ${m.stamps![si].x}, ${m.stamps![si].y} <button id="stDel" class="danger">Remove it</button></p>`)
+       const ri = roomAt(ch, c)
+       if (ri !== undefined) parts.push(`<p>Room walls <b>${esc(m.rooms![ri].style)}</b> ${m.rooms![ri].w}×${m.rooms![ri].h} <button id="rmDel" class="danger" title="the frame's picture only: the walls stay as terrain">Remove the frame</button></p>`)
++      const who = people.find((p) => p.data.id === ctx.sel.person)
++      if (who) parts.push(`<div class="box"><b>${esc(tx(who.data.name) || who.data.id)}</b> <small class="muted">${esc(who.data.type)}</small><div class="row"><button data-person-open="${esc(who.data.id)}">Open in People</button><button id="pFind">Where they are used</button></div></div>`)
+       const e = here.find((x) => x.id === ctx.sel.entity)
+-      if (e) parts.push(this.entityForm(e, onto.types[e.type] ? '' : ' (no such type)'))
++      if (e) parts.push(this.entityForm(ctx, ch, e, onto.types[e.type] ? '' : ' (no such type)'))
+     }
+     const pi = ctx.sel.portal
+     const p = pi !== undefined ? m.portals[pi] : undefined
+@@ -823,7 +866,8 @@ export class MapMode implements Mode {
+     wireMapSettings(ctx, right, (why, fn) => this.edit(ctx, why, fn))
+     click('[data-entity]', (a) => ((ctx.sel = { ...ctx.sel, entity: a.dataset.entity, person: undefined }), ctx.refresh()))
+     click('[data-person]', (a) => ((ctx.sel = { ...ctx.sel, person: a.dataset.person, entity: undefined }), ctx.refresh()))
+-    click('[data-person-open]', (a) => ((ctx.sel = { person: a.dataset.personOpen }), ctx.open('people')))
++    click('[data-person-open]', (a) => { const f = ctx.store.list<PersonFile>('people').find((p) => p.data.id === a.dataset.personOpen)?.file; ctx.sel = { person: a.dataset.personOpen }; ctx.open('people', f) })
++    click('#pFind', () => ctx.sel.person && ctx.open('find', '', ctx.sel.person))
+     click('#playHere', () => c && void ctx.playtest({ map: m.id, ...c }))
+     const box = () => this.selBox!
+     click('#sCopy', () => this.copy(ctx, ch, false))
+@@ -879,17 +923,49 @@ export class MapMode implements Mode {
+     ctx.refresh()
+   }
+ 
+-  private entityForm(e: Entity, warn: string): string {
++  private entityForm(ctx: Ctx, ch: RawChunk, e: Entity, warn: string): string {
++    const held = ch.entities.filter((x) => (x.place.on === 'inside' || x.place.on === 'hand') && x.place.holder === e.id)
++    const counts = new Map<string, number>()
++    for (const h of held) counts.set(h.type, (counts.get(h.type) ?? 0) + 1)
++    const own = ctx.onto().types[e.type]?.own === e.id
+     return `<h3>${esc(e.id)}${esc(warn)}</h3>
++      <div class="row"><button id="eKind" title="its kind's fields and the rules on it (a double click on the map)">Its kind</button><button id="eOwn" title="a child type for this one thing: rules written for it are its behaviour alone">${own ? 'Its rules' : 'A kind of its own'}</button><button id="eFind">Where it is used</button></div>
+       <label>type <input data-e="type" value="${esc(e.type)}"></label>
+       <label>name <input data-e="en" value="${esc(enOf(e.name))}"> <input data-e="zh" value="${esc(zhOf(e.name))}"></label>
+       <label>at <input data-e="x" type="number" value="${e.place.on === 'tile' ? e.place.x : ''}"> <input data-e="y" type="number" value="${e.place.on === 'tile' ? e.place.y : ''}"></label>
+       <label>tags <input data-e="tags" value="${esc((e.tags ?? []).join(', '))}"></label>
+       <label>props <textarea data-e="props" rows="3">${esc(e.props ? JSON.stringify(e.props) : '')}</textarea></label>
+       ${e.ai ? `<label>behaviour <textarea data-e="ai" rows="3">${esc(JSON.stringify(e.ai))}</textarea></label>` : ''}
++      <details ${held.length ? 'open' : ''}><summary>What it holds (${held.length})</summary><ul class="things">${[...counts].map(([t, n]) => `<li>${n} × ${esc(t)} <a data-hold-del="${esc(t)}" class="x" title="one fewer">−</a><a data-hold-add="${esc(t)}" class="x" title="one more">+</a></li>`).join('')}</ul>
++        <input id="eHoldAdd" list="dlHoldKinds" placeholder="+ a kind in it"><datalist id="dlHoldKinds">${Object.keys(ctx.onto().types).filter((t) => t.startsWith('item/')).map((t) => `<option value="${esc(t)}">`).join('')}</datalist></details>
+       <button id="eDel" class="danger" title="Delete">Remove ${esc(e.id)}</button>`
+   }
+ 
++  /** A thing's own kind (E-b): a child type of its type made for it, the thing moved to it, a first rule for it (not for a person: theirs is their talk). */
++  private ownKind(ctx: Ctx, id: string): void {
++    const ch = this.chunk(ctx)
++    const e = ch?.entities.find((x) => x.id === id)
++    if (!e) return
++    const onto = ctx.onto()
++    if (onto.types[e.type]?.own !== e.id) {
++      const type = ownKindId(e, onto.types)
++      const name = e.name ?? textOf(`${tx(onto.types[e.type]?.name) || e.type.split('/').pop()} (${e.id})`, '')
++      ctx.store.batch(`${e.id}: a kind of its own`, () => {
++        setEntry(ctx.store, 'types', { id: type, name, own: e.id } as never, `the kind ${type}`)
++        this.edit(ctx, `${e.id} is a ${type}`, (x) => { const t = x.entities.find((y) => y.id === id); if (t) t.type = type })
++      })
++      toast(`${e.id} is now its own kind, ${type}: the rules written for it are its behaviour alone.`)
++      if (!type.startsWith('actor/')) rulesMode.startWith(ctx, ownKindRule(type, name))
++      else rulesMode.filterBy(type)
++      return ctx.open('rules')
++    }
++    const rule = [...ctx.store.list<Rule[]>('rules').flatMap((f) => f.data)].find((r) => r.host?.type === e.type)
++    if (rule) return ctx.open('rules', '', rule.id)
++    if (!e.type.startsWith('actor/')) rulesMode.startWith(ctx, ownKindRule(e.type, e.name ?? e.id))
++    else rulesMode.filterBy(e.type)
++    ctx.open('rules')
++  }
++
+   private wireEntity(ctx: Ctx, right: HTMLElement): void {
+     const id = ctx.sel.entity
+     if (!id) return
+@@ -911,6 +987,19 @@ export class MapMode implements Mode {
+       }
+     }))
+     right.querySelector<HTMLButtonElement>('#eDel')?.addEventListener('click', () => (this.edit(ctx, `remove ${id}`, (ch) => removeThings(ch, [id])), (ctx.sel = { cell: ctx.sel.cell })))
++    const type = this.chunk(ctx)?.entities.find((x) => x.id === id)?.type
++    right.querySelector<HTMLButtonElement>('#eKind')?.addEventListener('click', () => type && ctx.open('database', '', type))
++    right.querySelector<HTMLButtonElement>('#eOwn')?.addEventListener('click', () => this.ownKind(ctx, id))
++    right.querySelector<HTMLButtonElement>('#eFind')?.addEventListener('click', () => ctx.open('find', '', id))
++    const hold = (t: string, more: boolean) => this.edit(ctx, `${more ? 'one more' : 'one fewer'} ${t} in ${id}`, (ch) => {
++      if (more) return void ch.entities.push(...contents(id, ch.map.id, [{ type: t, count: 1 }], this.taken(ctx)))
++      const last = [...ch.entities].reverse().find((x) => x.type === t && (x.place.on === 'inside' || x.place.on === 'hand') && x.place.holder === id)
++      if (last) removeThings(ch, [last.id])
++    })
++    right.querySelectorAll<HTMLElement>('[data-hold-add]').forEach((a) => (a.onclick = () => hold(a.dataset.holdAdd!, true)))
++    right.querySelectorAll<HTMLElement>('[data-hold-del]').forEach((a) => (a.onclick = () => hold(a.dataset.holdDel!, false)))
++    const add = right.querySelector<HTMLInputElement>('#eHoldAdd')
++    if (add) add.onchange = () => add.value.trim() && hold(add.value.trim(), true)
+   }
+ 
+   private resize(ctx: Ctx, w: number, h: number): void {
+diff --git a/packages/editor/src/app/modes.ts b/packages/editor/src/app/modes.ts
+index f40dd069..35f0f8d9 100644
+--- a/packages/editor/src/app/modes.ts
++++ b/packages/editor/src/app/modes.ts
+@@ -1,13 +1,15 @@
+ // The modes beyond the map and the people: the database, the rules, the story and the quests (P5), the holes
+-// with the AI as co-author (P6), and (§15) the game's settings, pictures and sounds.
++// with the AI as co-author (P6), (§15) the game's settings, pictures and sounds, and (§16 E2) the event searcher.
+ 
+ import { AssetsMode } from './assetsMode.ts'
+ import type { Mode } from './context.ts'
+ import { DatabaseMode } from './databaseMode.ts'
++import { FindMode } from './findMode.ts'
+ import { GameMode } from './gameMode.ts'
+ import { HolesMode } from './holesMode.ts'
+ import { RulesMode } from './rulesMode.ts'
+ import { QuestsMode, StoryMode } from './storyMode.ts'
+ 
+-const rules = new RulesMode()
+-export const MODES: Mode[] = [new GameMode(), new DatabaseMode(), new AssetsMode(), rules, new StoryMode(), new QuestsMode(), new HolesMode(() => rules)]
++/** The rules' mode, which others begin a rule in (the holes' answer by hand, a thing's own kind). */
++export const rulesMode = new RulesMode()
++export const MODES: Mode[] = [new GameMode(), new DatabaseMode(), new AssetsMode(), rulesMode, new StoryMode(), new QuestsMode(), new FindMode(), new HolesMode(() => rulesMode)]
+diff --git a/packages/editor/src/app/quickEvents.ts b/packages/editor/src/app/quickEvents.ts
+new file mode 100644
+index 00000000..83f0f909
+--- /dev/null
++++ b/packages/editor/src/app/quickEvents.ts
+@@ -0,0 +1,186 @@
++// The map's quick events (docs/engine-split.md §16 E2, RPG Maker's Quick Event Creation): the Things layer's Quick
++// tool — choose a door, a chest, a sign, a bed, a person, a merchant or a quest giver, fill its few fields, click
++// where it goes. Each is laid as one edit (one Undo) of the format's data (events.ts).
++
++import type { Ontology, RawChunk, Text } from '@openworld/engine'
++import type { PersonFile } from '@openworld/format'
++import type { Ctx } from './context.ts'
++import { chest, door, favourQuest, merchant, person, personId, questId, setDown, sign, wayBack, type Favour } from './events.ts'
++import { Form } from './form.ts'
++import { EditError, idsOf, type Cell } from './mapEdit.ts'
++import { namesOf } from './triggers.ts'
++import { esc, toast, tx } from './ui.ts'
++
++export type QuickKind = 'door' | 'chest' | 'sign' | 'bed' | 'person' | 'merchant' | 'giver'
++const KINDS: [QuickKind, string, string][] = [
++  ['door', 'Door', 'a door to another map (and the way back)'],
++  ['chest', 'Chest', 'a chest and what is in it'],
++  ['sign', 'Sign', 'a sign with its words'],
++  ['bed', 'Bed', 'a bed to sleep in'],
++  ['person', 'Person', 'someone standing here, with a line'],
++  ['merchant', 'Merchant', 'someone who trades: a stock and a purse (the society module)'],
++  ['giver', 'Quest giver', 'someone with a favour: bring, defeat, or a word with someone'],
++]
++
++type Row = { type: string; count: number }
++
++/** Does a kind carry a tag (its own, or one of the kinds above it)? */
++function tagged(onto: Ontology, type: string, tag: string): boolean {
++  for (let t = type; t; t = t.includes('/') ? t.slice(0, t.lastIndexOf('/')) : '') if ((onto.types[t]?.tags ?? []).includes(tag)) return true
++  return false
++}
++
++export class QuickEvents {
++  kind: QuickKind = 'chest'
++  private door = { to: '', x: 0, y: 0, back: true, label: undefined as Text | undefined }
++  private box = { type: '', items: [] as Row[] }
++  private words = { type: '', text: undefined as Text | undefined }
++  private bed = { type: '' }
++  private who = { name: undefined as Text | undefined, type: '', line: undefined as Text | undefined }
++  private shop = { stock: [] as Row[], purse: 20 }
++  private favour = { kind: 'bring' as Favour['kind'], what: '', count: 3, to: '', title: undefined as Text | undefined, ask: undefined as Text | undefined, thanks: undefined as Text | undefined, xp: 20, item: '', itemCount: 1 }
++
++  /** The kinds each event offers, from the game's types. */
++  private kinds(ctx: Ctx) {
++    const onto = ctx.onto()
++    const all = Object.keys(onto.types).sort()
++    const people = ctx.store.list<PersonFile>('people').map((p) => p.data.type)
++    const common = people.sort((a, b) => people.filter((x) => x === b).length - people.filter((x) => x === a).length)[0]
++    return {
++      containers: all.filter((t) => /^fixture\/container\//.test(t) || typeof onto.types[t]?.props?.capacity === 'number'),
++      readable: all.filter((t) => t.startsWith('fixture/') && tagged(onto, t, 'readable')),
++      beds: all.filter((t) => /(^|\/)bed(\/|$)|bed$/.test(t)),
++      persons: all.filter((t) => t.startsWith('actor/person') && !t.endsWith('/player')),
++      person: common ?? (onto.types['actor/person/villager'] ? 'actor/person/villager' : 'actor/person'),
++      items: all.filter((t) => t.startsWith('item/')),
++    }
++  }
++
++  /** The left panel's form for the chosen event. */
++  panel(ctx: Ctx, f: Form, refresh: () => void): string {
++    const k = this.kinds(ctx)
++    const n = namesOf(ctx)
++    const society = (ctx.store.game.modules ?? []).includes('society')
++    const set = (fn: () => void) => () => (fn(), refresh())
++    const rows = (list: Row[], label: string, kinds: string[]) => `${list.map((r, i) => `<div class="row">${f.num(r.count, (v) => set(() => (r.count = Math.max(1, v ?? 1)))(), { min: 1 })} × ${f.select(kinds, r.type, (v) => set(() => (r.type = v))())} ${f.link('✕', set(() => list.splice(i, 1)), { cls: 'x' })}</div>`).join('')}<div class="row add">${f.select(kinds, '', (v) => v && set(() => list.push({ type: v, count: 1 }))(), { none: label })}</div>`
++    this.box.type ||= k.containers[0] ?? ''
++    this.words.type ||= k.readable[0] ?? ''
++    this.bed.type ||= k.beds[0] ?? ''
++    this.who.type ||= k.person
++    this.door.to ||= n.maps.find((m) => m !== ctx.map) ?? ctx.map
++    this.favour.what ||= k.items[0] ?? 'item/'
++    const parts = [`<div class="tools quick">${KINDS.filter(([q]) => q !== 'merchant' || society).map(([q, label, tip]) => `<button data-quick="${q}" class="${q === this.kind ? 'on' : ''}" title="${esc(tip)}">${label}</button>`).join('')}</div>`]
++    const name = () => `<label>name ${f.words(this.who.name, (t) => (this.who.name = t))}</label><label>kind ${f.select(k.persons.length ? k.persons : [k.person], this.who.type, (v) => (this.who.type = v))}</label>`
++    switch (this.kind) {
++      case 'door':
++        parts.push(`<label>leads to ${f.select(n.maps, this.door.to, (v) => set(() => (this.door.to = v))())}</label>
++          <label>lands at ${f.num(this.door.x, (v) => (this.door.x = v ?? 0))} ${f.num(this.door.y, (v) => (this.door.y = v ?? 0))} ${f.button('Pick on the map', () => void ctx.pick('where the door leads', this.door.to).then((p) => p && set(() => Object.assign(this.door, { to: p.map, x: p.x, y: p.y }))()))}</label>
++          <label>its label ${f.words(this.door.label, (t) => (this.door.label = t))}</label>
++          ${f.check(this.door.back, 'and a way back (picked after it is laid)', (v) => (this.door.back = v))}`)
++        break
++      case 'chest':
++        parts.push(`<label>kind ${f.select(k.containers, this.box.type, (v) => (this.box.type = v))}</label><h3>In it</h3>${rows(this.box.items, '+ something in it', k.items)}`)
++        break
++      case 'sign':
++        parts.push(k.readable.length ? `<label>kind ${f.select(k.readable, this.words.type, (v) => (this.words.type = v))}</label><label>its words ${f.words(this.words.text, (t) => (this.words.text = t), { area: true })}</label>` : '<p class="muted">The game has no readable fixture (a fixture kind tagged <code>readable</code>).</p>')
++        break
++      case 'bed':
++        parts.push(k.beds.length ? `<label>kind ${f.select(k.beds, this.bed.type, (v) => (this.bed.type = v))}</label>` : '<p class="muted">The game has no bed kind.</p>')
++        break
++      case 'person':
++        parts.push(`${name()}<label>a line ${f.words(this.who.line, (t) => (this.who.line = t))}</label>`)
++        break
++      case 'merchant':
++        parts.push(`${name()}<h3>What they sell</h3>${rows(this.shop.stock, '+ a kind to stock', k.items)}<label>their purse ${f.num(this.shop.purse, (v) => (this.shop.purse = Math.max(0, v ?? 0)), { min: 0 })} coins</label>`)
++        break
++      case 'giver': {
++        const fv = this.favour
++        parts.push(`${name()}<label>the favour ${f.words(fv.title, (t) => (fv.title = t), { placeholder: 'its title' })}</label>
++          <label>${f.select([['bring', 'bring'], ['defeat', 'defeat'], ['talk', 'a word with']], fv.kind, (v) => set(() => (fv.kind = v as Favour['kind']))())}
++          ${fv.kind === 'talk' ? f.select(n.people.map((p): [string, string] => [p.id, tx(p.name) || p.id]), fv.to, (v) => (fv.to = v), { none: '(choose someone)' }) : `${f.num(fv.count, (v) => (fv.count = Math.max(1, v ?? 1)), { min: 1 })} × ${f.text(fv.what, (v) => (fv.what = v), { list: 'dlQuickKinds' })}`}</label>
++          <label>they ask ${f.words(fv.ask, (t) => (fv.ask = t), { area: true })}</label>
++          <label>they thank ${f.words(fv.thanks, (t) => (fv.thanks = t))}</label>
++          <label>the reward ${f.num(fv.xp, (v) => (fv.xp = Math.max(0, v ?? 0)), { min: 0 })} xp, ${f.num(fv.itemCount, (v) => (fv.itemCount = Math.max(1, v ?? 1)), { min: 1 })} × ${f.select(k.items, fv.item, (v) => (fv.item = v), { none: 'nothing' })}</label>
++          <datalist id="dlQuickKinds">${Object.keys(ctx.onto().types).filter((t) => t.startsWith(fv.kind === 'defeat' ? 'actor/creature' : 'item/')).map((t) => `<option value="${esc(t)}">`).join('')}</datalist>`)
++        break
++      }
++    }
++    parts.push('<p class="muted">Then click where it goes.</p>')
++    return parts.join('')
++  }
++
++  /** Lay the chosen event at a cell of the map shown (one Undo). What to select after. */
++  async place(ctx: Ctx, c: Cell): Promise<{ entity?: string; person?: string } | undefined> {
++    const s = ctx.store
++    const file = s.mapFile(ctx.map)
++    if (!file) return undefined
++    const taken = idsOf(s.maps().map((m) => m.data), s.list<PersonFile>('people').map((p) => p.data.id))
++    const chars = s.game.terrainChars
++    const at = { map: ctx.map, x: c.x, y: c.y }
++    const name = this.who.name ?? { en: 'Someone', zh: '某人' }
++    const en = typeof name === 'string' ? name : name.en
++    try {
++      switch (this.kind) {
++        case 'door': {
++          const d = this.door
++          const target = s.mapFile(d.to)
++          if (!target) return toast('Choose the map it leads to.', 'warn'), undefined
++          const back = d.back ? await ctx.pick(`the way back on ${d.to} (it leads to the cell before this door)`, d.to) : undefined
++          if (d.back && !back) return undefined
++          if (back && back.map !== d.to) return toast(`The way back goes on ${d.to}, where the door leads.`, 'warn'), undefined
++          const here = s.get<RawChunk>(file)!.map
++          s.batch(`a door to ${d.to}`, () => {
++            s.change<RawChunk>(file, 'a door', (ch) => door(ch, c, { map: d.to, x: d.x, y: d.y, label: d.label }, chars))
++            if (back) s.change<RawChunk>(target, 'its way back', (ch) => wayBack(here, c, { chunk: ch, at: back, label: here.name }, chars))
++          })
++          ctx.showMap(at.map)
++          return {}
++        }
++        case 'chest': {
++          let id = ''
++          s.change<RawChunk>(file, `a ${this.box.type.split('/').pop()} and what is in it`, (ch) => (id = chest(ch, this.box.type, c, this.box.items, taken)))
++          return { entity: id }
++        }
++        case 'sign': {
++          if (!this.words.type) return toast('The game has no readable fixture.', 'warn'), undefined
++          let id = ''
++          s.change<RawChunk>(file, 'a sign', (ch) => (id = sign(ch, this.words.type, c, this.words.text ?? '…', taken)))
++          return { entity: id }
++        }
++        case 'bed': {
++          if (!this.bed.type) return toast('The game has no bed kind.', 'warn'), undefined
++          let id = ''
++          s.change<RawChunk>(file, 'a bed', (ch) => (id = setDown(ch, this.bed.type, c, taken).id))
++          return { entity: id }
++        }
++        case 'person':
++        case 'merchant': {
++          const id = personId(en, taken)
++          const spec = { id, name, type: this.who.type, at, line: this.who.line }
++          const coin = (ctx.onto() as { social?: { coin?: string } }).social?.coin
++          s.add(`people/${id}.json`, this.kind === 'person' ? person(spec) : merchant({ ...spec, stock: this.shop.stock, purse: this.shop.purse, coin }), `${this.kind === 'person' ? 'a person' : 'a merchant'}: ${en}`)
++          return { person: id }
++        }
++        case 'giver': {
++          const fv = this.favour
++          if (fv.kind === 'talk' && !fv.to) return toast('Choose whom they send you to.', 'warn'), undefined
++          const id = personId(en, taken)
++          const title = fv.title ?? { en: `${en}'s Favour`, zh: `${typeof name === 'string' ? name : (name.zh ?? name.en)}的委托` }
++          const qid = questId(typeof title === 'string' ? title : title.en, new Set(s.list<{ id: string }>('quests').map((q) => q.data.id)))
++          const favour: Favour = fv.kind === 'talk' ? { kind: 'talk', to: fv.to, toName: fv.to } : { kind: fv.kind, what: fv.what, count: fv.count }
++          const ask = fv.ask ?? (fv.kind === 'bring' ? { en: `Could you bring me ${fv.count} of these?`, zh: `能帮我带${fv.count}个来吗？` } : fv.kind === 'defeat' ? { en: `Could you deal with ${fv.count} of them?`, zh: `能帮我对付${fv.count}个吗？` } : { en: 'Would you have a word with someone for me?', zh: '能替我去找个人说句话吗？' })
++          s.batch(`a quest giver: ${en}`, () => {
++            s.add(`people/${id}.json`, person({ id, name, type: this.who.type, at, line: this.who.line }), `a person: ${en}`)
++            s.add(`quests/${qid}.json`, favourQuest({ id: qid, title, giver: id, favour, ask, thanks: fv.thanks ?? { en: 'Thank you.', zh: '谢谢你。' }, reward: { xp: fv.xp, ...(fv.item && { items: [{ type: fv.item, count: fv.itemCount }] }) } }), `the favour ${qid}`)
++          })
++          toast(`${en} and the favour ${qid}: open it in the Quests mode to change its words and stages.`)
++          return { person: id }
++        }
++      }
++    } catch (e) {
++      if (e instanceof EditError) return toast(e.message, 'warn'), undefined
++      throw e
++    }
++    return undefined
++  }
++}
+diff --git a/packages/editor/src/app/rulesMode.ts b/packages/editor/src/app/rulesMode.ts
+index f40e3f58..f9726b7c 100644
+--- a/packages/editor/src/app/rulesMode.ts
++++ b/packages/editor/src/app/rulesMode.ts
+@@ -22,6 +22,11 @@ export class RulesMode implements Mode {
+     else ctx.store.change<Rule[]>(file, `a new rule ${rule.id}`, (rs) => rs.push(rule))
+   }
+ 
++  /** Show the rules whose id, kind or host has this (a thing's own kind: the rules on it). */
++  filterBy(text: string): void {
++    this.filter = text
++  }
++
+   id = 'rules'
+   label = 'Rules'
+   private sel?: string
+diff --git a/packages/editor/src/app/sceneForms.ts b/packages/editor/src/app/sceneForms.ts
+new file mode 100644
+index 00000000..74b66964
+--- /dev/null
++++ b/packages/editor/src/app/sceneForms.ts
+@@ -0,0 +1,134 @@
++// A scene's commands as forms (docs/engine-split.md §16 E2, RPG Maker's event commands and their dialogs): a line
++// with its speaker, mood and words, shown as the game's own dialogue box with the speaker's portrait; a move, a
++// transfer or a placing picked on the map; a fact, a topic, a quest's stage, a status, a gift, chosen from the
++// project's names. Each kind keeps the engine's shape (types.ts SceneCmd).
++
++import type { Look, Mood, SceneCmd, Text } from '@openworld/engine'
++import type { PersonFile } from '@openworld/format'
++import type { Catalog } from '@openworld/runtime/src/assets/types.ts'
++import { faceFrame, personLook } from '@openworld/runtime/src/assets/looks.ts'
++import { hasLooks } from '@openworld/runtime/src/game.ts'
++import { portraitOf, preparePortrait } from '@openworld/runtime/src/assets/figure/index.ts'
++import type { Ctx } from './context.ts'
++import { Form, valueOf } from './form.ts'
++import { picUrl } from './thumbs.ts'
++import { image } from './sheet.ts'
++import { namesOf } from './triggers.ts'
++import { esc, toast, tx } from './ui.ts'
++
++export const MOODS: Mood[] = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'shy']
++const DIRS = ['down', 'up', 'left', 'right']
++
++/** A scene's command kinds, each with its name and what a new one starts as. */
++export const CMD_KINDS: [string, string, (ctx: Ctx) => SceneCmd][] = [
++  ['say', 'Show a line', () => ({ say: 'player', text: { en: '…', zh: '……' } })],
++  ['move', 'Walk to', (ctx) => ({ move: 'player', x: Math.floor((ctx.canvas.map?.width ?? 2) / 2), y: Math.floor((ctx.canvas.map?.height ?? 2) / 2) })],
++  ['face', 'Turn', () => ({ face: 'player', dir: 'down' })],
++  ['emote', 'Show a mood', () => ({ emote: 'player', mood: 'happy' })],
++  ['wait', 'Wait', () => ({ wait: 10 })],
++  ['fade', 'Fade', () => ({ fade: 'out' })],
++  ['warp', 'Transfer the player', (ctx) => ({ warp: ctx.map, x: 0, y: 0 })],
++  ['place', 'Place someone', (ctx) => ({ place: namesOf(ctx).people[0]?.id ?? '', map: ctx.map, x: 0, y: 0 })],
++  ['give', 'Give the player', () => ({ give: 'item/', count: 1 })],
++  ['fact', 'Set a fact', () => ({ fact: 'story.', value: 1 })],
++  ['stage', 'A quest\'s stage', (ctx) => ({ stage: namesOf(ctx).quests[0] ?? '', n: 10 })],
++  ['topic', 'Raise a topic', () => ({ topic: 'news', days: 1 })],
++  ['status', 'A status on or off', () => ({ status: '', add: '' })],
++  ['tell', 'Tell someone', () => ({ tell: '', params: { what: 'news' } })],
++  ['card', 'A full-screen card', () => ({ card: { en: 'The end.', zh: '完。' } })],
++]
++export const cmdKind = (c: SceneCmd): string => CMD_KINDS.find(([k]) => k in c)?.[0] ?? '?'
++
++/** Who can be named in a scene: the player, the people, and the things on the maps (by id). */
++function whoField(f: Form, ctx: Ctx, cur: string, set: (v: string) => void): string {
++  const people = namesOf(ctx).people
++  const known = cur === 'player' || people.some((p) => p.id === cur)
++  return `${f.select([['player', 'the player'], ...people.map((p): [string, string] => [p.id, tx(p.name) || p.id]), ['?', 'a thing by its id…']], known ? cur : '?', (v) => v !== '?' && set(v))}${known ? '' : ` ${f.text(cur, set, { list: 'dlThings', placeholder: 'its id' })}`}`
++}
++
++/** A cell, its numbers and a button to pick it on the map (a map's own, when it names one). */
++function cellField(f: Form, ctx: Ctx, why: string, map: string | undefined, x: number, y: number, set: (c: { map: string; x: number; y: number }) => void): string {
++  const m = map ?? ctx.map
++  return `${f.num(x, (v) => set({ map: m, x: v ?? 0, y }))} ${f.num(y, (v) => set({ map: m, x, y: v ?? 0 }))} ${f.button('Pick on the map', () => void ctx.pick(why, m).then((p) => p && set(p)))}`
++}
++
++/** One command's fields; `set` is given the command after a change. */
++export function cmdForm(f: Form, ctx: Ctx, c: SceneCmd, set: (c: SceneCmd) => void): string {
++  const n = namesOf(ctx)
++  const k = cmdKind(c)
++  const x = c as Record<string, unknown>
++  switch (k) {
++    case 'say': {
++      const s = c as { say: string; text: Text; mood?: Mood }
++      return `<div class="row">${whoField(f, ctx, s.say, (v) => set({ ...s, say: v }))} ${f.select(MOODS, s.mood ?? 'neutral', (m) => set({ ...s, ...(m === 'neutral' ? { mood: undefined } : { mood: m as Mood }) }))}</div>${f.words(s.text, (t) => set({ ...s, text: t ?? '' }), { area: true })}<div class="preview" data-line="${esc(JSON.stringify({ who: s.say, mood: s.mood, text: s.text }))}"></div>`
++    }
++    case 'move': { const m = c as { move: string; x: number; y: number }; return `${whoField(f, ctx, m.move, (v) => set({ ...m, move: v }))} to ${cellField(f, ctx, 'where they walk to', undefined, m.x, m.y, (p) => set({ ...m, x: p.x, y: p.y }))}` }
++    case 'face': { const m = c as { face: string; dir: 'down' }; return `${whoField(f, ctx, m.face, (v) => set({ ...m, face: v }))} ${f.select(DIRS, m.dir, (d) => set({ ...m, dir: d as 'down' }))}` }
++    case 'emote': { const m = c as { emote: string; mood: Mood }; return `${whoField(f, ctx, m.emote, (v) => set({ ...m, emote: v }))} ${f.select(MOODS, m.mood, (d) => set({ ...m, mood: d as Mood }))}` }
++    case 'wait': return `${f.num(Number(x.wait), (v) => set({ wait: v ?? 1 }), { min: 1 })} ticks <span class="muted">(${(Number(x.wait) / 10).toFixed(1)} s)</span>`
++    case 'fade': return f.select([['out', 'to black'], ['in', 'back from black']], String(x.fade), (v) => set({ fade: v as 'out' }))
++    case 'warp': { const m = c as { warp: string; x: number; y: number }; return `${f.select(n.maps, m.warp, (v) => set({ ...m, warp: v }))} at ${cellField(f, ctx, 'where the player is taken', m.warp, m.x, m.y, (p) => set({ warp: p.map, x: p.x, y: p.y }))}` }
++    case 'place': { const m = c as { place: string; map: string; x: number; y: number }; return `${whoField(f, ctx, m.place, (v) => set({ ...m, place: v }))} on ${f.select(n.maps, m.map, (v) => set({ ...m, map: v }))} at ${cellField(f, ctx, 'where they are placed', m.map, m.x, m.y, (p) => set({ ...m, map: p.map, x: p.x, y: p.y }))}` }
++    case 'give': { const m = c as { give: string; count?: number }; return `${f.num(m.count ?? 1, (v) => set({ ...m, count: v ?? 1 }), { min: 1 })} × ${f.text(m.give, (v) => set({ ...m, give: v }), { list: 'dlKinds', placeholder: 'a kind' })}` }
++    case 'fact': { const m = c as { fact: string; value: unknown }; return `${f.text(m.fact, (v) => set({ fact: v, value: m.value as never }), { list: 'dlFacts', placeholder: 'the fact' })} = ${f.text(String(m.value ?? ''), (v) => set({ fact: m.fact, value: valueOf(v) }))}` }
++    case 'stage': { const m = c as { stage: string; n: number }; const q = n.quest(m.stage); return `${f.select(n.quests, m.stage, (v) => set({ ...m, stage: v }))} to ${q ? f.select(q.stages.map((s): [string, string] => [String(s.n), `${s.n}${s.log ? ` — ${tx(s.log)}` : ''}`]), String(m.n), (v) => set({ ...m, n: Number(v) })) : f.num(m.n, (v) => set({ ...m, n: v ?? 0 }))}` }
++    case 'topic': { const m = c as { topic: string; days?: number }; return `${f.text(m.topic, (v) => set({ ...m, topic: v }))} for ${f.num(m.days, (v) => set({ ...m, ...(v ? { days: v } : { days: undefined }) }), { min: 1, placeholder: 'days' })} days` }
++    case 'status': {
++      const m = c as { status: string; add?: string; remove?: string }
++      const on = m.remove === undefined
++      return `${f.text(m.status, (v) => set({ ...m, status: v }), { list: 'dlThings', placeholder: 'a thing\'s id' })} ${f.select([['add', 'gains'], ['remove', 'loses']], on ? 'add' : 'remove', (v) => set(v === 'add' ? { status: m.status, add: m.remove ?? m.add ?? '' } : { status: m.status, remove: m.add ?? m.remove ?? '' }))} ${f.text(on ? m.add : m.remove, (v) => set(on ? { status: m.status, add: v } : { status: m.status, remove: v }), { list: 'dlStatuses', placeholder: 'a status' })}`
++    }
++    case 'tell': { const m = c as { tell: string; params: Record<string, never> }; return `${whoField(f, ctx, m.tell, (v) => set({ ...m, tell: v }))} ${f.json(m.params, (v) => set({ ...m, params: (v ?? {}) as never }), (msg) => toast(msg, 'error'), 1)}` }
++    case 'card': return f.words(x.card as Text, (t) => set({ card: t ?? '' }), { area: true })
++  }
++  return f.json(c, (v) => set(v as SceneCmd), (msg) => toast(msg, 'error'), 2)
++}
++
++// ------------------------------------------------------------------ the line, as the game shows it
++
++/**
++ * Draw every `.preview[data-line]` under an element as the game's dialogue box (the runtime's own styles): the
++ * speaker's name, the words in the language asked for, the portrait — a look's bust where the game has looks,
++ * else the catalogue's faceset for the speaker's character, in the line's mood.
++ */
++export function paintLines(ctx: Ctx, root: HTMLElement, lang: 'en' | 'zh'): void {
++  const people = new Map(ctx.store.list<PersonFile>('people').map((p) => [p.data.id, p.data]))
++  const player = ctx.store.game.player
++  const cat = ctx.store.get<Catalog>('catalog.json')
++  for (const box of root.querySelectorAll<HTMLElement>('.preview[data-line]')) {
++    const { who, mood, text } = JSON.parse(box.dataset.line!) as { who: string; mood?: Mood; text: Text }
++    const p = who === 'player' ? (player as unknown as PersonFile) : people.get(who)
++    const nm = p?.name
++    const name = nm === undefined ? who : typeof nm === 'string' ? nm : lang === 'zh' ? (nm.zh ?? nm.en) : nm.en
++    const words = typeof text === 'string' ? text : lang === 'zh' ? (text.zh ?? text.en) : text.en
++    box.innerHTML = `<div class="dialog line-preview"><div class="face"></div><div class="dtext"><div class="dname">${esc(name)}</div><div class="dline">${esc(words)}</div></div><div class="dmore">▼</div></div>`
++    const face = box.querySelector<HTMLElement>('.face')!
++    const look = p?.look
++    if (look && typeof look === 'object' && hasLooks()) {
++      void preparePortrait(look as Look, mood).then(() => {
++        const c = portraitOf(look as Look, mood)
++        if (!c) return
++        face.replaceChildren(c)
++        face.classList.add('bust')
++        box.querySelector('.dialog')!.classList.add('bust')
++      })
++      continue
++    }
++    const a = cat?.characters?.[personLook(p?.id ?? who, p?.type ?? 'actor/person/villager', typeof look === 'string' ? look : undefined)]
++    const f = faceFrame(a, mood)
++    if (!f) {
++      face.classList.add('hidden')
++      continue
++    }
++    void image(picUrl(ctx.store.id, f.img)).then((img) => {
++      const w = img.width / f.frames
++      const c = document.createElement('canvas')
++      c.width = w
++      c.height = img.height
++      const g = c.getContext('2d')!
++      g.imageSmoothingEnabled = false
++      g.drawImage(img, f.frame * w, 0, w, img.height, 0, 0, w, img.height)
++      face.replaceChildren(c)
++    }, () => face.classList.add('hidden'))
++  }
++}
+diff --git a/packages/editor/src/app/store.ts b/packages/editor/src/app/store.ts
+index b467fc0a..763706b9 100644
+--- a/packages/editor/src/app/store.ts
++++ b/packages/editor/src/app/store.ts
+@@ -19,6 +19,8 @@ interface Edit {
+   after?: string
+   why: string
+   stroke?: number
++  /** Edits made together (a quick event: the map, a person, a quest), undone and made again together. */
++  group?: number
+ }
+ 
+ export class Store {
+@@ -28,6 +30,8 @@ export class Store {
+   private deleted = new Set<string>()
+   private undos: Edit[] = []
+   private redos: Edit[] = []
++  private grouping?: number
++  private groups = 0
+   private listeners = new Set<(why: string, file?: string) => void>()
+   private made?: Compiled
+   private madeFor = -1
+@@ -84,7 +88,7 @@ export class Store {
+     edit(data)
+     if (JSON.stringify(data) === before) return
+     const last = this.undos[this.undos.length - 1]
+-    if (!(stroke !== undefined && last?.stroke === stroke && last.file === file)) this.undos.push({ file, before, why, stroke })
++    if (!(stroke !== undefined && last?.stroke === stroke && last.file === file)) this.undos.push({ file, before, why, stroke, group: this.grouping })
+     this.redos = []
+     this.dirty.add(file)
+     this.emit(why, file)
+@@ -93,7 +97,7 @@ export class Store {
+   /** A new file (a map, a person, a quest). */
+   add(file: string, data: unknown, why: string): void {
+     if (this.docs.has(file)) throw new Error(`${file} exists`)
+-    this.undos.push({ file, why })
++    this.undos.push({ file, why, group: this.grouping })
+     this.redos = []
+     this.put(file, data)
+     this.emit(why, file)
+@@ -103,7 +107,7 @@ export class Store {
+   remove(file: string, why: string): void {
+     const data = this.docs.get(file)
+     if (data === undefined) return
+-    this.undos.push({ file, before: JSON.stringify(data), why })
++    this.undos.push({ file, before: JSON.stringify(data), why, group: this.grouping })
+     this.redos = []
+     this.put(file, undefined)
+     this.emit(why, file)
+@@ -125,24 +129,47 @@ export class Store {
+     return this.docs.has(file) ? JSON.stringify(this.docs.get(file)) : undefined
+   }
+ 
+-  /** Take the last edit back: what it was called. */
++  /** Several edits as one (one Undo takes them all back): what `fn` changes, under the name given. */
++  batch<T>(why: string, fn: () => T): T {
++    if (this.grouping !== undefined) return fn()
++    this.grouping = ++this.groups
++    const from = this.undos.length
++    try {
++      return fn()
++    } finally {
++      for (const u of this.undos.slice(from)) (u.group = this.grouping), (u.why = why)
++      this.grouping = undefined
++    }
++  }
++
++  /** Take the last edit back (all of a batch): what it was called. */
+   undo(): string | undefined {
+-    const u = this.undos.pop()
+-    if (!u) return undefined
+-    this.redos.push({ ...u, after: this.text(u.file) })
+-    this.put(u.file, u.before === undefined ? undefined : JSON.parse(u.before))
+-    this.emit(`undo: ${u.why}`, u.file)
+-    return u.why
++    const top = this.undos[this.undos.length - 1]
++    if (!top) return undefined
++    while (this.undos.length) {
++      const u = this.undos[this.undos.length - 1]
++      if (u !== top && (top.group === undefined || u.group !== top.group)) break
++      this.undos.pop()
++      this.redos.push({ ...u, after: this.text(u.file) })
++      this.put(u.file, u.before === undefined ? undefined : JSON.parse(u.before))
++    }
++    this.emit(`undo: ${top.why}`, top.file)
++    return top.why
+   }
+ 
+-  /** Make the last undone edit again: what it was called. */
++  /** Make the last undone edit again (all of a batch): what it was called. */
+   redo(): string | undefined {
+-    const r = this.redos.pop()
+-    if (!r) return undefined
+-    this.undos.push({ file: r.file, before: this.text(r.file), why: r.why })
+-    this.put(r.file, r.after === undefined ? undefined : JSON.parse(r.after))
+-    this.emit(`redo: ${r.why}`, r.file)
+-    return r.why
++    const top = this.redos[this.redos.length - 1]
++    if (!top) return undefined
++    while (this.redos.length) {
++      const r = this.redos[this.redos.length - 1]
++      if (r !== top && (top.group === undefined || r.group !== top.group)) break
++      this.redos.pop()
++      this.undos.push({ file: r.file, before: this.text(r.file), why: r.why, group: r.group })
++      this.put(r.file, r.after === undefined ? undefined : JSON.parse(r.after))
++    }
++    this.emit(`redo: ${top.why}`, top.file)
++    return top.why
+   }
+ 
+   /** What Undo and Redo would take back or make again (for their buttons' titles). */
+diff --git a/packages/editor/src/app/storyMode.ts b/packages/editor/src/app/storyMode.ts
+index bcd8e7f2..ba3fbeb6 100644
+--- a/packages/editor/src/app/storyMode.ts
++++ b/packages/editor/src/app/storyMode.ts
+@@ -1,53 +1,42 @@
+-// The story (docs/engine-split.md §6: RPG Maker's event commands, the nearest thing being a scene's commands) and
+-// the quests. The story is one script of steps (world-model.md §6.12): each with the trigger it waits on; a scene
++// The story and the quests (docs/engine-split.md §6, §16 E2: RPG Maker's event pages, conditions and commands, all
++// as forms). The story is one script of steps (world-model.md §6.12): each with the trigger it waits on; a scene
+ // takes control and plays its commands, a beat does not. A quest is Bethesda's: aliases, objectives, stages
+-// (docs/quests.md). Both are data the compiler checks; a field that is not a line of words is written as JSON.
++// (docs/quests.md). A step's trigger, a scene's commands (a line shown as the game shows it), a quest's start,
++// aliases, objectives and stages are forms; what has none yet (an invariant, a stage's effects) stays JSON.
+ 
+-import type { QuestDef, SceneCmd, StepDef } from '@openworld/engine'
++import type { AliasDef, ObjectiveDef, PropValue, QuestDef, QuestStage, SceneCmd, StepDef } from '@openworld/engine'
+ import type { StoryFile } from '@openworld/format'
+ import type { Ctx, Mode } from './context.ts'
+-import { enOf, esc, textOf, toast, tx, zhOf } from './ui.ts'
+-
+-/** A scene's command kinds (types.ts SceneCmd), each by the key that names it, with an example to start from. */
+-const CMDS: Record<string, SceneCmd> = {
+-  say: { say: 'player', text: { en: '…', zh: '……' } },
+-  move: { move: 'player', x: 0, y: 0 },
+-  face: { face: 'player', dir: 'down' },
+-  emote: { emote: 'player', mood: 'happy' },
+-  wait: { wait: 10 },
+-  fade: { fade: 'out' },
+-  place: { place: 'npc.someone', map: 'map', x: 0, y: 0 },
+-  fact: { fact: 'story.fact', value: 1 },
+-  topic: { topic: 'news' },
+-  give: { give: 'item/kind', count: 1 },
+-  warp: { warp: 'map', x: 0, y: 0 },
+-  status: { status: 'thing.id', add: 'lit' },
+-  stage: { stage: 'quest.id', n: 10 },
+-  tell: { tell: 'thing.id', params: { what: 'news' } },
+-  card: { card: { en: 'The end.', zh: '完。' } },
+-}
+-const kindOf = (c: SceneCmd): string => Object.keys(CMDS).find((k) => k in c) ?? '?'
++import { Form, setKey, valueOf } from './form.ts'
++import { CMD_KINDS, cmdForm, cmdKind, paintLines } from './sceneForms.ts'
++import { datalists, namesOf, questTriggerForm, stepCondForm } from './triggers.ts'
++import { factUses } from './usage.ts'
++import { esc, toast, tx } from './ui.ts'
++
++const ID = /^[a-z0-9_]+$/
+ 
+-/** A JSON field: its text, read back on change (and said so when it is not JSON). */
+-function jsonField(label: string, key: string, value: unknown, rows = 3): string {
+-  return `<label>${esc(label)} <textarea data-json="${esc(key)}" rows="${rows}">${esc(value === undefined ? '' : JSON.stringify(value))}</textarea></label>`
++/** A record of plain values (the facts a step sets, a reward's facts): a row each, a row to add one. */
++function valueRows(f: Form, rec: Record<string, PropValue> | undefined, set: (r: Record<string, PropValue> | undefined) => void, list = 'dlFacts'): string {
++  return `<div class="rows">${Object.entries(rec ?? {}).map(([k, v]) => `<div class="row">${f.text(k, (nk) => set(setKey(rec, k, nk, v)), { list })} = ${f.text(String(v), (nv) => set(setKey(rec, k, k, valueOf(nv))))} ${f.link('✕', () => set(setKey(rec, k, undefined, undefined)), { cls: 'x' })}</div>`).join('')}<div class="row add">${f.text('', (nk) => nk && set(setKey(rec, undefined, nk, 1)), { list, placeholder: '+ a fact' })}</div></div>`
+ }
+-function readJson(el: HTMLTextAreaElement): { ok: true; value: unknown } | { ok: false } {
+-  const t = el.value.trim()
+-  if (!t) return { ok: true, value: undefined }
+-  try {
+-    return { ok: true, value: JSON.parse(t) }
+-  } catch (e) {
+-    toast(`${el.dataset.json}: not JSON — ${(e as Error).message}`, 'error')
+-    return { ok: false }
+-  }
++
++/** Where a step is played from: its trigger's spot, its area's middle, its map's start or middle. */
++function whereOf(ctx: Ctx, s: StepDef): { map: string; x: number; y: number } | undefined {
++  const map = s.when?.map ?? (s.script?.find((c) => 'warp' in c) as { warp: string } | undefined)?.warp
++  const m = map && ctx.store.maps().find((x) => x.data.map.id === map)?.data.map
++  if (!m) return undefined
++  if (s.when?.spot) return { map: m.id, x: s.when.spot.x, y: s.when.spot.y }
++  const r = s.when?.region ? m.regions?.[s.when.region] : undefined
++  if (r) return { map: m.id, x: r[0] + Math.floor(r[2] / 2), y: r[1] + Math.floor(r[3] / 2) }
++  const st = ctx.store.game.start
++  return st.map === m.id ? st : { map: m.id, x: Math.floor(m.width / 2), y: Math.floor(m.height / 2) }
+ }
+-const set = (o: Record<string, unknown>, k: string, v: unknown) => (v === undefined || v === '' || (Array.isArray(v) && !v.length) ? delete o[k] : (o[k] = v))
+ 
+ export class StoryMode implements Mode {
+   id = 'story'
+   label = 'Story'
+   private sel?: string
++  private lang: 'en' | 'zh' = 'en'
+ 
+   private steps(ctx: Ctx): { file: string; step: StepDef }[] {
+     return ctx.store.list<StoryFile>('story').flatMap((f) => (f.data.steps ?? []).map((step) => ({ file: f.file, step })))
+@@ -58,24 +47,38 @@ export class StoryMode implements Mode {
+ 
+   render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void {
+     const steps = this.steps(ctx)
++    const f = new Form()
++    const summary = (s: StepDef) => [s.script ? `scene, ${s.script.length}` : 'beat', s.when?.map, s.when?.after && `after ${s.when.after}`, s.manual && 'started by an effect'].filter(Boolean).join(' · ')
+     left.innerHTML = `<h3>The story's steps</h3>
+-      <div class="palette list" style="max-height:60vh">${steps.map(({ step }) => `<div class="tree-row ${step.id === this.sel ? 'on' : ''}" data-step="${esc(step.id)}">${esc(step.id)}<small>${step.script ? 'scene' : 'beat'}${step.manual ? ' · manual' : ''}</small></div>`).join('') || '<p class="muted">No steps yet.</p>'}</div>
+-      <details><summary>New step</summary><label>id <input id="stNewId" placeholder="meet_mira"></label><button id="stNew">Make a scene</button></details>`
++      <div class="palette list" style="max-height:60vh">${steps.map(({ step }) => `<div class="tree-row ${step.id === this.sel ? 'on' : ''}" data-step="${esc(step.id)}">${esc(step.id)}<small>${esc(summary(step))}</small></div>`).join('') || '<p class="muted">No steps yet.</p>'}</div>
++      <details ${steps.length ? '' : 'open'}><summary>New step</summary><label>id <input id="stNewId" placeholder="meet_mira"></label>
++        <div class="row">${f.button('A scene', () => this.make(ctx, left, true), { title: 'it takes control and plays its commands' })}${f.button('A beat', () => this.make(ctx, left, false), { title: 'it only says, sets facts and waits on its trigger' })}</div></details>`
+     left.querySelectorAll<HTMLElement>('[data-step]').forEach((r) => (r.onclick = () => ((this.sel = r.dataset.step), ctx.refresh())))
+-    left.querySelector<HTMLButtonElement>('#stNew')!.onclick = () => {
+-      const id = left.querySelector<HTMLInputElement>('#stNewId')!.value.trim()
+-      if (!/^[a-z0-9_]+$/.test(id)) return toast('A step\'s id: lower case, digits and _.', 'warn')
+-      if (steps.some((s) => s.step.id === id)) return toast(`There is a step ${id} already.`, 'warn')
+-      const file = ctx.store.list<StoryFile>('story')[0]?.file ?? 'story/story.json'
+-      this.sel = id
+-      const step: StepDef = { id, when: { map: ctx.map }, script: [{ say: 'player', text: { en: '…', zh: '……' } }] }
+-      if (!ctx.store.get(file)) ctx.store.add(file, { steps: [step] }, `a new step ${id}`)
+-      else ctx.store.change<StoryFile>(file, `a new step ${id}`, (sf) => (sf.steps ??= []).push(step))
+-    }
++    f.wire(left)
+     const sf = ctx.store.list<StoryFile>('story')[0]
+-    right.innerHTML = `<h3>The story as a whole</h3><p class="muted">What it keeps true, the facts only it may change, the weather it fixes${sf ? ` (in <code>${esc(sf.file)}</code>)` : ''}.</p>
+-      ${sf ? `${jsonField('invariants', 'invariants', sf.data.invariants, 5)}${jsonField('protected fact prefixes', 'protectedFacts', sf.data.protectedFacts, 2)}${jsonField('weather spans', 'weather', sf.data.weather, 3)}` : ''}`
+-    if (sf) right.querySelectorAll<HTMLTextAreaElement>('[data-json]').forEach((t) => (t.onchange = () => { const r = readJson(t); if (r.ok) ctx.store.change<StoryFile>(sf.file, `the story's ${t.dataset.json}`, (x) => set(x as Record<string, unknown>, t.dataset.json!, r.value)) }))
++    const files = [...ctx.store.list('story'), ...ctx.store.list('quests'), ...ctx.store.list('people'), ...ctx.store.maps(), ...ctx.store.list('rules')]
++    const facts = [...factUses(files)].sort(([a], [b]) => a.localeCompare(b))
++    const g = new Form()
++    const set = (k: keyof StoryFile, v: unknown) => sf && ctx.store.change<StoryFile>(sf.file, `the story's ${k}`, (x) => (v === undefined ? delete x[k] : ((x as Record<string, unknown>)[k] = v)))
++    right.innerHTML = `<h3>The story's facts</h3>
++      <table class="facts">${facts.map(([k, us]) => `<tr><td><a data-fact="${esc(k)}">${esc(k)}</a></td><td class="muted">${us.filter((u) => u.how === 'set').length} set · ${us.filter((u) => u.how === 'read').length} read</td></tr>`).join('') || '<tr><td class="muted">none yet</td></tr>'}</table>
++      <h3>The story as a whole</h3>
++      ${sf ? `<label>facts only the story changes (their prefixes) ${g.text((sf.data.protectedFacts ?? []).join(', '), (v) => set('protectedFacts', v.split(',').map((x) => x.trim()).filter(Boolean).length ? v.split(',').map((x) => x.trim()).filter(Boolean) : undefined), { placeholder: 'glade.' })}</label>
++        <details><summary>What it keeps true (invariants, ${sf.data.invariants?.length ?? 0})</summary>${g.json(sf.data.invariants, (v) => set('invariants', v), (m) => toast(m, 'error'), 6)}</details>
++        <details><summary>The weather it fixes</summary>${g.json(sf.data.weather, (v) => set('weather', v), (m) => toast(m, 'error'), 3)}</details>` : '<p class="muted">No story file yet: make a step.</p>'}`
++    right.querySelectorAll<HTMLElement>('[data-fact]').forEach((a) => (a.onclick = () => ctx.open('find', undefined, `fact:${a.dataset.fact}`)))
++    g.wire(right)
++  }
++
++  private make(ctx: Ctx, left: HTMLElement, scene: boolean): void {
++    const id = left.querySelector<HTMLInputElement>('#stNewId')!.value.trim()
++    if (!ID.test(id)) return toast('A step\'s id: lower case, digits and _.', 'warn')
++    if (this.steps(ctx).some((s) => s.step.id === id)) return toast(`There is a step ${id} already.`, 'warn')
++    const file = ctx.store.list<StoryFile>('story')[0]?.file ?? 'story/story.json'
++    this.sel = id
++    const step: StepDef = scene ? { id, when: { map: ctx.map }, script: [{ say: 'player', text: { en: '…', zh: '……' } }] } : { id, when: { map: ctx.map }, say: { en: '…', zh: '……' } }
++    if (!ctx.store.get(file)) ctx.store.add(file, { steps: [step] }, `a new step ${id}`)
++    else ctx.store.change<StoryFile>(file, `a new step ${id}`, (sf) => (sf.steps ??= []).push(step))
+   }
+ 
+   main(ctx: Ctx, el: HTMLElement): void {
+@@ -83,50 +86,41 @@ export class StoryMode implements Mode {
+     if (!at) return void (el.innerHTML = '<p class="muted">Choose a step on the left, or make one. A scene takes control and plays its commands in order; a beat only says, sets facts, and waits on its trigger.</p>')
+     const s = at.step
+     const script = s.script ?? []
+-    el.innerHTML = `<h3>${esc(s.id)}</h3><p class="muted">in <code>${esc(at.file)}</code></p>
++    const f = new Form()
++    const edit = (why: string, fn: (s: StepDef) => void) => this.edit(ctx, at.file, why, fn)
++    const put = <K extends keyof StepDef>(k: K, v: StepDef[K] | undefined) => edit(`${s.id}: ${k}`, (x) => (v === undefined ? delete x[k] : (x[k] = v)))
++    const cmds = script.map((c, i) => `<div class="cmdcard"><div class="row"><b>${i + 1}</b> ${f.select(CMD_KINDS.map(([k, l]) => [k, l]), cmdKind(c), (k) => edit(`${s.id}: a command`, (x) => (x.script![i] = CMD_KINDS.find(([kk]) => kk === k)![2](ctx))))}<span class="grow"></span>${f.link('↑', () => i > 0 && edit(`${s.id}: the order`, (x) => x.script!.splice(i - 1, 0, ...x.script!.splice(i, 1))), { title: 'earlier' })} ${f.link('↓', () => edit(`${s.id}: the order`, (x) => { if (i < x.script!.length - 1) x.script!.splice(i + 1, 0, ...x.script!.splice(i, 1)) }), { title: 'later' })} ${f.link('⧉', () => edit(`${s.id}: a command`, (x) => x.script!.splice(i + 1, 0, structuredClone(c))), { title: 'again below' })} ${f.link('✕', () => edit(`${s.id}: a command`, (x) => { x.script!.splice(i, 1); if (!x.script!.length) delete x.script }), { cls: 'x', title: 'remove' })}</div>
++        ${cmdForm(f, ctx, c, (nc: SceneCmd) => edit(`${s.id}: a command`, (x) => (x.script![i] = nc)))}</div>`)
++    el.innerHTML = `${datalists(ctx)}<div class="row"><h3 class="grow">${esc(s.id)} <small class="muted">${s.script ? 'a scene' : 'a beat'} · in <code>${esc(at.file)}</code></small></h3>
++        ${f.button('▶ Play from this scene', () => void ctx.playtest(whereOf(ctx, s), { scene: s.id }), { title: 'save, and a new game on its map with this step begun at once' })}
++        ${f.button('Where it is used', () => ctx.open('find', undefined, s.id))}
++        ${f.button('Remove the step', () => { if (!confirm(`Remove the step ${s.id}?`)) return; ctx.store.change<StoryFile>(at.file, `remove ${s.id}`, (sf) => sf.steps!.splice(sf.steps!.findIndex((x) => x.id === s.id), 1)); this.sel = undefined }, { cls: 'danger' })}</div>
+       <div class="cols"><div>
+-        ${jsonField('when (its trigger: map, region, quest stages, facts, carrying …)', 'when', s.when, 3)}
+-        <label class="inline"><input type="checkbox" data-flag="manual" ${s.manual ? 'checked' : ''}> only when started (a scene effect)</label>
+-        <label class="inline"><input type="checkbox" data-flag="repeat" ${s.repeat ? 'checked' : ''}> again each day</label>
+-        <label>said by the companion <input data-t="say.en" value="${esc(enOf(s.say))}"> <input data-t="say.zh" value="${esc(zhOf(s.say))}"></label>
+-        <label>its hint <input data-t="hint.en" value="${esc(enOf(s.hint))}"> <input data-t="hint.zh" value="${esc(zhOf(s.hint))}"></label>
+-        ${jsonField('facts it sets', 'facts', s.facts, 2)}
+-        <button id="stDel" class="danger">Remove the step</button>
++        <div class="box"><h3>When it plays</h3>${stepCondForm(f, ctx, s.when, (c) => put('when', c))}
++          <div class="chips">${f.check(s.manual, 'only when an effect starts it', (v) => put('manual', v || undefined))}${f.check(s.repeat, 'again each day', (v) => put('repeat', v || undefined))}</div></div>
++        <div class="box"><h3>As it plays</h3>
++          <label>the companion says ${f.words(s.say, (t) => put('say', t))}</label>
++          <label>its hint, when the companion is asked ${f.words(s.hint, (t) => put('hint', t))}</label>
++          <label>the facts it sets</label>${valueRows(f, s.facts, (r) => put('facts', r))}</div>
+       </div><div>
+-        <h3>Its scene (${script.length} command${script.length === 1 ? '' : 's'})</h3>
+-        ${script.map((c, i) => `<div class="cmd" data-cmd="${i}"><select data-c="kind">${Object.keys(CMDS).map((k) => `<option ${k === kindOf(c) ? 'selected' : ''}>${k}</option>`).join('')}</select><input data-c="json" value="${esc(JSON.stringify(c))}"><a data-c="up">↑</a><a data-c="down">↓</a><a data-c="del" class="x">✕</a></div>`).join('')}
+-        <button id="cmdAdd">Add a command</button>
+-        <p class="muted">A command each line: say (who, text, mood), move, face, emote, wait (ticks), fade, place, fact, topic, give, warp, status, stage (a quest's), tell, card.</p>
++        <div class="row"><h3 class="grow">Its scene (${script.length} command${script.length === 1 ? '' : 's'})</h3><span class="muted">lines in</span> ${f.select([['en', 'English'], ['zh', '中文']], this.lang, (l) => ((this.lang = l as 'en'), ctx.refresh()))}</div>
++        ${cmds.join('') || '<p class="muted">No commands: a beat. Add one to make it a scene that takes control.</p>'}
++        <div class="row add">${f.select(CMD_KINDS.map(([k, l]) => [k, l]), '', (k) => k && edit(`${s.id}: a command`, (x) => (x.script ??= []).push(CMD_KINDS.find(([kk]) => kk === k)![2](ctx))), { none: '+ a command' })}</div>
+       </div></div>`
+-    const edit = (why: string, fn: (s: StepDef) => void) => this.edit(ctx, at.file, why, fn)
+-    el.querySelectorAll<HTMLTextAreaElement>('[data-json]').forEach((t) => (t.onchange = () => { const r = readJson(t); if (r.ok) edit(`${s.id}: ${t.dataset.json}`, (x) => set(x as unknown as Record<string, unknown>, t.dataset.json!, r.value)) }))
+-    el.querySelectorAll<HTMLInputElement>('[data-flag]').forEach((c) => (c.onchange = () => edit(`${s.id}: ${c.dataset.flag}`, (x) => set(x as unknown as Record<string, unknown>, c.dataset.flag!, c.checked || undefined))))
+-    el.querySelectorAll<HTMLInputElement>('[data-t]').forEach((inp) => (inp.onchange = () => {
+-      const [k, lang] = inp.dataset.t!.split('.') as ['say' | 'hint', 'en' | 'zh']
+-      edit(`${s.id}: ${k}`, (x) => { const en = lang === 'en' ? inp.value : enOf(x[k]), zh = lang === 'zh' ? inp.value : zhOf(x[k]); set(x as unknown as Record<string, unknown>, k, en ? textOf(en, zh) : undefined) })
+-    }))
+-    el.querySelectorAll<HTMLElement>('[data-cmd]').forEach((row) => {
+-      const i = Number(row.dataset.cmd)
+-      const field = row.querySelector<HTMLInputElement>('[data-c="json"]')!
+-      row.querySelector<HTMLSelectElement>('[data-c="kind"]')!.onchange = (e) => edit(`${s.id}: a command`, (x) => (x.script![i] = structuredClone(CMDS[(e.target as HTMLSelectElement).value])))
+-      field.onchange = () => { try { const c = JSON.parse(field.value) as SceneCmd; edit(`${s.id}: a command`, (x) => (x.script![i] = c)) } catch (err) { toast(`Not JSON: ${(err as Error).message}`, 'error') } }
+-      row.querySelector<HTMLElement>('[data-c="up"]')!.onclick = () => i > 0 && edit(`${s.id}: the order`, (x) => x.script!.splice(i - 1, 0, ...x.script!.splice(i, 1)))
+-      row.querySelector<HTMLElement>('[data-c="down"]')!.onclick = () => edit(`${s.id}: the order`, (x) => { if (i < x.script!.length - 1) x.script!.splice(i + 1, 0, ...x.script!.splice(i, 1)) })
+-      row.querySelector<HTMLElement>('[data-c="del"]')!.onclick = () => edit(`${s.id}: a command`, (x) => { x.script!.splice(i, 1); if (!x.script!.length) delete x.script })
+-    })
+-    el.querySelector<HTMLButtonElement>('#cmdAdd')!.onclick = () => edit(`${s.id}: a command`, (x) => (x.script ??= []).push(structuredClone(CMDS.say)))
+-    el.querySelector<HTMLButtonElement>('#stDel')!.onclick = () => {
+-      if (!confirm(`Remove the step ${s.id}?`)) return
+-      ctx.store.change<StoryFile>(at.file, `remove ${s.id}`, (sf) => sf.steps!.splice(sf.steps!.findIndex((x) => x.id === s.id), 1))
+-      this.sel = undefined
+-    }
++    f.wire(el)
++    paintLines(ctx, el, this.lang)
+   }
+ 
+-  focus(ctx: Ctx, file: string): void {
+-    this.sel ??= ctx.store.get<StoryFile>(file)?.steps?.[0]?.id
++  focus(ctx: Ctx, file: string, at?: string): void {
++    this.sel = at ?? this.sel ?? ctx.store.get<StoryFile>(file)?.steps?.[0]?.id
+   }
+ }
+ 
++// ------------------------------------------------------------------ the quests
++
++const START_KINDS: [string, string][] = [['auto', 'by itself, when its trigger holds'], ['offer', 'offered by someone (accept or decline)'], ['manual', 'only when an effect begins it'], ['news', 'radiant: on news (JSON)']]
++const COUNT_KINDS: [string, string][] = [['', 'done by a trigger'], ['carry', 'counts what the taker carries'], ['kill', 'counts what the taker fells'], ['fact', 'counts a fact of the story']]
++
+ export class QuestsMode implements Mode {
+   id = 'quests'
+   label = 'Quests'
+@@ -140,11 +134,12 @@ export class QuestsMode implements Mode {
+     const quests = ctx.store.list<QuestDef>('quests')
+     left.innerHTML = `<h3>Quests</h3>
+       <div class="palette list" style="max-height:60vh">${quests.map((q) => `<div class="tree-row ${q.data.id === this.sel ? 'on' : ''}" data-quest="${esc(q.data.id)}">${esc(tx(q.data.title))}<small>${esc(q.data.id)} · ${esc(q.data.kind)}</small></div>`).join('') || '<p class="muted">No quests yet.</p>'}</div>
+-      <details><summary>New quest</summary><label>id <input id="qNewId" placeholder="lost_ring"></label><label>given by <select id="qNewGiver">${ctx.store.list<{ id: string }>('people').map((p) => `<option>${esc(p.data.id)}</option>`).join('')}</select></label><button id="qNew">Make a favour</button></details>`
++      <details><summary>New quest</summary><label>id <input id="qNewId" placeholder="lost_ring"></label><label>given by <select id="qNewGiver">${ctx.store.list<{ id: string }>('people').map((p) => `<option>${esc(p.data.id)}</option>`).join('')}</select></label><button id="qNew">Make a favour</button>
++        <p class="muted">A person's favour with a picked shape (bring, defeat, a word with someone) is quicker from the map: the Things layer's Quick tool, "Quest giver".</p></details>`
+     left.querySelectorAll<HTMLElement>('[data-quest]').forEach((r) => (r.onclick = () => ((this.sel = r.dataset.quest), ctx.refresh())))
+     left.querySelector<HTMLButtonElement>('#qNew')!.onclick = () => {
+       const id = left.querySelector<HTMLInputElement>('#qNewId')!.value.trim()
+-      if (!/^[a-z0-9_]+$/.test(id)) return toast('A quest\'s id: lower case, digits and _.', 'warn')
++      if (!ID.test(id)) return toast('A quest\'s id: lower case, digits and _.', 'warn')
+       if (quests.some((q) => q.data.id === id)) return toast(`There is a quest ${id} already.`, 'warn')
+       const giver = left.querySelector<HTMLSelectElement>('#qNewGiver')!.value
+       const q: QuestDef = {
+@@ -164,33 +159,96 @@ export class QuestsMode implements Mode {
+     const file = this.file(ctx)
+     const q = file ? ctx.store.get<QuestDef>(file) : undefined
+     if (!q || !file) return void (el.innerHTML = '<p class="muted">Choose a quest on the left, or make one.</p>')
+-    const lines = ['offer', 'accepted', 'declined', 'waiting'] as const
+-    el.innerHTML = `<h3>${esc(q.id)}</h3><p class="muted">in <code>${esc(file)}</code></p>
+-      <div class="cols"><div>
+-        <label>kind <select data-v="kind">${['main', 'side', 'favor'].map((k) => `<option ${k === q.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+-        <label>title <input data-t="title.en" value="${esc(enOf(q.title))}"> <input data-t="title.zh" value="${esc(zhOf(q.title))}"></label>
+-        <label>summary <input data-t="summary.en" value="${esc(enOf(q.summary))}"> <input data-t="summary.zh" value="${esc(zhOf(q.summary))}"></label>
+-        ${lines.map((k) => `<label>${k} line <input data-t="${k}.en" value="${esc(enOf(q[k]))}"> <input data-t="${k}.zh" value="${esc(zhOf(q[k]))}"></label>`).join('')}
+-        <label>repeat <select data-v="repeat"><option value="">once</option>${['daily', 'always'].map((k) => `<option ${k === q.repeat ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+-        ${jsonField('how it begins (auto, offer, news, manual)', 'start', q.start, 2)}
+-        ${jsonField('aliases', 'aliases', q.aliases, 4)}
+-        <button id="qDel" class="danger">Remove the quest</button>
+-      </div><div>
+-        ${jsonField('objectives', 'objectives', q.objectives, 8)}
+-        <h3>Stages</h3>
+-        ${q.stages.map((s, i) => `<label>stage ${s.n} <textarea data-stage="${i}" rows="4">${esc(JSON.stringify(s))}</textarea></label>`).join('')}
+-        <button id="stageAdd">Add a stage</button>
+-      </div></div>`
++    const f = new Form()
++    const bad = (m: string) => toast(m, 'error')
+     const edit = (why: string, fn: (q: QuestDef) => void) => ctx.store.change<QuestDef>(file, why, fn)
+-    el.querySelectorAll<HTMLSelectElement>('[data-v]').forEach((s) => (s.onchange = () => edit(`${q.id}: ${s.dataset.v}`, (x) => set(x as unknown as Record<string, unknown>, s.dataset.v!, s.value || undefined))))
+-    el.querySelectorAll<HTMLInputElement>('[data-t]').forEach((inp) => (inp.onchange = () => {
+-      const [k, lang] = inp.dataset.t!.split('.') as [keyof QuestDef, 'en' | 'zh']
+-      edit(`${q.id}: ${k}`, (x) => { const cur = x[k] as never; const en = lang === 'en' ? inp.value : enOf(cur), zh = lang === 'zh' ? inp.value : zhOf(cur); set(x as unknown as Record<string, unknown>, k, en ? textOf(en, zh) : undefined) })
+-    }))
+-    el.querySelectorAll<HTMLTextAreaElement>('[data-json]').forEach((t) => (t.onchange = () => { const r = readJson(t); if (r.ok) edit(`${q.id}: ${t.dataset.json}`, (x) => set(x as unknown as Record<string, unknown>, t.dataset.json!, r.value)) }))
+-    el.querySelectorAll<HTMLTextAreaElement>('[data-stage]').forEach((t) => (t.onchange = () => { try { const s = JSON.parse(t.value); edit(`${q.id}: a stage`, (x) => (x.stages[Number(t.dataset.stage)] = s)) } catch (e) { toast(`Not JSON: ${(e as Error).message}`, 'error') } }))
+-    el.querySelector<HTMLButtonElement>('#stageAdd')!.onclick = () => edit(`${q.id}: a stage`, (x) => x.stages.push({ n: (x.stages[x.stages.length - 1]?.n ?? 0) + 10, log: { en: '…', zh: '……' } }))
+-    el.querySelector<HTMLButtonElement>('#qDel')!.onclick = () => { if (confirm(`Remove the quest ${q.id}?`)) (ctx.store.remove(file, `remove ${q.id}`), (this.sel = undefined)) }
++    const put = <K extends keyof QuestDef>(k: K, v: QuestDef[K] | undefined) => edit(`${q.id}: ${k}`, (x) => (v === undefined ? delete x[k] : (x[k] = v)))
++    const aliases = Object.keys(q.aliases ?? {})
++    const objIds = (q.objectives ?? []).map((o) => o.id)
++    const parts: string[] = []
++    parts.push(`${datalists(ctx)}<div class="row"><h3 class="grow">${esc(tx(q.title))} <small class="muted">${esc(q.id)} · in <code>${esc(file)}</code></small></h3>${f.button('Where it is used', () => ctx.open('find', undefined, q.id))}${f.button('Remove the quest', () => { if (confirm(`Remove the quest ${q.id}?`)) (ctx.store.remove(file, `remove ${q.id}`), (this.sel = undefined)) }, { cls: 'danger' })}</div>`)
++    // the quest itself
++    const lines = ['offer', 'accepted', 'declined', 'waiting'] as const
++    const start = q.start
++    const sk = 'auto' in start ? 'auto' : 'offer' in start && !('news' in start) ? 'offer' : 'news' in start ? 'news' : 'manual'
++    const startBody =
++      sk === 'auto' ? `when ${questTriggerForm(f, ctx, q, (start as { auto: never }).auto, (t) => put('start', t ? { auto: t } : { manual: true }))}`
++      : sk === 'offer' ? `by ${f.select(aliases, (start as { offer: string }).offer, (a) => put('start', { ...(start as { offer: string }), offer: a }))} once ${questTriggerForm(f, ctx, q, (start as { when?: never }).when, (t) => put('start', { ...(start as { offer: string }), ...(t ? { when: t } : { when: undefined }) }))}`
++      : sk === 'news' ? f.json(start, (v) => put('start', v as QuestDef['start']), bad, 2) : ''
++    parts.push(`<div class="cols"><div class="box"><h3>The quest</h3>
++      <label>kind ${f.select(['main', 'side', 'favor'], q.kind, (v) => put('kind', v as QuestDef['kind']))} · repeat ${f.select([['', 'once'], ['daily', 'each day'], ['always', 'at once again']], q.repeat ?? '', (v) => put('repeat', (v || undefined) as QuestDef['repeat']))} · fails after ${f.num(q.deadline, (v) => put('deadline', v), { min: 1, placeholder: 'never' })} game hours</label>
++      <label>title ${f.words(q.title, (t) => put('title', t ?? q.id))}</label>
++      <label>summary ${f.words(q.summary, (t) => put('summary', t ?? ''), { area: true })}</label>
++      ${lines.map((k) => `<label>the giver's line: ${k} ${f.words(q[k], (t) => put(k, t))}</label>`).join('')}
++      </div><div class="box"><h3>How it begins</h3>
++      <label>${f.select(START_KINDS, sk, (v) => put('start', v === 'auto' ? { auto: { talk: aliases[0] ?? 'giver' } } : v === 'offer' ? { offer: aliases[0] ?? 'giver' } : v === 'news' ? { news: 'talk', offer: aliases[0] ?? 'giver' } : { manual: true }))}</label>
++      <div class="trigline">${startBody}</div>
++      <h3>Who and what it is about (aliases)</h3>${this.aliases(f, ctx, q, (a) => put('aliases', a))}</div></div>`)
++    // objectives
++    const objs = (q.objectives ?? []).map((o, i) => {
++      const set = (no: ObjectiveDef | undefined) => edit(`${q.id}: an objective`, (x) => { if (no) x.objectives![i] = no; else x.objectives!.splice(i, 1) })
++      const ck = o.count ? Object.keys(o.count)[0] : ''
++      const cv = o.count ? (Object.values(o.count)[0] as unknown) : undefined
++      const targets = ([] as string[]).concat(o.target ?? [])
++      return `<div class="cmdcard"><div class="row"><b>${esc(o.id)}</b> ${f.text(o.id, (v) => v && ID.test(v) && set({ ...o, id: v }))}<span class="grow"></span>${f.link('✕', () => set(undefined), { cls: 'x' })}</div>
++        <label>what it asks ${f.words(o.text, (t) => set({ ...o, text: t ?? '' }))}</label>
++        <div class="chips">points at ${aliases.map((a) => f.check(targets.includes(a), `{${a}}`, (on) => { const t = on ? [...targets, a] : targets.filter((y) => y !== a); set({ ...o, ...(t.length ? { target: t.length === 1 ? t[0] : t } : { target: undefined }) }) })).join('')} ${f.check(o.talk, 'someone to speak to (?)', (v) => set({ ...o, talk: v || undefined }))} ${f.check(o.optional, 'optional', (v) => set({ ...o, optional: v || undefined }))}</div>
++        <div class="row">${f.select(COUNT_KINDS, ck, (k) => set({ ...o, count: k === 'carry' ? { carry: { type: 'item/' } } : k === 'kill' ? { kill: { type: 'actor/creature/' } } : k === 'fact' ? { fact: 'story.' } : undefined }))}
++          ${ck === 'carry' || ck === 'kill' ? `${typeof cv === 'string' ? f.select(aliases, cv, (a) => set({ ...o, count: { [ck]: a } as never })) : f.text((cv as { type?: string })?.type, (t) => set({ ...o, count: { [ck]: { ...(cv as object), type: t } } as never }), { list: 'dlKinds' })} need ${f.num(o.need ?? 1, (v) => set({ ...o, need: v ?? 1 }), { min: 1 })}` : ck === 'fact' ? `${f.text(String(cv), (v) => set({ ...o, count: { fact: v } }), { list: 'dlFacts' })} need ${f.num(o.need ?? 1, (v) => set({ ...o, need: v ?? 1 }), { min: 1 })}` : `<span class="trigline">${questTriggerForm(f, ctx, q, o.on, (t) => set({ ...o, ...(t ? { on: t } : { on: undefined }) }))}</span>`}</div>
++        <label>said when done ${f.words(o.say, (t) => set({ ...o, say: t }))}</label></div>`
++    })
++    parts.push(`<div class="box"><div class="row"><h3 class="grow">Objectives</h3>${f.button('+ An objective', () => edit(`${q.id}: an objective`, (x) => (x.objectives ??= []).push({ id: `o${(x.objectives?.length ?? 0) + 1}`, text: { en: '…', zh: '……' } })))}</div>${objs.join('') || '<p class="muted">None: the stages say what to do.</p>'}</div>`)
++    // stages
++    const stages = q.stages.map((s, i) => this.stage(f, ctx, q, s, aliases, objIds, (ns) => edit(`${q.id}: stage ${s.n}`, (x) => { if (ns) x.stages[i] = ns; else x.stages.splice(i, 1) })))
++    parts.push(`<div class="box"><div class="row"><h3 class="grow">Stages</h3>${f.button('+ A stage', () => edit(`${q.id}: a stage`, (x) => x.stages.push({ n: (x.stages[x.stages.length - 1]?.n ?? 0) + 10, log: { en: '…', zh: '……' } })))}</div><p class="muted">The first is where it begins; each later one is reached by its trigger (or a notice), and one may complete or fail it.</p>${stages.join('')}</div>`)
++    parts.push(`<details><summary>Its topics in the talk panel (${q.topics?.length ?? 0})</summary>${f.json(q.topics, (v) => put('topics', v as QuestDef['topics']), bad, 3)}</details>`)
++    el.innerHTML = parts.join('')
++    f.wire(el)
++  }
++
++  private aliases(f: Form, ctx: Ctx, q: QuestDef, set: (a: QuestDef['aliases']) => void): string {
++    const rec = q.aliases ?? {}
++    const n = namesOf(ctx)
++    const places = n.maps.flatMap((m) => [m, ...n.regions(m).map((r) => `${m}:${r}`)])
++    const row = (name: string, a: AliasDef) => {
++      const put = (na: AliasDef | undefined, key = name) => set(setKey(rec, name, key, na) ?? {})
++      const what = a.id !== undefined ? 'id' : a.place !== undefined ? 'place' : a.find ? 'find' : a.make ? 'make' : a.from ? 'from' : 'id'
++      const body =
++        what === 'id' ? f.text(a.id, (v) => put({ ...a, id: v }), { list: 'dlThings', placeholder: 'a person or a thing by id' })
++        : what === 'place' ? f.select(places, a.place, (v) => put({ ...a, place: v }))
++        : f.json(a[what as 'find'], (v) => put({ ...a, [what]: v }), (m) => toast(m, 'error'), 2)
++      return `<div class="cond"><span class="lbl">{${esc(name)}}</span>${f.select([['id', 'this one'], ['place', 'a place'], ['find', 'found (JSON)'], ['make', 'made (JSON)']], what, (w) => put(w === 'place' ? { place: ctx.map } : w === 'find' ? { find: { type: 'item/' } } : w === 'make' ? { make: { type: 'item/' } } : { id: '' }))} ${body}
++        <span class="chips">${f.check(a.essential, 'cannot die', (v) => put({ ...a, essential: v || undefined }))}${f.check(a.keep, 'a quest item', (v) => put({ ...a, keep: v || undefined }))}${f.check(a.optional, 'may stay empty', (v) => put({ ...a, optional: v || undefined }))}</span>${f.link('✕', () => put(undefined), { cls: 'x' })}</div>`
++    }
++    return `<div class="conds">${Object.entries(rec).map(([k, a]) => row(k, a)).join('')}<div class="row add">${f.text('', (k) => k && ID.test(k) && set({ ...rec, [k]: { id: '' } }), { placeholder: '+ an alias (giver, ring, place …)' })}</div></div>`
++  }
++
++  private stage(f: Form, ctx: Ctx, q: QuestDef, s: QuestStage, aliases: string[], objIds: string[], set: (s: QuestStage | undefined) => void): string {
++    const put = <K extends keyof QuestStage>(k: K, v: QuestStage[K] | undefined) => set({ ...s, [k]: v } as QuestStage)
++    const chips = (k: 'show' | 'done' | 'fail', label: string) => `<span class="chips">${label} ${objIds.map((o) => f.check(s[k]?.includes(o), o, (on) => { const l = on ? [...(s[k] ?? []), o] : (s[k] ?? []).filter((x) => x !== o); put(k, l.length ? l : undefined) })).join('') || '<span class="muted">(no objectives)</span>'}</span>`
++    const r = s.reward ?? {}
++    const putR = (nr: typeof r) => put('reward', Object.keys(nr).some((k) => (nr as Record<string, unknown>)[k] !== undefined) ? nr : undefined)
++    const items = r.items ?? []
++    const takes = s.take ?? []
++    return `<div class="cmdcard stage"><div class="row"><b>stage</b> ${f.num(s.n, (v) => put('n', v ?? s.n), { min: 0 })} ${f.check(s.complete, 'completes it', (v) => put('complete', v || undefined))} ${f.check(s.failed, 'fails it', (v) => put('failed', v || undefined))}<span class="grow"></span>${f.link('✕', () => set(undefined), { cls: 'x' })}</div>
++      <div class="trigline">reached when ${questTriggerForm(f, ctx, q, s.on, (t) => put('on', t))} <span class="muted">${s.on ? '' : '(none: where it begins, or a notice sets it)'}</span></div>
++      <label>the journal's line ${f.words(s.log, (t) => put('log', t))}</label>
++      <label>said on reaching it ${f.words(s.say, (t) => put('say', t))} by ${f.select(aliases, s.by, (v) => put('by', v || undefined), { none: 'the one spoken to, else the giver' })}</label>
++      <div class="row">${chips('show', 'shows')}</div><div class="row">${chips('done', 'done')}</div><div class="row">${chips('fail', 'failed')}</div>
++      <details ${takes.length || items.length || r.xp ? 'open' : ''}><summary>Taken, and the reward</summary>
++        ${takes.map((t, i) => `<div class="row">takes ${f.num(t.count, (v) => put('take', takes.map((x, j) => (j === i ? { ...x, count: v ?? 1 } : x))), { min: 1 })} × ${typeof t.match === 'string' ? f.select(aliases, t.match, (v) => put('take', takes.map((x, j) => (j === i ? { ...x, match: v } : x)))) : f.text(t.match.type, (v) => put('take', takes.map((x, j) => (j === i ? { ...x, match: { type: v } } : x))), { list: 'dlKinds' })} ${f.link('✕', () => put('take', takes.filter((_, j) => j !== i).length ? takes.filter((_, j) => j !== i) : undefined), { cls: 'x' })}</div>`).join('')}
++        <div class="row add">${f.text('', (v) => v && put('take', [...takes, { match: { type: v }, count: 1 }]), { list: 'dlKinds', placeholder: '+ something taken from the taker' })}</div>
++        <label>experience ${f.num(r.xp, (v) => putR({ ...r, xp: v }), { min: 0 })}</label>
++        ${items.map((it, i) => `<div class="row">gives ${f.num(it.count, (v) => putR({ ...r, items: items.map((x, j) => (j === i ? { ...x, count: v ?? 1 } : x)) }), { min: 1 })} × ${f.text(it.type, (v) => putR({ ...r, items: items.map((x, j) => (j === i ? { ...x, type: v } : x)) }), { list: 'dlKinds' })} ${f.link('✕', () => putR({ ...r, items: items.filter((_, j) => j !== i).length ? items.filter((_, j) => j !== i) : undefined }), { cls: 'x' })}</div>`).join('')}
++        <div class="row add">${f.text('', (v) => v && putR({ ...r, items: [...items, { type: v, count: 1 }] }), { list: 'dlKinds', placeholder: '+ a thing given' })}</div>
++        <label>facts the story keeps</label>${valueRows(f, r.facts, (rec) => putR({ ...r, facts: rec }))}
++      </details>
++      <details><summary>Its hint, the stages it follows, its effects (JSON)</summary>
++        <label>the companion's hint ${f.words(s.hint, (t) => put('hint', t))}</label>
++        <label>follows only ${f.text((s.from ?? []).join(', '), (v) => { const l = v.split(',').map((x) => Number(x.trim())).filter((x) => Number.isFinite(x) && x > 0); put('from', l.length ? l : undefined) }, { placeholder: 'any lower stage' })}</label>
++        <label>its effects ${f.json(s.do, (v) => put('do', v as QuestStage['do']), (m) => toast(m, 'error'), 2)}</label>
++        <label>its lessons ${f.json(s.lessons, (v) => put('lessons', v as QuestStage['lessons']), (m) => toast(m, 'error'), 2)}</label>
++      </details></div>`
+   }
+ 
+   focus(ctx: Ctx, file: string): void {
+diff --git a/packages/editor/src/app/triggers.ts b/packages/editor/src/app/triggers.ts
+new file mode 100644
+index 00000000..797e667c
+--- /dev/null
++++ b/packages/editor/src/app/triggers.ts
+@@ -0,0 +1,243 @@
++// Triggers as forms (docs/engine-split.md §16 E2, RPG Maker's event conditions): a story step's `when` (StepCond:
++// the map, an area, the hour, the weather, facts, quests' stages and objectives, what one carries or holds, a step
++// played, a spot, something near …) and a quest's triggers (QuestTrigger: a word with someone, a felling, a place
++// entered, things carried or given, facts, other quests, a step — and all, any, not of them), each condition a row
++// with its own fields; what has no form yet is kept as JSON beside it.
++
++import { WEATHERS, type Cmp, type QuestDef, type QuestTrigger, type Selector, type StepCond } from '@openworld/engine'
++import type { PersonFile, StoryFile } from '@openworld/format'
++import type { Ctx } from './context.ts'
++import { Form, setKey, valueOf } from './form.ts'
++import { factUses } from './usage.ts'
++import { esc, toast, tx } from './ui.ts'
++
++// ------------------------------------------------------------------ what the forms choose from
++
++/** The project's names a trigger's fields offer: maps and their areas, quests, steps, people, kinds, statuses, facts. */
++export function namesOf(ctx: Ctx) {
++  const maps = ctx.store.maps().map((m) => m.data)
++  const quests = ctx.store.list<QuestDef>('quests').map((q) => q.data)
++  return {
++    maps: maps.map((m) => m.map.id),
++    regions: (map?: string) => Object.keys(maps.find((m) => m.map.id === map)?.map.regions ?? {}),
++    anchors: (map?: string) => Object.keys(maps.find((m) => m.map.id === map)?.map.anchors ?? {}),
++    quests: quests.map((q) => q.id),
++    quest: (id: string) => quests.find((q) => q.id === id),
++    steps: ctx.store.list<StoryFile>('story').flatMap((f) => (f.data.steps ?? []).map((s) => s.id)),
++    people: ctx.store.list<PersonFile>('people').map((p) => p.data),
++  }
++}
++
++/** The datalists the forms' fields name (kinds, facts, statuses, people, things on the maps), drawn once in a panel. */
++export function datalists(ctx: Ctx): string {
++  const onto = ctx.onto()
++  const files = [...ctx.store.list('story'), ...ctx.store.list('quests'), ...ctx.store.list('people'), ...ctx.store.maps(), ...ctx.store.list('rules')]
++  const facts = [...factUses(files).keys()].sort()
++  const things = ctx.store.maps().flatMap((m) => m.data.entities.filter((e) => e.place.on === 'tile').map((e) => e.id))
++  const opts = (xs: string[]) => xs.map((x) => `<option value="${esc(x)}">`).join('')
++  return `<datalist id="dlKinds">${opts(Object.keys(onto.types).sort())}</datalist><datalist id="dlFacts">${opts(facts)}</datalist><datalist id="dlStatuses">${opts(Object.keys(onto.statuses).sort())}</datalist><datalist id="dlPeople">${opts(namesOf(ctx).people.map((p) => p.id))}</datalist><datalist id="dlThings">${opts([...namesOf(ctx).people.map((p) => p.id), ...things])}</datalist>`
++}
++
++// ------------------------------------------------------------------ comparisons
++
++const OPS: [string, string][] = [['eq', 'is'], ['ne', 'is not'], ['gt', 'over'], ['gte', 'at least'], ['lt', 'under'], ['lte', 'at most']]
++
++function cmpParts(c: Cmp | undefined): [string, string] {
++  if (c && typeof c === 'object') {
++    const [k, v] = Object.entries(c)[0] ?? ['eq', '']
++    return [k, String(v ?? '')]
++  }
++  return ['eq', c === undefined ? '' : String(c)]
++}
++function cmpOf(op: string, value: string): Cmp {
++  const v = valueOf(value)
++  if (op === 'eq') return v
++  return { [op]: op === 'ne' ? v : Number(v) || 0 } as Cmp
++}
++
++/** A comparison: what it is to be, and the value. */
++export function cmpField(f: Form, c: Cmp | undefined, set: (c: Cmp) => void): string {
++  const [op, v] = cmpParts(c)
++  let cur = { op, v }
++  return `${f.select(OPS, op, (o) => ((cur = { ...cur, op: o }), set(cmpOf(cur.op, cur.v))))} ${f.text(v, (x) => ((cur = { ...cur, v: x }), set(cmpOf(cur.op, cur.v))), { placeholder: 'value' })}`
++}
++
++/** A record of comparisons (facts, props, quests' stages): a row each, a row to add one. */
++function cmpRows(f: Form, rec: Record<string, Cmp> | undefined, set: (r: Record<string, Cmp> | undefined) => void, key: (cur: string | undefined, put: (k: string) => void) => string): string {
++  const rows = Object.entries(rec ?? {}).map(([k, c]) => `<div class="row">${key(k, (nk) => set(setKey(rec, k, nk, c)))} ${cmpField(f, c, (nc) => set(setKey(rec, k, k, nc)))} ${f.link('✕', () => set(setKey(rec, k, undefined, undefined)), { cls: 'x' })}</div>`)
++  return `${rows.join('')}<div class="row add">${key(undefined, (nk) => nk && set(setKey(rec, undefined, nk, 1)))}</div>`
++}
++
++// ------------------------------------------------------------------ a step's trigger
++
++/** The conditions a step's trigger may have, by its key, with their names. */
++const STEP_KINDS: [keyof StepCond, string][] = [
++  ['map', 'on the map'], ['region', 'in the area'], ['spot', 'near a spot'], ['hour', 'between the hours'], ['weather', 'in the weather'],
++  ['facts', 'the story\'s facts'], ['quest', 'a quest\'s stage'], ['objectives', 'a quest\'s objective done'], ['after', 'after a step'], ['morningAfter', 'the morning after a step'],
++  ['carrying', 'carrying'], ['holding', 'holding'], ['statuses', 'with a status'], ['props', 'one\'s own numbers'], ['skill', 'a skill learned'], ['near', 'near a thing'], ['room', 'a room on the map'], ['on', 'things on cells'],
++]
++
++/** What a new condition starts as. */
++function stepStart(k: keyof StepCond, ctx: Ctx): StepCond[keyof StepCond] {
++  const n = namesOf(ctx)
++  switch (k) {
++    case 'map': return ctx.map
++    case 'region': return n.regions(ctx.map)[0] ?? ''
++    case 'spot': return { x: 0, y: 0, r: 1 }
++    case 'hour': return { from: 6, to: 18 }
++    case 'weather': return ['rain']
++    case 'facts': return {}
++    case 'quest': return n.quests[0] ? { [n.quests[0]]: { gte: 10 } } : {}
++    case 'objectives': return []
++    case 'after': case 'morningAfter': return n.steps[0] ?? ''
++    case 'carrying': case 'holding': return 'item/'
++    case 'statuses': return {}
++    case 'props': return {}
++    case 'skill': return true
++    case 'near': return { type: 'fixture/', r: 3 }
++    case 'room': return 'bedroom'
++    case 'on': return { type: 'item/', cells: [] }
++  }
++}
++
++/** A step's trigger as rows of conditions; `set` is given the whole trigger after each change (none: always). */
++export function stepCondForm(f: Form, ctx: Ctx, when: StepCond | undefined, set: (c: StepCond | undefined) => void): string {
++  const c: StepCond = when ?? {}
++  const n = namesOf(ctx)
++  const put = <K extends keyof StepCond>(k: K, v: StepCond[K] | undefined) => {
++    const next = { ...c }
++    if (v === undefined || v === '' || (Array.isArray(v) && !v.length && k !== 'objectives')) delete next[k]
++    else next[k] = v
++    set(Object.keys(next).length ? next : undefined)
++  }
++  const row = (k: keyof StepCond, label: string, body: string) => `<div class="cond"><span class="lbl">${esc(label)}</span>${body}${f.link('✕', () => put(k, undefined), { cls: 'x', title: 'remove the condition' })}</div>`
++  const rows: string[] = []
++  for (const [k, label] of STEP_KINDS) {
++    if (c[k] === undefined) continue
++    const v = c[k] as never
++    switch (k) {
++      case 'map': rows.push(row(k, label, f.select(n.maps, c.map, (x) => put('map', x)))); break
++      case 'region': rows.push(row(k, label, f.select(n.regions(c.map ?? ctx.map), c.region, (x) => put('region', x), { none: '(choose)' }))); break
++      case 'spot': {
++        const s = c.spot!
++        rows.push(row(k, label, `${f.num(s.x, (x) => put('spot', { ...s, x: x ?? 0 }))} ${f.num(s.y, (y) => put('spot', { ...s, y: y ?? 0 }))} within ${f.num(s.r ?? 1, (r) => put('spot', { ...s, r: r ?? 1 }), { min: 0 })} ${f.button('Pick on the map', () => void ctx.pick(`the spot of the step's trigger`, c.map).then((p) => p && put('spot', { x: p.x, y: p.y, r: s.r ?? 1 })))}`))
++        break
++      }
++      case 'hour': {
++        const h = c.hour!
++        rows.push(row(k, label, `${f.num(h.from, (x) => put('hour', { ...h, from: x ?? 0 }), { min: 0, max: 23 })} to ${f.num(h.to, (x) => put('hour', { ...h, to: x ?? 24 }), { min: 0, max: 24 })}`))
++        break
++      }
++      case 'weather': rows.push(row(k, label, `<span class="chips">${WEATHERS.map((w) => f.check(c.weather!.includes(w), w, (on) => put('weather', on ? [...new Set([...c.weather!, w])] : c.weather!.filter((x) => x !== w)))).join('')}</span>`)); break
++      case 'facts': rows.push(row(k, label, `<div class="rows">${cmpRows(f, c.facts, (r) => put('facts', r ?? {}), (cur, putK) => f.text(cur, putK, { placeholder: cur === undefined ? '+ a fact' : 'fact', list: 'dlFacts' }))}</div>`)); break
++      case 'props': rows.push(row(k, label, `<div class="rows">${cmpRows(f, c.props, (r) => put('props', r ?? {}), (cur, putK) => f.text(cur, putK, { placeholder: cur === undefined ? '+ a number (level, hp …)' : 'prop' }))}</div>`)); break
++      case 'quest': rows.push(row(k, label, `<div class="rows">${cmpRows(f, c.quest, (r) => put('quest', r ?? {}), (cur, putK) => f.select(n.quests, cur, putK, { none: cur === undefined ? '+ a quest' : '(choose)' }))}</div>`)); break
++      case 'objectives': {
++        const all = n.quests.flatMap((q) => (n.quest(q)?.objectives ?? []).map((o) => `${q}.${o.id}`))
++        rows.push(row(k, label, `<span class="chips">${all.map((o) => f.check(c.objectives!.includes(o), o, (on) => put('objectives', on ? [...c.objectives!, o] : c.objectives!.filter((x) => x !== o)))).join('') || '<span class="muted">no quest has objectives yet</span>'}</span>`))
++        break
++      }
++      case 'after': case 'morningAfter': rows.push(row(k, label, f.select(n.steps, v, (x) => put(k, x)))); break
++      case 'carrying': rows.push(row(k, label, f.text(([] as string[]).concat(c.carrying!).join(', '), (x) => { const l = x.split(',').map((s) => s.trim()).filter(Boolean); put('carrying', l.length > 1 ? l : l[0]) }, { list: 'dlKinds', placeholder: 'a kind (item/food); several by commas' }))); break
++      case 'holding': rows.push(row(k, label, f.text(c.holding, (x) => put('holding', x), { list: 'dlKinds' }))); break
++      case 'room': rows.push(row(k, label, f.text(c.room, (x) => put('room', x), { placeholder: 'bedroom, kitchen …' }))); break
++      case 'skill': rows.push(row(k, label, f.text(c.skill === true ? '' : String(c.skill), (x) => put('skill', x || true), { placeholder: 'any skill, or its id' }))); break
++      case 'statuses': {
++        const st = c.statuses ?? {}
++        rows.push(row(k, label, `<div class="rows">${Object.entries(st).map(([s, want]) => `<div class="row">${f.select([['true', 'has'], ['false', 'has not']], String(want), (x) => put('statuses', { ...st, [s]: x === 'true' }))} ${f.text(s, (ns) => { const r = { ...st }; delete r[s]; if (ns) r[ns] = want; put('statuses', r) }, { list: 'dlStatuses' })} ${f.link('✕', () => { const r = { ...st }; delete r[s]; put('statuses', r) }, { cls: 'x' })}</div>`).join('')}<div class="row add">${f.text('', (ns) => ns && put('statuses', { ...st, [ns]: true }), { list: 'dlStatuses', placeholder: '+ a status' })}</div></div>`))
++        break
++      }
++      case 'near': {
++        const nr = c.near!
++        rows.push(row(k, label, `${f.text(nr.type, (t) => put('near', { ...nr, type: t }), { list: 'dlKinds' })} within ${f.num(nr.r, (r) => put('near', { ...nr, r: r ?? 1 }), { min: 0 })} ${f.text(nr.status ?? '', (s) => put('near', { ...nr, ...(s ? { status: s } : { status: undefined }) }), { list: 'dlStatuses', placeholder: 'with a status' })}`))
++        break
++      }
++      case 'on': rows.push(row(k, label, f.json(c.on, (x) => put('on', x as StepCond['on']), (m) => toast(m, 'error'), 2))); break
++    }
++  }
++  const free = STEP_KINDS.filter(([k]) => c[k] === undefined)
++  return `<div class="conds">${rows.join('') || '<p class="muted">Always (no condition): it plays as soon as the game begins.</p>'}
++    <div class="row add">${f.select(free.map(([k, l]) => [k, l]), '', (k) => k && put(k as keyof StepCond, stepStart(k as keyof StepCond, ctx) as never), { none: '+ a condition' })}</div></div>`
++}
++
++// ------------------------------------------------------------------ a quest's trigger
++
++const Q_KINDS: [string, string][] = [
++  ['talk', 'spoken to'], ['give', 'given to'], ['carry', 'carrying'], ['kill', 'felled'], ['gone', 'dead or gone'], ['enter', 'entering a place'],
++  ['objectives', 'objectives done'], ['fact', 'the story\'s facts'], ['quest', 'another quest\'s stage'], ['done', 'another quest done'], ['step', 'a step played'],
++  ['all', 'all of these'], ['any', 'any of these'], ['not', 'not this'],
++]
++const qKind = (t: QuestTrigger): string => Object.keys(t)[0]
++
++function qStart(k: string, q: QuestDef, ctx: Ctx): QuestTrigger {
++  const n = namesOf(ctx)
++  const alias = Object.keys(q.aliases ?? {})[0] ?? 'giver'
++  switch (k) {
++    case 'talk': return { talk: alias }
++    case 'give': return { give: { type: 'item/' }, to: alias }
++    case 'carry': return { carry: { type: 'item/' }, count: 1 }
++    case 'kill': return { kill: { type: 'actor/creature/' } }
++    case 'gone': return { gone: alias }
++    case 'enter': return { enter: ctx.map }
++    case 'objectives': return { objectives: 'all' }
++    case 'fact': return { fact: {} }
++    case 'quest': return { quest: n.quests[0] ? { [n.quests[0]]: { gte: 10 } } : {} }
++    case 'done': return { done: n.quests.find((x) => x !== q.id) ?? '' }
++    case 'step': return { step: n.steps[0] ?? '' }
++    case 'all': return { all: [{ talk: alias }] }
++    case 'any': return { any: [{ talk: alias }] }
++    default: return { not: { talk: alias } }
++  }
++}
++
++/** One of the quest's aliases (or the taker), or a kind of thing (a class): what a talk, a felling, a gift is about. */
++function aliasOrKind(f: Form, q: QuestDef, v: string | Selector, set: (v: string | Selector) => void): string {
++  const aliases = ['player', ...Object.keys(q.aliases ?? {})]
++  if (typeof v === 'string') return `${f.select([...aliases.map((a): [string, string] => [a, `{${a}}`]), ['?kind', 'a kind of thing…']], v, (x) => set(x === '?kind' ? { type: 'item/' } : x))}`
++  const plain = Object.keys(v).every((k) => k === 'type')
++  return `${f.select([...aliases.map((a): [string, string] => [a, `{${a}}`]), ['?kind', 'a kind of thing']], '?kind', (x) => set(x === '?kind' ? v : x))} ${plain ? f.text(v.type, (t) => set({ ...v, type: t }), { list: 'dlKinds' }) : f.json(v, (x) => set(x as Selector), (m) => toast(m, 'error'), 1)}`
++}
++
++/** A quest's trigger as a form (all, any and not nest); `set` is given it after each change (none: removed). */
++export function questTriggerForm(f: Form, ctx: Ctx, q: QuestDef, t: QuestTrigger | undefined, set: (t: QuestTrigger | undefined) => void, depth = 0): string {
++  const n = namesOf(ctx)
++  if (!t) return `<span class="trig">${f.select(Q_KINDS, '', (k) => k && set(qStart(k, q, ctx)), { none: '+ a trigger' })}</span>`
++  const k = qKind(t)
++  const aliases = Object.keys(q.aliases ?? {})
++  const kind = f.select(Q_KINDS, k, (nk) => nk !== k && set(qStart(nk, q, ctx)))
++  const x = t as Record<string, unknown>
++  let body = ''
++  switch (k) {
++    case 'talk': body = `${f.select(aliases, String(x.talk), (a) => set({ ...(t as { talk: string }), talk: a }))}`; break
++    case 'gone': body = f.select(aliases, String(x.gone), (a) => set({ gone: a })); break
++    case 'give': { const g = t as { give: string | Selector; to: string }; body = `${aliasOrKind(f, q, g.give, (v) => set({ ...g, give: v }))} to ${f.select(aliases, g.to, (a) => set({ ...g, to: a }))}`; break }
++    case 'carry': { const c = t as { carry: string | Selector; count?: number }; body = `${f.num(c.count ?? 1, (v) => set({ ...c, count: v ?? 1 }), { min: 1 })} × ${aliasOrKind(f, q, c.carry, (v) => set({ ...c, carry: v }))}`; break }
++    case 'kill': { const c = t as { kill: string | Selector; map?: string }; body = `${aliasOrKind(f, q, c.kill, (v) => set({ ...c, kill: v }))} on ${f.select(n.maps, c.map, (m) => set({ ...c, ...(m ? { map: m } : { map: undefined }) }), { none: 'any map' })}`; break }
++    case 'enter': {
++      const places = n.maps.flatMap((m) => [m, ...n.regions(m).map((r) => `${m}:${r}`)])
++      body = f.select(places, String(x.enter), (p) => set({ enter: p }))
++      break
++    }
++    case 'objectives': {
++      const o = (t as { objectives: string[] | 'all' }).objectives
++      const ids = (q.objectives ?? []).map((ob) => ob.id)
++      body = `${f.check(o === 'all', 'all of them', (on) => set({ objectives: on ? 'all' : [] }))} ${o === 'all' ? '' : `<span class="chips">${ids.map((id) => f.check(o.includes(id), id, (on) => set({ objectives: on ? [...o, id] : o.filter((y) => y !== id) }))).join('')}</span>`}`
++      break
++    }
++    case 'fact': body = `<div class="rows">${cmpRows(f, (t as { fact: Record<string, Cmp> }).fact, (r) => set({ fact: r ?? {} }), (cur, putK) => f.text(cur, putK, { placeholder: cur === undefined ? '+ a fact' : 'fact', list: 'dlFacts' }))}</div>`; break
++    case 'quest': body = `<div class="rows">${cmpRows(f, (t as { quest: Record<string, Cmp> }).quest, (r) => set({ quest: r ?? {} }), (cur, putK) => f.select(n.quests, cur, putK, { none: cur === undefined ? '+ a quest' : '(choose)' }))}</div>`; break
++    case 'done': body = f.select(n.quests, String(x.done), (v) => set({ done: v })); break
++    case 'step': body = f.select(n.steps, String(x.step), (v) => set({ step: v })); break
++    case 'all': case 'any': {
++      const list = x[k] as QuestTrigger[]
++      body = `<div class="nest">${list.map((s, i) => `<div class="row">${questTriggerForm(f, ctx, q, s, (ns) => set({ [k]: ns ? list.map((y, j) => (j === i ? ns : y)) : list.filter((_, j) => j !== i) } as QuestTrigger), depth + 1)}</div>`).join('')}<div class="row">${questTriggerForm(f, ctx, q, undefined, (ns) => ns && set({ [k]: [...list, ns] } as QuestTrigger), depth + 1)}</div></div>`
++      break
++    }
++    case 'not': body = `<div class="nest">${questTriggerForm(f, ctx, q, x.not as QuestTrigger, (ns) => set(ns ? { not: ns } : undefined), depth + 1)}</div>`; break
++    default: body = f.json(t, (v) => set(v as QuestTrigger), (m) => toast(m, 'error'), 2)
++  }
++  return `<span class="trig">${kind} ${body} ${f.link('✕', () => set(undefined), { cls: 'x', title: 'remove' })}</span>`
++}
++
++/** A person's name, for the forms' lists. */
++export const nameOf = (ctx: Ctx, id: string) => tx(namesOf(ctx).people.find((p) => p.id === id)?.name) || id
+diff --git a/packages/editor/src/app/usage.ts b/packages/editor/src/app/usage.ts
+new file mode 100644
+index 00000000..5f9c764e
+--- /dev/null
++++ b/packages/editor/src/app/usage.ts
+@@ -0,0 +1,103 @@
++// Where things are used (docs/engine-split.md §16 E2, RPG Maker's event searcher): the story's facts, each with
++// where it is set and where it is read, and any id — a type, a person, a map, a quest, a step, a rule — with every
++// place of the project that names it. Read from the project's files as they are now (saved or not). Pure.
++
++/** A place a file names something: the file, the path into it, what it does there, and where the editor opens it. */
++export interface Use {
++  file: string
++  path: string
++  how: 'set' | 'read' | 'names'
++  /** An id the file's mode opens at (a map's thing, a rule, a step, a type). */
++  at?: string
++}
++
++type Json = unknown
++type Path = (string | number)[]
++
++const pathText = (p: Path) => p.map((k) => (typeof k === 'number' ? `[${k}]` : `.${k}`)).join('').replace(/^\./, '')
++
++/** The id a path into a file opens at: the thing, rule, step or entry it is in. */
++function atOf(file: string, data: Json, p: Path): string | undefined {
++  const idAt = (list: unknown, i: unknown) => (Array.isArray(list) && typeof i === 'number' ? (list[i] as { id?: string } | undefined)?.id : undefined)
++  const d = data as Record<string, unknown>
++  if (file.startsWith('maps/') && p[0] === 'entities') return idAt(d.entities, p[1])
++  if (file.startsWith('rules/') || file.startsWith('learned/')) return idAt(Array.isArray(data) ? data : d.rules, Array.isArray(data) ? p[0] : p[1])
++  if (file.startsWith('story/') && p[0] === 'steps') return idAt(d.steps, p[1])
++  if (file.startsWith('ontology/') && typeof p[0] === 'string') return idAt(d[p[0]], p[1])
++  return undefined
++}
++
++/** Every value of a file, with its path (and the object it sits in). */
++function walk(v: Json, p: Path, visit: (v: Json, p: Path, parent?: Record<string, unknown>) => void, parent?: Record<string, unknown>): void {
++  visit(v, p, parent)
++  if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...p, i], visit, undefined))
++  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, [...p, k], visit, v as Record<string, unknown>)
++}
++
++/** Is a path inside a condition (a step's `when`, a quest's trigger, a rule's `if`, an invariant's tests)? */
++const reading = (p: Path) => p.some((k) => k === 'when' || k === 'on' || k === 'if' || k === 'holds' || k === 'start' || k === 'auto' || k === 'all' || k === 'any' || k === 'not')
++
++/**
++ * The story's facts, each with where it is set (a step's facts, a scene's `fact`, a quest's reward, a rule telling the
++ * story `fact.<key>`) and read (a trigger's facts, a quest's `fact`, a line's `fact:` key or `{fact:…}` slot, a way that
++ * opens on one, a counting objective).
++ */
++export function factUses(files: { file: string; data: Json }[]): Map<string, Use[]> {
++  const out = new Map<string, Use[]>()
++  const add = (key: string, u: Use) => {
++    if (!key) return
++    out.set(key, [...(out.get(key) ?? []), u])
++  }
++  for (const { file, data } of files) {
++    walk(data, [], (v, p, parent) => {
++      const use = (key: string, how: Use['how']) => add(key, { file, path: pathText(p), how, at: atOf(file, data, p) })
++      const last = p[p.length - 1]
++      if (typeof v === 'string') {
++        const line = v.match(/^fact:(.+)$/)
++        if (line) use(line[1], 'read')
++        for (const m of v.matchAll(/\{fact:([^}]+)\}/g)) use(m[1], 'read')
++        if (last === 'fact' && parent && !('value' in parent)) use(v, 'read')
++        if (last === 'fact' && parent && 'value' in parent) use(v, 'set')
++        if (last === 'nightFact') use(v, 'read')
++        return
++      }
++      if (!v || typeof v !== 'object' || Array.isArray(v)) return
++      const o = v as Record<string, unknown>
++      // a record of facts: set where a step or a reward keeps them, read where a trigger tests them
++      if (last === 'facts' || last === 'fact') for (const k of Object.keys(o)) use(k, last === 'fact' || reading(p) ? 'read' : 'set')
++      // a rule's notice to the story: `fact.<key>` params
++      for (const k of Object.keys(o)) if (k.startsWith('fact.') && k.length > 5) add(k.slice(5), { file, path: pathText([...p, k]), how: 'set', at: atOf(file, data, p) })
++    })
++  }
++  return out
++}
++
++/**
++ * Every place a file names an id: as a value, a key, or (for a type) the start of a longer path under it
++ * (`kinds`: item/food names item/food/apple). The file and path, and where its mode opens.
++ */
++export function usesOf(files: { file: string; data: Json }[], id: string, kinds = false): Use[] {
++  const out: Use[] = []
++  if (!id) return out
++  const hit = (s: string) => s === id || (kinds && s.startsWith(`${id}/`)) || s === `${id}:` || s.startsWith(`${id}:`)
++  for (const { file, data } of files)
++    walk(data, [], (v, p) => {
++      const named = typeof v === 'string' && hit(v)
++      if (named) out.push({ file, path: pathText(p), how: 'names', at: atOf(file, data, p) })
++      if (v && typeof v === 'object' && !Array.isArray(v)) for (const k of Object.keys(v)) if (hit(k)) out.push({ file, path: pathText([...p, k]), how: 'names', at: atOf(file, data, p) })
++    })
++  return out
++}
++
++/** The mode a file is edited in. */
++export function modeOf(file: string): string {
++  if (file.startsWith('maps/')) return 'map'
++  if (file.startsWith('people/')) return 'people'
++  if (file.startsWith('quests/')) return 'quests'
++  if (file.startsWith('story/')) return 'story'
++  if (file.startsWith('rules/')) return 'rules'
++  if (file.startsWith('learned/')) return 'holes'
++  if (file.startsWith('ontology/')) return 'database'
++  if (file === 'catalog.json') return 'assets'
++  return 'game'
++}
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 2b919ae8..84ac6a1e 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -43,6 +43,8 @@ export interface PixelArt {
+ export interface TypeDef {
+   id: string
+   name?: Text
++  /** The one thing this kind was made for (the editor's "its own kind", docs/engine-split.md §16 E-b): rules on it are that thing's alone. The engine reads nothing from it. */
++  own?: Id
+   /** Tags inherited by every instance (instances may add more). */
+   tags?: string[]
+   /** Default properties (instances may override). */
+diff --git a/packages/format/schema/learned.schema.json b/packages/format/schema/learned.schema.json
+index 23f0470f..6faf1ab0 100644
+--- a/packages/format/schema/learned.schema.json
++++ b/packages/format/schema/learned.schema.json
+@@ -3309,6 +3309,10 @@
+         "name": {
+           "$ref": "#/definitions/Text"
+         },
++        "own": {
++          "$ref": "#/definitions/Id",
++          "description": "The one thing this kind was made for (the editor's \"its own kind\", docs/engine-split.md §16 E-b): rules on it are that thing's alone. The engine reads nothing from it."
++        },
+         "tags": {
+           "type": "array",
+           "items": {
+diff --git a/packages/format/schema/ontology.schema.json b/packages/format/schema/ontology.schema.json
+index 3ed38d50..d092b3ad 100644
+--- a/packages/format/schema/ontology.schema.json
++++ b/packages/format/schema/ontology.schema.json
+@@ -249,6 +249,10 @@
+         "name": {
+           "$ref": "#/definitions/Text"
+         },
++        "own": {
++          "$ref": "#/definitions/Id",
++          "description": "The one thing this kind was made for (the editor's \"its own kind\", docs/engine-split.md §16 E-b): rules on it are that thing's alone. The engine reads nothing from it."
++        },
+         "tags": {
+           "type": "array",
+           "items": {
+@@ -368,6 +372,9 @@
+         }
+       ]
+     },
++    "Id": {
++      "type": "string"
++    },
+     "PropValue": {
+       "type": [
+         "number",
+@@ -1193,9 +1200,6 @@
+         }
+       ]
+     },
+-    "Id": {
+-      "type": "string"
+-    },
+     "Reader": {
+       "anyOf": [
+         {
+diff --git a/packages/runtime/src/main.ts b/packages/runtime/src/main.ts
+index 0ab8e766..8938ecf3 100644
+--- a/packages/runtime/src/main.ts
++++ b/packages/runtime/src/main.ts
+@@ -452,7 +452,8 @@ const cover = new Cover(WORLD, {
+ })
+ /**
+  * A playtest (the editor's, docs/engine-split.md P4): `?playtest=1`, a new game at once with nothing saved, at
+- * the world's start or at the cell `?at=<map>,<x>,<y>`.
++ * the world's start or at the cell `?at=<map>,<x>,<y>`; with `?scene=<step>`, that step of the story begun at once
++ * (§16 E2, "play from this scene").
+  */
+ const playtest = PARAMS.get('playtest') === '1'
+ if (playtest) {
+@@ -462,7 +463,8 @@ if (playtest) {
+   const at = map && Number.isFinite(Number(x)) && Number.isFinite(Number(y)) ? { map, x: Number(x), y: Number(y) } : undefined
+   slot = undefined
+   quietSave = true
+-  void (async () => send({ t: 'init', base: worldBase(), library: await kvGet<LibraryData>(libraryKey()), modder: MODDER, prefetch: PARAMS.get('prefetch') === '1', ...(at && { at }) }))()
++  const scene = PARAMS.get('scene') ?? undefined
++  void (async () => send({ t: 'init', base: worldBase(), library: await kvGet<LibraryData>(libraryKey()), modder: MODDER, prefetch: PARAMS.get('prefetch') === '1', ...(at && { at }), ...(scene && { scene }) }))()
+ } else void cover.show()
+ 
+ // the death screen: the world stops; rise again, load a save, or back to the title
+diff --git a/packages/runtime/src/protocol.ts b/packages/runtime/src/protocol.ts
+index f91bd5fc..ed3537ef 100644
+--- a/packages/runtime/src/protocol.ts
++++ b/packages/runtime/src/protocol.ts
+@@ -7,7 +7,7 @@ export type Tile = Aim
+ 
+ export type ToWorker =
+   | { t: 'skipLearning' }
+-  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** how far `library` has synced the modder's shared log (the same service's) */ librarySeq?: number; /** the modder service, if any */ modder?: string; /** true: prefetch undefined acts the pointer rests on (?prefetch=1; off by default) */ prefetch?: boolean; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string; /** how a new game's traveller looks (docs/looks.md) */ look?: Look; /** a new game begun at this cell instead of a start (the editor's playtest) */ at?: Pos }
++  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** how far `library` has synced the modder's shared log (the same service's) */ librarySeq?: number; /** the modder service, if any */ modder?: string; /** true: prefetch undefined acts the pointer rests on (?prefetch=1; off by default) */ prefetch?: boolean; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string; /** how a new game's traveller looks (docs/looks.md) */ look?: Look; /** a new game begun at this cell instead of a start (the editor's playtest) */ at?: Pos; /** a step of the story begun at once in a new game (the editor's "play from this scene") */ scene?: string }
+   /** The one at the keys, fallen, rises again: where they fell, or at home (the death screen). */
+   | { t: 'respawn'; home: boolean }
+   /** Hold a direction (null: stop); `walk`: Shift, slower than the default run. */
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index ad4519bb..29a46b04 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -546,6 +546,8 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+     // the traveller the player made (docs/looks.md): a look the world's table knows, else the world's own
+     const looks = ontology().looks
+     if (init.look && looks && !lookProblems(init.look, looks).length) game.engine.author(() => (w.player.look = structuredClone(init.look)))
++    // the editor's "play from this scene": the step begun before any other can take control
++    if (init.scene && !game.engine.story.start(init.scene)) post({ t: 'error', message: `the story has no step ${init.scene} to begin` })
+   }
+   game.worldVersion = index.version
+   // what was learned past the checks of its time (an older client's copy) and nothing here needs is forgotten

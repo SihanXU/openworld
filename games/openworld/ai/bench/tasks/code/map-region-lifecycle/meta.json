@@ -1,0 +1,22 @@
+{
+ "id": "map-region-lifecycle",
+ "track": "code",
+ "system": "engine",
+ "source": "history",
+ "difficulty": "medium",
+ "commit": "6c92ccd06b3ef0335fce5a1df61a56b0b82b8275",
+ "tags": [
+  "R2",
+  "engine",
+  "25-lines",
+  "2026-10-25"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "30881e5bb2"
+}

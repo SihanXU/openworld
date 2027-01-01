@@ -1,0 +1,29 @@
+{
+ "tests": [
+  "packages/editor/test/api.test.ts",
+  "packages/format/test/texts.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/editor/test/api.test.ts::projects anywhere refuses to make a project written in a language the template has no words in, and leaves nothing behind",
+  "packages/format/test/texts.test.ts::the starter a language the project has no words in is refused: nothing is rewritten, the table stays"
+ ],
+ "PASS_TO_PASS": [
+  "packages/editor/test/api.test.ts::pictures, sounds and export answers only its own machine, and takes no change without its header",
+  "packages/editor/test/api.test.ts::pictures, sounds and export exports the project: the player without its games, the game compiled under game/, a page that opens it, a zip of the whole",
+  "packages/editor/test/api.test.ts::pictures, sounds and export imports a picture under own/, lists it with its size, takes one from the pack, removes its own",
+  "packages/editor/test/api.test.ts::projects anywhere lists the folders of the disk, marking projects",
+  "packages/editor/test/api.test.ts::projects anywhere makes a project in any folder from either template, opens it, and remembers it across runs",
+  "packages/editor/test/api.test.ts::projects anywhere makes a project written in another language: the template's words turned round, its English a translation",
+  "packages/editor/test/api.test.ts::projects anywhere makes keys the player's URLs take",
+  "packages/editor/test/api.test.ts::projects anywhere opens a folder as a project under a key of its own, refuses one that is not, and forgets one without touching it",
+  "packages/editor/test/api.test.ts::the editor's service lists the projects and reads one",
+  "packages/editor/test/api.test.ts::the editor's service makes a new project from the starter, its own id and name, without the starter's tests",
+  "packages/editor/test/api.test.ts::the editor's service writes a file as the format writes it, and the compiler sees it",
+  "packages/editor/test/api.test.ts::the editor's service writes nothing outside the format's files",
+  "packages/format/test/texts.test.ts::the starter a place says a text otherwise where it must; a text no table knows stays as written",
+  "packages/format/test/texts.test.ts::the starter its translations moved into a table, and applied again, make the same world",
+  "packages/format/test/texts.test.ts::the starter written in Chinese instead, and back, it is the same world",
+  "packages/format/test/texts.test.ts::where a file holds words finds the texts by the schemas, never an id that looks like words"
+ ]
+}

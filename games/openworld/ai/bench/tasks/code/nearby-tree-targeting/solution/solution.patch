@@ -1,0 +1,339 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 0a431128..97abb641 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -275,7 +275,9 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       break
+     case 'error':
+       console.error(m.message)
+-      if (import.meta.env.DEV) hud.message(m.message.split('\n')[0], 'warn')
++      // a slot that could not start leaves the cover up: it says why, instead of loading for ever
++      if (!document.getElementById('intro')!.classList.contains('hidden')) cover.failed(m.message.split('\n')[0].replace(/^Error: /, ''))
++      else if (import.meta.env.DEV) hud.message(m.message.split('\n')[0], 'warn')
+       break
+   }
+ }
+diff --git a/packages/client/src/ui/common.ts b/packages/client/src/ui/common.ts
+index 81529b88..c812e158 100644
+--- a/packages/client/src/ui/common.ts
++++ b/packages/client/src/ui/common.ts
+@@ -53,6 +53,7 @@ const STRINGS: Record<string, [string, string]> = {
+   cvContinue: ['Continue', '继续游戏'],
+   cvLoad: ['Load game', '读取存档'],
+   cvLoading: ['Loading…', '载入中……'],
++  cvFailed: ['The world could not start:', '世界没能开始：'],
+   cvPickNew: ['New game — choose a slot', '新游戏——选择存档位'],
+   cvPickLoad: ['Load game', '读取存档'],
+   cvSlot: ['Slot {n}', '存档 {n}'],
+diff --git a/packages/client/src/ui/cover.ts b/packages/client/src/ui/cover.ts
+index 8b6572db..4399344f 100644
+--- a/packages/client/src/ui/cover.ts
++++ b/packages/client/src/ui/cover.ts
+@@ -87,6 +87,12 @@ export class Cover {
+     $('#intro').classList.add('hidden')
+   }
+ 
++  /** The game behind could not start the chosen slot: say why, and give the buttons back. */
++  failed(why: string): void {
++    $('#intro').querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.disabled = false))
++    $('#intro').querySelector('.cv-status')!.textContent = `${t('cvFailed')} ${why}`
++  }
++
+   /** The game behind is loading the chosen slot. */
+   busy(): void {
+     $('#intro').querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.disabled = true))
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index 829d7f8a..943fb3e7 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -339,8 +339,15 @@ export class Hud {
+     el.classList.toggle('hidden', !at)
+     if (at) {
+       const s = this.screenOfTile(at.x, at.y)
+-      // above the tile, or below it when there is no room above
+-      const above = s.y - 30 - el.offsetHeight >= 4
++      // above the tile, or below it when there is no room above, or when someone's speech is there
++      // (a companion's line beside the target would cover what the keys would do)
++      const w = el.offsetWidth
++      const top = s.y - 30 - el.offsetHeight
++      const said = [...this.bubbles.values()].some((b) => {
++        const r = b.el.getBoundingClientRect()
++        return r.left < s.x + w / 2 && r.right > s.x - w / 2 && r.top < s.y - 30 && r.bottom > top
++      })
++      const above = top >= 4 && !said
+       el.style.transform = above ? `translate(${s.x}px, ${s.y - 30}px) translate(-50%, -100%)` : `translate(${s.x}px, ${s.y + 30}px) translate(-50%, 0)`
+     }
+   }
+@@ -546,6 +553,8 @@ export class Hud {
+   onFx(fx: FxEvent, frame?: Frame): void {
+     switch (fx.t) {
+       case 'log':
++        // the developer's lines (a patch the validator refused, a rule set aside) go to the console
++        if (fx.tone === 'dev') return void console.info(`[world] ${tx(fx.text)}`)
+         return void this.message(tx(fx.text), fx.tone)
+       case 'say': {
+         const text = tx(fx.text)
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index 1e7aca09..14c765fb 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -332,7 +332,9 @@ export class Menu {
+     const tool = (tag: string) => f.player.slots.some((s) => s?.item.tags.includes(tag))
+     const rows = RECIPES.map((r) => {
+       // how many times what is carried makes it (the tools are not used up)
+-      const times = (r.tools ?? []).every(tool) ? Math.min(...r.needs.map((n) => Math.floor(have(n.type) / n.count))) : 0
++      // (a station's recipe is made beside one: away from it, nothing is made however much is carried)
++      const here = !r.station || r.station === 'hands' || f.player.stations.includes(r.station)
++      const times = here && (r.tools ?? []).every(tool) ? Math.min(...r.needs.map((n) => Math.floor(have(n.type) / n.count))) : 0
+       const ok = times > 0
+       const needs = r.needs
+         .map((n) => {
+@@ -346,9 +348,9 @@ export class Menu {
+         }).join('')
+       return `<div class="recipe${ok ? '' : ' off'}">
+         <div class="slot" data-item="recipe:${r.id}"><div class="icon" data-icon="recipe:${r.id}"></div></div>
+-        <div class="rname">${esc(tx(r.name))}${r.station && r.station !== 'hands' ? ` <span class="station">${esc(tx({ en: 'at a ' + r.station, zh: r.station === 'workbench' ? '需在工作台旁' : r.station }))}</span>` : ''}</div>
++        <div class="rname">${esc(tx(r.name))}${r.station && r.station !== 'hands' ? ` <span class="station${here ? '' : ' short'}">${esc(tx({ en: 'at a ' + r.station, zh: r.station === 'workbench' ? '需在工作台旁' : r.station }))}</span>` : ''}</div>
+         <div class="needs">${needs}</div>
+-        <button data-craft="${r.id}" ${ok ? '' : `disabled title="${esc(t('needMore'))}"`}>${t('craftIt')}${r.count && r.count > 1 ? ` ×${r.count}` : ''}</button>
++        <button data-craft="${r.id}" ${ok ? '' : `disabled title="${esc(here ? t('needMore') : tx({ en: `Stand beside a ${r.station}`, zh: r.station === 'workbench' ? '站到工作台旁边' : r.station! }))}"`}>${t('craftIt')}${r.count && r.count > 1 ? ` ×${r.count}` : ''}</button>
+         ${times > 1 ? `<button class="all" data-craft-all="${r.id}" title="${esc(t('craftAllTip'))}">${t('craftAll')} ×${times}</button>` : ''}
+       </div>`
+     }).join('')
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index a3602f22..2af4a6f6 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -232,7 +232,14 @@ export class Controls {
+   /** The layers an input meets at a spot: oneself is never one (one's own place is what is there); the open air only F and G meet. */
+   private targets(at: Pos, stack?: Ref[], key?: Key): Ref[] {
+     const me = this.w.state.player
+-    return this.layers(at, stack).filter((r) => r.e !== me && (key === 'put' || key === 'take' || !this.w.isAir(this.w.get(r.e))))
++    const all = this.layers(at, stack).filter((r) => r.e !== me && (key === 'put' || key === 'take' || !this.w.isAir(this.w.get(r.e))))
++    // what another cell draws over the point but stands beyond the key's reach (a farther tree's
++    // crown over the tree beside one) is not what the key meets: the next layer is. What stands on
++    // the spot itself stays, reached or not (a bed pointed at from beside it is not its floor).
++    if (!key || key === 'self') return all
++    const held = this.w.player.held
++    const elsewhere = (r: Ref) => { const p = this.w.refPos(r); return !!p && (p.x !== at.x || p.y !== at.y) }
++    return all.filter((r) => !elsewhere(r) || this.reaches(key, r, key === 'use' && held ? { e: held } : undefined))
+   }
+ 
+   /** The spot aimed at itself, on one's own storey (no step back toward oneself). */
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index cd4f9438..43bc7d33 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -167,7 +167,7 @@ export class EffectRunner {
+         } catch (err) {
+           // a write outside an outcome or beyond its host is the engine's bug, not the rule's: it is not swallowed
+           if (err instanceof WriteError) throw err
+-          this.eng.world.fx.push({ t: 'log', text: `rule ${ruleId}: ${(err as Error).message}`, tone: 'warn' })
++          this.eng.world.fx.push({ t: 'log', text: `rule ${ruleId}: ${(err as Error).message}`, tone: 'dev' })
+           // a learned rule's outcome stops at its first refused effect, and the rule is charged for it;
+           // a base rule refused what a learned rule sent it (a push to nowhere): the sender is charged
+           if (this.eng.fault(ruleId, (err as Error).message)) return
+@@ -573,11 +573,7 @@ export class EffectRunner {
+         }
+         // a station's recipe is made beside one (a workbench within reach); the hands' anywhere
+         if (r.station && r.station !== 'hands') {
+-          const p = w.posOf(host)
+-          let near = false
+-          for (let dy = -1; dy <= 1 && p && !near; dy++)
+-            for (let dx = -1; dx <= 1 && !near; dx++) near = [...w.entitiesAt(p.map, p.x + dx, p.y + dy), ...w.coveringAt(p.map, p.x + dx, p.y + dy)].some((e) => w.hasTag(e, `station:${r.station}`))
+-          if (!near) {
++          if (!w.stationsNear(host).has(r.station)) {
+             w.fx.push({ t: 'log', text: { en: `That is made at a ${r.station}.`, zh: `这要在${r.station === 'workbench' ? '工作台' : r.station}旁边做。` } })
+             return
+           }
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 67be2779..61d33703 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -271,7 +271,7 @@ export class Engine {
+     if (!c || ++c.n <= CHAIN_BUDGET) return true
+     if (c.n === CHAIN_BUDGET + 1) {
+       this.fault(ev.by, `a chain of events that does not end (${CHAIN_BUDGET} after it had to wait)`, true)
+-      this.world.fx.push({ t: 'log', text: `a chain of events was stopped after ${CHAIN_BUDGET} more (${ev.kind}, made by ${ev.by ?? 'the world'})`, tone: 'warn' })
++      this.world.fx.push({ t: 'log', text: `a chain of events was stopped after ${CHAIN_BUDGET} more (${ev.kind}, made by ${ev.by ?? 'the world'})`, tone: 'dev' })
+     }
+     return false
+   }
+@@ -289,7 +289,7 @@ export class Engine {
+     const set = (this.world.state.quarantine ??= {})
+     if ((severe || n >= FAULTS) && !set[rule.id]) {
+       set[rule.id] = { tick: this.world.state.tick, reason }
+-      this.world.fx.push({ t: 'log', text: `learned rule ${rule.id} is set aside: ${reason}`, tone: 'warn' })
++      this.world.fx.push({ t: 'log', text: `learned rule ${rule.id} is set aside: ${reason}`, tone: 'dev' })
+     }
+     return true
+   }
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 02cd3746..3bf25719 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -545,7 +545,7 @@ export class ModPort implements UndefinedSink {
+         this.unfreeze(rec.id)
+         eng.run(rec.request.hole.default, rec.event, rec.request.hole.rule)
+       }
+-      w.fx.push({ t: 'log', text: `patch rejected: ${res.errors[0]}`, tone: 'warn' })
++      w.fx.push({ t: 'log', text: `patch rejected: ${res.errors[0]}`, tone: 'dev' })
+       this.onChange?.()
+       return res
+     }
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 6f0272d8..ff1c2766 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -96,6 +96,8 @@ export interface Frame {
+     props: Record<string, PropValue>
+     /** The skills learned (the skill tree). */
+     skills: string[]
++    /** The stations within reach (a workbench beside one): which station recipes can be made now. */
++    stations: string[]
+     held?: ItemInfo
+     inventory: ItemInfo[]
+     /** The bag's slots (row 1 is the toolbar): a stack each, or empty. */
+@@ -310,6 +312,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       statuses: Object.keys(p.statuses ?? {}),
+       props: { ...w.onto.resolve(p.type).props, ...(p.props ?? {}) },
+       skills: skillsOf(p),
++      stations: [...w.stationsNear(p)],
+       held: p.held ? itemInfo(eng, p.held) : undefined,
+       inventory: (p.contents ?? []).map((id) => itemInfo(eng, id)).filter((x): x is ItemInfo => !!x),
+       slots,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 179710f3..21afebea 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -1231,7 +1231,8 @@ export type FxEvent =
+   | { t: 'fade'; dir: 'out' | 'in' }
+   | { t: 'card'; text: Text }
+   | { t: 'strike'; map: string; x: number; y: number }
+-  | { t: 'log'; text: Text; tone?: 'info' | 'warn' | 'ai' | 'good' | 'bad' }
++  /** dev: for the developer (a rejected patch, a rule set aside): the console's, never a player's toast. */
++  | { t: 'log'; text: Text; tone?: 'info' | 'warn' | 'ai' | 'good' | 'bad' | 'dev' }
+   | { t: 'damage'; who: Id; amount: number; element?: string }
+   | { t: 'undefined'; request: string; summary: string; /** someone (a provider) is working it out */ asked?: boolean }
+   | { t: 'patched'; request: string; rule: string }
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 9125429c..51ec4d2e 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -1091,6 +1091,18 @@ export class World {
+     }
+   }
+ 
++  /** The stations within reach of a thing (the cells round it): what its station recipes can be made at. */
++  stationsNear(e: Entity): Set<string> {
++    const out = new Set<string>()
++    const p = this.posOf(e)
++    if (!p) return out
++    for (let dy = -1; dy <= 1; dy++)
++      for (let dx = -1; dx <= 1; dx++)
++        for (const o of [...this.entitiesAt(p.map, p.x + dx, p.y + dy), ...this.coveringAt(p.map, p.x + dx, p.y + dy)])
++          for (const t of [...(o.tags ?? []), ...this.onto.resolve(o.type).tags]) if (t.startsWith('station:')) out.add(t.slice(8))
++    return out
++  }
++
+   /** Drain the output buffer (the host, once a frame), keeping its last lines in `recent`. */
+   drainFx(): FxEvent[] {
+     const fx = this.fx
+diff --git a/packages/modder/src/cli.ts b/packages/modder/src/cli.ts
+index 074f316e..6ded6361 100644
+--- a/packages/modder/src/cli.ts
++++ b/packages/modder/src/cli.ts
+@@ -5,6 +5,7 @@
+ //   export [label]            print the self-state as one document (now, or a snapshot)
+ //   library                   list the patch rules in the shared library
+ //   library remove <rule-id>  roll a patch rule back
++//   library prune             roll back the patches the validator no longer takes (serve does it at start)
+ // Data: --data <dir> or $LSW_DATA (default <repo>/var). Model: LSW_MODEL_URL + LSW_MODEL_KEY +
+ // LSW_MODEL (OpenAI-compatible), --backend claude-code (claude -p; LSW_CLAUDE_MODEL, LSW_CLAUDE_EFFORT;
+ // --fast for fast mode), --backend none, or --script <file> / LSW_MODEL_SCRIPT (scripted, no network). See modelFromEnv.
+@@ -37,8 +38,11 @@ const { library, state } = modder.opts
+ switch (cmd) {
+   case 'serve': {
+     const port = Number(args[0] ?? process.env.LSW_PORT ?? 8787)
++    // what the validator no longer takes leaves the library before any client can sync it
++    const pruned = library.prune()
+     createModderServer(modder).listen(port, () => {
+       console.log(`modder on http://localhost:${port}  model: ${modder.model?.name ?? '(none: answers from the shared library only)'}`)
++      for (const p of pruned) console.log(`library: rolled back ${p.rules.join(', ')}: ${p.reason}`)
+       console.log(`library: ${library.patchRules().length} patch rules (seq ${library.seq}) · self-state: ${state.dir}`)
+     })
+     break
+@@ -64,6 +68,13 @@ switch (cmd) {
+       console.log(`${library.patchRules().length} patch rules, ${library.regression.length} with the event that asked for them: ` + (bad.length ? `${bad.length} to review (npm run modder -- library remove <id>)` : 'none makes something from nothing'))
+       break
+     }
++    if (args[0] === 'prune') {
++      // the patches the validator, as it is now, no longer takes: rolled back (serve does this at start)
++      const gone = library.prune()
++      for (const p of gone) console.log(`rolled back ${p.rules.join(', ')}: ${p.reason}`)
++      console.log(gone.length ? `${gone.length} patch(es) rolled back` : 'every patch still holds')
++      break
++    }
+     if (args[0] === 'remove') {
+       if (!args[1]) throw new Error('usage: library remove <rule-id>')
+       console.log(library.remove(args[1]) ? `removed ${args[1]}` : `no patch rule "${args[1]}"`)
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index 57298b2a..ce9af7c4 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -278,6 +278,33 @@ export class WorldLibrary {
+     return out
+   }
+ 
++  /**
++   * The patches the validator, as it is now, no longer takes (it grew stricter; the content came to
++   * answer their hole itself): each live patch, in the log's order, judged in the scene it answered
++   * against the library without it, and rolled back when it fails. Every client would refuse them on
++   * sync, one rejection each; the library holds only what holds. Returns what was rolled back, and why.
++   */
++  prune(now = new Date()): { rules: string[]; reason: string }[] {
++    const out: { rules: string[]; reason: string }[] = []
++    for (const e of [...this.log]) {
++      if ('remove' in e) continue
++      const live = e.rules.filter((id) => this.lib.rules.get(id)?.source?.origin === 'patch')
++      if (!live.length) continue
++      const req = e.scenario ? ({ scenario: e.scenario, origin: e.patch.trigger ?? 'player' } as ModRequest) : undefined
++      let res: ValidationResult
++      try {
++        // judged against the library without this entry: its rules and the types it brought both
++        res = this.fork((o) => o !== e).validate(e.patch, req)
++      } catch (err) {
++        res = { ok: false, errors: [(err as Error).message], warnings: [], overrides: [] }
++      }
++      if (res.ok) continue
++      for (const id of live) this.remove(id, now)
++      out.push({ rules: live, reason: res.errors[0] ?? 'no longer valid' })
++    }
++    return out
++  }
++
+   /** Roll a patch rule back (the log keeps both the addition and the removal). */
+   remove(ruleId: string, now = new Date()): boolean {
+     if (this.lib.rules.get(ruleId)?.source?.origin !== 'patch') return false
+diff --git a/packages/tools/src/dev.ts b/packages/tools/src/dev.ts
+index b9b1f256..7f639eec 100644
+--- a/packages/tools/src/dev.ts
++++ b/packages/tools/src/dev.ts
+@@ -6,7 +6,7 @@
+ //   npm run dev -- --backend openrouter | claude-code | none   [--fast: claude-code's fast mode]
+ //   (or LSW_MODEL_BACKEND and LSW_CLAUDE_FAST=1 in the environment / .env)
+ 
+-import { spawn, type ChildProcess } from 'node:child_process'
++import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+ import { existsSync } from 'node:fs'
+ import { createInterface } from 'node:readline/promises'
+ 
+@@ -77,4 +77,8 @@ else {
+   const fast = process.argv.includes('--fast') ? { LSW_CLAUDE_FAST: '1' } : {}
+   run('modder', ['exec', '--', 'tsx', 'watch', 'packages/modder/src/cli.ts', 'serve', String(PORT)], { ...process.env, LSW_MODEL_BACKEND: await chooseBackend(), ...fast })
+ }
++// the world the client serves is built from the content: built again first, so a content change is never
++// played on a stale world (a new start the old world lacks fails the game at its first frame)
++const built = spawnSync('npm', ['run', 'gen:world', '--silent'], { stdio: 'inherit', shell: true })
++if (built.status !== 0) console.log('[dev] the world could not be built: the client serves the last one')
+ run('client', ['run', 'dev', '-w', '@lsw/client'])

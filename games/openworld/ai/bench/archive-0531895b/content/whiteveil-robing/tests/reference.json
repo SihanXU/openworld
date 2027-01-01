@@ -1,0 +1,53 @@
+{
+ "map": {
+  "id": "whiteveil.robing",
+  "name": {"en":"The Robing House","zh":"白袍房"},
+  "kind": "interior",
+  "region": "altar",
+  "width": 28,
+  "height": 20,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVXXXXXXXXXXXXXVVVVVVVV",
+   "VVVVVVVXFFFFFFFFFFFXVVVVVVVV",
+   "VXXXXXXXFFFFFFFFFFFXXXXXXXXV",
+   "VXfffffXFFFFFFFFFFFXffffffXV",
+   "VXfffffXFFFFFFFFFFFXffffffXV",
+   "VXfffffFFFFFFFFFFFFFffffffXV",
+   "VXfffffXFFFFFFFFFFFXffffffXV",
+   "VXfffffXFFFFFFFFFFFXffffffXV",
+   "VXfffffXFFFFFFFFFFFXffffffXV",
+   "VXXXXXXXFFFFFFFFFFFXXXXXXXXV",
+   "VVVVVVVXXXXXFFFXXXXXVVVVVVVV",
+   "VVVVVVVVVVVXXDXXVVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"whiteveil.roll","type":"fixture/furniture/bookstand","name":{"en":"The Roll of the White-Robed","zh":"白袍名册"},"place":{"on":"tile","map":"whiteveil.robing","x":13,"y":10}},
+  {"id":"whiteveil.frame","type":"fixture/craft/sewing_frame","place":{"on":"tile","map":"whiteveil.robing","x":17,"y":11}},
+  {"id":"whiteveil.robing~1","type":"fixture/furniture/bench","place":{"on":"tile","map":"whiteveil.robing","x":10,"y":15}},
+  {"id":"whiteveil.robing~2","type":"fixture/furniture/bench","place":{"on":"tile","map":"whiteveil.robing","x":16,"y":15}},
+  {"id":"whiteveil.robing~3","type":"fixture/container/bookcase","place":{"on":"tile","map":"whiteveil.robing","x":2,"y":11}},
+  {"id":"whiteveil.robing~4","type":"fixture/container/bookcase","place":{"on":"tile","map":"whiteveil.robing","x":4,"y":11}},
+  {"id":"whiteveil.robing~5","type":"fixture/container/bookcase","place":{"on":"tile","map":"whiteveil.robing","x":6,"y":11}},
+  {"id":"whiteveil.robing~6","type":"fixture/furniture/desk","name":{"en":"The abbot's desk","zh":"院长的书桌"},"place":{"on":"tile","map":"whiteveil.robing","x":22,"y":12}},
+  {"id":"quest.tomas.pass","type":"item/document/road_pass","place":{"on":"tile","map":"whiteveil.robing","x":23,"y":13}},
+  {"id":"whiteveil.robing~8","type":"fixture/furniture/bed","name":{"en":"The abbot's cot","zh":"院长的小床"},"place":{"on":"tile","map":"whiteveil.robing","x":24,"y":15}},
+  {"id":"whiteveil.robing~9","type":"fixture/container/chest","name":{"en":"A chest of white cloth","zh":"一箱白布"},"place":{"on":"tile","map":"whiteveil.robing","x":20,"y":15}},
+  {"id":"whiteveil.robing~a","type":"fixture/light/candelabrum","place":{"on":"tile","map":"whiteveil.robing","x":8,"y":9}},
+  {"id":"whiteveil.robing~b","type":"fixture/light/candelabrum","place":{"on":"tile","map":"whiteveil.robing","x":18,"y":9}},
+  {"id":"whiteveil.robing~f","type":"fixture/container/chest","name":{"en":"A chest in the robing house","zh":"白袍房的箱子"},"place":{"on":"tile","map":"whiteveil.robing","x":18,"y":17}},
+  {"id":"whiteveil.robing~h","type":"fixture/container/chest","name":{"en":"The abbot's chest","zh":"院长的箱子"},"place":{"on":"tile","map":"whiteveil.robing","x":25,"y":11}}
+ ]
+}

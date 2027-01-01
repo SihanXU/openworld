@@ -1,0 +1,263 @@
+{
+ "heldOut": "farm/fertilize",
+ "cases": [
+  {
+   "id": "1",
+   "said": "wheat sprout is sent coat (ash) from Ash",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/material/ash",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "fixture/crop/wheat/sprout",
+      "x": 3,
+      "y": 3,
+      "statuses": [
+       "stage"
+      ]
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/coat",
+     "params": {
+      "substance": "ash"
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: gains status fertilized",
+    "now | host: yield = 3",
+    "later | host: gains status fertilized",
+    "later | host: yield = 3"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "wheat sprout is sent coat (fertilizer) from Fertilizer",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 4,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "level": 1,
+       "material": "flesh",
+       "speed": 2,
+       "sight": 7,
+       "perception": 10,
+       "hunger": 20,
+       "maxHunger": 20,
+       "hungerEvery": 480,
+       "honesty": 1,
+       "bodyType": "fixture/remains/body"
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/material/fertilizer",
+      "x": 3,
+      "y": 4,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "fixture/crop/wheat/sprout",
+      "x": 3,
+      "y": 3,
+      "statuses": [
+       "stage"
+      ]
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/coat",
+     "params": {
+      "substance": "fertilizer"
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "source": "instrument",
+     "host": "host"
+    }
+   },
+   "signature": [
+    "now | host: gains status fertilized",
+    "now | host: yield = 3",
+    "later | host: gains status fertilized",
+    "later | host: yield = 3"
+   ]
+  }
+ ]
+}

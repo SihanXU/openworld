@@ -1,0 +1,23 @@
+{
+ "tests": [
+  "games/openworld/tools/test/firstlight.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/firstlight.test.ts::the hand-made maps walked to every place named on a map (where its people stand, where their days lead) can be walked to from a way in"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight Village garden has no tree whose canopy hides a plot or the supplies crate (the pointer there would meet the tree)",
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight Village save compatibility does not respawn a destroyed cart, empty garden or taken supply crate",
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight Village save compatibility keeps new builds and inventory when house walls replace open grass",
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight Village save compatibility loads new authored stock if the Ford was never visited (village visited: false)",
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight Village save compatibility loads new authored stock if the Ford was never visited (village visited: true)",
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight Village save compatibility moves residents and remaining garden stock without resetting progress (village visited: false)",
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight Village save compatibility moves residents and remaining garden stock without resetting progress (village visited: true)",
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight Village save compatibility preserves a partially repaired bridge, and relocates a player covered by the wider river",
+  "games/openworld/tools/test/firstlight.test.ts::Firstlight's houses redrawn (2026-10-26) moves what an older save left where a wall now stands, in the village and in its houses, and keeps it whole",
+  "games/openworld/tools/test/firstlight.test.ts::the Pilgrim's Road and the Held Ground redrawn (2026-10-27) keeps the ids their things had (a save keeps a map by id: the writ, a wolf felled, a tent)",
+  "games/openworld/tools/test/firstlight.test.ts::the Pilgrim's Road and the Held Ground redrawn (2026-10-27) moves what an older save left where a wall now stands, on the road east, in its rooms and in the Held Ground",
+  "games/openworld/tools/test/firstlight.test.ts::the way down the mountain dressed in its ruins (2026-10-27) moves what an older save left where a ruin now stands, on Cloudtop, at the Mountain Foot and at the Ford"
+ ]
+}

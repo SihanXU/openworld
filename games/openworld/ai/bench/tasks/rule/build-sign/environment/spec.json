@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/tool/smith_hammer",
+   "target": "fixture/build/post",
+   "verb": "use",
+   "rule": "build/sign",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/smith_hammer/redmarch_redmarch_smith_hammer",
+   "target": "fixture/build/post",
+   "verb": "use",
+   "rule": "build/sign",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "build/sign"
+}

@@ -1,0 +1,19 @@
+{
+ "id": "crop-parsnip",
+ "track": "content",
+ "system": "farming",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+ "tags": [
+  "crop",
+  "annual",
+  "2h"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 1800,
+ "verifierTimeout": 600,
+ "network": "no-network"
+}

@@ -1,0 +1,109 @@
+{
+ "split": "map",
+ "map": "holyhall.nave",
+ "name": "The Most Holy Hall — the Nave",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   26,
+   44
+  ],
+  "height": [
+   46,
+   78
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/pew",
+   "name": "pew",
+   "min": 18
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 6
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/rail",
+   "name": "altar rail",
+   "min": 6
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candelabrum",
+   "name": "candelabrum",
+   "min": 4
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 3
+  },
+  {
+   "kind": "terrain",
+   "id": "lattice",
+   "name": "lattice tiles",
+   "min": 176
+  },
+  {
+   "kind": "terrain",
+   "id": "marble",
+   "name": "marble floor",
+   "min": 118
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 61
+  }
+ ],
+ "maxObjects": 108,
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
+  }
+ ],
+ "brief": "A map of \"The Most Holy Hall — the Nave\" (kind interior, lit indoor, a peaceful zone, in the region The Holy City) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 26 to 44 cells wide and 46 to 78 high and to hold at least: 18 x pew (objects), 6 x candles (objects), 6 x altar rail (objects), 4 x candelabrum (objects), 3 x chest (objects), 176 x lattice tiles (cells), 118 x marble floor (cells), 61 x stone wall (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"The Most Holy Hall — the Nave\" (kind interior, lit indoor, a peaceful zone, in the region The Holy City)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

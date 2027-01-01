@@ -1,0 +1,26 @@
+{
+ "tests": [
+  "games/openworld/tools/test/music.test.ts",
+  "packages/runtime/test/music.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/music.test.ts::music gives the dragon Battle Thrill without replacing the other bosses or ordinary fights",
+  "games/openworld/tools/test/music.test.ts::music plays Firstlight’s own daytime theme and keeps its old evening, night and rainy music"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/music.test.ts::music every map plays a cue the client has, whatever the hour and the weather",
+  "games/openworld/tools/test/music.test.ts::music has every cue the runtime and the scenes ask for",
+  "games/openworld/tools/test/music.test.ts::music names only cues there are in its likes and versions, and every cue has pieces",
+  "packages/runtime/test/music.test.ts::cues pick their versions by the weather first, then the hour (the night that lengthens moves dusk)",
+  "packages/runtime/test/music.test.ts::the music director brings every piece to one loudness: a loud file down, a quiet one up (never by more than the cap)",
+  "packages/runtime/test/music.test.ts::the music director continues the same piece and its rest when a shop shares the outdoor mood",
+  "packages/runtime/test/music.test.ts::the music director falls silent while one lies fallen",
+  "packages/runtime/test/music.test.ts::the music director plays a boss's own music and its later phase's",
+  "packages/runtime/test/music.test.ts::the music director plays a fight's night version by night",
+  "packages/runtime/test/music.test.ts::the music director plays a scene's music over everything but the title, and its silence",
+  "packages/runtime/test/music.test.ts::the music director plays the place, and the title over it while the cover is up",
+  "packages/runtime/test/music.test.ts::the music director rests between the wilds' pieces, and changes to the night's version at the end of the piece playing",
+  "packages/runtime/test/music.test.ts::the music director takes a fight up at once, holds it past the fight, and takes the place up again where it was"
+ ]
+}

@@ -1,0 +1,102 @@
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index 6ac03a1a..01cfb587 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -747,6 +747,11 @@ export const CATALOG: Catalog = {
+     iconHeart: ui('Ui/Receptacle/IconHeart.png', 14, 12),
+     // the hunger bar's drumstick (hud.ts)
+     drumstick: ui('Items/Food/Meat.png', 15, 15),
++    // the corner buttons (hud.ts): quests, build, bag, skills
++    cornerQuests: ui('Items/Scroll/ScrollEmpty.png', 16, 16),
++    cornerBuild: ui('Items/Tool/Hammer.png', 16, 16),
++    cornerBag: ui('Items/Object/Bag.png', 16, 16),
++    cornerSkills: ui('lsw/Ui/Star.png', 16, 16),
+     // the dragon of Cinder Peak, in parts (scene.ts composes them round its head): a wing, two body segments, the tail
+     dragonWing: ui('Actor/Boss/DragonGreen/Wing.png', 57, 57),
+     dragonBody1: ui('Actor/Boss/DragonGreen/Body1.png', 31, 27),
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index 04d35f60..4eb7668d 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -83,10 +83,10 @@ export class Hud {
+         <div class="toolbar wood" id="toolbar"></div>
+       </div>
+       <div class="corner" id="corner">
+-        <button class="cbtn wood" id="questBtn" title="L"><span class="cb-glyph">📜</span><kbd>L</kbd><span class="badge hidden" id="questBadge"></span></button>
+-        <button class="cbtn wood" id="buildBtn" title="B"><span class="cb-glyph">⚒</span><kbd>B</kbd></button>
+-        <button class="cbtn wood" id="bagBtn" title="I"><span class="cb-glyph">🎒</span><kbd>I</kbd></button>
+-        <button class="cbtn wood" id="skillBtn" title="K"><span class="cb-glyph">✦</span><kbd>K</kbd><span class="badge hidden" id="skillBadge"></span></button>
++        <button class="cbtn wood" id="questBtn" title="L"><img class="cb-icon" src="${assetUrl(CATALOG.ui.cornerQuests.img)}" alt=""><kbd>L</kbd><span class="badge hidden" id="questBadge"></span></button>
++        <button class="cbtn wood" id="buildBtn" title="B"><img class="cb-icon" src="${assetUrl(CATALOG.ui.cornerBuild.img)}" alt=""><kbd>B</kbd></button>
++        <button class="cbtn wood" id="bagBtn" title="I"><img class="cb-icon" src="${assetUrl(CATALOG.ui.cornerBag.img)}" alt=""><kbd>I</kbd></button>
++        <button class="cbtn wood" id="skillBtn" title="K"><img class="cb-icon" src="${assetUrl(CATALOG.ui.cornerSkills.img)}" alt=""><kbd>K</kbd><span class="badge hidden" id="skillBadge"></span></button>
+       </div>
+       <div class="msgs" id="msgs"></div>
+       <div class="mapname" id="mapname"></div>
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index c3a31c20..f6d60961 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -139,19 +139,18 @@ export class Controls {
+    * Everything drawn at a spot, top first, the ground under it last. `stack` is the view's (what
+    * is drawn at the point: the things, the tiles whose growth reaches there); without it, what
+    * stands on the tile, as it is drawn — people and creatures, items (the top of a pile first), fixtures.
++   * What stands on the tile always comes before its ground: a pointer on the tile but beside a small
++   * sprite (a stone) still meets the stone, not the bare ground.
+    */
+   layers(at: Pos, stack?: Ref[]): Ref[] {
+     const w = this.w
+     const ok = (r: Ref) => ('e' in r ? w.posOf(w.get(r.e))?.map === at.map : r.tile.map === at.map && w.inBounds(r.tile.map, r.tile.x, r.tile.y))
+     const sig = (r: Ref) => ('e' in r ? r.e : `${r.tile.x},${r.tile.y}`)
+-    let out: Ref[]
+-    if (stack) out = stack.filter(ok)
+-    else {
+-      const es = w.entitiesAt(at.map, at.x, at.y)
+-      const of = (k: string) => es.filter((e) => w.kindOf(e) === k)
+-      // in the order they are drawn: people and creatures over items, items over the fixture they lie on
+-      out = [...of('actor'), ...of('item').reverse(), ...of('fixture')].map((e) => ({ e: e.id }))
+-    }
++    const es = w.entitiesAt(at.map, at.x, at.y)
++    const of = (k: string) => es.filter((e) => w.kindOf(e) === k)
++    // in the order they are drawn: people and creatures over items, items over the fixture they lie on
++    const standing: Ref[] = [...of('actor'), ...of('item').reverse(), ...of('fixture')].map((e) => ({ e: e.id }))
++    let out: Ref[] = stack ? [...stack.filter(ok), ...standing] : standing
+     // a bird overhead is the last thing the keys meet (it is drawn on top, but rarely what is meant)
+     const aloft = (r: Ref) => 'e' in r && !!w.get(r.e) && w.hasTag(w.get(r.e)!, 'airborne')
+     out = [...out.filter((r) => !aloft(r)), ...out.filter(aloft)]
+diff --git a/packages/tools/src/art/hud.ts b/packages/tools/src/art/hud.ts
+new file mode 100644
+index 00000000..b1d1c26c
+--- /dev/null
++++ b/packages/tools/src/art/hud.ts
+@@ -0,0 +1,30 @@
++// The project's own HUD icons where the pack has none (16x16, the pack's look): the skill tree's
++// star on the corner button. Written as PNGs to public/assets/lsw/Ui/.
++//
++//   npx tsx packages/tools/src/art/hud.ts
++
++import { writeIcon } from './png.ts'
++
++// ---------------------------------------------------------------- the skill tree: a four-pointed star, lit from the top left
++const STAR = [
++  '................',
++  '.......kk.......',
++  '......kHYk......',
++  '......kHYk......',
++  '.....kHHYOk.....',
++  '....kHHHYYOk....',
++  '..kkHHHHYYOOkk..',
++  'kkHHHHHWWYYYOOkk',
++  'kkHHHYYWWOOOOOkk',
++  '..kkYYYYOOOOkk..',
++  '....kYYYOOOk....',
++  '.....kYYOOk.....',
++  '......kYOk......',
++  '......kYOk......',
++  '.......kk.......',
++  '................',
++]
++const GOLD = { H: '#fff1a0', Y: '#f6c232', O: '#c9801f', W: '#ffffff', k: '#4a2a10' }
++
++writeIcon('Ui/Star.png', STAR, GOLD)
++console.log('hud icons written')

@@ -1,0 +1,29 @@
+{
+ "tests": [
+  "games/starter/test/player.test.ts",
+  "packages/editor/test/api.test.ts",
+  "packages/editor/test/server.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/starter/test/player.test.ts::the starter in the player says the interface's words its own way where its client tables write them (ClientGame.texts), the engine's elsewhere",
+  "packages/editor/test/api.test.ts::pictures, sounds and export answers only its own machine, and takes no change without its header",
+  "packages/editor/test/api.test.ts::pictures, sounds and export exports the project: the player without its games, the game compiled under game/, a page that opens it, a zip of the whole",
+  "packages/editor/test/api.test.ts::pictures, sounds and export imports a picture under own/, lists it with its size, takes one from the pack, removes its own",
+  "packages/editor/test/api.test.ts::projects anywhere lists the folders of the disk, marking projects",
+  "packages/editor/test/api.test.ts::projects anywhere makes a project in any folder from either template, opens it, and remembers it across runs",
+  "packages/editor/test/api.test.ts::projects anywhere makes keys the player's URLs take",
+  "packages/editor/test/api.test.ts::projects anywhere opens a folder as a project under a key of its own, refuses one that is not, and forgets one without touching it",
+  "packages/editor/test/api.test.ts::the editor's service lists the projects and reads one",
+  "packages/editor/test/api.test.ts::the editor's service makes a new project from the starter, its own id and name, without the starter's tests",
+  "packages/editor/test/api.test.ts::the editor's service writes a file as the format writes it, and the compiler sees it",
+  "packages/editor/test/api.test.ts::the editor's service writes nothing outside the format's files",
+  "packages/editor/test/server.test.ts::the editor's own server makes a project from either template where it is told, and serves it compiled to the player",
+  "packages/editor/test/server.test.ts::the editor's own server refuses a broken project's bundle with its errors",
+  "packages/editor/test/server.test.ts::the editor's own server serves its page, the player and the pack, and sends / to the editor"
+ ],
+ "PASS_TO_PASS": [
+  "games/starter/test/player.test.ts::the starter in the player has what a game without modules has: no skills, boons, recipes or looks of its own, and a catalogue for its content",
+  "games/starter/test/player.test.ts::the starter in the player is fetched from where its bundle is: its assets and its world beside it"
+ ]
+}

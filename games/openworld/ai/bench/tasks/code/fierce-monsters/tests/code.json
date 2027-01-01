@@ -1,0 +1,13 @@
+{
+ "tests": [
+  "games/openworld/tools/test/fierce.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/fierce.test.ts::fierce monsters about one in twelve placed minor monsters is fierce, by its kind's numbers",
+  "games/openworld/tools/test/fierce.test.ts::fierce monsters one that comes fierce has its numbers raised, its name and the status; by chance nought none does"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/fierce.test.ts::fierce monsters every minor monster that comes by itself may come fierce, the night's walkers too"
+ ]
+}

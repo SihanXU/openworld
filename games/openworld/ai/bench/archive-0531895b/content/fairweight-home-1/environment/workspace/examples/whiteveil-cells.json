@@ -1,0 +1,37 @@
+{
+ "map": {
+  "id": "whiteveil.cells",
+  "name": {"en":"The Brothers' Cells","zh":"修士居室"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 11,
+  "height": 8,
+  "portals": [],
+  "zone": "combat",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "XXXXXXXXXXX",
+   "XfffffffffX",
+   "XfffffffffX",
+   "XfffffffffX",
+   "XfffffffffX",
+   "XfffffffffX",
+   "XfffffffffX",
+   "XXXXXDXXXXX"
+  ]
+ },
+ "entities": [
+  {"id":"whiteveil.cells~1","type":"fixture/furniture/bed","place":{"on":"tile","map":"whiteveil.cells","x":1,"y":1}},
+  {"id":"whiteveil.cells~2","type":"fixture/furniture/bed","place":{"on":"tile","map":"whiteveil.cells","x":3,"y":1}},
+  {"id":"whiteveil.cells~3","type":"fixture/furniture/bed","place":{"on":"tile","map":"whiteveil.cells","x":5,"y":1}},
+  {"id":"whiteveil.cells~4","type":"fixture/furniture/bed","place":{"on":"tile","map":"whiteveil.cells","x":7,"y":1}},
+  {"id":"whiteveil.cells~5","type":"fixture/light/fireplace","place":{"on":"tile","map":"whiteveil.cells","x":9,"y":1}},
+  {"id":"whiteveil.cells~6","type":"fixture/furniture/table","place":{"on":"tile","map":"whiteveil.cells","x":5,"y":4}},
+  {"id":"whiteveil.cells~7","type":"fixture/furniture/chair","place":{"on":"tile","map":"whiteveil.cells","x":4,"y":4}},
+  {"id":"whiteveil.cells~8","type":"fixture/furniture/chair","place":{"on":"tile","map":"whiteveil.cells","x":6,"y":4}},
+  {"id":"whiteveil.cells~9","type":"fixture/container/chest","place":{"on":"tile","map":"whiteveil.cells","x":9,"y":5}},
+  {"id":"whiteveil.cells~a","type":"fixture/container/barrel","place":{"on":"tile","map":"whiteveil.cells","x":1,"y":5}},
+  {"id":"whiteveil.cells~h","type":"fixture/container/chest","name":{"en":"A chest by a made bed","zh":"铺好的床边的箱子"},"place":{"on":"tile","map":"whiteveil.cells","x":9,"y":6}}
+ ]
+}

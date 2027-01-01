@@ -1,0 +1,44 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick up {target}",
+    "zh": "捡起{target}"
+  },
+  "doc": "A hand on flowers picks it up: flower in the bag (a forager one more), and it is gone from the ground.",
+  "host": {
+    "type": "fixture/nature/flowers"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "spawn",
+        "type": "item/material/flower",
+        "at": "actor",
+        "into": "contents",
+        "count": {
+          "prop": "forage",
+          "of": "actor",
+          "add": 1
+        }
+      },
+      {
+        "op": "destroy"
+      },
+      {
+        "op": "vfx",
+        "fx": "leaves"
+      },
+      {
+        "op": "log",
+        "text": {
+          "en": "You pick the wildflowers.",
+          "zh": "你采下了野花。"
+        }
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

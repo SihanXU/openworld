@@ -1,0 +1,24 @@
+{
+ "id": "sleeping-monsters",
+ "track": "code",
+ "system": "content",
+ "source": "history",
+ "difficulty": "hard",
+ "commit": "0863ec8c3a718ab29ded4096a391c555f3d38a88",
+ "tags": [
+  "R3",
+  "content",
+  "modules",
+  "runtime",
+  "91-lines",
+  "2026-11-29"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "a2c9e0e5de"
+}

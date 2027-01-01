@@ -1,0 +1,353 @@
+diff --git a/packages/engine/src/behaviour.ts b/packages/engine/src/behaviour.ts
+index e3c2a6a3..a9534c53 100644
+--- a/packages/engine/src/behaviour.ts
++++ b/packages/engine/src/behaviour.ts
+@@ -40,8 +40,10 @@ export class Behaviour {
+     eng.npcs.begin(active)
+     const sc = sceneOf(eng, active)
+     const movers = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && e.id !== w.state.player && (e.npc || e.ai || e.boss || e.props?.companion !== undefined))
+-    for (const e of Object.values(w.state.entities))
++    for (const id of w.companionIds) {
++      const e = w.state.entities[id]
+       if (typeof e.props?.companion === 'string' && !(e.place.on === 'tile' && e.place.map === active)) movers.push(e)
++    }
+     for (const e of movers) this.turn(e, sc)
+   }
+ 
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index f663dcdf..a572bf33 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -164,11 +164,15 @@ export class World {
+   /** Each map's rooms, as of a count of changes to what takes a cell's spaces. */
+   private rooms = new Map<string, { version: number; data: MapData; shapes: { z: number; cells: [number, number][] }[] }>()
+   /** Changes to what takes a cell's spaces (a wall built, a floor laid, a tree felled): rooms are found again after one. */
+-  private cellsVersion = 0
++  private cellsVersion = new Map<string, number>()
++  /** Upper-storey things that can cover a cell; outdoor maps without any cannot have rooms. */
++  private upperCover = new Map<string, number>()
+   /** The static cell things asked for so far: built from the map's data, not state (world-model.md §4.6). */
+   private statics = new Map<Id, Entity>()
+   /** Things that currently carry statuses, by id. */
+   statusful = new Set<string>()
++  /** Things whose own companion prop names a leader, in the state's entity order. */
++  companionIds = new Set<Id>()
+ 
+   constructor(state: WorldState, onto: OntologyIndex) {
+     this.state = state
+@@ -183,15 +187,28 @@ export class World {
+     this.onMap.clear()
+     this.areas.clear()
+     this.statusful.clear()
++    this.companionIds.clear()
+     this.statics.clear()
++    this.rooms.clear()
++    this.cellsVersion.clear()
++    this.upperCover.clear()
+     for (const e of Object.values(this.state.entities)) {
+       this.indexAdd(e)
+       if (e.statuses && Object.keys(e.statuses).length) this.statusful.add(e.id)
++      if (typeof e.props?.companion === 'string') this.companionIds.add(e.id)
+     }
+   }
+ 
+-  private indexAdd(e: Entity): void {
+-    if (e.place.on === 'tile' && this.spacesOf(e).some((s) => s !== 'body')) this.cellsVersion++
++  private geometry(e: Entity, delta: number): void {
++    if (e.place.on !== 'tile') return
++    const spaces = this.spacesOf(e)
++    const map = e.place.map
++    if (spaces.some((s) => s !== 'body')) this.cellsVersion.set(map, (this.cellsVersion.get(map) ?? 0) + 1)
++    if ((e.place.z ?? 0) > 0 && spaces.some((s) => s === 'floor' || s === 'volume')) this.upperCover.set(map, (this.upperCover.get(map) ?? 0) + delta)
++  }
++
++  private indexAdd(e: Entity, geometry = true): void {
++    if (geometry) this.geometry(e, 1)
+     if (e.place.on === 'area') {
+       let a = this.areas.get(e.place.map)
+       if (!a) this.areas.set(e.place.map, (a = new Set()))
+@@ -212,7 +229,7 @@ export class World {
+   }
+ 
+   private indexRemove(e: Entity): void {
+-    if (e.place.on === 'tile' && this.spacesOf(e).some((s) => s !== 'body')) this.cellsVersion++
++    this.geometry(e, -1)
+     if (e.place.on === 'area') this.areas.get(e.place.map)?.delete(e.id)
+     if (e.place.on !== 'tile') return
+     for (const [x, y] of this.occupiedCells(e)) this.onTile.get(cellKey(e.place.map, x, y, e.place.z))?.delete(e.id)
+@@ -260,7 +277,7 @@ export class World {
+     if (!e || !this.isStatic(e) || !parseCellId(e.id)) return
+     this.statics.delete(e.id)
+     this.state.entities[e.id] = e
+-    this.indexAdd(e)
++    this.indexAdd(e, false)
+   }
+ 
+   /** A map's static cell things. */
+@@ -402,9 +419,14 @@ export class World {
+     const m = this.state.maps[map]
+     if (!m) return []
+     const hit = this.rooms.get(map)
++    const version = this.cellsVersion.get(map) ?? 0
+     // the shapes are kept until a cell's spaces change; the roles are read from what is in them each time
+-    if (hit && hit.version === this.cellsVersion && hit.data === m) return hit.shapes.map((r) => this.room(map, r.z, r.cells))
++    if (hit && hit.version === version && hit.data === m) return hit.shapes.map((r) => this.room(map, r.z, r.cells))
+     const shapes: { z: number; cells: [number, number][] }[] = []
++    if ((m.light ?? 'outdoor') === 'outdoor' && !this.upperCover.get(map)) {
++      this.rooms.set(map, { version, data: m, shapes })
++      return []
++    }
+     const top = this.onto.data.params?.storeys ?? 4
+     const limit = this.onto.data.params?.roomSize ?? 256
+     const stand = (x: number, y: number, z: number) => this.inBounds(map, x, y) && !!this.occupant(map, x, y, 'floor', z) && !this.solidAt(map, x, y, undefined, z)
+@@ -439,7 +461,7 @@ export class World {
+           shapes.push({ z, cells })
+         }
+     }
+-    this.rooms.set(map, { version: this.cellsVersion, data: m, shapes })
++    this.rooms.set(map, { version, data: m, shapes })
+     return shapes.map((r) => this.room(map, r.z, r.cells))
+   }
+ 
+@@ -885,6 +907,16 @@ export class World {
+     if (value === undefined) {
+       if (e.props) delete e.props[key]
+     } else (e.props ??= {})[key] = value
++    if (key === 'companion') this.indexCompanion(e)
++  }
++
++  private indexCompanion(e: Entity): void {
++    if (typeof e.props?.companion !== 'string') this.companionIds.delete(e.id)
++    else if (!this.companionIds.has(e.id)) {
++      this.companionIds.add(e.id)
++      // A prop may be set long after the entity was added; keep the original turn order.
++      this.companionIds = new Set(Object.keys(this.state.entities).filter((id) => this.companionIds.has(id)))
++    }
+   }
+ 
+   addTag(e: Entity, tag: string): void {
+@@ -904,6 +936,7 @@ export class World {
+     // what an outcome makes is its own to shape
+     this.scope?.made.add(e.id)
+     this.state.entities[e.id] = e
++    this.indexCompanion(e)
+     this.indexAdd(e)
+     if (e.place.on === 'inside' || e.place.on === 'hand') this.attach(e)
+     if (e.statuses && Object.keys(e.statuses).length) this.statusful.add(e.id)
+@@ -985,7 +1018,7 @@ export class World {
+   /** Change an entity's type, re-indexing the cells it covers (a new type may have another footprint). */
+   transform(e: Entity, type: string): void {
+     this.guard('transform', e)
+-    this.cellsVersion++
++    if (e.place.on === 'tile') this.cellsVersion.set(e.place.map, (this.cellsVersion.get(e.place.map) ?? 0) + 1)
+     this.indexRemove(e)
+     e.type = type
+     this.indexAdd(e)
+@@ -1007,6 +1040,7 @@ export class World {
+     this.detach(e)
+     e.place = { on: 'none' }
+     this.statusful.delete(e.id)
++    this.companionIds.delete(e.id)
+     // a cell thing of the map's data stays gone: its record keeps the static one from coming back
+     if (parseCellId(e.id)) this.state.entities[e.id] = { id: e.id, type: e.type, place: { on: 'none' } }
+     else delete this.state.entities[e.id]
+@@ -1018,6 +1052,7 @@ export class World {
+     if (!parseCellId(e.id)) throw new Error(`${e.id} is not a cell thing of a map's data`)
+     this.detach(e)
+     this.statusful.delete(e.id)
++    this.companionIds.delete(e.id)
+     delete this.state.entities[e.id]
+   }
+ 
+diff --git a/packages/modder/src/brief.ts b/packages/modder/src/brief.ts
+index 7451c54f..21a0c219 100644
+--- a/packages/modder/src/brief.ts
++++ b/packages/modder/src/brief.ts
+@@ -44,7 +44,7 @@ export function relatedRules(req: ModRequest, lib: RuleLibrary): Rule[] {
+   return scored.sort((a, b) => b[0] - a[0]).map(([, r]) => r)
+ }
+ 
+-export function briefOf(req: ModRequest, lib: RuleLibrary, onto: Ontology): string {
++export function briefOf(req: ModRequest, lib: RuleLibrary, onto: Ontology, tools = true): string {
+   const index = new OntologyIndex(onto)
+   const out = ['# Brief (prepared for you: the roles, the hole, and the rules that already speak about them)']
+   const ev = req.event
+@@ -80,8 +80,8 @@ export function briefOf(req: ModRequest, lib: RuleLibrary, onto: Ontology): stri
+   }
+   const related = relatedRules(req, lib)
+   out.push('', `## Rules about this host or this event (${related.length})`)
+-  out.push(...(related.length ? related.slice(0, MAX_RELATED).map(compactRule) : ['(none: this is new ground)']))
+-  if (related.length > MAX_RELATED) out.push(`… ${related.length - MAX_RELATED} more (search_rules if you need them)`)
++  out.push(...(related.length ? related.slice(MAX_FULL, MAX_RELATED).map(compactRule) : ['(none: this is new ground)']))
++  if (related.length > MAX_RELATED) out.push(`… ${related.length - MAX_RELATED} more${tools ? ' (search_rules if you need them)' : ''}`)
+   const full = related.slice(0, MAX_FULL)
+   if (full.length) {
+     out.push('', '## The closest ones in full (as examples of the format)')
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index e6f4cfe0..8c9b2be9 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -4,15 +4,18 @@
+ 
+ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+ import { dirname } from 'node:path'
++import { createHash } from 'node:crypto'
+ import { RECOVERY } from '@lsw/content'
+ import { connected, economySteps, freeLunch } from './economy.ts'
+ import {
+   RuleLibrary,
+   buildModSpec,
++  checkExpectations,
+   endlessYield,
+   replay,
+   scenarioEvent,
+   validatePatch,
++  withTerrainTypes,
+   type ModRequest,
+   type ModSpec,
+   type ModWorkspace,
+@@ -38,6 +41,7 @@ export class WorldLibrary {
+   readonly log: PatchLogEntry[] = []
+   /** Triggering scenarios of accepted patches: they must stay answered by later patches. */
+   readonly regression: { scenario: Scenario; rule: string }[] = []
++  private proofs = new Map<string, { tests: string[][]; result: ValidationResult }>()
+ 
+   constructor(
+     readonly ontology: Ontology,
+@@ -130,7 +134,20 @@ export class WorldLibrary {
+ 
+   /** replaces: patch rules this patch takes the place of (a revision), judged as if they were gone. */
+   validate(patch: Patch, req?: ModRequest, ws?: ModWorkspace, replaces: string[] = []): ValidationResult {
++    withTerrainTypes(this.ontology)
++    // Public ontology/workspace/regression data can change without a mutator or sequence bump.
++    const artifacts = patch?.artifacts?.map((a) => a?.kind === 'rule' && a.rule ? { ...a, rule: { ...a.rule, tests: undefined } } : a)
++    const key = createHash('sha256').update(JSON.stringify([this.lib.version, [...this.lib.rules.values()], this.lib.types, this.lib.statuses, this.ontology, ws, this.regression, req?.scenario, replaces, artifacts])).digest('hex')
++    const rules = patch?.artifacts?.flatMap((a) => a?.kind === 'rule' && a.rule ? [a.rule] : []) ?? []
++    const tests = rules.map((r) => (r.tests ?? []).map((t) => JSON.stringify(t)))
++    const proof = this.proofs.get(key)
++    if (proof && tests.every((ts, i) => ts.length === proof.tests[i].length && ts.every((t, j) => t === proof.tests[i][j]))) return structuredClone(proof.result)
+     const lib = this.workspace(ws, replaces)
++    if (proof && tests.every((ts, i) => proof.tests[i].every((t, j) => t === ts[j]))) {
++      const result = this.addedTests(patch, lib, proof)
++      if (result.ok) this.proofs.set(key, { tests, result: structuredClone(result) })
++      return result
++    }
+     const result = validatePatch(patch, {
+       ontology: this.ontology,
+       library: lib,
+@@ -139,7 +156,35 @@ export class WorldLibrary {
+     })
+     if (!result.ok) return result
+     const lunch = this.economy(patch, lib)
+-    return lunch ? { ...result, ok: false, errors: [...result.errors, lunch] } : result
++    if (lunch) return { ...result, ok: false, errors: [...result.errors, lunch] }
++    if (this.proofs.size >= 32) this.proofs.delete(this.proofs.keys().next().value!)
++    this.proofs.set(key, { tests, result: structuredClone(result) })
++    return result
++  }
++
++  private addedTests(patch: Patch, lib: RuleLibrary, proof: { tests: string[][]; result: ValidationResult }): ValidationResult {
++    const cand = lib.clone()
++    for (const a of patch.artifacts) {
++      if (a.kind === 'type') cand.types = cand.types.filter((t) => t.id !== a.type.id).concat(a.type)
++      if (a.kind === 'status') cand.statuses = cand.statuses.filter((s) => s.id !== a.status.id).concat(a.status)
++      if (a.kind === 'rule') cand.add({ ...a.rule, source: { origin: 'patch' } })
++    }
++    const result = structuredClone(proof.result)
++    const rules = patch.artifacts.flatMap((a) => a.kind === 'rule' ? [a.rule] : [])
++    for (const [i, r] of rules.entries()) {
++      if (r.tests?.length) result.warnings = result.warnings.filter((w) => w !== `rule[${i}] "${r.id}": no tests`)
++      for (const [j, t] of (r.tests ?? []).entries()) {
++        if (j < proof.tests[i].length) continue
++        try {
++          const rp = replay(t.given, this.ontology, cand)
++          for (const f of [...rp.errors, ...checkExpectations(rp.engine, t.expect ?? [])]) result.errors.push(`test "${t.name ?? `${r.id}#${j}`}": ${f}`)
++        } catch (err) {
++          result.errors.push(`test "${t.name ?? `${r.id}#${j}`}": ${(err as Error).message}`)
++        }
++      }
++    }
++    result.ok = !result.errors.length
++    return result
+   }
+ 
+   /**
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 3e326671..fc44894b 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -264,7 +264,7 @@ export class Modder {
+     const validate = (p: Patch) => library.validate(p, req, ws, replaces)
+     const ctx: ToolContext = { library: lib, ontology: library.fullOntology(lib), request: req, state, validate, skillsRead: ep.skillsRead }
+     const tools = h.design.toolRounds > 0 ? buildTools(ctx, h.tools) : []
+-    // the system prompt is the same for every request and every client (the base ontology), so
++    // the system prefix is the same for every request and every client (the base ontology), so
+     // it is served from the provider's prompt cache; what patches added goes in the user turn.
+     // The router (one call, no tools: live): the design sees the request's own types and asks for
+     // the rest by name; the harness finds them in the catalogue, or has them created.
+@@ -277,7 +277,7 @@ export class Modder {
+     const added = { types: lib.types.filter((t) => !(t.id in library.ontology.types)), statuses: lib.statuses.filter((s) => !(s.id in library.ontology.statuses)) }
+     const messages: ChatMessage[] = [
+       { role: 'system', content: designSystem(buildModSpec(library.ontology, undefined, { types: !router }), h, router) },
+-      { role: 'user', content: designUser(req, recall, h.design.brief ? briefOf(req, lib, ctx.ontology) : undefined, added) + (eo.revise ? `\n\n${revisionUser(eo.revise.episode.patch!, eo.revise.notes)}` : '') },
++      { role: 'user', content: designUser(req, recall, h.design.brief ? briefOf(req, lib, ctx.ontology, !router) : undefined, added, !router) + (eo.revise ? `\n\n${revisionUser(eo.revise.episode.patch!, eo.revise.notes)}` : '') },
+     ]
+ 
+     let repairs = 0
+@@ -494,7 +494,7 @@ export class Modder {
+         await this.track(`${sig.key}#offline`, this.episode(req, ws, sig, { profile: 'offline', escalatedFrom: ep.id }))
+       })
+     // what went wrong is reflected on at once; live episodes that went cleanly, a batch at a time
+-    const clean = eo.profile === 'live' && !eo.revise && !eo.escalatedFrom && ep.outcome === 'accepted' && ep.attempts.length === 1 && !flags.length
++    const clean = eo.profile === 'live' && !eo.revise && !eo.escalatedFrom && ep.outcome === 'accepted' && !flags.length && ep.attempts.every((a) => !a.errors.length && !a.fixes?.length && !a.review && ['design', 'find', 'create'].includes(a.phase))
+     if (clean && (h.reflect.batch ?? 1) > 1) {
+       this.clean.push({ ep, sig })
+       if (this.clean.length < h.reflect.batch!) return
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index 6a90afea..0c522636 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -1,6 +1,6 @@
+-// Every prompt the modder sends. The design system prompt is the same for every request, every
++// Every prompt the modder sends. The design system prefix is the same for every request, every
+ // client and every library version (the ModSpec of the base ontology is its bulk), so providers
+-// serve it from their prompt cache; everything per request goes in the user turn, and only what
++// serve it from their prompt cache; working notes follow it. Each request goes in the user turn, and only what
+ // the model can use: the brief replaces the rules the request carries, and the scenario (the
+ // harness replays it) is left out.
+ 
+@@ -56,10 +56,10 @@ export function designSystem(spec: ModSpec, h: Harness, router = false): string
+     '- If nothing should happen, still define it: {"do": []} (no change) or a short in-world line of feedback is a valid answer.',
+     '- Give a rule the player reaches a `label`: what their input does there, as the game shows it before the press ("label": {"en": "Tame {target}", "zh": "驯服{target}"}), naming {target}, {instrument} or {actor}; when its branches do different things, put a label on each {"do"} leaf instead. Without one the player sees a generic line.',
+     ...(router ? [ROUTER_RULES] : []),
+-    ...(h.addenda.length ? ['', 'Your own working notes:', ...h.addenda.map((a) => `- ${a}`)] : []),
+     '',
+     '# ModSpec',
+     JSON.stringify(spec),
++    ...(h.addenda.length ? ['', 'Your own working notes:', ...h.addenda.map((a) => `- ${a}`)] : []),
+   ].join('\n')
+ }
+ 
+@@ -75,7 +75,7 @@ export function requestView(req: ModRequest, brief: boolean): Omit<ModRequest, '
+   return brief ? { ...rest, context: { ...rest.context, rules: [] } } : rest
+ }
+ 
+-export function designUser(req: ModRequest, recall: Recall, brief?: string, added?: { types: TypeDef[]; statuses: StatusDef[] }): string {
++export function designUser(req: ModRequest, recall: Recall, brief?: string, added?: { types: TypeDef[]; statuses: StatusDef[] }, tools = true): string {
+   const out = [`# Request ${req.id}`, req.summary, '', '```json', JSON.stringify(requestView(req, !!brief)), '```']
+   if (brief) out.push('', brief)
+   if (added && (added.types.length || added.statuses.length)) {
+@@ -83,11 +83,11 @@ export function designUser(req: ModRequest, recall: Recall, brief?: string, adde
+     for (const t of added.types) out.push(`- type ${JSON.stringify({ id: t.id, tags: t.tags ?? [], name: t.name })}`)
+     for (const s of added.statuses) out.push(`- status ${JSON.stringify({ id: s.id, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })}`)
+   }
+-  out.push('', '# Your skills (read one with read_skill)')
++  out.push('', tools ? '# Your skills (read one with read_skill)' : '# Your skills')
+   out.push(...(recall.skills.length ? recall.skills.map((s) => `- ${s.name}: ${s.description} (used ${s.uses}×, ${s.accepted} accepted)`) : ['(none yet)']))
+   out.push('', '# Lessons from your past episodes')
+   out.push(...(recall.lessons.length ? recall.lessons.map((l) => `- [${l.id}] ${l.text}`) : ['(none yet)']))
+-  out.push('', '# Similar past episodes (read one with get_episode)')
++  out.push('', tools ? '# Similar past episodes (read one with get_episode)' : '# Similar past episodes')
+   out.push(
+     ...(recall.episodes.length
+       ? recall.episodes.map((e) => `- ${e.id}: ${e.summary} → ${e.outcome} after ${e.attempts} attempt(s)${e.rules.length ? `; rules ${e.rules.join(', ')}` : ''}`)

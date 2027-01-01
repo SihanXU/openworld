@@ -1,0 +1,2504 @@
+diff --git a/.claude/launch.json b/.claude/launch.json
+index d251f28d..5abbca95 100644
+--- a/.claude/launch.json
++++ b/.claude/launch.json
+@@ -1,7 +1,56 @@
+ {
+   "version": "0.0.1",
+   "configurations": [
+-    { "name": "client", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "-w", "@lsw/client"], "port": 5173 },
+-    { "name": "client-dist", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "preview", "packages/client", "--port", "4173", "--strictPort"], "port": 4173 }
++    {
++      "name": "client",
++      "runtimeExecutable": "npm",
++      "runtimeArgs": [
++        "run",
++        "dev",
++        "-w",
++        "@lsw/client"
++      ],
++      "port": 5173
++    },
++    {
++      "name": "client-dist",
++      "runtimeExecutable": "npx",
++      "runtimeArgs": [
++        "vite",
++        "preview",
++        "packages/client",
++        "--port",
++        "4173",
++        "--strictPort"
++      ],
++      "port": 4173
++    },
++    {
++      "name": "modder",
++      "runtimeExecutable": "npm",
++      "runtimeArgs": [
++        "run",
++        "modder",
++        "--",
++        "serve"
++      ],
++      "port": 8787
++    },
++    {
++      "name": "modder-offline",
++      "runtimeExecutable": "npm",
++      "runtimeArgs": [
++        "run",
++        "modder",
++        "--",
++        "serve",
++        "8787",
++        "--script",
++        "packages/modder/fixtures/offline.json",
++        "--data",
++        "var/offline"
++      ],
++      "port": 8787
++    }
+   ]
+ }
+diff --git a/package.json b/package.json
+index a4f320a9..7f1a1d8e 100644
+--- a/package.json
++++ b/package.json
+@@ -12,8 +12,10 @@
+     "gen:saenvar": "tsx packages/tools/src/genWorld.ts",
+     "assets": "tsx packages/tools/src/copyAssets.ts",
+     "coverage": "tsx packages/tools/src/coverage.ts",
++    "modder": "tsx packages/modder/src/cli.ts",
++    "curriculum": "tsx packages/tools/src/curriculum.ts",
+     "test": "vitest run",
+-    "typecheck": "tsc -p packages/engine && tsc -p packages/content && tsc -p packages/tools && tsc -p packages/client",
++    "typecheck": "tsc -p packages/engine && tsc -p packages/content && tsc -p packages/tools && tsc -p packages/modder && tsc -p packages/client",
+     "check": "npm run typecheck && npm test"
+   },
+   "devDependencies": {
+diff --git a/packages/client/src/hud.ts b/packages/client/src/hud.ts
+index 6a0d5dc9..1cf598a7 100644
+--- a/packages/client/src/hud.ts
++++ b/packages/client/src/hud.ts
+@@ -23,6 +23,10 @@ const UI: Record<string, [string, string]> = {
+   saved: ['Saved.', '已保存。'],
+   undefinedToast: ['Undefined interaction → Mod port', '未定义交互 → 已发往模组接口'],
+   patchedToast: ['Patched — the world learned a new rule', '已打补丁——世界学会了一条新规则'],
++  learningToast: ['Something new… the world is working it out', '没见过的事……世界正在琢磨'],
++  learnedToast: ['The world learned something new', '世界学会了一件新事'],
++  modderOn: ['modder', '模组师'],
++  modderOff: ['no modder: patch by hand', '无模组师：手动打补丁'],
+   open: ['Open', '打开'],
+   boxHint: ['↑↓ or click to choose · F take · G store · E close', '↑↓ 或点击挑选 · F 拿 · G 放入 · E 关上'],
+   loading: ['Loading', '加载中'],
+@@ -41,6 +45,8 @@ export class Hud {
+   private floaters: { el: HTMLElement; born: number; who?: string; tile?: [number, number] }[] = []
+   private dotEls = new Map<string, HTMLElement>()
+   spec?: ModSpec
++  /** The modder service, when one answers: undefined interactions are patched without a person. */
++  modder: { online: boolean; url?: string; model?: string | null } = { online: false }
+ 
+   constructor(
+     private send: {
+@@ -427,9 +433,18 @@ export class Hud {
+         return this.floater(fx.who, fx.amount < 0 ? `+${-fx.amount}` : `-${fx.amount}`, fx.amount < 0 ? 'heal' : fx.element ?? 'hit')
+       case 'undefined':
+         this.log(`⚠ ${fx.summary}`, 'ai')
++        if (this.modder.online) return this.toast(`<b>✦ ${this.t('learningToast')}</b>`)
+         return this.toast(`<b>${this.t('undefinedToast')}</b><br>${esc(fx.summary)}`, true)
+       case 'patched':
+         this.log(`✓ ${fx.rule}`, 'good')
++        if (this.modder.online) {
++          // the rule's doc arrives with the records message that follows this frame
++          setTimeout(() => {
++            const doc = this.library?.patches.find((r) => r.id === fx.rule)?.doc
++            this.toast(`<b>✦ ${this.t('learnedToast')}</b>${doc ? `<br>${esc(doc)}` : ''}`)
++          }, 200)
++          return
++        }
+         return this.toast(`<b>${this.t('patchedToast')}</b><br><code>${esc(fx.rule)}</code>`)
+     }
+   }
+@@ -522,6 +537,19 @@ export class Hud {
+     if (!$('#dev').classList.contains('hidden') && !this.typing) this.renderMods()
+   }
+ 
++  setModder(m: { online: boolean; url?: string; model?: string | null }): void {
++    this.modder = m
++    if (!$('#dev').classList.contains('hidden') && !this.typing) this.renderMods()
++  }
++
++  private modderChip(): string {
++    const m = this.modder
++    const title = esc(m.url ?? '')
++    return m.online
++      ? `<span class="modder on" title="${title}">● ${this.t('modderOn')}: ${esc(m.model ?? '—')}</span>`
++      : `<span class="modder" title="${title}">○ ${this.t('modderOff')}</span>`
++  }
++
+   setSpec(spec: ModSpec): void {
+     this.spec = spec
+     if (this.tab === 'spec') this.renderMods()
+@@ -552,6 +580,7 @@ export class Hud {
+     const keepText = (dev.querySelector('#patchText') as HTMLTextAreaElement | null)?.value
+     dev.innerHTML = `
+       <div class="panel-head"><b>⚙ ${this.t('mods')}</b>
++        ${this.modderChip()}
+         <span class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}">${l}</button>`).join('')}</span>
+         <button class="x" id="devClose">✕</button></div>
+       <div class="dev-body" id="devBody"></div>`
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 1fa3ff5d..c6029242 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -20,7 +20,10 @@ const REGION_NAMES: Record<string, Text> = {
+ }
+ 
+ // ?world=saenvar loads the 460-map generated world instead of the hand-crafted demo
+-const WORLD = new URLSearchParams(location.search).get('world') === 'saenvar' ? 'world-saenvar' : 'world'
++const PARAMS = new URLSearchParams(location.search)
++const WORLD = PARAMS.get('world') === 'saenvar' ? 'world-saenvar' : 'world'
++/** The modder service: ?modder=<url> (or =off), else VITE_MODDER_URL, else a local one in development. */
++const MODDER = PARAMS.get('modder') === 'off' ? undefined : PARAMS.get('modder') || import.meta.env.VITE_MODDER_URL || (import.meta.env.DEV ? 'http://localhost:8787' : undefined)
+ const scene = new WorldScene()
+ const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+ const send = (m: ToWorker) => worker.postMessage(m)
+@@ -135,6 +138,9 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       void kvSet('library', m.library)
+       hud.log(hud.t('saved'), 'good')
+       break
++    case 'modder':
++      hud.setModder(m)
++      break
+     case 'loading':
+       hud.hint(`${hud.t('loading')} ${m.what}…`)
+       setTimeout(() => hud.hint(''), 800)
+@@ -150,7 +156,7 @@ async function boot() {
+   const [save, library] = await Promise.all([kvGet<SaveData>(`save:${WORLD}`), kvGet<LibraryData>('library')])
+   // ?world=saenvar loads the 460-map generated world instead of the hand-crafted demo
+   const base = new URL(`${import.meta.env.BASE_URL}${WORLD}/`, location.href).href
+-  send({ t: 'init', base, save, library })
++  send({ t: 'init', base, save, library, modder: MODDER })
+ }
+ void boot()
+ 
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index eb1e90ed..22907e8e 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -3,7 +3,7 @@
+ import type { Dir, Frame, LibraryData, MapData, ModSpec, Patch, Rule, SaveData, UndefinedRecord, ValidationResult, Verb, WorldIndex } from '@lsw/engine'
+ 
+ export type ToWorker =
+-  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData }
++  | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string }
+   | { t: 'move'; dir: Dir | null }
+   | { t: 'act'; verb: Verb; self?: boolean; item?: string }
+   | { t: 'attack' }
+@@ -45,4 +45,5 @@ export type FromWorker =
+   | { t: 'validation'; id?: string; result: ValidationResult }
+   | { t: 'saved'; save: SaveData; library: LibraryData }
+   | { t: 'loading'; what: string }
++  | { t: 'modder'; online: boolean; url?: string; model?: string | null }
+   | { t: 'error'; message: string }
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index d38ad227..fea5830a 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -555,7 +555,12 @@ export class WorldScene extends Phaser.Scene {
+     const start = () => {
+       if (this.musicKey !== path) return
+       const old = this.music
+-      if (old) this.tweens.add({ targets: old, volume: 0, duration: 600, onComplete: () => old.destroy() })
++      if (old) {
++        // a quick second map change: its fade-in may still be running on the track we drop
++        this.tweens.killTweensOf(old)
++        if (old.isPlaying) this.tweens.add({ targets: old, volume: 0, duration: 600, onComplete: () => old.destroy() })
++        else old.destroy()
++      }
+       this.music = this.sound.add(key, { loop: true, volume: 0 })
+       if (!this.muted) {
+         this.music.play()
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 2b1a117a..355a2ac6 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -1,6 +1,21 @@
+ // The engine runs here, off the render thread: 10 ticks per second, streaming snapshots.
+ 
+-import { Game, RuleLibrary, snapshot, type Dir, type GameEvent, type LibraryData, type Prompt, type Ref, type WorldIndex } from '@lsw/engine'
++import {
++  Game,
++  RuleLibrary,
++  snapshot,
++  type Dir,
++  type GameEvent,
++  type LibraryData,
++  type ModRequest,
++  type Patch,
++  type PatchLogEntry,
++  type Prompt,
++  type Ref,
++  type ResolveBody,
++  type ResolveReply,
++  type WorldIndex,
++} from '@lsw/engine'
+ import { BASE_RULES, STORY_RULES, buildOntology, decodeChunk, decodeMap, type RawChunk } from '@lsw/content'
+ import type { FromWorker, LibraryView, RecordView, ToWorker } from './protocol.ts'
+ 
+@@ -21,6 +36,68 @@ let lastQuest: unknown
+ 
+ const ontology = buildOntology()
+ 
++// ------------------------------------------------------------------ the modder service
++
++const MODDER_TIMEOUT_TICKS = 450 // with a modder online, an interaction waits up to 45 s for its patch
++const SYNC_MS = 15_000
++let modderUrl = ''
++let modderSeq = 0
++let syncTimer: ReturnType<typeof setInterval> | undefined
++
++/** Probe the service; if it answers, undefined interactions go to it and the shared library syncs from it. */
++async function connectModder(url: string): Promise<void> {
++  if (syncTimer) clearInterval(syncTimer)
++  modderUrl = url.replace(/\/+$/, '')
++  modderSeq = 0
++  if (!modderUrl || !game) return
++  try {
++    const health = (await (await fetch(`${modderUrl}/health`, { signal: AbortSignal.timeout(2500) })).json()) as { model?: string | null }
++    if (!game) return
++    game.mods.provider = { resolve: resolveRemote }
++    game.mods.timeoutTicks = MODDER_TIMEOUT_TICKS
++    post({ t: 'modder', online: true, url: modderUrl, model: health.model })
++    await syncLibrary()
++    syncTimer = setInterval(() => void syncLibrary(), SYNC_MS)
++  } catch {
++    post({ t: 'modder', online: false, url: modderUrl })
++  }
++}
++
++async function resolveRemote(request: ModRequest): Promise<Patch | null> {
++  const lib = game!.engine.lib
++  const body: ResolveBody = {
++    request,
++    workspace: { patches: { rules: lib.patches(), types: lib.types, statuses: lib.statuses }, regression: game!.mods.regression },
++  }
++  const res = await fetch(`${modderUrl}/resolve`, {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify(body),
++    signal: AbortSignal.timeout(240_000),
++  })
++  const reply = (await res.json()) as ResolveReply
++  return reply.patch
++}
++
++/** Pull the shared library's patch log; every patch still goes through this engine's validator. */
++async function syncLibrary(): Promise<void> {
++  if (!game || !modderUrl) return
++  try {
++    const log = (await (await fetch(`${modderUrl}/patches?since=${modderSeq}`, { signal: AbortSignal.timeout(5000) })).json()) as { seq: number; entries: PatchLogEntry[] }
++    const lib = game.engine.lib
++    const before = lib.version
++    for (const e of log.entries) {
++      if ('remove' in e) {
++        if (lib.rules.get(e.remove)?.source?.origin === 'patch') lib.remove(e.remove)
++      } else game.mods.submit(undefined, e.patch)
++    }
++    modderSeq = log.seq
++    if (lib.version !== before) sendRecords()
++  } catch {
++    /* offline for now: the next sync catches up */
++  }
++}
++
+ /** Base rules are always fresh from content; patches (and their types/statuses) persist. */
+ function libraryFrom(saved?: LibraryData): RuleLibrary {
+   const lib = new RuleLibrary([...BASE_RULES, ...STORY_RULES])
+@@ -180,6 +257,7 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+   await ensureMaps()
+   post({ t: 'ready', stats: index.stats, name: index.name, resumed: !!init.save && !fresh && compatible })
+   sendRecords()
++  void connectModder(init.modder ?? modderUrl)
+   if (timer) clearInterval(timer)
+   timer = setInterval(loop, TICK_MS)
+ }
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 3dc73a8f..79f61513 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -93,6 +93,37 @@ export interface ModProvider {
+   resolve(req: ModRequest, spec: ModSpec): Promise<Patch | null>
+ }
+ 
++// ---------------------------------------------------------------- the wire (client ↔ modder service)
++
++/** What the client knows that the service may not: its local patches and recent defined interactions. */
++export interface ModWorkspace {
++  patches?: { rules: Rule[]; types?: TypeDef[]; statuses?: StatusDef[] }
++  regression?: { scenario: Scenario; rule: string }[]
++}
++
++/** POST /resolve */
++export interface ResolveBody {
++  request: ModRequest
++  workspace?: ModWorkspace
++}
++
++/**
++ * `accepted`: a new patch was written and validated; `covered`: the shared library already
++ * answers this interaction (no model call); `failed`: no valid patch within the harness's
++ * budget; `unavailable`: no model configured.
++ */
++export interface ResolveReply {
++  patch: Patch | null
++  outcome: 'accepted' | 'covered' | 'failed' | 'unavailable'
++  episode?: string
++  diagnostics?: string[]
++}
++
++/** One entry of the shared library's append-only patch log (GET /patches?since=seq). */
++export type PatchLogEntry =
++  | { seq: number; at: string; patch: Patch; rules: string[]; request?: string; /** the triggering interaction (kept server-side as regression) */ scenario?: Scenario }
++  | { seq: number; at: string; remove: string }
++
+ export type RecordStatus = 'pending' | 'patched' | 'fallback' | 'rejected'
+ 
+ export interface UndefinedRecord {
+@@ -205,6 +236,8 @@ export class ModPort implements UndefinedSink {
+   /** Scenarios of recently *defined* interactions: regression set for new patches. */
+   regression: { scenario: Scenario; rule: string }[] = []
+   onChange?: () => void
++  /** How long an interaction waits for a patch before the fallback runs (a late patch still applies). */
++  timeoutTicks = TIMEOUT_TICKS
+   private seq = 0
+ 
+   constructor(private eng: Engine) {
+@@ -224,7 +257,7 @@ export class ModPort implements UndefinedSink {
+     const w = eng.world
+     const id = `req-${w.state.seed.toString(36)}-${(++this.seq).toString(36)}-${w.state.tick.toString(36)}`
+     const request = buildRequest(eng, ev, id)
+-    const rec: UndefinedRecord = { id, tick: w.state.tick, status: 'pending', request, event: ev, deadline: w.state.tick + TIMEOUT_TICKS }
++    const rec: UndefinedRecord = { id, tick: w.state.tick, status: 'pending', request, event: ev, deadline: w.state.tick + this.timeoutTicks }
+     this.records.push(rec)
+     for (const r of [ev.roles.target, ev.roles.instrument]) {
+       const e = r && 'e' in r ? w.get(r.e) : undefined
+@@ -274,6 +307,24 @@ export class ModPort implements UndefinedSink {
+     const eng = this.eng
+     const w = eng.world
+     const rec = id ? this.get(id) : undefined
++    // Idempotent: artifacts the library already holds verbatim (the same shared patch arriving
++    // twice, e.g. by sync and by reply) are skipped; the rest is validated as usual.
++    const fresh = patch.artifacts?.filter((a) => !alreadyHeld(eng.lib, a)) ?? []
++    if (Array.isArray(patch.artifacts) && patch.artifacts.length && !fresh.length) {
++      const res: ValidationResult = { ok: true, errors: [], warnings: ['already in the library'], overrides: [] }
++      if (rec && rec.status !== 'patched') {
++        const ruleIds = patch.artifacts.flatMap((a) => (a.kind === 'rule' ? [a.rule.id] : []))
++        rec.patch = patch
++        rec.rules = ruleIds
++        rec.status = 'patched'
++        this.unfreeze(rec.id)
++        w.fx.push({ t: 'patched', request: rec.id, rule: ruleIds[0] ?? '' })
++        if (stillValid(eng, rec.event) && eng.resolve(rec.event).defined) eng.queue(rec.event)
++        this.onChange?.()
++      }
++      return res
++    }
++    if (fresh.length !== patch.artifacts.length) patch = { ...patch, artifacts: fresh }
+     const res = validatePatch(patch, {
+       ontology: w.onto.data,
+       library: eng.lib,
+@@ -285,9 +336,10 @@ export class ModPort implements UndefinedSink {
+       rec.diagnostics = [...res.errors, ...res.warnings]
+     }
+     if (!res.ok) {
+-      if (rec && rec.status === 'pending') rec.status = 'rejected'
++      const wasPending = rec?.status === 'pending'
++      if (rec && wasPending) rec.status = 'rejected'
+       if (rec) this.unfreeze(rec.id)
+-      if (rec) eng.fallback(rec.event)
++      if (rec && wasPending) eng.fallback(rec.event)
+       w.fx.push({ t: 'log', text: `patch rejected: ${res.errors[0]}`, tone: 'warn' })
+       this.onChange?.()
+       return res
+@@ -330,6 +382,21 @@ export class ModPort implements UndefinedSink {
+   }
+ }
+ 
++/** Does the library already hold this artifact, identically (provenance aside)? */
++export function alreadyHeld(lib: RuleLibrary, a: Artifact): boolean {
++  const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y)
++  if (a?.kind === 'rule') {
++    const r = lib.rules.get(a.rule?.id)
++    if (!r) return false
++    const { source: _s, ...held } = r
++    const { source: _t, ...given } = a.rule
++    return same(held, given)
++  }
++  if (a?.kind === 'type') return lib.types.some((t) => same(t, a.type))
++  if (a?.kind === 'status') return lib.statuses.some((s) => same(s, a.status))
++  return false
++}
++
+ function stillValid(eng: Engine, ev: GameEvent): boolean {
+   const w = eng.world
+   const a = ev.roles.actor && 'e' in ev.roles.actor ? w.get(ev.roles.actor.e) : undefined
+diff --git a/packages/modder/fixtures/offline.json b/packages/modder/fixtures/offline.json
+new file mode 100644
+index 00000000..9fe751f2
+--- /dev/null
++++ b/packages/modder/fixtures/offline.json
+@@ -0,0 +1,131 @@
++[
++ {
++  "purpose": "design",
++  "contains": "item/tool/rope",
++  "reply": {
++   "patch": {
++    "note": "rope binds creatures",
++    "artifacts": [
++     {
++      "kind": "rule",
++      "rule": {
++       "id": "patch/fiber-binds-creature",
++       "on": "interaction",
++       "doc": "A rope (anything fibrous) lashes a creature down for a while.",
++       "when": {
++        "verb": [
++         "interact"
++        ],
++        "instrument": {
++         "tags": [
++          "fiber"
++         ]
++        },
++        "target": {
++         "type": "actor/creature",
++         "notStatus": [
++          "frozen"
++         ]
++        }
++       },
++       "do": [
++        {
++         "op": "addStatus",
++         "of": "target",
++         "status": "frozen",
++         "duration": 40
++        },
++        {
++         "op": "destroy",
++         "of": "instrument"
++        },
++        {
++         "op": "vfx",
++         "at": "target",
++         "fx": "dust"
++        },
++        {
++         "op": "log",
++         "text": {
++          "en": "You lash {target} down with the rope.",
++          "zh": "你用绳子把{target}捆了个结实。"
++         }
++        }
++       ],
++       "tests": [
++        {
++         "name": "a rope binds a wolf too",
++         "given": {
++          "entities": [
++           {
++            "key": "actor",
++            "type": "actor/person/player",
++            "x": 2,
++            "y": 2
++           },
++           {
++            "key": "r",
++            "type": "item/tool/rope",
++            "x": 2,
++            "y": 2,
++            "heldBy": "actor"
++           },
++           {
++            "key": "w",
++            "type": "actor/creature/beast/wolf",
++            "x": 2,
++            "y": 1
++           }
++          ],
++          "event": {
++           "verb": "interact",
++           "actor": "actor",
++           "target": "w",
++           "instrument": "r"
++          }
++         },
++         "expect": [
++          {
++           "key": "w",
++           "hasStatus": "frozen"
++          },
++          {
++           "key": "r",
++           "destroyed": true
++          }
++         ]
++        }
++       ]
++      }
++     }
++    ]
++   },
++   "summary": "fibrous instruments bind creatures"
++  }
++ },
++ {
++  "purpose": "review",
++  "reply": {
++   "verdict": "ship",
++   "notes": []
++  }
++ },
++ {
++  "purpose": "reflect",
++  "contains": "fiber",
++  "reply": {
++   "lessons": {
++    "add": [
++     {
++      "text": "Select an instrument by what it is made of or for (a tag such as fiber), not by its exact type, so every rope-like thing behaves alike.",
++      "terms": [
++       "verb:interact",
++       "instrument#fiber"
++      ]
++     }
++    ]
++   },
++   "skill": null
++  }
++ }
++]
+diff --git a/packages/modder/package.json b/packages/modder/package.json
+new file mode 100644
+index 00000000..0e37279d
+--- /dev/null
++++ b/packages/modder/package.json
+@@ -0,0 +1 @@
++{ "name": "@lsw/modder", "private": true, "type": "module", "main": "src/index.ts" }
+diff --git a/packages/modder/src/cli.ts b/packages/modder/src/cli.ts
+new file mode 100644
+index 00000000..52d22137
+--- /dev/null
++++ b/packages/modder/src/cli.ts
+@@ -0,0 +1,66 @@
++// npm run modder -- <command>
++//   serve [port]              run the modder service (default 8787)
++//   stats                     self-state and shared-library numbers
++//   snapshot <label>          freeze the self-state (benchmark checkpoints, ablations)
++//   export [label]            print the self-state as one document (now, or a snapshot)
++//   library                   list the patch rules in the shared library
++//   library remove <rule-id>  roll a patch rule back
++// Data: --data <dir> or $LSW_DATA (default <repo>/var). Model: LSW_MODEL_URL + LSW_MODEL_KEY +
++// LSW_MODEL (OpenAI-compatible), or --script <file> / LSW_MODEL_SCRIPT (scripted, no network).
++
++import { existsSync, readFileSync } from 'node:fs'
++import { join, resolve } from 'node:path'
++import { scriptFromFile } from './model.ts'
++import { REPO, openModder } from './open.ts'
++import { createModderServer } from './server.ts'
++
++const argv = process.argv.slice(2)
++const flag = (name: string): string | undefined => {
++  const i = argv.indexOf(`--${name}`)
++  return i < 0 ? undefined : argv.splice(i, 2)[1]
++}
++const script = flag('script')
++const data = flag('data')
++const [cmd = 'serve', ...args] = argv
++const stamp = () => new Date().toISOString().slice(11, 19)
++const modder = openModder({
++  data: data ? resolve(REPO, data) : undefined,
++  model: script ? scriptFromFile(resolve(REPO, script)) : undefined,
++  log: (l) => console.log(`[${stamp()}] ${l}`),
++})
++const { library, state } = modder.opts
++
++switch (cmd) {
++  case 'serve': {
++    const port = Number(args[0] ?? process.env.LSW_PORT ?? 8787)
++    createModderServer(modder).listen(port, () => {
++      console.log(`modder on http://localhost:${port}  model: ${modder.model?.name ?? '(none: answers from the shared library only)'}`)
++      console.log(`library: ${library.patchRules().length} patch rules (seq ${library.seq}) · self-state: ${state.dir}`)
++    })
++    break
++  }
++  case 'stats':
++    console.log(JSON.stringify({ library: { seq: library.seq, patches: library.patchRules().length }, state: state.stats(), snapshots: state.snapshots() }, null, 2))
++    break
++  case 'snapshot':
++    if (!args[0]) throw new Error('usage: snapshot <label>')
++    console.log(state.snapshot(args[0], { library: { seq: library.seq, patches: library.patchRules().length } }))
++    break
++  case 'export': {
++    const p = args[0] ? join(state.dir, 'snapshots', args[0], 'SELF.md') : undefined
++    if (p && !existsSync(p)) throw new Error(`no snapshot "${args[0]}"`)
++    process.stdout.write(p ? readFileSync(p, 'utf8') : state.render())
++    break
++  }
++  case 'library':
++    if (args[0] === 'remove') {
++      if (!args[1]) throw new Error('usage: library remove <rule-id>')
++      console.log(library.remove(args[1]) ? `removed ${args[1]}` : `no patch rule "${args[1]}"`)
++      break
++    }
++    for (const r of library.patchRules()) console.log(`${r.id}  ${r.source?.at?.slice(0, 19) ?? ''}  ${r.doc ?? ''}`)
++    break
++  default:
++    console.error(`unknown command "${cmd}"`)
++    process.exit(1)
++}
+diff --git a/packages/modder/src/index.ts b/packages/modder/src/index.ts
+new file mode 100644
+index 00000000..622c85ad
+--- /dev/null
++++ b/packages/modder/src/index.ts
+@@ -0,0 +1,9 @@
++export * from './model.ts'
++export * from './signature.ts'
++export * from './library.ts'
++export * from './state.ts'
++export * from './tools.ts'
++export * from './prompts.ts'
++export * from './pipeline.ts'
++export * from './server.ts'
++export * from './open.ts'
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+new file mode 100644
+index 00000000..2f45308a
+--- /dev/null
++++ b/packages/modder/src/library.ts
+@@ -0,0 +1,176 @@
++// The shared rule library (design.md §9): base rules from content plus every accepted patch,
++// kept as an append-only log (one JSON line per patch or removal) so the library at any point
++// can be rebuilt, rolled back or ablated. Clients pull the log; the modder validates against it.
++
++import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
++import { dirname } from 'node:path'
++import {
++  RuleLibrary,
++  buildModSpec,
++  replay,
++  validatePatch,
++  type ModRequest,
++  type ModSpec,
++  type ModWorkspace,
++  type Ontology,
++  type Patch,
++  type PatchLogEntry,
++  type Rule,
++  type Scenario,
++  type ValidationResult,
++} from '@lsw/engine'
++
++const REGRESSION_CAP = 300
++
++export interface CommitResult {
++  ok: boolean
++  result: ValidationResult
++  rules: string[]
++  seq?: number
++}
++
++export class WorldLibrary {
++  readonly lib: RuleLibrary
++  readonly log: PatchLogEntry[] = []
++  /** Triggering scenarios of accepted patches: they must stay answered by later patches. */
++  readonly regression: { scenario: Scenario; rule: string }[] = []
++
++  constructor(
++    readonly ontology: Ontology,
++    readonly base: Rule[],
++    private file?: string,
++  ) {
++    this.lib = new RuleLibrary(base)
++    if (file && existsSync(file)) {
++      for (const line of readFileSync(file, 'utf8').split('\n')) {
++        if (!line.trim()) continue
++        try {
++          this.apply(JSON.parse(line) as PatchLogEntry)
++        } catch {
++          /* a torn last line: skip it */
++        }
++      }
++    }
++  }
++
++  get seq(): number {
++    return this.log.length ? this.log[this.log.length - 1].seq : 0
++  }
++
++  /** The log as clients see it (without the server-side regression scenarios). */
++  since(seq: number): PatchLogEntry[] {
++    return this.log.filter((e) => e.seq > seq).map((e) => ('scenario' in e ? { ...e, scenario: undefined } : e))
++  }
++
++  /** Rules added by patches and still in force. */
++  patchRules(): Rule[] {
++    return this.lib.patches()
++  }
++
++  /** The library a request is judged against: the shared one plus the client's own local patches. */
++  workspace(ws?: ModWorkspace): RuleLibrary {
++    const lib = this.lib.clone()
++    const p = ws?.patches
++    if (!p) return lib
++    for (const t of p.types ?? []) if (!lib.types.some((x) => x.id === t.id)) lib.types.push(t)
++    for (const s of p.statuses ?? []) if (!lib.statuses.some((x) => x.id === s.id)) lib.statuses.push(s)
++    for (const r of p.rules ?? []) if (r?.id && !lib.rules.has(r.id) && r.source?.origin === 'patch') lib.add(r, r.source.at)
++    return lib
++  }
++
++  spec(ws?: ModWorkspace): ModSpec {
++    return buildModSpec(this.ontology, this.workspace(ws))
++  }
++
++  /** The ontology with patch-introduced types and statuses folded in. */
++  fullOntology(lib: RuleLibrary = this.lib): Ontology {
++    const onto: Ontology = { ...this.ontology, types: { ...this.ontology.types }, statuses: { ...this.ontology.statuses } }
++    for (const t of lib.types) onto.types[t.id] = t
++    for (const s of lib.statuses) onto.statuses[s.id] = s
++    return onto
++  }
++
++  /**
++   * Does the shared library already answer this interaction? Then the patch that added the
++   * answering rule is returned, and no model is needed.
++   */
++  covering(req: ModRequest): { rule: string; patch: Patch } | undefined {
++    let rule: string | undefined
++    try {
++      const rp = replay(req.scenario, this.fullOntology(), this.lib)
++      rule = rp.resolution.defined ? rp.resolution.rule?.id : undefined
++    } catch {
++      return undefined
++    }
++    if (!rule) return undefined
++    for (let i = this.log.length - 1; i >= 0; i--) {
++      const e = this.log[i]
++      if ('patch' in e && e.rules.includes(rule)) return { rule, patch: e.patch }
++    }
++    return undefined // answered by a base rule the client lacks: a version skew, not the modder's job
++  }
++
++  validate(patch: Patch, req?: ModRequest, ws?: ModWorkspace): ValidationResult {
++    return validatePatch(patch, {
++      ontology: this.ontology,
++      library: this.workspace(ws),
++      scenario: req?.scenario,
++      regression: [...this.regression, ...(ws?.regression ?? [])],
++    })
++  }
++
++  /** Validate against the library as it is now and, if it passes, append it. Synchronous, so atomic. */
++  commit(patch: Patch, req?: ModRequest, ws?: ModWorkspace, now = new Date()): CommitResult {
++    const result = this.validate(patch, req, ws)
++    if (!result.ok) return { ok: false, result, rules: [] }
++    const rules = patch.artifacts.flatMap((a) => (a.kind === 'rule' ? [a.rule.id] : []))
++    const entry: PatchLogEntry = { seq: this.seq + 1, at: now.toISOString(), patch, rules, request: req?.id, scenario: req?.scenario }
++    this.apply(entry)
++    this.persist(entry)
++    return { ok: true, result, rules, seq: entry.seq }
++  }
++
++  /** Roll a patch rule back (the log keeps both the addition and the removal). */
++  remove(ruleId: string, now = new Date()): boolean {
++    if (this.lib.rules.get(ruleId)?.source?.origin !== 'patch') return false
++    const entry: PatchLogEntry = { seq: this.seq + 1, at: now.toISOString(), remove: ruleId }
++    this.apply(entry)
++    this.persist(entry)
++    return true
++  }
++
++  private apply(e: PatchLogEntry): void {
++    this.log.push(e)
++    if ('remove' in e) {
++      this.lib.remove(e.remove, e.at)
++      for (let i = this.regression.length - 1; i >= 0; i--) if (this.regression[i].rule === e.remove) this.regression.splice(i, 1)
++      return
++    }
++    for (const a of e.patch.artifacts) {
++      if (a.kind === 'type') this.lib.addType(a.type, e.at)
++      if (a.kind === 'status') this.lib.addStatus(a.status, e.at)
++    }
++    for (const a of e.patch.artifacts) {
++      if (a.kind !== 'rule') continue
++      this.lib.add({ ...a.rule, source: { origin: 'patch', request: e.request, author: e.patch.author ?? 'modder', at: e.at, note: e.patch.note } }, e.at)
++    }
++    // the interaction that asked for the patch must stay answered (by it, or by something more specific)
++    const first = e.rules.find((id) => this.lib.rules.get(id)?.on === 'interaction')
++    const sc = e.scenario ?? firstTestScenario(e.patch)
++    if (first && sc) {
++      this.regression.push({ scenario: sc, rule: first })
++      if (this.regression.length > REGRESSION_CAP) this.regression.shift()
++    }
++  }
++
++  private persist(e: PatchLogEntry): void {
++    if (!this.file) return
++    mkdirSync(dirname(this.file), { recursive: true })
++    appendFileSync(this.file, JSON.stringify(e) + '\n')
++  }
++}
++
++function firstTestScenario(p: Patch): Scenario | undefined {
++  for (const a of p.artifacts) if (a.kind === 'rule' && a.rule.on === 'interaction' && a.rule.tests?.length) return a.rule.tests[0].given
++  return undefined
++}
+diff --git a/packages/modder/src/model.ts b/packages/modder/src/model.ts
+new file mode 100644
+index 00000000..cdaeae4b
+--- /dev/null
++++ b/packages/modder/src/model.ts
+@@ -0,0 +1,210 @@
++// The one place the modder talks to a model. The model is not chosen yet, so this is an
++// interface: anything OpenAI-compatible plugs in (OpenRouter reaches most providers), and
++// tests and offline demos use a scripted model that answers from code or a file.
++
++import { readFileSync } from 'node:fs'
++
++export interface ToolSpec {
++  name: string
++  description: string
++  /** JSON Schema of the arguments. */
++  parameters: Record<string, unknown>
++}
++
++export interface ToolCall {
++  id: string
++  name: string
++  args: unknown
++}
++
++export type ChatMessage =
++  | { role: 'system' | 'user'; content: string }
++  | { role: 'assistant'; content: string; toolCalls?: ToolCall[] }
++  | { role: 'tool'; toolCallId: string; name: string; content: string }
++
++export interface ChatOptions {
++  tools?: ToolSpec[]
++  /** Ask for a JSON object (only honoured without tools). */
++  json?: boolean
++  temperature?: number
++  /** Which stage is calling: design | review | reflect (for logs and scripted models). */
++  purpose?: string
++}
++
++export interface ModelReply {
++  content: string
++  toolCalls: ToolCall[]
++  usage?: { input: number; output: number }
++}
++
++export interface Model {
++  readonly name: string
++  chat(messages: ChatMessage[], opts?: ChatOptions): Promise<ModelReply>
++}
++
++// ---------------------------------------------------------------- OpenAI-compatible
++
++export interface OpenAIConfig {
++  baseUrl: string
++  apiKey: string
++  model: string
++  timeoutMs?: number
++  /** Merged into every request body (provider-specific switches). */
++  extraBody?: Record<string, unknown>
++}
++
++export class OpenAICompatModel implements Model {
++  readonly name: string
++  constructor(private cfg: OpenAIConfig) {
++    this.name = cfg.model
++  }
++
++  async chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<ModelReply> {
++    const body: Record<string, unknown> = {
++      model: this.cfg.model,
++      temperature: opts.temperature ?? 0.3,
++      messages: messages.map(toWire),
++      ...this.cfg.extraBody,
++    }
++    if (opts.tools?.length) {
++      body.tools = opts.tools.map((t) => ({ type: 'function', function: t }))
++      body.tool_choice = 'auto'
++    } else if (opts.json) body.response_format = { type: 'json_object' }
++    const res = await fetch(`${this.cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.cfg.apiKey}` },
++      body: JSON.stringify(body),
++      signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 180_000),
++    })
++    const data = (await res.json().catch(() => null)) as WireReply | null
++    if (!res.ok || !data) throw new Error(`model: HTTP ${res.status} ${JSON.stringify(data)?.slice(0, 300) ?? ''}`)
++    const m = data.choices?.[0]?.message
++    if (!m) throw new Error('model: empty reply')
++    return {
++      content: m.content ?? '',
++      toolCalls: (m.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function?.name ?? '', args: parseArgs(c.function?.arguments) })),
++      usage: data.usage ? { input: data.usage.prompt_tokens ?? 0, output: data.usage.completion_tokens ?? 0 } : undefined,
++    }
++  }
++}
++
++interface WireReply {
++  choices?: { message?: { content?: string | null; tool_calls?: { id: string; function?: { name?: string; arguments?: string } }[] } }[]
++  usage?: { prompt_tokens?: number; completion_tokens?: number }
++}
++
++function toWire(m: ChatMessage): Record<string, unknown> {
++  if (m.role === 'tool') return { role: 'tool', tool_call_id: m.toolCallId, content: m.content }
++  if (m.role === 'assistant' && m.toolCalls?.length)
++    return {
++      role: 'assistant',
++      content: m.content,
++      tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args ?? {}) } })),
++    }
++  return { role: m.role, content: m.content }
++}
++
++function parseArgs(s: string | undefined): unknown {
++  if (!s) return {}
++  try {
++    return JSON.parse(s)
++  } catch {
++    return {}
++  }
++}
++
++// ---------------------------------------------------------------- scripted
++
++/** A model whose replies come from code: tests, and the offline demo without an API key. */
++export type Script = (messages: ChatMessage[], opts: ChatOptions, call: number) => ModelReply | string | object | Promise<ModelReply | string | object>
++
++export class ScriptedModel implements Model {
++  calls = 0
++  constructor(
++    private script: Script,
++    readonly name = 'scripted',
++  ) {}
++
++  async chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<ModelReply> {
++    const r = await this.script(messages, opts, this.calls++)
++    if (typeof r === 'string') return { content: r, toolCalls: [] }
++    if (r && typeof r === 'object' && 'toolCalls' in r && 'content' in r) return r as ModelReply
++    return { content: JSON.stringify(r), toolCalls: [] }
++  }
++}
++
++/**
++ * A script file: entries tried in order; the first whose `purpose` matches the stage and whose
++ * `contains` occurs in the last user message answers with `reply` (JSON). Unmatched calls
++ * answer `{}`, which the pipeline treats as "no patch".
++ */
++export interface ScriptEntry {
++  purpose?: string
++  contains?: string
++  reply: unknown
++}
++
++export function scriptFromFile(path: string): ScriptedModel {
++  const entries = JSON.parse(readFileSync(path, 'utf8')) as ScriptEntry[]
++  return new ScriptedModel((messages, opts) => {
++    const text = messages.map((m) => m.content).join('\n')
++    const hit = entries.find((e) => (!e.purpose || e.purpose === opts.purpose) && (!e.contains || text.includes(e.contains)))
++    return (hit?.reply ?? {}) as object
++  }, `script:${path.split(/[\\/]/).pop()}`)
++}
++
++// ---------------------------------------------------------------- helpers
++
++/** Best-effort JSON out of a model reply: strip code fences, else take the outermost {...}. */
++export function parseJson(text: string): unknown {
++  if (!text) return undefined
++  const t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim()
++  try {
++    return JSON.parse(t)
++  } catch {
++    /* fall through */
++  }
++  const a = t.indexOf('{')
++  const b = t.lastIndexOf('}')
++  if (a >= 0 && b > a) {
++    try {
++      return JSON.parse(t.slice(a, b + 1))
++    } catch {
++      /* fall through */
++    }
++  }
++  return undefined
++}
++
++/** Counts calls and tokens per episode. */
++export class Meter implements Model {
++  calls = 0
++  input = 0
++  output = 0
++  readonly name: string
++  constructor(private inner: Model) {
++    this.name = inner.name
++  }
++  async chat(messages: ChatMessage[], opts?: ChatOptions): Promise<ModelReply> {
++    this.calls++
++    const r = await this.inner.chat(messages, opts)
++    this.input += r.usage?.input ?? 0
++    this.output += r.usage?.output ?? 0
++    return r
++  }
++}
++
++/**
++ * From the environment: LSW_MODEL_SCRIPT=<file> for a scripted model, or
++ * LSW_MODEL_URL + LSW_MODEL_KEY + LSW_MODEL for an OpenAI-compatible endpoint.
++ */
++export function modelFromEnv(env: Record<string, string | undefined> = process.env): Model | undefined {
++  if (env.LSW_MODEL_SCRIPT) return scriptFromFile(env.LSW_MODEL_SCRIPT)
++  if (!env.LSW_MODEL_KEY || !env.LSW_MODEL) return undefined
++  return new OpenAICompatModel({
++    baseUrl: env.LSW_MODEL_URL || 'https://openrouter.ai/api/v1',
++    apiKey: env.LSW_MODEL_KEY,
++    model: env.LSW_MODEL,
++    extraBody: env.LSW_MODEL_EXTRA ? JSON.parse(env.LSW_MODEL_EXTRA) : undefined,
++  })
++}
+diff --git a/packages/modder/src/open.ts b/packages/modder/src/open.ts
+new file mode 100644
+index 00000000..e69ac016
+--- /dev/null
++++ b/packages/modder/src/open.ts
+@@ -0,0 +1,28 @@
++// Wiring for this world: the content's ontology and base rules, the shared library file and
++// the self-state directory under one data directory.
++
++import { join, resolve } from 'node:path'
++import { fileURLToPath } from 'node:url'
++import { BASE_RULES, STORY_RULES, buildOntology } from '@lsw/content'
++import { WorldLibrary } from './library.ts'
++import { modelFromEnv, type Model } from './model.ts'
++import { Modder } from './pipeline.ts'
++import { SelfState } from './state.ts'
++
++export const REPO = resolve(fileURLToPath(new URL('../../..', import.meta.url)))
++
++export interface OpenOptions {
++  /** Holds library.jsonl and modder-state/ (default: $LSW_DATA or <repo>/var). */
++  data?: string
++  /** Default: from the environment (model.ts modelFromEnv); null forces none. */
++  model?: Model | null
++  log?: (line: string) => void
++}
++
++export function openModder(o: OpenOptions = {}): Modder {
++  const data = o.data ?? process.env.LSW_DATA ?? join(REPO, 'var')
++  const library = new WorldLibrary(buildOntology(), [...BASE_RULES, ...STORY_RULES], join(data, 'library.jsonl'))
++  const state = SelfState.open(join(data, 'modder-state'))
++  const model = o.model === null ? undefined : (o.model ?? modelFromEnv())
++  return new Modder({ library, state, model, log: o.log })
++}
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+new file mode 100644
+index 00000000..1d2933f3
+--- /dev/null
++++ b/packages/modder/src/pipeline.ts
+@@ -0,0 +1,292 @@
++// The modder: one undefined interaction in, one validated patch out, and a self-state that
++// is a little different afterwards (docs/rsi.md §3).
++//
++//   comprehend  signature of the request; the shared library may already answer it (no model)
++//   recall      lessons, similar episodes and skills from the self-state
++//   design      a tool-using conversation that ends in a draft patch
++//   verify      the engine's validator; its diagnostics go back into the conversation (repair)
++//   review      a second opinion on plausibility and scope (optional, bounded)
++//   commit      append to the shared library (re-validated against it as it is now)
++//   record      the episode, every attempt and diagnostic in it, skill bookkeeping
++//   reflect     after replying: distil lessons, write or revise a skill
++//
++// The harness (state/harness/pipeline.json) sets the budgets and switches of every stage.
++
++import { buildModSpec, type ModRequest, type ModWorkspace, type Patch, type ResolveBody, type ResolveReply } from '@lsw/engine'
++import type { WorldLibrary } from './library.ts'
++import { Meter, parseJson, type ChatMessage, type Model } from './model.ts'
++import { FINALIZE, NO_JSON, REFLECT_SYSTEM, REVIEW_SYSTEM, designSystem, designUser, reflectUser, repairUser, reviewUser, reviseUser } from './prompts.ts'
++import { coarseTerms, signatureOf, type Signature } from './signature.ts'
++import { safeName, type Attempt, type Episode, type Harness, type SelfState } from './state.ts'
++import { asPatch, buildTools, describeOutcome, type Tool, type ToolContext } from './tools.ts'
++
++export interface ModderOptions {
++  library: WorldLibrary
++  state: SelfState
++  /** Absent: the modder still answers from the shared library, and reports `unavailable` otherwise. */
++  model?: Model
++  clock?: () => Date
++  log?: (line: string) => void
++}
++
++const TOOL_OUTPUT_CAP = 12_000
++
++export class Modder {
++  private inflight = new Map<string, Promise<ResolveReply>>()
++  private reflecting: Promise<void> = Promise.resolve()
++
++  constructor(readonly opts: ModderOptions) {}
++
++  get model(): Model | undefined {
++    return this.opts.model
++  }
++
++  private now(): Date {
++    return this.opts.clock?.() ?? new Date()
++  }
++
++  private log(line: string): void {
++    this.opts.log?.(line)
++  }
++
++  /** Resolves when every reflection started so far has been written. */
++  settled(): Promise<void> {
++    return this.reflecting
++  }
++
++  async resolve(body: ResolveBody): Promise<ResolveReply> {
++    const req = body?.request
++    if (!req?.event || !req.scenario || !req.context) return { patch: null, outcome: 'failed', diagnostics: ['malformed request'] }
++    const sig = signatureOf(req)
++    const hit = this.cover(req, sig)
++    if (hit) return hit
++    // the same class already being worked on: wait for it, then see whether it answers this one too
++    const running = this.inflight.get(sig.key)
++    if (running) {
++      await running.catch(() => undefined)
++      const again = this.cover(req, sig)
++      if (again) return again
++    }
++    if (!this.opts.model) return { patch: null, outcome: 'unavailable' }
++    const p = this.episode(req, body.workspace, sig)
++    this.inflight.set(sig.key, p)
++    try {
++      return await p
++    } finally {
++      if (this.inflight.get(sig.key) === p) this.inflight.delete(sig.key)
++    }
++  }
++
++  /** The shared library already answers it: reply with the patch that does, and book the reuse. */
++  private cover(req: ModRequest, sig: Signature): ResolveReply | undefined {
++    const c = this.opts.library.covering(req)
++    if (!c) return undefined
++    const { state } = this.opts
++    const ep = this.blank(state.newEpisodeId(), req, sig, state.harness())
++    ep.outcome = 'covered'
++    ep.rules = [c.rule]
++    ep.patch = c.patch
++    state.recordEpisode(ep)
++    this.log(`${ep.id} covered by ${c.rule}: ${req.summary}`)
++    return { patch: c.patch, outcome: 'covered', episode: ep.id }
++  }
++
++  private blank(id: string, req: ModRequest, sig: Signature, h: Harness): Episode {
++    return {
++      id,
++      at: this.now().toISOString(),
++      request: req,
++      key: sig.key,
++      terms: sig.terms,
++      outcome: 'failed',
++      attempts: [],
++      tools: [],
++      rules: [],
++      shown: { lessons: [], episodes: [], skills: [] },
++      skillsRead: [],
++      harness: h.version,
++      model: this.opts.model?.name,
++      usage: { calls: 0, input: 0, output: 0 },
++      ms: 0,
++    }
++  }
++
++  private async episode(req: ModRequest, ws: ModWorkspace | undefined, sig: Signature): Promise<ResolveReply> {
++    const t0 = Date.now()
++    const { state, library } = this.opts
++    const h = state.harness()
++    const model = new Meter(this.opts.model!)
++    const ep = this.blank(state.newEpisodeId(), req, sig, h)
++
++    // recall
++    const lib = library.workspace(ws)
++    const recall = { lessons: state.relevantLessons(sig.terms, h.recall.lessons), episodes: state.similarEpisodes(sig.terms, h.recall.episodes), skills: state.skills() }
++    ep.shown = { lessons: recall.lessons.map((l) => l.id), episodes: recall.episodes.map((e) => e.id), skills: recall.skills.map((s) => s.name) }
++
++    const ctx: ToolContext = { library: lib, ontology: library.fullOntology(lib), request: req, state, validate: (p) => library.validate(p, req, ws), skillsRead: ep.skillsRead }
++    const tools = buildTools(ctx, h.tools)
++    const messages: ChatMessage[] = [
++      { role: 'system', content: designSystem(buildModSpec(library.ontology, lib), h) },
++      { role: 'user', content: designUser(req, recall) },
++    ]
++
++    let repairs = 0
++    let reviews = 0
++    let phase: Attempt['phase'] = 'design'
++    let reviewed: Patch | undefined // a valid draft a reviewer sent back: shipped if the revision never validates
++    const retry = (content: string, next: Attempt['phase']) => {
++      messages.push({ role: 'user', content })
++      phase = next
++    }
++    try {
++      for (;;) {
++        const answer = await this.converse(model, messages, tools, h, ep)
++        const draft = asPatch(parseJson(answer))
++        if (!draft) {
++          ep.attempts.push({ phase, errors: ['no JSON patch in the answer'], warnings: [] })
++          if (repairs++ >= h.repair.maxRounds) break
++          retry(NO_JSON, 'repair')
++          continue
++        }
++        const patch: Patch = { ...draft, author: 'modder' }
++        const res = library.validate(patch, req, ws)
++        const attempt: Attempt = { phase, patch, errors: res.errors, warnings: res.warnings }
++        ep.attempts.push(attempt)
++        if (!res.ok) {
++          if (repairs++ >= h.repair.maxRounds) break
++          retry(repairUser(res.errors, res.warnings), 'repair')
++          continue
++        }
++        if (h.review.enabled && reviews < h.review.maxRounds) {
++          attempt.review = await this.review(model, req, patch, ctx)
++          if (attempt.review.verdict === 'revise' && attempt.review.notes.length) {
++            reviews++
++            reviewed = patch
++            retry(reviseUser(attempt.review.notes), 'review')
++            continue
++          }
++        }
++        if (this.commit(ep, patch, req, ws)) break
++        // the library moved under us: someone else's patch may already answer this
++        const meanwhile = library.covering(req)
++        if (meanwhile) {
++          ep.outcome = 'covered'
++          ep.rules = [meanwhile.rule]
++          ep.patch = meanwhile.patch
++          break
++        }
++        if (repairs++ >= h.repair.maxRounds) break
++        retry(repairUser(ep.attempts.at(-1)!.errors, [], true), 'repair')
++      }
++      if (ep.outcome === 'failed' && reviewed && this.commit(ep, reviewed, req, ws)) ep.error = 'the revision never validated; shipped the reviewed draft'
++    } catch (err) {
++      ep.error = (err as Error).message
++      if (reviewed && ep.outcome === 'failed' && this.commit(ep, reviewed, req, ws)) ep.error += '; shipped the reviewed draft'
++    }
++
++    ep.usage = { calls: model.calls, input: model.input, output: model.output }
++    ep.ms = Date.now() - t0
++    state.recordEpisode(ep)
++    const retired = state.noteSkillUse(ep.skillsRead, ep.outcome, ep.id)
++    this.log(`${ep.id} ${ep.outcome} after ${ep.attempts.length} attempt(s), ${ep.usage.calls} call(s), ${ep.ms} ms: ${req.summary}${ep.rules.length ? ` → ${ep.rules.join(', ')}` : ''}${ep.error ? ` (${ep.error})` : ''}${retired.length ? `; retired skill ${retired.join(', ')}` : ''}`)
++    this.reflecting = this.reflecting.then(() => this.reflect(ep, sig).catch((err) => this.log(`reflect ${ep.id}: ${(err as Error).message}`)))
++    const last = ep.attempts.at(-1)
++    return {
++      patch: ep.outcome === 'failed' ? null : (ep.patch ?? null),
++      outcome: ep.outcome,
++      episode: ep.id,
++      diagnostics: ep.outcome === 'failed' ? [...(last?.errors ?? []), ...(ep.error ? [ep.error] : [])] : undefined,
++    }
++  }
++
++  /** Append to the shared library; on failure the diagnostics land on the last attempt. */
++  private commit(ep: Episode, patch: Patch, req: ModRequest, ws?: ModWorkspace): boolean {
++    const c = this.opts.library.commit(patch, req, ws, this.now())
++    if (!c.ok) {
++      ep.attempts.push({ phase: 'repair', patch, errors: c.result.errors, warnings: c.result.warnings })
++      return false
++    }
++    ep.outcome = 'accepted'
++    ep.patch = patch
++    ep.rules = c.rules
++    return true
++  }
++
++  /** The design conversation: tool calls until the model answers, or the round budget runs out. */
++  private async converse(model: Model, messages: ChatMessage[], tools: Tool[], h: Harness, ep: Episode): Promise<string> {
++    const specs = tools.map(({ name, description, parameters }) => ({ name, description, parameters }))
++    for (let round = 0; round < h.design.toolRounds; round++) {
++      const r = await model.chat(messages, { tools: specs, temperature: h.design.temperature, purpose: 'design' })
++      if (!r.toolCalls.length) {
++        messages.push({ role: 'assistant', content: r.content })
++        return r.content
++      }
++      messages.push({ role: 'assistant', content: r.content, toolCalls: r.toolCalls })
++      for (const c of r.toolCalls) {
++        const tool = tools.find((t) => t.name === c.name)
++        const t0 = Date.now()
++        let out: string
++        try {
++          out = tool ? tool.run((c.args ?? {}) as Record<string, unknown>) : `unknown tool "${c.name}"`
++        } catch (err) {
++          out = `tool error: ${(err as Error).message}`
++        }
++        ep.tools.push({ name: c.name, args: clipJson(c.args), ms: Date.now() - t0 })
++        messages.push({ role: 'tool', toolCallId: c.id, name: c.name, content: out.length > TOOL_OUTPUT_CAP ? out.slice(0, TOOL_OUTPUT_CAP) + '\n… (truncated)' : out })
++      }
++    }
++    messages.push({ role: 'user', content: FINALIZE })
++    const r = await model.chat(messages, { json: true, temperature: h.design.temperature, purpose: 'design' })
++    messages.push({ role: 'assistant', content: r.content })
++    return r.content
++  }
++
++  private async review(model: Model, req: ModRequest, patch: Patch, ctx: ToolContext): Promise<{ verdict: string; notes: string[] }> {
++    const outcome = describeOutcome(req.scenario, patch, ctx)
++    const r = await model.chat(
++      [
++        { role: 'system', content: REVIEW_SYSTEM },
++        { role: 'user', content: reviewUser(req, patch, outcome, req.context.nearMisses) },
++      ],
++      { json: true, temperature: 0.2, purpose: 'review' },
++    )
++    const j = parseJson(r.content) as { verdict?: unknown; notes?: unknown } | undefined
++    const notes = Array.isArray(j?.notes) ? j!.notes.filter((n): n is string => typeof n === 'string' && !!n.trim()).slice(0, 5) : []
++    return { verdict: j?.verdict === 'revise' ? 'revise' : 'ship', notes }
++  }
++
++  /** The middle loop: what is worth keeping from this episode. */
++  private async reflect(ep: Episode, sig: Signature): Promise<void> {
++    const { state } = this.opts
++    const h = state.harness()
++    if (!h.reflect.enabled || !this.opts.model || ep.outcome === 'covered') return
++    const model = new Meter(this.opts.model)
++    const coarse = coarseTerms(sig)
++    const similar = state.similarEpisodes(sig.terms, 8, ep.id)
++    const r = await model.chat(
++      [
++        { role: 'system', content: REFLECT_SYSTEM.replace('{N}', String(h.reflect.skillMinRecurrence)) },
++        { role: 'user', content: reflectUser(ep, coarse, state.relevantLessons(sig.terms, 20), state.skills(), similar) },
++      ],
++      { json: true, temperature: 0.2, purpose: 'reflect' },
++    )
++    const j = parseJson(r.content) as { lessons?: Parameters<SelfState['applyLessons']>[0]; skill?: { name?: unknown; description?: unknown; triggers?: unknown; body?: unknown } | null } | undefined
++    const touched = j?.lessons && typeof j.lessons === 'object' ? state.applyLessons(j.lessons, ep.id, coarse) : []
++    let skill: string | undefined
++    const s = j?.skill
++    if (s && typeof s.name === 'string' && typeof s.body === 'string' && s.body.trim()) {
++      const name = safeName(s.name)
++      if (state.skill(name) || similar.length >= h.reflect.skillMinRecurrence) {
++        const triggers = Array.isArray(s.triggers) ? s.triggers.map(String) : coarse
++        state.writeSkill({ name, description: String(s.description ?? name), triggers, body: s.body }, ep.id)
++        skill = name
++      }
++    }
++    state.note('reflect', { episode: ep.id, lessons: touched, skill, usage: { calls: model.calls, input: model.input, output: model.output } })
++  }
++}
++
++function clipJson(x: unknown): unknown {
++  const s = JSON.stringify(x ?? {})
++  return s.length > 2000 ? `${s.slice(0, 2000)}…` : x
++}
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+new file mode 100644
+index 00000000..051cda67
+--- /dev/null
++++ b/packages/modder/src/prompts.ts
+@@ -0,0 +1,153 @@
++// Every prompt the modder sends. The system prompt is stable per library version (the
++// ModSpec is its bulk), so providers can cache it; everything per-request goes in the user turn.
++
++import type { ModRequest, ModSpec, Patch, Rule } from '@lsw/engine'
++import type { Harness, EpisodeEntry, Episode, Lesson, SkillMeta } from './state.ts'
++import { compactRule } from './tools.ts'
++
++export function designSystem(spec: ModSpec, h: Harness): string {
++  return [
++    'You are the modder of a 2D JRPG world whose mechanics are data. The world runs on a rule library; when a player does something no rule covers, you are called to write the missing rule(s) as a patch. The engine validates every patch (schema, ontology, conflicts at equal specificity, a sandbox replay of the interaction, your tests, regression) before it applies it. Once applied, a rule holds for every player and every instance of the class you wrote, so you are writing the physics of the world, not a one-off answer.',
++    '',
++    'How to work:',
++    '1. Read the request: who did what, with what, to what; the nearby world; the near-miss rules (the conventions already in force).',
++    '2. Investigate with your tools: search_rules for neighbouring rules (same verb, the instrument\'s tags, the target\'s type) and get_type for what the roles really are. If one of your skills fits, read it.',
++    '3. Decide what a player would find plausible and satisfying here, consistent with the rules that exist. Then write it for the widest class of things that keeps it plausible.',
++    '4. dry_run the draft. Fix everything it reports. dry_run it again on a scenario with another instance of the class to check that it generalizes.',
++    '5. Answer with ONLY one JSON object: {"patch": {"artifacts": [...], "note": "<what the rule does, one line>"}, "summary": "<one line for your records>"}',
++    '',
++    'Requirements:',
++    '- Rule ids start with "patch/" and must be new.',
++    '- Every rule has a one-line `doc`, player-visible feedback (vfx and/or log/say), and at least one test whose scenario uses ANOTHER instance of the class than the triggering one (the triggering interaction is replayed automatically).',
++    '- Player-facing text is {"en": "...", "zh": "..."}; {actor}, {target}, {instrument} insert names.',
++    '- If nothing sensible should happen, still define it: a short, in-world line of feedback is a valid answer.',
++    ...(h.addenda.length ? ['', 'Your own working notes:', ...h.addenda.map((a) => `- ${a}`)] : []),
++    '',
++    '# ModSpec',
++    JSON.stringify(spec),
++  ].join('\n')
++}
++
++export interface Recall {
++  lessons: Lesson[]
++  episodes: (EpisodeEntry & { score: number })[]
++  skills: SkillMeta[]
++}
++
++export function designUser(req: ModRequest, recall: Recall): string {
++  const out = [`# Request ${req.id}`, req.summary, '', '```json', JSON.stringify(req), '```']
++  out.push('', '# Your skills (read one with read_skill)')
++  out.push(...(recall.skills.length ? recall.skills.map((s) => `- ${s.name}: ${s.description} (used ${s.uses}×, ${s.accepted} accepted)`) : ['(none yet)']))
++  out.push('', '# Lessons from your past episodes')
++  out.push(...(recall.lessons.length ? recall.lessons.map((l) => `- [${l.id}] ${l.text}`) : ['(none yet)']))
++  out.push('', '# Similar past episodes (read one with get_episode)')
++  out.push(
++    ...(recall.episodes.length
++      ? recall.episodes.map((e) => `- ${e.id}: ${e.summary} → ${e.outcome} after ${e.attempts} attempt(s)${e.rules.length ? `; rules ${e.rules.join(', ')}` : ''}`)
++      : ['(none yet)']),
++  )
++  return out.join('\n')
++}
++
++export function repairUser(errors: string[], warnings: string[], race = false): string {
++  return [
++    race ? 'While you worked, the shared library changed and the patch no longer validates:' : 'The validator rejected the patch:',
++    ...errors.map((e) => `- ${e}`),
++    ...(warnings.length ? ['Warnings:', ...warnings.map((w) => `- ${w}`)] : []),
++    '',
++    'Fix it (dry_run again) and answer with the complete corrected JSON object, same format.',
++  ].join('\n')
++}
++
++export function reviseUser(notes: string[]): string {
++  return ['A reviewer playing the game asked for changes:', ...notes.map((n) => `- ${n}`), '', 'Revise the patch (dry_run again) and answer with the complete JSON object, same format.'].join('\n')
++}
++
++export const NO_JSON = 'Your answer had no JSON patch. Answer with ONLY the JSON object: {"patch": {"artifacts": [...]}, "summary": "..."}'
++
++export const FINALIZE = 'Stop investigating. Answer now with ONLY the JSON object: {"patch": {"artifacts": [...]}, "summary": "..."}'
++
++// ---------------------------------------------------------------- review
++
++export const REVIEW_SYSTEM = `You review a rule a modder just wrote for a 2D JRPG world, as a player and as the world's designer.
++The rule was written because a player did something no rule covered; it is already valid code. Judge only:
++- plausibility: would a player find this outcome believable and satisfying in this world?
++- scope: does it cover the right CLASS — not one instance (too narrow), not unrelated things (too broad)?
++- consistency with the neighbouring rules shown;
++- feedback: does the player see what happened?
++- no destructive surprises (destroying or taking things the player values without reason).
++Respond with JSON only: {"verdict": "ship" | "revise", "notes": ["..."]}. Default to "ship"; "revise" only for a real problem, with concrete notes.`
++
++export function reviewUser(req: ModRequest, patch: Patch, outcome: string, neighbours: Rule[]): string {
++  const rules = patch.artifacts.filter((a) => a.kind === 'rule').map((a) => (a.kind === 'rule' ? a.rule : undefined)!)
++  const ent = (r: string, e?: { name: string; type: string; tags: string[]; statuses: string[] }) => (e ? `${r}: ${e.name} (${e.type}) tags=${e.tags.join(',')} statuses=${e.statuses.join(',')}` : `${r}: none`)
++  return [
++    `# What the player did\n${req.summary}`,
++    ent('actor', req.event.actor),
++    ent('target', req.event.target),
++    ent('instrument', req.event.instrument),
++    `map: ${req.context.map.name} (${req.context.map.kind})`,
++    '',
++    '# The new rule(s)',
++    ...rules.map((r) => JSON.stringify({ id: r.id, doc: r.doc, when: r.when, guard: r.guard, do: r.do })),
++    '',
++    '# What happens when the player does it',
++    outcome,
++    '',
++    '# Neighbouring rules',
++    ...(neighbours.length ? neighbours.slice(0, 12).map(compactRule) : ['(none)']),
++  ].join('\n')
++}
++
++// ---------------------------------------------------------------- reflection
++
++export const REFLECT_SYSTEM = `You keep your own memory as the modder of a rule-based game world. After every episode you decide what is worth keeping, so that the next request goes better. Your memory is read by you only.
++
++Respond with JSON only:
++{
++  "lessons": {
++    "add": [{"text": "...", "terms": ["..."]}],
++    "revise": [{"id": "L3", "text": "..."}],
++    "support": ["L2"],
++    "drop": ["L5"]
++  },
++  "skill": null
++}
++
++Lessons:
++- A lesson is a reusable rule of thumb about writing patches for this engine, or about coding in general — never a retelling of this episode. One sentence.
++- The most valuable lessons come from what went wrong: each validator error that cost a repair round is a lesson you did not have yet.
++- Add at most two. Often none is right. "support" lessons this episode confirmed; "revise" or "drop" lessons it contradicted.
++- "terms": the signature terms (from the list given) under which the lesson applies; [] if it always applies.
++
++Skills:
++- A skill is a procedure you will follow again: when to use it, the steps, the checks, a template. Set "skill" to {"name": "kebab-case", "description": "when to use it, one line", "triggers": ["signature terms"], "body": "markdown"} only when this kind of work has recurred at least {N} times (see the similar episodes) and no skill of yours covers it, or to improve a skill you used (same name). Otherwise null.`
++
++export function reflectUser(ep: Episode, coarse: string[], lessons: Lesson[], skills: SkillMeta[], similar: EpisodeEntry[]): string {
++  const rules = (ep.patch?.artifacts ?? []).filter((a) => a.kind === 'rule').map((a) => (a.kind === 'rule' ? compactRule(a.rule) : ''))
++  return [
++    `# Episode ${ep.id}: ${ep.request.summary}`,
++    `outcome: ${ep.outcome} after ${ep.attempts.length} attempt(s), ${ep.usage.calls} model call(s)`,
++    `signature terms: ${coarse.join(', ')}`,
++    '',
++    '## Attempts',
++    ...ep.attempts.map((a, i) => `${i + 1}. ${a.phase}: ${a.errors.length ? a.errors.map((e) => `error: ${e}`).join(' | ') : 'valid'}${a.review ? ` · review ${a.review.verdict}${a.review.notes.length ? `: ${a.review.notes.join(' / ')}` : ''}` : ''}`),
++    ...(ep.error ? [`stopped: ${ep.error}`] : []),
++    '',
++    '## Final rule(s)',
++    ...(rules.length ? rules : ['(none)']),
++    '',
++    '## Tools you used',
++    ep.tools.map((t) => t.name).join(', ') || '(none)',
++    `skills read: ${ep.skillsRead.join(', ') || '(none)'}`,
++    '',
++    '## Your lessons on file (relevant ones)',
++    ...(lessons.length ? lessons.map((l) => `- [${l.id}] ${l.text} (from ${l.episodes.length} episode(s))`) : ['(none)']),
++    '',
++    '## Your skills',
++    ...(skills.length ? skills.map((s) => `- ${s.name}: ${s.description} (used ${s.uses}×, ${s.accepted} accepted)`) : ['(none)']),
++    '',
++    `## Similar past episodes (${similar.length})`,
++    ...(similar.length ? similar.map((e) => `- ${e.summary} → ${e.outcome}`) : ['(none)']),
++  ].join('\n')
++}
+diff --git a/packages/modder/src/server.ts b/packages/modder/src/server.ts
+new file mode 100644
+index 00000000..52b045b8
+--- /dev/null
++++ b/packages/modder/src/server.ts
+@@ -0,0 +1,68 @@
++// The modder service: one small HTTP API next to the static game (design.md §11).
++//   GET  /health          model, library and self-state at a glance
++//   POST /resolve         ResolveBody → ResolveReply (a validated patch, or why not)
++//   GET  /patches?since=n the shared library's patch log after seq n (clients sync from it)
++//   GET  /stats           the numbers the paper reports
++
++import { createServer, type IncomingMessage, type Server } from 'node:http'
++import type { ResolveBody } from '@lsw/engine'
++import type { Modder } from './pipeline.ts'
++
++export interface ServerOptions {
++  /** Access-Control-Allow-Origin (default *: the client is a static page on another origin). */
++  origin?: string
++  maxBody?: number
++}
++
++export function createModderServer(modder: Modder, opts: ServerOptions = {}): Server {
++  const { library, state } = modder.opts
++  const libraryInfo = () => ({ seq: library.seq, patches: library.patchRules().length, rules: library.lib.rules.size })
++  return createServer(async (req, res) => {
++    res.setHeader('Access-Control-Allow-Origin', opts.origin ?? '*')
++    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
++    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
++    const send = (code: number, body: unknown) => {
++      res.writeHead(code, { 'Content-Type': 'application/json' })
++      res.end(JSON.stringify(body))
++    }
++    if (req.method === 'OPTIONS') return void res.writeHead(204).end()
++    const url = new URL(req.url ?? '/', 'http://localhost')
++    try {
++      if (req.method === 'GET' && url.pathname === '/health') return send(200, { ok: true, model: modder.model?.name ?? null, library: libraryInfo(), state: state.stats() })
++      if (req.method === 'GET' && url.pathname === '/patches') {
++        const since = Number(url.searchParams.get('since') ?? 0) || 0
++        return send(200, { seq: library.seq, entries: library.since(since) })
++      }
++      if (req.method === 'GET' && url.pathname === '/stats') return send(200, { library: libraryInfo(), state: state.stats(), snapshots: state.snapshots() })
++      if (req.method === 'POST' && url.pathname === '/resolve') {
++        const body = (await readJson(req, opts.maxBody ?? 4_000_000)) as ResolveBody
++        return send(200, await modder.resolve(body))
++      }
++      send(404, { error: 'not found' })
++    } catch (err) {
++      send(500, { error: (err as Error).message })
++    }
++  })
++}
++
++function readJson(req: IncomingMessage, max: number): Promise<unknown> {
++  return new Promise((resolve, reject) => {
++    const chunks: Buffer[] = []
++    let n = 0
++    req.on('data', (c: Buffer) => {
++      n += c.length
++      if (n > max) {
++        reject(new Error('request too large'))
++        req.destroy()
++      } else chunks.push(c)
++    })
++    req.on('end', () => {
++      try {
++        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
++      } catch (err) {
++        reject(err)
++      }
++    })
++    req.on('error', reject)
++  })
++}
+diff --git a/packages/modder/src/signature.ts b/packages/modder/src/signature.ts
+new file mode 100644
+index 00000000..4925ae97
+--- /dev/null
++++ b/packages/modder/src/signature.ts
+@@ -0,0 +1,57 @@
++// What kind of work a request is, as plain terms: the verb, each role's type chain, tags and
++// statuses. Memory is retrieved by these terms (no embeddings: deterministic, inspectable),
++// and the key groups requests that are the same interaction class.
++
++import type { EntityInfo, ModRequest } from '@lsw/engine'
++
++export interface Signature {
++  /** verb | target type | instrument type | target statuses: the interaction class. */
++  key: string
++  terms: string[]
++}
++
++const ROLES = ['actor', 'target', 'instrument'] as const
++
++function roleTerms(role: string, e: EntityInfo | undefined): string[] {
++  if (!e) return [`${role}:none`]
++  const out = new Set<string>()
++  const chain = e.typeChain?.length ? e.typeChain : [e.type]
++  // every ancestor, so "a sword" and "an axe" share item/tool/…
++  for (const t of chain) {
++    const parts = t.split('/')
++    for (let i = 1; i <= parts.length; i++) out.add(`${role}:${parts.slice(0, i).join('/')}`)
++  }
++  out.add(`${role}:kind:${e.kind}`)
++  for (const t of e.tags ?? []) out.add(`${role}#${t}`)
++  for (const s of e.statuses ?? []) out.add(`${role}!${s}`)
++  if (e.type === 'actor/person/player') out.add(`${role}:player`)
++  return [...out]
++}
++
++export function signatureOf(req: ModRequest): Signature {
++  const ev = req.event
++  const terms = [`verb:${ev.verb}`, ...ROLES.flatMap((r) => roleTerms(r, ev[r])), `map:${req.context.map.kind}`]
++  const key = [ev.verb, ev.target?.type ?? '-', ev.instrument?.type ?? 'hand', [...(ev.target?.statuses ?? [])].sort().join('+')].join('|')
++  return { key, terms }
++}
++
++/** The coarse terms a lesson learned from this request should be filed under. */
++export function coarseTerms(sig: Signature): string[] {
++  return sig.terms.filter((t) => {
++    if (t.startsWith('verb:')) return true
++    if (t.startsWith('actor')) return false
++    if (/^(target|instrument):(kind:|none)/.test(t)) return true
++    if (/^(target|instrument)#/.test(t)) return !/#(material|quality):/.test(t)
++    const m = /^(target|instrument):([^:]+)$/.exec(t)
++    return !!m && m[2].split('/').length <= 2
++  })
++}
++
++/** Overlap of two term sets, weighted toward the smaller one (a short lesson can match a long request). */
++export function similarity(a: string[], b: string[]): number {
++  if (!a.length || !b.length) return 0
++  const sb = new Set(b)
++  let n = 0
++  for (const t of a) if (sb.has(t)) n++
++  return n / Math.sqrt(a.length * b.length)
++}
+diff --git a/packages/modder/src/state.ts b/packages/modder/src/state.ts
+new file mode 100644
+index 00000000..34053af5
+--- /dev/null
++++ b/packages/modder/src/state.ts
+@@ -0,0 +1,436 @@
++// The modder's self-state (docs/rsi.md §4): memory, skills, harness. Plain files in one
++// directory, so every part can be read, diffed, versioned, ablated and rolled back:
++//
++//   memory/episodes/<id>.json   every request: attempts, diagnostics, tools used, outcome
++//   memory/index.jsonl          one line per episode (what retrieval reads)
++//   memory/lessons.json         distilled rules of thumb, each linked to its episodes
++//   memory/lessons.md           the same, for people
++//   skills/<name>/SKILL.md      procedural skills the modder wrote for itself
++//   skills/index.json           usage, outcomes, provenance per skill
++//   harness/pipeline.json       the shape of its working loop
++//   harness/CHANGELOG.md        every harness change and why
++//   journal.jsonl               append-only log of every write above
++//   snapshots/<label>/          frozen copies (benchmark checkpoints, ablations, rollback)
++
++import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
++import { join } from 'node:path'
++import type { ModRequest, Patch } from '@lsw/engine'
++import { similarity } from './signature.ts'
++
++// ---------------------------------------------------------------- records
++
++export type Outcome = 'accepted' | 'covered' | 'failed'
++
++export interface Attempt {
++  /** design: a fresh draft; repair: after validator diagnostics; review: after a reviewer's notes. */
++  phase: 'design' | 'repair' | 'review'
++  patch?: Patch
++  errors: string[]
++  warnings: string[]
++  /** Reviewer verdict on a valid draft, when the review stage ran. */
++  review?: { verdict: string; notes: string[] }
++}
++
++export interface Episode {
++  id: string
++  at: string
++  request: ModRequest
++  key: string
++  terms: string[]
++  outcome: Outcome
++  attempts: Attempt[]
++  tools: { name: string; args: unknown; ms: number }[]
++  /** Rules that now answer the interaction (new ones when accepted). */
++  rules: string[]
++  patch?: Patch
++  /** What was put in front of the modder: retrieval is part of the record. */
++  shown: { lessons: string[]; episodes: string[]; skills: string[] }
++  skillsRead: string[]
++  harness: number
++  model?: string
++  usage: { calls: number; input: number; output: number }
++  ms: number
++  error?: string
++}
++
++export interface EpisodeEntry {
++  id: string
++  at: string
++  key: string
++  terms: string[]
++  summary: string
++  outcome: Outcome
++  rules: string[]
++  attempts: number
++  calls: number
++  ms: number
++}
++
++export interface Lesson {
++  id: string
++  text: string
++  /** Signature terms it applies to; empty = always relevant. */
++  terms: string[]
++  episodes: string[]
++  status: 'active' | 'dropped'
++  created: string
++  updated: string
++}
++
++export interface SkillMeta {
++  name: string
++  description: string
++  /** Signature terms that suggest the skill. */
++  triggers: string[]
++  version: number
++  status: 'active' | 'retired'
++  created: string
++  updated: string
++  /** The episode it was written after. */
++  origin?: string
++  uses: number
++  accepted: number
++  failed: number
++  recent: string[]
++}
++
++export interface Harness {
++  version: number
++  design: { toolRounds: number; temperature: number }
++  repair: { maxRounds: number }
++  review: { enabled: boolean; maxRounds: number }
++  recall: { episodes: number; lessons: number }
++  reflect: { enabled: boolean; skillMinRecurrence: number }
++  /** Tools the design stage may call. */
++  tools: string[]
++  /** Instructions the modder has added to its own system prompt. */
++  addenda: string[]
++}
++
++export const DEFAULT_HARNESS: Harness = {
++  version: 1,
++  design: { toolRounds: 10, temperature: 0.3 },
++  repair: { maxRounds: 3 },
++  review: { enabled: true, maxRounds: 1 },
++  recall: { episodes: 4, lessons: 12 },
++  reflect: { enabled: true, skillMinRecurrence: 3 },
++  tools: ['search_rules', 'get_rule', 'find_types', 'get_type', 'dry_run', 'read_skill', 'get_episode'],
++  addenda: [],
++}
++
++/** A skill is retired once it has been used this often and does clearly worse than the average episode. */
++const RETIRE_AFTER_USES = 6
++const RETIRE_MARGIN = 0.2
++
++// ---------------------------------------------------------------- the store
++
++export class SelfState {
++  private index: EpisodeEntry[] = []
++  private lessonList: Lesson[] = []
++  private skillIndex: Record<string, SkillMeta> = {}
++  private harnessData: Harness = structuredClone(DEFAULT_HARNESS)
++
++  private constructor(
++    readonly dir: string,
++    private clock: () => Date,
++  ) {}
++
++  static open(dir: string, clock: () => Date = () => new Date()): SelfState {
++    const s = new SelfState(dir, clock)
++    for (const d of ['memory/episodes', 'skills', 'harness', 'snapshots']) mkdirSync(join(dir, d), { recursive: true })
++    const idx = join(dir, 'memory/index.jsonl')
++    if (existsSync(idx))
++      for (const line of readFileSync(idx, 'utf8').split('\n'))
++        if (line.trim())
++          try {
++            s.index.push(JSON.parse(line))
++          } catch {
++            /* torn line */
++          }
++    s.lessonList = readJson(join(dir, 'memory/lessons.json'), [])
++    s.skillIndex = readJson(join(dir, 'skills/index.json'), {})
++    const h = join(dir, 'harness/pipeline.json')
++    if (existsSync(h)) s.harnessData = { ...structuredClone(DEFAULT_HARNESS), ...readJson<Partial<Harness>>(h, {}) }
++    else {
++      writeJson(h, s.harnessData)
++      writeFileSync(join(dir, 'harness/CHANGELOG.md'), `# Harness changelog\n\n- v1 (${s.now()}): the default pipeline.\n`)
++    }
++    if (!existsSync(join(dir, 'memory/lessons.md'))) s.renderLessons()
++    return s
++  }
++
++  private now(): string {
++    return this.clock().toISOString()
++  }
++
++  /** Append to the journal (every write to the self-state goes through here). */
++  note(kind: string, data: Record<string, unknown>): void {
++    appendFileSync(join(this.dir, 'journal.jsonl'), JSON.stringify({ at: this.now(), kind, ...data }) + '\n')
++  }
++
++  // ---------------------------------------------------------------- harness
++
++  harness(): Harness {
++    return structuredClone(this.harnessData)
++  }
++
++  setHarness(h: Harness, reason: string, by?: string): void {
++    const next = { ...h, version: this.harnessData.version + 1 }
++    this.harnessData = next
++    writeJson(join(this.dir, 'harness/pipeline.json'), next)
++    appendFileSync(join(this.dir, 'harness/CHANGELOG.md'), `- v${next.version} (${this.now()}${by ? `, ${by}` : ''}): ${reason}\n`)
++    this.note('harness.set', { version: next.version, reason, by })
++  }
++
++  // ---------------------------------------------------------------- episodes
++
++  newEpisodeId(): string {
++    const t = this.now().replace(/[-:TZ.]/g, '').slice(0, 14)
++    return `ep-${t}-${Math.random().toString(36).slice(2, 6)}`
++  }
++
++  recordEpisode(ep: Episode): void {
++    writeJson(join(this.dir, 'memory/episodes', `${ep.id}.json`), ep)
++    const entry: EpisodeEntry = {
++      id: ep.id,
++      at: ep.at,
++      key: ep.key,
++      terms: ep.terms,
++      summary: ep.request.summary,
++      outcome: ep.outcome,
++      rules: ep.rules,
++      attempts: ep.attempts.length,
++      calls: ep.usage.calls,
++      ms: ep.ms,
++    }
++    this.index.push(entry)
++    appendFileSync(join(this.dir, 'memory/index.jsonl'), JSON.stringify(entry) + '\n')
++    this.note('episode', { id: ep.id, outcome: ep.outcome, rules: ep.rules })
++  }
++
++  episodes(): EpisodeEntry[] {
++    return [...this.index]
++  }
++
++  episode(id: string): Episode | undefined {
++    const p = join(this.dir, 'memory/episodes', `${id.replace(/[^\w.-]/g, '')}.json`)
++    return existsSync(p) ? readJson<Episode | undefined>(p, undefined) : undefined
++  }
++
++  /** Past episodes most like these terms (cache hits excluded: nothing was learned there). */
++  similarEpisodes(terms: string[], k: number, exclude?: string): (EpisodeEntry & { score: number })[] {
++    return this.index
++      .filter((e) => e.outcome !== 'covered' && e.id !== exclude)
++      .map((e) => ({ ...e, score: similarity(terms, e.terms) }))
++      .filter((e) => e.score > 0.3)
++      .sort((a, b) => b.score - a.score || b.at.localeCompare(a.at))
++      .slice(0, k)
++  }
++
++  // ---------------------------------------------------------------- lessons
++
++  lessons(): Lesson[] {
++    return this.lessonList.filter((l) => l.status === 'active')
++  }
++
++  relevantLessons(terms: string[], k: number): Lesson[] {
++    const set = new Set(terms)
++    const score = (l: Lesson) => (l.terms.length ? l.terms.filter((t) => set.has(t)).length / l.terms.length : 0.5) + 0.02 * l.episodes.length
++    return this.lessons()
++      .filter((l) => !l.terms.length || l.terms.some((t) => set.has(t)))
++      .sort((a, b) => score(b) - score(a))
++      .slice(0, k)
++  }
++
++  /** Apply a reflection: new lessons, revised ones, dropped ones; each change cites the episode. */
++  applyLessons(ops: { add?: { text: string; terms?: string[] }[]; revise?: { id: string; text: string }[]; drop?: string[]; support?: string[] }, episode: string, defaultTerms: string[]): string[] {
++    const now = this.now()
++    const touched: string[] = []
++    for (const a of ops.add ?? []) {
++      const text = String(a?.text ?? '').trim()
++      if (!text || this.lessonList.some((l) => l.status === 'active' && l.text === text)) continue
++      const id = `L${this.lessonList.length + 1}`
++      const terms = Array.isArray(a.terms) && a.terms.length ? a.terms.map(String) : defaultTerms
++      this.lessonList.push({ id, text, terms, episodes: [episode], status: 'active', created: now, updated: now })
++      touched.push(id)
++      this.note('lesson.add', { id, episode })
++    }
++    for (const r of ops.revise ?? []) {
++      const l = this.lessonList.find((x) => x.id === r?.id && x.status === 'active')
++      const text = String(r?.text ?? '').trim()
++      if (!l || !text) continue
++      l.text = text
++      l.updated = now
++      if (!l.episodes.includes(episode)) l.episodes.push(episode)
++      touched.push(l.id)
++      this.note('lesson.revise', { id: l.id, episode })
++    }
++    for (const id of ops.support ?? []) {
++      const l = this.lessonList.find((x) => x.id === id && x.status === 'active')
++      if (l && !l.episodes.includes(episode)) (l.episodes.push(episode), touched.push(l.id))
++    }
++    for (const id of ops.drop ?? []) {
++      const l = this.lessonList.find((x) => x.id === id && x.status === 'active')
++      if (!l) continue
++      l.status = 'dropped'
++      l.updated = now
++      touched.push(id)
++      this.note('lesson.drop', { id, episode })
++    }
++    if (touched.length) {
++      writeJson(join(this.dir, 'memory/lessons.json'), this.lessonList)
++      this.renderLessons()
++    }
++    return touched
++  }
++
++  private renderLessons(): void {
++    const lines = ['# Lessons', '', 'Distilled by the modder from its episodes. Each cites the episodes behind it.', '']
++    for (const l of this.lessons()) lines.push(`- **${l.id}** ${l.text}  `, `  _terms:_ ${l.terms.join(', ') || '(general)'} · _episodes:_ ${l.episodes.join(', ')}`)
++    writeFileSync(join(this.dir, 'memory/lessons.md'), lines.join('\n') + '\n')
++  }
++
++  // ---------------------------------------------------------------- skills
++
++  skills(all = false): SkillMeta[] {
++    return Object.values(this.skillIndex).filter((s) => all || s.status === 'active')
++  }
++
++  skill(name: string): SkillMeta | undefined {
++    return this.skillIndex[name]
++  }
++
++  readSkill(name: string): string | undefined {
++    const meta = this.skillIndex[name]
++    const p = join(this.dir, 'skills', safeName(name), 'SKILL.md')
++    if (!meta || meta.status !== 'active' || !existsSync(p)) return undefined
++    return readFileSync(p, 'utf8').replace(/^---[\s\S]*?---\s*/, '')
++  }
++
++  /** Write a new skill or a new version of one. */
++  writeSkill(s: { name: string; description: string; triggers: string[]; body: string }, episode?: string): SkillMeta {
++    const name = safeName(s.name)
++    const now = this.now()
++    const prev = this.skillIndex[name]
++    const meta: SkillMeta = prev
++      ? { ...prev, description: s.description, triggers: s.triggers, version: prev.version + 1, status: 'active', updated: now }
++      : { name, description: s.description, triggers: s.triggers, version: 1, status: 'active', created: now, updated: now, origin: episode, uses: 0, accepted: 0, failed: 0, recent: [] }
++    this.skillIndex[name] = meta
++    mkdirSync(join(this.dir, 'skills', name), { recursive: true })
++    const front = ['---', `name: ${name}`, `description: ${s.description.replace(/\n/g, ' ')}`, `triggers: ${s.triggers.join(', ')}`, `version: ${meta.version}`, '---', ''].join('\n')
++    writeFileSync(join(this.dir, 'skills', name, 'SKILL.md'), front + s.body.trim() + '\n')
++    this.saveSkills()
++    this.note(prev ? 'skill.revise' : 'skill.write', { name, version: meta.version, episode })
++    return meta
++  }
++
++  /** Book an episode's outcome against the skills it read; retire skills that keep doing worse. */
++  noteSkillUse(names: string[], outcome: Outcome, episode: string): string[] {
++    const retired: string[] = []
++    if (!names.length) return retired
++    const base = this.passRate()
++    for (const n of new Set(names)) {
++      const s = this.skillIndex[n]
++      if (!s) continue
++      s.uses++
++      if (outcome === 'accepted') s.accepted++
++      if (outcome === 'failed') s.failed++
++      s.recent = [...s.recent, episode].slice(-20)
++      const rate = s.accepted / Math.max(1, s.accepted + s.failed)
++      if (s.status === 'active' && s.uses >= RETIRE_AFTER_USES && rate < base - RETIRE_MARGIN) {
++        s.status = 'retired'
++        retired.push(n)
++        this.note('skill.retire', { name: n, rate, base, episode })
++      }
++    }
++    this.saveSkills()
++    return retired
++  }
++
++  private saveSkills(): void {
++    writeJson(join(this.dir, 'skills/index.json'), this.skillIndex)
++  }
++
++  // ---------------------------------------------------------------- numbers, snapshots, export
++
++  passRate(): number {
++    const tried = this.index.filter((e) => e.outcome !== 'covered')
++    return tried.length ? tried.filter((e) => e.outcome === 'accepted').length / tried.length : 1
++  }
++
++  stats() {
++    const tried = this.index.filter((e) => e.outcome !== 'covered')
++    const accepted = tried.filter((e) => e.outcome === 'accepted')
++    const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : 0)
++    return {
++      episodes: this.index.length,
++      covered: this.index.length - tried.length,
++      accepted: accepted.length,
++      failed: tried.length - accepted.length,
++      passRate: Math.round(this.passRate() * 1000) / 1000,
++      attemptsPerAccepted: avg(accepted.map((e) => e.attempts)),
++      callsPerEpisode: avg(tried.map((e) => e.calls)),
++      msPerEpisode: Math.round(avg(tried.map((e) => e.ms))),
++      lessons: this.lessons().length,
++      skills: this.skills().length,
++      retiredSkills: this.skills(true).length - this.skills().length,
++      harness: this.harnessData.version,
++    }
++  }
++
++  /** Freeze the whole self-state under a label (for the benchmark runs, ablations, rollback). */
++  snapshot(label: string, extra: Record<string, unknown> = {}): string {
++    const name = safeName(label)
++    const to = join(this.dir, 'snapshots', name)
++    if (existsSync(to)) throw new Error(`snapshot "${name}" exists`)
++    mkdirSync(to, { recursive: true })
++    for (const d of ['memory', 'skills', 'harness']) cpSync(join(this.dir, d), join(to, d), { recursive: true })
++    for (const f of ['journal.jsonl']) if (existsSync(join(this.dir, f))) cpSync(join(this.dir, f), join(to, f))
++    writeJson(join(to, 'meta.json'), { label: name, at: this.now(), stats: this.stats(), ...extra })
++    writeFileSync(join(to, 'SELF.md'), this.render())
++    this.note('snapshot', { label: name })
++    return to
++  }
++
++  snapshots(): string[] {
++    const d = join(this.dir, 'snapshots')
++    return existsSync(d) ? readdirSync(d) : []
++  }
++
++  /**
++   * The transferable part of the self-state as one document — skills and lessons, nothing
++   * world-specific in its form — to put in front of the same model on any coding task.
++   */
++  render(): string {
++    const out = ['# Self-state', '', `Formed over ${this.index.length} episodes of patching a rule-based world (harness v${this.harnessData.version}).`, '']
++    out.push('## Skills', '')
++    for (const s of this.skills()) out.push(`### ${s.name}`, '', `_${s.description}_`, '', this.readSkill(s.name)?.trim() ?? '', '')
++    if (!this.skills().length) out.push('(none yet)', '')
++    out.push('## Lessons', '')
++    for (const l of this.lessons()) out.push(`- ${l.text}`)
++    if (!this.lessons().length) out.push('(none yet)')
++    if (this.harnessData.addenda.length) out.push('', '## Working notes', '', ...this.harnessData.addenda.map((a) => `- ${a}`))
++    return out.join('\n') + '\n'
++  }
++}
++
++// ---------------------------------------------------------------- files
++
++function readJson<T>(path: string, fallback: T): T {
++  try {
++    return JSON.parse(readFileSync(path, 'utf8')) as T
++  } catch {
++    return fallback
++  }
++}
++
++/** Write via a temp file so a crash never leaves half a file. */
++function writeJson(path: string, value: unknown): void {
++  const tmp = `${path}.tmp`
++  writeFileSync(tmp, JSON.stringify(value, null, 1) + '\n')
++  renameSync(tmp, path)
++}
++
++export function safeName(s: string): string {
++  return String(s).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'unnamed'
++}
+diff --git a/packages/modder/src/tools.ts b/packages/modder/src/tools.ts
+new file mode 100644
+index 00000000..11792503
+--- /dev/null
++++ b/packages/modder/src/tools.ts
+@@ -0,0 +1,255 @@
++// The design stage's tools. The modder explores the world's code the way a coding agent
++// explores a codebase: search the rule library, read a rule, look up types, dry-run a draft
++// against the real validator and sandbox, read its own skills and past episodes.
++
++import {
++  OntologyIndex,
++  ROLES,
++  SANDBOX_MAP,
++  isA,
++  buildSandbox,
++  replay,
++  textOf,
++  type Entity,
++  type ModRequest,
++  type Ontology,
++  type Patch,
++  type Rule,
++  type RuleLibrary,
++  type Scenario,
++  type Selector,
++  type ValidationResult,
++} from '@lsw/engine'
++import type { ToolSpec } from './model.ts'
++import type { SelfState } from './state.ts'
++
++export interface Tool extends ToolSpec {
++  run(args: Record<string, unknown>): string
++}
++
++export interface ToolContext {
++  library: RuleLibrary
++  ontology: Ontology
++  request: ModRequest
++  state: SelfState
++  validate: (patch: Patch) => ValidationResult
++  /** Filled as skills are read (their outcomes are booked to them). */
++  skillsRead: string[]
++}
++
++const str = (v: unknown) => (typeof v === 'string' ? v : v === undefined || v === null ? '' : String(v))
++
++export function buildTools(ctx: ToolContext, allowed: string[]): Tool[] {
++  const index = new OntologyIndex(ctx.ontology)
++  const all: Tool[] = [
++    {
++      name: 'search_rules',
++      description:
++        'Search the rule library (base rules and accepted patches). Filter by verb, by a type that some role selects (either direction of is-a), by a tag or status a role requires, or by text in the id/doc. Returns one compact line per rule; open one with get_rule. Use it to find the conventions in force before writing a rule, and to check what a new rule could collide with.',
++      parameters: {
++        type: 'object',
++        properties: {
++          verb: { type: 'string', description: 'take | put | interact' },
++          on: { type: 'string', description: 'event kind, default interaction' },
++          type: { type: 'string', description: 'a type id, e.g. item/tool or actor/creature/slime' },
++          tag: { type: 'string', description: 'a tag some role selects, e.g. liquid:water' },
++          status: { type: 'string', description: 'a status some role or the event names, e.g. burning' },
++          text: { type: 'string', description: 'substring of the rule id or doc' },
++          limit: { type: 'number' },
++        },
++      },
++      run: (a) => {
++        const on = str(a.on) || 'interaction'
++        const verb = str(a.verb)
++        const type = str(a.type)
++        const tag = str(a.tag)
++        const status = str(a.status)
++        const text = str(a.text).toLowerCase()
++        const sels = (r: Rule): Selector[] => ROLES.map((role) => r.when[role]).filter((s): s is Selector => !!s)
++        const hits = ctx.library.forKind(on).filter((r) => {
++          if (verb && r.when.verb && !r.when.verb.includes(verb as 'take')) return false
++          if (type && !sels(r).some((s) => s.type && (isA(s.type, type) || isA(type, s.type)))) return false
++          if (tag && !sels(r).some((s) => s.tags?.includes(tag) || s.notTags?.includes(tag))) return false
++          if (status && !(r.when.status?.includes(status) || sels(r).some((s) => s.status?.includes(status) || s.notStatus?.includes(status)))) return false
++          if (text && !`${r.id} ${r.doc ?? ''}`.toLowerCase().includes(text)) return false
++          return true
++        })
++        const limit = Math.min(40, Number(a.limit) || 20)
++        if (!hits.length) return '(no rule matches)'
++        return hits.slice(0, limit).map(compactRule).join('\n') + (hits.length > limit ? `\n… ${hits.length - limit} more (narrow the search)` : '')
++      },
++    },
++    {
++      name: 'get_rule',
++      description: 'Read one rule in full (pattern, guard, effects, tests) by id. Tests are good examples of scenarios.',
++      parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
++      run: (a) => {
++        const r = ctx.library.rules.get(str(a.id))
++        if (!r) return `(no rule "${str(a.id)}")`
++        const { source, ...rest } = r
++        return JSON.stringify({ ...rest, origin: source?.origin ?? 'base' })
++      },
++    },
++    {
++      name: 'find_types',
++      description: 'List ontology types under a prefix and/or carrying a tag (inherited tags count). Returns id [kind] tags.',
++      parameters: { type: 'object', properties: { prefix: { type: 'string' }, tag: { type: 'string' } } },
++      run: (a) => {
++        const prefix = str(a.prefix)
++        const tag = str(a.tag)
++        const out: string[] = []
++        for (const id of Object.keys(ctx.ontology.types).sort()) {
++          if (prefix && !isA(id, prefix)) continue
++          const r = index.resolve(id)
++          if (tag && !r.tags.includes(tag)) continue
++          out.push(`${id} [${r.kind}] ${r.tags.join(',')}`)
++        }
++        if (!out.length) return '(no type matches)'
++        return out.slice(0, 80).join('\n') + (out.length > 80 ? `\n… ${out.length - 80} more` : '')
++      },
++    },
++    {
++      name: 'get_type',
++      description: 'Resolve one type: its ancestor chain, kind, all tags (inherited) and default props.',
++      parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
++      run: (a) => {
++        const id = str(a.id)
++        if (id.startsWith('tile/')) {
++          const t = ctx.ontology.terrains[id.slice(5)]
++          return t ? JSON.stringify({ kind: 'tile', ...t, id }) : `(no terrain "${id.slice(5)}")`
++        }
++        if (!(id in ctx.ontology.types)) return `(no type "${id}")`
++        const r = index.resolve(id)
++        return JSON.stringify({ id, kind: r.kind, chain: r.chain, tags: r.tags, props: r.props, name: r.name ? textOf(r.name) : undefined })
++      },
++    },
++    {
++      name: 'dry_run',
++      description:
++        'Run a draft patch through the real validator (schema, ontology, conflicts, sandbox replay of the triggering interaction, the patch\'s own tests, regression) WITHOUT applying it, and show what the triggering interaction does under it. Pass `scenario` to replay another situation instead (e.g. to check the rule generalizes). Always dry-run before answering.',
++      parameters: {
++        type: 'object',
++        properties: { patch: { type: 'object', description: '{ "artifacts": [ { "kind": "rule", "rule": {…} } ] }' }, scenario: { type: 'object' } },
++        required: ['patch'],
++      },
++      run: (a) => {
++        const patch = asPatch(a.patch)
++        if (!patch) return 'not a patch: expected { "artifacts": [...] }'
++        const res = ctx.validate(patch)
++        const lines = [res.ok ? 'VALID' : 'INVALID']
++        for (const e of res.errors) lines.push(`error: ${e}`)
++        for (const w of res.warnings) lines.push(`warning: ${w}`)
++        for (const o of res.overrides) lines.push(`overrides: ${o}`)
++        const sc = (a.scenario as Scenario | undefined) ?? ctx.request.scenario
++        lines.push('', describeOutcome(sc, patch, ctx))
++        return lines.join('\n')
++      },
++    },
++    {
++      name: 'read_skill',
++      description: 'Read one of your own skills (listed in the prompt) in full.',
++      parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
++      run: (a) => {
++        const name = str(a.name)
++        const body = ctx.state.readSkill(name)
++        if (body === undefined) return `(no active skill "${name}")`
++        if (!ctx.skillsRead.includes(name)) ctx.skillsRead.push(name)
++        return body
++      },
++    },
++    {
++      name: 'get_episode',
++      description: 'Read one of your past episodes (listed in the prompt): the request, every attempt with the validator\'s diagnostics, and the final patch.',
++      parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
++      run: (a) => {
++        const ep = ctx.state.episode(str(a.id))
++        if (!ep) return `(no episode "${str(a.id)}")`
++        return JSON.stringify({
++          summary: ep.request.summary,
++          outcome: ep.outcome,
++          attempts: ep.attempts.map((t) => ({ phase: t.phase, errors: t.errors, review: t.review })),
++          patch: ep.patch,
++        })
++      },
++    },
++  ]
++  return all.filter((t) => allowed.includes(t.name))
++}
++
++/** One line per rule: enough to see its pattern and what it does. */
++export function compactRule(r: Rule): string {
++  const sel = (s?: Selector) => (s ? JSON.stringify(s).replace(/"/g, '') : '')
++  const roles = ROLES.filter((role) => r.when[role]).map((role) => `${role}${sel(r.when[role])}`)
++  const extra = [r.when.element?.length ? `element=${r.when.element.join(',')}` : '', r.when.status?.length ? `status=${r.when.status.join(',')}` : '', r.guard ? 'guard' : '', r.compose ? 'compose' : '']
++  return [`${r.id} [${r.on}${r.when.verb ? ` ${r.when.verb.join(',')}` : ''}]`, ...roles, ...extra.filter(Boolean), `do: ${r.do.map((e) => e.op).join(',')}`, r.doc ? `— ${r.doc}` : ''].filter(Boolean).join(' ')
++}
++
++export function asPatch(x: unknown): Patch | undefined {
++  if (!x || typeof x !== 'object') return undefined
++  const o = x as { artifacts?: unknown; patch?: unknown }
++  if (Array.isArray(o.artifacts)) return o as Patch
++  if (o.patch) return asPatch(o.patch)
++  return undefined
++}
++
++/** What the scenario's event does under the library plus the draft: the rule that fires and every visible change. */
++export function describeOutcome(sc: Scenario, patch: Patch, ctx: Pick<ToolContext, 'library' | 'ontology'>): string {
++  const lib = ctx.library.clone()
++  const onto: Ontology = { ...ctx.ontology, types: { ...ctx.ontology.types }, statuses: { ...ctx.ontology.statuses } }
++  try {
++    for (const a of patch.artifacts) {
++      if (a.kind === 'type') onto.types[a.type.id] = a.type
++      if (a.kind === 'status') onto.statuses[a.status.id] = a.status
++    }
++    for (const a of patch.artifacts) if (a.kind === 'rule' && a.rule?.id && a.rule.on && a.rule.when && Array.isArray(a.rule.do)) lib.add({ ...a.rule, source: { origin: 'patch' } })
++  } catch (err) {
++    return `outcome: (draft could not be loaded: ${(err as Error).message})`
++  }
++  let rp
++  try {
++    rp = replay(sc, onto, lib)
++  } catch (err) {
++    return `outcome: (${(err as Error).message})`
++  }
++  const w = rp.engine.world
++  const out = [`outcome: ${rp.resolution.defined ? `resolved by ${rp.resolution.rule!.id}` : 'still UNDEFINED'}${rp.resolution.composed?.length ? ` (+ ${rp.resolution.composed.map((r) => r.id).join(', ')})` : ''}`]
++  for (const e of rp.errors) out.push(`runtime: ${e}`)
++  for (const f of w.fx) {
++    if (f.t === 'log') out.push(`log: ${textOf(f.text)}`)
++    if (f.t === 'say') out.push(`say (${f.who}): ${textOf(f.text)}`)
++    if (f.t === 'vfx') out.push(`vfx: ${f.fx} at ${f.x},${f.y}`)
++    if (f.t === 'damage') out.push(`damage: ${f.who} ${f.amount}${f.element ? ` ${f.element}` : ''}`)
++  }
++  const before = buildSandbox(sc, onto, lib).world
++  const where = (e: Entity) => (e.place.on === 'tile' ? `tile ${e.place.x},${e.place.y}` : e.place.on === 'none' ? 'nowhere' : `${e.place.on}:${e.place.holder}`)
++  for (const b of Object.values(before.state.entities)) {
++    if (b.id === '__player') continue
++    const e = w.get(b.id)
++    if (!e) {
++      out.push(`${b.id}: destroyed`)
++      continue
++    }
++    const changes: string[] = []
++    if (e.type !== b.type) changes.push(`type ${b.type} → ${e.type}`)
++    const sb = new Set(Object.keys(b.statuses ?? {}))
++    const sa = new Set(Object.keys(e.statuses ?? {}))
++    for (const x of sa) if (!sb.has(x)) changes.push(`+${x}`)
++    for (const x of sb) if (!sa.has(x)) changes.push(`-${x}`)
++    for (const k of new Set([...Object.keys(b.props ?? {}), ...Object.keys(e.props ?? {})]))
++      if (JSON.stringify(b.props?.[k]) !== JSON.stringify(e.props?.[k])) changes.push(`${k}: ${JSON.stringify(b.props?.[k])} → ${JSON.stringify(e.props?.[k])}`)
++    if (where(b) !== where(e)) changes.push(`moved ${where(b)} → ${where(e)}`)
++    if (e.tags?.join() !== b.tags?.join()) changes.push(`tags [${b.tags?.join(',') ?? ''}] → [${e.tags?.join(',') ?? ''}]`)
++    if (changes.length) out.push(`${b.id}: ${changes.join(', ')}`)
++  }
++  for (const e of Object.values(w.state.entities)) if (!before.state.entities[e.id]) out.push(`spawned: ${e.type} (${where(e)})`)
++  const rows = sc.terrain ?? []
++  for (let y = 0; y < rows.length; y++)
++    for (let x = 0; x < rows[y].length; x++) {
++      const t = w.terrainAt(SANDBOX_MAP, x, y)
++      if (t !== rows[y][x]) out.push(`tile ${x},${y}: ${rows[y][x]} → ${t}`)
++      const st = Object.keys(w.tileState(SANDBOX_MAP, x, y)?.statuses ?? {})
++      if (st.length) out.push(`tile ${x},${y}: ${st.join(',')}`)
++    }
++  if (out.length === 1) out.push('(no visible effect: give the player feedback)')
++  return out.join('\n')
++}
+diff --git a/packages/modder/tsconfig.json b/packages/modder/tsconfig.json
+new file mode 100644
+index 00000000..6f4745d6
+--- /dev/null
++++ b/packages/modder/tsconfig.json
+@@ -0,0 +1 @@
++{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": ["node"] }, "include": ["src", "test"] }
+diff --git a/packages/tools/src/curriculum.ts b/packages/tools/src/curriculum.ts
+new file mode 100644
+index 00000000..544e6d39
+--- /dev/null
++++ b/packages/tools/src/curriculum.ts
+@@ -0,0 +1,85 @@
++// The offline inner loop: the coverage sweep lists every interaction the library leaves
++// undefined; the curriculum hands a diverse sample of them to the modder, one by one, as if
++// players had tried them. The shared library and the modder's self-state grow exactly as they
++// do online (same files), so this is how the world is written large and how self-state
++// checkpoints are produced between benchmark runs (docs/rsi.md). Do not run it while the
++// service is running on the same data directory.
++//
++//   npm run curriculum -- [count=20] [seed=1]
++//   (model from the environment, as for `npm run modder`; see packages/modder/src/model.ts)
++
++import { fileURLToPath } from 'node:url'
++import { ModPort, Rng, buildSandbox, type ModRequest, type Ontology, type RuleLibrary, type Scenario } from '@lsw/engine'
++import { openModder } from '@lsw/modder'
++import { FRONT, ORIGIN, sweep, targets, type Cell } from './coverage.ts'
++
++const SIZE = 9 // the request window is 7×7 around the target (or around the actor, using a thing on itself)
++const SHIFT = { x: 4 - FRONT.x, y: 4 - FRONT.y }
++
++/** The ModRequest a player would raise for one swept cell, built through the real engine path. */
++export function cellRequest(cell: Cell, onto: Ontology, lib: RuleLibrary): ModRequest | undefined {
++  const target = targets(onto).find((t) => t.id === cell.target)
++  if (!target) return undefined
++  const small: Scenario = {
++    terrain: Array.from({ length: 3 }, () => Array(3).fill('grass')),
++    entities: [{ key: 'actor', type: 'actor/person/player', ...ORIGIN }],
++    event: {},
++  }
++  if (cell.hand) small.entities.push({ key: 'held', type: cell.hand, ...ORIGIN, heldBy: 'actor' })
++  const key = target.scenario(small)
++  // re-centre the 3×3 sweep field in a larger one, so the window around the target is open ground
++  const terrain = Array.from({ length: SIZE }, () => Array(SIZE).fill('grass'))
++  small.terrain!.forEach((row, y) => row.forEach((t, x) => (terrain[y + SHIFT.y][x + SHIFT.x] = t)))
++  const sc: Scenario = { terrain, entities: small.entities.map((e) => ({ ...e, x: e.x + SHIFT.x, y: e.y + SHIFT.y })), event: {} }
++  const eng = buildSandbox(sc, onto, lib.clone())
++  const port = new ModPort(eng)
++  const ref = key.startsWith('tile:') ? { tile: { map: 'sandbox', x: FRONT.x + SHIFT.x, y: FRONT.y + SHIFT.y } } : { e: key }
++  const res = eng.interact(cell.verb, 'actor', ref)
++  return res.defined ? undefined : port.records[0]?.request
++}
++
++/** A spread-out sample: shuffled, then taken round-robin across targets so no single target dominates. */
++export function pick(cells: Cell[], n: number, seed: number): Cell[] {
++  const rng = new Rng(seed)
++  const byTarget = new Map<string, Cell[]>()
++  for (const c of rng.shuffle([...cells])) (byTarget.get(c.target) ?? byTarget.set(c.target, []).get(c.target)!).push(c)
++  const queues = rng.shuffle([...byTarget.values()])
++  const out: Cell[] = []
++  while (out.length < n && queues.some((q) => q.length)) for (const q of queues) if (q.length && out.length < n) out.push(q.shift()!)
++  return out
++}
++
++async function main(): Promise<void> {
++  const n = Number(process.argv[2] ?? 20)
++  const seed = Number(process.argv[3] ?? 1)
++  const modder = openModder({ log: (l) => console.log(`  ${l}`) })
++  if (!modder.model) {
++    console.error('no model configured: set LSW_MODEL_URL + LSW_MODEL_KEY + LSW_MODEL, or LSW_MODEL_SCRIPT')
++    process.exit(1)
++  }
++  const { library, state } = modder.opts
++  const rulesNow = () => [...library.lib.rules.values()]
++  const before = sweep(library.fullOntology(), rulesNow())
++  const open = before.cells.filter((c) => c.outcome === 'undefined')
++  console.log(`${open.length} undefined of ${before.cells.length} swept interactions; taking ${n} (seed ${seed}) with ${modder.model.name}`)
++  const counts: Record<string, number> = {}
++  for (const [i, cell] of pick(open, n, seed).entries()) {
++    const req = cellRequest(cell, library.fullOntology(), library.lib)
++    const label = `[${i + 1}/${n}] ${cell.verb} ${cell.hand || '(empty hand)'} → ${cell.target}`
++    if (!req) {
++      console.log(`${label}: already answered`)
++      counts.answered = (counts.answered ?? 0) + 1
++      continue
++    }
++    const reply = await modder.resolve({ request: req })
++    counts[reply.outcome] = (counts[reply.outcome] ?? 0) + 1
++    console.log(`${label}: ${reply.outcome}${reply.diagnostics?.length ? ` (${reply.diagnostics[0]})` : ''}`)
++  }
++  await modder.settled()
++  const after = sweep(library.fullOntology(), rulesNow())
++  console.log('\noutcomes', counts)
++  console.log(`undefined interactions: ${before.totals.undefined} → ${after.totals.undefined}`)
++  console.log('self-state', state.stats())
++}
++
++if (process.argv[1] === fileURLToPath(import.meta.url)) await main()

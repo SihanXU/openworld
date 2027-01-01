@@ -1,0 +1,48 @@
+{
+ "split": "crop",
+ "crop": "blueberry",
+ "name": {
+  "en": "Blueberries",
+  "zh": "蓝莓"
+ },
+ "seed": "item/seed/blueberry",
+ "produce": "item/food/blueberry",
+ "plant": "fixture/crop/blueberry",
+ "perennial": true,
+ "waterings": [
+  2,
+  2
+ ],
+ "hours": [
+  6,
+  10
+ ],
+ "harvest": {
+  "produce": [
+   2,
+   2
+  ],
+  "seeds": [
+   2,
+   2
+  ]
+ },
+ "food": [
+  1,
+  2
+ ],
+ "worth": {
+  "perHour": [
+   0.75,
+   5.5
+  ],
+  "seed": [
+   0.8,
+   6.4
+  ]
+ },
+ "tools": {
+  "water": "item/vessel/bucket/water",
+  "sickle": "item/tool/sickle"
+ }
+}

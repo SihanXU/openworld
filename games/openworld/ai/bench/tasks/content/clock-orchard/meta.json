@@ -1,0 +1,18 @@
+{
+  "id": "clock-orchard",
+  "track": "content",
+  "system": "fantasy",
+  "source": "commission",
+  "difficulty": "hard",
+  "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+  "tags": [
+    "fantasy"
+  ],
+  "artifacts": [
+    "/app/out"
+  ],
+  "agentTimeout": 1800,
+  "verifierTimeout": 600,
+  "network": "no-network",
+  "edition": "v2"
+}

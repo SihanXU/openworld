@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/nature/soot",
+   "verb": "hands",
+   "rule": "forage/pick/soot",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/nature/soot",
+   "verb": "use",
+   "rule": "forage/pick/soot",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/nature/soot",
+   "verb": "use",
+   "rule": "forage/pick/soot",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "forage/pick/soot"
+}

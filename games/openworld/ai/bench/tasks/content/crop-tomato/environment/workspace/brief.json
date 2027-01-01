@@ -1,0 +1,48 @@
+{
+ "split": "crop",
+ "crop": "tomato",
+ "name": {
+  "en": "Tomato",
+  "zh": "番茄"
+ },
+ "seed": "item/seed/tomato",
+ "produce": "item/food/tomato",
+ "plant": "fixture/crop/tomato",
+ "perennial": true,
+ "waterings": [
+  2,
+  2
+ ],
+ "hours": [
+  3,
+  5
+ ],
+ "harvest": {
+  "produce": [
+   2,
+   2
+  ],
+  "seeds": [
+   2,
+   2
+  ]
+ },
+ "food": [
+  1,
+  3
+ ],
+ "worth": {
+  "perHour": [
+   0.75,
+   5.5
+  ],
+  "seed": [
+   0.8,
+   6.4
+  ]
+ },
+ "tools": {
+  "water": "item/vessel/bucket/water",
+  "sickle": "item/tool/sickle"
+ }
+}

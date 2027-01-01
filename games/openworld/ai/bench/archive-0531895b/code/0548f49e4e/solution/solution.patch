@@ -1,0 +1,679 @@
+diff --git a/packages/editor/src/app/mapMode.ts b/packages/editor/src/app/mapMode.ts
+index 20dc5189..cf899da3 100644
+--- a/packages/editor/src/app/mapMode.ts
++++ b/packages/editor/src/app/mapMode.ts
+@@ -8,7 +8,7 @@
+ // (dragged: a block to stamp); things are dragged to move and nudged with the arrows. Every stroke is the format's
+ // data: a map file's rows, heights, stamps, rooms, portals, anchors, regions and entities (mapEdit.ts).
+ 
+-import type { Entity, Portal, RawChunk, Rule } from '@openworld/engine'
++import type { Entity, Ontology, Portal, RawChunk, Rule } from '@openworld/engine'
+ import { paintOrganic, paintPath, scatter, yard, type PersonFile } from '@openworld/format'
+ import type { Catalog } from '@openworld/runtime/src/assets/types.ts'
+ import type { CellEvent } from './canvas.ts'
+@@ -19,7 +19,7 @@ import { mapSettings, wireMapSettings } from './mapForms.ts'
+ import { rulesMode } from './modes.ts'
+ import { setEntry } from './ontologyFiles.ts'
+ import { QuickEvents, type QuickKind } from './quickEvents.ts'
+-import { mapTree, overview, paintMinis } from './mapTree.ts'
++import { mountTree, overview } from './mapTree.ts'
+ import {
+   EditError,
+   boxOf,
+@@ -56,7 +56,7 @@ import {
+ import { paintPics, prefabPic, terrainPic, typePic, type Pic } from './thumbs.ts'
+ import { icon } from './icons.ts'
+ import { LAYERS, groupOf, layerOf, terrainPalette, toolDef, toolForKey, type LayerId, type Tool, type TerrainGroup } from './mapTools.ts'
+-import { phrase } from './lang.ts'
++import { phrase, uiLang } from './lang.ts'
+ import { esc, parseValue, t, textField, toast, tx } from './ui.ts'
+ import { adoptTexts, shown, together, written } from './words.ts'
+ import { modal } from './dialogs.ts'
+@@ -69,6 +69,9 @@ const SIZED = new Set<Tool>(['pencil', 'erase'])
+ 
+ /** What was copied last (any map's): a block, or a thing alone. */
+ let clipboard: Block | undefined
++/** Each compiled ontology seen, numbered (a new one means the project was compiled whole: the palettes read it). */
++const ontoSeen = new WeakMap<Ontology, number>()
++let ontoCount = 0
+ 
+ export class MapMode implements Mode {
+   id = 'map'
+@@ -163,6 +166,35 @@ export class MapMode implements Mode {
+     if (!this.prefab || !cat.prefabs[this.prefab]) this.prefab = Object.keys(cat.prefabs)[0] ?? ''
+     if (!this.style || !cat.rooms[this.style]) this.style = Object.keys(cat.rooms)[0] ?? ''
+     if (!this.floor || !chars.some(([c]) => c === this.floor)) this.floor = charOf(ctx.store.game.terrainChars, 'floor') ?? this.char
++    // the left panel is drawn again only when what it shows has changed: a stroke draws the panels at every cell, and
++    // the palettes and the tree of a thousand maps are as they were (the tree's marks and minis are brought up to date)
++    const key = this.leftKey(ctx, onto)
++    const open = (id: string) => ((this.main = undefined), (this.selBox = undefined), ctx.showMap(id))
++    if (key !== this.shownLeft || !left.querySelector('.lp-tree')) {
++      this.shownLeft = key
++      this.leftPanel(ctx, left, onto, cat, chars)
++    }
++    mountTree(ctx, left.querySelector('.lp-tree')!, open)
++    this.inspector(ctx, right)
++    ctx.canvas.dim(this.layer === 'things' ? { ground: 0.55 } : this.layer === 'marks' ? { ground: 0.8, things: 0.6 } : { things: 0.45 })
++  }
++
++  /** What the left panel showed last (`leftKey`). */
++  private shownLeft = ''
++  /**
++   * Everything the left panel is drawn from: the tool and what is chosen, the map's kind and the ground it uses
++   * (which choose the terrain groups; not the map itself: the tree marks the map shown), the game's characters, the
++   * catalogue, the ontology (a new one after every whole compile), the editor's language, how many maps there are.
++   * The quick events' panel is a form of its own state: drawn again at every change.
++   */
++  private leftKey(ctx: Ctx, onto: Ontology): string {
++    const m = this.chunk(ctx)?.map
++    const quick = this.layer === 'things' && this.tool === 'quick' ? ctx.store.revision : 0
++    ontoSeen.has(onto) || ontoSeen.set(onto, ++ontoCount)
++    return [this.layer, this.tool, this.char, this.height, this.thing, this.filter, this.paste ? `${this.paste.w}x${this.paste.h}` : '', this.prefab, this.style, this.floor, this.markName, this.terrainGroup ?? '', m?.kind ?? '', [...new Set((m?.rows ?? []).join(''))].sort().join(''), ctx.store.maps().length, ctx.store.revisionOf('game.json'), ctx.store.revisionOf('catalog.json'), ontoSeen.get(onto)!, uiLang(), quick].join('\0')
++  }
++
++  private leftPanel(ctx: Ctx, left: HTMLElement, onto: Ontology, cat: Catalog, chars: [string, string][]): void {
+     const pics = new Map<string, Pic | undefined>()
+     const parts: string[] = []
+     // what is laid, by kind, above; the maps below (each part scrolls by itself)
+@@ -183,7 +215,7 @@ export class MapMode implements Mode {
+     if (this.layer === 'marks') parts.push(`<p class="muted">${t('Portals, anchors and areas are drawn over the map; choose one with Select to change it on the right.')}</p>`)
+     parts.push(`</div><div class="lp-maps"><h3>${t('Maps')} <small class="muted">${ctx.store.maps().length}</small> <a id="mOverview" class="x" title="${t('every map, laid out by its edges, its portals\' lines')}">${t('world ▸')}</a></h3>
+       <input id="mapFilter" placeholder="${t('find a map by its name or id')}" value="${esc(this.mapFilter)}">
+-      <div class="lp-tree">${mapTree(ctx)}</div>
++      <div class="lp-tree"></div>
+       <details><summary>${t('New map')}</summary>
+         <label>${t('id')} <input id="nmId" placeholder="meadow"></label>
+         <label>${t('name')} <input id="nmName"></label>
+@@ -197,11 +229,8 @@ export class MapMode implements Mode {
+       left.querySelectorAll<HTMLElement>('[data-quick]').forEach((b) => (b.onclick = () => ((this.quick.kind = b.dataset.quick as QuickKind), ctx.refresh())))
+     }
+     paintPics(left, ctx.store.id, pics)
+-    paintMinis(ctx, left)
+     this.wireLeft(ctx, left)
+     this.filterMaps(left)
+-    this.inspector(ctx, right)
+-    ctx.canvas.dim(this.layer === 'things' ? { ground: 0.55 } : this.layer === 'marks' ? { ground: 0.8, things: 0.6 } : { things: 0.45 })
+   }
+ 
+   /** The ground's terrains in their groups, one group shown at a time (the chosen ground's, until another is opened). */
+@@ -287,7 +316,6 @@ export class MapMode implements Mode {
+     on('[data-height]', (b) => ((this.height = Number(b.dataset.height)), !PAINTS.has(this.tool) && this.setTool(ctx, this.last['height:brush'] ?? 'pencil'), ctx.refresh()))
+     on('[data-thing]', (b) => ((this.thing = b.dataset.thing!), ['pick', 'erase', 'eyedrop'].includes(this.tool) && this.setTool(ctx, this.last['things:brush'] ?? 'put'), ctx.refresh()))
+     on('[data-prefab]', (b) => ((this.prefab = b.dataset.prefab!), ctx.refresh()))
+-    on('[data-map]', (b) => ((this.main = undefined), (this.selBox = undefined), ctx.showMap(b.dataset.map!)))
+     on('#pasteOff', () => ((this.paste = undefined), ctx.refresh()))
+     on('#mOverview', () => this.showOverview(ctx))
+     const sel = (id: string, f: (v: string) => void) => { const el = left.querySelector<HTMLSelectElement | HTMLInputElement>(id); if (el) el.onchange = () => f(el.value) }
+diff --git a/packages/editor/src/app/mapTree.ts b/packages/editor/src/app/mapTree.ts
+index 79792f54..5a5985fe 100644
+--- a/packages/editor/src/app/mapTree.ts
++++ b/packages/editor/src/app/mapTree.ts
+@@ -7,6 +7,7 @@ import type { Sourced } from '@openworld/format'
+ import type { Ctx } from './context.ts'
+ import { esc, t } from './ui.ts'
+ import { shown } from './words.ts'
++import { whenInView } from './thumbs.ts'
+ 
+ /** The colour a map's character is drawn in: its terrain's. */
+ function colours(ctx: Ctx): (c: string) => [number, number, number] {
+@@ -40,19 +41,27 @@ function groundOf(ctx: Ctx, ch: RawChunk): ImageData {
+   return data
+ }
+ 
+-/** Draw every `<canvas data-mini="<map id>">` under an element. */
++/** A mini's picture drawn into it (as its map's ground is now). */
++function paintMini(ctx: Ctx, cv: HTMLCanvasElement, ch: RawChunk): void {
++  const img = groundOf(ctx, ch)
++  if (cv.width !== img.width) cv.width = img.width
++  if (cv.height !== img.height) cv.height = img.height
++  cv.getContext('2d')!.putImageData(img, 0, 0)
++}
++
++/**
++ * Draw every `<canvas data-mini="<map id>">` under an element — each as it scrolls into view, not before: a project
++ * of a thousand maps shows twenty of them at a time, and drawing them all took longer than everything else in a
++ * panel. One in view is drawn again when this is called again (its map may have changed).
++ */
+ export function paintMinis(ctx: Ctx, root: HTMLElement): void {
+   const maps = new Map(ctx.store.maps().map((m) => [m.data.map.id, m.data]))
+-  for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-mini]')) {
+-    const ch = maps.get(cv.dataset.mini!)
+-    if (!ch) continue
+-    const img = groundOf(ctx, ch)
+-    cv.width = img.width
+-    cv.height = img.height
+-    cv.getContext('2d')!.putImageData(img, 0, 0)
+-  }
++  whenInView(root, [...root.querySelectorAll<HTMLCanvasElement>('canvas[data-mini]')], (cv) => { const ch = maps.get(cv.dataset.mini!); if (ch) paintMini(ctx, cv, ch) })
+ }
+ 
++/** A row of the tree: its name first (as the editor's language has it), its id and size beneath. */
++const row = (ctx: Ctx, m: Sourced<RawChunk>) => `<button data-map="${esc(m.data.map.id)}" class="maprow ${m.data.map.id === ctx.map ? 'on' : ''}"><canvas data-mini="${esc(m.data.map.id)}" class="mini"></canvas><span>${esc(shown(m.data.map.name) || m.data.map.id)}<small>${esc(m.data.map.id)} · ${m.data.map.width}×${m.data.map.height}${m.data.map.id === ctx.store.game.start.map ? ` · ${t('start')}` : ''}</small></span></button>`
++
+ /** The maps' list as a tree by group. */
+ export function mapTree(ctx: Ctx): string {
+   const groups = new Map<string, Sourced<RawChunk>[]>()
+@@ -61,17 +70,45 @@ export function mapTree(ctx: Ctx): string {
+     groups.set(g, [...(groups.get(g) ?? []), m])
+   }
+   const order = [...groups.keys()].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
+-  // its name first (as the editor's language has it), its id and size beneath
+-  const row = (m: Sourced<RawChunk>) => `<button data-map="${esc(m.data.map.id)}" class="maprow ${m.data.map.id === ctx.map ? 'on' : ''}"><canvas data-mini="${esc(m.data.map.id)}" class="mini"></canvas><span>${esc(shown(m.data.map.name) || m.data.map.id)}<small>${esc(m.data.map.id)} · ${m.data.map.width}×${m.data.map.height}${m.data.map.id === ctx.store.game.start.map ? ` · ${t('start')}` : ''}</small></span></button>`
+   return order
+     .map((g) => {
+       const list = groups.get(g)!
+-      const body = `<div class="palette list maps">${list.map(row).join('')}</div>`
++      const body = `<div class="palette list maps">${list.map((m) => row(ctx, m)).join('')}</div>`
+       return order.length === 1 && g === '' ? body : `<details open class="group"><summary>${esc(g || t('(no group)'))} <small class="muted">${list.length}</small></summary>${body}</details>`
+     })
+     .join('')
+ }
+ 
++/** What the tree shows of the maps: while it is the same, the tree built last time is the tree. */
++function treeKey(ctx: Ctx): string {
++  const parts = [ctx.store.id, ctx.store.game.start.map]
++  for (const m of ctx.store.maps()) parts.push(m.data.map.id, shown(m.data.map.name) ?? '', String(m.data.map.width), String(m.data.map.height), m.data.map.region ?? '')
++  return parts.join('\0')
++}
++let kept: { key: string; el: HTMLElement; open: (id: string) => void } | undefined
++
++/**
++ * The tree put into a slot of a panel drawn anew — the one built last time, moved there, while the maps are as they
++ * were (a brush stroke draws the panel again at every cell: the tree of a thousand rows is built once), its rows'
++ * marks and minis brought up to date; `open` is what a click on a map does.
++ */
++export function mountTree(ctx: Ctx, slot: HTMLElement, open: (id: string) => void): void {
++  const key = treeKey(ctx)
++  if (kept?.key !== key) {
++    const el = document.createElement('div')
++    el.className = 'tree'
++    el.innerHTML = mapTree(ctx)
++    el.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-map]'); if (b) kept?.open(b.dataset.map!) })
++    kept = { key, el, open }
++  } else {
++    kept.open = open
++    for (const b of kept.el.querySelectorAll<HTMLElement>('.maprow.on')) b.classList.toggle('on', b.dataset.map === ctx.map)
++    kept.el.querySelector<HTMLElement>(`[data-map="${CSS.escape(ctx.map)}"]`)?.classList.add('on')
++  }
++  slot.replaceChildren(kept.el)
++  paintMinis(ctx, kept.el)
++}
++
+ /** The world overview: each map where the world lays it, the others in a row below; click one to open it. */
+ export function overview(ctx: Ctx, el: HTMLElement, open: (id: string) => void): void {
+   const c = ctx.store.compiled()
+diff --git a/packages/editor/src/app/store.ts b/packages/editor/src/app/store.ts
+index febe2bd3..83f1b8a1 100644
+--- a/packages/editor/src/app/store.ts
++++ b/packages/editor/src/app/store.ts
+@@ -3,7 +3,7 @@
+ // Undo takes the last edit back and Redo makes it again (until another edit). The compiler runs here as it runs anywhere (it is pure): what the canvas draws
+ // and what the validation panel lists are the project as it is now, saved or not.
+ 
+-import { compile, compileMap, type Compiled, type GameJson, type Project, type Sourced } from '@openworld/format'
++import { compile, compileMap, type Compiled, type CompileCache, type GameJson, type Project, type Sourced } from '@openworld/format'
+ import type { RawChunk } from '@openworld/engine'
+ import { call } from './api.ts'
+ 
+@@ -36,8 +36,12 @@ export class Store {
+   private made?: Compiled
+   private madeFor = -1
+   private version = 0
+-  /** The files changed since the project was compiled whole (`*`: several at once, unnamed). */
++  /** The files changed since the project was last compiled (`*`: several at once, unnamed). */
+   private changed = new Set<string>()
++  /** The files changed since the project was compiled whole: what the compiler's cache may not use again. */
++  private stale = new Set<string>()
++  /** What the last whole compile keeps for the next (the files as the tables were applied, the ontology, the rules' problems). */
++  private cache: CompileCache = { files: new Map() }
+   /** The whole compiled again once editing rests (after maps compiled alone). */
+   private whole?: ReturnType<typeof setTimeout>
+   /** How long editing rests before the whole is compiled again (ms). */
+@@ -61,6 +65,8 @@ export class Store {
+   private emit(why: string, file?: string): void {
+     this.version++
+     this.changed.add(file ?? '*')
++    this.stale.add(file ?? '*')
++    this.touched.set(file ?? '*', this.version)
+     // (inside a batch, said once when it ends: a change of many files draws the panels once)
+     if (this.grouping !== undefined) return void (this.held = { why, file: this.held && this.held.file !== file ? undefined : file })
+     for (const fn of this.listeners) fn(why, file)
+@@ -71,21 +77,37 @@ export class Store {
+     return this.docs.get('game.json') as GameJson
+   }
+ 
++  /** A count that grows with every change (what is derived from the files can be kept while it stands still). */
++  get revision(): number {
++    return this.version
++  }
++  /** The revision at which a file last changed (0: not since the project was opened). */
++  revisionOf(file: string): number {
++    return Math.max(this.touched.get(file) ?? 0, this.touched.get('*') ?? 0)
++  }
++  private touched = new Map<string, number>()
++
+   get<T>(file: string): T | undefined {
+     return this.docs.get(file) as T | undefined
+   }
+ 
+-  /** The files of a folder, in name order. */
++  /** The files of a folder, in name order (a new list each time; the lists kept while the project stands still: a panel asks hundreds of times). */
+   list<T>(folder: Folder): Sourced<T>[] {
+-    return [...this.docs.keys()].filter((f) => f.startsWith(`${folder}/`)).sort().map((file) => ({ file, data: this.docs.get(file) as T }))
++    if (this.listed.revision !== this.version) this.listed = { revision: this.version, lists: new Map() }
++    let out = this.listed.lists.get(folder)
++    if (!out) this.listed.lists.set(folder, (out = [...this.docs.keys()].filter((f) => f.startsWith(`${folder}/`)).sort().map((file) => ({ file, data: this.docs.get(file) }))))
++    return [...out] as Sourced<T>[]
+   }
++  private listed: { revision: number; lists: Map<Folder, Sourced<unknown>[]> } = { revision: -1, lists: new Map() }
+ 
+   maps(): Sourced<RawChunk>[] {
+     return this.list<RawChunk>('maps')
+   }
+   mapFile(id: string): string | undefined {
+-    return this.maps().find((m) => m.data.map.id === id)?.file
++    if (this.mapFiles.revision !== this.version) this.mapFiles = { revision: this.version, files: new Map(this.maps().map((m) => [m.data.map.id, m.file])) }
++    return this.mapFiles.files.get(id)
+   }
++  private mapFiles: { revision: number; files: Map<string, string> } = { revision: -1, files: new Map() }
+ 
+   /**
+    * Change a file: its data, changed in place by `edit`, is unsaved until Save; Undo takes it back. Changes of one
+@@ -94,15 +116,22 @@ export class Store {
+   change<T>(file: string, why: string, edit: (data: T) => void, stroke?: number): void {
+     const data = this.docs.get(file) as T
+     if (data === undefined) throw new Error(`no file ${file}`)
+-    const before = JSON.stringify(data)
+-    edit(data)
+-    if (JSON.stringify(data) === before) return
+     const last = this.undos[this.undos.length - 1]
+-    if (!(stroke !== undefined && last?.stroke === stroke && last.file === file)) this.undos.push({ file, before, why, stroke, group: this.grouping })
++    const going = stroke !== undefined && last?.stroke === stroke && last.file === file
++    // (within a stroke, the file's text is as the last cell left it: written once a cell, not twice — a map of two
++    // thousand things takes a while to write)
++    const before = (going && this.wrote?.file === file ? this.wrote.text : undefined) ?? JSON.stringify(data)
++    edit(data)
++    const after = JSON.stringify(data)
++    if (after === before) return
++    this.wrote = { file, text: after }
++    if (!going) this.undos.push({ file, before, why, stroke, group: this.grouping })
+     this.redos = []
+     this.dirty.add(file)
+     this.emit(why, file)
+   }
++  /** The last file changed and its text as the change left it. */
++  private wrote?: { file: string; text: string }
+ 
+   /** A new file (a map, a person, a quest). */
+   add(file: string, data: unknown, why: string): void {
+@@ -136,6 +165,7 @@ export class Store {
+ 
+   /** A file set to a value (none: removed), as unsaved. */
+   private put(file: string, data: unknown): void {
++    if (this.wrote?.file === file) this.wrote = undefined
+     if (data === undefined) {
+       this.docs.delete(file)
+       this.dirty.delete(file)
+@@ -217,7 +247,8 @@ export class Store {
+       await call(base + file, { method: 'DELETE' }).catch(said(file))
+       this.deleted.delete(file)
+     }
+-    this.emit('saved')
++    // (said, not emitted: nothing of the project changed, so what was compiled of it stands)
++    for (const fn of this.listeners) fn('saved')
+   }
+ 
+   /** The project as the compiler takes it. */
+@@ -237,9 +268,12 @@ export class Store {
+     if (this.made && this.madeFor !== this.version && this.mapsAlone()) return this.made
+     if (!this.made || this.madeFor !== this.version) {
+       clearTimeout(this.whole)
+-      this.made = compile(structuredClone(this.project()))
++      // (the compiler writes nothing into the project; what it made last time of the files that stand is used again)
++      const stale = this.stale
++      this.made = compile(this.project(), { cache: this.cache, same: (f) => !stale.has('*') && !stale.has(f) })
+       this.madeFor = this.version
+       this.changed.clear()
++      this.stale = new Set()
+     }
+     return this.made
+   }
+diff --git a/packages/editor/src/app/thumbs.ts b/packages/editor/src/app/thumbs.ts
+index b714e912..0ba5d5d7 100644
+--- a/packages/editor/src/app/thumbs.ts
++++ b/packages/editor/src/app/thumbs.ts
+@@ -68,9 +68,9 @@ export const picUrl = (project: string, img: string) => encodeURI(`/games/${enco
+  * canvas whole, kept sharp, and centred; one that cannot be loaded leaves the canvas empty.
+  */
+ export function paintPics(root: HTMLElement, project: string, pics: Map<string, Pic | undefined>): void {
+-  for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-pic]')) {
++  whenInView(root, [...root.querySelectorAll<HTMLCanvasElement>('canvas[data-pic]')], (cv) => {
+     const p = pics.get(cv.dataset.pic!)
+-    if (!p) continue
++    if (!p) return
+     void image(picUrl(project, p.img)).then(
+       (img) => {
+         const r = 'cols' in p ? { x: 0, y: 0, w: Math.floor(img.width / p.cols), h: Math.floor(img.height / p.rows) } : p
+@@ -83,5 +83,33 @@ export function paintPics(root: HTMLElement, project: string, pics: Map<string,
+       },
+       () => {},
+     )
++  })
++}
++
++/**
++ * Canvases under an element painted as each scrolls into view, not before (a palette of four hundred kinds, a tree
++ * of a thousand maps: twenty are in view). Called again over the same canvases, it paints those in view again (what
++ * they show may have changed) and goes on watching; over new ones, it watches those instead.
++ */
++export function whenInView(root: HTMLElement, canvases: HTMLCanvasElement[], paint: (cv: HTMLCanvasElement) => void): void {
++  if (typeof IntersectionObserver === 'undefined') return canvases.forEach(paint)
++  const had = watching.get(root)
++  if (had) {
++    const n = canvases.length
++    if (had.canvases.length === n && had.canvases[0] === canvases[0] && had.canvases[n - 1] === canvases[n - 1]) return had.inView.forEach(paint)
++    had.observer.disconnect()
+   }
++  // (the first rows at once, so a panel is whole as it appears; the observer tells of the rest as they come)
++  canvases.slice(0, 24).forEach(paint)
++  const inView = new Set<HTMLCanvasElement>()
++  const observer = new IntersectionObserver((es) => {
++    for (const e of es) {
++      const cv = e.target as HTMLCanvasElement
++      if (e.isIntersecting) inView.add(cv), paint(cv)
++      else inView.delete(cv)
++    }
++  })
++  for (const cv of canvases) observer.observe(cv)
++  watching.set(root, { observer, inView, canvases })
+ }
++const watching = new WeakMap<HTMLElement, { observer: IntersectionObserver; inView: Set<HTMLCanvasElement>; canvases: HTMLCanvasElement[] }>()
+diff --git a/packages/editor/src/app/words.ts b/packages/editor/src/app/words.ts
+index 3e6d5335..01a48026 100644
+--- a/packages/editor/src/app/words.ts
++++ b/packages/editor/src/app/words.ts
+@@ -31,10 +31,12 @@ export const langName = (code: string): string => LANG_NAMES[code] ?? code
+ /** A game's text as the editor shows it: as written, in the source language. */
+ export const tx = (t: Text | undefined): string => sourceOf(t, sourceLang())
+ 
+-/** The tables of the project, by language. */
++/** The tables of the project, by language (kept while the project stands still: a list of a thousand names asks a thousand times). */
+ export function tables(): Map<string, { file: string; data: LocaleFile }> {
+-  return new Map((store?.list<LocaleFile>('locales') ?? []).map((f) => [f.data.language, f]))
++  if (!kept || kept.store !== store || kept.revision !== store?.revision) kept = { store, revision: store?.revision, tables: new Map((store?.list<LocaleFile>('locales') ?? []).map((f) => [f.data.language, f])) }
++  return kept.tables
+ }
++let kept: { store?: Store; revision?: number; tables: Map<string, { file: string; data: LocaleFile }> } | undefined
+ 
+ /** A game's text as a language says it (the preview): its table's translation, a place's own where given; else as written. */
+ export function inLang(t: Text | undefined, lang: string = previewLang(), place?: string): string {
+diff --git a/packages/format/src/check.ts b/packages/format/src/check.ts
+index 56d63749..45cd13d6 100644
+--- a/packages/format/src/check.ts
++++ b/packages/format/src/check.ts
+@@ -5,6 +5,12 @@
+ import { EVENT_KINDS, RuleLibrary, registeredModule, restoreLibrary, compareSpec, hostsOverlap, isRoot, kindCovers, leaves, specOf, validatePatch, type Cond, type Entity, type Ontology, type RawChunk, type Rule, type Selector, type Tree, type WorldIndex } from '@openworld/engine'
+ import { learnedOf } from './compile.ts'
+ import type { Problem, Project } from './project.ts'
++import { filesSame, type Keep } from './texts.ts'
++
++/** What the checks keep from one compile to the next: the rules' problems, for the rules and the ontology as they were. */
++export interface CheckCache {
++  rules?: { files: string[]; problems: Problem[] }
++}
+ 
+ interface Made {
+   ontology: Ontology
+@@ -17,7 +23,7 @@ interface Made {
+ /** What the validator says of base rules that only a learned rule must be (design.md §5.16): a base rule is none of it. */
+ const PLACEMENT = /host must be exactly|hole required|exact event kind|never inherits|no leaf answers|no default of its own|a quest is the content|may notify only a topic/
+ 
+-export function checkProject(p: Project, made: Made): Problem[] {
++export function checkProject(p: Project, made: Made, keep?: Keep<CheckCache>): Problem[] {
+   const out: Problem[] = []
+   const err = (code: string, message: string, file?: string, at?: string) => out.push({ level: 'error', code, message, ...(file && { file }), ...(at && { at }) })
+   const warn = (code: string, message: string, file?: string, at?: string) => out.push({ level: 'warning', code, message, ...(file && { file }), ...(at && { at }) })
+@@ -67,7 +73,7 @@ export function checkProject(p: Project, made: Made): Problem[] {
+     if (m.rows.length !== m.height) err('size', `${m.id} is ${m.height} high but has ${m.rows.length} rows`, file)
+     m.rows.forEach((row, y) => {
+       if (row.length !== m.width) err('size', `${m.id}: row ${y} is ${row.length} wide, not ${m.width}`, file, `rows[${y}]`)
+-      for (const [x, ch] of [...row].entries()) if (!(ch in p.game.terrainChars)) { err('reference', `${m.id}: "${ch}" at ${x},${y} stands for no terrain`, file, `rows[${y}]`); break }
++      for (let x = 0; x < row.length; x++) if (!(row[x] in p.game.terrainChars)) { err('reference', `${m.id}: "${row[x]}" at ${x},${y} stands for no terrain`, file, `rows[${y}]`); break }
+     })
+     if (m.heights && (m.heights.length !== m.height || m.heights.some((r) => r.length !== m.width || /[^0-9]/.test(r)))) err('size', `${m.id}: its heights are not one digit a cell, ${m.width} × ${m.height}`, file, 'heights')
+     for (const [i, pt] of m.portals.entries()) {
+@@ -139,7 +145,11 @@ export function checkProject(p: Project, made: Made): Problem[] {
+   const missing = (p.game.modules ?? []).filter((m) => !registeredModule(m))
+   for (const m of missing) err('module', `the module "${m}" is not loaded here: import its package (the engine's official ones: @openworld/modules)`, 'game.json', 'modules')
+   if (missing.length) return out
+-  out.push(...ruleProblems(made.rules, onto, new Set(p.rules.flatMap((f) => f.data.map((r) => r.id)))))
++  // (the rules' problems as they were found, while the rules, the ontology's parts and game.json are as they were)
++  const ruleFiles = ['game.json', ...p.ontology.map((f) => f.file), ...p.rules.map((f) => f.file)]
++  const ofRules = keep?.cache.rules && filesSame(ruleFiles, keep.cache.rules.files, keep.same) ? keep.cache.rules.problems : ruleProblems(made.rules, onto, new Set(p.rules.flatMap((f) => f.data.map((r) => r.id))))
++  if (keep) keep.cache.rules = { files: ruleFiles, problems: ofRules }
++  out.push(...ofRules)
+   // the patches it ships with: each must have its place in this library still (a hole that is still one)
+   restoreLibrary(made.rules, learnedOf((p.learned ?? []).map((f) => f.data)), onto, [], (id, why) => err('learned', `the learned rule ${id} has no place here any more: ${why}`, p.learned?.find((f) => f.data.rules?.some((r) => r.id === id))?.file, id))
+   const seen = new Map<string, string>()
+diff --git a/packages/format/src/compile.ts b/packages/format/src/compile.ts
+index beb6ac5d..cd6093a7 100644
+--- a/packages/format/src/compile.ts
++++ b/packages/format/src/compile.ts
+@@ -5,10 +5,20 @@
+ 
+ import { moduleIds, storyTopics, type Entity, type LibraryData, type MapMeta, type Ontology, type Pos, type RawChunk, type Rule, type ScheduleEntry, type WorldIndex } from '@openworld/engine'
+ import { STDLIB_ONTOLOGY, STDLIB_RULES } from '@openworld/stdlib'
+-import { checkProject } from './check.ts'
+-import { applyLocales, languagesOf, localeProblems } from './texts.ts'
++import { checkProject, type CheckCache } from './check.ts'
++import { applyLocales, filesSame, languagesOf, localeProblems, type Keep, type LocaleCache } from './texts.ts'
+ import { FORMAT, type Bundle, type Compiled, type GameJson, type LearnedFile, type OntologyPart, type PersonFile, type Problem, type Project } from './project.ts'
+ 
++/**
++ * What one compile keeps for the next (the editor's: a stroke changes one map of a thousand, and the whole is
++ * compiled again once editing rests): each file as the tables were applied to it, the ontology as merged, the
++ * rules' problems — each valid while the files it was made from are as they were (`Keep.same`). A fresh `{ files:
++ * new Map() }` to begin; `compile` reads and fills it.
++ */
++export interface CompileCache extends LocaleCache, CheckCache {
++  ontology?: { files: string[]; made: Ontology }
++}
++
+ /** Records merged by key (a later file's entry replaces an earlier one's). */
+ const RECORDS = ['types', 'statuses', 'terrains', 'laws', 'professions', 'resistances', 'efficiency', 'materials', 'factions', 'kits', 'encounters'] as const
+ /** Lists of names: joined, each once. */
+@@ -118,24 +128,35 @@ export function learnedOf(files: LearnedFile[]): LibraryData {
+ export function compileMap(project: Project, file: string): RawChunk {
+   const f = project.maps.find((m) => m.file === file)
+   if (!f) throw new Error(`no map file ${file}`)
+-  const p = applyLocales({ ...project, ontology: [], rules: [], people: [], quests: [], story: [], client: [], learned: [], maps: [f] })
+-  return structuredClone(p.maps[0].data)
++  const one = { ...project, ontology: [], rules: [], people: [], quests: [], story: [], client: [], learned: [], maps: [f] }
++  const p = applyLocales(one)
++  return p === one ? structuredClone(f.data) : p.maps[0].data
+ }
+ 
+-/** A project → its bundle, its world, and what is wrong with it. */
+-export function compile(project: Project): Compiled {
+-  const problems: Problem[] = [...localeProblems(project)]
+-  // every text in all its languages, as the engine and the runtime read it (texts.ts: the tables applied)
+-  const p = applyLocales(project)
+-  const g = p.game
+-  const ontology = mergeOntology(p.ontology.map((f) => f.data), g)
++/**
++ * A project → its bundle, its world, and what is wrong with it. The project given is never written to, and what is
++ * made shares nothing with it; with `keep`, what the last compile made of the files that are as they were is used
++ * again (the compiled is then read-only: its parts are shared with the next compile's).
++ */
++export function compile(project: Project, keep?: Keep<CompileCache>): Compiled {
++  const problems: Problem[] = [...localeProblems(project, keep)]
++  // every text in all its languages, as the engine and the runtime read it (texts.ts: the tables applied); a project
++  // of no translations is read as it is, and what the world takes from it whole is copied below
++  const p = applyLocales(project, keep)
++  const own = <T>(x: T): T => (p === project ? structuredClone(x) : x)
++  const g = own(p.game)
++  // the ontology as it was merged, while the parts and game.json are as they were (a copy: the runtime takes it)
++  const ontoFiles = ['game.json', ...p.ontology.map((f) => f.file)]
++  const merged = keep?.cache.ontology && filesSame(ontoFiles, keep.cache.ontology.files, keep.same) ? keep.cache.ontology.made : mergeOntology(p.ontology.map((f) => f.data), g)
++  if (keep) keep.cache.ontology = { files: ontoFiles, made: merged }
++  const ontology = structuredClone(merged)
+   const rules = mergeRules(p.rules.map((f) => f.data), g)
+   // the maps, people and quests in the game's order (game.json `order`), the rest after them by file
+   const ordered = <T>(xs: T[], ids: string[] | undefined, id: (x: T) => string): T[] => {
+     const at = new Map((ids ?? []).map((k, i) => [k, i]))
+     return [...xs].sort((a, b) => (at.get(id(a)) ?? Infinity) - (at.get(id(b)) ?? Infinity))
+   }
+-  const chunks = ordered(p.maps.map((f) => structuredClone(f.data)), g.order?.maps, (c) => c.map.id)
++  const chunks = ordered(p.maps.map((f) => own(f.data)), g.order?.maps, (c) => c.map.id)
+   const anchor = (name: string): Pos | undefined => {
+     const [mapId, key] = name.split(':')
+     const m = chunks.find((c) => c.map.id === mapId)?.map
+@@ -143,8 +164,9 @@ export function compile(project: Project): Compiled {
+     return m && a ? { map: m.id, x: a[0], y: a[1] } : undefined
+   }
+   const npcs = ordered(p.people, g.order?.people, (f) => f.data.id).map((f) => resolvePerson(f.data, anchor, problems, f.file))
+-  const steps = p.story.flatMap((f) => f.data.steps ?? [])
+-  const quests = ordered(p.quests, g.order?.quests, (f) => f.data.id).map((f) => structuredClone(f.data))
++  const story = p.story.map((f) => own(f.data))
++  const steps = story.flatMap((s) => s.steps ?? [])
++  const quests = ordered(p.quests, g.order?.quests, (f) => f.data.id).map((f) => own(f.data))
+   const at = placeMaps(chunks, g.origin ?? g.start.map)
+   const onMap = (e: Entity, id: string) => e.place.on === 'tile' && e.place.map === id
+   const maps: MapMeta[] = chunks.map((c) => ({
+@@ -186,14 +208,14 @@ export function compile(project: Project): Compiled {
+       fixtures: placed.filter((e) => e.type.startsWith('fixture/')).length,
+     },
+     steps,
+-    invariants: p.story.flatMap((f) => f.data.invariants ?? []),
++    invariants: story.flatMap((s) => s.invariants ?? []),
+     // the story's facts, and the topics it raises itself (its news: no patch raises one)
+-    protectedFacts: [...new Set([...p.story.flatMap((f) => f.data.protectedFacts ?? []), ...storyTopics(steps, rules).map((t) => `topic.${t}`)])],
+-    weather: p.story.flatMap((f) => f.data.weather ?? []),
++    protectedFacts: [...new Set([...story.flatMap((s) => s.protectedFacts ?? []), ...storyTopics(steps, rules).map((t) => `topic.${t}`)])],
++    weather: story.flatMap((s) => s.weather ?? []),
+     quests,
+-    ...p.extra,
++    ...structuredClone(p.extra),
+   }
+-  const client = p.client?.length ? Object.assign({}, ...p.client.map((f) => f.data)) : undefined
++  const client = p.client?.length ? Object.assign({}, ...p.client.map((f) => own(f.data))) : undefined
+   const learned = p.learned?.length ? learnedOf(p.learned.map((f) => f.data)) : undefined
+   const bundle: Bundle = {
+     format: FORMAT,
+@@ -201,11 +223,11 @@ export function compile(project: Project): Compiled {
+     ontology,
+     rules,
+     terrainChars: g.terrainChars,
+-    ...(p.catalog !== undefined && { catalog: p.catalog }),
++    ...(p.catalog !== undefined && { catalog: structuredClone(p.catalog) }),
+     ...(client && { client }),
+     ...(learned && { learned }),
+   }
+   // (on a copy: the checks see the cells' types as things, and the bundle stays as it was made)
+-  problems.push(...checkProject(p, { ontology: structuredClone(ontology), rules, chunks, npcs, index }))
++  problems.push(...checkProject(p, { ontology: structuredClone(ontology), rules, chunks, npcs, index }, keep))
+   return { bundle, index, chunks, problems }
+ }
+diff --git a/packages/format/src/texts.ts b/packages/format/src/texts.ts
+index c19c2687..3b388926 100644
+--- a/packages/format/src/texts.ts
++++ b/packages/format/src/texts.ts
+@@ -197,16 +197,28 @@ function setAt(o: unknown, p: Path, value: unknown): void {
+  * reader's fallback —; a thing's written words get their `text_<code>` props. Words a file already holds in
+  * another language (an older project's) are kept where no table says otherwise. A new project; the given is untouched.
+  */
+-export function applyLocales(p: Project): Project {
++export function applyLocales(p: Project, keep?: Keep): Project {
+   const langs = languagesOf(p.game)
+   const tables = new Map((p.locales ?? []).map((f) => [f.data.language, f.data]))
+   if (!langs.translations.some((l) => tables.has(l))) return p
+-  const out = structuredClone(p)
+-  const put = (file: string, data: unknown) => {
++  // (a file as the tables were applied to it last time, where the file, game.json and the tables are as they were)
++  const kept = keep && tablesSame(p, keep) ? keep.cache.files : undefined
++  const files = new Map<string, Localized>()
++  const localize = <T>(file: string, data: T): T => {
++    const had = kept?.get(file)
++    if (had && had.data !== undefined && keep!.same(file)) return void files.set(file, had), had.data as T
++    const out = structuredClone(data)
++    const sources: [string, string][] = []
++    put(file, out, sources)
++    files.set(file, { data: out, sources })
++    return out
++  }
++  const put = (file: string, data: unknown, sources: [string, string][]) => {
+     for (const at of textsOf(file, data)) {
+       const src = sourceOf(at.text, langs.source)
+-      if (!src) continue
+       const place = placeOf(file, at.path)
++      sources.push([place, src])
++      if (!src) continue
+       if (at.prop) {
+         // the engine reads `text` as the English (every reader's fallback) and `text_<code>` beside it
+         const props = getAt(data, at.path.slice(0, -1)) as Record<string, unknown>
+@@ -229,11 +241,43 @@ export function applyLocales(p: Project): Project {
+       setAt(data, at.path, keys.length === 1 ? words.en : words)
+     }
+   }
+-  put('game.json', out.game)
+-  for (const f of filesOf(out).slice(1)) put(f.file, f.data)
++  const each = <T>(fs: Sourced<T>[] | undefined) => fs?.map((f) => ({ ...f, data: localize(f.file, f.data) }))
++  const out: Project = { ...p, game: localize('game.json', p.game), ontology: each(p.ontology)!, rules: each(p.rules)!, maps: each(p.maps)!, people: each(p.people)!, quests: each(p.quests)!, story: each(p.story)! }
++  if (p.learned) out.learned = each(p.learned)
++  if (p.client) out.client = each(p.client)
++  // (the tables and the files of no words — the catalogue, the extras — as given: nothing of them is written to)
++  if (keep) (keep.cache.files = files), (keep.cache.tables = (p.locales ?? []).map((f) => f.file))
+   return out
+ }
+ 
++/** A file as the tables were applied to it, and its texts' places and source words (`data` none: the places alone). */
++interface Localized {
++  data?: unknown
++  sources: [string, string][]
++}
++
++/**
++ * What applying the tables keeps from one time to the next (the editor's: a stroke changes one map of a thousand):
++ * each file as the tables were applied to it. Valid for a file while the file, game.json and the tables are as they
++ * were — `same(file)` says so of a file; the tables and game.json it checks itself.
++ */
++export interface LocaleCache {
++  files: Map<string, Localized>
++  /** The table files it was filled with. */
++  tables?: string[]
++}
++/** A cache to read and fill, and which files are as they were when it was filled. */
++export interface Keep<C = LocaleCache> {
++  cache: C
++  same: (file: string) => boolean
++}
++/** The languages (game.json) and the tables, each and as a set, as they were. */
++function tablesSame(p: Project, keep: Keep): boolean {
++  return keep.same('game.json') && filesSame((p.locales ?? []).map((f) => f.file), keep.cache.tables, keep.same)
++}
++/** The same files, each as it was: no file added or removed, none changed. */
++export const filesSame = (now: string[], then: string[] | undefined, same: (file: string) => boolean = () => true): boolean => !!then && now.length === then.length && now.every((f, i) => f === then[i] && same(f))
++
+ /**
+  * Translations kept inside the texts (`{ en, zh }`, a thing's `text_zh`: an older project's) moved into the tables:
+  * each text left as its source words, each other language's words written in that language's table — by source
+@@ -303,12 +347,17 @@ export function extractLocales(p: Project, tables: LocaleFile[] = (p.locales ??
+ }
+ 
+ /** What is amiss in the tables: one for a language the game does not name, a place's translation whose place no longer says its source. */
+-export function localeProblems(p: Project): { level: 'warning'; code: string; message: string; file?: string; at?: string }[] {
++export function localeProblems(p: Project, keep?: Keep): { level: 'warning'; code: string; message: string; file?: string; at?: string }[] {
+   const langs = languagesOf(p.game)
+   const out: ReturnType<typeof localeProblems> = []
+   const sources = new Map<string, string>()
+   if ((p.locales ?? []).some((f) => f.data.at && Object.keys(f.data.at).length))
+-    for (const f of filesOf(p)) for (const t of textsOf(f.file, f.data)) sources.set(placeOf(f.file, t.path), sourceOf(t.text, langs.source))
++    for (const f of filesOf(p)) {
++      // (the places as `applyLocales` found them, for a file as it was; else walked here)
++      const kept = keep?.cache.files.get(f.file)
++      const places = kept && keep!.same(f.file) ? kept.sources : textsOf(f.file, f.data).map((t): [string, string] => [placeOf(f.file, t.path), sourceOf(t.text, langs.source)])
++      for (const [place, src] of places) sources.set(place, src)
++    }
+   for (const f of p.locales ?? []) {
+     const l = f.data.language
+     if (l === langs.source || !langs.translations.includes(l)) out.push({ level: 'warning', code: 'locale', message: `${f.file}: the game is not translated into ${l} (game.json languages)`, file: f.file })

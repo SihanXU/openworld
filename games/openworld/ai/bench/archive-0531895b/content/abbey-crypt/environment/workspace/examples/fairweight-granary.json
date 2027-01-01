@@ -1,0 +1,45 @@
+{
+ "map": {
+  "id": "fairweight.granary",
+  "name": {"en":"The Granary","zh":"粮仓"},
+  "kind": "interior",
+  "region": "tithe",
+  "width": 30,
+  "height": 23,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXXXXXXXXXXXXXXXXV",
+   "VXffffffffffffffffffffffffffXV",
+   "VXffffffffffffffffffffffffffXV",
+   "XXffffffffXffffffffXffffffffXX",
+   "XffffffffffffffffffffffffffffX",
+   "XffffffffffffffffffffffffffffX",
+   "XffffffffffffffffffffffffffffX",
+   "XffffffffffffffffffffffffffffX",
+   "XXffffffffffffffffffffffffffXX",
+   "VXffffffffffffffffffffffffffXV",
+   "VXffffffffXffffffffXffffffffXV",
+   "VXffffffffffffffffffffffffffXV",
+   "VXXXXXXXXXXXffffffXXXXXXXXXXXV",
+   "VVVVVVVVVVVXffffffXVVVVVVVVVVV",
+   "VVVVVVVVVVVXXXDXXXXVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"fairweight.granary~1","type":"fixture/container/sack","name":{"en":"A sack of tithe wheat","zh":"一袋什一税麦子"},"place":{"on":"tile","map":"fairweight.granary","x":6,"y":13}},
+  {"id":"fairweight.granary~2","type":"fixture/container/sack","name":{"en":"A sack of tithe wheat","zh":"一袋什一税麦子"},"place":{"on":"tile","map":"fairweight.granary","x":22,"y":17}},
+  {"id":"fairweight.granary~3","type":"fixture/container/sack","name":{"en":"A sack of tithe wheat","zh":"一袋什一税麦子"},"place":{"on":"tile","map":"fairweight.granary","x":11,"y":18}},
+  {"id":"fairweight.granary~4","type":"fixture/container/sack","name":{"en":"A sack of tithe wheat","zh":"一袋什一税麦子"},"place":{"on":"tile","map":"fairweight.granary","x":18,"y":11}}
+ ]
+}

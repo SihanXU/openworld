@@ -1,0 +1,17 @@
+{
+ "tests": [
+  "games/openworld/tools/test/sin-ask.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/sin-ask.test.ts::what would weigh on one's conscience is asked first in a fight one's own side is not struck (design.md §5.2): a press on Lumi is a swing at the air, an arrow goes past her; out of a fight, it is asked"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/sin-ask.test.ts::what would weigh on one's conscience is asked first a blow with the blade drawn on someone who has not fought one: asked, an assault, every blow; on one who fights one, not",
+  "games/openworld/tools/test/sin-ask.test.ts::what would weigh on one's conscience is asked first a chest's things taken from the panel: asked once for all, the tolls added",
+  "games/openworld/tools/test/sin-ask.test.ts::what would weigh on one's conscience is asked first a pocket picked: asked from the pockets panel, made on a yes",
+  "games/openworld/tools/test/sin-ask.test.ts::what would weigh on one's conscience is asked first a swing at the air in a fight (design.md §5.2) that would strike someone on its way is asked as that blow",
+  "games/openworld/tools/test/sin-ask.test.ts::what would weigh on one's conscience is asked first a theft: asked with its toll; no leaves it where it was, yes takes it and darkens one",
+  "games/openworld/tools/test/sin-ask.test.ts::what would weigh on one's conscience is asked first what is no one's is taken without a word"
+ ]
+}

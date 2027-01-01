@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/crop/wheat/ripe",
+   "verb": "hands",
+   "rule": "farm/pick",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/crop/wheat/ripe",
+   "verb": "use",
+   "rule": "farm/pick",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/crop/wheat/ripe",
+   "verb": "use",
+   "rule": "farm/pick",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "farm/pick"
+}

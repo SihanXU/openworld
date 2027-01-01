@@ -1,0 +1,22 @@
+{
+ "id": "forage-pick-soot",
+ "track": "rule",
+ "system": "forage",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+ "tags": [
+  "spec",
+  "impulse/handle",
+  "fixture/nature",
+  "sweep"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

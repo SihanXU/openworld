@@ -1,0 +1,34 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Rest under {target}",
+    "zh": "在{target}下歇脚"
+  },
+  "doc": "An open pavilion is shelter, not a sealed building: a hand on it leans beside its post until the actor moves.",
+  "host": {
+    "type": "fixture/furniture/pavilion"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "emit",
+        "impulse": "settle",
+        "to": "actor",
+        "params": {
+          "pose": "lean"
+        }
+      },
+      {
+        "op": "log",
+        "text": {
+          "en": "You rest beneath {host}.",
+          "zh": "你在{host}下歇了歇脚。"
+        }
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

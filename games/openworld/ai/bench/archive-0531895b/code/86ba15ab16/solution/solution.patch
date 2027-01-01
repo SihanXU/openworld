@@ -1,0 +1,56 @@
+diff --git a/packages/engine/src/conduct.ts b/packages/engine/src/conduct.ts
+index bfef042f..48faedd9 100644
+--- a/packages/engine/src/conduct.ts
++++ b/packages/engine/src/conduct.ts
+@@ -65,6 +65,8 @@ export class Conduct {
+     const { map, x, y } = e.place
+     const rt = this.runtime(e)
+     const goal = `${map}:${gx}:${gy}`
++    // a path that no longer starts beside them (they were made to step aside) is planned again
++    if (rt.path?.length && Math.abs(rt.path[0][0] - x) + Math.abs(rt.path[0][1] - y) !== 1) rt.path = undefined
+     if (rt.goal !== goal || !rt.path?.length) {
+       const m = w.map(map)
+       if (!m) return false
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 28c83cfb..0fdcff9f 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -1074,8 +1074,10 @@ export class Engine {
+     if (!yielding && !w.fits(e, map, nx, ny, nz)) {
+       const other = w.actorAt(map, nx, ny, undefined, nz)
+       // the player, or a person on their way, pushing on into a person who is free: they swap places
+-      // (people yield to each other this way and never stand in one cell, world-model.md §5.2)
+-      if (!(isPlayer || e.npc) || !other?.npc || this.busy(other) || w.blocked(map, nx, ny, undefined, nz)) {
++      // (people yield to each other this way and never stand in one cell, world-model.md §5.2); one
++      // holding still for the one who faces them keeps its place against another on its way (it goes round:
++      // two would push each other out of it in turn)
++      if (!(isPlayer || e.npc) || !other?.npc || this.busy(other) || (!isPlayer && this.npcs.holding(other)) || w.blocked(map, nx, ny, undefined, nz)) {
+         const thing = w.inBounds(map, nx, ny) ? (other ?? w.solidAt(map, nx, ny, undefined, nz)) : undefined
+         const other2 = thing ?? w.cellTop(map, nx, ny)
+         const ref: Ref | undefined = other2 && { e: other2.id }
+diff --git a/packages/engine/src/npc.ts b/packages/engine/src/npc.ts
+index 41579208..420f6b38 100644
+--- a/packages/engine/src/npc.ts
++++ b/packages/engine/src/npc.ts
+@@ -178,6 +178,12 @@ export class NpcSim {
+     return rt.attended <= ATTEND_TURNS
+   }
+ 
++  /** Is the person holding their round for one who faces them (attended)? They keep their place: another on its way goes round. */
++  holding(e: Entity): boolean {
++    const a = this.rt.get(e.id)?.attended ?? 0
++    return a > 0 && a <= ATTEND_TURNS
++  }
++
+   private runtime(e: Entity): Runtime {
+     const rt = this.rt.get(e.id) ?? { wait: 0, blocked: 0 }
+     this.rt.set(e.id, rt)
+@@ -345,6 +351,8 @@ export class NpcSim {
+       return true
+     }
+     const goal = `${active}:${gx}:${gy}`
++    // a path that no longer starts beside them (they were made to step aside) is planned again
++    if (rt.path?.length && Math.abs(rt.path[0][0] - x) + Math.abs(rt.path[0][1] - y) !== 1) rt.path = undefined
+     if (!rt.path || rt.goal !== goal || !rt.path.length) {
+       if (this.budget <= 0) return true
+       this.budget--

@@ -1,0 +1,352 @@
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index e18ec1b1..7a257d8b 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -1214,16 +1214,38 @@ export class Controls {
+     return true
+   }
+ 
+-  /** Make it again and again while what it needs is carried (the crafting panel's "all"): how many times. */
+-  craftAll(r: Recipe, most = 99, at?: Id): number {
++  /** One recipe at a time, bounded by the initial materials. Closing the iterator keeps completed work. */
++  *craftSteps(r: Recipe, most = Infinity, at?: Id): Generator<{ done: number; total: number }, void> {
++    if (!r.needs.every((need) => Number.isSafeInteger(need.count) && need.count > 0) || !this.canCraft(r)) return
++    // Even a recipe returning its input (or costing nothing) must finish this batch.
++    const available = r.needs.length ? Math.min(...r.needs.map((need) => Math.floor(this.count(need.type) / need.count))) : 1
++    const total = Math.min(available, Math.max(0, Math.floor(most)))
++    if (!Number.isSafeInteger(total) || total <= 0) return
+     let n = 0
+-    this.crafting = true
++    let attempted = false
+     try {
+-      while (n < most && this.craft(r, at)) n++
++      yield { done: 0, total }
++      while (n < total) {
++        // An act can be refused by its rules (for example, a station has gone away).
++        // A consumed ingredient, not merely a dispatched act, proves a completed recipe.
++        const input = r.needs.length ? this.carriedOf(r.needs[0]!.type) : undefined
++        attempted = true
++        this.crafting = true
++        let made: boolean
++        try { made = this.craft(r, at) } finally { this.crafting = false }
++        if (!made || (input && this.w.get(input.id))) break
++        n++
++        yield { done: n, total }
++      }
+     } finally {
+-      this.crafting = false
+-      if (n) this.sync()
++      if (attempted) this.sync()
+     }
++  }
++
++  /** Make all recipes the initial materials allow, or an explicit smaller limit. */
++  craftAll(r: Recipe, most = Infinity, at?: Id): number {
++    let n = 0
++    for (const step of this.craftSteps(r, most, at)) n = step.done
+     return n
+   }
+ 
+diff --git a/packages/runtime/src/main.ts b/packages/runtime/src/main.ts
+index 074b3381..5b0785f5 100644
+--- a/packages/runtime/src/main.ts
++++ b/packages/runtime/src/main.ts
+@@ -64,6 +64,7 @@ const menu = new Menu({
+   organize: () => send({ t: 'organize' }),
+   wear: (item, putOn) => send({ t: 'wear', item, putOn }),
+   craft: (id, all, at) => send({ t: 'craft', id, all, at }),
++  cancelCraft: () => send({ t: 'cancelCraft' }),
+   learn: (id) => send({ t: 'learn', id }),
+   setSkill: (slot, id) => send({ t: 'setSkill', slot, id }),
+   atlas: () => send({ t: 'atlas' }),
+@@ -413,6 +414,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       }
+       hud.setLearning(m.learning)
+       menu.containerTransfer = m.transfer
++      menu.crafting = m.crafting
+       // the ceiling (R) is for a floor in hand: another thing taken in hand lays on one's storey again
+       if (handUp && !laysInHand(m.frame)) setHandUp(false)
+       const fishing = m.frame.fishing
+diff --git a/packages/runtime/src/protocol.ts b/packages/runtime/src/protocol.ts
+index 6955d0ac..7ce35007 100644
+--- a/packages/runtime/src/protocol.ts
++++ b/packages/runtime/src/protocol.ts
+@@ -88,6 +88,8 @@ export type ToWorker =
+   | { t: 'wear'; item?: string; /** from the bag: put on (another of a stack), never take off */ putOn?: boolean }
+   /** The crafting panel: make a recipe from what is carried. */
+   | { t: 'craft'; id: string; /** as many as what is carried makes */ all?: boolean; /** the station it is made at (the one whose panel is open) */ at?: string }
++  /** Stop a batch when its crafting or shop panel closes. Completed recipes are kept. */
++  | { t: 'cancelCraft' }
+   /** The skill tree: spend skill points on a skill. */
+   | { t: 'learn'; id: string }
+   /** The skill bar: cast the skill in a slot (Shift+1–6), or set one there (null: empty it). */
+@@ -191,7 +193,7 @@ export type FromWorker =
+   | { t: 'placement'; preview: PlacementPreview }
+   | { t: 'ready'; stats: WorldIndex['stats']; name: WorldIndex['name']; resumed: boolean }
+   | { t: 'map'; map: MapData; /** the look of the region it lies in (RegionMeta.look) */ look?: RegionLook }
+-  | { t: 'frame'; frame: Frame; /** the frame's things are only those that changed; these left it (frameDelta.ts) */ gone?: string[]; perf: { tickMs: number; entities: number; loaded: number }; /** the codex's version: something new was met */ codex: number; /** the world waits for the outcome of the player's act: for how long so far, and at most */ learning?: { seconds: number; limit: number }; transfer?: TransferProgress }
++  | { t: 'frame'; frame: Frame; /** the frame's things are only those that changed; these left it (frameDelta.ts) */ gone?: string[]; perf: { tickMs: number; entities: number; loaded: number }; /** the codex's version: something new was met */ codex: number; /** the world waits for the outcome of the player's act: for how long so far, and at most */ learning?: { seconds: number; limit: number }; transfer?: TransferProgress; crafting?: TransferProgress<'craft'> }
+   /** What the keys would do now, sent as soon as the pointer aims somewhere else (between frames). */
+   | { t: 'keys'; keys: Frame['keys']; /** the aim they answer */ n?: number }
+   | { t: 'records'; records: RecordView[]; library: LibraryView }
+diff --git a/packages/runtime/src/transferQueue.ts b/packages/runtime/src/transferQueue.ts
+index 34b268a5..3ee2afeb 100644
+--- a/packages/runtime/src/transferQueue.ts
++++ b/packages/runtime/src/transferQueue.ts
+@@ -1,5 +1,5 @@
+-export interface TransferProgress {
+-  from: 'chest' | 'bag'
++export interface TransferProgress<From extends string = 'chest' | 'bag'> {
++  from: From
+   done: number
+   total: number
+ }
+@@ -7,22 +7,22 @@ export interface TransferProgress {
+ type TransferTurnScheduler = (run: () => void) => () => void
+ 
+ type TransferStep = { done: number; total: number }
+-type TransferTask = {
++type TransferTask<From extends string> = {
+   steps: Generator<TransferStep, void>
+-  from: TransferProgress['from']
++  from: From
+   valid: () => boolean
+ }
+ 
+ const MAX_STEPS = 64
+ const MAX_MS = 8
+ 
+-/** Runs item transfers in short turns so the worker can process messages between batches. */
+-export class TransferQueue {
+-  private readonly tasks: TransferTask[] = []
++/** Runs inventory operations in short turns so the worker can process messages between batches. */
++export class TransferQueue<From extends string = 'chest' | 'bag'> {
++  private readonly tasks: TransferTask<From>[] = []
+   private cancelScheduled: (() => void) | undefined
+   private running = false
+   private generation = 0
+-  private currentProgress: TransferProgress | undefined
++  private currentProgress: TransferProgress<From> | undefined
+ 
+   constructor(
+     private readonly onError: (err: unknown) => void,
+@@ -37,11 +37,11 @@ export class TransferQueue {
+     return this.running || this.cancelScheduled !== undefined || this.tasks.length > 0
+   }
+ 
+-  get progress(): TransferProgress | undefined {
++  get progress(): TransferProgress<From> | undefined {
+     return this.currentProgress
+   }
+ 
+-  enqueue(steps: Generator<TransferStep, void>, from: TransferProgress['from'], valid: () => boolean): void {
++  enqueue(steps: Generator<TransferStep, void>, from: From, valid: () => boolean): void {
+     this.tasks.push({ steps, from, valid })
+     this.schedule()
+   }
+@@ -114,12 +114,12 @@ export class TransferQueue {
+     }
+   }
+ 
+-  private finish(task: TransferTask): void {
++  private finish(task: TransferTask<From>): void {
+     if (this.tasks[0] === task) this.tasks.shift()
+     this.currentProgress = undefined
+   }
+ 
+-  private return(task: TransferTask): void {
++  private return(task: TransferTask<From>): void {
+     try {
+       task.steps.return()
+     } catch (err) {
+diff --git a/packages/runtime/src/ui/menu.ts b/packages/runtime/src/ui/menu.ts
+index ea3011c4..01f8f8cc 100644
+--- a/packages/runtime/src/ui/menu.ts
++++ b/packages/runtime/src/ui/menu.ts
+@@ -162,6 +162,7 @@ export interface MenuSend {
+   wear(item?: string, putOn?: boolean): void
+   /** Make a recipe (the crafting panel's, a station's: `at` the station whose panel is open). */
+   craft(id: string, all?: boolean, at?: string): void
++  cancelCraft(): void
+   /** The skill tree: spend skill points on a skill. */
+   learn(id: string): void
+   /** The skill bar: set an active skill in a slot (null: empty it). */
+@@ -206,6 +207,7 @@ export class Menu {
+   readonly ai: AiOptions
+   library?: LibraryView
+   containerTransfer?: TransferProgress
++  crafting?: TransferProgress<'craft'>
+   muted = false
+   paintIcons?: (items: ItemInfo[]) => void
+   /** Set by main.ts: an item the tooltip should know that is not in the frame (the crafting panel's). */
+@@ -390,6 +392,7 @@ export class Menu {
+   }
+ 
+   open(tab?: Tab): void {
++    this.send.cancelCraft()
+     this.contextPopup.close()
+     if (tab) this.tab = tab
+     $('#journal').classList.add('hidden')
+@@ -422,6 +425,7 @@ export class Menu {
+   }
+ 
+   openJournal(): void {
++    this.send.cancelCraft()
+     this.contextPopup.close()
+     $('#menu').classList.add('hidden')
+     $('#skills').classList.add('hidden')
+@@ -431,6 +435,8 @@ export class Menu {
+   }
+ 
+   close(): void {
++    // Cancel even before the first progress frame has reached the UI.
++    this.send.cancelCraft()
+     this.contextPopup.close()
+     this.keysPage.hide()
+     if (this.chestOpen) this.send.closePanel()
+@@ -522,7 +528,9 @@ export class Menu {
+     if (this.tab === 'options') body = this.optionsHtml()
+     if (this.tab === 'keys') body = '<div id="keysHost"></div>'
+     if (this.tab !== 'keys') this.keysPage.hide()
+-    $('#menuSheet').innerHTML = head + `<div class="tab-body">${body}</div>`
++    const progress = this.crafting && (this.tab === 'craft' || this.tab === 'shop' || this.tab === 'station')
++      ? `<div class="muted small" role="status">${locale.value === 'zh' ? '批量处理' : 'Batch progress'} ${this.crafting.done}/${this.crafting.total} · ${locale.value === 'zh' ? '关闭面板可停止' : 'Close this panel to stop'}</div>` : ''
++    $('#menuSheet').innerHTML = head + progress + `<div class="tab-body">${body}</div>`
+     $('#menuClose').onclick = () => this.close()
+     if (this.tab === 'inventory') this.wireInventory(f)
+     if (this.tab === 'options') this.wireOptions()
+@@ -556,7 +564,7 @@ export class Menu {
+ 
+   private sigOf(f: Frame): string {
+     const icons = [...f.player.slots.filter(Boolean).map((s) => s!.item), ...Object.values(f.player.worn ?? {}), ...(f.player.offhand ? [f.player.offhand] : [])]
+-    return `${this.tab}|${locale.value}|${f.player.hp}/${f.player.maxHp}|${f.player.hunger}|${f.player.purse}|${JSON.stringify(f.player.stats)}|${String(f.player.props.level)}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${f.player.offhand?.id}:${f.player.offhand?.works}|${Object.entries(f.player.worn ?? {}).map(([k, v]) => k + v.id).join()}|${itemIconSignature(icons)}|${f.player.stations.join()}|${this.station}:${this.stationAt}|${JSON.stringify(f.facts)}|${this.picked}|${artEpoch}`
++    return `${this.tab}|${locale.value}|${f.player.hp}/${f.player.maxHp}|${f.player.hunger}|${f.player.purse}|${JSON.stringify(f.player.stats)}|${String(f.player.props.level)}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${f.player.offhand?.id}:${f.player.offhand?.works}|${Object.entries(f.player.worn ?? {}).map(([k, v]) => k + v.id).join()}|${itemIconSignature(icons)}|${f.player.stations.join()}|${this.station}:${this.stationAt}|${JSON.stringify(f.facts)}|${this.picked}|${artEpoch}|${this.crafting?.done}/${this.crafting?.total}`
+   }
+ 
+   // ---------------------------------------------------------------- inventory
+@@ -769,8 +777,8 @@ export class Menu {
+       // (a recipe a skill teaches: known only once it is learned; one a building unlocks: once it stands)
+       const knows = !r.skill || f.player.skills.includes(r.skill)
+       const unlocked = !r.unlockedBy || Number(f.facts?.[r.unlockedBy.fact] ?? 0) >= (r.unlockedBy.level ?? 1)
+-      const times = knows && here && unlocked && (r.tools ?? []).every(tool) ? Math.min(...r.needs.map((n) => Math.floor(have(n.type) / n.count))) : 0
+-      const ok = times > 0
++      const times = knows && here && unlocked && (r.tools ?? []).every(tool) ? (r.needs.length ? Math.min(...r.needs.map((n) => Math.floor(have(n.type) / n.count))) : 1) : 0
++      const ok = times > 0 && !this.crafting
+       const needs = r.needs
+         .map((n) => {
+           const h = have(n.type)
+@@ -789,7 +797,7 @@ export class Menu {
+         <div class="rname">${esc(tx(r.name))}${unlock}${skill}</div>
+         <div class="needs">${needs}</div>
+         <button data-craft="${r.id}" ${ok ? '' : `disabled title="${esc(why)}"`}>${verb}${shelf?.sell ? ` → ${r.count}` : r.count && r.count > 1 ? ` ×${r.count}` : ''}</button>
+-        ${times > 1 ? `<button class="all" data-craft-all="${r.id}" title="${esc(t('craftAllTip'))}">${t('craftAll')} ×${times}</button>` : ''}
++        ${times > 1 ? `<button class="all" data-craft-all="${r.id}" ${this.crafting ? 'disabled' : ''} title="${esc(t('craftAllTip'))}">${t('craftAll')} ×${times}</button>` : ''}
+       </div>`
+     }).join('')
+     return `<div class="recipes">${rows}</div>`
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index fbfb473d..ff3eaba8 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -22,6 +22,8 @@ let view: FrameView | undefined
+ const frames = new FrameEncoder()
+ const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m)
+ const transfers = new TransferQueue((err) => post({ t: 'error', message: (err as Error).stack ?? String(err) }), undefined, scheduleTransferTurn)
++const crafts = new TransferQueue<'craft'>((err) => post({ t: 'error', message: (err as Error).stack ?? String(err) }), undefined, scheduleTransferTurn)
++const batchBusy = () => transfers.busy || crafts.busy
+ let nextTransferFrame = 0
+ 
+ let base = ''
+@@ -345,7 +347,7 @@ function keyViews(): Frame['keys'] {
+ }
+ 
+ /** Time stops while a menu, a dialogue or a yes/no question is open (Stardew, single player). */
+-const timeStopped = (g: Game) => paused || transfers.busy || !!g.engine.world.state.question || !!panel || !!g.mods.asking || !!talk || !!trade || !!pockets || !!gift
++const timeStopped = (g: Game) => paused || batchBusy() || !!g.engine.world.state.question || !!panel || !!g.mods.asking || !!talk || !!trade || !!pockets || !!gift
+ 
+ function cancelFishing(g: Game | undefined): void {
+   if (g && fishingActive(g.engine)) {
+@@ -586,7 +588,7 @@ function loop(): void {
+   peopleOpened(eng)
+   // A paused world's full snapshot can itself cost more than a tick on large saves. Reserve
+   // most worker time for the transfer; ordinary messages and closing the panel still run.
+-  if (transfers.busy && t0 < nextTransferFrame) return
++  if (batchBusy() && t0 < nextTransferFrame) return
+   const stopped = timeStopped(game)
+   if (!stopped) {
+     if (moveDir) eng.movePlayer(moveDir, walk)
+@@ -627,8 +629,8 @@ function loop(): void {
+   if (w.fx.some((x) => x.t === 'quest')) saveEvery = 599
+   // (what the tick itself opened: a guard stopping the one at the keys)
+   peopleOpened(eng)
+-  // Transfers pause ticks, but their progress frames still need new bag kinds and the hand.
+-  if (transfers.busy) eng.controls.keep()
++  // Batches pause ticks, but their progress frames still need new bag kinds and the hand.
++  if (batchBusy()) eng.controls.keep()
+   const frame = snapshot(eng, { panel, view })
+   if (panel && !frame.container) panel = undefined // closed by the world (it burned, a rule shut it)
+   // the people's panels: closed when the one they are with is gone (dead, away)
+@@ -641,12 +643,12 @@ function loop(): void {
+   frame.keys = keysNow(game)
+   maybePrefetch()
+   lastTickMs = performance.now() - t0
+-  nextTransferFrame = transfers.busy ? performance.now() + Math.max(TICK_MS, lastTickMs * 3) : 0
++  nextTransferFrame = batchBusy() ? performance.now() + Math.max(TICK_MS, lastTickMs * 3) : 0
+   // the codex: what the player carries and who and what is near (the reader's record, beside the state)
+   if (w.state.tick % 5 === 0) game.codex.record(w)
+   const learning = asking && asked ? { seconds: Math.floor((t0 - asked.since) / 1000), limit: (asking.deadline === Number.POSITIVE_INFINITY ? MAKE_MS : ASK_MS) / 1000 } : undefined
+   const sent = frames.encode(frame)
+-  post({ t: 'frame', frame: sent.frame, ...(sent.gone && { gone: sent.gone }), perf: { tickMs: lastTickMs, entities: Object.keys(w.state.entities).length, loaded: w.state.loadedMaps.length }, codex: game.codex.version, learning, transfer: transfers.progress })
++  post({ t: 'frame', frame: sent.frame, ...(sent.gone && { gone: sent.gone }), perf: { tickMs: lastTickMs, entities: Object.keys(w.state.entities).length, loaded: w.state.loadedMaps.length }, codex: game.codex.version, learning, transfer: transfers.progress, crafting: crafts.progress })
+   if (buildAim) post({ t: 'placement', preview: buildPreview(eng, buildAim.id, { map: frame.map, x: buildAim.tile.x, y: buildAim.tile.y }, buildAim.up) })
+   if (eng.lib.version !== lastRecordsVersion || frame.fx.some((f) => f.t === 'undefined' || f.t === 'patched')) {
+     if (eng.lib.version !== lastRecordsVersion) (post({ t: 'library', library: storedLibrary(), statuses: eng.lib.statuses }), sendArts(), sendRecipes())
+@@ -667,6 +669,7 @@ function loop(): void {
+ 
+ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Promise<void> {
+   transfers.cancel()
++  crafts.cancel()
+   nextTransferFrame = 0
+   panel = undefined
+   base = init.base
+@@ -891,11 +894,21 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         game?.engine.controls.wear(m.item, m.putOn)
+         break
+       case 'craft': {
++        if (!game || batchBusy()) break
+         // the game's recipes, and those of things the world learned (the engine derives them from a patch's type)
+-        const r = recipeOf(game?.engine, m.id)
+-        if (r) m.all ? game?.engine.controls.craftAll(r, undefined, m.at) : game?.engine.controls.craft(r, m.at)
++        const r = recipeOf(game.engine, m.id)
++        if (!r) break
++        if (m.all) {
++          const owner = game
++          nextTransferFrame = 0
++          crafts.enqueue(owner.engine.controls.craftSteps(r, undefined, m.at), 'craft',
++            () => game === owner && !owner.engine.world.state.question && !owner.mods.asking)
++        } else game.engine.controls.craft(r, m.at)
+         break
+       }
++      case 'cancelCraft':
++        crafts.cancel()
++        break
+       case 'atlas': {
+         const a = await atlas()
+         if (a) post({ t: 'atlas', atlas: a })
+@@ -934,7 +947,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         if (game) setSkill(game.engine, m.slot, m.id)
+         break
+       case 'transfer':
+-        if (game && panel) {
++        if (game && panel && !crafts.busy) {
+           if (!transfers.busy) nextTransferFrame = 0
+           const owner = game, container = panel
+           transfers.enqueue(owner.engine.controls.transferSteps(container, m.from, m.item, m.all), m.from,
+@@ -989,6 +1002,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+       }
+       case 'pause':
+         paused = m.on
++        if (!m.on) crafts.cancel()
+         break
+       case 'quality':
+         // a change of setting holds from the next event: its tier asks, and takes the answers it reaches

@@ -1,0 +1,22 @@
+{
+ "id": "rule-based-remedies",
+ "track": "code",
+ "system": "engine",
+ "source": "history",
+ "difficulty": "hard",
+ "commit": "c4c24c314c24ac930915fb6e3952381a5fa7d4b6",
+ "tags": [
+  "R3",
+  "engine",
+  "371-lines",
+  "2026-10-28"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "afdc26ae6b"
+}

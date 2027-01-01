@@ -1,0 +1,22 @@
+{
+ "id": "food-eaten--apple-holy-candied-apple",
+ "track": "rule",
+ "system": "food",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+ "tags": [
+  "spec",
+  "impulse/notify",
+  "item/food",
+  "play"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

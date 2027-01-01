@@ -1,0 +1,25 @@
+diff --git a/games/openworld/content/src/kits.ts b/games/openworld/content/src/kits.ts
+index db545e93..8cc30c63 100644
+--- a/games/openworld/content/src/kits.ts
++++ b/games/openworld/content/src/kits.ts
+@@ -129,7 +129,7 @@ export const KIT_RULES: Rule[] = [
+     doc: 'A Hollow Clerk weighing takes no hurt from a blow, and the one who struck is struck back with the weight of its own (its own attack).',
+     host: { type: CLERK, status: ['weighing'] },
+     on: 'impulse/strike',
+-    tree: DO({ op: 'emit', impulse: 'strike', to: 'actor', actor: 'host', params: { power: { prop: 'atk', of: 'host' }, edge: 'magic' }, filter: { type: 'actor' } }, { op: 'vfx', fx: 'sparks' }),
++    tree: DO({ op: 'emit', impulse: 'strike', to: 'actor', actor: 'host', params: { power: { prop: 'atk', of: 'host' }, edge: 'magic', thorn: true }, filter: { type: 'actor' } }, { op: 'vfx', fx: 'sparks' }),
+   }),
+   ...kitRule('kit/bog_wisp', BOG_WISP, 'A bog wisp\'s Beckon draws whoever stands in its row three cells toward it, and its Corpse Light burns the cells round it at once.', [
+     ['beckon', DO(unleash({ edge: 'magic', pull: 3 }))],
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 6c5ffa8b..ec22dfd4 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -1572,6 +1572,7 @@ function check(patch: Patch, ctx: ValidateCtx): ValidationResult {
+       for (const [key, c] of Object.entries(e.colors ?? {})) if (c !== null && !/^#[0-9a-f]{6}$/i.test(c) && !table?.colors[c]) errors.push(`${where}: unknown colour "${c}" for ${key}`)
+     }
+     if (e.op === 'emit') {
++      if (e.actor !== undefined) role(e.actor, `${where}.actor`)
+       if (!IMPULSE_KINDS.has(e.impulse)) errors.push(`${where}: unknown impulse "${e.impulse}"`)
+       // news is the game's own channel to its records (a stage, a defeat, a reward, a status): a learned
+       // rule may only give the story a topic to talk about

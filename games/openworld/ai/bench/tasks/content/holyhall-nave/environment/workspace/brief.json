@@ -1,0 +1,85 @@
+{
+ "split": "map",
+ "map": "holyhall.nave",
+ "name": "The Most Holy Hall — the Nave",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   26,
+   44
+  ],
+  "height": [
+   46,
+   78
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/pew",
+   "name": "pew",
+   "min": 18
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 6
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/rail",
+   "name": "altar rail",
+   "min": 6
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candelabrum",
+   "name": "candelabrum",
+   "min": 4
+  },
+  {
+   "kind": "object",
+   "id": "fixture/container/chest",
+   "name": "chest",
+   "min": 3
+  },
+  {
+   "kind": "terrain",
+   "id": "lattice",
+   "name": "lattice tiles",
+   "min": 176
+  },
+  {
+   "kind": "terrain",
+   "id": "marble",
+   "name": "marble floor",
+   "min": 118
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 61
+  }
+ ],
+ "maxObjects": 108,
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
+  }
+ ]
+}

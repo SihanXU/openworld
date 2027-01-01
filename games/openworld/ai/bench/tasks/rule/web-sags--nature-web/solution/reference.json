@@ -1,0 +1,27 @@
+{
+  "id": "patch/reference",
+  "doc": "A cobweb sags away when its while is out.",
+  "host": {
+    "type": "fixture/nature/web"
+  },
+  "on": "time/timer",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "status",
+        "cmp": "stage"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "destroy"
+        }
+      ]
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

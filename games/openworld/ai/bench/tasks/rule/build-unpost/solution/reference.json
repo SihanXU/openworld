@@ -1,0 +1,53 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Take {target} apart",
+    "zh": "拆开{target}"
+  },
+  "doc": "Nothing put into unfinished work is lost: it comes apart into its materials.",
+  "host": {
+    "type": "fixture/build/post"
+  },
+  "on": "impulse/strike",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "instrument",
+        "tag": "tool:axe"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "spawn",
+          "type": "item/material/plank",
+          "at": "tileOf:host",
+          "count": 1
+        },
+        {
+          "op": "spawn",
+          "type": "item/material/stick",
+          "at": "tileOf:host",
+          "count": 1
+        },
+        {
+          "op": "vfx",
+          "fx": "dust"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "{host} comes apart.",
+            "zh": "{host}被拆开了。"
+          }
+        },
+        {
+          "op": "destroy"
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

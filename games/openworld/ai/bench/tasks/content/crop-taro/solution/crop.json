@@ -1,0 +1,144 @@
+{
+  "artifacts": [
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/taro",
+        "name": {
+          "en": "taro",
+          "zh": "\u828b\u5934"
+        },
+        "tags": [
+          "crop:root"
+        ],
+        "sprite": "fixture:taro",
+        "props": {
+          "yieldType": "item/food/taro",
+          "seedType": "item/seed/taro",
+          "growHours": 2
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/taro/sprout",
+        "name": {
+          "en": "taro sprout",
+          "zh": "\u828b\u5934\u5ae9\u82bd"
+        },
+        "tags": [
+          "growing"
+        ],
+        "sprite": "fixture:taro_sprout",
+        "stage": {
+          "into": "fixture/crop/taro/young",
+          "lasts": 1200,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/taro/young",
+        "name": {
+          "en": "young taro",
+          "zh": "\u828b\u5934\u5e7c\u682a"
+        },
+        "tags": [
+          "growing",
+          "ripening"
+        ],
+        "sprite": "fixture:taro_young",
+        "stage": {
+          "into": "fixture/crop/taro/ripe",
+          "lasts": 1200,
+          "needs": {
+            "all": [
+              {
+                "outdoors": true
+              },
+              {
+                "has": {
+                  "role": "host",
+                  "status": "watered"
+                }
+              }
+            ]
+          },
+          "wait": 600,
+          "fx": "leaves"
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "fixture/crop/taro/ripe",
+        "name": {
+          "en": "ripe taro",
+          "zh": "\u6210\u719f\u7684\u828b\u5934"
+        },
+        "tags": [
+          "ripe"
+        ],
+        "sprite": "fixture:taro_ripe"
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/food/taro",
+        "name": {
+          "en": "Taro",
+          "zh": "\u828b\u5934"
+        },
+        "sprite": "item:taro",
+        "tags": [
+          "edible",
+          "plant",
+          "vegetable"
+        ],
+        "props": {
+          "value": 8,
+          "heal": 2,
+          "food": 8
+        }
+      }
+    },
+    {
+      "kind": "type",
+      "type": {
+        "id": "item/seed/taro",
+        "name": {
+          "en": "Taro Seeds",
+          "zh": "\u828b\u5934\u79cd\u5b50"
+        },
+        "sprite": "item:taro_seed",
+        "tags": [
+          "plantable"
+        ],
+        "props": {
+          "value": 1.6,
+          "cropType": "fixture/crop/taro/sprout",
+          "growHours": 2
+        }
+      }
+    }
+  ]
+}

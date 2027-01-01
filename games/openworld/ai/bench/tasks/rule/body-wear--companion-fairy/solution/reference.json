@@ -1,0 +1,68 @@
+{
+  "id": "patch/reference",
+  "doc": "Something one wears, used on one (one's own, or another's held out): one puts it on (what was in its slot comes off), or takes it off if it is on (world-model.md §6.8).",
+  "host": {
+    "type": "actor"
+  },
+  "on": "impulse/offered",
+  "tree": {
+    "if": {
+      "all": [
+        {
+          "param": {
+            "key": "wear",
+            "cmp": true
+          }
+        },
+        {
+          "is": {
+            "role": "item",
+            "sel": {
+              "tags": [
+                "wearable"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "then": {
+      "if": {
+        "same": [
+          "host",
+          "actor"
+        ]
+      },
+      "then": {
+        "do": [
+          {
+            "op": "wear"
+          }
+        ]
+      },
+      "else": {
+        "do": [
+          {
+            "op": "emit",
+            "impulse": "taken",
+            "to": "item",
+            "params": {
+              "into": "contents",
+              "build": {
+                "param": "build"
+              }
+            },
+            "other": "host"
+          },
+          {
+            "op": "wear"
+          }
+        ]
+      }
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

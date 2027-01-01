@@ -1,0 +1,292 @@
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index dc82a350..c49ed334 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -488,7 +488,7 @@ export const CATALOG: Catalog = {
+     'fixture:winch': { base: t(ELEM, 11, 2, 1, 2) },
+     'fixture:ferry': { base: px(WATER, 416, 0, 32, 16, 16, 13) },
+     'fixture:raft': { base: px(WATER, 416, 0, 32, 16, 16, 13) },
+-    'fixture:fence': { base: t(HOUSE, 11, 7) },
++    'fixture:fence': { base: t(HOUSE, 11, 7), across: t(HOUSE, 11, 6) },
+     'fixture:dummy': { base: t(ELEM, 15, 0) },
+     // Crops (farming). The pack has no crop sheet: sprouts are ground details, young plants are
+     // small nature tufts/bushes, ripe wheat is the camp tileset's golden sheaf, ripe berries the
+diff --git a/packages/client/src/assets/types.ts b/packages/client/src/assets/types.ts
+index b0dec452..813730b7 100644
+--- a/packages/client/src/assets/types.ts
++++ b/packages/client/src/assets/types.ts
+@@ -108,7 +108,7 @@ export interface Catalog {
+    * Fixtures by sprite key. `variants`: looks picked per thing (by its id); `ground`: drawn flat
+    * on the ground, under whatever stands there; `loose`: set a little off the grid, never in rows.
+    */
+-  fixtures: Record<string, { base: SpriteDef; open?: SpriteDef; lit?: SpriteDef; variants?: SpriteDef[]; ground?: boolean; loose?: boolean }>
++  fixtures: Record<string, { base: SpriteDef; open?: SpriteDef; lit?: SpriteDef; variants?: SpriteDef[]; ground?: boolean; loose?: boolean; /** its picture turned east or west (a fence running north-south) */ across?: SpriteDef }>
+   /** Item sprite keys used by the ontology ('item:sword', …) -> 16x16 icon. */
+   items: Record<string, SpriteDef>
+   /** Character looks for NPCs and the player: key -> sheet. */
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 70386e72..f453697b 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -224,8 +224,9 @@ const paintIcons = (items: ItemInfo[]) => {
+ }
+ hud.paintIcons = paintIcons
+ menu.paintIcons = paintIcons
+-building.paint = (sprite) => {
+-  const d = CATALOG.fixtures[sprite]?.base ?? CATALOG.items[sprite]
++building.paint = (sprite, across) => {
++  const f = CATALOG.fixtures[sprite]
++  const d = (across && f?.across) || f?.base || CATALOG.items[sprite]
+   return d ? crop(d.img, d.x, d.y, d.w, d.h) : undefined
+ }
+ 
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 9c703b21..eec14a0a 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -692,8 +692,10 @@ export class WorldScene extends Phaser.Scene {
+       if (f) {
+         // a look of its own among the type's variants, kept for its life
+         const v = f.variants?.length ? hashStr(e.id) % f.variants.length : -1
+-        const d = ((e.statuses.includes('lit') || e.statuses.includes('attuned')) && f.lit) || (e.open && f.open) || (v >= 0 ? f.variants![v] : f.base)
+-        const [frame] = spriteFrames(this, `fix:${e.sprite}:${d === f.lit ? 'lit' : d === f.open ? 'open' : v >= 0 ? `v${v}` : 'base'}`, d)
++        // a thing that turns, turned east or west, shows its picture across (a fence running north-south)
++        const across = (e.facing === 'left' || e.facing === 'right') && f.across
++        const d = ((e.statuses.includes('lit') || e.statuses.includes('attuned')) && f.lit) || (e.open && f.open) || across || (v >= 0 ? f.variants![v] : f.base)
++        const [frame] = spriteFrames(this, `fix:${e.sprite}:${d === f.lit ? 'lit' : d === f.open ? 'open' : d === across ? 'across' : v >= 0 ? `v${v}` : 'base'}`, d)
+         return { img: d.img, frame, ax: d.ax, ay: d.ay }
+       }
+     }
+diff --git a/packages/client/src/ui/building.ts b/packages/client/src/ui/building.ts
+index 9a91fbcb..f79d7c3b 100644
+--- a/packages/client/src/ui/building.ts
++++ b/packages/client/src/ui/building.ts
+@@ -14,6 +14,8 @@ interface Entry {
+   needs: { name: Text; count: number; type?: string; match?: PlacementRecipe['needs'][number]['match']; consume?: boolean }[]
+   /** The type a `put:` entry sets down. */
+   put?: string
++  /** The type a recipe builds (a fence). */
++  result?: string
+ }
+ 
+ const ONTO = buildOntology()
+@@ -24,6 +26,11 @@ const spaces = (type?: string): string[] => {
+ }
+ /** A floor: laid on one's storey, or (R) in the ceiling over it. */
+ const lays = (type?: string) => spaces(type).includes('floor')
++/** A thing that turns (stairs, a fence): it is set down facing a way (R turns it; by hand, away from one). */
++const turns = (type?: string): boolean => {
++  for (let t = type; t; t = t.includes('/') ? t.slice(0, t.lastIndexOf('/')) : undefined) if (ONTO.types[t]?.tags?.includes('turns')) return true
++  return false
++}
+ /** A block drawn a storey high (its front in the cell, its top a tile up): a wall, a door, stairs. */
+ const block = (type?: string) => !!type?.startsWith('structure/') && spaces(type).includes('volume')
+ 
+@@ -31,7 +38,7 @@ const block = (type?: string) => !!type?.startsWith('structure/') && spaces(type
+ const placeable = (type: string) => type.startsWith('structure/') || type.startsWith('fixture/')
+ const PUT_HELP: Text = { en: 'Set down one you carry (as G does); with none, one is made from what you carry first.', zh: '放下身上带着的一个（和 G 一样）；身上没有时，先用身上的材料现做一个。' }
+ 
+-const fromRecipe = (r: PlacementRecipe): Entry => ({ id: r.id, category: r.category, name: r.name, description: r.description, sprite: r.sprite, needs: r.needs.map((n) => ({ name: n.name, count: n.count, match: n.match, consume: n.consume })) })
++const fromRecipe = (r: PlacementRecipe): Entry => ({ id: r.id, category: r.category, name: r.name, description: r.description, sprite: r.sprite, result: r.result, needs: r.needs.map((n) => ({ name: n.name, count: n.count, match: n.match, consume: n.consume })) })
+ 
+ /** The things one makes and sets down (walls, floors, doors, beds, a workbench): from the recipes that make them. */
+ const MADE: Entry[] = RECIPES.filter((r) => placeable(r.make.type)).map((r) => ({
+@@ -58,7 +65,7 @@ export class BuildingMode {
+   frame?: Frame
+   preview?: PlacementPreview
+   aim?: Tile
+-  paint?: (sprite: string) => HTMLCanvasElement | undefined
++  paint?: (sprite: string, across?: boolean) => HTMLCanvasElement | undefined
+   /** The left button is down: each new cell the pointer enters gets one too. */
+   dragging = false
+   /** The way what is set down faces (R turns it; stairs go up it); none: away from the player. */
+@@ -222,18 +229,14 @@ export class BuildingMode {
+   tick(): void {
+     const at = this.slot()
+     if (!this.open || !at || !this.frame) return
++    const type = this.selected.put ?? this.selected.result
++    this.showTurn(turns(type) ? this.facing ?? this.away() : undefined, type, this.selected.sprite)
+     this.drawGhost(at, this.selected.put, this.ceiling())
+-    // what turns (stairs) shows the way it will face
+-    const turns = this.selected.put === 'structure/stairs'
+-    this.arrow.textContent = { up: '↑', right: '→', down: '↓', left: '←' }[this.facing ?? this.away()]
+-    if (turns && this.arrow.parentElement !== this.ghost) this.ghost.append(this.arrow)
+-    if (!turns) this.arrow.remove()
+     this.ghost.classList.toggle('valid', !!this.preview?.ok)
+     this.ghost.classList.toggle('invalid', !this.preview?.ok)
+   }
+ 
+   /** The thing in hand the left click sets down (it builds, outside the palette): its ghost where it will be drawn. */
+-  private handSprite = ''
+   hand(up: boolean): void {
+     if (this.open) return
+     const k = this.frame?.keys?.use
+@@ -241,18 +244,36 @@ export class BuildingMode {
+     const on = !!k?.sets && !!held && placeable(held.type)
+     this.ghost.classList.toggle('hidden', !on)
+     if (!on || !k || !held) return
+-    if (held.sprite !== this.handSprite) {
+-      this.handSprite = held.sprite
+-      this.ghost.replaceChildren()
+-      const art = this.paint?.(held.sprite)
+-      if (art) this.ghost.append(art)
+-    }
+-    this.arrow.remove()
++    // by hand, what turns faces away from one (its front toward one): the way one faces it
++    const p = this.frame?.player
++    const dx = k.x - (p?.x ?? k.x)
++    const dy = k.y - (p?.y ?? k.y)
++    this.showTurn(turns(held.type) && (dx || dy) ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : undefined, held.type, held.sprite)
+     this.drawGhost({ x: k.x, y: k.y }, held.type, up && lays(held.type))
+     this.ghost.classList.add('valid')
+     this.ghost.classList.remove('invalid')
+   }
+ 
++  /** The ghost's picture: the thing's, across when it faces east or west (a fence running north-south). */
++  private artSig = ''
++  private setArt(sprite: string, across = false): void {
++    const sig = `${sprite}|${across}`
++    if (sig === this.artSig) return
++    this.artSig = sig
++    this.ghost.replaceChildren()
++    const art = this.paint?.(sprite, across)
++    if (art) this.ghost.append(art)
++  }
++
++  /** The way what turns will face: the arrow (stairs go up it), and a fence's picture across when it faces east or west. */
++  private showTurn(way: Dir | undefined, type: string | undefined, sprite: string): void {
++    this.setArt(sprite, !!way && (way === 'left' || way === 'right') && !block(type))
++    if (way) {
++      this.arrow.textContent = { up: '↑', right: '→', down: '↓', left: '←' }[way]
++      if (this.arrow.parentElement !== this.ghost) this.ghost.append(this.arrow)
++    } else this.arrow.remove()
++  }
++
+   /**
+    * The ghost over the cell built, where it will be drawn (docs/building.md §5): a block a storey high
+    * (its top a tile up), a floor on its cell, a ceiling a storey up (a tile up) - as it will be shown.
+@@ -285,10 +306,8 @@ export class BuildingMode {
+       const c = this.paint?.(el.dataset.sprite!)
+       if (c) el.append(c)
+     })
+-    this.ghost.replaceChildren()
+-    this.handSprite = ''
+-    const art = this.paint?.(this.selected.sprite)
+-    if (art) this.ghost.append(art)
++    this.artSig = ''
++    this.setArt(this.selected.sprite)
+     this.detailSignature = ''
+     this.details()
+   }
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 3f08e572..837acfd2 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -577,7 +577,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         }
+         // a lesson at hand may let the palette set down only what it teaches (docs/prologue.md, the drills)
+         if (!eng.controls.allows('build', { type: m.id, at: m.tile })) break
+-        const result = performPlacement(eng, eng.world.state.player, PLACEMENT_BY_ID[m.id], to)
++        const result = performPlacement(eng, eng.world.state.player, PLACEMENT_BY_ID[m.id], to, m.facing)
+         if (!result.ok) eng.world.fx.push({ t: 'log', text: result.reason, tone: 'warn' })
+         post({ t: 'placement', preview: result })
+         break
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 27450113..a5d7081c 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -370,7 +370,7 @@ const RESIDENTS: TypeDef[] = [
+   { id: 'structure/floor', name: { en: 'Floor', zh: '地板' }, sprite: 'structure:floor', occupies: ['floor'], reach: ['ground'], props: { maxHp: 8, hp: 8, needsSupport: true }, makeup: [{ type: 'item/material/plank', count: 2 }], station: 'hands' },
+   // stairs: a block a storey high whose top is steps, set before what is a storey up: one walks onto
+   // them (half a storey up) and on, the way they go up, onto the storey above; open overhead
+-  { id: 'structure/stairs', name: { en: 'Stairs', zh: '楼梯' }, sprite: 'structure:stairs', occupies: ['volume'], tags: ['stairs'], props: { maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 3 }], station: 'hands' },
++  { id: 'structure/stairs', name: { en: 'Stairs', zh: '楼梯' }, sprite: 'structure:stairs', occupies: ['volume'], tags: ['stairs', 'turns'], props: { maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 3 }], station: 'hands' },
+   // a door: shut it stops what walks, as a wall does; open, one walks through; either way it is a room's edge
+   { id: 'structure/door', name: { en: 'Door', zh: '门' }, sprite: 'structure:door', occupies: ['volume'], solid: true, tags: ['door', 'opaque'], props: { maxHp: 10, hp: 10, supports: 2 }, makeup: [{ type: 'item/material/plank', count: 2 }], station: 'hands' },
+   { id: 'structure/door/open', name: { en: 'Open Door', zh: '开着的门' }, sprite: 'structure:door_open', solid: false },
+@@ -473,7 +473,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/ferry', 'ferry', '渡船', ['wooden', 'flammable'], { solid: true }),
+   F('fixture/ferry/winch', 'ferry winch', '渡口绞盘', ['mechanism']),
+   F('fixture/ferry/raft', 'ferry raft', '渡筏', ['surface']),
+-  F('fixture/fence', 'fence', '栅栏', ['wooden', 'flammable'], { solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/stick', count: 2 }] }),
++  F('fixture/fence', 'fence', '栅栏', ['wooden', 'flammable', 'turns'], { solid: true, props: { material: 'wood', maxHp: 4, hp: 4 }, makeup: [{ type: 'item/material/stick', count: 2 }] }),
+   F('fixture/crop', 'crop', '作物', ['crop', 'plant'], { solid: false, props: { yield: 2 } }),
+   ...crop('wheat', 'wheat', '麦子', 'item/material/wheat', ['young wheat', '青麦'], ['ripe wheat', '熟麦'], ['dry', 'flammable']),
+   ...crop('herb', 'herb', '草药', 'item/material/herb', ['herb plant', '草药苗'], ['ripe herbs', '成熟的草药']),
+@@ -485,7 +485,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/crop/oak/sapling', 'oak sapling', '橡树苗', ['sapling'], { sprite: 'fixture:oak_sapling', stage: GROWS_INTO_TREE }),
+   F('fixture/build', 'unfinished work', '半成品', ['unfinished'], { solid: true }),
+   F('fixture/build/frame', 'wooden frame', '木框架', ['wooden', 'flammable']),
+-  F('fixture/build/stakes', 'stakes', '木桩', ['wooden', 'flammable']),
++  F('fixture/build/stakes', 'stakes', '木桩', ['wooden', 'flammable', 'turns']),
+   F('fixture/build/post', 'sign post', '牌子立柱', ['wooden', 'flammable']),
+   F('fixture/build/ring', 'stone ring', '石圈', ['stone']),
+   // a training dummy: knocked down it stands up again (train/dummy), for practising blows (the tutorial's)
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 87ba389c..7dab65c7 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -246,6 +246,10 @@ export class EffectRunner {
+         const at = ev.kind === 'time/timer' && typeof ev.params?.at === 'number' ? ev.params.at : w.state.tick
+         w.transform(host, into, at)
+         if (essential && !w.hasTag(host, 'essential')) w.addTag(host, 'essential')
++        // become a thing that turns (stakes, a fence) where it lies, it faces the way the one who made
++        // it faced, as one set down does (its front toward them); one that turned already keeps its way
++        const maker = ev.cause ? w.get(ev.cause) : undefined
++        if (p && !host.facing && w.hasTag(host, 'turns') && maker?.facing) host.facing = maker.facing
+         delete host.name
+         // a thing become another is whole as what it is now (a felled tree's stump, a regrown tree)
+         if (host.props?.hp !== undefined && w.onto.resolve(into).props.maxHp !== undefined) w.setProp(host, 'hp', undefined)
+@@ -262,9 +266,10 @@ export class EffectRunner {
+         eng.touch({ e: host.id })
+         w.place(host, place)
+         delete host.dropped
+-        // stairs set down go up the way the one who set them faced (away from them)
++        // a thing that turns (stairs, a fence) set down faces the way the one who set it faced: its
++        // front toward them (stairs go up away from them; a fence runs across their way)
+         const setter = ev.cause ? w.get(ev.cause) : undefined
+-        if (place.on === 'tile' && w.hasTag(host, 'stairs') && setter?.facing) host.facing = setter.facing
++        if (place.on === 'tile' && w.hasTag(host, 'turns') && setter?.facing) host.facing = setter.facing
+         eng.touch({ e: host.id })
+         return
+       }
+diff --git a/packages/engine/src/placement.ts b/packages/engine/src/placement.ts
+index 5f659c88..e0e051cb 100644
+--- a/packages/engine/src/placement.ts
++++ b/packages/engine/src/placement.ts
+@@ -2,7 +2,7 @@
+ // by an existing interaction rule. A sandbox rehearsal prevents partial spending.
+ import { Engine } from './engine.ts'
+ import { matchSelector } from './rules.ts'
+-import type { Entity, Id, Pos, Ref, Selector, Text, Verb } from './types.ts'
++import type { Dir, Entity, Id, Pos, Ref, Selector, Text, Verb } from './types.ts'
+ 
+ export interface PlacementNeed {
+   match: Selector
+@@ -81,14 +81,24 @@ export function previewPlacement(eng: Engine, actorId: Id, recipe: PlacementReci
+   return plan(eng, actorId, recipe, at).preview
+ }
+ 
+-/** Works for any actor, with only their own bag/hand; no special player privilege. */
+-export function performPlacement(eng: Engine, actorId: Id, recipe: PlacementRecipe, at: Pos): PlacementPreview {
++/**
++ * Works for any actor, with only their own bag/hand; no special player privilege. The builder turns
++ * to the cell (or the way given: the palette's R), and what turns (a fence) faces that way.
++ */
++export function performPlacement(eng: Engine, actorId: Id, recipe: PlacementRecipe, at: Pos, facing?: Dir): PlacementPreview {
+   const p = plan(eng, actorId, recipe, at)
+   if (!p.preview.ok || !p.target) return p.preview
++  const from = eng.world.posOf(eng.world.get(actorId))
++  const dx = at.x - (from?.x ?? at.x)
++  const dy = at.y - (from?.y ?? at.y)
++  const turn: Dir | undefined = facing ?? (dx || dy ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : undefined)
+   const offsets = recipe.needs.map(() => 0)
+   const steps = recipe.steps.map((s) => ({ ...s, instrument: p.pools[s.need][recipe.needs[s.need].consume ? offsets[s.need]++ : 0] }))
+   const run = (on: Engine): boolean => {
+     let work = p.target!
++    // the builder's own posture: turned to what they build
++    const builder = on.world.get(actorId)
++    if (builder && turn) builder.facing = turn
+     for (const s of steps) {
+       if (!s.instrument) return false
+       const top = on.world.cellTop(at.map, at.x, at.y, at.z ?? on.world.posOf(on.world.get(actorId)!)?.z ?? 0)

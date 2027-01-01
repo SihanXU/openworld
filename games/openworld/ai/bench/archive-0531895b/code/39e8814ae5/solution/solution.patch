@@ -1,0 +1,551 @@
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index 76554d3d..97c9a788 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -8,7 +8,7 @@ import '@openworld/modules'
+ import { LOOK_TABLE } from './looks.ts'
+ import { ELEMENT_NAMES, MATERIALS, MATERIAL_DEFS, QUALITIES, QUALITY_DEFS, itemTypes } from './items.ts'
+ import { GEAR_SETS } from './sets.ts'
+-import { AFFIX_TABLE, TROPHY_OF, TROPHY_SETS } from './trophies.ts'
++import { AFFIX_TABLE, LOOT, TROPHY_OF, TROPHY_SETS } from './trophies.ts'
+ import { PILGRIMAGE_TYPES } from './pilgrimage.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ import { BOSSES, BOSS_STATUSES, BOSS_TYPES } from './bosses.ts'
+@@ -547,7 +547,7 @@ const fixtureTypes: TypeDef[] = [
+ ]
+ 
+ /** The engine's modules this game uses (docs/engine-split.md S3). */
+-export const MODULES = ['classes', 'bosses', 'waypoints', 'boons', 'needs', 'society']
++export const MODULES = ['classes', 'bosses', 'waypoints', 'boons', 'needs', 'society', 'loot']
+ 
+ export function buildOntology(): Ontology {
+   const types: Record<string, TypeDef> = {}
+@@ -588,6 +588,8 @@ export function buildOntology(): Ontology {
+     sets: [...GEAR_SETS, ...TROPHY_SETS],
+     // the small extras a piece of gear rolls as it is made (trophies.ts)
+     affixes: AFFIX_TABLE,
++    // each kind of monster's own piece: sure at the fiftieth, and what the finder is told (the loot module, trophies.ts)
++    loot: LOOT,
+     efficiency: EFFICIENCY,
+     params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST, storeys: STOREYS, roomSize: ROOM_SIZE, riseHour: 6, rest: 0.5, reach: 1, carry: 1, slotCount: { ring: 2 }, nightFact: 'night.shift' },
+     // what makes a room what it is: a bed a bedroom (a night there gives everything back), a cooking fire a
+diff --git a/games/openworld/content/src/sets.ts b/games/openworld/content/src/sets.ts
+index ea6acd2e..f80d8723 100644
+--- a/games/openworld/content/src/sets.ts
++++ b/games/openworld/content/src/sets.ts
+@@ -173,6 +173,8 @@ export const SET_RECIPES: Recipe[] = SET_DEFS.flatMap((s) =>
+     group: `set:${s.id}`,
+     needs: p.needs.map(([type, count]) => ({ type, count })),
+     make: { type: p.type, name: L(p.en, p.zh), props: { ...(setOfSlot(s.id, p.slot) && { set: setOfSlot(s.id, p.slot) }), ...p.props } },
++    // of the metal it took and as well as its smith forges, under the set's name (Recipe.madeOf)
++    madeOf: true,
+     station: 'anvil',
+     tools: ['tool:hammer'],
+     level: s.level,
+diff --git a/games/openworld/content/src/trophies.ts b/games/openworld/content/src/trophies.ts
+index 081f5bb8..40dd62c2 100644
+--- a/games/openworld/content/src/trophies.ts
++++ b/games/openworld/content/src/trophies.ts
+@@ -1,12 +1,12 @@
+ // Every kind of monster's own piece of gear (2026-10-11): one piece per kind, not a set. Felling one, the one who
+ // struck may find it in their bag — a small chance each time (a boss's sure), and at the fiftieth without it, surely
+-// (the engine's `trophy` primitive keeps the count on the striker: `trophy.<type>`, WorldParams.trophyPity). Its main
++// (the loot module's `trophy` primitive keeps the count on the striker: `trophy.<type>`; LOOT below its pity). Its main
+ // stats are its own and fixed (the props below); the four small extras it rolls as it is made (affixes.ts, the table
+ // AFFIX_TABLE here), as every made piece of gear does. As the forged gear (sets.ts, after Dungeon Fighter), the pieces
+ // of one family of monsters make an armour set (the six on the body) or a trinket set (neck, ear, ring); a few bosses'
+ // pieces stand alone, stronger, in no set (Ontology.sets).
+ 
+-import type { AffixTable, GearSet, Text } from '@openworld/engine'
++import type { AffixTable, GearSet, LootParams, Text } from '@openworld/engine'
+ 
+ const L = (en: string, zh: string): Text => ({ en, zh })
+ 
+@@ -121,6 +121,9 @@ export const TROPHY_SETS: GearSet[] = FAMILIES.map((f) => ({ id: f.id, name: L(f
+ /** The kinds of monster that have a piece, and the piece: what the creature's props carry (rules.ts combat/defeat). */
+ export const TROPHY_OF: Record<string, Trophy> = Object.fromEntries(TROPHIES.map((t) => [t.kind, t]))
+ 
++/** The loot module's numbers and words (Ontology.loot): sure at the fiftieth of a kind, and what the finder is told. */
++export const LOOT: LootParams = { pity: 50, found: L('A trophy: {item}!', '获得专属装备：{item}！') }
++
+ /**
+  * The small extras a piece of gear rolls when it is made (engine affixes.ts): four different ones, each a value in its
+  * range on its step. Attack and the mends are rarer; a piece's slot narrows a few (no attack speed on boots).
+diff --git a/packages/editor/src/app/gameMode.ts b/packages/editor/src/app/gameMode.ts
+index a5db0ce0..eee5c2f4 100644
+--- a/packages/editor/src/app/gameMode.ts
++++ b/packages/editor/src/app/gameMode.ts
+@@ -46,6 +46,9 @@ const PARTS: [key: keyof OntologyPart & string, doc: string][] = [
+   ['social', 'The numbers of the people\'s social life (the society module).'],
+   ['materials', 'The materials things are made of.'],
+   ['qualities', 'The qualities made things have.'],
++  ['sets', 'Sets of gear (each piece\'s `set` prop): worn together, so many pieces give each bonus.'],
++  ['affixes', 'The small extras a piece of gear rolls as it is made: how many, and the pool they come from.'],
++  ['loot', 'A creature kind\'s own piece (its `trophy` prop): how many fellings make it sure, and what the finder is told (the loot module).'],
+   ['efficiency', 'How well an instrument works on a material category, by its capabilities.'],
+   ['resistances', 'Each element\'s resistance: the stat that takes a share of its harm away.'],
+   ['professions', 'Professions by id, for their names.'],
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index c7e303c8..e75927aa 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -246,11 +246,16 @@ export class Controls {
+     // the open air only F and G meet, and the left click with a built thing in hand (it builds there)
+     const air = key === 'put' || key === 'take' || (key === 'use' && this.buildsInHand())
+     const layered = this.layers(at, stack).filter((r) => r.e !== me && (air || !this.w.isAir(this.w.get(r.e))))
+-    // a bird overhead is the last layer (layers()), but the hands (E) meet a companion before the ground and what lies
+-    // there — one reaches for the fairy to speak to her, not for the grass under her — though after a person she hovers by
+-    const friend = (r: Ref) => key === 'hands' && !!this.w.get(r.e) && this.w.hasTag(this.w.get(r.e)!, 'companion')
+-    const person = (r: Ref) => { const e = this.w.get(r.e); return !!e && this.w.isAgent(e) && !friend(r) && !this.w.hasTag(e, 'airborne') }
+-    const all = [...layered.filter(person), ...layered.filter(friend), ...layered.filter((r) => !friend(r) && !person(r))]
++    // the hands (E) meet whoever is there first: a person or a creature before what is drawn over them, then a companion
++    // (an actor whose `companion` prop names a leader, companion.ts) — a bird overhead is the last layer (layers()), but
++    // one reaches for the fairy to speak to her, not for the grass under her — then the rest in their layers' order.
++    // The other keys keep the layers' order (F takes what lies there, the left click strikes what is drawn on top).
++    let all = layered
++    if (key === 'hands') {
++      const friend = (r: Ref) => typeof this.w.get(r.e)?.props?.companion === 'string'
++      const person = (r: Ref) => { const e = this.w.get(r.e); return !!e && this.w.isAgent(e) && !friend(r) && !this.w.hasTag(e, 'airborne') }
++      all = [...layered.filter(person), ...layered.filter(friend), ...layered.filter((r) => !friend(r) && !person(r))]
++    }
+     // what another cell draws over the point but stands beyond the key's reach (a farther tree's
+     // crown over the tree beside one) is not what the key meets: the next layer is. What stands on
+     // the spot itself stays, reached or not (a bed pointed at from beside it is not its floor).
+@@ -722,8 +727,9 @@ export class Controls {
+   }
+ 
+   /**
+-   * A panel's offering (the home ground's widenings): up to `count` of a carried kind put into a thing, one act each,
+-   * as the chest panel puts things into a chest; what the thing will not take stays carried.
++   * A panel's offering (a game's panel that takes what one carries into a thing: a stock, a store): up to `count` of a
++   * carried kind put into the thing, one act each, as the chest panel puts things into a chest; what it will not take
++   * stays carried.
+    */
+   offer(target: Id, item: Id, count: number): void {
+     const w = this.w
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 9e6a07b1..2f15f555 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -8,7 +8,7 @@ import { evalCond, matchSelector, rolesOf } from './rules.ts'
+ import type { AiData, Amount, Effect, ModuleOp, EmitTo, Entity, GameEvent, Id, Impulse, Place, Pos, PropValue, Ref, RoleName, RoleRef, Text } from './types.ts'
+ import { GIVEN_LINE, chooseLine, memoryOf, raiseTopic } from './people.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
+-import { cannotRead, gainXp, learnSkill, readSkill } from './progression.ts'
++import { cannotRead, gainXp, learnSkill, readSkill, skillsOf } from './progression.ts'
+ import { appear } from './appear.ts'
+ import { WriteError } from './world.ts'
+ import { madeOf, qualityFor } from './recipes.ts'
+@@ -64,11 +64,10 @@ export const PRIMITIVES: Record<Exclude<Effect['op'], ModuleOp>, string> = {
+   begin: "begin {} — the story's (the Story Manager): it sees news; the quests that begin on it (auto, their trigger holding) begin, the radiant offers on it (their chance, cap and aliases) are made",
+   startQuest: "startQuest {id?, offer?} — the story's or a quest's: the quest named (or param quest) begins for the event's actor (offer: is offered), its aliases filled, else it does not",
+   facts: "facts {} — the story's: it keeps the facts it is told (params fact.<key>)",
+-  trophy: 'trophy {} — the host felled a creature that keeps a trophy (params trophy: its piece of gear, trophyChance): it comes to the host\'s bag by that chance, or surely once the host has felled so many of its kind without one (params.trophyPity, default 50: the host keeps its count, trophy.<type>); made, it rolls its extras as all gear does',
+   news: 'news {kind} — tells the quests what this event is (docs/quests.md §2.3): give (the actor handed the item to the host), deed, hungry, talk (the actor spoke to the host: a quest may begin on it)',
+-  learn: 'learn {book?} — book: from the book it holds (the event\'s item: its param skill), no points and no skills before it, the book used up; else the host learns what its act names: param skill (spending its skill points) or param profession (at a trainer; a change gives back the profession branch)',
++  learn: 'learn {book?} — book: from the book it holds (the event\'s item: its param skill), no points, but only its profession and only once the skills before it in the tree are learned, the book used up; else the host learns what its act names: param skill (spending its skill points) or param profession (at a trainer; a change gives back the profession branch)',
+   appear: "appear {what?} — the world's: what appears by itself on the active map now (the map's own appearances and the world's that fit it, each at its pace, hours and weather, up to its max), or only the appearance given (world-model.md §6.9)",
+-  panel: "panel {panel} — the host (a trainer) opens one of the player's panels when the player spoke to it: 'profession'",
++  panel: "panel {panel} — the host opens one of the panels the game's client shows, by its id (e.g. profession, board, haven), for the one at the keys when they are the actor who spoke to it",
+ }
+ 
+ /** Primitives only the story's and the world's rules may use. */
+@@ -607,23 +606,6 @@ export class EffectRunner {
+         if (d) eng.quests.start(d, ev, { taker: a && 'e' in a ? a.e : w.state.player, offer: eff.offer, ...(ev.roles.source && 'e' in ev.roles.source && { giver: ev.roles.source.e }) })
+         return
+       }
+-      case 'trophy': {
+-        const type = String(ev.params?.trophy ?? '')
+-        if (!host || !type || !w.onto.hasType(type)) return
+-        const key = `trophy.${type}`
+-        const count = w.num(host, key) + 1
+-        const pity = w.onto.data.params?.trophyPity ?? 50
+-        if (count < pity && w.rand() >= Number(ev.params?.trophyChance ?? 0)) return w.setProp(host, key, count)
+-        w.setProp(host, key, 0)
+-        const slot = w.onto.resolve(type).props.slot
+-        const made = w.create(type, { on: 'inside', holder: host.id }, { props: typeof slot === 'string' ? rollAffixes(w.onto.data, slot, () => w.rand()) : {} })
+-        eng.touch({ e: made.id })
+-        const p = w.posOf(host)
+-        const name = w.onto.resolve(type).name
+-        if (p) w.fx.push({ t: 'pickup', item: made.id, sprite: w.onto.resolve(type).sprite ?? type, name: name ?? type, map: p.map, x: p.x, y: p.y })
+-        if (host.id === w.state.player) w.fx.push({ t: 'log', text: { en: `A trophy: ${eng.nameOf({ e: made.id }, 'en')}!`, zh: `获得专属装备：${eng.nameOf({ e: made.id }, 'zh')}！` }, tone: 'good' })
+-        return
+-      }
+       case 'facts':
+         if (!host) return
+         for (const [k, v] of Object.entries(ev.params ?? {})) if (k.startsWith('fact.')) w.setProp(host, k.slice(5), v)
+@@ -645,7 +627,14 @@ export class EffectRunner {
+           const why = cannotRead(host, skill, w.prop(host, 'profession'))
+           const name = (l: 'en' | 'zh') => (typeof skill.name === 'string' ? skill.name : l === 'zh' ? skill.name.zh ?? skill.name.en : skill.name.en)
+           if (why) {
+-            w.fx.push({ t: 'log', text: why === 'learned' ? { en: `You know ${name('en')} already.`, zh: `你已经会${name('zh')}了。` } : { en: 'This book is for another profession.', zh: '这本书是别的职业的。' }, tone: 'warn' })
++            // the skills before it in the tree, not yet learned, by name
++            const first = (l: 'en' | 'zh') =>
++              (skill.requires ?? []).filter((r) => !skillsOf(host).includes(r)).map((r) => { const n = eng.skills.get(r)?.name ?? r; return typeof n === 'string' ? n : l === 'zh' ? n.zh ?? n.en : n.en }).join(l === 'zh' ? '、' : ', ')
++            const text =
++              why === 'learned' ? { en: `You know ${name('en')} already.`, zh: `你已经会${name('zh')}了。` }
++              : why === 'requires' ? { en: `You must learn ${first('en')} before ${name('en')}.`, zh: `要先学会${first('zh')}，才能学${name('zh')}。` }
++              : { en: 'This book is for another profession.', zh: '这本书是别的职业的。' }
++            w.fx.push({ t: 'log', text, tone: 'warn' })
+             return
+           }
+           readSkill(w, host, skill)
+@@ -743,9 +732,12 @@ export class EffectRunner {
+         const lift = w.stat(host, `${station}:lift`)
+         if (beyond) quality = beyond.id
+         else if (quality && tiers.includes(quality) && lift > 0 && w.rand() < lift) quality = tiers[Math.min(tiers.length - 1, tiers.indexOf(quality) + 1)]
+-        // what it is made of and how well, and what the recipe names it and gives it beyond that (a set's piece)
++        // what it is made of and how well; a recipe that names, tags or gives props to what it makes makes it as it says
++        // (an anvil, a bee box, a skill book), unless it asks for both (`madeOf`: a set's piece, of what it took and as
++        // well as its maker makes it, under the set's name)
+         const base = madeOf(w.onto.data, w.onto, r.make.type, material, quality)
+-        const look = structuredClone(r.make.tags || r.make.name || r.make.props ? { ...base, ...r.make, tags: [...new Set([...(base.tags ?? []), ...(r.make.tags ?? [])])], props: { ...base.props, ...r.make.props } } : base)
++        const says = !!(r.make.tags || r.make.name || r.make.props)
++        const look = structuredClone(!says ? base : r.madeOf ? { ...base, ...r.make, tags: [...new Set([...(base.tags ?? []), ...(r.make.tags ?? [])])], props: { ...base.props, ...r.make.props } } : r.make)
+         // gear rolls its extras as it is made (affixes.ts)
+         const slotOf = look.props?.slot ?? w.onto.resolve(r.make.type).props.slot
+         if (typeof slotOf === 'string' && !hasAffixes(look.props)) look.props = { ...look.props, ...rollAffixes(w.onto.data, slotOf, () => w.rand()) }
+diff --git a/packages/engine/src/progression.ts b/packages/engine/src/progression.ts
+index d1a59085..7563d60a 100644
+--- a/packages/engine/src/progression.ts
++++ b/packages/engine/src/progression.ts
+@@ -53,10 +53,15 @@ export function cannotLearn(e: Entity, def: SkillDef, profession = e.props?.prof
+   return undefined
+ }
+ 
+-/** Why a skill book cannot be read: known already, or another profession's (a book asks no points and no skills before it). */
++/**
++ * Why a skill book cannot be read: known already, another profession's, or the skills before it in the tree not yet
++ * learned (a book asks no points, but it does not leap the tree: its `requires` hold for it as for the tree).
++ */
+ export function cannotRead(e: Entity, def: SkillDef, profession = e.props?.profession): LearnRefusal | undefined {
+-  if (new Set(skillsOf(e)).has(def.id)) return 'learned'
++  const have = new Set(skillsOf(e))
++  if (have.has(def.id)) return 'learned'
+   if (def.profession && def.profession !== profession) return 'profession'
++  if ((def.requires ?? []).some((r) => !have.has(r))) return 'requires'
+   return undefined
+ }
+ 
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 3fb0ceba..48aa7fa0 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -133,8 +133,6 @@ export interface WorldParams {
+   recovery: number
+   /** How many things one effect may make at once (a runtime guard; default 64). */
+   spawnMax?: number
+-  /** How many of a kind one fells before its trophy surely comes (the `trophy` primitive; default 50). */
+-  trophyPity?: number
+   /** A drop of this many levels or less does no harm (world-model.md §5.5). */
+   safeFall: number
+   /** The harm of each level fallen beyond the safe height. */
+@@ -216,6 +214,8 @@ export interface Ontology {
+   deeds?: DeedDef[]
+   laws?: Record<string, LawDef>
+   social?: SocialParams
++  /** What a felled creature's kind leaves its feller beyond the rules' spoils: its own piece's pity and words (the loot module). */
++  loot?: LootParams
+   /** The verbs of the talk panel (docs/npc-sandbox.md §2.9): each offered when its condition holds (host: the one spoken to; actor: the speaker). */
+   talk?: TalkVerb[]
+   statuses: Record<string, StatusDef>
+@@ -699,6 +699,17 @@ export interface LawDef {
+   unpardonable?: number
+ }
+ 
++/**
++ * The loot module's numbers and words (packages/modules/src/loot): a creature kind's own piece of gear (its type's
++ * `trophy` prop, found by its `trophyChance`) comes to the one who fells it by that chance, or surely after so many.
++ */
++export interface LootParams {
++  /** How many of a kind one fells without its piece before the next surely gives it (default 50; the count is the feller's `trophy.<type>`). */
++  pity?: number
++  /** What the one at the keys is told when a piece comes to them (`{item}`: its name); none, only the piece's pickup is shown. */
++  found?: Text
++}
++
+ /** The numbers of the people's social life (data, docs/npc-sandbox.md): the engine holds the mechanisms. */
+ export interface SocialParams {
+   /** The coin trade and fines are paid in. */
+@@ -1118,7 +1129,6 @@ export interface ActiveDef {
+   missile?: string
+ }
+ 
+-/** A recipe for the crafting panel: the carried items it uses up, and the item it makes. */
+ /** A set of gear: its pieces carry `props.set: id`; worn together they give its bonuses. */
+ export interface GearSet {
+   id: string
+@@ -1128,13 +1138,23 @@ export interface GearSet {
+   bonuses: { pieces: number; props: Record<string, number>; text: Text }[]
+ }
+ 
++/** A recipe for the crafting panel: the carried items it uses up, and the item it makes. */
+ export interface Recipe {
+   id: string
+   name: Text
+   sprite: string
+   /** What it uses up: its makeup (the first part is the main ingredient, whose material it takes). */
+   needs: { type: string; count: number }[]
++  /**
++   * What it makes. A bare type is made of the main ingredient's material at the quality its maker reaches; a `make`
++   * that names, tags or gives props to what it makes is made as it says, unless `madeOf` asks for both.
++   */
+   make: Omit<Entity, 'id' | 'place'>
++  /**
++   * What it makes is made of its main ingredient at the quality its maker reaches (its material and quality tags), with
++   * `make`'s name, tags and props laid over that: a set's piece, forged of the steel it took, as well as its smith forges.
++   */
++  madeOf?: boolean
+   /** Where it is made: `hands`, or a station within reach. */
+   station?: string
+   level?: number
+@@ -1454,7 +1474,7 @@ export type EmitTo =
+  * yourself), spawns, or presents; `emit` sends an event to others, which answer for themselves.
+  */
+ /** The primitives the engine's official modules carry (packages/modules): typed here, worked by their module (module.ts). */
+-export type ModuleOp = 'release' | 'boon' | 'feed' | 'own' | 'witness' | 'tell' | 'hear' | 'regard' | 'settle' | 'fear' | 'report' | 'charge' | 'surrender' | 'die' | 'pay' | 'give' | 'sell' | 'buy' | 'follow' | 'talk' | 'fine' | 'imprison' | 'jail' | 'arrest' | 'restock' | 'calm' | 'moveIn'
++export type ModuleOp = 'release' | 'boon' | 'feed' | 'own' | 'witness' | 'tell' | 'hear' | 'regard' | 'settle' | 'fear' | 'report' | 'charge' | 'surrender' | 'die' | 'pay' | 'give' | 'sell' | 'buy' | 'follow' | 'talk' | 'fine' | 'imprison' | 'jail' | 'arrest' | 'restock' | 'calm' | 'moveIn' | 'trophy'
+ 
+ export type Effect =
+   | { op: 'spawn'; type: string; at: RoleRef; into?: 'tile' | 'contents' | 'hand'; count?: Amount; still?: boolean }
+@@ -1489,7 +1509,8 @@ export type Effect =
+   /**
+    * The host spills what it holds onto its tile — or into a role's bag (`to`: a bundle opened). `keepWorn`: what it wears,
+    * and the weapon in its hand, stay with it; `keep`: so do things with any of these tags (`important`). `bundle`: what
+-   * is spilled is packed into a new thing of this type on the tile (nothing spilled, none is made).
++   * is spilled is packed into a new thing of this type on the tile (nothing spilled, none is made); `loose`: things with
++   * any of these tags are left lying loose on the tile beside the bundle (coin), not packed into it.
+    */
+   | { op: 'dropContents'; still?: boolean; to?: RoleRef; keepWorn?: boolean; keep?: string[]; bundle?: string; loose?: string[] }
+   | { op: 'goto'; anchor: string; hours: number; activity?: string }
+@@ -1516,7 +1537,7 @@ export type Effect =
+   | { op: 'startQuest'; id?: string; offer?: boolean }
+   /** The story's: the facts it is told (params `fact.<key>`) it keeps. */
+   | { op: 'facts' }
+-  /** A trophy, perhaps (the host felled a creature that keeps one: params type, chance): see effects.ts PRIMITIVES. */
++  /** The loot module's: a trophy, perhaps (the host felled a creature whose kind keeps one: params trophy, trophyChance). */
+   | { op: 'trophy' }
+   /** News for the quests (docs/quests.md §2.3): what this event is (its actor, host, item) — a gift handed over. */
+   | { op: 'news'; kind: 'give' | 'deed' | 'hungry' | 'talk' }
+@@ -1525,11 +1546,11 @@ export type Effect =
+   /** The host's stage clock ran out (param status): it becomes what its stage says next (world-model.md §6.5). */
+   | { op: 'grow' }
+   /** The host learns: the skill (param skill) or the profession (param profession) its act names. */
+-  /** `book`: from a book the host holds (the event's item): no points, no skills before it — only its profession; the book is used up. */
++  /** `book`: from a book the host holds (the event's item): no points, but its profession and the skills before it in the tree; the book is used up. */
+   | { op: 'learn'; book?: boolean }
+   /** The host's encounter skill lands on the cells its act telegraphed (bosses.ts). */
+   | { op: 'release' }
+-  /** Open one of the player's panels (the profession trainer's: 'profession'). */
++  /** Open one of the panels the game's client shows, by its id (profession, board, haven, …), for the one at the keys who spoke to the host. */
+   | { op: 'panel'; panel: string }
+   | { op: 'scene'; id: string }
+   | { op: 'craft' }
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 3fb9a6a6..99de0dff 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -24,6 +24,7 @@ import type {
+ } from './types.ts'
+ import { DIRS } from './types.ts'
+ import { matchSelector } from './rules.ts'
++import { weaponOf } from './blows.ts'
+ import type { CondImpl } from './module.ts'
+ 
+ export const tileKey = (map: string, x: number, y: number) => `${map}:${x}:${y}`
+@@ -960,12 +961,13 @@ export class World {
+     const night = this.isNight()
+     // (a weapon kept in the main hand counts only when it is fought with: combat.ts reads it as the weapon)
+     const worn = this.worn(e)
+-    for (const w of worn) if (this.prop(w, 'slot') !== 'weapon') v += this.num(w, key) + (night ? this.num(w, `night:${key}`) : 0)
+-    // what each piece rolled when it was made (affixes.ts), the weapon's too
+-    for (const w of worn) v += this.num(w, `sub:${key}`)
+-    // and the weapon in hand, if it is not the one kept worn (blows.ts weaponOf: the held weapon is fought with)
+-    const held = this.get(e.held)
+-    if (held && this.hasTag(held, 'weapon') && !worn.includes(held)) v += this.num(held, `sub:${key}`)
++    const pieces = worn.filter((w) => this.prop(w, 'slot') !== 'weapon')
++    for (const w of pieces) v += this.num(w, key) + (night ? this.num(w, `night:${key}`) : 0)
++    // what each piece rolled when it was made (affixes.ts); of weapons, only the one fought with (blows.ts weaponOf: the
++    // one in hand, else the one kept in the main hand), never a main hand's kept while another is held
++    for (const w of pieces) v += this.num(w, `sub:${key}`)
++    const arm = weaponOf(this, e)
++    if (arm && !pieces.includes(arm) && (this.hasTag(arm, 'weapon') || this.prop(arm, 'slot') === 'weapon')) v += this.num(arm, `sub:${key}`)
+     // a set worn together: each bonus its count of pieces reaches, a piece per slot (two of its rings count once)
+     const sets = this.onto.data.sets
+     if (sets?.length) {
+diff --git a/packages/format/schema/game.schema.json b/packages/format/schema/game.schema.json
+index 8646977f..c35fa762 100644
+--- a/packages/format/schema/game.schema.json
++++ b/packages/format/schema/game.schema.json
+@@ -128,10 +128,6 @@
+               "type": "number",
+               "description": "How many things one effect may make at once (a runtime guard; default 64)."
+             },
+-            "trophyPity": {
+-              "type": "number",
+-              "description": "How many of a kind one fells before its trophy surely comes (the `trophy` primitive; default 50)."
+-            },
+             "safeFall": {
+               "type": "number",
+               "description": "A drop of this many levels or less does no harm (world-model.md §5.5)."
+diff --git a/packages/format/schema/ontology.schema.json b/packages/format/schema/ontology.schema.json
+index f24befdd..7a7983f6 100644
+--- a/packages/format/schema/ontology.schema.json
++++ b/packages/format/schema/ontology.schema.json
+@@ -77,6 +77,10 @@
+         "social": {
+           "$ref": "#/definitions/SocialParams"
+         },
++        "loot": {
++          "$ref": "#/definitions/LootParams",
++          "description": "What a felled creature's kind leaves its feller beyond the rules' spoils: its own piece's pity and words (the loot module)."
++        },
+         "talk": {
+           "type": "array",
+           "items": {
+@@ -1604,6 +1608,21 @@
+       "additionalProperties": false,
+       "description": "A home ground's room for people (the society module's `moveIn`): its map and the beds it has, each an anchor there (where the resident sleeps; `<anchor>.day` where their day is spent, else the same), open once its fact holds; what the one asked says, moved in or with no bed free."
+     },
++    "LootParams": {
++      "type": "object",
++      "properties": {
++        "pity": {
++          "type": "number",
++          "description": "How many of a kind one fells without its piece before the next surely gives it (default 50; the count is the feller's `trophy.<type>`)."
++        },
++        "found": {
++          "$ref": "#/definitions/Text",
++          "description": "What the one at the keys is told when a piece comes to them (`{item}`: its name); none, only the piece's pickup is shown."
++        }
++      },
++      "additionalProperties": false,
++      "description": "The loot module's numbers and words (packages/modules/src/loot): a creature kind's own piece of gear (its type's `trophy` prop, found by its `trophyChance`) comes to the one who fells it by that chance, or surely after so many."
++    },
+     "TalkVerb": {
+       "type": "object",
+       "properties": {
+@@ -1896,10 +1915,6 @@
+           "type": "number",
+           "description": "How many things one effect may make at once (a runtime guard; default 64)."
+         },
+-        "trophyPity": {
+-          "type": "number",
+-          "description": "How many of a kind one fells before its trophy surely comes (the `trophy` primitive; default 50)."
+-        },
+         "safeFall": {
+           "type": "number",
+           "description": "A drop of this many levels or less does no harm (world-model.md §5.5)."
+diff --git a/packages/format/src/compile.ts b/packages/format/src/compile.ts
+index d6261d10..954096a3 100644
+--- a/packages/format/src/compile.ts
++++ b/packages/format/src/compile.ts
+@@ -13,7 +13,7 @@ const RECORDS = ['types', 'statuses', 'terrains', 'laws', 'professions', 'resist
+ /** Lists of names: joined, each once. */
+ const NAMES = ['elements', 'vfx', 'instanceTags'] as const
+ /** Lists of things with a key: joined, a later file's of the same key replacing the earlier file's (within one file, all are kept: two talk verbs of one id for two persons). */
+-const KEYED: Record<string, string> = { thresholds: 'name', periods: 'name', roomRoles: 'role', deeds: 'id', talk: 'id', qualities: 'id' }
++const KEYED: Record<string, string> = { thresholds: 'name', periods: 'name', roomRoles: 'role', deeds: 'id', talk: 'id', qualities: 'id', sets: 'id' }
+ 
+ /** The ontology: the standard library's (unless the game says not), then each of the project's parts in order. */
+ export function mergeOntology(parts: OntologyPart[], game: Pick<GameJson, 'stdlib' | 'modules' | 'params'>): Ontology {
+diff --git a/packages/modules/src/index.ts b/packages/modules/src/index.ts
+index baa07549..d6e2c4ca 100644
+--- a/packages/modules/src/index.ts
++++ b/packages/modules/src/index.ts
+@@ -7,3 +7,4 @@ export * from './waypoints/index.ts'
+ export * from './boons/index.ts'
+ export * from './needs/index.ts'
+ export * from './society/index.ts'
++export * from './loot/index.ts'
+diff --git a/packages/modules/src/loot/index.ts b/packages/modules/src/loot/index.ts
+new file mode 100644
+index 00000000..92715852
+--- /dev/null
++++ b/packages/modules/src/loot/index.ts
+@@ -0,0 +1,23 @@
++// The loot module: a creature kind's own piece of gear, found on felling one — by its chance, or surely after so many
++// of the kind without it (loot.ts). What drops and how often is the game's data (each kind's `trophy` and
++// `trophyChance` props); the pity and the words the finder is told are its `Ontology.loot`. It brings one primitive,
++// `trophy`, which the feller's own rule runs (writing only the feller: its count, and the piece made in its bag).
++
++import { registerModule, type EngineModule } from '@openworld/engine'
++import { trophy } from './loot.ts'
++
++export * from './loot.ts'
++
++export const lootModule: EngineModule = {
++  id: 'loot',
++  effects: { trophy },
++  spec: {
++    primitives: {
++      trophy:
++        "trophy {} — the host felled a creature whose kind keeps a piece of gear of its own (params trophy: that piece, a type some kind of the world names as its `trophy`; trophyChance): it comes to the host's bag by that chance, or surely once the host has felled so many of the kind without one (the world's loot.pity, default 50: the host keeps its count, trophy.<type>); made, it rolls its extras as all gear does. A type no kind names as its trophy is never made",
++    },
++    rules: ['A trophy is the game\'s own spoils: it comes only through the game\'s defeat news, and only a piece some kind names as its `trophy` is ever made.'],
++  },
++}
++
++registerModule(lootModule)
+diff --git a/packages/modules/src/loot/loot.ts b/packages/modules/src/loot/loot.ts
+new file mode 100644
+index 00000000..5a727f29
+--- /dev/null
++++ b/packages/modules/src/loot/loot.ts
+@@ -0,0 +1,56 @@
++// A creature kind's own piece of gear (its trophy), found on felling one (Diablo's and Dungeon Fighter's named drops,
++// with a pity count): the kind names its piece and how often a felling finds it (its type's `trophy` and
++// `trophyChance` props, the game's data); the game's defeat rule passes them to the feller (notify what = defeat,
++// params trophy, trophyChance) and the feller's own rule takes it (`trophy`). By that chance, or surely once the feller
++// has felled so many of the kind without one (`Ontology.loot.pity`; the count is the feller's own, `trophy.<type>`).
++// Made, it rolls its extras as all gear does (engine affixes.ts).
++
++import { rollAffixes, type EffectImpl, type Engine, type Text } from '@openworld/engine'
++
++/** How many of a kind one fells without its piece before the next surely gives it, unless the game says. */
++export const PITY = 50
++
++/**
++ * The pieces the game's own kinds name as their trophies. Only these are ever made: an event naming another type
++ * (a patch's emit, a prop a rule set on a creature) finds nothing, and neither does a kind the AI made (a learned type),
++ * so no rule can put into a bag what the game's own felling could not.
++ */
++export function trophyTypes(eng: Engine): Set<string> {
++  const learned = new Set(eng.lib.types.map((t) => t.id))
++  const out = new Set<string>()
++  for (const t of Object.values(eng.world.onto.data.types)) {
++    const piece = t.props?.trophy
++    if (typeof piece === 'string' && !learned.has(t.id)) out.add(piece)
++  }
++  return out
++}
++
++/** A word with `{item}` filled by the piece's name, in each language. */
++function fill(t: Text, name: (l: 'en' | 'zh') => string): Text {
++  if (typeof t === 'string') return t.replaceAll('{item}', name('en'))
++  return { en: t.en.replaceAll('{item}', name('en')), zh: (t.zh ?? t.en).replaceAll('{item}', name('zh')) }
++}
++
++/** `trophy {}`: the host felled a creature whose kind keeps a piece (params trophy, trophyChance); it may come to its bag. */
++export const trophy: EffectImpl = (fx, eff, ev) => {
++  const eng = fx.eng
++  const w = eng.world
++  const host = fx.hostEntity(ev)
++  const type = String(ev.params?.trophy ?? '')
++  if (!host || !type || !w.onto.hasType(type) || !trophyTypes(eng).has(type)) return
++  const key = `trophy.${type}`
++  const count = w.num(host, key) + 1
++  const loot = w.onto.data.loot
++  const chance = Number(ev.params?.trophyChance ?? 0)
++  // a chance site of its own (World.chance): the sandbox's repeat check explores both of its outcomes
++  if (count < (loot?.pity ?? PITY) && !w.chance(eff, Number.isFinite(chance) ? chance : 0)) return w.setProp(host, key, count)
++  w.setProp(host, key, 0)
++  const def = w.onto.resolve(type)
++  const slot = def.props.slot
++  const made = w.create(type, { on: 'inside', holder: host.id }, { props: typeof slot === 'string' ? rollAffixes(w.onto.data, slot, () => w.rand()) : {} })
++  eng.touch({ e: made.id })
++  const p = w.posOf(host)
++  if (p) w.fx.push({ t: 'pickup', item: made.id, sprite: def.sprite ?? type, name: def.name ?? type, map: p.map, x: p.x, y: p.y })
++  // what the one at the keys is told, in the game's own words
++  if (loot?.found && host.id === w.state.player) w.fx.push({ t: 'log', text: fill(loot.found, (l) => eng.nameOf({ e: made.id }, l)), tone: 'good' })
++}

@@ -1,0 +1,99 @@
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index e44f97a5..81748246 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -105,7 +105,8 @@ export const CHAR_OF: Record<string, string> = Object.fromEntries(Object.entries
+ const T = (id: string, zh: string, en: string, tags: string[], extra: Partial<TerrainDef> = {}): TerrainDef => ({
+   id,
+   name: { en, zh },
+-  tags: [...tags, ...(extra.solid ? ['solid'] : []), ...(extra.liquid ? ['liquid'] : [])],
++  // `standing`: what takes the cell above its floor (a tree, a bush, rock, a wall, a stump), a thing a hand meets
++  tags: [...tags, ...(extra.solid ? ['solid'] : []), ...(extra.liquid ? ['liquid'] : []), ...(extra.space && extra.space !== 'floor' ? ['standing'] : [])],
+   ...extra,
+ })
+ 
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index c9bef57c..74c1b86b 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -1895,6 +1895,9 @@ const SEALED_EVERY = 600
+ /** The companion's line at a gate (`remark`); with no companion at hand, the gate's own words in the message line. */
+ const gateRemark = (g: Pick<Gate, 'remark' | 'again'> & { say?: Text }, every?: number): Effect => ({ op: 'remark', text: g.remark, again: g.again, ...(g.say && { alone: g.say }), ...(every && { every }) })
+ 
++/** A hand that only brushes a cell: the dust it raises and the line that says nothing came of it (tile/handle). */
++const TOUCH: Effect[] = [vfx('dust'), log('Your hand brushes {host}. Nothing comes of it.', '你的手拂过{host}。什么也没有发生。')]
++
+ /** A tent with a room behind its flap (its `interior`, `interiorX`, `interiorY`): a hand on it, and in one goes. */
+ const TENTS: Rule[] = [
+   rule({
+@@ -2003,10 +2006,10 @@ const GENERAL: Rule[] = [
+   rule({
+     id: 'tile/handle',
+     label: L('Touch {target}', '摸摸{target}'),
+-    doc: 'A bare hand on the ground, a floor or any other cell with no answer of its own: it is only touched (a place of the overworld is entered instead: site/enter).',
++    doc: 'A bare hand on a cell with no answer of its own (a place of the overworld is entered instead: site/enter). On the ground or a floor it is only touched. On what stands in the cell (`standing`: a tree, a bush, rock, a wall, a stump) the hand is a deliberate act the base does not answer: the world says what comes of it, and with no model it is only touched.',
+     host: { type: 'tile' },
+     on: 'impulse/handle',
+-    tree: IF(tag('host', 'overworld'), 'inherit', DO(vfx('dust'), log('Your hand brushes {host}. Nothing comes of it.', '你的手拂过{host}。什么也没有发生。'))),
++    tree: IF(tag('host', 'overworld'), 'inherit', IF(tag('host', 'standing'), HOLE(...TOUCH), DO(...TOUCH))),
+   }),
+   rule({
+     id: 'fire/warm-hands',
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 076119df..495134b1 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -189,6 +189,16 @@ export class Controls {
+     return e ? this.w.isTerrain(e) || this.w.spacesOf(e).includes('floor') : !!parseCellId(r.e)
+   }
+ 
++  /**
++   * What one stands on: a floor, the cell's ground or one laid there — never what stands in the cell (a tree, a bush,
++   * rock, a wall: the ground's terrain too, but a thing a hand meets). E that only touches it goes unsaid and does
++   * nothing on a press; a hand on what stands is said, and done (tile/handle asks the world there).
++   */
++  underfoot(r: Ref): boolean {
++    const e = this.w.get(r.e)
++    return e ? this.w.spacesOf(e).includes('floor') : parseCellId(r.e)?.space === 'floor'
++  }
++
+   layers(at: Pos, stack?: Ref[]): Ref[] {
+     const w = this.w
+     // only the storey aimed at (the one the player stands on): what is above or below is out of the
+@@ -500,12 +510,12 @@ export class Controls {
+     // pointer — unless what is there has no answer of its own, or is only the ground touched, and
+     // what one stands on has one that does something (the bed one lies on, a place of the
+     // overworld; never the ground's "touched" itself)
+-    if (key === 'hands' && !layer && !a.pointed && (!p || p.unknown || (!p.changes && this.ground(p.target)))) {
++    if (key === 'hands' && !layer && !a.pointed && (!p || p.unknown || (!p.changes && this.underfoot(p.target)))) {
+       const pos = this.w.posOf(this.w.player)
+       const own = pos && this.planAt(key, pos, undefined)
+       // what one stands on answers even when its answer changes nothing (a place the story has not opened
+       // says why), where in front there is only the ground
+-      if (own && !own.unknown && (own.changes || ((!p || this.ground(p.target)) && !this.ground(own.target)))) return own
++      if (own && !own.unknown && (own.changes || ((!p || this.underfoot(p.target)) && !this.underfoot(own.target)))) return own
+     }
+     return p
+   }
+@@ -519,7 +529,7 @@ export class Controls {
+    */
+   planFor(key: Key, aim: Aim | undefined, layer?: number, shown?: Ref): Plan | undefined {
+     const made = this.plan(key, aim, layer)
+-    const p = layer === undefined && made?.key === 'hands' && !made.unknown && !made.changes && this.ground(made.target) ? undefined : made
++    const p = layer === undefined && made?.key === 'hands' && !made.unknown && !made.changes && this.underfoot(made.target) ? undefined : made
+     if (!shown || !('e' in shown) || (p && 'e' in p.target && p.target.e === shown.e)) return p
+     const e = this.w.get(shown.e)
+     const at = e && this.w.isAgent(e) && e.id !== this.w.state.player ? this.w.posOf(e) : undefined
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index 62a6c18e..7c751150 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -338,7 +338,7 @@ function keyViews(): Frame['keys'] {
+   }
+   // the act's own view: the '?' only where someone will be asked (the AI setting may leave it to the leaf's default)
+   const view = (pl: Plan | undefined): KeyView | undefined =>
+-    pl && { label: pl.label, unknown: (pl.unknown && !pl.quiet && asks()) || undefined, confirm: !!pl.confirm, x: pl.at.x, y: pl.at.y, ...(!pl.changes && { idle: true }), ...(pl.sets && { sets: true }), ...(pl.steal && { steal: true }), ...(c.ground(pl.target) && { ground: true }), ...(c.talksTo(pl.target) && { person: true }), ...(rect(pl) && { rect: rect(pl) }) }
++    pl && { label: pl.label, unknown: (pl.unknown && !pl.quiet && asks()) || undefined, confirm: !!pl.confirm, x: pl.at.x, y: pl.at.y, ...(!pl.changes && { idle: true }), ...(pl.sets && { sets: true }), ...(pl.steal && { steal: true }), ...(c.underfoot(pl.target) && { ground: true }), ...(c.talksTo(pl.target) && { person: true }), ...(rect(pl) && { rect: rect(pl) }) }
+   // standing still, one turns to the spot beside one that the pointer is on (the input's own posture):
+   // a person one points at sees one face them, and waits (npc.ts, attended)
+   const stand = w.posOf(w.player)

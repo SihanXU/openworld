@@ -1,0 +1,26 @@
+diff --git a/games/openworld/content/src/items.ts b/games/openworld/content/src/items.ts
+index 3d03699b..e2c4fd95 100644
+--- a/games/openworld/content/src/items.ts
++++ b/games/openworld/content/src/items.ts
+@@ -333,7 +333,7 @@ export const FORMS: Form[] = [
+   // what the grey man gave a child: an ember of a dawn flame, warm at night (its uses left to the world)
+   W('item/misc/warm_ember', 'Warm Ember', '温暖的余烬', 'item:warm_ember', { tags: ['warm', 'light', 'holy'], where: {} }),
+   // the bridge's missing nail, pulled straight; a farmer's wedding band
+-  W('item/misc/ninth_nail', 'The Ninth Nail', '第九根钉子', 'item:ninth_nail', { tags: ['metal', 'iron', 'conductive', 'sharp'], where: {} }),
++  W('item/misc/ninth_nail', 'The Ninth Nail', '第九根钉子', 'item:ninth_nail', { tags: ['metal', 'iron', 'conductive', 'sharp', 'important'], where: {} }),
+   W('item/valuable/band', 'Wedding Band', '婚戒', 'item:ring', { tags: ['metal', 'precious', 'wearable'], props: { slot: 'ring' }, where: {} }),
+   // the pilgrim before you: a scallop shell on a cord, the pilgrim's mark, found at his cold camp in the forest
+   // the White Knight's last gift: one thorn of his crown, still green, that opens the ground he holds for you (haven.ts)
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 99de0dff..1c9e4e4b 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -1312,7 +1312,7 @@ export class World {
+ 
+   // ---------------------------------------------------------------- time
+ 
+-  /** The clock, 0 … 24 (calendar.ts: day 1 begins at 06:00, a game minute is 7 ticks). */
++  /** The clock, 0 … 24 (calendar.ts: day 1 begins at 06:00, a game minute is 10 ticks). */
+   hour(): number {
+     return calendarAt(this.state.tick, this.state.seed).hour
+   }

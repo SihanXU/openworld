@@ -1,0 +1,80 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Hammer {target}",
+    "zh": "敲打{target}"
+  },
+  "doc": "A hammer works what it is used on: a blow with a blunt edge.",
+  "host": {
+    "tags": [
+      "tool:hammer"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "any": [
+        {
+          "same": [
+            "actor",
+            "target"
+          ]
+        },
+        {
+          "all": [
+            {
+              "is": {
+                "role": "target",
+                "sel": {
+                  "type": "actor/person"
+                }
+              }
+            },
+            {
+              "not": {
+                "has": {
+                  "role": "actor",
+                  "status": "drawn"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "then": "inherit",
+    "else": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "strike",
+          "to": "target",
+          "params": {
+            "power": {
+              "param": "power"
+            },
+            "edge": "blunt",
+            "bleed": {
+              "param": "bleed"
+            },
+            "drain": {
+              "param": "drain"
+            },
+            "afflict": {
+              "param": "afflict"
+            },
+            "afflictFor": {
+              "param": "afflictFor"
+            },
+            "ends": {
+              "param": "ends"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

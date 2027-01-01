@@ -1,0 +1,13 @@
+{
+ "tests": [
+  "packages/tools/test/death.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/tools/test/death.test.ts::death and rising again a fall is shown: who felled one, and the difficulty (normal for a game that never chose)",
+  "packages/tools/test/death.test.ts::death and rising again a waypoint woken is home too; with no home one rises where the world began",
+  "packages/tools/test/death.test.ts::death and rising again easy: one gets up where one fell, whole, with everything",
+  "packages/tools/test/death.test.ts::death and rising again normal: one rises at home — the bed last slept in — and what one carried lies where one fell"
+ ],
+ "PASS_TO_PASS": []
+}

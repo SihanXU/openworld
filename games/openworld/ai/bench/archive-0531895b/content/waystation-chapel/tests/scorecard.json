@@ -1,0 +1,89 @@
+{
+ "map": "waystation.chapel",
+ "name": "Chapel of the Five",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   15,
+   27
+  ],
+  "height": [
+   15,
+   25
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bench",
+   "name": "bench",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bookstand",
+   "name": "bookstand",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/altar",
+   "name": "altar",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 36
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 22
+  },
+  {
+   "kind": "terrain",
+   "id": "carpet",
+   "name": "carpet",
+   "min": 8
+  }
+ ],
+ "brief": "A map of \"Chapel of the Five\" (kind interior, lit indoor, a peaceful zone, in the region Frostfang Coast) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 15 to 27 cells wide and 15 to 25 high and to hold at least: 1 x bench (objects), 1 x candles (objects), 1 x bed (objects), 1 x bookstand (objects), 1 x altar (objects), 36 x stone floor (cells), 22 x stone wall (cells), 8 x carpet (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"Chapel of the Five\" (kind interior, lit indoor, a peaceful zone, in the region Frostfang Coast)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

@@ -1,0 +1,616 @@
+{
+ "heldOut": "combat/come-to",
+ "cases": [
+  {
+   "id": "1",
+   "said": "fairy: down runs out",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "wall",
+      "water",
+      "water",
+      "water",
+      "water",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "water",
+      "water",
+      "water",
+      "water",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "bridge",
+      "bridge",
+      "bridge",
+      "bridge",
+      "bridge",
+      "bridge"
+     ],
+     [
+      "wall",
+      "bridge",
+      "bridge",
+      "bridge",
+      "bridge",
+      "bridge",
+      "bridge"
+     ],
+     [
+      "wall",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "wall",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "wall",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 5,
+      "y": 3,
+      "statuses": [
+       "hungry",
+       "wet"
+      ],
+      "props": {
+       "hp": 21,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 10,
+       "visited.summit": 1,
+       "visited.boneisle": 1,
+       "visited.nailgate.piet": 1,
+       "karma": -12,
+       "visited.frostfang.snowmoor-farm": 1,
+       "visited.reedbend.cabin": 1,
+       "visited.reedbend": 1,
+       "visited.nailgate": 1
+      }
+     },
+     {
+      "key": "host",
+      "type": "actor/companion/fairy",
+      "x": 3,
+      "y": 3,
+      "statuses": [
+       "wet"
+      ],
+      "props": {
+       "companion": "player",
+       "hp": 0,
+       "wear:feet": "carry.119"
+      }
+     },
+     {
+      "key": "c1",
+      "type": "item/clothing/cloak/palefen_mourning_shroud",
+      "x": 5,
+      "y": 3,
+      "heldBy": "actor"
+     },
+     {
+      "key": "c2",
+      "type": "item/clothing/boots/frostfang_ford_wader_boots",
+      "x": 3,
+      "y": 3,
+      "inside": "host"
+     },
+     {
+      "key": "c3",
+      "type": "item/clothing/boots/redmarch_riding_boots",
+      "x": 3,
+      "y": 3,
+      "inside": "host"
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "time/timer",
+     "params": {
+      "status": "down",
+      "at": 9915
+     },
+     "actor": "actor",
+     "host": "host"
+    },
+    "cells": [
+     {
+      "x": 5,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/bridge"
+     },
+     {
+      "x": 6,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/bridge"
+     },
+     {
+      "x": 5,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/bridge"
+     },
+     {
+      "x": 6,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/bridge"
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "world.experiments": 65,
+      "topic.theft": 1,
+      "topic.theft.days": 2,
+      "seen.bend_first": 8472,
+      "step.last": "bend_first"
+     }
+    }
+   },
+   "signature": [
+    "now | host: hp +6",
+    "later | host: hp +6"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "fairy: down runs out",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "wall"
+     ],
+     [
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "parquet",
+      "wall"
+     ],
+     [
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "wall"
+     ],
+     [
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "ash",
+      "wall"
+     ],
+     [
+      "ash",
+      "ash",
+      "parquet",
+      "ash",
+      "ash",
+      "ash",
+      "wall"
+     ],
+     [
+      "ash",
+      "ash",
+      "ash",
+      "parquet",
+      "ash",
+      "ash",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 4,
+      "y": 5,
+      "statuses": [
+       "hungry"
+      ],
+      "props": {
+       "hp": 30,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 11,
+       "visited.summit": 1,
+       "visited.waystation": 1,
+       "visited.meadow.elder": 1,
+       "karma": -24
+      }
+     },
+     {
+      "key": "host",
+      "type": "actor/companion/fairy",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "companion": "player",
+       "wear:shoulders": "carry.7",
+       "hp": 0
+      }
+     },
+     {
+      "key": "c1",
+      "type": "item/clothing/cloak/redmarch_red_campaign_cloak",
+      "x": 3,
+      "y": 3,
+      "inside": "host"
+     },
+     {
+      "key": "n1",
+      "type": "item/material/ash",
+      "x": 3,
+      "y": 0,
+      "statuses": [
+       "oiled"
+      ]
+     },
+     {
+      "key": "n2",
+      "type": "item/misc/thornmark",
+      "x": 3,
+      "y": 0,
+      "props": {
+       "owner": "player"
+      }
+     },
+     {
+      "key": "n3",
+      "type": "item/material/ash",
+      "x": 1,
+      "y": 1
+     },
+     {
+      "key": "n4",
+      "type": "item/misc/thornmark",
+      "x": 3,
+      "y": 2,
+      "props": {
+       "owner": "player"
+      }
+     },
+     {
+      "key": "n5",
+      "type": "item/food/apple",
+      "x": 5,
+      "y": 4,
+      "statuses": [
+       "oiled"
+      ]
+     },
+     {
+      "key": "n6",
+      "type": "item/material/ash",
+      "x": 5,
+      "y": 4
+     },
+     {
+      "key": "n7",
+      "type": "item/material/ash",
+      "x": 5,
+      "y": 4
+     },
+     {
+      "key": "n8",
+      "type": "item/material/ash",
+      "x": 5,
+      "y": 4
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "time/timer",
+     "params": {
+      "status": "down",
+      "at": 6215
+     },
+     "actor": "actor",
+     "host": "host"
+    },
+    "cells": [
+     {
+      "x": 6,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 6,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 6,
+      "y": 2,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 6,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 6,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 6,
+      "y": 5,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 0,
+      "y": 6,
+      "space": "floor",
+      "type": "tile/parquet"
+     },
+     {
+      "x": 1,
+      "y": 6,
+      "space": "floor",
+      "type": "tile/parquet"
+     },
+     {
+      "x": 2,
+      "y": 6,
+      "space": "floor",
+      "type": "tile/parquet"
+     },
+     {
+      "x": 3,
+      "y": 6,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 4,
+      "y": 6,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 5,
+      "y": 6,
+      "space": "floor",
+      "type": "tile/ash"
+     },
+     {
+      "x": 6,
+      "y": 6,
+      "space": "floor",
+      "type": "tile/ash"
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "world.experiments": 18
+     }
+    }
+   },
+   "signature": [
+    "now | host: hp +6",
+    "later | host: hp +6"
+   ]
+  },
+  {
+   "id": "3",
+   "said": "fairy: down runs out",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "mud",
+      "mud",
+      "mud",
+      "water",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "water",
+      "water"
+     ],
+     [
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud"
+     ],
+     [
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud"
+     ],
+     [
+      "grass",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud"
+     ],
+     [
+      "grass",
+      "grass",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/creature/wisp/storm_wisp",
+      "x": 4,
+      "y": 4,
+      "props": {
+       "level": 15,
+       "hp": 95,
+       "maxHp": 95,
+       "atk": 10,
+       "def": 3
+      }
+     },
+     {
+      "key": "host",
+      "type": "actor/companion/fairy",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "companion": "player",
+       "hp": 0
+      }
+     },
+     {
+      "key": "n1",
+      "type": "actor/person/player",
+      "x": 4,
+      "y": 3,
+      "props": {
+       "hp": 21,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 12,
+       "visited.summit": 1,
+       "visited.boneisle": 1
+      }
+     },
+     {
+      "key": "n2",
+      "type": "fixture/remains/bones",
+      "x": 0,
+      "y": 4
+     },
+     {
+      "key": "n3",
+      "type": "fixture/sacred/gravestone",
+      "x": 1,
+      "y": 6,
+      "props": {
+       "text": "A name, and under it a nail driven into the stone.",
+       "text_zh": "一个名字，名字下面的石头里钉着一颗钉子。"
+      }
+     }
+    ],
+    "player": "n1",
+    "event": {
+     "kind": "time/timer",
+     "params": {
+      "status": "down",
+      "at": 4905
+     },
+     "actor": "actor",
+     "host": "host"
+    },
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "world.experiments": 1
+     }
+    }
+   },
+   "signature": [
+    "now | host: gains status wet",
+    "now | host: hp +6",
+    "now | host: stands at 3,4 (was at 3,3)",
+    "later | host: gains status wet",
+    "later | host: hp +6",
+    "later | host: stands at 1,5 (was at 3,3)"
+   ]
+  }
+ ]
+}

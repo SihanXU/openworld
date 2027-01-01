@@ -1,0 +1,15 @@
+{
+ "tests": [
+  "packages/modder/test/library-log.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/modder/test/library-log.test.ts::the commit barrier holds a world event's answer to the world's boundaries: it may not hurt a person",
+  "packages/modder/test/library-log.test.ts::the commit barrier refuses a topic the story raises itself, as every client does (the game's protected facts)"
+ ],
+ "PASS_TO_PASS": [
+  "packages/modder/test/library-log.test.ts::a covered reply ships only what the library still holds of the patch that answers",
+  "packages/modder/test/library-log.test.ts::the log after a restart a torn last line does not swallow the next commit, and no seq is used twice",
+  "packages/modder/test/library-log.test.ts::the log's identity is kept across restarts, is another when the log is begun anew, and is said in /patches and /health"
+ ]
+}

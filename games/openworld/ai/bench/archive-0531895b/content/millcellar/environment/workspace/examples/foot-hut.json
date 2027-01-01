@@ -1,0 +1,44 @@
+{
+ "map": {
+  "id": "foot.hut",
+  "name": {"en":"The Hunter's Cabin","zh":"猎人小屋"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 16,
+  "height": 17,
+  "portals": [],
+  "zone": "combat",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXVVVVV",
+   "VXfffffffXXXXXXV",
+   "VXffffffffXfffXV",
+   "VXffffffffXfffXV",
+   "VXfffcccffffffXV",
+   "VXfffcccffXfffXV",
+   "VXffffffffXXXfXV",
+   "VXffffffffXXXXXV",
+   "VXXXXfffXXXVVVVV",
+   "VVVVXXDXXVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"foot.hut~1","type":"fixture/furniture/bed","place":{"on":"tile","map":"foot.hut","x":2,"y":9}},
+  {"id":"foot.hut~2","type":"fixture/furniture/rack/arms","place":{"on":"tile","map":"foot.hut","x":4,"y":8}},
+  {"id":"foot.hut~3","type":"fixture/light/fireplace","place":{"on":"tile","map":"foot.hut","x":7,"y":8}},
+  {"id":"foot.hut~4","type":"fixture/furniture/table","place":{"on":"tile","map":"foot.hut","x":6,"y":11}},
+  {"id":"foot.hut~5","type":"fixture/furniture/chair","place":{"on":"tile","map":"foot.hut","x":5,"y":11}},
+  {"id":"foot.hut~6","type":"fixture/container/barrel","place":{"on":"tile","map":"foot.hut","x":9,"y":13}},
+  {"id":"foot.hut~7","type":"fixture/container/sack","place":{"on":"tile","map":"foot.hut","x":11,"y":9}},
+  {"id":"foot.hut~8","type":"fixture/container/crate","place":{"on":"tile","map":"foot.hut","x":13,"y":9}},
+  {"id":"foot.hut~9","type":"fixture/container/crate","place":{"on":"tile","map":"foot.hut","x":13,"y":10}}
+ ]
+}

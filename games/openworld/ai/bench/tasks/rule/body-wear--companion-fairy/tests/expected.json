@@ -1,0 +1,641 @@
+{
+ "heldOut": "body/wear",
+ "cases": [
+  {
+   "id": "1",
+   "said": "fairy is sent offered (the thing: Red Campaign Cloak)",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "wall",
+      "wall",
+      "dirt",
+      "farmland",
+      "farmland",
+      "farmland",
+      "farmland"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "drygrass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "pine",
+      "pine",
+      "pine",
+      "pine",
+      "pine",
+      "pine",
+      "pine"
+     ],
+     [
+      "pine",
+      "pine",
+      "pine",
+      "pine",
+      "pine",
+      "pine",
+      "pine"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 2,
+      "statuses": [
+       "hungry"
+      ],
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 11,
+       "visited.summit": 1,
+       "visited.waystation": 1
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/clothing/cloak/redmarch_red_campaign_cloak",
+      "x": 3,
+      "y": 2,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "actor/companion/fairy",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "companion": "player"
+      }
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/offered",
+     "params": {
+      "wear": true
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "item": "instrument",
+     "source": "instrument",
+     "host": "host"
+    },
+    "cells": [
+     {
+      "x": 0,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/dirt"
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "space": "floor",
+      "type": "tile/dirt"
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/drygrass"
+     },
+     {
+      "x": 1,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 2,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 3,
+      "y": 1,
+      "space": "volume",
+      "statuses": [
+       "oiled"
+      ]
+     },
+     {
+      "x": 3,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 4,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/farmland"
+     },
+     {
+      "x": 5,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/farmland"
+     },
+     {
+      "x": 6,
+      "y": 1,
+      "space": "floor",
+      "type": "tile/farmland"
+     },
+     {
+      "x": 0,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/drygrass"
+     },
+     {
+      "x": 1,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 2,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 3,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 4,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 5,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 6,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 0,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/drygrass"
+     },
+     {
+      "x": 1,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 2,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 3,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 4,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 5,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/grass"
+     },
+     {
+      "x": 6,
+      "y": 4,
+      "space": "floor",
+      "type": "tile/grass"
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "world.experiments": 1
+     }
+    }
+   },
+   "signature": [
+    "now | host: wear:shoulders = \"instrument\"",
+    "now | instrument: moves from hand:actor to inside:host",
+    "later | host: wear:shoulders = \"instrument\"",
+    "later | instrument: moves from hand:actor to inside:host"
+   ]
+  },
+  {
+   "id": "2",
+   "said": "fairy is sent offered (the thing: Amber Ring)",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "grass",
+      "flagstone",
+      "flagstone",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "flagstone",
+      "flagstone",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "flagstone",
+      "flagstone",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "grass",
+      "flagstone",
+      "flagstone",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "drygrass",
+      "flagstone",
+      "flagstone",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "drygrass",
+      "flagstone",
+      "flagstone",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     [
+      "drygrass",
+      "flagstone",
+      "flagstone",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 2,
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 12,
+       "visited.summit": 1,
+       "visited.whiteveil": 1
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/valuable/ring/frostfang_amber_ring",
+      "x": 3,
+      "y": 2,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "actor/companion/fairy",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "companion": "player"
+      }
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/offered",
+     "params": {
+      "wear": true
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "item": "instrument",
+     "source": "instrument",
+     "host": "host"
+    },
+    "residents": {
+     "story": {
+      "seen.arrival": true
+     }
+    }
+   },
+   "signature": [
+    "now | host: wear:ring = \"instrument\"",
+    "now | instrument: moves from hand:actor to inside:host",
+    "later | host: wear:ring = \"instrument\"",
+    "later | instrument: moves from hand:actor to inside:host"
+   ]
+  },
+  {
+   "id": "3",
+   "said": "fairy is sent offered (the thing: Riding Boots)",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood"
+     ],
+     [
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "floor_wood",
+      "floor_wood",
+      "floor_wood",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "door",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ],
+     [
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall",
+      "wall"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "actor",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 2,
+      "statuses": [
+       "hungry",
+       "wet"
+      ],
+      "props": {
+       "hp": 21,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 11,
+       "visited.summit": 1,
+       "visited.boneisle": 1,
+       "visited.nailgate.piet": 1,
+       "karma": -8,
+       "visited.frostfang.snowmoor-farm": 1,
+       "visited.reedbend.cabin": 1,
+       "visited.reedbend": 1
+      }
+     },
+     {
+      "key": "instrument",
+      "type": "item/clothing/boots/redmarch_riding_boots",
+      "x": 3,
+      "y": 2,
+      "heldBy": "actor"
+     },
+     {
+      "key": "host",
+      "type": "actor/companion/fairy",
+      "x": 3,
+      "y": 3,
+      "statuses": [
+       "wet"
+      ],
+      "props": {
+       "companion": "player",
+       "hp": 2,
+       "wear:feet": "carry.20"
+      }
+     },
+     {
+      "key": "c1",
+      "type": "item/clothing/boots/frostfang_ford_wader_boots",
+      "x": 3,
+      "y": 3,
+      "inside": "host"
+     },
+     {
+      "key": "n1",
+      "type": "item/food/bread/palefen_soul_cake",
+      "x": 3,
+      "y": 0,
+      "props": {
+       "owner": "player"
+      }
+     },
+     {
+      "key": "n2",
+      "type": "fixture/container/barrel",
+      "x": 0,
+      "y": 1,
+      "tags": [
+       "larder"
+      ],
+      "props": {
+       "stock": "item/food/bread*2|item/food/apple*1"
+      }
+     }
+    ],
+    "player": "actor",
+    "event": {
+     "kind": "impulse/offered",
+     "params": {
+      "wear": true
+     },
+     "actor": "actor",
+     "instrument": "instrument",
+     "item": "instrument",
+     "source": "instrument",
+     "host": "host"
+    },
+    "cells": [
+     {
+      "x": 0,
+      "y": 2,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 1,
+      "y": 2,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 2,
+      "y": 2,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 6,
+      "y": 2,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 2,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 3,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 5,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     },
+     {
+      "x": 6,
+      "y": 3,
+      "space": "floor",
+      "type": "tile/floor_wood"
+     }
+    ],
+    "residents": {
+     "story": {
+      "seen.arrival": true,
+      "world.experiments": 49,
+      "topic.theft": 1,
+      "topic.theft.days": 2,
+      "seen.bend_first": 8472,
+      "step.last": "bend_first"
+     }
+    }
+   },
+   "signature": [
+    "now | host: wear:feet = \"instrument\"",
+    "now | instrument: moves from hand:actor to inside:host",
+    "later | host: wear:feet = \"instrument\"",
+    "later | instrument: moves from hand:actor to inside:host"
+   ]
+  }
+ ]
+}

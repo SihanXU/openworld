@@ -1,0 +1,233 @@
+diff --git a/packages/client/src/ui/cover.ts b/packages/client/src/ui/cover.ts
+index fd044ddc..38e918b3 100644
+--- a/packages/client/src/ui/cover.ts
++++ b/packages/client/src/ui/cover.ts
+@@ -63,7 +63,7 @@ export class Cover {
+   private panel: 'new' | 'load' | 'help' | undefined
+   /** The difficulty a new game starts at (Minecraft's choice): normal unless chosen. */
+   private difficulty: Difficulty = 'normal'
+-  /** Whether a new game begins with the tutorial (else at the foot of the mountain: the world's start `skip`). */
++  /** Whether a new game begins with the tutorial (the world's start `tutorial`; else at its own start, the foot of the mountain). */
+   private tutorial = true
+ 
+   constructor(
+@@ -196,7 +196,7 @@ export class Cover {
+           case 'new':
+             if (d && !confirm(t('cvConfirmOverwrite').replace('{n}', String(slot)))) return
+             this.busy()
+-            return this.on.start(slot, undefined, { difficulty: this.difficulty, ...(!this.tutorial && { start: 'skip' }) })
++            return this.on.start(slot, undefined, { difficulty: this.difficulty, ...(this.tutorial && { start: 'tutorial' }) })
+           case 'export':
+             if (d) exportSlot(this.world, slot, d)
+             return
+diff --git a/packages/content/src/prologue.ts b/packages/content/src/prologue.ts
+index e3a3c8a7..01c113a2 100644
+--- a/packages/content/src/prologue.ts
++++ b/packages/content/src/prologue.ts
+@@ -1,4 +1,4 @@
+-// The prologue (docs/prologue.md): the tutorial (stages 1 … 8), then the foot of the mountain and
++// The prologue (docs/prologue.md): the tutorial (stages 1 … TUTORIAL_DONE), then the foot of the mountain and
+ // down to the Ford. Its stage is the player's `prologue` prop (PROLOGUE_AT_FOOT at the foot, the
+ // stage a game that skips the tutorial begins at; PROLOGUE_DONE once on the Ford); the beats move
+ // it on and let Pip, the bird, say one line each; the objectives are what the HUD shows meanwhile.
+@@ -15,7 +15,21 @@ export const PROLOGUE_DONE = 11
+ /** The stage a game that skips the tutorial begins at: at the foot of the mountain, before the seal stone. */
+ export const PROLOGUE_AT_FOOT = 9
+ 
++/** The story's fact that opens the tutorial's way out (on the first morning after the house). */
++export const TUTORIAL_OPEN = 'tutorial.open'
++
++/** The tutorial's last stage: the way out is open, down to the foot. */
++export const TUTORIAL_DONE = 8
++
+ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
++  1: { title: L('Find something to eat', '找点吃的'), hint: L('WASD moves you. F picks up what you point at; hold it (1–0) and right click to eat it.', 'WASD 移动。F 捡起鼠标指着的东西；用 1–0 拿在手上，右键吃掉。') },
++  2: { title: L('Gather sticks, stones and grass', '收集树枝、石头和草'), hint: L('They lie about the clearing, and more turn up. F picks them up; Tab shows the bag.', '空地上到处都有，而且会不断长出来。F 捡起来；Tab 打开背包。') },
++  3: { title: L('Make a stone axe', '做一把石斧'), hint: L('C opens crafting: a stick, a stone and a tuft of grass.', 'C 打开制作：一根树枝、一块石头、一把草。') },
++  4: { title: L('Fell a tree and split planks', '砍树，劈出木板'), hint: L('Hold the axe and left click a tree: it falls into logs. Left click a log with the axe: planks.', '拿着斧头左键点树，树倒下变成原木；再用斧头左键点原木，劈成木板。') },
++  5: { title: L('Build a campfire and light it', '搭一堆营火并点燃'), hint: L('B opens building: a ring of stones and sticks is a campfire. C makes a torch (a stick and grass); left click the fire with it.', 'B 打开建造：石头和树枝围成营火。C 做一支火把（树枝加草），拿着它左键点营火。') },
++  6: { title: L('Build a house with a bed', '盖一间有床的屋子'), hint: L('C makes walls, a door, a floor and a bed from planks. G sets them down: walls and a door round you, the bed at your feet, a floor over your head.', 'C 用木板做墙、门、地板和床。G 放下：墙和门围住自己，床放在脚下，地板盖在头顶。') },
++  7: { title: L('Get through the night', '熬过这一夜'), hint: L('Things walk in the dark. Eat your fill, then sleep in your bed (E) — a hungry sleeper wakes in the night. At first light we go.', '天黑以后会有东西出来游荡。先吃饱，再上床睡觉（E）——饿着肚子睡会半夜饿醒。天一亮我们就出发。') },
++  [TUTORIAL_DONE]: { title: L('Take the path south', '沿小路往南走'), hint: L('The path out of the clearing runs south, down to the foot of the mountain.', '空地南边的小路通往山脚。') },
+   [PROLOGUE_AT_FOOT]: { title: L('Try something the world has never seen', '做一件世界从没见过的事'), hint: L('Use what you hold on the old seal stone, put something on it, strike it — anything. The world learns.', '拿着东西对古老的封印石用一用、放点东西上去、打它一下——什么都行。世界会学习。') },
+   [PROLOGUE_AT_FOOT + 1]: { title: L('Down to the Ford', '下山去渡口'), hint: L('The trail runs south off the mountain. J: the Threadbook keeps what the world has learned.', '小路往南下山。J：织线簿记着世界学会的事。') },
+ }
+@@ -24,6 +38,68 @@ export const PROLOGUE_OBJECTIVES: Record<number, Objective> = {
+ const at = (stage: number, when: StepCond = {}): StepCond => ({ ...when, props: { ...when.props, prologue: stage } })
+ 
+ export const PROLOGUE_BEATS: StepDef[] = [
++  // ---- the tutorial: the clearing, a day and a night
++  {
++    id: 'tut_wake',
++    when: { map: 'tutorial', statuses: { out_cold: false }, props: { prologue: { lt: 1 } } },
++    props: { prologue: 1 },
++    say: L('Chirp! You are awake at last! I am Pip. You must be starving — there are berries on the ground. F picks them up, a right click eats.', '啾！你终于醒啦！我是小啾。你一定饿坏了吧——地上有浆果。按 F 捡起来，右键就能吃。'),
++  },
++  {
++    id: 'tut_ate',
++    when: at(1, { facts: { 'prologue.meals': { gte: 1 } } }),
++    props: { prologue: 2 },
++    say: L('Better! To make anything we need sticks, stones and grass. They lie all about — F picks them up.', '好多了吧！要做东西，得先有树枝、石头和草。到处都有——按 F 捡起来。'),
++  },
++  {
++    id: 'tut_gathered',
++    when: at(2, { carrying: ['item/material/stick', 'item/material/stone', 'item/material/grass'] }),
++    props: { prologue: 3 },
++    say: L('That is an axe\'s worth! C opens crafting — make a stone axe.', '这些够做一把斧头了！按 C 打开制作，做一把石斧。'),
++  },
++  {
++    id: 'tut_axe',
++    when: at(3, { carrying: 'item/weapon/blade/axe' }),
++    props: { prologue: 4 },
++    say: L('An axe! Hold it and left click a tree in the grove. Then the axe on a log splits it into planks.', '斧头！拿在手上，左键点东边林子里的树。再用斧头点原木，就能劈成木板。'),
++  },
++  {
++    id: 'tut_planks',
++    when: at(4, { carrying: 'item/material/plank' }),
++    props: { prologue: 5 },
++    say: L('Planks! Night comes early in the woods, and things walk in the dark. A fire first: B, a ring of stones and sticks — and a torch to light it (C).', '木板！林子里天黑得早，天黑以后会有东西出来游荡。先生火：按 B 用石头和树枝围一堆营火，再做支火把（C）点着它。'),
++  },
++  {
++    id: 'tut_fire',
++    when: at(5, { near: { type: 'fixture/light/campfire', r: 12, status: 'lit' } }),
++    props: { prologue: 6 },
++    say: L('Warm! Now a roof over your head: walls and a door round you, a bed at your feet and a floor over it all. C makes them from planks; G sets them down.', '暖和了！现在给自己盖个顶：墙和门围住自己，床放在脚下，再在头顶盖上地板。C 用木板做，G 放下。'),
++  },
++  {
++    id: 'tut_house',
++    when: at(6, { room: 'bedroom' }),
++    props: { prologue: 7 },
++    say: L('A home of your own! Now we only have to get through the night. Eat your fill before you sleep — the berries keep coming. At first light, we go.', '有家了！现在只要熬过今晚。睡前先吃饱——浆果会一直长出来。天一亮，我们就出发。'),
++  },
++  {
++    id: 'tut_morning',
++    when: at(7, { morningAfter: 'tut_house' }),
++    props: { prologue: TUTORIAL_DONE },
++    facts: { [TUTORIAL_OPEN]: 1 },
++    say: L('Morning! You made it through. The path south is clear now — down to the foot of the mountain!', '天亮了！你熬过来了。南边的小路通了——下山去吧！'),
++  },
++  {
++    // the way out tried too soon: it is not open yet
++    id: 'tut_too_soon',
++    when: { map: 'tutorial', region: 'exit', props: { prologue: { lt: TUTORIAL_DONE } } },
++    say: L('Not that way yet — the woods are no place to be lost in. Let us get settled here first.', '先别往那边走——在林子里迷路可不是闹着玩的。先在这儿安顿下来吧。'),
++  },
++  {
++    id: 'tut_out',
++    when: { map: 'foot', props: { prologue: TUTORIAL_DONE } },
++    props: { prologue: PROLOGUE_AT_FOOT },
++    say: L('The foot of the mountain! See the old stone in the flowers down there?', '到山脚了！看见下面花丛里那块古老的石头了吗？'),
++  },
+   {
+     // the first waypoint statue in view, whenever that is
+     id: 'see_waypoint',
+diff --git a/packages/tools/src/demo/prologue.ts b/packages/tools/src/demo/prologue.ts
+index 3dd2715f..92740678 100644
+--- a/packages/tools/src/demo/prologue.ts
++++ b/packages/tools/src/demo/prologue.ts
+@@ -4,7 +4,8 @@
+ // of flowers, and runs out of the map's south edge at the top of the Ford's cliff.
+ 
+ import { MapBuilder, rng } from './builder.ts'
+-import { L, GROUND_YIELD } from './kit.ts'
++import { TUTORIAL_OPEN } from '@lsw/content'
++import { L, GROUND_YIELD, appears } from './kit.ts'
+ 
+ /** Edge openings: the foot's way in from the north (the tutorial's road comes out there), its way out below, the Ford's cliff stair. */
+ export const PROLOGUE = {
+@@ -56,29 +57,54 @@ export function buildFoot(): MapBuilder {
+   m.set(6, 16, 'floor_wood')
+   m.path([[20, 0], [20, 7], [24, 12], [21, 17], [18, 22], [17, 29]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
+   m.fixture('fixture/sign', 19, 25, { props: { text: 'The Ford ↓' } })
+-  m.appear = GROUND_YIELD
++  // the clearing's own: berries keep turning up, enough to eat one's fill before the night
++  m.appear = [...GROUND_YIELD, appears('item/food/berries', ['grass'], 6)]
+   return m
+ }
+ 
+ // =================================================================== the tutorial
+ 
+-/** The tutorial plot: where a new game begins unless the player skips it (then: the Mountain Foot). */
++/** The tutorial clearing: where a new game begins unless the player skips it (then: the Mountain Foot). */
+ export const TUTORIAL = {
+-  size: [20, 14],
+-  spawn: [10, 7],
+-  /** where a game that skips the tutorial begins: the trail coming down onto the foot */
+-  skip: [20, 1],
++  size: [36, 26],
++  /** where one comes round */
++  spawn: [12, 12],
++  /** the path out, south, two columns wide: open once the story says so */
++  exit: [17, 18],
++  /** where one comes out at the foot (and where a game without the tutorial begins): the top of its trail */
++  arrive: [20, 1],
++  /** what lies about the clearing to begin with */
++  berries: [[11, 10], [14, 11], [13, 14], [9, 11], [15, 13], [12, 16]],
++  sticks: [[8, 13], [16, 9], [9, 16]],
++  stones: [[7, 10], [15, 15], [10, 17], [17, 12]],
++  grass: [[6, 12], [13, 8], [11, 15], [16, 14], [8, 9]],
++  /** the grove on the clearing's east side: the wood a house is made of */
++  grove: [[25, 9], [28, 8], [27, 12], [30, 11], [26, 15], [29, 16], [31, 13]],
+ } as const
+ 
+ /**
+- * The tutorial: an empty plot of grass and nothing else, with no way out — it lies on no cell of
+- * the overworld and has no portal, so its edges are the world's edge. Nothing appears on it and
+- * nothing comes out of its dark.
++ * The tutorial (docs/prologue.md): a clearing ringed by forest where one comes round, finds food,
++ * gathers, makes an axe, cuts wood, lights a fire, builds a house and gets through a night. It lies
++ * on no cell of the overworld and nothing leads back into it: a scene played once. Its one way out,
++ * the path south to the Mountain Foot, opens on the first morning after the house stands. It is a
++ * combat zone: the night's walkers come.
+  */
+ export function buildTutorial(): MapBuilder {
+   const [w, h] = TUTORIAL.size
+-  const m = new MapBuilder('tutorial', L('Tutorial', '新手教程'), 'wild', w, h, 'grass', 'Village', 'outdoor', 'frostfang')
+-  m.zone = 'peaceful'
++  const m = new MapBuilder('tutorial', L('The Clearing', '林间空地'), 'wild', w, h, 'grass', 'Village', 'outdoor', 'frostfang')
++  const exit = TUTORIAL.exit as readonly number[]
++  rim(m, (x, y) => y >= h - 3 && exit.includes(x), () => (rng.chance(0.6) ? 'tree' : 'pine'))
++  for (const [x, y] of TUTORIAL.grove) m.set(x, y, 'tree')
++  m.organic(21, 6, 3, 2, 'flowers', { only: (t) => t === 'grass', rough: 0.3 })
++  m.path([[exit[0], 18], [exit[0], h - 1]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
++  for (const [x, y] of TUTORIAL.berries) m.item('item/food/berries', x, y)
++  for (const [x, y] of TUTORIAL.sticks) m.item('item/material/stick', x, y)
++  for (const [x, y] of TUTORIAL.stones) m.item('item/material/stone', x, y)
++  for (const [x, y] of TUTORIAL.grass) m.item('item/material/grass', x, y)
++  m.regions.exit = [exit[0] - 3, h - 5, 8, 5]
++  // the way out: only once the story has opened it
++  for (const [i, x] of exit.entries()) m.portals.push({ x, y: h - 1, to: 'foot', tx: TUTORIAL.arrive[0] + i, ty: TUTORIAL.arrive[1], label: L('Mountain Foot', '山脚'), opensWhen: TUTORIAL_OPEN })
+   m.anchors.spawn = [TUTORIAL.spawn[0], TUTORIAL.spawn[1]]
++  m.appear = GROUND_YIELD
+   return m
+ }
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 3d199898..5cb02e02 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -545,7 +545,7 @@ export function buildFord(): FordWorld {
+   // the prologue north of the Ford (docs/prologue.md): the foot of the mountain, the cliff stair
+   reseed(4252)
+   const foot = buildFoot()
+-  foot.anchors.skip = [TUTORIAL.skip[0], TUTORIAL.skip[1]]
++  foot.anchors.arrive = [TUTORIAL.arrive[0], TUTORIAL.arrive[1]]
+   // the tutorial: a plot of its own, linked to nothing
+   const tutorial = buildTutorial()
+   linkEdge(foot, row(foot, foot.h - 1, PROLOGUE.footSouth), [0, -1], m, row(m, 0, PROLOGUE.fordNorth), [0, 1])
+@@ -590,10 +590,12 @@ export function buildFord(): FordWorld {
+     name: L('The Ford', '渡口'),
+     version: VERSION,
+     seed: 4242,
+-    // a new game begins in the tutorial; one that skips it, at the foot of the mountain before the
+-    // seal stone (docs/prologue.md)
+-    start: { map: tutorial.id, x: TUTORIAL.spawn[0], y: TUTORIAL.spawn[1] },
+-    starts: { skip: { at: { map: foot.id, x: TUTORIAL.skip[0], y: TUTORIAL.skip[1] }, props: { prologue: PROLOGUE_AT_FOOT } } },
++    // the game begins at the foot of the mountain, before the seal stone; with the tutorial (the
++    // cover's choice, and its default), in the clearing first (docs/prologue.md)
++    start: { map: foot.id, x: TUTORIAL.arrive[0], y: TUTORIAL.arrive[1] },
++    begin: { props: { prologue: PROLOGUE_AT_FOOT } },
++    // one comes round in the clearing early in the morning: a long day to get ready for the night
++    starts: { tutorial: { at: { map: tutorial.id, x: TUTORIAL.spawn[0], y: TUTORIAL.spawn[1] }, hour: 7, statuses: { out_cold: 50 } } },
+     startHour: START_HOUR,
+     maps: [...builders.map((b, i) => metaOf(b, chunks[i])), { id: overworld.map.id, name: overworld.map.name, kind: overworld.map.kind, region: overworld.map.region, width: overworld.map.width, height: overworld.map.height, portals: [], npcs: 0, items: 0 }],
+     npcs,

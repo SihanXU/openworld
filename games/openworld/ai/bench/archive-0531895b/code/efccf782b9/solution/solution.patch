@@ -1,0 +1,101 @@
+diff --git a/games/openworld/content/src/game.ts b/games/openworld/content/src/game.ts
+index 08ccede2..ceaeee84 100644
+--- a/games/openworld/content/src/game.ts
++++ b/games/openworld/content/src/game.ts
+@@ -19,6 +19,8 @@ function upgradeSave(eng: Engine): void {
+       if (every === 300 || every === 450 || every === 600) w.setProp(e, 'hungerEvery', Math.round((every * HUNGER_EVERY) / 300))
+       // the night-born were marked by a prop before they had a tag
+       if (e.props?.nightborn) (w.setProp(e, 'nightborn', undefined), w.addTag(e, 'nightborn'))
++      // a smith's Masterwork was its station's `<station>:masterwork` before the engine named the lift `<station>:lift`
++      for (const [key, v] of Object.entries(e.props ?? {})) if (key.endsWith(':masterwork') && typeof v === 'number') (w.setProp(e, `${key.slice(0, -':masterwork'.length)}:lift`, v), w.setProp(e, key, undefined))
+     }
+ }
+ 
+diff --git a/games/openworld/content/src/life.ts b/games/openworld/content/src/life.ts
+index 3fe35fda..e6e7103d 100644
+--- a/games/openworld/content/src/life.ts
++++ b/games/openworld/content/src/life.ts
+@@ -329,7 +329,7 @@ export const LIFE_SKILLS: SkillDef[] = [
+   S('plate-work', 'smithing', ['armorsmith'], 'Plate Work', '板甲', 'Forge pauldrons and breastplates.', '学会锻造护肩和胸甲。'),
+   S('reinforced', 'smithing', ['armorsmith'], 'Reinforced', '加固', 'Armour you forge guards 1 better again.', '你锻造的护甲防御再 +1。', { grant: { 'anvil:def': 1 } }),
+   S('master-armorsmith', 'smithing', ['plate-work', 'reinforced'], 'Master Armorsmith', '护甲大师', 'Armour you forge guards 2 better again.', '你锻造的护甲防御再 +2。', { grant: { 'anvil:def': 2 } }),
+-  S('masterwork', 'smithing', ['fine-craft'], 'Masterwork', '杰作', 'What you forge is now and then (15%) one quality better.', '锻造时有 15% 几率品质提升一级。', { grant: { 'anvil:masterwork': 0.15 } }),
++  S('masterwork', 'smithing', ['fine-craft'], 'Masterwork', '杰作', 'What you forge is now and then (15%) one quality better.', '锻造时有 15% 几率品质提升一级。', { grant: { 'anvil:lift': 0.15 } }),
+   S('legendary-smith', 'smithing', ['masterwork', 'steelworking'], 'Legendary Smith', '传奇锻造', 'Capstone: what you forge is sometimes (4%) Vowbound.', '终极：锻造时有 4% 几率打出「遗誓」品质。', { ...CAP, grant: { 'anvil:vowed': 0.04 } }),
+   S('grandmaster-smith', 'smithing', ['master-weaponsmith', 'master-armorsmith'], 'Grandmaster Smith', '宗师铁匠', 'Capstone: what you forge is made as by a smith three levels higher again.', '终极：锻造时再按高 3 级的水平决定品质。', { ...CAP, grant: { 'craft:anvil': 3 }, ability: true }),
+ ]
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index ffc793f3..66e1ef40 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -697,12 +697,17 @@ export class EffectRunner {
+           }
+         }
+         // the quality a maker reaches: their level, and what they know of the station's craft (`craft:<station>`), against
+-        // the recipe's; a smith's masterwork or legend now and then lifts it (`<station>:masterwork`, `<station>:vowed`)
++        // the recipe's (the ontology's qualities); then what the maker's hand now and then does there: a quality beyond
++        // any maker's reach (one with no `from`: the Ford's Vowbound) by its own chance (`<station>:<quality>`), else
++        // one tier up among those a maker reaches (`<station>:lift`)
+         const station = r.station ?? 'hands'
+         let quality = qualityFor(w.onto.data, w.num(host, 'level', 1) + w.stat(host, `craft:${station}`), r.level ?? 1)
+-        const tiers = ['crude', 'common', 'fine', 'masterwork']
+-        if (w.stat(host, `${station}:vowed`) > 0 && w.rand() < w.stat(host, `${station}:vowed`)) quality = 'vowed'
+-        else if (quality && tiers.includes(quality) && w.stat(host, `${station}:masterwork`) > 0 && w.rand() < w.stat(host, `${station}:masterwork`)) quality = tiers[Math.min(tiers.length - 1, tiers.indexOf(quality) + 1)]
++        const qualities = w.onto.data.qualities ?? []
++        const tiers = qualities.filter((q) => q.from !== undefined).sort((a, b) => a.from! - b.from!).map((q) => q.id)
++        const beyond = qualities.find((q) => q.from === undefined && w.stat(host, `${station}:${q.id}`) > 0 && w.rand() < w.stat(host, `${station}:${q.id}`))
++        const lift = w.stat(host, `${station}:lift`)
++        if (beyond) quality = beyond.id
++        else if (quality && tiers.includes(quality) && lift > 0 && w.rand() < lift) quality = tiers[Math.min(tiers.length - 1, tiers.indexOf(quality) + 1)]
+         const look = structuredClone(r.make.tags || r.make.name ? r.make : madeOf(w.onto.data, w.onto, r.make.type, material, quality))
+         // what the maker's hand adds to what it makes there (a weaponsmith's edge: `<station>:power`, `:def`, `:critChance`)
+         for (const key of ['power', 'def', 'critChance'] as const) {
+diff --git a/packages/runtime/src/ui/skillLayout.ts b/packages/runtime/src/ui/skillLayout.ts
+index f711798d..44075659 100644
+--- a/packages/runtime/src/ui/skillLayout.ts
++++ b/packages/runtime/src/ui/skillLayout.ts
+@@ -83,9 +83,14 @@ function columns(own: SkillDef[], depth: Map<string, number>): Map<string, numbe
+   return col
+ }
+ 
+-/** Which way a branch grows from the start: the narrow two left and right, near it; the wide two up and down, beyond them. */
++/**
++ * Which way a branch grows from the start: the narrow two left and right, near it; the wide two up and down, beyond
++ * them. A direction of more than four branches goes round again, each further one beyond the one before on its side.
++ */
+ export type Way = 'left' | 'right' | 'up' | 'down'
+ const WAYS: Way[] = ['left', 'right', 'up', 'down']
++/** The room between two branch panels on one side. */
++const GAP = 40
+ 
+ /** One direction of the tree laid out: the start in the middle, its four branches growing out from it like a cross. */
+ export function layoutTree(skills: SkillDef[] = game().skills.all, direction: string = 'combat', profession = ''): TreeLayout {
+@@ -109,11 +114,14 @@ export function layoutTree(skills: SkillDef[] = game().skills.all, direction: st
+   const nodes = new Map<string, Placed>()
+   const panels = new Map<string, Panel>()
+   const ways = new Map<string, Way>()
++  // how far out each side's panels already reach (a fifth branch and after stand beyond the one before them)
++  const reached = new Map<Way, number>()
+   for (const p of per) {
+     // in the branch's own frame: `across` along its rows, `along` out from the start; then turned its way
+     const turn = (across: number, along: number): Placed =>
+       p.way === 'up' ? { x: across, y: -along } : p.way === 'down' ? { x: across, y: along } : p.way === 'left' ? { x: -along, y: across } : { x: along, y: across }
+-    const d = out(p.way)
++    const d = Math.max(out(p.way), (reached.get(p.way) ?? -Infinity) + GAP + 62)
++    reached.set(p.way, d + ROW * Math.max(1, p.rows) + 70)
+     const across = (c: number) => (c - p.min - p.span / 2) * COL
+     for (const s of p.own) nodes.set(s.id, turn(across(p.col.get(s.id)!), d + ROW * (p.depth.get(s.id)! + 1)))
+     // the hub straight behind its first skills (their middle), so the line into the branch runs straight
+diff --git a/packages/runtime/src/ui/skilltree.ts b/packages/runtime/src/ui/skilltree.ts
+index 4706b463..714b0213 100644
+--- a/packages/runtime/src/ui/skilltree.ts
++++ b/packages/runtime/src/ui/skilltree.ts
+@@ -29,7 +29,7 @@ export class SkillTree {
+   /** The direction shown first: the game's first. */
+   private direction: string = game().skills.directions[0]?.id ?? 'combat'
+   private profession = ''
+-  private tree: TreeLayout = layoutTree()
++  private tree: TreeLayout = layoutTree(game().skills.all, this.direction)
+   private get layout() {
+     return this.tree.nodes
+   }

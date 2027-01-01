@@ -1,0 +1,39 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Set fire to {target}",
+    "zh": "点燃{target}"
+  },
+  "doc": "A flame held to something: fire reaches it (the flammable burn, the lightable are lit). A torch put down is only set down.",
+  "host": {
+    "tags": [
+      "fire-source"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "same": [
+        "actor",
+        "target"
+      ]
+    },
+    "then": "inherit",
+    "else": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "element",
+          "to": "target",
+          "params": {
+            "element": "fire",
+            "power": 2
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

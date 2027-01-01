@@ -1,0 +1,47 @@
+{
+  "id": "patch/reference",
+  "doc": "A cobweb holds who wades into it: webbed, at a third of the pace (a spider walks its own; a flyer never touches it).",
+  "host": {
+    "type": "fixture/nature/web"
+  },
+  "on": "contact/begin",
+  "tree": {
+    "if": {
+      "all": [
+        {
+          "param": {
+            "key": "how",
+            "cmp": "under"
+          }
+        },
+        {
+          "is": {
+            "role": "other",
+            "sel": {
+              "type": "actor",
+              "notTags": [
+                "spider"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "then": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "coat",
+          "to": "other",
+          "params": {
+            "substance": "webbed"
+          }
+        }
+      ]
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

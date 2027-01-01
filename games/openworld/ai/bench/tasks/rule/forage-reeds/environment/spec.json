@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/tool/sickle",
+   "target": "fixture/nature/reeds",
+   "verb": "use",
+   "rule": "forage/reeds",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/sickle/tithe_barley_sickle",
+   "target": "fixture/nature/reeds",
+   "verb": "use",
+   "rule": "forage/reeds",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "forage/reeds"
+}

@@ -1,0 +1,2562 @@
+diff --git a/packages/client/src/boss-challenge.ts b/packages/client/src/boss-challenge.ts
+index a27c900b..7cdb641f 100644
+--- a/packages/client/src/boss-challenge.ts
++++ b/packages/client/src/boss-challenge.ts
+@@ -28,18 +28,21 @@ export function createBossChallenge(index: WorldIndex, raw: RawChunk, profession
+   const w = game.engine.world, player = w.player
+   const shared = new Set(['light-footed', 'quick-hands', 'strength', 'vitality'])
+   const pending = SKILLS.filter((s) => shared.has(s.id) || s.profession === profession)
+-  while (pending.length) {
+-    const next = pending.findIndex((s) => learnSkill(w, player, s))
+-    if (next === -1) throw new Error('Invalid challenge skill prerequisites')
+-    pending.splice(next, 1)
+-  }
+-  player.props!.skillPoints = 0
+-  player.props!.hp = w.num(player, 'maxHp')
+-  const weapon = w.create(role.weapon.type, { on: 'hand', holder: player.id }, structuredClone(role.weapon))
+-  if (profession === 'mage') {
+-    (weapon.props ??= {}).element = 'fire'
+-    weapon.name = { en: 'Challenge Ember Wand', zh: '试炼·炽焰魔杖' }
+-  }
++  // the trial is built by its author, not played into being
++  game.engine.author(() => {
++    while (pending.length) {
++      const next = pending.findIndex((s) => learnSkill(w, player, s))
++      if (next === -1) throw new Error('Invalid challenge skill prerequisites')
++      pending.splice(next, 1)
++    }
++    player.props!.skillPoints = 0
++    player.props!.hp = w.num(player, 'maxHp')
++    const weapon = w.create(role.weapon!.type, { on: 'hand', holder: player.id }, structuredClone(role.weapon))
++    if (profession === 'mage') {
++      (weapon.props ??= {}).element = 'fire'
++      weapon.name = { en: 'Challenge Ember Wand', zh: '试炼·炽焰魔杖' }
++    }
++  })
+   game.engine.controls.sync()
+   w.fx = []
+   return game
+diff --git a/packages/client/src/boss-gallery.ts b/packages/client/src/boss-gallery.ts
+index 178e1f27..6cff8d76 100644
+--- a/packages/client/src/boss-gallery.ts
++++ b/packages/client/src/boss-gallery.ts
+@@ -98,7 +98,7 @@ function reset(): void {
+       if (!e || game.engine.world.num(e, 'hp') <= 0) return
+       delete e.boss!.pending; e.boss!.nextSkill = i; e.boss!.nextAt = 0
+       const at = game.engine.world.posOf(e)!
+-      game.engine.teleport(game.engine.world.player, { ...at, y: at.y + Math.min(4, s.radius) })
++      game.engine.author(() => game.engine.teleport(game.engine.world.player, { ...at, y: at.y + Math.min(4, s.radius) }))
+       mode.value = 'live'; paused = false; $('pauseFight').textContent = '暂停'
+     }
+     return button
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index ff719e8d..b7783d14 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -248,7 +248,8 @@ async function atlas(): Promise<Atlas | undefined> {
+   const w = game.engine.world
+   const maps: AtlasMap[] = []
+   for (const m of index.maps) {
+-    if (!m.at || !w.fact(`visited.${m.id}`)) continue
++    // the maps the player has been on: their own record
++    if (!m.at || w.prop(w.player, `visited.${m.id}`) === undefined) continue
+     let terrain = w.state.maps[m.id]?.terrain ?? terrainCache.get(m.id)
+     if (!terrain) {
+       try {
+@@ -363,11 +364,14 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+     game = Game.load(init.save, index, ontology, lib)
+     if (!game.engine.world.fact(FIRSTLIGHT_LAYOUT)) {
+       const [ford, village] = await Promise.all(['ford', 'meadow'].map((id) => fetchJson<RawChunk>(`maps/${id}.json`)))
+-      migrateFirstlight(game, index, decodeChunk(ford), decodeChunk(village))
++      const g = game
++      // an older save brought up to the world as it is now: the author's, on loading
++      g.engine.author(() => migrateFirstlight(g, index, decodeChunk(ford), decodeChunk(village)))
+     }
+     if (!game.engine.world.fact(BOSS_LAYOUT)) {
+       const road = game.engine.world.state.loadedMaps.includes('eastroad') ? decodeChunk(await fetchJson<RawChunk>('maps/eastroad.json')) : undefined
+-      migrateBosses(game, road)
++      const g = game
++      g.engine.author(() => migrateBosses(g, road))
+     }
+     // re-fetch base terrain for the map we are standing on
+     const here = game.engine.world.posOf(game.engine.world.player)?.map
+@@ -546,9 +550,9 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         if (!game) break
+         const eng = game.engine
+         const w = eng.world
+-        if (m.op === 'teleport') eng.travel(w.player, { map: m.map ?? w.posOf(w.player)!.map, x: m.x, y: m.y })
++        if (m.op === 'teleport') eng.author(() => eng.travel(w.player, { map: m.map ?? w.posOf(w.player)!.map, x: m.x, y: m.y }))
+         // into the bag, and onto a slot of it (the bag shows its slots)
+-        if (m.op === 'give') w.write(() => (w.create(m.type, { on: 'inside', holder: w.state.player }, m.tags ? { tags: m.tags } : {}), eng.controls.sync()))
++        if (m.op === 'give') eng.author(() => (w.create(m.type, { on: 'inside', holder: w.state.player }, m.tags ? { tags: m.tags } : {}), eng.controls.sync()))
+         if (m.op === 'hour') w.state.tick = tickAt(w.calendar().day, m.hour)
+         break
+       }
+diff --git a/packages/content/src/bosses.ts b/packages/content/src/bosses.ts
+index 7440bda2..dc6016fe 100644
+--- a/packages/content/src/bosses.ts
++++ b/packages/content/src/bosses.ts
+@@ -1,5 +1,5 @@
+ // The seven sins: authored encounter kits. Six bodies span tiles; Envy is deliberately tiny.
+-import type { BossDef, BossSkill, Entity, Game, MapChunk, Pos, Rule, StatusDef, TypeDef } from '@lsw/engine'
++import type { BossDef, BossSkill, Entity, Pos, Rule, StatusDef, TypeDef } from '@lsw/engine'
+ 
+ const L = (en: string, zh: string) => ({ en, zh })
+ const skill = (sin: string, id: string, en: string, zh: string, shape: BossSkill['shape'], aim: BossSkill['aim'], radius: number, damage: number, windup: number, recovery: number, extra: Partial<BossSkill> = {}): BossSkill => ({
+@@ -74,6 +74,26 @@ export const BOSS_RULES: Rule[] = [
+     ] }, else: 'inherit' },
+   })),
+   { id: 'sins/death-fades', source: { origin: 'base' }, host: { type: 'actor/creature/sin' }, on: 'time/timer', tree: { if: { param: { key: 'status', cmp: 'down' } }, then: { do: [{ op: 'destroy' }] }, else: 'inherit' } },
++  {
++    id: 'sins/release',
++    source: { origin: 'base' },
++    doc: 'A sin\'s telegraphed skill, released (its act with its own body): it lands on the cells it marked.',
++    host: { type: 'actor/creature/sin' },
++    on: 'act/use',
++    tree: { if: { param: { key: 'skill', cmp: { gte: 0 } } }, then: { do: [{ op: 'release' }] }, else: 'inherit' },
++  },
++  {
++    id: 'sins/afflict',
++    source: { origin: 'base' },
++    doc: 'What a sin\'s skill leaves clinging to a body: a mire that slows it, a trance that holds it.',
++    host: { kind: 'actor' },
++    on: 'impulse/coat',
++    tree: {
++      if: { param: { key: 'substance', cmp: 'mired' } },
++      then: { do: [{ op: 'addStatus', status: 'mired' }] },
++      else: { if: { param: { key: 'substance', cmp: 'entranced' } }, then: { do: [{ op: 'addStatus', status: 'entranced' }] }, else: 'inherit' },
++    },
++  },
+   {
+     id: 'sins/story',
+     source: { origin: 'base', note: 'story' },
+@@ -92,42 +112,3 @@ export function createBoss(id: string, at: Pos, entityId = `sin.${id}`): Entity
+   return { id: entityId, type: `actor/creature/sin/${id}`, name: b.name, place: { on: 'tile', ...at }, facing: 'down', boss: { kit: id, phase: 1, action: 'idle' },
+     ai: { behaviour: 'melee', temper: 'aggressive', home: { ...at }, sight: b.sight, leash: b.leash } }
+ }
+-
+-/** Add the new encounter to an already visited East Road, without recreating a defeated boss. */
+-export function migrateBosses(game: Game, road?: MapChunk): void {
+-  const w = game.engine.world
+-  if (w.fact(BOSS_LAYOUT)) return
+-  if (road && w.state.loadedMaps.includes(FIRST_BOSS.map)) {
+-    game.loadMapData(road.map)
+-    const boss = road.entities.find((e) => e.id === FIRST_BOSS.id)
+-    const existing = w.get(FIRST_BOSS.id)
+-    if (existing && w.num(existing, 'hp') > 0) {
+-      // Preserve the proportion of health lost in v1, not its obsolete absolute HP.
+-      if (w.fact('content.seven-sins-v1') && existing.props?.maxHp !== BOSS_BY_ID.greed.hp) {
+-        const ratio = Math.min(1, w.num(existing, 'hp') / Number(existing.props?.maxHp ?? 120))
+-        Object.assign(existing.props ??= {}, { hp: Math.max(1, Math.round(BOSS_BY_ID.greed.hp * ratio)), maxHp: BOSS_BY_ID.greed.hp })
+-        delete existing.boss!.pending
+-      }
+-      const at = w.posOf(existing)!
+-      if (!w.fits(existing, at.map, at.x, at.y)) {
+-        const free = game.engine.nearestFree(at, existing)
+-        if (!free) return
+-        w.place(existing, { on: 'tile', ...free }); existing.ai!.home = free
+-      }
+-    }
+-    if (boss && !w.get(boss.id) && !w.fact('sins.defeated.greed')) {
+-      const added = w.add(structuredClone(boss)), at = w.posOf(added)!
+-      if (!w.fits(added, at.map, at.x, at.y)) {
+-        const free = game.engine.nearestFree(at, added)
+-        if (free) { w.place(added, { on: 'tile', ...free }); added.ai!.home = free }
+-        else {
+-          // A heavily built-up encounter site is retried on a later load; never overlap
+-          // the player's structures or consume the migration marker without a safe spawn.
+-          w.destroy(added)
+-          return
+-        }
+-      }
+-    }
+-  }
+-  w.setFact(BOSS_LAYOUT, true)
+-}
+diff --git a/packages/content/src/index.ts b/packages/content/src/index.ts
+index 14b007cc..7bc69491 100644
+--- a/packages/content/src/index.ts
++++ b/packages/content/src/index.ts
+@@ -12,4 +12,5 @@ export * from './prologue.ts'
+ export * from './firstlight.ts'
+ export * from './migrateFirstlight.ts'
+ export * from './bosses.ts'
++export * from './migrateBosses.ts'
+ export * from './village.ts'
+diff --git a/packages/content/src/migrateBosses.ts b/packages/content/src/migrateBosses.ts
+new file mode 100644
+index 00000000..62153fd2
+--- /dev/null
++++ b/packages/content/src/migrateBosses.ts
+@@ -0,0 +1,44 @@
++// Authored-content migration for the seven sins, kept outside the generic engine: an older save is
++// brought up to the world as it is now. It is the author's, run on loading (the caller holds the
++// author's hand: `engine.author`), never game code.
++import type { Game, MapChunk } from '@lsw/engine'
++import { BOSS_BY_ID, BOSS_LAYOUT, FIRST_BOSS } from './bosses.ts'
++
++/** Add the new encounter to an already visited East Road, without recreating a defeated boss. */
++export function migrateBosses(game: Game, road?: MapChunk): void {
++  const w = game.engine.world
++  if (w.fact(BOSS_LAYOUT)) return
++  if (road && w.state.loadedMaps.includes(FIRST_BOSS.map)) {
++    game.loadMapData(road.map)
++    const boss = road.entities.find((e) => e.id === FIRST_BOSS.id)
++    const existing = w.get(FIRST_BOSS.id)
++    if (existing && w.num(existing, 'hp') > 0) {
++      // Preserve the proportion of health lost in v1, not its obsolete absolute HP.
++      if (w.fact('content.seven-sins-v1') && existing.props?.maxHp !== BOSS_BY_ID.greed.hp) {
++        const ratio = Math.min(1, w.num(existing, 'hp') / Number(existing.props?.maxHp ?? 120))
++        Object.assign(existing.props ??= {}, { hp: Math.max(1, Math.round(BOSS_BY_ID.greed.hp * ratio)), maxHp: BOSS_BY_ID.greed.hp })
++        delete existing.boss!.pending
++      }
++      const at = w.posOf(existing)!
++      if (!w.fits(existing, at.map, at.x, at.y)) {
++        const free = game.engine.nearestFree(at, existing)
++        if (!free) return
++        w.place(existing, { on: 'tile', ...free }); existing.ai!.home = free
++      }
++    }
++    if (boss && !w.get(boss.id) && !w.fact('sins.defeated.greed')) {
++      const added = w.add(structuredClone(boss)), at = w.posOf(added)!
++      if (!w.fits(added, at.map, at.x, at.y)) {
++        const free = game.engine.nearestFree(at, added)
++        if (free) { w.place(added, { on: 'tile', ...free }); added.ai!.home = free }
++        else {
++          // A heavily built-up encounter site is retried on a later load; never overlap
++          // the player's structures or consume the migration marker without a safe spawn.
++          w.destroy(added)
++          return
++        }
++      }
++    }
++  }
++  w.setFact(BOSS_LAYOUT, true)
++}
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 6adadc64..014f9b7b 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -1,7 +1,7 @@
+ // Base ontology: terrains, statuses, elements, visual effects and the type tree
+ // for actors and fixtures. Item types come from the catalogue in items.ts.
+ 
+-import { FORAGE_EVERY, HUNGER_EFFECT_EVERY, HUNGER_EVERY, type Ontology, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
++import { FORAGE_EVERY, HUNGER_EFFECT_EVERY, HUNGER_EVERY, NIGHT_EVERY, type Ontology, type StatusDef, type TerrainDef, type TypeDef } from '@lsw/engine'
+ import { ELEMENT_NAMES, MATERIALS, QUALITIES, itemTypes } from './items.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ import { BOSSES, BOSS_STATUSES, BOSS_TYPES } from './bosses.ts'
+@@ -114,6 +114,9 @@ export const STATUSES: StatusDef[] = [
+   { id: 'broken', name: { en: 'broken', zh: '坏了' } },
+   // at no health the essential (people, the player) collapse for a while instead of dying
+   { id: 'down', name: { en: 'down', zh: '倒地' }, duration: 300, immobilize: true },
++  // a wound that bleeds 1 a second (Hemorrhage), and the rush of Adrenaline (the skills)
++  { id: 'bleeding', name: { en: 'bleeding', zh: '流血' }, duration: 40, every: 10 },
++  { id: 'adrenaline', name: { en: 'adrenaline', zh: '肾上腺素' }, duration: 50, every: 10 },
+ ]
+ 
+ export const ELEMENTS = ['fire', 'water', 'ice', 'lightning', 'wind', 'earth']
+@@ -211,7 +214,7 @@ const actorTypes: TypeDef[] = [
+   P('actor/creature/wisp', 'wisp', '鬼火', { tags: ['spectral', 'charged'], sprite: 'creature:wisp', props: { stance: 'air' } }),
+   P('actor/creature/wisp/storm_wisp', 'storm wisp', '风暴鬼火', { props: { hp: 9, maxHp: 9, atk: 3, speed: 4, element: 'lightning' } }),
+   // companions (docs/prologue.md): they follow a leader (props.companion), fly, never block nor fight
+-  P('actor/companion', 'companion', '同伴', { tags: ['companion', 'living', 'airborne', 'essential'], props: { hp: 10, maxHp: 10, atk: 0, def: 0, speed: 2 } }),
++  P('actor/companion', 'companion', '同伴', { tags: ['companion', 'living', 'airborne', 'essential'], props: { hp: 10, maxHp: 10, atk: 0, def: 0, speed: 2, sight: 8 } }),
+   P('actor/companion/bird', 'bird', '鸟', { tags: ['bird', 'feathered'], sprite: 'creature:parrot' }),
+   // the meadow's animals: passive, they run when struck, and leave food behind (drop × drops)
+   P('actor/creature/animal', 'animal', '动物', { tags: ['animal'] }),
+@@ -356,6 +359,9 @@ export function buildOntology(): Ontology {
+       { name: 'forage', every: FORAGE_EVERY, host: 'world' },
+       { name: 'weather', every: 60, host: 'world' },
+       { name: 'storm', every: 300, host: 'world' },
++      // the night's walkers come (the world's), and crumble at dawn (their own)
++      { name: 'night', every: NIGHT_EVERY, host: 'world' },
++      { name: 'dawn', every: 5, host: { kind: 'actor', tags: ['nightborn'] } },
+     ],
+     elements: ELEMENTS,
+     vfx: [...VFX, ...BOSSES.flatMap((b) => b.skills.map((s) => s.fx))],
+diff --git a/packages/content/src/quest.ts b/packages/content/src/quest.ts
+index 5487fbb6..a3022ecb 100644
+--- a/packages/content/src/quest.ts
++++ b/packages/content/src/quest.ts
+@@ -211,9 +211,13 @@ export const QUEST_RULES: Rule[] = [
+   // ---------------------------------------------------------------- the journey's own news (docs/prologue.md, quests.md)
+   story({
+     id: 'journey/story',
+-    doc: 'The story counts the waypoint statues woken and the meals eaten (the prologue waits for the first of each).',
++    doc: 'The story counts the waypoint statues woken, the meals eaten and the experiments a companion saw (the prologue waits for the first of each).',
+     host: { type: 'resident/story' },
+     on: 'impulse/notify',
+-    tree: IF(what('waypoint'), DO({ op: 'addFact', key: 'waypoints.attuned', delta: 1 }), IF(what('meal'), DO({ op: 'addFact', key: 'prologue.meals', delta: 1 }))),
++    tree: IF(
++      what('waypoint'),
++      DO({ op: 'addFact', key: 'waypoints.attuned', delta: 1 }),
++      IF(what('meal'), DO({ op: 'addFact', key: 'prologue.meals', delta: 1 }), IF(what('experiment'), DO({ op: 'addFact', key: 'world.experiments', delta: 1 }))),
++    ),
+   }),
+ ]
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index fc0392f5..4b686456 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -5,14 +5,14 @@
+ // contact, time and sight are no change, elements follow physics. Anything these rules leave
+ // undefined is the Mod port's.
+ 
+-import type { Amount, Cond, Effect, EmitTo, Impulse, PropValue, RoleName, RoleRef, Rule, Selector, Tree } from '@lsw/engine'
++import { NIGHT_CAP, type Amount, type Cond, type Effect, type EmitTo, type Impulse, type PropValue, type RoleName, type RoleRef, type Rule, type Selector, type Tree } from '@lsw/engine'
+ 
+ const rule = (r: Omit<Rule, 'source'>): Rule => ({ ...r, source: { origin: 'base' } })
+ const L = (en: string, zh: string) => ({ en, zh })
+ const log = (en: string, zh: string): Effect => ({ op: 'log', text: L(en, zh) })
+ const say = (en: string, zh: string, who?: RoleName): Effect => ({ op: 'say', text: L(en, zh), ...(who && { who }) })
+ const vfx = (fx: string, at?: RoleRef): Effect => ({ op: 'vfx', fx, ...(at && { at }) })
+-const emit = (impulse: Impulse, to: EmitTo, params?: Record<string, PropValue | Amount>, extra: Partial<Extract<Effect, { op: 'emit' }>> = {}): Effect => ({ op: 'emit', impulse, to, ...(params && { params }), ...extra })
++const emit = (impulse: Impulse, to: EmitTo, params?: Record<string, PropValue | Amount | { typeOf: RoleName }>, extra: Partial<Extract<Effect, { op: 'emit' }>> = {}): Effect => ({ op: 'emit', impulse, to, ...(params && { params }), ...extra })
+ const add = (status: string, duration?: number): Effect => ({ op: 'addStatus', status, ...(duration && { duration }) })
+ const remove = (status: string): Effect => ({ op: 'removeStatus', status })
+ const DO = (...effects: Effect[]): Tree => ({ do: effects })
+@@ -30,6 +30,8 @@ const any = (...c: Cond[]): Cond => ({ any: c })
+ const taken = (into: 'hand' | 'contents' | 'tile'): Effect => emit('taken', 'item', { into }, { other: 'host' })
+ const POWER: Amount = { param: 'power' }
+ const ELEMENT = { param: 'element' }
++/** What a blow carries beyond its power, passed on to the strike (combat.ts): a bleed it opens, health it draws back. */
++const WOUND = { bleed: { param: 'bleed' }, drain: { param: 'drain' } }
+ 
+ // ------------------------------------------------------------------ the roots: resolution is total
+ 
+@@ -40,7 +42,7 @@ const ROOTS: Rule[] = [
+     on: 'act/use',
+     tree: IF(
+       { none: 'instrument' },
+-      IF(any(param('attack', true), is('target', { type: 'actor/creature' })), DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt' })), DO(emit('handle', 'target'))),
++      IF(any(param('attack', true), is('target', { type: 'actor/creature' })), DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND })), DO(emit('handle', 'target'))),
+       HOLE(log('Nothing happens.', '什么也没有发生。')),
+     ),
+   }),
+@@ -54,6 +56,7 @@ const ROOTS: Rule[] = [
+   rule({ id: 'core/hands', doc: 'A bare hand on the target: it is handled (and answers how).', on: 'act/hands', tree: DO(emit('handle', 'target')) }),
+   rule({ id: 'core/move', doc: 'Moving: one step, or to a place.', on: 'act/move', tree: DO({ op: 'step' }) }),
+   rule({ id: 'core/craft', doc: 'Crafting what the recipe makes from what is carried.', on: 'act/craft', tree: DO({ op: 'craft' }) }),
++  rule({ id: 'core/learn', doc: 'Learning what the act names: a skill (with skill points), a profession (at a trainer).', on: 'act/learn', tree: DO({ op: 'learn' }) }),
+   rule({ id: 'core/impulse', doc: 'What is done to a thing is undefined unless its nature says (the AI answers).', on: 'impulse', tree: HOLE() }),
+   rule({
+     id: 'core/strike',
+@@ -258,6 +261,8 @@ const BODIES: Rule[] = [
+           { op: 'dropContents', still: true },
+           { op: 'spawn', type: '@prop:host.drop', at: 'tileOf:host', count: { prop: 'drops', of: 'host' }, still: true },
+           emit('notify', 'actor', { what: 'defeat', xp: { prop: 'maxHp', of: 'host' } }),
++          // the story hears what fell, and to whom (quests count it)
++          emit('notify', 'story', { what: 'defeat', type: { typeOf: 'host' } }),
+           vfx('poof', 'tileOf:host'),
+           log('{host} is defeated.', '{host}被打倒了。'),
+           { op: 'destroy' },
+@@ -274,10 +279,36 @@ const BODIES: Rule[] = [
+   }),
+   rule({
+     id: 'combat/learn',
+-    doc: 'Whoever defeated a foe gains experience as much as its full health.',
++    doc: 'Whoever defeated a foe gains experience as much as its full health (and is rewarded with experience when a quest is handed in). A mage felling a foe with a focus mends 3 (Arcane Recovery); an assassin felling one up close mends a tenth of their health (Shadow Recovery).',
+     host: ACTOR,
+     on: 'impulse/notify',
+-    tree: IF(param('what', 'defeat'), DO({ op: 'gainXp', amount: { param: 'xp' } }), 'inherit'),
++    tree: IF(
++      param('what', 'defeat'),
++      IF(
++        all(tag('host', 'skill:arcane-recovery'), is('instrument', { type: 'item/weapon/magic' })),
++        DO({ op: 'gainXp', amount: { param: 'xp' } }, { op: 'heal', amount: 3 }),
++        IF(
++          all(tag('host', 'skill:shadow-recovery'), not(is('instrument', { type: 'item/weapon/magic' })), not(is('instrument', { type: 'item/weapon/ranged' }))),
++          DO({ op: 'gainXp', amount: { param: 'xp' } }, { op: 'heal', amount: { prop: 'maxHp', of: 'host', mul: 0.1 } }),
++          DO({ op: 'gainXp', amount: { param: 'xp' } }),
++        ),
++      ),
++      IF(param('what', 'reward'), DO({ op: 'gainXp', amount: { param: 'xp' } }), 'inherit'),
++    ),
++  }),
++  rule({
++    id: 'body/bleed',
++    doc: 'A bleeding body loses 1 health a second, through any defence (Hemorrhage\'s wound): in the name of whoever opened it.',
++    host: { kind: 'actor', status: ['bleeding'] },
++    on: 'time/period',
++    tree: IF(param('status', 'bleeding'), DO({ op: 'hurt', amount: 1, pierce: true }), 'inherit'),
++  }),
++  rule({
++    id: 'body/adrenaline',
++    doc: 'Adrenaline (the skill): while the rush lasts the body mends 1 a second.',
++    host: { kind: 'actor', status: ['adrenaline'], tags: ['skill:adrenaline'] },
++    on: 'time/period',
++    tree: IF(param('status', 'adrenaline'), DO({ op: 'heal', amount: 1 }), 'inherit'),
+   }),
+   rule({
+     id: 'body/hunger',
+@@ -310,7 +341,11 @@ const BODIES: Rule[] = [
+     doc: 'The story tells a person where it stands (the player\'s stage): they keep it.',
+     host: PERSON,
+     on: 'impulse/notify',
+-    tree: IF(param('what', 'quest'), DO({ op: 'setProp', key: 'quest', value: { param: 'value' } }), 'inherit'),
++    tree: IF(
++      param('what', 'quest'),
++      DO({ op: 'setProp', key: 'quest', value: { param: 'value' } }),
++      IF(param('what', 'prologue'), DO({ op: 'setProp', key: 'prologue', value: { param: 'value' } }), 'inherit'),
++    ),
+   }),
+ ]
+ 
+@@ -427,21 +462,21 @@ const INSTRUMENTS: Rule[] = [
+     doc: 'A blade used on something (not a person) strikes it with a cutting edge.',
+     host: { type: 'item/weapon/blade' },
+     on: 'act/use',
+-    tree: IF(is('target', PERSON), 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'cut' }))),
++    tree: IF(is('target', PERSON), 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'cut', ...WOUND }))),
+   }),
+   rule({
+     id: 'use/weapon',
+     doc: 'A weapon used on something (not a person) strikes it.',
+     host: { type: 'item/weapon' },
+     on: 'act/use',
+-    tree: IF(is('target', PERSON), 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt' }))),
++    tree: IF(is('target', PERSON), 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND }))),
+   }),
+   rule({
+     id: 'use/spell',
+     doc: 'A wand cast at something (not a person) strikes it with its element.',
+     host: { type: 'item/weapon/magic' },
+     on: 'act/use',
+-    tree: IF(is('target', PERSON), 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'magic' }))),
++    tree: IF(is('target', PERSON), 'inherit', DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'magic', ...WOUND }))),
+   }),
+   ...(
+     [
+@@ -457,7 +492,7 @@ const INSTRUMENTS: Rule[] = [
+       doc: `A ${t.slice(5)} works what it is used on: a blow with a ${edge} edge.`,
+       host: { tags: [t] },
+       on: 'act/use',
+-      tree: IF(any({ same: ['actor', 'target'] }, is('target', PERSON)), 'inherit', DO(emit('strike', 'target', { power: POWER, edge }))),
++      tree: IF(any({ same: ['actor', 'target'] }, is('target', PERSON)), 'inherit', DO(emit('strike', 'target', { power: POWER, edge, ...WOUND }))),
+     }),
+   ),
+   ...(['key', 'writing', 'tool:fishing'] as const).map((t) =>
+@@ -1094,7 +1129,16 @@ const WORLD_RULES: Rule[] = [
+         all(param('name', 'weather'), { weather: ['rain', 'storm'] }, { outdoors: true }),
+         // rain is water without force: it wets and douses, it does not wound (a fire slime steams in it)
+         DO(emit('element', { map: true }, { element: 'water', power: 0 }, { filter: { kind: 'actor' } }), emit('element', { map: true }, { element: 'water', power: 0 }, { filter: { status: ['burning'] } })),
+-        IF(all(param('name', 'storm'), { weather: ['storm'] }, { outdoors: true }), DO({ op: 'lightning', power: 4 }), NOTHING),
++        IF(
++          all(param('name', 'storm'), { weather: ['storm'] }, { outdoors: true }),
++          DO({ op: 'lightning', power: 4 }),
++          // after dark, out in the wild, the dead and the bats come, a few at a time (nightspawn.ts)
++          IF(
++            all(param('name', 'night'), { hour: { from: 21, to: 5 } }, { outdoors: true }),
++            DO({ op: 'appear', types: { 'actor/creature/undead/zombie': 0.6, 'actor/creature/beast/bat': 0.4 }, ring: [6, 10], cap: NIGHT_CAP, tag: 'nightborn' }),
++            NOTHING,
++          ),
++        ),
+       ),
+     ),
+   }),
+@@ -1128,6 +1172,27 @@ const JOURNEY: Rule[] = [
+     on: 'impulse/handle',
+     tree: DO({ op: 'say', text: '@hint' }),
+   }),
++  rule({
++    id: 'companion/witness',
++    doc: 'A companion sees someone try what the world has never seen (an act it has no answer for): it tells the story, which counts the experiments (the prologue waits for the first).',
++    host: COMPANION,
++    on: 'seen',
++    tree: IF(param('defined', false), DO(emit('notify', 'story', { what: 'experiment' })), NOTHING),
++  }),
++  rule({
++    id: 'night/dawn',
++    doc: 'The night-born crumble away in daylight, a few at a time.',
++    host: { kind: 'actor', tags: ['nightborn'] },
++    on: 'time/period',
++    tree: IF(all(param('name', 'dawn'), { hour: { from: 5, to: 21 } }, { chance: 0.5 }), DO(vfx('poof', 'tileOf:host'), { op: 'destroy' }), 'inherit'),
++  }),
++  rule({
++    id: 'story/quests',
++    doc: 'The story settles a quest\'s business it is told of: a word between a giver and the one who spoke to them, a defeat (quests.ts).',
++    host: { type: 'resident/story' },
++    on: 'impulse/notify',
++    tree: IF(param('what', 'quest'), DO({ op: 'quests' }), IF(param('what', 'defeat'), DO({ op: 'quests' }), 'inherit')),
++  }),
+   rule({
+     id: 'companion/guide',
+     doc: 'Take hold of a companion (F): it stays where it is and tells what the story asks for now, and how.',
+diff --git a/packages/engine/src/bosses.ts b/packages/engine/src/bosses.ts
+index 74434d19..b7933627 100644
+--- a/packages/engine/src/bosses.ts
++++ b/packages/engine/src/bosses.ts
+@@ -1,9 +1,15 @@
+ // Generic locked-telegraph encounters. Identity, patterns, timing and effects are world data.
+ // Damage still travels through ordinary hit rules; no player-ID or named-boss decisions.
++//
++// The approach, the aim and the telegraph are the encounter's behaviour (its memory: `boss`).
++// When the telegraph runs out the blow is an act (design.md §5.13, A2): `use` with its own body
++// on the aimed tile, carrying the skill and the locked cells; the encounter's rule answers it
++// with `release` — a strike to each foe on those cells, a push or pull and a coat that they
++// answer themselves, and its own heal or blink.
+ import type { Engine } from './engine.ts'
+ import { combatDelay } from './combat.ts'
+ import { astar } from './path.ts'
+-import type { BossSkill, Entity, Pos } from './types.ts'
++import type { BossSkill, Entity, GameEvent, Pos } from './types.ts'
+ 
+ /** Discrete hit cells; the same locked cells are sent to the renderer and used for damage. */
+ export function bossPattern(skill: BossSkill, origin: Pos, aim: Pos): [number, number][] {
+@@ -53,47 +59,73 @@ function moveToward(eng: Engine, e: Entity, goal: Pos): boolean {
+   return true
+ }
+ 
++/** The telegraph runs out: the blow is the encounter's act (its own body on the aimed tile); then its behaviour recovers. */
+ function release(eng: Engine, e: Entity, skill: BossSkill): void {
+   const w = eng.world, b = e.boss!, p = b.pending!
+-  const touched = new Set(p.tiles.map(([x, y]) => `${x},${y}`))
+-  const victims = w.entitiesOnMap(p.origin.map).filter((o) => o.id !== e.id && o.place.on === 'tile' && eng.hostileTo(e, o)
++  eng.act('use', e.id, { tile: p.aim }, { instrument: null, params: { skill: p.skill, ox: p.origin.x, oy: p.origin.y, ax: p.aim.x, ay: p.aim.y, enraged: (b.phase ?? 1) > 1 } })
++  b.actionTick = w.state.tick
++  b.actionEnd = w.state.tick + Math.max(6, Math.round(skill.recovery * ((b.phase ?? 1) > 1 ? 0.65 : 1)))
++  b.nextAt = b.actionEnd
++  b.nextSkill = (p.skill + 1) % eng.bossKits[b.kit].skills.length
++  delete b.pending
++}
++
++/**
++ * The `release` primitive (the encounter's own outcome): the skill its act names lands on the
++ * cells it telegraphed — each foe there is struck, pushed or pulled, and coated as the skill says
++ * (impulses they answer themselves); the host heals itself by what it hit, or blinks beside its aim.
++ */
++export function releaseSkill(eng: Engine, e: Entity, ev: GameEvent): void {
++  const w = eng.world
++  const kit = e.boss && eng.bossKits[e.boss.kit]
++  const q = ev.params ?? {}
++  const skill = kit?.skills[Number(q.skill)]
++  const at = w.posOf(e)
++  if (!skill || !at || typeof q.ox !== 'number' || typeof q.oy !== 'number' || typeof q.ax !== 'number' || typeof q.ay !== 'number') return
++  const origin: Pos = { map: at.map, x: q.ox, y: q.oy }
++  const aim: Pos = { map: at.map, x: q.ax, y: q.ay }
++  const tiles = bossPattern(skill, origin, aim).filter(([x, y]) => w.inBounds(at.map, x, y))
++  const touched = new Set(tiles.map(([x, y]) => `${x},${y}`))
++  const victims = w.entitiesOnMap(at.map).filter((o) => o.id !== e.id && o.place.on === 'tile' && eng.hostileTo(e, o)
+     && w.occupiedCells(o).some(([x, y]) => touched.has(`${x},${y}`)))
++  const send = (kind: GameEvent['kind'], to: Entity, params: GameEvent['params']) =>
++    eng.queue({ kind, host: { e: to.id }, roles: { source: { e: e.id }, actor: { e: e.id } }, params, cause: e.id, origin: ev.origin, depth: (ev.depth ?? 0) + 1 })
+   for (const target of victims) {
+     // the blow is a strike the target answers for itself (design.md §5.8)
+-    eng.queue({ kind: 'impulse/strike', host: { e: target.id }, roles: { source: { e: e.id }, actor: { e: e.id } }, params: { power: Math.round(skill.damage * ((b.phase ?? 1) > 1 ? 1.35 : 1)), edge: 'blunt', ...(skill.element && { element: skill.element }) }, cause: e.id, origin: 'world' })
+-    if (w.num(target, 'hp') <= 0) continue
++    send('impulse/strike', target, { power: Math.round(skill.damage * (q.enraged ? 1.35 : 1)), edge: 'blunt', ...(skill.element && { element: skill.element }) })
+     if (skill.shift) {
+-      const at = w.posOf(target)!
+-      const dx = Math.sign(p.origin.x - at.x), dy = Math.sign(p.origin.y - at.y)
++      const t = w.posOf(target)!
++      const dx = Math.sign(origin.x - t.x), dy = Math.sign(origin.y - t.y)
+       const sign = skill.shift === 'pull' ? 1 : -1
+-      const dir = Math.abs(p.origin.x - at.x) >= Math.abs(p.origin.y - at.y) ? dx * sign > 0 ? 'right' : 'left' : dy * sign > 0 ? 'down' : 'up'
+-      eng.step(target, dir)
++      const dir = Math.abs(origin.x - t.x) >= Math.abs(origin.y - t.y) ? dx * sign > 0 ? 'right' : 'left' : dy * sign > 0 ? 'down' : 'up'
++      send('impulse/push', target, { dir })
+     }
+-    if (skill.status) eng.applyStatus({ e: target.id }, skill.status)
++    // what clings (a mire, a trance): a coat the target answers
++    if (skill.status) send('impulse/coat', target, { substance: skill.status })
+   }
+-  if (skill.heal && victims.length) eng.effects.apply({ op: 'heal', amount: skill.heal * victims.length }, { kind: 'time/period', host: { e: e.id }, roles: {}, origin: 'world' })
++  if (skill.heal && victims.length) eng.effects.apply({ op: 'heal', amount: skill.heal * victims.length }, ev)
+   if (skill.blink) {
+     for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+-      const x = p.aim.x + dx, y = p.aim.y + dy
+-      if (w.fits(e, p.aim.map, x, y)) { w.place(e, { on: 'tile', map: p.aim.map, x, y }); break }
++      const x = aim.x + dx, y = aim.y + dy
++      if (w.fits(e, aim.map, x, y)) {
++        eng.touch({ e: e.id })
++        w.place(e, { on: 'tile', map: aim.map, x, y })
++        eng.touch({ e: e.id })
++        break
++      }
+     }
+   }
+   // Distinct generated effects at the impact's center and extremities, not a tile-sized flood.
+-  const center = skill.aim === 'self' ? p.origin : p.aim
++  const center = skill.aim === 'self' ? origin : aim
+   const centers = [center]
+   if (skill.shape === 'ring' || skill.shape === 'spots' || skill.shape === 'cross') {
+-    centers.push(...p.tiles.filter(([x, y]) => (x === center.x || y === center.y) && Math.max(Math.abs(x-center.x), Math.abs(y-center.y)) === skill.radius).map(([x, y]) => ({ map: p.origin.map, x, y })))
++    centers.push(...tiles.filter(([x, y]) => (x === center.x || y === center.y) && Math.max(Math.abs(x-center.x), Math.abs(y-center.y)) === skill.radius).map(([x, y]) => ({ map: at.map, x, y })))
+   } else if (skill.shape === 'cone' || skill.shape === 'line') {
+-    const dx = p.aim.x - p.origin.x, dy = p.aim.y - p.origin.y
++    const dx = aim.x - origin.x, dy = aim.y - origin.y
+     const vx = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) || 1 : 0, vy = vx ? 0 : Math.sign(dy) || 1
+-    centers.push({ map: p.origin.map, x: p.origin.x + vx * Math.ceil(skill.radius / 2), y: p.origin.y + vy * Math.ceil(skill.radius / 2) })
++    centers.push({ map: at.map, x: origin.x + vx * Math.ceil(skill.radius / 2), y: origin.y + vy * Math.ceil(skill.radius / 2) })
+   }
+-  for (const at of centers) w.fx.push({ t: 'vfx', fx: skill.fx, ...at })
+-  b.actionTick = w.state.tick
+-  b.actionEnd = w.state.tick + Math.max(6, Math.round(skill.recovery * ((b.phase ?? 1) > 1 ? 0.65 : 1)))
+-  b.nextAt = b.actionEnd
+-  b.nextSkill = (p.skill + 1) % eng.bossKits[b.kit].skills.length
+-  delete b.pending
++  for (const c of centers) w.fx.push({ t: 'vfx', fx: skill.fx, ...c })
+ }
+ 
+ export function stepBosses(eng: Engine, active: string): void {
+diff --git a/packages/engine/src/combat.ts b/packages/engine/src/combat.ts
+index 82899462..5120d989 100644
+--- a/packages/engine/src/combat.ts
++++ b/packages/engine/src/combat.ts
+@@ -1,5 +1,11 @@
+ // Automatic combat talents. Every actor uses the same calculations; only input chooses
+ // the player. Timers, fractional cadence and combo state are deterministic and saved.
++//
++// Where they act (design.md §5.13, A2–A3): what a talent does to the striker's blow (its power,
++// a critical, a bleed it opens, health it draws back) is computed by the striker's act-making and
++// carried by the act; what the one struck takes is its own outcome (`hurt`: dodges, guards, the
++// brink); what a defeat gives back is the striker's rule (content: combat/learn). The memory of
++// one's own blows and steps (`Entity.combat`) is written only by its owner.
+ 
+ import { DIRS, type Entity } from './types.ts'
+ import type { World } from './world.ts'
+@@ -40,7 +46,7 @@ export function combatDelay(w: World, e: Entity, base: number, kind: 'move' | 'a
+   if (kind === 'attack' && skill(w, e, 'battle-tempo') && recentlyMoved(w, e)) haste += 0.1
+   if (kind === 'move' && ranger(w, e, 'fleet-archer') && (e.combat?.fleetUntil ?? 0) > w.state.tick) haste += 0.2
+   if (kind === 'move' && skill(w, e, 'slipstream') && (e.combat?.slipUntil ?? 0) > w.state.tick) haste += 0.3
+-  if (kind === 'move' && skill(w, e, 'adrenaline') && (e.combat?.adrenalineUntil ?? 0) > w.state.tick) haste += 0.3
++  if (kind === 'move' && skill(w, e, 'adrenaline') && w.hasStatus({ e: e.id }, 'adrenaline')) haste += 0.3
+   if (kind === 'attack' && ranger(w, e, 'quick-draw') && isRanged(w.get(e.held))) haste += 0.2
+   if (!haste) return Math.max(1, base)
+   const state = (e.combat ??= {})
+@@ -56,11 +62,15 @@ export interface Strike {
+   critical: boolean
+   charged: boolean
+   comboHits: number
++  /** Ticks the target bleeds if the blow lands (Hemorrhage). */
++  bleed: number
++  /** Health the striker draws back if the blow lands (the Warlord's answer). */
++  drain: number
+ }
+ 
+ /** Contextual bonuses are additive, then the critical multiplier applies before defence. */
+ export function combatStrike(w: World, a: Entity, target: Entity | undefined, base: number, range: number, weapon: Entity | undefined, primary: boolean): Strike {
+-  const out: Strike = { power: base, critical: false, charged: false, comboHits: 0 }
++  const out: Strike = { power: base, critical: false, charged: false, comboHits: 0, bleed: 0, drain: 0 }
+   if (!target || w.kindOf(target) !== 'actor' || w.num(target, 'hp') <= 0 || w.hasStatus({ e: target.id }, 'down')) return out
+   const melee = range <= 1
+   if (melee && weapon && w.hasTag(weapon, 'blade') && assassin(w, a, 'assassin-training')) out.power += 1
+@@ -81,7 +91,11 @@ export function combatStrike(w: World, a: Entity, target: Entity | undefined, ba
+   if (primary) {
+     const state = a.combat
+     // warrior: a hit taken readies the next melee blow; defeats build a rampage
+-    if (melee && warrior(w, a, 'retaliation') && (state?.retaliateUntil ?? 0) > w.state.tick) bonus += 0.4
++    if (melee && warrior(w, a, 'retaliation') && (state?.retaliateUntil ?? 0) > w.state.tick) {
++      bonus += 0.4
++      // the warlord's answer also mends
++      if (warrior(w, a, 'warlord')) out.drain = 2
++    }
+     if (melee && warrior(w, a, 'rampage') && (state?.rampageUntil ?? 0) > w.state.tick) bonus += 0.15 * Math.min(3, state?.rampageStacks ?? 0)
+     // ranger: standing still steadies the aim; far targets reward it; every third hit on one target is sure
+     if (isRanged(weapon)) {
+@@ -127,10 +141,15 @@ export function combatStrike(w: World, a: Entity, target: Entity | undefined, ba
+   out.critical = guaranteed || (chance > 0 && w.rand() < chance)
+   // a critical: ×1.5 (Deadly Focus ×2), and what critDamage adds (Lethal Edge, Brutal)
+   out.power *= (1 + bonus) * (out.critical ? (skill(w, a, 'deadly-focus') ? 2 : 1.5) + Math.max(0, w.num(a, 'critDamage')) : 1)
++  // a critical opens a wound that bleeds 1 a second for 4 seconds (Hemorrhage)
++  if (primary && out.critical && skill(w, a, 'hemorrhage')) out.bleed = 40
+   return out
+ }
+ 
+-/** Called after a hit resolves; immunity/misses cannot consume a charge or generate a combo. */
++/**
++ * The striker's memory after its blow resolved (its own act-making, like a cooldown): combos,
++ * chains, the windows a defeat opens. Immunity and misses consume no charge and build no combo.
++ */
+ export function finishCombatStrike(w: World, a: Entity, target: Entity | undefined, strike: Strike, before: number, range: number, primary: boolean): void {
+   const landed = !!target && w.kindOf(target) === 'actor' && before > 0 && w.num(target, 'hp') < before
+   const weapon = w.get(a.held)
+@@ -138,16 +157,7 @@ export function finishCombatStrike(w: World, a: Entity, target: Entity | undefin
+     const state = (a.combat ??= {})
+     if (skill(w, a, 'momentum')) (state.chain = w.state.tick - (state.chainTick ?? -Infinity) <= 15 ? (state.chain ?? 0) + 1 : 1), (state.chainTick = w.state.tick)
+     if (strike.critical && skill(w, a, 'untouchable')) delete state.dodgeTick
+-    if (strike.critical && skill(w, a, 'hemorrhage') && target && w.get(target.id)) {
+-      const t = (target.combat ??= {})
+-      t.bleedUntil = w.state.tick + 40
+-      t.bleedBy = a.id
+-    }
+-    if (range <= 1 && warrior(w, a, 'retaliation') && (state.retaliateUntil ?? 0) > w.state.tick) {
+-      delete state.retaliateUntil
+-      // the warlord's answer also mends
+-      if (warrior(w, a, 'warlord')) heal(w, a, 2)
+-    }
++    if (range <= 1 && warrior(w, a, 'retaliation') && (state.retaliateUntil ?? 0) > w.state.tick) delete state.retaliateUntil
+     if (isRanged(weapon)) {
+       if (ranger(w, a, 'hunters-mark')) (state.markTarget = target!.id), (state.markHits = strike.comboHits)
+       if (ranger(w, a, 'fleet-archer')) state.fleetUntil = w.state.tick + 15
+@@ -179,20 +189,13 @@ export function finishCombatStrike(w: World, a: Entity, target: Entity | undefin
+     state.rampageStacks = (state.rampageUntil ?? 0) > w.state.tick ? Math.min(3, (state.rampageStacks ?? 0) + 1) : 1
+     state.rampageUntil = w.state.tick + 50
+   }
+-  if (isMagic(weapon) && mage(w, a, 'arcane-recovery')) heal(w, a, 3)
+-  if (range <= 1 && assassin(w, a, 'shadow-recovery')) {
+-    const hp = w.num(a, 'hp')
+-    const max = w.num(a, 'maxHp', 1)
+-    const healed = Math.max(0, Math.min(max - hp, Math.ceil(max * 0.1)))
+-    if (healed) {
+-      ;(a.props ??= {}).hp = hp + healed
+-      w.fx.push({ t: 'damage', who: a.id, amount: -healed })
+-    }
+-  }
++  // what a defeat gives back (Arcane Recovery, Shadow Recovery) is the striker's own rule on the
++  // defeat's notify (content: combat/learn)
+ }
+ 
+-/** Only non-piercing damage attributed to another actor is direct combat damage. */
+-export function combatDamage(w: World, e: Entity, damage: number, attacker: Entity | undefined, pierce: boolean): number {
++/** Only non-piercing damage attributed to another actor is direct combat damage. Runs in the struck one's own outcome (`hurt`). */
++export function combatDamage(eng: Engine, e: Entity, damage: number, attacker: Entity | undefined, pierce: boolean): number {
++  const w = eng.world
+   if (pierce || !attacker || attacker.id === e.id || w.kindOf(attacker) !== 'actor') return damage
+   const state = (e.combat ??= {})
+   // untouchable for a moment (Phantom Step after a dash, Phoenix after a fall)
+@@ -215,7 +218,8 @@ export function combatDamage(w: World, e: Entity, damage: number, attacker: Enti
+   // adrenaline: a blow that leaves you at the brink, once a minute
+   if (skill(w, e, 'adrenaline') && hp - damage > 0 && hp - damage <= w.num(e, 'maxHp', 1) * 0.3 && w.state.tick - (state.adrenalineTick ?? -Infinity) >= 600) {
+     state.adrenalineTick = w.state.tick
+-    state.adrenalineUntil = w.state.tick + 50
++    // the rush: faster, and mending a little each second (content: body/adrenaline)
++    eng.applyStatus({ e: e.id }, 'adrenaline', 50)
+     w.fx.push({ t: 'log', text: { en: 'Adrenaline!', zh: '肾上腺素！' }, tone: 'good' })
+   }
+   if (skill(w, e, 'last-stand') && hp > 0 && damage >= hp && w.state.tick - (state.lastStandTick ?? -Infinity) >= 300) {
+@@ -226,30 +230,11 @@ export function combatDamage(w: World, e: Entity, damage: number, attacker: Enti
+   return damage
+ }
+ 
+-function heal(w: World, a: Entity, amount: number): void {
+-  const hp = w.num(a, 'hp')
+-  const healed = Math.max(0, Math.min(w.num(a, 'maxHp', 1) - hp, amount))
+-  if (!healed) return
+-  ;(a.props ??= {}).hp = hp + healed
+-  w.fx.push({ t: 'damage', who: a.id, amount: -healed })
+-}
+-
+-/** Each tick on the active map: bleeding (Hemorrhage) and Adrenaline's healing, every second. */
+-export function combatTick(eng: Engine, active: string): void {
+-  const w = eng.world
+-  if (w.state.tick % 10) return
+-  for (const e of w.entitiesOnMap(active)) {
+-    const c = e.combat
+-    if (!c || e.place.on !== 'tile' || w.kindOf(e) !== 'actor') continue
+-    if ((c.bleedUntil ?? 0) > w.state.tick && w.num(e, 'hp') > 0) eng.hurt(e, 1, undefined, true, { kind: 'impulse/strike', host: { e: e.id }, roles: c.bleedBy && w.get(c.bleedBy) ? { actor: { e: c.bleedBy } } : {}, cause: c.bleedBy, origin: 'world' })
+-    if ((c.adrenalineUntil ?? 0) > w.state.tick && skill(w, e, 'adrenaline')) heal(w, e, 1)
+-  }
+-}
+-
+ /**
+  * Dash (the skill, Q): up to 3 tiles the way the actor faces (Tailwind: 4), stopping before
+  * anything solid, or before a creature (Phantom Step passes through, but never ends on one).
+- * Cooldown 4 s (Tailwind: 2.5 s). Slipstream and Phantom Step follow it.
++ * Cooldown 4 s (Tailwind: 2.5 s). Slipstream and Phantom Step follow it. The dash is an act of
++ * moving to the tile it lands on; its windows are the actor's memory.
+  */
+ export function dash(eng: Engine, e: Entity): boolean {
+   const w = eng.world
+@@ -267,17 +252,13 @@ export function dash(eng: Engine, e: Entity): boolean {
+     else if (!through) break
+   }
+   if (!land) return false
++  eng.act('move', e.id, { e: e.id }, { instrument: null, params: { map: at.map, x: land.x, y: land.y, dash: true } })
++  const now = w.posOf(e)
++  if (!now || (now.x === at.x && now.y === at.y && now.map === at.map)) return false
+   w.fx.push({ t: 'vfx', fx: 'poof', map: at.map, x: at.x, y: at.y })
+-  // a move of the actor's own, like a step: its relations are settled after (design.md §5.10)
+-  eng.touch({ e: e.id })
+-  w.write(() => {
+-    w.place(e, { on: 'tile', map: at.map, x: land.x, y: land.y })
+-    const state = (e.combat ??= {})
+-    if (skill(w, e, 'slipstream')) state.slipUntil = w.state.tick + 20
+-    if (through) state.guardUntil = w.state.tick + 5
+-  })
+-  eng.touch({ e: e.id })
+-  eng.settle()
++  const state = (e.combat ??= {})
++  if (skill(w, e, 'slipstream')) state.slipUntil = w.state.tick + 20
++  if (through) state.guardUntil = w.state.tick + 5
+   eng.setCooldown('dash:' + e.id, skill(w, e, 'tailwind') ? 25 : 40)
+   return true
+ }
+diff --git a/packages/engine/src/companion.ts b/packages/engine/src/companion.ts
+index 432b332a..daa8f7dc 100644
+--- a/packages/engine/src/companion.ts
++++ b/packages/engine/src/companion.ts
+@@ -1,16 +1,20 @@
+ // Companions and beats (docs/prologue.md). A companion is any actor whose `companion` prop names
+ // a leader: it keeps beside them, flies over what blocks people, and follows them from map to
+ // map. It is `airborne` (its type's tag): it never blocks a tile, and blows pass under it.
++// Following is its behaviour: each hop is an act of moving, and when it cannot go on (it is down)
++// it reports `stuck` (design.md §5.7), whose outcome is the world's to say.
+ //
+-// Beats are the content's once-firing, non-blocking steps (the tutorial): each waits for its
+-// condition on the leader, then sets props or facts and lets the companion say one line in a
+-// bubble. `@hint` (a `say` text) is the line of the latest beat whose stage still holds — what
+-// the companion repeats when spoken to.
++// Beats are the content's once-firing, non-blocking steps (the tutorial): the story's script,
++// like a scene. Each waits for its condition on the leader; then the story keeps it as a fact,
++// tells the leader its new stage (a notice it answers itself) and lets the companion say one line
++// in a bubble. `@hint` (a `say` text) is the line of the latest beat — what the companion
++// repeats when spoken to.
+ 
+ import type { Engine } from './engine.ts'
+ import { cmp } from './rules.ts'
+-import type { Cmp, Entity, Id, PropValue, Text } from './types.ts'
++import type { Cmp, Effect, Entity, Id, PropValue, Text } from './types.ts'
+ import { DIRS } from './types.ts'
++import { TICKS_PER_HOUR } from './calendar.ts'
+ 
+ /** What a beat waits for, all on its leader (the actor the companion follows, or the player). */
+ export interface BeatCond {
+@@ -32,8 +36,9 @@ export interface BeatCond {
+ export interface Beat {
+   id: string
+   when: BeatCond
+-  /** Props set on the leader (the prologue's stage). */
++  /** The leader's stage props: the story tells them (`notify` what = key, value), and they keep it. */
+   props?: Record<string, PropValue>
++  /** The story's own facts. */
+   facts?: Record<string, PropValue>
+   /** Said by the companion, in a bubble, when the beat fires. */
+   say?: Text
+@@ -62,12 +67,16 @@ const EVERY = 3
+ const NEAR = 1
+ /** How far a companion may trail a leader on the move before it hurries to catch up. */
+ const LAG = 3
++/** A companion that cannot follow says so at most this often (ticks). */
++const STUCK_EVERY = TICKS_PER_HOUR
+ 
+ export class Companions {
+   beats: Beat[] = []
+   guides: Guide[] = []
+   /** Where each companion's leader last stood, and for how many ticks (runtime only). */
+   private still = new Map<Id, { map: string; x: number; y: number; ticks: number }>()
++  /** When each companion may next report that it cannot follow (runtime only). */
++  private stuckUntil = new Map<Id, number>()
+ 
+   constructor(private eng: Engine) {}
+ 
+@@ -121,6 +130,14 @@ export class Companions {
+     const to = w.posOf(lead)
+     const at = w.posOf(e)
+     if (!to || lead.place.on !== 'tile' || !w.map(to.map)) return
++    // it cannot go on (down, held fast): it says so, and the world's answer is the outcome
++    if (this.eng.busy(e)) {
++      if (!e.frozenBy && (this.stuckUntil.get(e.id) ?? -1) <= w.state.tick) {
++        this.stuckUntil.set(e.id, w.state.tick + STUCK_EVERY)
++        this.eng.queue({ kind: 'stuck', host: { e: e.id }, roles: { target: { e: lead.id } }, params: { activity: 'follow' }, origin: 'world' })
++      }
++      return
++    }
+     const perch = this.perch(lead, to.map, to.x, to.y)
+     if (!at || at.map !== to.map || Math.max(Math.abs(at.x - to.x), Math.abs(at.y - to.y)) > 8) return this.fly(e, to.map, perch.x, perch.y)
+     const ahead = { x: to.x + DIRS[lead.facing ?? 'down'][0], y: to.y + DIRS[lead.facing ?? 'down'][1] }
+@@ -140,13 +157,9 @@ export class Companions {
+     this.fly(e, to.map, x, y)
+   }
+ 
+-  /** The companion's own move (its behaviour, like a creature's step): its relations are settled after (design.md §5.10). */
++  /** The companion's own move: an act of moving there (a flyer goes over what stops walkers). */
+   private fly(e: Entity, map: string, x: number, y: number): void {
+-    const w = this.eng.world
+-    this.eng.touch({ e: e.id })
+-    w.write(() => w.place(e, { on: 'tile', map, x, y }))
+-    this.eng.touch({ e: e.id })
+-    this.eng.settle()
++    this.eng.act('move', e.id, { e: e.id }, { instrument: null, params: { map, x, y } })
+   }
+ 
+   /** The tile behind the leader (or beside them, at the map's edge). */
+@@ -198,15 +211,16 @@ export class Companions {
+     const lead = this.leader()
+     for (const b of this.beats) {
+       if (w.fact(`beat.${b.id}`) || !this.met(b.when, lead)) continue
+-      // a beat is the story's (the tutorial's step): it writes as the story does, in its own outcome
+-      w.write(() => {
+-        w.setFact(`beat.${b.id}`, w.state.tick)
+-        for (const [k, v] of Object.entries(b.props ?? {})) (lead.props ??= {})[k] = v
+-        for (const [k, v] of Object.entries(b.facts ?? {})) w.setFact(k, v)
+-      })
++      // a beat is the story's script (the tutorial's step): the story keeps it, and tells the leader their stage
++      const effects: Effect[] = [
++        { op: 'setFact', key: `beat.${b.id}`, value: w.state.tick },
++        { op: 'setFact', key: 'beat.last', value: b.id },
++        ...Object.entries(b.facts ?? {}).map(([key, value]): Effect => ({ op: 'setFact', key, value })),
++        ...Object.entries(b.props ?? {}).map(([what, value]): Effect => ({ op: 'emit', impulse: 'notify', to: 'target', params: { what, value } })),
++      ]
++      this.eng.script(effects, { target: { e: lead.id } }, `beat/${b.id}`)
+       const bird = this.of(lead.id)[0]
+       if (b.say && bird) w.fx.push({ t: 'say', who: bird.id, text: b.say })
+-      w.state.lastBeat = b.id
+       // one beat at a time: the next waits for the next check
+       return
+     }
+@@ -214,7 +228,7 @@ export class Companions {
+ 
+   /** The line a companion repeats when spoken to: the latest beat's hint. */
+   hint(): Text | undefined {
+-    const id = this.eng.world.state.lastBeat
++    const id = this.eng.world.fact('beat.last')
+     const b = this.beats.find((x) => x.id === id)
+     return b ? (b.hint ?? b.say) : undefined
+   }
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index f6d60961..4441bc2e 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -17,9 +17,10 @@
+ 
+ import { isRoot } from './rules.ts'
+ import type { Engine } from './engine.ts'
++import type { Writer } from './world.ts'
+ import type { Aim, Dir, Entity, Id, Place, Plan, Pos, PropValue, Recipe, Ref, SkillDef, Text, Verb } from './types.ts'
+-import { learnSkill } from './progression.ts'
+-import { PROFESSION_LEVEL, cannotChoose, chooseProfession, type ProfessionDef, type ProfessionRefusal } from './profession.ts'
++import { cannotLearn, skillsOf } from './progression.ts'
++import { PROFESSION_LEVEL, cannotChoose, type ProfessionDef, type ProfessionRefusal } from './profession.ts'
+ 
+ /** The four inputs (design.md §5.2). */
+ export type Key = Plan['key']
+@@ -96,7 +97,11 @@ export class Controls {
+   /** The magnet is on in a played game (Game turns it on); sandboxes and replays leave items where rules put them. */
+   magnetic = false
+ 
+-  constructor(private eng: Engine) {}
++  /** `hand`: the writer for the input's own posture only (what is in the hand, the slots): lent by the engine, held by no one else. */
++  constructor(
++    private eng: Engine,
++    private hand: Writer,
++  ) {}
+ 
+   private get w() {
+     return this.eng.world
+@@ -339,8 +344,7 @@ export class Controls {
+    * of the selected slot's stack. A held item a rule changed (a bucket emptied) keeps its slot.
+    */
+   sync(): void {
+-    const w = this.w
+-    w.write(() => this.syncSlots())
++    this.hand(() => this.syncSlots())
+     this.eng.settle()
+   }
+ 
+@@ -395,7 +399,7 @@ export class Controls {
+     const w = this.w
+     const p = w.player
+     const h = w.get(p.held)
+-    if (h && !h.frozenBy) w.write(() => this.posture(h, { on: 'inside', holder: p.id }))
++    if (h && !h.frozenBy) this.hand(() => this.posture(h, { on: 'inside', holder: p.id }))
+   }
+ 
+   select(i: number): void {
+@@ -498,8 +502,8 @@ export class Controls {
+   // ---------------------------------------------------------------- the skill tree
+ 
+   /**
+-   * Take up a profession at a trainer (level 5, a trainer within reach). Changing gives back the
+-   * profession branch's points. Returns why not, or undefined when done.
++   * Take up a profession at a trainer (level 5, a trainer within reach): an act of learning it.
++   * Changing gives back the profession branch's points. Returns why not, or undefined when done.
+    */
+   takeProfession(def: ProfessionDef | undefined, skills: SkillDef[]): ProfessionRefusal | undefined {
+     const w = this.w
+@@ -508,9 +512,14 @@ export class Controls {
+     const n = (t: Text) => (typeof t === 'string' ? { en: t, zh: t } : { en: t.en, zh: t.zh ?? t.en })
+     if (why === 'level') w.fx.push({ t: 'log', text: { en: `Come back at level ${PROFESSION_LEVEL}.`, zh: `等你到 ${PROFESSION_LEVEL} 级再来。` }, tone: 'warn' })
+     if (why === 'trainer') w.fx.push({ t: 'log', text: { en: 'Only a trainer can set you on a profession.', zh: '只有职业导师能为你选定职业。' }, tone: 'warn' })
+-    if (why || !def) return why
++    if (why || !def || this.eng.busy(p)) return why
+     const had = w.prop(p, 'profession')
+-    const back = w.write(() => chooseProfession(w, p, def, skills))
++    const points = w.num(p, 'skillPoints')
++    for (const s of skills) this.eng.skills.set(s.id, s)
++    this.eng.professions.set(def.id, def)
++    this.eng.act('learn', p.id, { e: p.id }, { instrument: null, params: { profession: def.id } })
++    if (w.prop(p, 'profession') !== def.id) return 'unknown'
++    const back = w.num(p, 'skillPoints') - points
+     const name = n(def.name)
+     w.fx.push({ t: 'log', text: { en: `You are now a${/^[aeiou]/i.test(name.en) ? 'n' : ''} ${name.en}.${back ? ` ${back} skill points given back.` : ''}`, zh: `你成为了${name.zh}。${back ? `返还了 ${back} 技能点。` : ''}` }, tone: 'good' })
+     if (had) w.fx.push({ t: 'log', text: { en: 'Your old profession\'s skills are unlearned: spend the points again in the skill tree (K).', zh: '原职业的技能已重置：在技能树（K）里重新加点吧。' } })
+@@ -518,11 +527,15 @@ export class Controls {
+     return undefined
+   }
+ 
+-  /** Spend skill points on a skill. */
++  /** Spend skill points on a skill: an act of learning it. */
+   learn(def: SkillDef): boolean {
+     const w = this.w
+     const p = w.player
+-    if (!w.write(() => learnSkill(w, p, def))) return false
++    // what the panel offers is what can be learned now (as the crafting panel offers what can be made)
++    if (this.eng.busy(p) || cannotLearn(p, def, w.prop(p, 'profession'))) return false
++    this.eng.skills.set(def.id, def)
++    this.eng.act('learn', p.id, { e: p.id }, { instrument: null, params: { skill: def.id } })
++    if (!skillsOf(p).includes(def.id)) return false
+     const n = typeof def.name === 'string' ? { en: def.name } : def.name
+     w.fx.push({ t: 'log', text: { en: `Learned ${n.en}.`, zh: `学会了${n.zh ?? n.en}。` }, tone: 'good' })
+     this.sync()
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 706edcd7..cdc38096 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -7,8 +7,12 @@ import { matchSelector } from './rules.ts'
+ import type { AiData, Amount, Effect, EmitTo, Entity, GameEvent, Impulse, Place, Pos, PropValue, Ref, RoleName, RoleRef, Text } from './types.ts'
+ import { GIVEN_LINE, chooseLine, raiseTopic } from './people.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
+-import { gainXp } from './progression.ts'
++import { gainXp, learnSkill } from './progression.ts'
++import { cannotChoose, chooseProfession } from './profession.ts'
+ import { forageMap } from './forage.ts'
++import { appear } from './nightspawn.ts'
++import { releaseSkill } from './bosses.ts'
++import { WriteError } from './world.ts'
+ 
+ export const PRIMITIVES: Record<Effect['op'], string> = {
+   spawn: 'spawn {type, at: role ref, into?: tile|contents|hand, count?, still?} — create new things at a role\'s place (its tile, contents or hand); type may be "@prop:<role>.<key>" (a crop\'s yieldType); count may read a prop or a param; items on the ground pop out for the magnet unless still (then they are taken with F)',
+@@ -40,17 +44,21 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   lightning: 'lightning {power} — the world\'s: a bolt seeks what stands tall near the player and emits element lightning to it',
+   ashore: 'ashore {} — the host gets out of where it cannot be, to the nearest free tile',
+   fallback: 'fallback {} — the story\'s: run the broken invariant\'s authored fallback',
+-  emit: 'emit {impulse, to, params?, item?, other?, chance?, filter?} — send an impulse (strike, element, coat, restore, push, taken, receive, offered, handle, notify) to a role, "story", "world", {named: id}, {area: {at?, radius}}, {line: {from?, away, length, over?}} or {map: true}; params are values or Amounts; filter and chance pick who receives it; the receiver answers for itself',
++  emit: 'emit {impulse, to, params?, item?, other?, chance?, filter?} — send an impulse (strike, element, coat, restore, push, taken, receive, offered, handle, notify) to a role, "story", "world", {named: id}, {area: {at?, radius}}, {line: {from?, away, length, over?}} or {map: true}; params are values, Amounts or {typeOf: role} (what kind of thing a role is, kept even after it is gone); filter and chance pick who receives it; the receiver answers for itself',
+   vfx: 'vfx {at?, fx} — play a visual effect (at the host unless at names a role)',
+   say: 'say {text, who?} — the host says a line ("@line": one of its own lines for the moment; "@given": its line for the item it was given); text fills {host} {actor} {target} {instrument} {other} {item} and {role.key}',
+   log: 'log {text} — a message line ({role} = names, {role.key} = that role\'s prop, {param.key} = an event param)',
+   emote: 'emote {mood: neutral|happy|sad|angry|surprised|shy} — an emote bubble over the host',
+-  quest: 'quest {} — the host (a person) is spoken to by the player about quests: what is ready is handed in, what is offered is taken on, a talk goal is met; otherwise it says its line (quests.ts)',
++  quest: 'quest {} — the host (a person) is spoken to about quests: business with the speaker (a quest to hand in, to take on, a talk goal) is told to the story; else the host says how a quest goes, or its line (quests.ts)',
++  quests: "quests {} — the story's: a quest's business it is told of is settled (notify what = quest: between the source, a giver, and the actor; what = defeat: the actor felled a thing of param type) — its facts change, the giver takes what was brought, the taker is told its reward",
++  learn: 'learn {} — the host learns what its act names: param skill (spending its skill points) or param profession (at a trainer; a change gives back the profession branch)',
++  appear: "appear {types, ring, cap, tag} — the world's: one creature of a weighted type appears on a free tile ring[0]–ring[1] tiles from the player, under the open sky of a map that is not peaceful, unless cap of those tagged tag already walk it",
++  release: "release {} — the host's encounter skill lands on the cells its act telegraphed (params skill, ox, oy, ax, ay): a strike to each foe there, a push or pull and a coat as the skill says; the host heals or blinks itself",
+   panel: "panel {panel} — the host (a trainer) opens one of the player's panels when the player spoke to it: 'profession'",
+ }
+ 
+ /** Primitives only the story's and the world's rules may use. */
+-export const RESIDENT_ONLY = new Set<Effect['op']>(['setFact', 'addFact', 'topic', 'scene', 'forage', 'lightning', 'fallback'])
++export const RESIDENT_ONLY = new Set<Effect['op']>(['setFact', 'addFact', 'topic', 'scene', 'forage', 'lightning', 'fallback', 'quests', 'appear'])
+ 
+ export class EffectRunner {
+   constructor(private eng: Engine) {}
+@@ -136,6 +144,8 @@ export class EffectRunner {
+         try {
+           this.apply(eff, ev)
+         } catch (err) {
++          // a write outside an outcome or beyond its host is the engine's bug, not the rule's: it is not swallowed
++          if (err instanceof WriteError) throw err
+           this.eng.world.fx.push({ t: 'log', text: `rule ${ruleId}: ${(err as Error).message}`, tone: 'warn' })
+         }
+       }
+@@ -233,8 +243,11 @@ export class EffectRunner {
+         eng.touch({ e: host.id })
+         return
+       }
+-      case 'addStatus':
+-        return eng.applyStatus(ev.host, eff.status, eff.duration)
++      case 'addStatus': {
++        // who gave it: the act's doer, or whoever started the chain (a fire one set burns in their name)
++        const by = ev.roles.actor && 'e' in ev.roles.actor ? ev.roles.actor.e : ev.cause
++        return eng.applyStatus(ev.host, eff.status, eff.duration, by)
++      }
+       case 'removeStatus':
+         return eng.removeStatus(ev.host, eff.status)
+       case 'setProp': {
+@@ -252,17 +265,18 @@ export class EffectRunner {
+         return
+       }
+       case 'addTag':
+-        if (host && !host.tags?.includes(eff.tag)) (host.tags ??= []).push(eff.tag)
++        if (host) w.addTag(host, eff.tag)
+         return
+       case 'removeTag':
+-        if (host?.tags) host.tags = host.tags.filter((t) => t !== eff.tag)
++        if (host) w.removeTag(host, eff.tag)
+         return
+       case 'hurt':
+         if (host) eng.hurt(host, this.amount(ev, eff.amount), eff.element, eff.pierce, ev)
+         return
+       case 'heal': {
+         if (!host) return
+-        const n = this.amount(ev, eff.amount)
++        // whole points: a tenth of a body mends at least one
++        const n = Math.ceil(this.amount(ev, eff.amount))
+         eng.setProp(host, 'hp', Math.min(w.num(host, 'maxHp', 1), w.num(host, 'hp') + n), ev)
+         w.fx.push({ t: 'damage', who: host.id, amount: -n })
+         return
+@@ -339,12 +353,39 @@ export class EffectRunner {
+         return
+       }
+       case 'quest': {
+-        // the host is spoken to; the one speaking is the act's actor (quests.ts)
++        // the host is spoken to; the one speaking is the act's actor (quests.ts): the story settles their business
+         const a = ev.roles.actor
+-        const byPlayer = !!host && !!a && 'e' in a && a.e === w.state.player
+-        if (!byPlayer || !eng.quests.talk(host!.id)) this.apply({ op: 'say', text: '@line' }, ev)
++        const who = a && 'e' in a ? w.get(a.e) : undefined
++        const business = host && who ? eng.quests.business(host.id, who) : undefined
++        if (business === 'story')
++          eng.queue({ kind: 'impulse/notify', host: { e: 'story' }, roles: { actor: a, source: ev.host }, params: { what: 'quest' }, cause: ev.cause, origin: ev.origin, depth: (ev.depth ?? 0) + 1 })
++        else this.apply({ op: 'say', text: business ?? '@line' }, ev)
++        return
++      }
++      case 'quests':
++        eng.quests.settle(ev)
++        return
++      case 'learn': {
++        // the host's own: its tags, props and points; a profession's starter weapon is made in its bag
++        if (!host) return
++        const skill = eng.skills.get(String(ev.params?.skill ?? ''))
++        if (skill) {
++          learnSkill(w, host, skill)
++          return
++        }
++        const prof = eng.professions.get(String(ev.params?.profession ?? ''))
++        if (!prof || cannotChoose(w, host, prof)) return
++        const before = new Set(host.contents ?? [])
++        chooseProfession(w, host, prof, [...eng.skills.values()])
++        for (const id of host.contents ?? []) if (!before.has(id)) eng.touch({ e: id })
+         return
+       }
++      case 'appear':
++        appear(eng, eff)
++        return
++      case 'release':
++        if (host) releaseSkill(eng, host, ev)
++        return
+       case 'panel': {
+         // a panel is the player's: only when the player is the one who spoke
+         const a = ev.roles.actor
+@@ -449,9 +490,10 @@ export class EffectRunner {
+     }
+   }
+ 
+-  /** An emitted param: a value, an Amount, or a param passed on as it is (`{param}` alone: a string goes through). */
+-  param(ev: GameEvent, v: PropValue | Amount): PropValue | undefined {
++  /** An emitted param: a value, an Amount, a param passed on as it is (`{param}` alone: a string goes through), or what kind of thing a role is. */
++  param(ev: GameEvent, v: PropValue | Amount | { typeOf: RoleName }): PropValue | undefined {
+     if (typeof v !== 'object' || v === null) return v
++    if ('typeOf' in v) return this.eng.world.view(this.roleRef(ev, v.typeOf))?.type
+     if ('param' in v && v.mul === undefined && v.add === undefined) return ev.params?.[v.param]
+     return this.amount(ev, v)
+   }
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 66f58d90..5d57a434 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -10,18 +10,18 @@ import { EffectRunner } from './effects.ts'
+ import { Controls } from './controls.ts'
+ import { Scenes } from './scenes.ts'
+ import { stepCreatures } from './creatures.ts'
+-import { combatDamage, combatDelay, combatStrike, combatTick, finishCombatStrike, rangeBonus, recordCombatStep } from './combat.ts'
++import { combatDamage, combatDelay, combatStrike, finishCombatStrike, rangeBonus, recordCombatStep } from './combat.ts'
+ import { Companions } from './companion.ts'
+ import { Quests } from './quests.ts'
+ import { stepBosses } from './bosses.ts'
+-import { nightTick } from './nightspawn.ts'
+ import { NpcSim, scheduleAt } from './npc.ts'
+ import { scheduleFor } from './people.ts'
+ import { OntologyIndex } from './ontology.ts'
+ import { RuleLibrary, evalCond, isDo, matchSelector, rolesOf, type Resolution } from './rules.ts'
+-import type { BossDef, Dir, Effect, Entity, EventKind, GameEvent, Id, Invariant, MapData, Ontology, Pos, PropValue, Recipe, Ref, Text, Verb, WorldState } from './types.ts'
++import type { BossDef, Dir, Effect, Entity, EventKind, GameEvent, Id, Invariant, MapData, Ontology, Pos, PropValue, Recipe, Ref, SkillDef, Text, Verb, WorldState } from './types.ts'
++import type { ProfessionDef } from './profession.ts'
+ import { DIRS, FIRE_RADIUS } from './types.ts'
+-import { NO_EXPIRY, REVERSE, World, refKey, tileKey } from './world.ts'
++import { NO_EXPIRY, REVERSE, World, refKey, tileKey, type Writer } from './world.ts'
+ 
+ export type { Resolution } from './rules.ts'
+ 
+@@ -58,6 +58,12 @@ const OPAQUE_TERRAIN = ['wall', 'tree', 'rock', 'roof']
+ export class Engine {
+   world: World
+   lib: RuleLibrary
++  /**
++   * The world's one writer (design.md §5.13, A2), lent only to outcomes (`run`), the clock (a
++   * status running out), loading and the input's posture. Game code never takes it; tests, world
++   * building and the dev console write as the author (`author`).
++   */
++  private readonly write: Writer
+   effects: EffectRunner
+   npcs: NpcSim
+   scenes: Scenes
+@@ -69,6 +75,9 @@ export class Engine {
+   protectedFacts: string[] = []
+   /** Recipes an act of crafting may name. */
+   recipes = new Map<string, Recipe>()
++  /** Skills and professions an act of learning may name (the skill tree, the trainers). */
++  skills = new Map<string, SkillDef>()
++  professions = new Map<string, ProfessionDef>()
+   undefinedSink?: UndefinedSink
+   /** Encounter mechanics supplied by the world, never imported from content (bosses.ts). */
+   bossKits: Record<string, BossDef> = {}
+@@ -96,13 +105,23 @@ export class Engine {
+     for (const t of lib.types) onto.addType(t)
+     for (const s of lib.statuses) onto.addStatus(s)
+     this.world = new World(state, onto)
++    this.write = this.world.grant()
++    this.world.author = (f) => this.write(f)
+     this.lib = lib
+     this.effects = new EffectRunner(this)
+     this.npcs = new NpcSim(this)
+     this.scenes = new Scenes(this)
+     this.companions = new Companions(this)
+     this.quests = new Quests(this)
+-    this.controls = new Controls(this)
++    this.controls = new Controls(this, this.write)
++  }
++
++  /**
++   * The author's hand: tests setting a scene, a world being built or loaded, the dev console.
++   * Never game code — the engine's and the content's source may not call it (a test checks).
++   */
++  author<T>(f: () => T): T {
++    return this.write(f)
+   }
+ 
+   loadInvariants(defs: Invariant[] = [], protectedFacts: string[] = []): void {
+@@ -117,7 +136,7 @@ export class Engine {
+   /** The world and the story exist (design.md §5.5): made on a new game, and for older saves. */
+   ensureResidents(): void {
+     const w = this.world
+-    w.write(() => {
++    this.write(() => {
+       if (!w.get(WORLD_HOST)) w.add({ id: WORLD_HOST, type: 'resident/world', place: { on: 'resident' } })
+       if (!w.get(STORY)) w.add({ id: STORY, type: 'resident/story', place: { on: 'resident' } })
+     })
+@@ -164,7 +183,8 @@ export class Engine {
+     if ('e' in ev.host && (!host || host.place.on === 'none')) return { defined: false }
+     // a thing on a dormant map receives it when the player comes (design.md §5.12); people and residents at once
+     const at = 'tile' in ev.host ? ev.host.tile : w.posOf(host)
+-    if (at && at.map !== this.activeMap && !(host && (host.npc || w.kindOf(host) === 'resident'))) {
++    // (an act is made by one who acts now — a companion following its leader off a map — and resolves at once)
++    if (at && at.map !== this.activeMap && !ev.kind.startsWith('act/') && !(host && (host.npc || w.kindOf(host) === 'resident'))) {
+       const d = ((w.state.dormant ??= {})[at.map] ??= { since: w.state.tick, inbox: [] })
+       d.inbox.push(ev)
+       return { defined: false }
+@@ -174,15 +194,12 @@ export class Engine {
+       this.later.push(ev)
+       return { defined: false }
+     }
+-    // a creature felled counts for the quests that ask for it (quests.ts), before its outcome removes it
+-    if (ev.kind === 'threshold/cross' && ev.params?.name === 'defeated') this.quests.onDefeat(ev)
+     const res = this.resolveEvent(ev)
+     if (this.trace.length > 300) this.trace.shift()
+     this.trace.push({ ev, rule: res.rule?.id, defined: res.defined })
+     if (res.defined && res.leaf && isDo(res.leaf)) this.run(res.leaf.do, ev, res.rule!.id)
+     else if (res.hole) {
+-      // something the world had no answer for was tried by the player (counted with or without a modder)
+-      if (ev.origin === 'player') w.write(() => w.setFact('world.experiments', Number(w.fact('world.experiments') ?? 0) + 1))
++      this.holes++
+       const held = this.undefinedSink?.raise(ev, res) ?? false
+       if (!held) this.run(res.hole.default, ev, res.hole.rule.id)
+     }
+@@ -203,14 +220,25 @@ export class Engine {
+     return this.flushing || this.dispatching > 0
+   }
+   private dispatching = 0
++  /** Undefined outcomes reached so far (an act's seers learn whether anything in its chain was). */
++  private holes = 0
+ 
+   /** Run an outcome's effects, then settle the relations they changed. */
+   run(effects: Effect[], ev: GameEvent, ruleId: string): void {
+     if (!effects.length) return
+-    this.world.write(() => this.effects.run(effects, ev, ruleId))
++    this.write(() => this.effects.run(effects, ev, ruleId), ev.host)
+     this.settle()
+   }
+ 
++  /**
++   * The story's script (its scenes and beats, design.md §5.5): its effects run as the story's own
++   * outcome — it writes only its facts and topics, and sends the rest as impulses to `roles`.
++   */
++  script(effects: Effect[], roles: GameEvent['roles'], label: string): void {
++    if (!this.world.get(STORY)) this.ensureResidents()
++    this.run(effects, { kind: 'time/period', host: { e: STORY }, roles, params: {}, origin: 'world' }, label)
++  }
++
+   /** Re-run an event whose outcome was undefined and is now defined (a late patch). */
+   replay(ev: GameEvent): void {
+     this.queue({ ...ev, depth: 0 })
+@@ -308,6 +336,7 @@ export class Engine {
+     // whose the thing was, before the act (a thing taken from her chest is hers until it is taken)
+     const thing = 'e' in target ? w.get(target.e) : undefined
+     const owner = thing ? this.ownerOf(thing) : undefined
++    const holes = this.holes
+     this.dispatching++
+     let res: Resolution
+     try {
+@@ -317,7 +346,8 @@ export class Engine {
+     }
+     this.flush()
+     if (res.defined && res.rule && ev.origin === 'player') this.undefinedSink?.observe?.(ev, res.rule.id)
+-    if (verb !== 'move' && verb !== 'craft') this.see(ev, res, owner)
++    // what the seers see: the act, and whether the world had an answer for all it set going
++    if (verb !== 'move' && verb !== 'craft' && verb !== 'learn') this.see(ev, res.defined && this.holes === holes, owner)
+     this.flush()
+     return res
+   }
+@@ -370,7 +400,7 @@ export class Engine {
+   }
+ 
+   /** Everyone who can see an act sees it, once it is resolved: a `seen` event each (if it could matter to them). */
+-  private see(ev: GameEvent, res: Resolution, owner: Id | undefined): void {
++  private see(ev: GameEvent, defined: boolean, owner: Id | undefined): void {
+     const w = this.world
+     const doer = ev.roles.actor && 'e' in ev.roles.actor ? w.get(ev.roles.actor.e) : undefined
+     const at = w.posOf(doer)
+@@ -384,7 +414,7 @@ export class Engine {
+         kind: 'seen',
+         host: { e: e.id },
+         roles: { actor: ev.roles.actor, target: ev.roles.target, instrument: ev.roles.instrument },
+-        params: { act: String(ev.params?.verb ?? ''), owner: !owner ? 'nobody' : owner === e.id ? 'mine' : 'another', defined: res.defined },
++        params: { act: String(ev.params?.verb ?? ''), owner: !owner ? 'nobody' : owner === e.id ? 'mine' : 'another', defined },
+         cause: ev.cause,
+         origin: ev.origin,
+       })
+@@ -434,33 +464,34 @@ export class Engine {
+ 
+   // ---------------------------------------------------------------- statuses, props, health
+ 
+-  /** A status taken on: its `clears` are lost, and a fresh one is a threshold/gain event. */
+-  applyStatus(ref: Ref, status: string, duration?: number): void {
++  /** A status taken on (from `by`, if someone gave it): its `clears` are lost, and a fresh one is a threshold/gain event. */
++  applyStatus(ref: Ref, status: string, duration?: number, by?: Id): void {
+     const w = this.world
+     const def = w.onto.status(status)
+     for (const c of def?.clears ?? []) if (w.hasStatus(ref, c)) this.removeStatus(ref, c)
+     const dur = duration ?? def?.duration
+-    const fresh = w.write(() => w.setStatus(ref, status, dur ? w.state.tick + dur : NO_EXPIRY))
++    const fresh = w.setStatus(ref, status, dur ? w.state.tick + dur : NO_EXPIRY, by && w.get(by) ? by : undefined)
+     if (fresh) this.offer({ kind: 'threshold/gain', host: ref, roles: {}, params: { status } })
+   }
+ 
+   /** A status lost by an outcome: a threshold/lose event. */
+   removeStatus(ref: Ref, status: string): void {
+     const w = this.world
+-    if (w.write(() => w.clearStatus(ref, status))) this.offer({ kind: 'threshold/lose', host: ref, roles: {}, params: { status } })
++    if (w.clearStatus(ref, status)) this.offer({ kind: 'threshold/lose', host: ref, roles: {}, params: { status } })
+   }
+ 
+   /** Set a prop; crossing a declared line downward is a threshold/cross event (design.md §5.7). */
+   setProp(e: Entity, key: string, value: PropValue, by?: GameEvent): void {
+     const w = this.world
+     const before = w.num(e, key, Number.NaN)
+-    ;(e.props ??= {})[key] = value
++    w.setProp(e, key, value)
+     if (typeof value !== 'number') return
+     for (const t of w.onto.data.thresholds ?? []) {
+       if (t.prop !== key) continue
+-      // the one whose act brought it there (the last blow) is the event's actor
++      // the one whose act brought it there (the last blow) is the event's actor, and what they struck with its instrument
+       const actor = by?.roles.actor ?? (by?.cause ? { e: by.cause } : undefined)
+-      if (value <= t.lte && !(before <= t.lte)) this.queue({ kind: 'threshold/cross', host: { e: e.id }, roles: actor ? { actor } : {}, params: { name: t.name, prop: key }, cause: by?.cause, origin: by?.origin })
++      const instrument = actor ? by?.roles.instrument : undefined
++      if (value <= t.lte && !(before <= t.lte)) this.queue({ kind: 'threshold/cross', host: { e: e.id }, roles: { ...(actor && { actor }), ...(instrument && { instrument }) }, params: { name: t.name, prop: key }, cause: by?.cause, origin: by?.origin })
+     }
+   }
+ 
+@@ -470,7 +501,7 @@ export class Engine {
+    */
+   damage(e: Entity, amount: number, element?: string, pierce?: boolean, by?: Ref): void {
+     const ev: GameEvent = { kind: 'impulse/strike', host: { e: e.id }, roles: by ? { actor: by } : {}, params: {}, cause: by && 'e' in by ? by.e : undefined, origin: 'world' }
+-    this.world.write(() => this.hurt(e, amount, element, pierce, ev))
++    this.author(() => this.hurt(e, amount, element, pierce, ev))
+     this.flush()
+   }
+ 
+@@ -484,7 +515,7 @@ export class Engine {
+     // the combat talents of the one struck (combat.ts): dodge, a guarded moment, reductions, the brink
+     const by_ = by?.roles.actor ?? (by?.cause ? { e: by.cause } : undefined)
+     const attacker = by_ && 'e' in by_ ? w.get(by_.e) : undefined
+-    const dmg = combatDamage(w, e, Math.max(1, Math.round(amount - def)), attacker, !!pierce)
++    const dmg = combatDamage(this, e, Math.max(1, Math.round(amount - def)), attacker, !!pierce)
+     // a blow that found nothing (dodged, or the moment after a dash)
+     if (dmg <= 0) return
+     w.fx.push({ t: 'damage', who: e.id, amount: dmg, element })
+@@ -492,11 +523,18 @@ export class Engine {
+     // Phoenix (the skill): once a day, any lethal damage leaves 30% health and a moment untouchable
+     if (hp <= 0 && w.hasTag(e, 'skill:phoenix') && w.prop(e, 'phoenixDay') !== w.calendar().day) {
+       hp = Math.max(1, Math.ceil(w.num(e, 'maxHp', 1) * 0.3))
+-      ;(e.props ??= {}).phoenixDay = w.calendar().day
++      w.setProp(e, 'phoenixDay', w.calendar().day)
+       ;(e.combat ??= {}).guardUntil = w.state.tick + 30
+       w.fx.push({ t: 'log', text: { en: 'Phoenix: you rise from a lethal blow.', zh: '涅槃：你从致命一击中重新站起。' }, tone: 'good' })
+     }
+     this.setProp(e, 'hp', hp, by)
++    // what a landed blow carries beyond its harm (combat.ts): a wound that bleeds (from the one who
++    // struck), and health drawn back to them — a restore they answer for themselves
++    const bleed = by?.params?.bleed
++    if (typeof bleed === 'number' && bleed > 0 && w.get(e.id)) this.applyStatus({ e: e.id }, 'bleeding', bleed, attacker?.id)
++    const drain = by?.params?.drain
++    if (typeof drain === 'number' && drain > 0 && attacker && attacker.id !== e.id)
++      this.queue({ kind: 'impulse/restore', host: { e: attacker.id }, roles: { source: { e: e.id }, actor: { e: attacker.id } }, params: { which: 'hp', amount: drain }, cause: by?.cause, origin: by?.origin, depth: (by?.depth ?? 0) + 1 })
+   }
+ 
+   // ---------------------------------------------------------------- relations (design.md §5.10)
+@@ -664,7 +702,9 @@ export class Engine {
+   placeSelf(e: Entity, to: Pos): void {
+     if (e.id === this.world.state.player && this.world.posOf(e)?.map !== to.map) return this.travel(e, to)
+     const w = this.world
+-    const at = w.walkable(to.map, to.x, to.y, e.id, true) ? to : (this.nearestFree(to) ?? to)
++    // a flyer goes over what stops walkers (a companion over a wall, a river)
++    const open = w.hasTag(e, 'airborne') ? w.inBounds(to.map, to.x, to.y) : w.walkable(to.map, to.x, to.y, e.id, true)
++    const at = open ? to : (this.nearestFree(to) ?? to)
+     this.touch({ e: e.id })
+     w.place(e, { on: 'tile', map: at.map, x: at.x, y: at.y })
+     this.touch({ e: e.id })
+@@ -699,11 +739,9 @@ export class Engine {
+       if (!free) return
+       ;({ x, y } = free)
+     }
+-    w.write(() => {
+-      w.place(e, { on: 'tile', map: to.map, x, y })
+-      // where the player has been: the world map shows it
+-      if (e.id === w.state.player) w.setFact(`visited.${to.map}`, 1)
+-    })
++    w.place(e, { on: 'tile', map: to.map, x, y })
++    // where it has been (the world map shows the player's): its own record
++    if (w.prop(e, `visited.${to.map}`) === undefined) w.setProp(e, `visited.${to.map}`, 1)
+     this.touch({ e: e.id })
+     if (e.id === w.state.player && from !== to.map) this.enterMap(to.map, from)
+     this.settle()
+@@ -802,7 +840,7 @@ export class Engine {
+     }
+     const base = w.num(a, 'atk', 1) + (weapon ? w.num(weapon, 'power', 0) : 0)
+     if (!target) {
+-      finishCombatStrike(w, a, undefined, { power: base, critical: false, charged: false, comboHits: 0 }, 0, range, true)
++      finishCombatStrike(w, a, undefined, { power: base, critical: false, charged: false, comboHits: 0, bleed: 0, drain: 0 }, 0, range, true)
+       return
+     }
+     if (range > 1 && last) w.fx.push({ t: 'vfx', fx: `bolt:${element ?? 'none'}:${a.facing}:${Math.abs(last.x - start.x) + Math.abs(last.y - start.y)}`, map: start.map, x: start.x, y: start.y })
+@@ -811,8 +849,8 @@ export class Engine {
+     const victim = 'e' in target ? w.get(target.e) : undefined
+     const before = victim ? w.num(victim, 'hp') : 0
+     const strike = combatStrike(w, a, victim, base, range, weapon, true)
+-    this.act('use', a.id, target, { params: { attack: true, power: strike.power, ...(strike.critical && { critical: true }) } })
+-    w.write(() => finishCombatStrike(w, a, victim, strike, before, range, true))
++    this.act('use', a.id, target, { params: { attack: true, power: strike.power, ...(strike.critical && { critical: true }), ...(strike.bleed && { bleed: strike.bleed }), ...(strike.drain && { drain: strike.drain }) } })
++    finishCombatStrike(w, a, victim, strike, before, range, true)
+     // a sweep (the skill): a melee blow also lands on the creatures on either side of the tile ahead
+     if (range <= 1 && w.hasTag(a, 'skill:sweep'))
+       for (const s of [1, -1]) {
+@@ -823,7 +861,7 @@ export class Engine {
+         const sideHp = w.num(side, 'hp')
+         const sideStrike = combatStrike(w, a, side, base, range, weapon, false)
+         this.act('use', a.id, { e: side.id }, { params: { attack: true, power: sideStrike.power } })
+-        w.write(() => finishCombatStrike(w, a, side, sideStrike, sideHp, range, false))
++        finishCombatStrike(w, a, side, sideStrike, sideHp, range, false)
+       }
+   }
+ 
+@@ -863,13 +901,9 @@ export class Engine {
+     this.stayTick(active)
+     this.npcs.tick(active)
+     stepCreatures(this, active)
+-    // the encounters' own behaviour (bosses.ts): telegraphs, blinks, phases
+-    w.write(() => stepBosses(this, active))
+-    // the night's walkers, bleeding and adrenaline, the companions (the clock's, like a status expiring)
+-    w.write(() => {
+-      nightTick(this, active)
+-      combatTick(this, active)
+-    })
++    // the encounters' own behaviour (bosses.ts): telegraphs, approaches; their blows are acts
++    stepBosses(this, active)
++    // the companions' behaviour: they fly after their leader (their moves are acts)
+     this.companions.tick()
+     this.undefinedSink?.tick()
+     this.controls.magnet()
+@@ -878,17 +912,23 @@ export class Engine {
+     this.flush()
+   }
+ 
+-  /** A status runs out (the clock clears it): a time/timer event. */
++  /** A status runs out (the clock clears it): a time/timer event (its actor: who gave it). */
+   private expire(ref: Ref, status: string): void {
+     const w = this.world
+-    w.write(() => w.clearStatus(ref, status))
+-    this.offer({ kind: 'time/timer', host: ref, roles: {}, params: { status }, origin: 'world' })
++    const roles = this.givenBy(ref, status)
++    this.write(() => w.clearStatus(ref, status))
++    this.offer({ kind: 'time/timer', host: ref, roles, params: { status }, cause: roles.actor && 'e' in roles.actor ? roles.actor.e : undefined, origin: 'world' })
++  }
++
++  /** The roles of a status's time events: who gave it, while they are still about. */
++  private givenBy(ref: Ref, status: string): GameEvent['roles'] {
++    const by = this.world.statusBy(ref, status)
++    return by && this.world.get(by) ? { actor: { e: by } } : {}
+   }
+ 
+   private statusTick(active: string): void {
+     const w = this.world
+     const t = w.state.tick
+-    const periodic = t % STATUS_TICK_EVERY === 0
+     for (const key of [...w.statusful]) {
+       const ref = w.keyRef(key)
+       const pos = w.refPos(ref)
+@@ -896,8 +936,16 @@ export class Engine {
+       const bag = w.statusesOf(ref)
+       if (!bag) continue
+       for (const [status, exp] of Object.entries(bag)) {
+-        if (exp !== NO_EXPIRY && exp <= t) this.expire(ref, status)
+-        else if (periodic) this.offer({ kind: 'time/period', host: ref, roles: {}, params: { status }, origin: 'world' })
++        // a status with a pace of its own pulses every `every` ticks counted back from its end, the
++        // last pulse as it ends (a four-second bleed bleeds four times); the rest every half second
++        const every = w.onto.status(status)?.every
++        const ends = exp !== NO_EXPIRY && exp <= t
++        const pulse = every && exp !== NO_EXPIRY ? exp >= t && (exp - t) % every === 0 : !ends && t % (every ?? STATUS_TICK_EVERY) === 0
++        if (pulse) {
++          const roles = this.givenBy(ref, status)
++          this.offer({ kind: 'time/period', host: ref, roles, params: { status }, cause: roles.actor && 'e' in roles.actor ? roles.actor.e : undefined, origin: 'world' })
++        }
++        if (ends) this.expire(ref, status)
+       }
+     }
+   }
+@@ -948,7 +996,7 @@ export class Engine {
+       if (inv.giver && (!at || !w.map(at.map))) continue
+       if (inv.when && !evalCond(inv.when, {}, w)) continue
+       if (evalCond(inv.holds, {}, w)) continue
+-      w.write(() => w.setFact(`invalid.${inv.id}`, true))
++      this.write(() => w.setFact(`invalid.${inv.id}`, true))
+       const giver: Ref | undefined = inv.giver && w.get(inv.giver) ? { e: inv.giver } : undefined
+       this.queue({ kind: 'broken', host: { e: STORY }, roles: giver ? { target: giver } : {}, params: { invariant: inv.id }, origin: 'world' })
+     }
+@@ -961,16 +1009,17 @@ export class Engine {
+     s.maps[chunk.map.id] = chunk.map
+     if (!s.loadedMaps.includes(chunk.map.id)) {
+       s.loadedMaps.push(chunk.map.id)
+-      this.world.write(() => {
++      this.write(() => {
+         for (const e of chunk.entities) if (!s.entities[e.id]) this.world.add(structuredClone(e))
+       })
+       // a map as it was made: its relations are where it starts, not events
+       this.diffMap(chunk.map.id, true)
+     }
++    // the step through a portal that waited for this map ends here (its outcome, finished on loading)
+     if (this.pendingTransition?.map === chunk.map.id) {
+       const to = this.pendingTransition
+       this.pendingTransition = undefined
+-      this.teleport(this.world.player, to)
++      this.write(() => this.teleport(this.world.player, to))
+     }
+   }
+ 
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index 7afbe1cc..251efb3e 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -93,7 +93,7 @@ export class Game {
+     const eng = new Engine(state, ontology, library)
+     for (const m of index.maps) eng.graph[m.id] = m.portals
+     eng.ensureResidents()
+-    eng.world.write(() => {
++    eng.author(() => {
+       eng.world.add(structuredClone(index.player))
+       for (const n of index.npcs) addTree(eng, n)
+       // companions start beside the start, following the player (companion.ts)
+@@ -109,18 +109,8 @@ export class Game {
+     for (const m of index.maps) eng.graph[m.id] = m.portals
+     eng.ensureResidents()
+     loadContent(eng, index)
+-    // how the player looks is the world's to say, not the save's (a save from before a new look gets it)
+-    const p = eng.world.get(eng.world.state.player)
+-    if (p && index.player.look) p.look = index.player.look
+-    // Old saves acquire the world's initial profession; an explicit profession is never replaced.
+-    if (p && p.props?.profession === undefined && index.player.props?.profession !== undefined)
+-      (p.props ??= {}).profession = index.player.props.profession
+-    // Early Iron Stomach saves used its delta as an absolute interval (faster, not slower).
+-    for (const actor of Object.values(eng.world.state.entities))
+-      if (actor.tags?.includes('skill:iron-stomach') && actor.props?.hungerEvery === 150) actor.props.hungerEvery = 450
+-    // A save taken while an outcome was being worked out holds its participants, but the request
+-    // itself is not saved: nobody will answer it, so they are let go (as after a time-out).
+-    for (const e of Object.values(eng.world.state.entities)) delete e.frozenBy
++    // loading is the author's: an older save is brought up to the world as it is now
++    eng.author(() => upgrade(eng, index))
+     return new Game(eng)
+   }
+ 
+@@ -146,7 +136,7 @@ export class Game {
+     this.engine.loadChunk(chunk)
+     this.engine.npcs.invalidate()
+     if (first && chunk.map.id === this.engine.world.state.spawn.map) {
+-      this.engine.teleport(this.engine.world.player, this.engine.world.state.spawn)
++      this.engine.author(() => this.engine.teleport(this.engine.world.player, this.engine.world.state.spawn))
+     }
+   }
+ 
+@@ -156,6 +146,33 @@ export class Game {
+   }
+ }
+ 
++/** An older save, brought up to the world as it is now (on loading, as its author). */
++function upgrade(eng: Engine, index: WorldIndex): void {
++  const w = eng.world
++  const s = w.state as typeof w.state & { lastBeat?: string }
++  // how the player looks is the world's to say, not the save's (a save from before a new look gets it)
++  const p = w.get(s.player)
++  if (p && index.player.look) p.look = index.player.look
++  // Old saves acquire the world's initial profession; an explicit profession is never replaced.
++  if (p && p.props?.profession === undefined && index.player.props?.profession !== undefined) w.setProp(p, 'profession', index.player.props.profession)
++  for (const e of Object.values(s.entities)) {
++    // Early Iron Stomach saves used its delta as an absolute interval (faster, not slower).
++    if (e.tags?.includes('skill:iron-stomach') && e.props?.hungerEvery === 150) w.setProp(e, 'hungerEvery', 450)
++    // the night-born were marked by a prop before they had a tag
++    if (e.props?.nightborn) (w.setProp(e, 'nightborn', undefined), w.addTag(e, 'nightborn'))
++    // A save taken while an outcome was being worked out holds its participants, but the request
++    // itself is not saved: nobody will answer it, so they are let go (as after a time-out).
++    delete e.frozenBy
++  }
++  // what was the world's before it was the story's or the traveller's own: the latest beat, the maps seen
++  if (s.lastBeat) (w.setFact('beat.last', s.lastBeat), delete s.lastBeat)
++  for (const [k, v] of Object.entries(s.facts ?? {}))
++    if (k.startsWith('visited.') && p) {
++      if (w.prop(p, k) === undefined) w.setProp(p, k, v)
++      delete s.facts![k]
++    }
++}
++
+ /** NPC entities carry their inventory inline as `_items` in the index. */
+ function addTree(eng: Engine, e: Entity & { _items?: Entity[] }): void {
+   const { _items, ...rest } = e
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 84d5bf90..b7e8a06b 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -189,15 +189,16 @@ const EVENTS: Record<string, string> = {
+   'act/hands': 'an actor touches, opens, talks to the target bare-handed (host: the actor). The root emits `handle` to the target.',
+   'act/move': 'an actor steps (param dir) or goes to a place (params map, x, y); the root moves it.',
+   'act/craft': 'an actor crafts the recipe of param recipe from what it carries.',
++  'act/learn': 'an actor learns what it names: param skill (spending skill points) or param profession (at a trainer).',
+   'impulse/*': 'something was done to the host by another (source = the emitter; actor = whose act started it; instrument; item). See `impulses` for each kind and its params.',
+   'contact/begin|stay|end': 'the host and other start, keep, or stop touching. Param how, from the host\'s side: on (I stand on other), under (other stands on me), in (I am inside other), contains (other is inside me), held (I am in other\'s hand), holds (other is in my hand). Only where a stance (ground, air, water) meets a reach: a flyer never touches lava.',
+   bump: 'the host and other collided: a step into something solid (param dir).',
+-  'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status) or name (a declared period: hunger, vitals, forage, weather, storm).',
+-  'time/timer': 'a status ran out on the host (param status).',
++  'time/period': 'a clock ticked for the host: param status (every 0.5 s while it has that status, or at the pace the status sets; actor: who gave it) or name (a declared period: hunger, vitals, forage, weather, storm, night, dawn).',
++  'time/timer': 'a status ran out on the host (param status; actor: who gave it).',
+   'threshold/gain|lose': 'the host gained or lost a status (param status).',
+   'threshold/cross': 'a prop of the host came to a declared line (param name: defeated at hp 0, starving at hunger 0; param prop).',
+-  seen: 'the host (an actor) saw someone act: roles actor (the doer), target, instrument; params act (the verb), owner (mine | another | nobody: whose the target was before), defined.',
+-  stuck: 'the host (a person) cannot go on with their day: param activity; target is what it needs (gone, or not as it must be), or the spot they cannot reach.',
++  seen: 'the host (an actor) saw someone act: roles actor (the doer), target, instrument; params act (the verb), owner (mine | another | nobody: whose the target was before), defined (the world had an answer for the act and all it set going).',
++  stuck: 'the host cannot go on with what it does (param activity): the day of a person — target is what it needs (gone, or not as it must be), or the spot they cannot reach; a companion that cannot follow (activity follow) — target is its leader.',
+   broken: 'the story: content it must keep playable broke (param invariant; target the person it belongs to). The default is the invariant\'s fallback.',
+ }
+ 
+@@ -724,6 +725,8 @@ function detailOf(eng: Engine, ev: GameEvent): string | undefined {
+   if (ev.kind === 'stuck') {
+     const p = 'e' in ev.host ? w.get(ev.host.e) : undefined
+     const s = p?.npc?.person?.schedules?.flatMap((v) => v.entries).find((x) => x.activity === ev.params?.activity)
++    // behaviour that is not a day (a companion following): what holds the host back is its own state
++    if (!s) return `${n(ev.host)} cannot go on with "${ev.params?.activity}" (${n(ev.roles.target)}): it is ${Object.keys(p?.statuses ?? {}).join(', ') || 'held fast'}`
+     return `${n(ev.host)} wants to "${ev.params?.activity}" but ${ev.roles.target && 'tile' in ev.roles.target ? 'cannot reach the spot' : `${n(ev.roles.target)} is not as it must be${s?.need ? ` (${JSON.stringify(s.need)})` : ''}`}`
+   }
+   return undefined
+diff --git a/packages/engine/src/nightspawn.ts b/packages/engine/src/nightspawn.ts
+index 1fe7893b..ebeff14b 100644
+--- a/packages/engine/src/nightspawn.ts
++++ b/packages/engine/src/nightspawn.ts
+@@ -1,47 +1,48 @@
+ // The night (docs/quests.md): in a combat zone (MapData.zone, the default) under the open sky,
+ // zombies and bats come out after dark around the player — a few at a time, never in sight of
+ // where they appear (6 to 10 tiles off) — and at dawn they crumble away. Peaceful zones (towns,
+-// camps) stay quiet. Night-born creatures carry `props.nightborn`.
++// camps) stay quiet.
++//
++// It is the world's (design.md §5.13, A2): a clock of its own (the `night` period, content) whose
++// rule makes them `appear`; the night-born carry the `nightborn` tag, and their own rule on the
++// `dawn` period crumbles them in daylight.
+ 
+-import { isNight } from './calendar.ts'
+ import type { Engine } from './engine.ts'
++import type { Effect } from './types.ts'
+ 
+ /** How many night-born walk a map at once, and how often (ticks) another may come. */
+ export const NIGHT_CAP = 4
+ export const NIGHT_EVERY = 60
+ 
+-const KINDS: [string, number][] = [
+-  ['actor/creature/undead/zombie', 0.6],
+-  ['actor/creature/beast/bat', 0.4],
+-]
+-
+-export function nightTick(eng: Engine, active: string): void {
++/**
++ * The world's `appear` primitive: one creature of a weighted type on a free tile `ring` tiles
++ * from the player, on the active map when it lies under the open sky and is not peaceful, unless
++ * `cap` of those tagged `tag` already walk it. It comes with its behaviour, at home where it
++ * appears.
++ */
++export function appear(eng: Engine, eff: Extract<Effect, { op: 'appear' }>): void {
+   const w = eng.world
++  const active = eng.activeMap
+   const map = w.map(active)
+-  if (!map) return
+-  const born = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && e.props?.nightborn)
+-  if (!isNight(w.hour())) {
+-    // dawn: one crumbles at a time
+-    if (born.length && w.state.tick % 5 === 0) {
+-      const e = born[0]
+-      w.fx.push({ t: 'vfx', fx: 'poof', map: active, x: (e.place as { x: number }).x, y: (e.place as { y: number }).y })
+-      w.destroy(e)
+-    }
+-    return
+-  }
+-  if ((map.zone ?? 'combat') !== 'combat' || (map.light && map.light !== 'outdoor')) return
+-  if (w.state.tick % NIGHT_EVERY || born.length >= NIGHT_CAP) return
++  if (!map || (map.zone ?? 'combat') !== 'combat' || (map.light && map.light !== 'outdoor')) return
+   const p = w.posOf(w.player)
+   if (!p || p.map !== active) return
+-  let roll = w.rand()
+-  const type = KINDS.find(([, share]) => (roll -= share) < 0)?.[0] ?? KINDS[0][0]
++  const born = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && w.hasTag(e, eff.tag))
++  if (born.length >= eff.cap) return
++  const kinds = Object.entries(eff.types)
++  const total = kinds.reduce((a, [, share]) => a + share, 0)
++  let roll = w.rand() * total
++  const type = kinds.find(([, share]) => (roll -= share) < 0)?.[0] ?? kinds[0]?.[0]
++  if (!type || !w.onto.hasType(type)) return
++  const [near, far] = eff.ring
+   for (let i = 0; i < 20; i++) {
+     const a = w.rand() * Math.PI * 2
+-    const r = 6 + w.rand() * 4
++    const r = near + w.rand() * (far - near)
+     const x = Math.round(p.x + Math.cos(a) * r)
+     const y = Math.round(p.y + Math.sin(a) * r)
+     if (!w.walkable(active, x, y) || w.entitiesAt(active, x, y).length) continue
+-    w.create(type, { on: 'tile', map: active, x, y }, { facing: 'down', props: { nightborn: true }, ai: { behaviour: 'melee', temper: 'aggressive', sight: 8, leash: 14, home: { map: active, x, y } } })
++    const made = w.create(type, { on: 'tile', map: active, x, y }, { facing: 'down', tags: [eff.tag], ai: { behaviour: 'melee', temper: 'aggressive', sight: 8, leash: 14, home: { map: active, x, y } } })
++    eng.touch({ e: made.id })
+     return
+   }
+ }
+diff --git a/packages/engine/src/people.ts b/packages/engine/src/people.ts
+index 7cfbe27c..0d7c3a2d 100644
+--- a/packages/engine/src/people.ts
++++ b/packages/engine/src/people.ts
+@@ -122,10 +122,8 @@ export function chooseLine(eng: Engine, e: Entity, ctx: LineContext = {}): Chose
+   const id = lineId(pick)
+   mem.last = id
+   if (pick.once || pick.key.startsWith('topic:') || pick.key === 'greeting:first') mem.said = [...(mem.said ?? []), id]
+-  if (!ctx.given) {
+-    if (mem.talked === undefined) w.setFact(`met.${e.id}`, true)
+-    mem.talked = cal.day
+-  }
++  // the person's own record (design.md §5.5): whom they have met is theirs, not the story's
++  if (!ctx.given) mem.talked = cal.day
+   return { text: fill(eng, e, pick.text, ctx), mood: pick.mood, key: pick.key }
+ }
+ 
+diff --git a/packages/engine/src/profession.ts b/packages/engine/src/profession.ts
+index e17ffbad..78440759 100644
+--- a/packages/engine/src/profession.ts
++++ b/packages/engine/src/profession.ts
+@@ -4,7 +4,7 @@
+ // be spent again. Shared branches are kept. The first time an actor takes up a profession, it
+ // is handed the profession's starter weapon.
+ 
+-import type { Entity, PropValue, SkillDef, Text } from './types.ts'
++import type { Entity, SkillDef, Text } from './types.ts'
+ import type { World } from './world.ts'
+ import { HUNGER_EVERY } from './hunger.ts'
+ import { skillTag, skillsOf } from './progression.ts'
+@@ -41,37 +41,35 @@ export function cannotChoose(w: World, e: Entity, def: ProfessionDef | undefined
+   return undefined
+ }
+ 
+-/** Undo the profession branch: every skill of any profession is unlearned and its points come back. */
++/** Undo the profession branch (in the actor's own outcome): every skill of any profession is unlearned and its points come back. */
+ export function refundProfessionSkills(w: World, e: Entity, skills: SkillDef[]): number {
+   const by = new Map(skills.map((s) => [s.id, s]))
+-  const props = (e.props ??= {})
+   let refunded = 0
+   for (const id of skillsOf(e)) {
+     const def = by.get(id)
+     if (!def?.profession) continue
+-    e.tags = (e.tags ?? []).filter((t) => t !== skillTag(id))
++    w.removeTag(e, skillTag(id))
+     refunded += def.cost ?? 1
+     for (const [key, delta] of Object.entries(def.grant ?? {})) {
+-      props[key] = w.num(e, key, key === 'hungerEvery' ? HUNGER_EVERY : 0) - delta
++      w.setProp(e, key, w.num(e, key, key === 'hungerEvery' ? HUNGER_EVERY : 0) - delta)
+       // a smaller pool: what was in it beyond the new top is gone
+-      if (key === 'maxHp') props.hp = Math.max(1, Math.min(w.num(e, 'hp'), w.num(e, 'maxHp', 1)))
+-      if (key === 'maxHunger') props.hunger = Math.min(w.num(e, 'hunger'), w.num(e, 'maxHunger'))
++      if (key === 'maxHp') w.setProp(e, 'hp', Math.max(1, Math.min(w.num(e, 'hp'), w.num(e, 'maxHp', 1))))
++      if (key === 'maxHunger') w.setProp(e, 'hunger', Math.min(w.num(e, 'hunger'), w.num(e, 'maxHunger')))
+     }
+   }
+-  props.skillPoints = Number(props.skillPoints ?? 0) + refunded
++  w.setProp(e, 'skillPoints', Number(e.props?.skillPoints ?? 0) + refunded)
+   // timed state of the old profession's talents goes with them
+   if (e.combat) for (const k of ['comboTarget', 'comboHits', 'comboTick', 'markTarget', 'markHits', 'spellHits', 'rampageStacks', 'rampageUntil', 'retaliateUntil', 'fleetUntil'] as const) delete e.combat[k]
+   return refunded
+ }
+ 
+-/** Take up a profession (the checks are the caller's: cannotChoose). Returns the points given back. */
++/** Take up a profession (in the actor's own outcome; the checks are the caller's: cannotChoose). Returns the points given back. */
+ export function chooseProfession(w: World, e: Entity, def: ProfessionDef, skills: SkillDef[]): number {
+   const refunded = refundProfessionSkills(w, e, skills)
+-  const props = (e.props ??= {}) as Record<string, PropValue>
+-  props.profession = def.id
++  w.setProp(e, 'profession', def.id)
+   // the starter weapon, once per profession
+-  if (def.weapon && !props[`kit.${def.id}`]) {
+-    props[`kit.${def.id}`] = true
++  if (def.weapon && !w.prop(e, `kit.${def.id}`)) {
++    w.setProp(e, `kit.${def.id}`, true)
+     w.create(def.weapon.type, { on: 'inside', holder: e.id }, structuredClone(def.weapon))
+   }
+   return refunded
+diff --git a/packages/engine/src/progression.ts b/packages/engine/src/progression.ts
+index 4838acf3..cad188db 100644
+--- a/packages/engine/src/progression.ts
++++ b/packages/engine/src/progression.ts
+@@ -10,20 +10,19 @@ import { HUNGER_EVERY } from './hunger.ts'
+ /** Experience needed to go from `level` to the next: 20, 40, 60 … */
+ export const xpToNext = (level: number): number => 20 * Math.max(1, level)
+ 
+-/** Add experience to an actor; returns how many levels it gained. */
++/** Add experience to an actor (in its own outcome: `gainXp`); returns how many levels it gained. */
+ export function gainXp(w: World, e: Entity, amount: number): number {
+-  const props = (e.props ??= {})
+-  let level = Math.max(1, Number(props.level ?? 1))
+-  let xp = Number(props.xp ?? 0) + Math.max(0, Math.round(amount))
++  let level = Math.max(1, Number(e.props?.level ?? 1))
++  let xp = Number(e.props?.xp ?? 0) + Math.max(0, Math.round(amount))
+   let gained = 0
+   while (xp >= xpToNext(level)) {
+     xp -= xpToNext(level)
+     level++
+     gained++
+   }
+-  props.xp = xp
+-  props.level = level
+-  if (gained) props.skillPoints = Number(props.skillPoints ?? 0) + gained
++  w.setProp(e, 'xp', xp)
++  w.setProp(e, 'level', level)
++  if (gained) w.setProp(e, 'skillPoints', Number(e.props?.skillPoints ?? 0) + gained)
+   return gained
+ }
+ 
+@@ -49,17 +48,16 @@ export function cannotLearn(e: Entity, def: SkillDef, profession = e.props?.prof
+   return undefined
+ }
+ 
+-/** Learn a skill: spend its points, add its grants, leave its tag. False if it cannot be learned. */
++/** Learn a skill (in its own outcome: an act of learning): spend its points, add its grants, leave its tag. False if it cannot be learned. */
+ export function learnSkill(w: World, e: Entity, def: SkillDef): boolean {
+   if (cannotLearn(e, def, w.prop(e, 'profession'))) return false
+-  const props = (e.props ??= {})
+-  props.skillPoints = Number(props.skillPoints ?? 0) - (def.cost ?? 1)
++  w.setProp(e, 'skillPoints', Number(e.props?.skillPoints ?? 0) - (def.cost ?? 1))
+   for (const [key, delta] of Object.entries(def.grant ?? {})) {
+-    props[key] = w.num(e, key, key === 'hungerEvery' ? HUNGER_EVERY : 0) + delta
++    w.setProp(e, key, w.num(e, key, key === 'hungerEvery' ? HUNGER_EVERY : 0) + delta)
+     // a bigger pool comes full by as much
+-    if (key === 'maxHp') props.hp = w.num(e, 'hp') + delta
+-    if (key === 'maxHunger') props.hunger = w.num(e, 'hunger', w.num(e, 'maxHunger')) + delta
++    if (key === 'maxHp') w.setProp(e, 'hp', w.num(e, 'hp') + delta)
++    if (key === 'maxHunger') w.setProp(e, 'hunger', w.num(e, 'hunger', w.num(e, 'maxHunger')) + delta)
+   }
+-  ;(e.tags ??= []).push(skillTag(def.id))
++  w.addTag(e, skillTag(def.id))
+   return true
+ }
+diff --git a/packages/engine/src/quests.ts b/packages/engine/src/quests.ts
+index fc584277..b45ca00e 100644
+--- a/packages/engine/src/quests.ts
++++ b/packages/engine/src/quests.ts
+@@ -1,10 +1,18 @@
+ // Quests (docs/quests.md): content lays out who gives what, what it asks and what it pays; the
+-// engine keeps the state in world facts and answers the player's word to a person.
++// story keeps the state in its facts (design.md §5.5: the story's facts belong to the story).
+ //
+ //   q.<id>              'active' | 'done'
++//   q.<id>.by           who took it on (their defeats count, they hand it in)
+ //   q.<id>.<goal>       a defeat goal's count, or 1 when a talk goal is met
+ //   q.<id>.day          the day a repeatable quest was last handed in
+ //
++// Every change is an outcome (design.md §5.13, A2–A3): a person spoken to (the `quest` primitive,
++// the person's own rule) tells the story there is business between them and the speaker; the
++// story's `quests` primitive settles it — and counts a defeat it is told of — writing only its
++// facts. What it pays goes as the world's other changes go: the reward is spawned into the
++// taker's bag, the taker is notified of its experience and stage (and answers itself), and what
++// was to be brought is taken by the giver.
++//
+ // A quest is `available` when its requirements hold and it is not active (a repeatable one: not
+ // handed in today), `ready` when every goal is met, and handed in to its giver (or `turnIn`).
+ // E on a person who has something for you does it: hand in what is ready, else take on what is
+@@ -13,7 +21,6 @@
+ 
+ import type { Engine } from './engine.ts'
+ import { cmp } from './rules.ts'
+-import { gainXp } from './progression.ts'
+ import type { Cmp, Entity, GameEvent, Id, PropValue, Text } from './types.ts'
+ 
+ export type QuestKind = 'main' | 'side' | 'repeat'
+@@ -73,19 +80,26 @@ export class Quests {
+     return this.eng.world
+   }
+ 
+-  private carried(type: string): Entity[] {
+-    const p = this.w.player
+-    return [p.held, ...(p.contents ?? [])].map((id) => this.w.get(id)).filter((e): e is Entity => !!e && e.type.startsWith(type) && !e.frozenBy)
++  private carried(type: string, by: Entity = this.w.player): Entity[] {
++    return [by.held, ...(by.contents ?? [])].map((id) => this.w.get(id)).filter((e): e is Entity => !!e && e.type.startsWith(type) && !e.frozenBy)
++  }
++
++  /** Who took a quest on (the player, for a save from before it was kept). */
++  private taker(q: QuestDef): Entity | undefined {
++    const by = this.w.fact(`q.${q.id}.by`)
++    return this.w.get(typeof by === 'string' ? by : this.w.state.player)
+   }
+ 
+-  /** How far a goal is: have / need. */
++  /** How far a goal is: have / need (what is carried, on the one who took it on). */
+   progress(q: QuestDef, g: QuestGoal): { have: number; need: number } {
+     const w = this.w
+     switch (g.kind) {
+       case 'defeat':
+         return { have: Math.min(g.count, Number(w.fact(`q.${q.id}.${g.id}`) ?? 0)), need: g.count }
+-      case 'carry':
+-        return { have: Math.min(g.count, this.carried(g.type).length), need: g.count }
++      case 'carry': {
++        const t = this.taker(q)
++        return { have: Math.min(g.count, t ? this.carried(g.type, t).length : 0), need: g.count }
++      }
+       case 'talk':
+         return { have: w.fact(`q.${q.id}.${g.id}`) ? 1 : 0, need: 1 }
+       case 'fact':
+@@ -93,13 +107,14 @@ export class Quests {
+     }
+   }
+ 
+-  status(q: QuestDef): QuestStatus {
++  /** Where a quest stands; whether it is open to `who` (by default the player, whose log and marks these are). */
++  status(q: QuestDef, who: Entity = this.w.player): QuestStatus {
+     const w = this.w
+     const state = w.fact(`q.${q.id}`)
+     if (state === 'active') return q.goals.every((g) => { const p = this.progress(q, g); return p.have >= p.need }) ? 'ready' : 'active'
+     if (state === 'done' && (q.kind !== 'repeat' || w.fact(`q.${q.id}.day`) === w.calendar().day)) return 'done'
+     const r = q.requires
+-    if (r?.level && w.num(w.player, 'level', 1) < r.level) return 'locked'
++    if (r?.level && w.num(who, 'level', 1) < r.level) return 'locked'
+     for (const [k, c] of Object.entries(r?.facts ?? {})) if (!cmp(w.fact(k) ?? 0, c)) return 'locked'
+     for (const id of r?.quests ?? []) if (w.fact(`q.${id}`) !== 'done') return 'locked'
+     return 'available'
+@@ -125,83 +140,101 @@ export class Quests {
+   }
+ 
+   /**
+-   * The player speaks to a person (the quest/talk rule). True if a quest answered: handed in,
+-   * taken on, or a talk goal met. Otherwise the person just talks.
++   * What a person spoken to has with the speaker: something to hand in, to take on, a talk goal
++   * (the story settles these), or only a word on how it goes. Read only: the person's own rule.
+    */
+-  talk(npc: Id): boolean {
++  business(npc: Id, who: Entity): 'story' | Text | undefined {
+     const w = this.w
++    for (const q of this.defs) {
++      const s = this.status(q, who)
++      if ((q.turnIn ?? q.giver) === npc && s === 'ready' && this.taker(q)?.id === who.id) return 'story'
++      if (q.giver === npc && s === 'available') return 'story'
++      if (s === 'active' && q.goals.some((g) => g.kind === 'talk' && g.npc === npc && !w.fact(`q.${q.id}.${g.id}`))) return 'story'
++    }
++    for (const q of this.defs) if (q.giver === npc && this.status(q, who) === 'active' && q.waiting) return q.waiting
++    return undefined
++  }
++
++  /**
++   * The story's `quests` primitive (its outcome, on a notice): a word between a giver (the
++   * source) and the one who spoke (the actor) — hand in what is ready, else take on what is
++   * offered, else meet a talk goal; or a defeat (the actor felled a thing of type `param type`).
++   */
++  settle(ev: GameEvent): void {
++    const w = this.w
++    const who = ev.roles.actor && 'e' in ev.roles.actor ? w.get(ev.roles.actor.e) : undefined
++    if (!who) return
++    if (ev.params?.what === 'defeat') return this.defeat(who, String(ev.params.type ?? ''))
++    const npc = ev.roles.source && 'e' in ev.roles.source ? ev.roles.source.e : undefined
++    if (!npc) return
+     const say = (text: Text) => w.fx.push({ t: 'say', who: npc, text })
+     // hand in what is ready
+     for (const q of this.defs)
+-      if ((q.turnIn ?? q.giver) === npc && this.status(q) === 'ready') {
+-        this.complete(q)
++      if ((q.turnIn ?? q.giver) === npc && this.status(q, who) === 'ready' && this.taker(q)?.id === who.id) {
++        this.complete(q, who, npc, ev)
+         say(q.done)
+-        return true
++        return
+       }
+     // take on what is offered
+     for (const q of this.defs)
+-      if (q.giver === npc && this.status(q) === 'available') {
++      if (q.giver === npc && this.status(q, who) === 'available') {
+         w.setFact(`q.${q.id}`, 'active')
++        w.setFact(`q.${q.id}.by`, who.id)
+         for (const g of q.goals) if (g.kind === 'defeat' || g.kind === 'talk') w.setFact(`q.${q.id}.${g.id}`, 0)
+         say(q.offer)
+         w.fx.push({ t: 'log', text: { en: `Quest taken: ${txt(q.title, 'en')}`, zh: `接受任务：${txt(q.title, 'zh')}` }, tone: 'good' })
+-        return true
++        return
+       }
+-    // a talk goal: someone the quest sent you to
++    // a talk goal: someone the quest sent them to
+     for (const q of this.defs) {
+-      if (this.status(q) !== 'active') continue
++      if (this.status(q, who) !== 'active') continue
+       for (const g of q.goals)
+         if (g.kind === 'talk' && g.npc === npc && !w.fact(`q.${q.id}.${g.id}`)) {
+           w.setFact(`q.${q.id}.${g.id}`, 1)
+           say(g.line)
+-          return true
++          return
+         }
+     }
+-    // the giver of a quest still under way says how it goes
+-    for (const q of this.defs)
+-      if (q.giver === npc && this.status(q) === 'active' && q.waiting) {
+-        say(q.waiting)
+-        return true
+-      }
+-    return false
+   }
+ 
+-  private complete(q: QuestDef): void {
++  /** The story's outcome: the facts change; the rest is sent (the giver takes, the taker is told) or spawned. */
++  private complete(q: QuestDef, who: Entity, npc: Id, ev: GameEvent): void {
+     const w = this.w
+-    const p = w.player
+-    // what was to be brought is handed over
+-    for (const g of q.goals) if (g.kind === 'carry' && g.consume) for (const e of this.carried(g.type).slice(0, g.count)) w.destroy(e)
++    const eng = this.eng
++    const depth = (ev.depth ?? 0) + 1
++    const send = (kind: 'impulse/taken' | 'impulse/notify', to: Id, params: Record<string, PropValue>, roles: GameEvent['roles'] = {}) =>
++      eng.queue({ kind, host: { e: to }, roles, params, cause: ev.cause, origin: ev.origin, depth })
++    // what was to be brought is taken by the giver (each thing moves itself into their bag)
++    for (const g of q.goals)
++      if (g.kind === 'carry' && g.consume) for (const e of this.carried(g.type, who).slice(0, g.count)) send('impulse/taken', e.id, { into: 'contents', quiet: true }, { other: { e: npc }, actor: { e: npc } })
+     w.setFact(`q.${q.id}`, 'done')
+     if (q.kind === 'repeat') w.setFact(`q.${q.id}.day`, w.calendar().day)
+     const r = q.reward
+     for (const [k, v] of Object.entries(r?.facts ?? {})) w.setFact(k, v)
+-    for (const [k, v] of Object.entries(r?.props ?? {})) (p.props ??= {})[k] = v
+-    for (const it of r?.items ?? []) for (let i = 0; i < it.count; i++) w.create(it.type, { on: 'inside', holder: p.id })
++    // the taker's stage and experience: they are told, and keep it themselves
++    for (const [what, value] of Object.entries(r?.props ?? {})) send('impulse/notify', who.id, { what, value }, { source: { e: npc } })
++    if (r?.xp) send('impulse/notify', who.id, { what: 'reward', xp: r.xp }, { source: { e: npc } })
++    // what it pays is spawned into their bag
++    for (const it of r?.items ?? [])
++      for (let i = 0; i < it.count; i++) {
++        const made = w.create(it.type, { on: 'inside', holder: who.id })
++        eng.touch({ e: made.id })
++      }
+     w.fx.push({ t: 'log', text: { en: `Quest complete: ${txt(q.title, 'en')}`, zh: `完成任务：${txt(q.title, 'zh')}` }, tone: 'good' })
+-    if (r?.xp) {
+-      const up = gainXp(w, p, r.xp)
+-      w.fx.push({ t: 'log', text: { en: `+${r.xp} XP`, zh: `+${r.xp} 经验` }, tone: 'good' })
+-      if (up) w.fx.push({ t: 'levelup', level: w.num(p, 'level', 1) })
+-    }
+-    this.eng.controls.sync()
+   }
+ 
+-  /** A creature fell: count it for the player's defeat goals. */
+-  onDefeat(ev: GameEvent): void {
++  /** The story's outcome: a thing of `type` felled by `who` counts for the defeat goals of the quests they took on. */
++  private defeat(who: Entity, type: string): void {
+     const w = this.w
+-    const by = ev.roles.actor
+-    const t = ev.host
+-    if (!by || !('e' in by) || by.e !== w.state.player || !t || !('e' in t)) return
+-    const victim = w.get(t.e)
+-    const at = victim && w.posOf(victim)
+-    if (!victim || !at) return
++    const at = w.posOf(who)
++    if (!type || !at) return
+     for (const q of this.defs) {
+-      if (this.status(q) !== 'active') continue
++      if (this.status(q, who) !== 'active' || this.taker(q)?.id !== who.id) continue
+       for (const g of q.goals)
+-        if (g.kind === 'defeat' && victim.type.startsWith(g.type) && (!g.map || g.map === at.map)) {
++        if (g.kind === 'defeat' && type.startsWith(g.type) && (!g.map || g.map === at.map)) {
+           const key = `q.${q.id}.${g.id}`
+           const n = Number(w.fact(key) ?? 0)
+-          if (n < g.count) w.write(() => w.setFact(key, n + 1))
++          if (n < g.count) w.setFact(key, n + 1)
+         }
+     }
+   }
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index f3dc3762..ab0b01d6 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -46,9 +46,8 @@ export function buildSandbox(sc: Scenario, ontology: Ontology, lib: RuleLibrary)
+     spawn: { map: SANDBOX_MAP, x: 0, y: 0 },
+   }
+   const eng = new Engine(state, structuredClone(ontology), lib)
+-  const w = eng.world
+   eng.ensureResidents()
+-  w.write(() => fill(eng, sc, player))
++  eng.author(() => fill(eng, sc, player))
+   eng.seedRelations(SANDBOX_MAP)
+   return eng
+ }
+diff --git a/packages/engine/src/scenes.ts b/packages/engine/src/scenes.ts
+index 25a1684e..3d40382d 100644
+--- a/packages/engine/src/scenes.ts
++++ b/packages/engine/src/scenes.ts
+@@ -6,7 +6,7 @@
+ // topics, through story-hosted effects — and sends the rest as impulses that their receivers answer
+ // themselves: a push to the place an actor must go, a notice of the player's stage.
+ 
+-import { STORY, type Engine } from './engine.ts'
++import type { Engine } from './engine.ts'
+ import { astar } from './path.ts'
+ import { DIRS } from './types.ts'
+ import { cmp } from './rules.ts'
+@@ -45,9 +45,7 @@ export class Scenes {
+ 
+   /** Run effects as the story (its facts, topics, what it gives), with a target for its spawns and notices. */
+   private story(effects: Effect[], target?: Ref): void {
+-    const eng = this.eng
+-    if (!eng.world.get(STORY)) eng.ensureResidents()
+-    eng.run(effects, { kind: 'time/period', host: { e: STORY }, roles: target ? { target } : {}, params: {}, origin: 'world' }, 'scene')
++    this.eng.script(effects, target ? { target } : {}, 'scene')
+   }
+ 
+   /** Is a scene's place and moment now? */
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 92d3c430..9e42c903 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -72,6 +72,8 @@ export interface StatusDef {
+   immobilize?: boolean
+   /** Multiplier on movement delay while held (e.g. dream mist slows any actor). */
+   moveDelay?: number
++  /** Ticks between the status's time/period events (default 5): a bleed pulses once a second. */
++  every?: number
+   /** Render hint for the client overlay. */
+   overlay?: string
+ }
+@@ -153,6 +155,8 @@ export interface Entity {
+   props?: Record<string, PropValue>
+   /** status id -> expiry tick (Infinity-like = -1 means no expiry) */
+   statuses?: Record<string, number>
++  /** status id -> who gave it (the actor of the outcome that set it): its time events name them. */
++  statusBy?: Record<string, Id>
+   place: Place
+   facing?: Dir
+   /** Actors: current hp etc. live in props (hp, maxHp, atk, def, speed). */
+@@ -164,9 +168,13 @@ export interface Entity {
+   npc?: NpcData
+   /** Creatures: combat behaviour. */
+   ai?: AiData
+-  /** Deterministic, saved combat talent state; any actor may carry it. */
++  /**
++   * The actor's memory of its own blows and steps (combos, chains, windows its talents open):
++   * written only by its own act-making (combat.ts) and its own outcomes, never read by rules —
++   * like a cooldown. Anything others see (health, a bleed) is a prop or a status.
++   */
+   combat?: CombatState
+-  /** Data-driven encounter state, including locked telegraphs; survives saves. */
++  /** An encounter's behaviour memory (its telegraph, its animation); its blows are acts. */
+   boss?: BossState
+   /** Set while an undefined outcome involving this entity awaits a patch (design.md §5.11). */
+   frozenBy?: string
+@@ -254,12 +262,8 @@ export interface CombatState {
+   /** Damage: Momentum — hits landed in a chain, and when the last one was. */
+   chain?: number
+   chainTick?: number
+-  /** Damage: Hemorrhage — bleeding until this tick, from whom. */
+-  bleedUntil?: number
+-  bleedBy?: Id
+-  /** Survival: Adrenaline — when it last came (once a minute), and how long it lasts. */
++  /** Survival: Adrenaline — when it last came (once a minute; the rush itself is a status). */
+   adrenalineTick?: number
+-  adrenalineUntil?: number
+ }
+ 
+ export interface ScheduleEntry {
+@@ -531,6 +535,7 @@ export interface Portal {
+ export interface TileState {
+   terrain?: string // override
+   statuses?: Record<string, number>
++  statusBy?: Record<string, Id>
+ }
+ 
+ export interface WorldState {
+@@ -548,10 +553,8 @@ export interface WorldState {
+   counter: number // id allocator
+   /** Where the player respawns. */
+   spawn: Pos
+-  /** World facts (docs/game-design.md §8.1): `hearth.stage`, `bridge.east.fixed`, `met.npc.maren` … */
++  /** World facts (docs/game-design.md §8.1): `hearth.stage`, `bridge.east.fixed` … (the story's: only its rules change them) */
+   facts?: Record<string, PropValue>
+-  /** The latest beat that fired (companion.ts): what a companion repeats when spoken to. */
+-  lastBeat?: string
+   topics?: Topic[]
+   /** What each person remembers about the player. */
+   memory?: Record<Id, NpcMemory>
+@@ -596,7 +599,7 @@ export interface Plan {
+ // ------------------------------------------------------------------ events (design.md §5.7)
+ 
+ /** What an actor does: the inputs, and the behaviour of people and creatures (the same acts). */
+-export type Verb = 'use' | 'put' | 'take' | 'hands' | 'move' | 'craft'
++export type Verb = 'use' | 'put' | 'take' | 'hands' | 'move' | 'craft' | 'learn'
+ 
+ /** A reference to anything that can host or fill an event role: an entity or a map tile. */
+ export type Ref = { e: Id } | { tile: Pos }
+@@ -612,6 +615,7 @@ export const EVENT_KINDS = [
+   'act/hands',
+   'act/move',
+   'act/craft',
++  'act/learn',
+   'impulse/strike',
+   'impulse/element',
+   'impulse/coat',
+@@ -784,8 +788,16 @@ export type Effect =
+   | { op: 'setFact'; key: string; value: PropValue }
+   | { op: 'addFact'; key: string; delta: number }
+   | { op: 'topic'; id: string; days?: number }
+-  /** The player speaks to the host (a person) about quests (quests.ts): hand in, take on, a talk goal; else nothing. */
++  /** The host (a person) is spoken to about quests: its business with the speaker goes to the story; else it says its line. */
+   | { op: 'quest' }
++  /** The story's: a quest's business (a word with its giver, a defeat) is settled (quests.ts). */
++  | { op: 'quests' }
++  /** The world's: a creature of a weighted type appears out of sight around the player (nightfall). */
++  | { op: 'appear'; types: Record<string, number>; ring: [number, number]; cap: number; tag: string }
++  /** The host learns: the skill (param skill) or the profession (param profession) its act names. */
++  | { op: 'learn' }
++  /** The host's encounter skill lands on the cells its act telegraphed (bosses.ts). */
++  | { op: 'release' }
+   /** Open one of the player's panels (the profession trainer's: 'profession'). */
+   | { op: 'panel'; panel: string }
+   | { op: 'scene'; id: string }
+@@ -793,7 +805,7 @@ export type Effect =
+   | { op: 'forage' }
+   | { op: 'lightning'; power: number }
+   /** Send an impulse: `item` names the thing it carries (given, put, taken), `other` the role it names as the other side. */
+-  | { op: 'emit'; impulse: Impulse; to: EmitTo; params?: Record<string, PropValue | Amount>; item?: RoleName; other?: RoleName; chance?: number; filter?: Selector }
++  | { op: 'emit'; impulse: Impulse; to: EmitTo; params?: Record<string, PropValue | Amount | { typeOf: RoleName }>; item?: RoleName; other?: RoleName; chance?: number; filter?: Selector }
+   /** Get out of where one cannot be (water closing over the ice): to the nearest free tile. */
+   | { op: 'ashore' }
+   /** The story's: an invariant's authored fallback (the default of a `broken` outcome). */
+diff --git a/packages/engine/src/waypoints.ts b/packages/engine/src/waypoints.ts
+index eab0ab4c..2197a0a7 100644
+--- a/packages/engine/src/waypoints.ts
++++ b/packages/engine/src/waypoints.ts
+@@ -15,7 +15,7 @@ export function waypoints(eng: Engine): { e: Entity; attuned: boolean }[] {
+     .map((e) => ({ e, attuned: w.hasStatus({ e: e.id }, 'attuned') }))
+ }
+ 
+-/** Take the player to an attuned stone: the free tile below it (or the nearest). */
++/** Take the player to an attuned stone: an act of moving to the free tile below it (or the nearest). */
+ export function travelToWaypoint(eng: Engine, id: Id): boolean {
+   const w = eng.world
+   const p = w.player
+@@ -23,8 +23,11 @@ export function travelToWaypoint(eng: Engine, id: Id): boolean {
+   if (!stone || stone.type !== WAYPOINT_TYPE || stone.place.on !== 'tile' || !w.hasStatus({ e: id }, 'attuned')) return false
+   if (eng.busy(p) || w.state.scene || w.state.question) return false
+   const { map, x, y } = stone.place
+-  w.fx.push({ t: 'vfx', fx: 'poof', ...w.posOf(p)! })
+-  eng.travel(p, { map, x, y: y + 1 })
++  const from = w.posOf(p)!
++  eng.act('move', p.id, { e: p.id }, { instrument: null, params: { map, x, y: y + 1 } })
++  const to = w.posOf(p)
++  if (!eng.pendingTransition && to?.map === from.map && to.x === from.x && to.y === from.y) return false
++  w.fx.push({ t: 'vfx', fx: 'poof', ...from })
+   p.facing = 'up'
+   return true
+ }
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 37e3491e..8c1f7640 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -48,6 +48,16 @@ export function baseCovers(ex: number, ey: number, [w, d]: [number, number], x:
+ /** How many recent lines a request carries as context. */
+ export const RECENT_LINES = 6
+ 
++/**
++ * The right to change the world: whoever holds it runs `f` as a change of state — as the outcome
++ * of `host` (it writes only that host, design.md §5.13, A3), or with no host (the clock, loading,
++ * the input's posture, the author).
++ */
++export type Writer = <T>(f: () => T, host?: Ref) => T
++
++/** A change of state outside an outcome (A2), or beyond its host (A3): a bug in the code, never a rule's failure. */
++export class WriteError extends Error {}
++
+ export class World {
+   state: WorldState
+   onto: OntologyIndex
+@@ -56,22 +66,61 @@ export class World {
+   /** The last lines logged or said, kept past the drain of `fx` (a request's recent context). */
+   recent: Text[] = []
+   /**
+-   * Who may change the state now (design.md §5.13, A2): outcomes, the clock, loading, and the
+-   * actor's own posture (what is in the hand, which way it faces). Anything else throws.
++   * The state changes only through its one writer (design.md §5.13, A2). The engine claims it
++   * when it is made and lends it to outcomes (the effect runner), the clock (a status running
++   * out), loading, and the input's own posture (what is in the hand). No other code holds it, so a
++   * change anywhere else throws — always, not only in tests.
+    */
+   private writers = 0
+-  write<T>(f: () => T): T {
+-    this.writers++
+-    try {
+-      return f()
+-    } finally {
+-      this.writers--
++  private granted = false
++  /**
++   * The host of the outcome being run (design.md §5.13, A3): its writes reach only the host, what
++   * the host holds, and what the outcome makes; the world's facts only when the host is the story
++   * or the world. None while the clock, loading, the input's posture or the author write.
++   */
++  private scope: { host: Ref; made: Set<Id> } | undefined
++  grant(): Writer {
++    if (this.granted) throw new Error("the world's writer is already held (design.md §5.13, A2)")
++    this.granted = true
++    return <T>(f: () => T, host?: Ref): T => {
++      const outer = this.scope
++      this.writers++
++      this.scope = host ? { host, made: new Set() } : undefined
++      try {
++        return f()
++      } finally {
++        this.writers--
++        this.scope = outer
++      }
+     }
+   }
+-  /** Strict mode (tests): a change outside an outcome, the clock or loading is a bug. */
+-  strict = false
+-  private guard(what: string): void {
+-    if (this.strict && this.writers <= 0) throw new Error(`${what} outside an outcome (design.md §5.13, A2)`)
++  private guard(what: string, target?: Entity | Ref | 'fact'): void {
++    if (this.writers <= 0) throw new WriteError(`${what} outside an outcome (design.md §5.13, A2)`)
++    const s = this.scope
++    if (!s || target === undefined || this.reaches(s, target)) return
++    const name = (r: Ref) => ('e' in r ? r.e : `${r.tile.map}:${r.tile.x},${r.tile.y}`)
++    const of = target === 'fact' ? 'a fact' : name('id' in target ? { e: target.id } : target)
++    throw new WriteError(`${what} of ${of} in an outcome of ${name(s.host)}: an outcome writes only its host (design.md §5.13, A3)`)
++  }
++  /** Whether an outcome of `s.host` may write `target`: itself, what it holds, what it made; facts if it is a resident. */
++  private reaches(s: { host: Ref; made: Set<Id> }, target: Entity | Ref | 'fact'): boolean {
++    const h = s.host
++    if (target === 'fact') return 'e' in h && !!this.get(h.e) && this.kindOf(this.get(h.e)!) === 'resident'
++    if ('tile' in target) return 'tile' in h && h.tile.map === target.tile.map && h.tile.x === target.tile.x && h.tile.y === target.tile.y
++    if (!('e' in h)) return false
++    let e: Entity | undefined = 'id' in target ? target : this.get(target.e)
++    if (!e) return true
++    if (s.made.has(e.id)) return true
++    // the host itself, or something in its hand or its contents (at any depth)
++    for (let i = 0; e && i < 32; i++) {
++      if (e.id === h.e) return true
++      e = e.place.on === 'inside' || e.place.on === 'hand' ? this.get(e.place.holder) : undefined
++    }
++    return false
++  }
++  /** The author's hand (the engine's `author`, installed by it): tests, world building, the dev console — never game code. */
++  author: Writer = () => {
++    throw new Error('no engine holds this world: nobody may write it')
+   }
+ 
+   private onTile = new Map<string, Set<Id>>() // tileKey -> entity ids on that tile
+@@ -224,7 +273,7 @@ export class World {
+   }
+ 
+   setTerrain(map: string, x: number, y: number, terrain: string): void {
+-    this.guard('setTerrain')
++    this.guard('setTerrain', { tile: { map, x, y } })
+     const base = this.state.maps[map]?.terrain[y * (this.state.maps[map]?.width ?? 0) + x]
+     const t = this.tileState(map, x, y, true)!
+     if (terrain === base) delete t.terrain
+@@ -375,10 +424,30 @@ export class World {
+     return (e.tags?.includes(tag) ?? false) || this.onto.resolve(e.type).tags.includes(tag)
+   }
+ 
++  /** A thing's own prop changes (the engine's `setProp` adds the threshold events). */
++  setProp(e: Entity, key: string, value: PropValue | undefined): void {
++    this.guard('setProp', e)
++    if (value === undefined) {
++      if (e.props) delete e.props[key]
++    } else (e.props ??= {})[key] = value
++  }
++
++  addTag(e: Entity, tag: string): void {
++    this.guard('addTag', e)
++    if (!e.tags?.includes(tag)) (e.tags ??= []).push(tag)
++  }
++
++  removeTag(e: Entity, tag: string): void {
++    this.guard('removeTag', e)
++    if (e.tags?.includes(tag)) e.tags = e.tags.filter((t) => t !== tag)
++  }
++
+   // ---------------------------------------------------------------- entity lifecycle
+ 
+   add(e: Entity): Entity {
+     this.guard('add')
++    // what an outcome makes is its own to shape
++    this.scope?.made.add(e.id)
+     this.state.entities[e.id] = e
+     this.indexAdd(e)
+     if (e.place.on === 'inside' || e.place.on === 'hand') this.attach(e)
+@@ -416,7 +485,7 @@ export class World {
+ 
+   /** Move an entity to a new place, keeping all indices and holder links consistent. */
+   place(e: Entity, to: Place): void {
+-    this.guard('place')
++    this.guard('place', e)
+     this.detach(e)
+     e.place = to
+     if (to.on === 'tile') this.indexAdd(e)
+@@ -434,14 +503,14 @@ export class World {
+ 
+   /** Change an entity's type, re-indexing the cells it covers (a new type may have another footprint). */
+   transform(e: Entity, type: string): void {
+-    this.guard('transform')
++    this.guard('transform', e)
+     this.indexRemove(e)
+     e.type = type
+     this.indexAdd(e)
+   }
+ 
+   destroy(e: Entity): void {
+-    this.guard('destroy')
++    this.guard('destroy', e)
+     for (const c of [...(e.contents ?? [])]) {
+       const child = this.get(c)
+       if (child) this.destroy(child)
+@@ -467,32 +536,51 @@ export class World {
+     return this.statusesOf(ref)?.[status] !== undefined
+   }
+ 
+-  /** Returns true when the status was newly applied (callers emit the `status` event). */
+-  setStatus(ref: Ref, status: string, expiry: number): boolean {
+-    this.guard('setStatus')
+-    let bag: Record<string, number>
++  /** Who gave a thing a status it holds (the actor of the outcome that set it), if anyone. */
++  statusBy(ref: Ref, status: string): Id | undefined {
++    const by = 'tile' in ref ? this.tileState(ref.tile.map, ref.tile.x, ref.tile.y)?.statusBy : this.get(ref.e)?.statusBy
++    return by?.[status]
++  }
++
++  /**
++   * Returns true when the status was newly applied (callers emit the `status` event). `by`: who
++   * gave it — its later time events carry them as their actor (a bleed or a fire one set).
++   */
++  setStatus(ref: Ref, status: string, expiry: number, by?: Id): boolean {
++    this.guard('setStatus', ref)
++    let holder: { statuses?: Record<string, number>; statusBy?: Record<string, Id> }
+     let key: string
+     if ('tile' in ref) {
+-      const t = this.tileState(ref.tile.map, ref.tile.x, ref.tile.y, true)!
+-      bag = t.statuses ??= {}
++      holder = this.tileState(ref.tile.map, ref.tile.x, ref.tile.y, true)!
+       key = 't|' + tileKey(ref.tile.map, ref.tile.x, ref.tile.y)
+     } else {
+       const e = this.get(ref.e)
+       if (!e) return false
+-      bag = e.statuses ??= {}
++      holder = e
+       key = e.id
+     }
++    const bag = (holder.statuses ??= {})
+     const fresh = !(status in bag)
+     bag[status] = expiry
++    if (by) (holder.statusBy ??= {})[status] = by
++    else if (holder.statusBy) {
++      delete holder.statusBy[status]
++      if (!Object.keys(holder.statusBy).length) delete holder.statusBy
++    }
+     this.statusful.add(key)
+     return fresh
+   }
+ 
+   clearStatus(ref: Ref, status: string): boolean {
+-    this.guard('clearStatus')
++    this.guard('clearStatus', ref)
+     const bag = this.statusesOf(ref)
+     if (!bag || !(status in bag)) return false
+     delete bag[status]
++    const holder = 'tile' in ref ? this.tileState(ref.tile.map, ref.tile.x, ref.tile.y) : this.get(ref.e)
++    if (holder?.statusBy) {
++      delete holder.statusBy[status]
++      if (!Object.keys(holder.statusBy).length) delete holder.statusBy
++    }
+     if (!Object.keys(bag).length) {
+       if ('tile' in ref) {
+         this.statusful.delete('t|' + tileKey(ref.tile.map, ref.tile.x, ref.tile.y))
+@@ -534,7 +622,7 @@ export class World {
+   }
+ 
+   setFact(key: string, value: PropValue): void {
+-    this.guard('setFact')
++    this.guard('setFact', 'fact')
+     ;(this.state.facts ??= {})[key] = value
+   }
+ }
+diff --git a/packages/tools/src/ford-live.ts b/packages/tools/src/ford-live.ts
+index da2c5c96..4aa9e24f 100644
+--- a/packages/tools/src/ford-live.ts
++++ b/packages/tools/src/ford-live.ts
+@@ -42,20 +42,19 @@ function fresh(): Ford {
+   }
+   const eng = game.engine
+   const w = eng.world
+-  w.write(() => {
++  eng.author(() => {
+     w.setFact('seen.arrival', true)
+     w.player.props!.quest = 1
+     w.create('item/food/bread', { on: 'inside', holder: 'player' })
+     eng.controls.sync()
+   })
+-  w.strict = true
+   return { game, eng }
+ }
+ const W = (f: Ford) => f.eng.world
+ const ofType = (f: Ford, type: string) => Object.values(W(f).state.entities).find((e) => e.type === type)!
+-const stand = (f: Ford, x: number, y: number, facing: Entity['facing'] = 'up') => W(f).write(() => (W(f).place(W(f).player, { on: 'tile', map: 'ford', x, y }), (W(f).player.facing = facing)))
++const stand = (f: Ford, x: number, y: number, facing: Entity['facing'] = 'up') => f.eng.author(() => (W(f).place(W(f).player, { on: 'tile', map: 'ford', x, y }), (W(f).player.facing = facing)))
+ function hold(f: Ford, e: Entity): void {
+-  W(f).write(() => W(f).place(e, { on: 'inside', holder: 'player' }))
++  f.eng.author(() => W(f).place(e, { on: 'inside', holder: 'player' }))
+   f.eng.controls.sync()
+   f.eng.controls.select(W(f).player.slots!.indexOf(f.eng.controls.key(e)))
+ }
+@@ -120,7 +119,7 @@ const SCENARIOS: { name: string; act: (f: Ford) => void }[] = [
+     act: (f) => {
+       const slime = W(f).get('ford.fire_slime')!
+       stand(f, ...STAND.road, 'right')
+-      W(f).write(() => W(f).place(slime, { on: 'tile', map: 'ford', x: STAND.road[0] + 1, y: STAND.road[1] }))
++      f.eng.author(() => W(f).place(slime, { on: 'tile', map: 'ford', x: STAND.road[0] + 1, y: STAND.road[1] }))
+       hold(f, ofType(f, 'item/tool/rope'))
+       run(f, 'put', STAND.road[0] + 1, STAND.road[1])
+     },
+@@ -130,7 +129,7 @@ const SCENARIOS: { name: string; act: (f: Ford) => void }[] = [
+     act: (f) => {
+       W(f).state.tick = tickAt(2, 17.8)
+       const fire = W(f).get('ford.campfire')!
+-      W(f).write(() => {
++      f.eng.author(() => {
+         W(f).clearStatus({ e: fire.id }, 'lit')
+         W(f).setStatus({ e: fire.id }, 'wet', W(f).state.tick + 4000)
+       })
+@@ -142,7 +141,7 @@ const SCENARIOS: { name: string; act: (f: Ford) => void }[] = [
+     name: 'the rope burns (broken)',
+     act: (f) => {
+       const rope = ofType(f, 'item/tool/rope')
+-      W(f).write(() => W(f).place(rope, { on: 'tile', map: 'ford', x: STAND.road[0], y: STAND.road[1] }))
++      f.eng.author(() => W(f).place(rope, { on: 'tile', map: 'ford', x: STAND.road[0], y: STAND.road[1] }))
+       f.eng.queue({ kind: 'impulse/element', host: { e: rope.id }, roles: {}, params: { element: 'fire', power: 2 }, origin: 'world' })
+       ticks(f, 300, () => f.game.mods.records.length > 0)
+     },

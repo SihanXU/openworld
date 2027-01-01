@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "item/vessel/bucket/milk",
+   "target": "fixture/light/campfire#lit",
+   "verb": "use",
+   "rule": "ranch/cheese",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/vessel/bucket/milk",
+   "target": "fixture/light/brazier#lit",
+   "verb": "use",
+   "rule": "ranch/cheese",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/vessel/bucket/milk",
+   "target": "fixture/light/fireplace#lit",
+   "verb": "use",
+   "rule": "ranch/cheese",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "ranch/cheese"
+}

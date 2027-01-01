@@ -1,0 +1,476 @@
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index b5e01cf9..465107f9 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -30,6 +30,7 @@ import {
+   type WorldIndex,
+   type Engine,
+   type PlacementPreview,
++  restoreLibrary,
+ } from '@lsw/engine'
+ import { BASE_RULES, BOSS_LAYOUT, COMPANION_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, PROLOGUE_DONE, RECIPE_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateCompanion, migrateFirstlight, wildChunkFor, type RawChunk } from '@lsw/content'
+ import type { Atlas, AtlasMap, FromWorker, LibraryView, RecordView, SaveSummary, Tile, ToWorker } from './protocol.ts'
+@@ -178,7 +179,7 @@ function maybePrefetch(): void {
+   const request = buildRequest(eng, probe.ev, probe.res, `pre-${eng.world.state.tick.toString(36)}`)
+   resolveRemote(request)
+     .then((patch) => {
+-      if (patch && game) game.mods.submit(undefined, patch)
++      if (patch && game) game.mods.submit(undefined, patch, request.scenario)
+     })
+     .catch(() => undefined)
+     .finally(() => (prefetching = false))
+@@ -194,7 +195,7 @@ async function syncLibrary(): Promise<void> {
+     for (const e of log.entries) {
+       if ('remove' in e) {
+         if (lib.rules.get(e.remove)?.source?.origin === 'patch') lib.remove(e.remove)
+-      } else game.mods.submit(undefined, e.patch)
++      } else game.mods.submit(undefined, e.patch, e.scenario)
+     }
+     modderSeq = log.seq
+     if (lib.version !== before) sendRecords()
+@@ -203,16 +204,9 @@ async function syncLibrary(): Promise<void> {
+   }
+ }
+ 
+-/** Base rules are always fresh from content; patches (and their types/statuses) persist. */
+-function libraryFrom(saved?: LibraryData): RuleLibrary {
+-  const lib = new RuleLibrary([...BASE_RULES, ...STORY_RULES])
+-  if (!saved) return lib
+-  for (const t of saved.types ?? []) lib.addType(t, 'restored')
+-  for (const s of saved.statuses ?? []) lib.addStatus(s, 'restored')
+-  for (const r of saved.rules ?? []) if (r.source?.origin === 'patch' && !lib.rules.has(r.id)) lib.add(r, r.source.at ?? 'restored')
+-  lib.log = [...(saved.log ?? [])]
+-  lib.version = Math.max(lib.version, saved.version ?? 0)
+-  return lib
++/** Base rules are always fresh from content; patches (and their types/statuses) persist, each validated again (engine `restoreLibrary`). */
++function libraryFrom(saved: LibraryData | undefined, protectedFacts: string[] = []): RuleLibrary {
++  return restoreLibrary([...BASE_RULES, ...STORY_RULES], saved, ontology, protectedFacts, (id, why) => console.warn(`[library] a saved patch rule is not restored: ${id}: ${why}`))
+ }
+ 
+ async function fetchJson<T>(path: string): Promise<T> {
+@@ -397,7 +391,7 @@ function loop(): void {
+ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Promise<void> {
+   base = init.base
+   index = await fetchJson<WorldIndex>('index.json')
+-  const lib = libraryFrom(init.library ?? init.save?.library)
++  const lib = libraryFrom(init.library ?? init.save?.library, index.protectedFacts)
+   const compatible = init.save?.world === index.version
+   if (init.save && !fresh && compatible) {
+     game = Game.load(init.save, index, ontology, lib)
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index acbd7b41..02cd3746 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -11,7 +11,7 @@ import type { Engine, Resolution, UndefinedSink } from './engine.ts'
+ import { STORY, textOf } from './engine.ts'
+ import { OntologyIndex, isA, withTerrainTypes } from './ontology.ts'
+ import { deriveRecipes } from './recipes.ts'
+-import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf } from './rules.ts'
++import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf, type LibraryData } from './rules.ts'
+ import { REPEAT_TIMES, buildSandbox, checkExpectations, endlessYield, replay, scenarioEvent } from './sandbox.ts'
+ import type { Cmp, Cond, Effect, EmitTo, GameEvent, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
+ import { RECENT_LINES, type View } from './world.ts'
+@@ -282,7 +282,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+     primitives: { _shape: 'Each effect is ONE flat object naming its op: {"op": "spawn", "type": "item/tool/rope", "at": "target"} — never {"spawn": {…}}. Below, `name {args}` lists the fields beside op.', ...PRIMITIVES, _roles: 'RoleRef = host | actor | target | instrument | other | item | source | tileOf:<role>', _amount: 'Amount = number | {param, mul?, add?} | {prop, of: role, mul?, add?}' },
+     expectations: [
+       '{key, hasStatus} {key, lacksStatus} {key, isType} {key, destroyed:true} {key, exists:true}',
+-      '{key, propGt:[k,n]} {key, propLt:[k,n]} {tile:[x,y], terrain} {tile:[x,y], hasStatus} {spawned:type}',
++      '{key, propGt:[k,n]} {key, propLt:[k,n]} {tile:[x,y], terrain} {tile:[x,y], hasStatus} {spawned:type} {resolvedBy:ruleId} (the event was answered by that rule)',
+       'Scenario: {terrain?: string[][], entities:[{key,type,x,y,z?,tags?,statuses?,props?,heldBy?,inside?}], cells?:[{x,y,z?,space?,type?,statuses?,props?}], residents?:{story?:props,world?:props}, event:{kind?, host?, actor?, target?, instrument?, other?, item?, source?, params?}, ticks?} — roles reference entity keys or "tile:x,y[,z][:floor|soil|volume]" (a cell top or a specific space); kind defaults to act/use, host to the instrument (or the actor)',
+     ],
+     ontology: {
+@@ -303,7 +303,54 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+ const WINDOW = 3 // tiles around the host in the scenario (7x7)
+ const TIMEOUT_TICKS = 100 // 10 s: then the default (the record stays patchable)
+ 
+-/** The class of an event, instances aside: the hole, the kind, the host's type, the branching params, the other roles' types. */
++/**
++ * A library as a save kept it: the base rules fresh from content, then the patches' types and
++ * statuses, then each patch rule validated again as it comes back (a save is a file: what it holds
++ * is checked like anything sent). A rule that no longer holds is left out and reported.
++ */
++export function restoreLibrary(base: Rule[], saved: LibraryData | undefined, ontology: Ontology, protectedFacts: string[] = [], dropped?: (id: string, why: string) => void): RuleLibrary {
++  const lib = new RuleLibrary(base)
++  if (!saved) return lib
++  for (const t of saved.types ?? []) lib.addType(t, 'restored')
++  for (const s of saved.statuses ?? []) lib.addStatus(s, 'restored')
++  for (const r of saved.rules ?? []) {
++    if (r.source?.origin !== 'patch' || lib.rules.has(r.id)) continue
++    const res = validatePatch({ artifacts: [{ kind: 'rule', rule: r }] }, { ontology, library: lib, world: r.source.trigger === 'world', protectedFacts })
++    if (res.ok) lib.add(r, r.source.at ?? 'restored')
++    else dropped?.(r.id, res.errors[0])
++  }
++  lib.log = [...(saved.log ?? [])]
++  lib.version = Math.max(lib.version, saved.version ?? 0)
++  return lib
++}
++
++/** The params whose value branches an outcome: they are part of an outcome's class. */
++export const BRANCHING_PARAMS = ['verb', 'element', 'edge', 'how', 'status', 'name', 'act', 'owner', 'activity', 'invariant', 'what', 'substance', 'which', 'into']
++
++/** A hole as a key: its rule, and the branch that reached it. */
++export const holeKey = (rule: string, path: string[]): string => `${rule}${path.length ? '#' + path.join('&') : ''}`
++
++/**
++ * The class of an undefined outcome, instances aside (one question per hole and class): the hole,
++ * the kind, the host's type, the other roles' types (`self` when it is the host), the branching
++ * params. The one definition: the client's port and the modder service both key by it.
++ */
++export function classKey(c: { hole: string; kind: string; host: string; roles: [string, string][]; params?: Record<string, unknown> }): string {
++  // (the actor and the source are who did it, not what it is; the residents are in every event)
++  const roles = c.roles
++    .filter(([k, t]) => k !== 'actor' && k !== 'source' && !t.startsWith('resident'))
++    .map(([k, t]) => `${k}=${t}`)
++    .sort()
++    .join(',')
++  const params = Object.entries(c.params ?? {})
++    .filter(([k]) => BRANCHING_PARAMS.includes(k))
++    .map(([k, v]) => `${k}=${v}`)
++    .sort()
++    .join(',')
++  return `${c.hole}|${c.kind}|${c.host}|${roles}|${params}`
++}
++
++/** The class of an event, instances aside (classKey). */
+ export function signatureOf(eng: Engine, ev: GameEvent, res?: Resolution): string {
+   const w = eng.world
+   const kind = (r: Ref | undefined): string => {
+@@ -313,18 +360,13 @@ export function signatureOf(eng: Engine, ev: GameEvent, res?: Resolution): strin
+     return e.type
+   }
+   const same = (r: Ref | undefined) => !!r && 'e' in r && 'e' in ev.host && r.e === ev.host.e
+-  const roles = Object.entries(ev.roles)
+-    .filter(([k]) => k !== 'actor' && k !== 'source')
+-    .map(([k, r]) => `${k}=${same(r) ? 'self' : kind(r)}`)
+-    .sort()
+-    .join(',')
+-  const params = Object.entries(ev.params ?? {})
+-    .filter(([k]) => ['verb', 'element', 'edge', 'how', 'status', 'name', 'act', 'owner', 'activity', 'invariant', 'what', 'substance', 'which', 'into'].includes(k))
+-    .map(([k, v]) => `${k}=${v}`)
+-    .sort()
+-    .join(',')
+-  const hole = res?.hole ? `${res.hole.rule.id}${res.hole.path.length ? '#' + res.hole.path.join('&') : ''}` : '?'
+-  return `${hole}|${ev.kind}|${kind(ev.host)}|${roles}|${params}`
++  return classKey({
++    hole: res?.hole ? holeKey(res.hole.rule.id, res.hole.path) : '?',
++    kind: ev.kind,
++    host: kind(ev.host),
++    roles: Object.entries(ev.roles).map(([k, r]) => [k, same(r) ? 'self' : kind(r)]),
++    params: ev.params,
++  })
+ }
+ 
+ /** Asks of one question that may go unanswered (no reply) before it is given up for the session. */
+@@ -466,7 +508,11 @@ export class ModPort implements UndefinedSink {
+   }
+ 
+   /** Validate and apply a patch for a request (or, with id undefined, a free-standing patch). */
+-  submit(id: string | undefined, patch: Patch): ValidationResult {
++  /**
++   * Validate a patch and take it. A patch for a request of this port is checked in that request's
++   * scene; one from elsewhere (the shared library, a prefetch) in the scene it came with.
++   */
++  submit(id: string | undefined, patch: Patch, scenario?: Scenario): ValidationResult {
+     const eng = this.eng
+     const w = eng.world
+     const rec = id ? this.get(id) : undefined
+@@ -482,7 +528,7 @@ export class ModPort implements UndefinedSink {
+     const res = validatePatch(patch, {
+       ontology: w.onto.data,
+       library: eng.lib,
+-      scenario: rec?.request.scenario,
++      scenario: rec?.request.scenario ?? scenario,
+       regression: this.regression,
+       world: (rec?.origin ?? patch.trigger) === 'world',
+       protectedFacts: eng.protectedFacts,
+@@ -1109,7 +1155,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     for (const [i, t] of (r.tests ?? []).entries()) {
+       try {
+         const rp = replay(t.given, ctx.ontology, cand)
+-        const fails = [...rp.errors, ...checkExpectations(rp.engine, t.expect ?? [])]
++        const fails = [...rp.errors, ...checkExpectations(rp.engine, t.expect ?? [], rp.resolution)]
+         for (const f of fails) errors.push(`test "${t.name ?? `${r.id}#${i}`}": ${f}`)
+       } catch (err) {
+         errors.push(`test "${t.name ?? `${r.id}#${i}`}": ${(err as Error).message}`)
+@@ -1257,14 +1303,26 @@ export { isDo, isHole, STORY }
+ 
+ const SEGMENT = /^[a-z0-9]+(_[a-z0-9]+)*$/
+ const HEX = /^#[0-9a-fA-F]{6}$/
+-const words = (id: string) => id.toLowerCase().split(/[/_\s-]+/).filter(Boolean)
++/** A word as its singular (berries: berry, boxes: box, ingots: ingot): names that differ only by number name one thing. */
++const singular = (w: string) => (w.length > 4 && w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.length > 4 && /(x|z|ch|sh|ss)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)
++const words = (id: string) => id.toLowerCase().split(/[/_\s-]+/).filter(Boolean).map(singular)
+ const enName = (t: TypeDef) => (typeof t.name === 'string' ? t.name : t.name?.en ?? '').trim().toLowerCase()
++const zhName = (t: TypeDef) => (typeof t.name === 'object' && t.name ? t.name.zh ?? '' : '').trim()
++/** A name as one thing: its words, singular, in order (Iron Ingots, iron_ingot: iron ingot). */
++const nameKey = (s: string) => words(s).join(' ')
+ 
+-/** The types whose id or English name shares the most words with `name` (an id or a plain name), best first. */
+-export function closestTypes(name: string, onto: Ontology, n = 6): string[] {
++/**
++ * The types whose id or English name shares the most words with `name` (an id or a plain name),
++ * best first; the same thing by name (in either language, either number) comes first of all.
++ */
++export function closestTypes(name: string, onto: Ontology, n = 6, zh?: string): string[] {
+   const want = new Set(words(name))
++  const whole = nameKey(name)
+   return Object.values(onto.types)
+-    .map((t) => [new Set([...words(t.id), ...words(enName(t))].filter((w) => want.has(w))).size, t.id] as const)
++    .map((t) => {
++      const same = nameKey(enName(t)) === whole || nameKey(t.id.split('/').at(-1)!) === whole || (!!zh?.trim() && zhName(t) === zh.trim())
++      return [(same ? 100 : 0) + new Set([...words(t.id), ...words(enName(t))].filter((w) => want.has(w))).size, t.id] as const
++    })
+     .filter(([s]) => s > 0)
+     .sort((a, b) => b[0] - a[0] || a[1].length - b[1].length)
+     .slice(0, n)
+@@ -1295,7 +1353,10 @@ export function newTypeProblems(t: TypeDef, onto: Ontology, patch: Patch): strin
+   const name = t.name
+   if (!name || typeof name === 'string' || !name.en?.trim() || !name.zh?.trim()) out.push('a new type needs a name in both languages: {"en": "...", "zh": "..."}')
+   const leaf = segs.at(-1)!
+-  const same = Object.values(onto.types).find((o) => o.id !== t.id && (o.id.split('/').at(-1) === leaf || (enName(t) && enName(o) === enName(t))))
++  // the same thing under another name: the same leaf or English name (either number), or the same Chinese name
++  const same = Object.values(onto.types).find(
++    (o) => o.id !== t.id && (nameKey(o.id.split('/').at(-1)!) === nameKey(leaf) || (!!enName(t) && nameKey(enName(o)) === nameKey(enName(t))) || (!!zhName(t) && zhName(o) === zhName(t))),
++  )
+   if (same) out.push(`"${same.id}" already is this thing (same name): use it, or name what is different about the new one`)
+   if (t.art) out.push(...artProblems(t.art))
+   // what it is made of and how it breaks (world-model.md §8.3), read through what it inherits
+diff --git a/packages/engine/src/sandbox.ts b/packages/engine/src/sandbox.ts
+index c452ac1a..632eb9ae 100644
+--- a/packages/engine/src/sandbox.ts
++++ b/packages/engine/src/sandbox.ts
+@@ -213,10 +213,14 @@ export function replay(sc: Scenario, ontology: Ontology, lib: RuleLibrary): Repl
+   return { resolution, engine: eng, errors, hpBefore }
+ }
+ 
+-export function checkExpectations(eng: Engine, exps: Expectation[]): string[] {
++export function checkExpectations(eng: Engine, exps: Expectation[], res?: Resolution): string[] {
+   const w = eng.world
+   const fails: string[] = []
+   for (const x of exps) {
++    if ('resolvedBy' in x) {
++      if (res?.rule?.id !== x.resolvedBy) fails.push(`expected ${x.resolvedBy} to answer, ${res?.rule ? `${res.rule.id} did` : 'nothing did'}`)
++      continue
++    }
+     if ('spawned' in x) {
+       if (!Object.values(w.state.entities).some((e) => e.type === x.spawned || e.type.startsWith(x.spawned + '/')))
+         fails.push(`expected a ${x.spawned} to exist`)
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 2f922280..24508bad 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -1181,6 +1181,7 @@ export type Expectation =
+   | { tile: [number, number]; terrain: string }
+   | { tile: [number, number]; hasStatus: string }
+   | { spawned: string } // some entity of this type now exists
++  | { resolvedBy: string } // the event was answered by this rule (a test that checks the rule answers at all)
+ 
+ export interface Provenance {
+   origin: 'base' | 'patch'
+diff --git a/packages/modder/src/derive.ts b/packages/modder/src/derive.ts
+index b9144fb9..55400d3e 100644
+--- a/packages/modder/src/derive.ts
++++ b/packages/modder/src/derive.ts
+@@ -8,6 +8,7 @@
+ import {
+   OntologyIndex,
+   RuleLibrary,
++  buildSandbox,
+   isA,
+   isDo,
+   leaves,
+@@ -52,7 +53,10 @@ function effectsOf(sc: Scenario, rule: Rule, lib: RuleLibrary, onto: Ontology):
+   const rp = replay(sc, onto, lib)
+   if (rp.resolution.rule?.id !== rule.id || rp.errors.length) return undefined
+   const w = rp.engine.world
+-  const out: Expectation[] = []
++  // (what the scene's numbers were before: the type's defaults with the scenario's own)
++  const was = buildSandbox(sc, onto, lib).world
++  // the test checks at least that this rule answers (a rule whose effects no test can see is still tested)
++  const out: Expectation[] = [{ resolvedBy: rule.id }]
+   const keys = new Set(Object.values(sc.event).filter((v): v is string => typeof v === 'string' && sc.entities.some((e) => e.key === v)))
+   for (const key of keys) {
+     const before = sc.entities.find((e) => e.key === key)!
+@@ -62,6 +66,15 @@ function effectsOf(sc: Scenario, rule: Rule, lib: RuleLibrary, onto: Ontology):
+       continue
+     }
+     if (e.type !== before.type) out.push({ key, isType: e.type })
++    // a number that went up or down (hp, charges, a counter): by its direction, which holds for any instance
++    const old = was.get(key)
++    for (const [k, v] of Object.entries(e.props ?? {})) {
++      // (a number it did not have counts from 0, as addProp counts it)
++      const had = old ? was.prop(old, k) : undefined
++      const u = had === undefined ? 0 : had
++      if (typeof v !== 'number' || typeof u !== 'number' || v === u) continue
++      out.push(v > u ? { key, propGt: [k, u] } : { key, propLt: [k, u] })
++    }
+     const had = new Set(before.statuses ?? [])
+     const has = Object.keys(e.statuses ?? {})
+     for (const s of has) if (!had.has(s)) out.push({ key, hasStatus: s })
+@@ -156,14 +169,15 @@ export function deriveTests(patch: Patch, req: ModRequest, lib: RuleLibrary, ont
+         return a
+       }
+       const there = effectsOf(sc, r, cand.lib, cand.onto)
+-      const same = (x: Expectation) => JSON.stringify(x)
++      // a number is compared by its direction (its start differs per instance), a rule's answer by the rule
++      const same = (x: Expectation) => JSON.stringify('propGt' in x ? { key: x.key, up: x.propGt[0] } : 'propLt' in x ? { key: x.key, down: x.propLt[0] } : x)
+       // a transformation names the type it became, which may differ per instance: compare the rest
+       const holds = there && expect.filter((x) => !('isType' in x)).every((x) => there.some((y) => same(y) === same(x)))
+       if (!holds) {
+         notes.push(`${r.id}: did not generalize — with host ${other} it ${there ? 'has other effects' : 'does not answer'}`)
+         return a
+       }
+-      notes.push(`${r.id}: derived a test on host ${other}`)
++      notes.push(`${r.id}: derived a test on host ${other}${there!.length === 1 ? ' (it checks only that the rule answers: its effects are not ones a test can see)' : ''}`)
+       return { ...a, rule: { ...r, tests: [{ name: `derived: host ${other}`, given: sc, expect: there! }] } }
+     } catch (err) {
+       notes.push(`${r.id}: could not derive a test (${(err as Error).message})`)
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index 87a07f56..57298b2a 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -67,9 +67,12 @@ export class WorldLibrary {
+     return this.log.length ? this.log[this.log.length - 1].seq : 0
+   }
+ 
+-  /** The log as clients see it (without the server-side regression scenarios). */
++  /**
++   * The log as clients see it, each patch with the scene it answered: a client replays it there
++   * (the sandbox checks, the repeat check) before it takes the patch, as for its own requests.
++   */
+   since(seq: number): PatchLogEntry[] {
+-    return this.log.filter((e) => e.seq > seq).map((e) => ('scenario' in e ? { ...e, scenario: undefined } : e))
++    return this.log.filter((e) => e.seq > seq)
+   }
+ 
+   /** Rules added by patches and still in force. */
+@@ -181,7 +184,7 @@ export class WorldLibrary {
+         if (j < proof.tests[i].length) continue
+         try {
+           const rp = replay(t.given, this.ontology, cand)
+-          for (const f of [...rp.errors, ...checkExpectations(rp.engine, t.expect ?? [])]) result.errors.push(`test "${t.name ?? `${r.id}#${j}`}": ${f}`)
++          for (const f of [...rp.errors, ...checkExpectations(rp.engine, t.expect ?? [], rp.resolution)]) result.errors.push(`test "${t.name ?? `${r.id}#${j}`}": ${f}`)
+         } catch (err) {
+           result.errors.push(`test "${t.name ?? `${r.id}#${j}`}": ${(err as Error).message}`)
+         }
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 74d8d96d..a03bc7b2 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -294,6 +294,20 @@ export class Modder {
+         let bracketsRepaired = false
+         const parsed = parseJson(answer, () => (bracketsRepaired = true))
+         const ask = router ? routeOf(parsed) : undefined
++        // create only what the world lacks: a creation asked for at once, whose name is close to
++        // things the catalogue has, goes through find first (the router is local, find, create)
++        if (ask?.create && stage === 'local') {
++          const close = new Map(ask.create.map((c) => [c.name.en, closestTypes(c.name.en || c.id, ctx.ontology, 6, c.name.zh)]))
++          if ([...close.values()].some((ids) => ids.length)) {
++            stage = 'find'
++            ep.route!.push('find')
++            ep.needed = ask.create.map((c) => c.name.en)
++            at({ stage: 'find' })
++            ep.attempts.push({ phase, errors: [], warnings: [], raw: answer.slice(0, 2000) })
++            retry(findUser(ask.create.map((c) => ({ name: c.name.en, why: c.why })), close, catalogueOf(Object.values(ctx.ontology.types))), 'find')
++            continue
++          }
++        }
+         if (ask?.need && stage === 'local') {
+           // find: what the design needs beyond the request, in the whole catalogue
+           stage = 'find'
+@@ -308,7 +322,6 @@ export class Modder {
+         if (ask?.create && stage !== 'create') {
+           // create: the world has no such thing; the player is told, and waits for it
+           stage = 'create'
+-          if (!ep.route!.includes('find')) ep.route!.push('find')
+           ep.route!.push('create')
+           creations = ask.create
+           at({ stage: 'create', creating: creations.map((c) => c.name) })
+@@ -590,17 +603,21 @@ export class Modder {
+ 
+   private async review(model: Model, req: ModRequest, patch: Patch, ctx: ToolContext, h: Harness, flags: string[] = []): Promise<{ verdict: string; notes: string[] }> {
+     const outcome = describeOutcome(req.scenario, patch, ctx)
+-    const r = await model.chat(
+-      [
+-        { role: 'system', content: REVIEW_SYSTEM },
+-        { role: 'user', content: reviewUser(req, patch, outcome, relatedRules(req, ctx.library), flags) },
+-      ],
++    const messages: ChatMessage[] = [
++      { role: 'system', content: REVIEW_SYSTEM },
++      { role: 'user', content: reviewUser(req, patch, outcome, relatedRules(req, ctx.library), flags) },
++    ]
++    // a reply that says no verdict is no review: asked once more, then recorded as an error (never as "ship")
++    for (let attempt = 0; attempt < 2; attempt++) {
+       // nobody waits on a review: the cheap providers
+-      { json: true, temperature: 0.2, purpose: 'review', reasoning: h.review.reasoning, provider: profileOf(h, 'offline').design.provider },
+-    )
+-    const j = parseJson(r.content) as { verdict?: unknown; notes?: unknown } | undefined
+-    const notes = Array.isArray(j?.notes) ? j!.notes.filter((n): n is string => typeof n === 'string' && !!n.trim()).slice(0, 5) : []
+-    return { verdict: j?.verdict === 'revise' ? 'revise' : 'ship', notes }
++      const r = await model.chat(messages, { json: true, temperature: 0.2, purpose: 'review', reasoning: h.review.reasoning, provider: profileOf(h, 'offline').design.provider })
++      const j = parseJson(r.content) as { verdict?: unknown; notes?: unknown } | undefined
++      const verdict = typeof j?.verdict === 'string' ? j.verdict.trim().toLowerCase() : undefined
++      if (verdict !== 'ship' && verdict !== 'revise') continue
++      const notes = Array.isArray(j?.notes) ? j!.notes.filter((n): n is string => typeof n === 'string' && !!n.trim()).slice(0, 5) : []
++      return { verdict, notes }
++    }
++    return { verdict: 'error', notes: [] }
+   }
+ 
+   /** The middle loop: what is worth keeping from this episode. */
+diff --git a/packages/modder/src/signature.ts b/packages/modder/src/signature.ts
+index 26162cb0..38d6b0c8 100644
+--- a/packages/modder/src/signature.ts
++++ b/packages/modder/src/signature.ts
+@@ -3,16 +3,14 @@
+ // Memory is retrieved by these terms (no embeddings: deterministic, inspectable), and the key
+ // groups requests that are the same class of undefined outcome.
+ 
+-import type { EntityInfo, ModRequest } from '@lsw/engine'
++import { BRANCHING_PARAMS, classKey, holeKey, type EntityInfo, type ModRequest } from '@lsw/engine'
+ 
+ export interface Signature {
+-  /** hole | kind | host type | other roles' types | branching params | host statuses: the class of the outcome. */
++  /** hole | kind | host type | other roles' types | branching params: the class of the outcome (the engine's classKey). */
+   key: string
+   terms: string[]
+ }
+ 
+-/** Params that branch outcomes (as the engine's own signature counts them). */
+-const BRANCHING = ['verb', 'element', 'edge', 'how', 'status', 'name', 'act', 'owner', 'activity', 'invariant', 'what', 'substance', 'which', 'into']
+ 
+ function roleTerms(role: string, e: EntityInfo | undefined): string[] {
+   if (!e) return [`${role}:none`]
+@@ -31,10 +29,9 @@ function roleTerms(role: string, e: EntityInfo | undefined): string[] {
+ export function signatureOf(req: ModRequest): Signature {
+   const ev = req.event
+   const params = Object.entries(ev.params ?? {})
+-    .filter(([k]) => BRANCHING.includes(k))
++    .filter(([k]) => BRANCHING_PARAMS.includes(k))
+     .map(([k, v]) => `${k}=${v}`)
+     .sort()
+-  const others = Object.entries(ev.roles).filter(([k]) => k !== 'actor' && k !== 'source')
+   const terms = [
+     ...ev.kind.split('/').map((_, i, a) => `kind:${a.slice(0, i + 1).join('/')}`),
+     `hole:${req.hole.rule}`,
+@@ -43,17 +40,9 @@ export function signatureOf(req: ModRequest): Signature {
+     ...Object.entries(ev.roles).flatMap(([k, e]) => roleTerms(k, e)),
+     `map:${req.context.map.kind}`,
+   ]
+-  const key = [
+-    `${req.hole.rule}${req.hole.path.length ? '#' + req.hole.path.join('&') : ''}`,
+-    ev.kind,
+-    ev.host?.type ?? '-',
+-    others
+-      .map(([k, e]) => `${k}=${e?.type ?? '-'}`)
+-      .sort()
+-      .join(','),
+-    params.join(','),
+-    [...(ev.host?.statuses ?? [])].sort().join('+'),
+-  ].join('|')
++  // the class, as the client's port keys it (the engine's classKey: one definition)
++  const self = (e: EntityInfo | undefined) => !!e?.id && e.id === ev.host?.id
++  const key = classKey({ hole: holeKey(req.hole.rule, req.hole.path), kind: ev.kind, host: ev.host?.type ?? '-', roles: Object.entries(ev.roles).map(([k, e]) => [k, self(e) ? 'self' : e?.type ?? '-']), params: ev.params })
+   return { key, terms: [...new Set(terms)] }
+ }
+ 

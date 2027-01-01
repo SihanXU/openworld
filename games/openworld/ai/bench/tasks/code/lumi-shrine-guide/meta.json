@@ -1,0 +1,22 @@
+{
+ "id": "lumi-shrine-guide",
+ "track": "code",
+ "system": "content",
+ "source": "history",
+ "difficulty": "easy",
+ "commit": "f5e8c4cb9bd5a73cb9f6ae530ce98fe09b4c9c3a",
+ "tags": [
+  "R1",
+  "content",
+  "56-lines",
+  "2026-10-30"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network",
+ "upstream_id": "cebe2add83"
+}

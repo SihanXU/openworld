@@ -1,0 +1,73 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Cut reeds",
+    "zh": "割芦苇"
+  },
+  "doc": "A sickle cuts reeds for grass (a forager more); they grow again in a day.",
+  "host": {
+    "type": "fixture/nature/reeds"
+  },
+  "on": "impulse/strike",
+  "tree": {
+    "if": {
+      "has": {
+        "role": "instrument",
+        "tag": "tool:sickle"
+      }
+    },
+    "then": {
+      "if": {
+        "has": {
+          "role": "host",
+          "status": "picked"
+        }
+      },
+      "then": {
+        "do": [
+          {
+            "op": "log",
+            "text": {
+              "en": "The reeds are cut short. Give them a day.",
+              "zh": "芦苇已经割短了，过一天再来。"
+            }
+          }
+        ]
+      },
+      "else": {
+        "do": [
+          {
+            "op": "spawn",
+            "type": "item/material/grass",
+            "at": "tileOf:host",
+            "count": {
+              "prop": "forage",
+              "of": "actor",
+              "add": 2
+            }
+          },
+          {
+            "op": "addStatus",
+            "status": "picked",
+            "duration": 14400
+          },
+          {
+            "op": "vfx",
+            "fx": "leaves"
+          },
+          {
+            "op": "log",
+            "text": {
+              "en": "You cut an armful of reeds.",
+              "zh": "你割了一捆芦苇。"
+            }
+          }
+        ]
+      }
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

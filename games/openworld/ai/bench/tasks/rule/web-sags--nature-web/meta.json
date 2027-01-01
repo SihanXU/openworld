@@ -1,0 +1,22 @@
+{
+ "id": "web-sags--nature-web",
+ "track": "rule",
+ "system": "web",
+ "source": "heldout",
+ "difficulty": "easy",
+ "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+ "tags": [
+  "spec",
+  "time/timer",
+  "fixture/nature",
+  "play"
+ ],
+ "artifacts": [
+  "/app/rules/patch",
+  "/app/types",
+  "/app/statuses"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "network": "no-network"
+}

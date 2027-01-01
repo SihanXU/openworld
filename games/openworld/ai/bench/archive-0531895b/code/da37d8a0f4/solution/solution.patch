@@ -1,0 +1,1636 @@
+diff --git a/packages/client/src/ui/dev.ts b/packages/client/src/ui/dev.ts
+index 9d1adf19..869e13cd 100644
+--- a/packages/client/src/ui/dev.ts
++++ b/packages/client/src/ui/dev.ts
+@@ -73,7 +73,7 @@ export class ModConsole {
+   showValidation(id: string | undefined, r: ValidationResult): void {
+     const el = document.querySelector('#valOut')
+     const html = r.ok
+-      ? `<div class="ok">✓ ${locale.value === 'zh' ? '校验通过并已应用' : 'validated and applied'}${r.overrides.length ? ` · overrides: ${esc(r.overrides.join(', '))}` : ''}</div>`
++      ? `<div class="ok">✓ ${locale.value === 'zh' ? '校验通过并已应用' : 'validated and applied'}</div>`
+       : `<div class="err">${r.errors.map((e) => `✗ ${esc(e)}`).join('<br>')}</div>`
+     const warn = r.warnings.length ? `<div class="warn">${r.warnings.map((w) => `! ${esc(w)}`).join('<br>')}</div>` : ''
+     if (el) el.innerHTML = html + warn
+diff --git a/packages/client/src/ui/template.ts b/packages/client/src/ui/template.ts
+index de4e2566..94da0f7c 100644
+--- a/packages/client/src/ui/template.ts
++++ b/packages/client/src/ui/template.ts
+@@ -1,15 +1,15 @@
+ // The Mod Console's starting-point patch, kept apart from the DOM so it can be checked headlessly.
+ 
+-import type { Patch } from '@lsw/engine'
++import { holeKey, type Patch } from '@lsw/engine'
+ import type { RecordView } from '../protocol.ts'
+ 
+-/** A starting-point patch for a record: a rule for the host's class, a visible outcome, and the triggering case as a test. */
++/** A starting-point patch for a record: the host type's own rule at its place, a visible outcome, and the triggering case as a test. */
+ export function template(r: RecordView): Patch {
+   const req = r.request
+   const ev = req.event
+   const host = ev.host
+   const leaf = (t?: { type: string }) => (t ? t.type.split('/').pop()! : 'thing')
+-  const hostType = !host ? undefined : host.type.startsWith('tile/') ? host.type : host.typeChain.length > 1 ? host.typeChain[host.typeChain.length - 2] : host.type
++  const hostType = host?.type
+   // the host as the scenario names it (its role's key); a tile or a resident has no entity to expect
+   const sc = req.scenario.event
+   const hostKey = sc.host ?? sc.instrument ?? sc.actor ?? sc.target
+@@ -24,6 +24,8 @@ export function template(r: RecordView): Patch {
+           id: `patch/${leaf(host)}-${ev.kind.replace('/', '-')}`,
+           host: { type: hostType ?? 'fixture' },
+           on: ev.kind,
++          hole: holeKey(req.hole.rule, req.hole.path),
++          at: req.hole.at ?? [],
+           doc: 'TODO: one-line description',
+           label: { en: 'TODO: what the input does to {target}', zh: 'TODO：对{target}做什么' },
+           tree: { do: [{ op: 'vfx', fx: 'sparkle' }, { op: 'log', text: { en: 'TODO: what happens', zh: 'TODO：发生了什么' } }] },
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 8c952c31..8c0a0bd4 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -127,7 +127,7 @@ async function resolveRemote(request: ModRequest): Promise<Patch | null> {
+   const lib = game!.engine.lib
+   const body: ResolveBody = {
+     request,
+-    workspace: { patches: { rules: lib.patches(), types: lib.types, statuses: lib.statuses }, regression: game!.mods.regression },
++    workspace: { patches: { rules: lib.patches(), types: lib.types, statuses: lib.statuses } },
+   }
+   const watching = watchProgress(request.id)
+   try {
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index 31634ffd..6fd0f421 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -247,8 +247,11 @@ export const FORMS: Form[] = [
+   W('item/material/stone', 'Stone', '石块', 'item:stone', { tags: ['stone', 'heavy'], props: { material: 'stone' }, where: { wild: 3, dungeon: 2 } }),
+   W('item/material/grass', 'Cut Grass', '干草', 'item:grass', { tags: ['plant', 'flammable', 'fuel', 'fiber'], props: { material: 'plant' }, where: { wild: 3, farm: 1 } }),
+   W('item/material/coal', 'Coal', '煤炭', 'item:coal', { tags: ['flammable', 'fuel', 'mineral'], where: { smithy: 2, dungeon: 1 } }),
+-  W('item/material/iron_ore', 'Iron Ore', '铁矿石', 'item:ore', { tags: ['mineral', 'metal', 'ore'], where: { dungeon: 2, smithy: 1 } }),
+-  W('item/material/gold_ore', 'Gold Ore', '金矿石', 'item:ore_gold', { tags: ['mineral', 'metal', 'ore', 'precious'], where: { dungeon: 0.5 } }),
++  // ore smelts in a lit forge into its bar (`smelts`, rules.ts smelt/ore); a bar is shaped at the anvil
++  W('item/material/iron_ore', 'Iron Ore', '铁矿石', 'item:ore', { tags: ['mineral', 'metal', 'ore'], props: { smelts: 'item/material/iron_ingot' }, where: { dungeon: 2, smithy: 1 } }),
++  W('item/material/gold_ore', 'Gold Ore', '金矿石', 'item:ore_gold', { tags: ['mineral', 'metal', 'ore', 'precious'], props: { smelts: 'item/material/gold_ingot' }, where: { dungeon: 0.5 } }),
++  W('item/material/iron_ingot', 'Iron Ingot', '铁锭', 'item:ore', { tags: ['metal', 'smelted', 'conductive'], props: { material: 'iron' }, where: { smithy: 2 } }),
++  W('item/material/gold_ingot', 'Gold Ingot', '金锭', 'item:ore_gold', { tags: ['metal', 'smelted', 'precious', 'conductive'], props: { material: 'gold' }, where: { smithy: 0.3 } }),
+   W('item/material/herb', 'Herb', '草药', 'item:herb', { tags: ['plant', 'flammable', 'medicinal', 'edible'], props: { heal: 3, food: 1 }, where: { wild: 3, temple: 1, farm: 0.5 } }),
+   W('item/material/fireweed', 'Fireweed', '火焰草', 'item:herb_red', { tags: ['plant', 'flammable', 'fiery', 'reagent'], where: { wild: 1, library: 0.5 } }),
+   W('item/material/frostcap', 'Frostcap', '霜盖菇', 'item:mushroom_blue', { tags: ['fungus', 'icy', 'reagent'], where: { wild: 0.8, dungeon: 0.5 } }),
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 846e7ebe..b57455be 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -48,12 +48,24 @@ const TOO_FAR = log('Too far to reach: go in first (E).', '够不着：先进去
+ const ROOTS: Rule[] = [
+   rule({
+     id: 'core/use',
+-    doc: 'Using a thing on something is undefined unless its nature says (the AI answers) — on a place of the overworld it is out of reach; the bare body used on anything is a blow (Minecraft\'s fist).',
++    doc: 'Using a thing on something its nature says nothing about: the bare body used on anything is a blow (Minecraft\'s fist), and so is anything swung; on a place of the overworld it is out of reach; on a creature it is held out to it (the creature answers: offered, design.md §5.2). On anything else it is the player\'s experiment: undefined (the AI answers).',
+     on: 'act/use',
+     tree: IF(
+       { none: 'instrument' },
+       DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND })),
+-      IF(is('target', SITE), AS(L('Out of reach — go in first (E)', '够不着——先进去（E）'), DO(TOO_FAR)), HOLE(log('Nothing happens.', '什么也没有发生。'))),
++      IF(
++        is('target', SITE),
++        AS(L('Out of reach — go in first (E)', '够不着——先进去（E）'), DO(TOO_FAR)),
++        IF(
++          param('attack', true),
++          AS(L('Strike {target} with {instrument}', '用{instrument}打{target}'), DO(emit('strike', 'target', { power: POWER, element: ELEMENT, edge: 'blunt', ...WOUND }))),
++          IF(
++            all(is('target', { type: 'actor/creature' }), not({ same: ['actor', 'target'] })),
++            AS(L('Hold out {instrument} to {target}', '把{instrument}递给{target}'), DO(emit('offered', 'target', undefined, { item: 'host' }))),
++            HOLE(log('Nothing happens.', '什么也没有发生。')),
++          ),
++        ),
++      ),
+     ),
+   }),
+   rule({
+@@ -1636,4 +1648,84 @@ const SITES: Rule[] = [
+   }),
+ ]
+ 
+-export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...BUILDING, ...HOMESTEAD_RULES]
++
++// ------------------------------------------------------------------ the general cases (2026-10-09)
++// What a player expects of a class without its sub-types asking one by one (design.md §5.16: the
++// learned layer answers one type at one leaf; what holds for a class is the base's). Each ends in
++// `inherit` where a sub-type, or the AI, may still have something to say.
++
++const CREATURE: Selector = { type: 'actor/creature' }
++
++const GENERAL: Rule[] = [
++  rule({
++    id: 'creature/offered',
++    doc: 'A creature held out a thing: something fibrous lashes it down (the rope goes onto it); something edible it snaps up; anything else is its own kind\'s to answer (undefined at the root).',
++    host: CREATURE,
++    on: 'impulse/offered',
++    tree: IF(
++      { same: ['host', 'actor'] },
++      'inherit',
++      IF(
++        all(tag('item', 'fiber'), not(has('host', 'frozen'))),
++        AS(L('Bind {target} with {instrument}', '用{instrument}捆住{target}'), DO(add('frozen', 30), taken('contents'), vfx('dust'), log('{host} is lashed down with {item}.', '{host}被{item}捆住了。'))),
++        IF(
++          tag('item', 'edible'),
++          AS(L('Feed {instrument} to {target}', '给{target}吃{instrument}'), DO(taken('contents'), { op: 'emote', mood: 'happy' }, vfx('sparkle'), log('{host} snaps up {item}.', '{host}一口吞下了{item}。'))),
++          'inherit',
++        ),
++      ),
++    ),
++  }),
++  rule({
++    id: 'creature/handle',
++    label: L('Reach out to {target}', '向{target}伸手'),
++    doc: 'A bare hand reached toward a wild creature: it snaps at the hand and takes the reacher for a foe. An animal is its own to answer.',
++    host: CREATURE,
++    on: 'impulse/handle',
++    tree: IF(
++      any({ same: ['host', 'actor'] }, tag('host', 'animal')),
++      'inherit',
++      DO(emit('strike', 'actor', { power: { prop: 'atk', of: 'host' }, edge: 'pierce' }), { op: 'foe' }, { op: 'emote', mood: 'angry' }, vfx('hit', 'actor'), log('{host} snaps at the outstretched hand!', '{host}朝伸来的手猛咬一口！')),
++    ),
++  }),
++  rule({
++    id: 'tile/handle',
++    label: L('Touch {target}', '摸摸{target}'),
++    doc: 'A bare hand on the ground, a floor or any other cell with no answer of its own: it is only touched (a place of the overworld is entered instead: site/enter).',
++    host: { type: 'tile' },
++    on: 'impulse/handle',
++    tree: IF(tag('host', 'overworld'), 'inherit', DO(vfx('dust'), log('Your hand brushes {host}. Nothing comes of it.', '你的手拂过{host}。什么也没有发生。'))),
++  }),
++  rule({
++    id: 'fire/warm-hands',
++    label: L('Warm yourself at {target}', '在{target}旁取暖'),
++    doc: 'A bare hand at a lit fire: the wet and the frozen dry and thaw in its heat (the fire reaches them, gently); the rest only feel its warmth.',
++    host: { type: 'fixture', tags: ['lightable'], status: ['lit'] },
++    on: 'impulse/handle',
++    tree: IF(
++      any(has('actor', 'wet'), has('actor', 'frozen')),
++      DO(emit('element', 'actor', { element: 'fire', power: 0 }), log('You warm yourself at {host}; the damp steams off you.', '你在{host}旁取暖，湿气蒸发了。')),
++      DO(vfx('heal', 'actor'), log('Warmth from {host} seeps into your hands.', '{host}的暖意渗进手心。')),
++    ),
++  }),
++  rule({
++    id: 'smelt/ore',
++    doc: 'Ore used on a lit forge is smelted into its bar (the ore\'s `smelts`); a cold forge only wants fire first. On anything else, undefined.',
++    host: { type: 'item/material', tags: ['ore'] },
++    on: 'act/use',
++    tree: IF(
++      is('target', { type: 'fixture/craft/forge', status: ['lit'] }),
++      AS(L('Smelt {instrument} in {target}', '在{target}里熔炼{instrument}'), DO({ op: 'transform', into: '@prop:smelts' }, vfx('smoke', 'target'), log('The ore glows in {target} and runs into a bar.', '矿石在{target}中烧得通红，熔成了一块金属锭。'))),
++      IF(is('target', { type: 'fixture/craft/forge' }), AS(L('Smelt {instrument} in {target}', '在{target}里熔炼{instrument}'), DO(log('{target} is cold. It wants a fire first.', '{target}是冷的，得先生火。'))), 'inherit'),
++    ),
++  }),
++  rule({
++    id: 'companion/stuck',
++    doc: 'A companion that is down cannot follow: it stays where it fell until it comes to.',
++    host: COMPANION,
++    on: 'stuck',
++    tree: IF(has('host', 'down'), DO({ op: 'emote', mood: 'sad' }, log('{host} lies where it fell, too weak to follow.', '{host}倒在原地，虚弱得跟不上。')), 'inherit'),
++  }),
++]
++
++export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...BUILDING, ...HOMESTEAD_RULES, ...GENERAL]
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 848c3c21..cdc6a258 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -380,12 +380,12 @@ export class Controls {
+     }
+     const p = this.planAt(key, a.at, a.stack, layer)
+     // E with no spot pointed at (or the pointer beyond reach): the spot in front or toward the
+-    // pointer — unless what is there has no answer of its own and what one stands on has one (the
+-    // bed one lies on, a place of the overworld)
++    // pointer — unless what is there has no answer of its own and what one stands on has one that
++    // does something (the bed one lies on, a place of the overworld; not the ground's "touched")
+     if (key === 'hands' && layer === 0 && !a.pointed && (!p || p.unknown)) {
+       const pos = this.w.posOf(this.w.player)
+       const own = pos && this.planAt(key, pos, undefined, 0)
+-      if (own && !own.unknown) return own
++      if (own && !own.unknown && own.changes) return own
+     }
+     return p
+   }
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 97f476cb..293d8168 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -36,8 +36,6 @@ export interface UndefinedSink {
+    */
+   raise(ev: GameEvent, res: Resolution): boolean
+   tick(): void
+-  /** Called with every defined act the player made, e.g. to build a regression set. */
+-  observe?(ev: GameEvent, rule: string): void
+ }
+ 
+ export interface MapChunk {
+@@ -540,7 +538,6 @@ export class Engine {
+       this.dispatching--
+     }
+     this.flush()
+-    if (res.defined && res.rule && ev.origin === 'player') this.undefinedSink?.observe?.(ev, res.rule.id)
+     // what the seers see: the act, and whether the world had an answer for all it set going
+     if (verb !== 'move' && verb !== 'craft' && verb !== 'learn') this.see(ev, res.defined && this.holes === holes, owner)
+     this.flush()
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 30d6b398..1e67e9df 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -12,7 +12,7 @@ import type { Engine, Resolution, UndefinedSink } from './engine.ts'
+ import { STORY, textOf } from './engine.ts'
+ import { OntologyIndex, isA, withTerrainTypes } from './ontology.ts'
+ import { deriveRecipes } from './recipes.ts'
+-import { RuleLibrary, cmp, compareSpec, isDo, isHole, leaves, rolesOf, specOf, type LibraryData } from './rules.ts'
++import { RuleLibrary, cmp, compareSpec, holeKey, isDo, isHole, leaves, locate, patchKey, rolesOf, specOf, type LibraryData } from './rules.ts'
+ import { buildSandbox, chainLoop, checkExpectations, replay, scenarioEvent, whyEndless } from './sandbox.ts'
+ import type { Cmp, Cond, Effect, EmitTo, GameEvent, Look, Ontology, PixelArt, PropValue, Ref, RoleName, Rule, Scenario, ScenarioEntity, Selector, StatusDef, Text, Tree, TypeDef } from './types.ts'
+ import { RECENT_LINES, type View } from './world.ts'
+@@ -57,8 +57,13 @@ export interface ModRequest {
+   origin: 'player' | 'world'
+   /** The event whose outcome is undefined: its kind, its parameters, its host and its other roles. */
+   event: { kind: string; params: Record<string, unknown>; host?: EntityInfo; roles: Partial<Record<RoleName, EntityInfo>>; detail?: string }
+-  /** Where the base outcome is undefined: the rule, the branches taken to reach it, and its default (what happens while nobody answers). */
+-  hole: { rule: string; path: string[]; default: Effect[] }
++  /**
++   * Where the outcome is undefined: the base rule, the branches taken to reach its undefined leaf,
++   * its default (what happens while nobody answers), and `at`: the path in the host type's own tree
++   * for this hole to the undefined leaf the event fell into (empty: the type has no tree here yet).
++   * The answer is placed there (design.md §5.16).
++   */
++  hole: { rule: string; path: string[]; default: Effect[]; at: string[] }
+   context: {
+     map: { id: string; name: string; kind: string; region?: string }
+     /** Named spots of the map (for `goto`). */
+@@ -104,10 +109,9 @@ export interface ModProvider {
+ 
+ // ---------------------------------------------------------------- the wire (client ↔ modder service)
+ 
+-/** What the client knows that the service may not: its local patches and recent defined acts. */
++/** What the client knows that the service may not: its local patches. */
+ export interface ModWorkspace {
+   patches?: { rules: Rule[]; types?: TypeDef[]; statuses?: StatusDef[] }
+-  regression?: { scenario: Scenario; rule: string }[]
+ }
+ 
+ /** POST /resolve */
+@@ -168,18 +172,16 @@ export interface ValidationResult {
+   ok: boolean
+   errors: string[]
+   warnings: string[]
+-  /** Earlier patches the new one now shadows for some events (informational). */
+-  overrides: string[]
+ }
+ 
+ // ---------------------------------------------------------------- the ModSpec
+ 
+ const AUTHORING_RULES = [
+-  'You answer ONE undefined outcome: an event reached an undefined leaf (request.hole). Write a rule that gives that outcome — your rule is consulted only where the world says "undefined", so it can never change what is already defined.',
++  'You answer ONE undefined outcome: an event reached an undefined leaf (request.hole). Write the rule that gives that outcome — your rule is consulted only where the world says "undefined", so it can never change what is already defined.',
++  'Your rule is the host TYPE\'s own (design.md §5.16): host {type: <the host\'s exact type>}, on <the exact event kind>, hole and at as the request gives them (the harness sets these four; do not invent them). It is placed at the open leaf the event fell into, in that type\'s own tree for that hole, and answers nowhere else.',
+   'A rule belongs to a HOST: the thing whose nature it describes. Write what the host does when the event happens to it. Read anything (conditions on any role), but WRITE ONLY THE HOST: every effect acts on the host, spawns new things, or presents. To affect anything else, `emit` an impulse to it — the receiver answers for itself (lava does not hurt people; lava emits element fire to what stands on it, and a person, taking fire, loses health).',
+-  'Write the CLASS, not the instance: select the host by the most general type/tags/statuses that make the outcome plausible. Never use `id` unless the behaviour truly belongs to one unique thing.',
+-  'Name the host: a rule with an empty host is a root rule and is not allowed in a patch.',
+-  'Conditions narrow the cases (the other role\'s tags, a param like element or how). Cases you do not want to answer: leave them to `inherit` (an `if` without `else` inherits).',
++  'Write for every instance of the type (its materials, qualities, elements and statuses are tags and props: branch on them in the tree when they matter). Never use `id`.',
++  'Conditions narrow the cases (the target\'s type or tags, a param like element or how). A case you do not answer ends in {"undefined": true}: it stays open and is asked later; a learned rule never writes `inherit`. An `if` needs an `else`.',
+   `Use only the listed event kinds, impulses, primitives, statuses, terrains, types and vfx. If you need a new type or status, add a \`type\`/\`status\` artifact to the same patch; a status draws over what has it with \`overlay\`: one of ${OVERLAYS.join(', ')}.`,
+   'Every rule should carry at least one test (a small scenario + expectations). The triggering event is replayed automatically.',
+   'Combat talents are evaluated by the engine for any actor carrying skill:<id>. Actor props profession, moveHaste, attackHaste and critChance control eligibility/cadence/critical chance. Attack hit.power already includes offensive talents; do not apply them again in a hit rule. Direct combat damage reductions and Last Stand are handled by damage. Timed talent state lives in Entity.combat and is saved.',
+@@ -238,11 +240,12 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+   return {
+     version: 'lsw-modspec/2',
+     summary:
+-      'Author RULES for a 2D JRPG world whose mechanics are data. Every happening is an event with one outcome. A rule belongs to a HOST type and answers one event kind (or a branch of kinds) with a condition tree whose leaves are effects, `inherit` or undefined. You are called because an event reached an undefined leaf (request.hole): write the host rule that gives it an outcome. Effects write only the host; to affect others, emit impulses (strike, element, coat, restore, push, taken, receive, offered, handle, notify), which their receivers answer.',
++      'Author RULES for a 2D JRPG world whose mechanics are data. Every happening is an event with one outcome. A rule belongs to a HOST type and answers one event kind with a condition tree whose leaves are effects or open ({"undefined": true}). You are called because an event reached an undefined leaf (request.hole): write the host type\'s own rule that gives it an outcome. The harness places it (host, on, hole, at: from the request); you write its tree. Effects write only the host; to affect others, emit impulses (strike, element, coat, restore, push, taken, receive, offered, handle, notify), which their receivers answer.',
+     rule: {
+       id: 'unique string, e.g. "patch/slime-wets-in-rain"',
+-      host: 'Selector: the class of thing whose nature this is (required in a patch)',
+-      on: `an event kind or a branch: ${[...EVENT_KINDS].join(' | ')} — or a prefix such as "impulse" or "contact"`,
++      host: '{type: <the exact type of the event\'s host>} — a learned rule is one type\'s; what narrows the case (the host\'s tags, statuses, props) goes in the tree (set by the harness)',
++      on: `the exact event kind: ${[...EVENT_KINDS].join(' | ')} (set by the harness)`,
++      hole: 'the base hole this rule fills, and at: the path to the open leaf it replaces in the type\'s tree for that hole (both set by the harness from the request)',
+       tree: 'the outcome: a Tree (see `tree`)',
+       confirm: 'optional Text: ask the player first when their input chooses this rule ("Eat {instrument}?")',
+       label: 'Text, for a rule an input reaches (act/*, impulse/*): what the input does, as the HUD shows it before the press — {en, zh}, naming {target}, {instrument}, {actor} ("Feed {instrument} to {target}" / "给{target}吃{instrument}"); a leaf may carry its own. Without it the input shows its default.',
+@@ -251,9 +254,8 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+     },
+     tree: {
+       leaf: '{do: Effect[], label?: Text} — the outcome; an empty list means no change (a definition); label: what an input ending here does, over the rule\'s',
+-      inherit: '"inherit" — not this rule\'s case: the next, less specific rule answers',
+-      branch: '{if: Cond, then: Tree, else?: Tree} — else defaults to "inherit"',
+-      note: 'patches may not contain undefined leaves',
++      open: '{"undefined": true} — not answered here: the case stays open (the hole\'s default runs) and is asked later',
++      branch: '{if: Cond, then: Tree, else: Tree} — a learned rule gives every if an else, and never writes "inherit" (base rules use it to defer to a less specific rule)',
+     },
+     selector: {
+       type: 'is-a match on the slash-path type hierarchy (prefix): everything is one tree of things — actor (agents, with bodies), item (portable), fixture, tile/<terrain>, resident/story, resident/world. There are no kinds.',
+@@ -335,9 +337,6 @@ export function restoreLibrary(base: Rule[], saved: LibraryData | undefined, ont
+ /** The params whose value branches an outcome: they are part of an outcome's class. */
+ export const BRANCHING_PARAMS = ['verb', 'element', 'edge', 'how', 'status', 'name', 'act', 'owner', 'activity', 'invariant', 'what', 'substance', 'which', 'into']
+ 
+-/** A hole as a key: its rule, and the branch that reached it. */
+-export const holeKey = (rule: string, path: string[]): string => `${rule}${path.length ? '#' + path.join('&') : ''}`
+-
+ /**
+  * The class of an undefined outcome, instances aside (one question per hole and class): the hole,
+  * the kind, the host's type, the other roles' types (`self` when it is the host), the branching
+@@ -369,7 +368,7 @@ export function signatureOf(eng: Engine, ev: GameEvent, res?: Resolution): strin
+   }
+   const same = (r: Ref | undefined) => !!r && 'e' in r && 'e' in ev.host && r.e === ev.host.e
+   return classKey({
+-    hole: res?.hole ? holeKey(res.hole.rule.id, res.hole.path) : '?',
++    hole: (res?.hole ? holeKey(res.hole.rule.id, res.hole.path) : '?') + (res?.open?.path.length ? '@' + res.open.path.join('&') : ''),
+     kind: ev.kind,
+     host: kind(ev.host),
+     roles: Object.entries(ev.roles).map(([k, r]) => [k, same(r) ? 'self' : kind(r)]),
+@@ -383,8 +382,6 @@ const MAX_UNREACHABLE = 3
+ export class ModPort implements UndefinedSink {
+   provider?: ModProvider
+   records: UndefinedRecord[] = []
+-  /** Scenarios of recently *defined* acts: regression set for new patches. */
+-  regression: { scenario: Scenario; rule: string }[] = []
+   onChange?: () => void
+   /** How long an outcome waits for a patch before the default runs (a late patch still applies). */
+   timeoutTicks = TIMEOUT_TICKS
+@@ -498,17 +495,6 @@ export class ModPort implements UndefinedSink {
+     return true
+   }
+ 
+-  observe(ev: GameEvent, rule: string): void {
+-    if (!ev.kind.startsWith('act/') || ev.kind === 'act/move') return
+-    try {
+-      const sc = buildScenario(this.eng, ev)
+-      this.regression.push({ scenario: sc, rule })
+-      if (this.regression.length > 40) this.regression.shift()
+-    } catch {
+-      /* best effort */
+-    }
+-  }
+-
+   private unfreeze(id: string): void {
+     for (const e of Object.values(this.eng.world.state.entities)) if (e.frozenBy === id) delete e.frozenBy
+   }
+@@ -538,16 +524,17 @@ export class ModPort implements UndefinedSink {
+     // twice, e.g. by sync and by reply) are skipped; the rest is validated as usual.
+     const fresh = patch.artifacts?.filter((a) => !alreadyHeld(eng.lib, a)) ?? []
+     if (Array.isArray(patch.artifacts) && patch.artifacts.length && !fresh.length) {
+-      const res: ValidationResult = { ok: true, errors: [], warnings: ['already in the library'], overrides: [] }
++      const res: ValidationResult = { ok: true, errors: [], warnings: ['already in the library'] }
+       if (rec && rec.status !== 'patched') this.settled(rec, patch, patch.artifacts.flatMap((a) => (a.kind === 'rule' ? [a.rule.id] : [])))
+       return res
+     }
+     if (fresh.length !== patch.artifacts.length) patch = { ...patch, artifacts: fresh }
++    // an answer to this port's own question is placed where the question was asked (design.md §5.16)
++    if (rec) patch = placePatch(patch, rec.request).patch
+     const res = validatePatch(patch, {
+       ontology: w.onto.data,
+       library: eng.lib,
+       scenario: rec?.request.scenario ?? scenario,
+-      regression: this.regression,
+       world: (rec?.origin ?? patch.trigger) === 'world',
+       protectedFacts: eng.protectedFacts,
+     })
+@@ -623,6 +610,55 @@ export class ModPort implements UndefinedSink {
+   }
+ }
+ 
++/**
++ * A learned rule's place is the request's, never the model's (design.md §5.16): its host is the
++ * event's host type, its kind the event's, its hole and `at` where the event fell undefined. Set
++ * them on every rule of the draft, and turn an `inherit` leaf (the old way to leave a case open)
++ * into an open leaf. Each change is recorded as a fix.
++ */
++export function placePatch(patch: Patch, req: ModRequest): { patch: Patch; fixes: string[] } {
++  const fixes: string[] = []
++  const type = req.event.host?.type
++  const hole = holeKey(req.hole.rule, req.hole.path)
++  const at = req.hole.at ?? []
++  const open = (t: Tree, id: string): Tree => {
++    if (t === 'inherit') {
++      fixes.push(`"${id}": an inherit leaf left open ({"undefined": true}) — a learned rule never inherits`)
++      return { undefined: true }
++    }
++    if (!t || typeof t !== 'object' || !('if' in t)) return t
++    return { if: t.if, then: open(t.then, id), else: open(t.else === undefined ? 'inherit' : t.else, id) }
++  }
++  const rules = patch.artifacts.filter((a) => a.kind === 'rule' && a.rule)
++  // the answer to this request: the one rule, or one written for its kind or its host (another
++  // rule beside it answers another thing's reply, and keeps its own place as written)
++  const answers = (r: Rule): boolean => rules.length === 1 || r.on === req.event.kind || (!!type && r.host?.type === type)
++  const artifacts = patch.artifacts.map((a) => {
++    if (a.kind !== 'rule' || !a.rule) return a
++    const r = a.rule
++    const next: Rule = { ...r, tree: open(r.tree, r.id) }
++    if (!answers(r)) return { kind: 'rule' as const, rule: next }
++    if (type && (r.host?.type !== type || Object.keys(r.host ?? {}).length !== 1)) {
++      fixes.push(`"${r.id}": host set to {type: "${type}"} (was ${JSON.stringify(r.host ?? null)})`)
++      next.host = { type }
++    }
++    if (r.on !== req.event.kind) {
++      fixes.push(`"${r.id}": on set to ${req.event.kind} (was ${r.on})`)
++      next.on = req.event.kind
++    }
++    if (r.hole !== hole) {
++      if (r.hole !== undefined) fixes.push(`"${r.id}": hole set from the request`)
++      next.hole = hole
++    }
++    if (r.at === undefined || JSON.stringify(r.at) !== JSON.stringify(at)) {
++      if (r.at !== undefined) fixes.push(`"${r.id}": at set from the request`)
++      next.at = at
++    }
++    return { kind: 'rule' as const, rule: next }
++  })
++  return { patch: { ...patch, artifacts }, fixes }
++}
++
+ /** Does the library already hold this artifact, identically (provenance aside)? */
+ export function alreadyHeld(lib: RuleLibrary, a: Artifact): boolean {
+   const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y)
+@@ -780,7 +816,7 @@ export function buildRequest(eng: Engine, ev: GameEvent, res: Resolution, id: st
+     summary: summarize(eng, ev),
+     origin: ev.origin === 'player' ? 'player' : 'world',
+     event: { kind: ev.kind, params: { ...(ev.params ?? {}) }, host: info(eng, 'host', hostView, center), roles: infos, detail: detailOf(eng, ev) },
+-    hole: { rule: res.hole?.rule.id ?? '?', path: res.hole?.path ?? [], default: res.hole?.default ?? [] },
++    hole: { rule: res.hole?.rule.id ?? '?', path: res.hole?.path ?? [], default: res.hole?.default ?? [], at: res.open?.path ?? [] },
+     context: {
+       map: { id: mapData.id, name: textOf(mapData.name), kind: mapData.kind, region: mapData.region },
+       anchors: Object.keys(mapData.anchors ?? {}),
+@@ -789,7 +825,7 @@ export function buildRequest(eng: Engine, ev: GameEvent, res: Resolution, id: st
+       tiles,
+       tileStatuses,
+       recent,
+-      rules: [...eng.lib.candidates(ev.kind, hostView), ...eng.lib.candidates(ev.kind, hostView, true)].slice(0, 8),
++      rules: [...eng.lib.candidates(ev.kind, hostView), ...eng.lib.learned(hostView?.type, ev.kind)].slice(0, 8),
+     },
+     scenario: buildScenario(eng, ev),
+   }
+@@ -936,8 +972,8 @@ const ROLE_REFS = new Set([...ROLE_NAMES, ...[...ROLE_NAMES].map((r) => `tileOf:
+ interface ValidateCtx {
+   ontology: Ontology
+   library: RuleLibrary
++  /** The scene that asked: the answer must be placed where it fell undefined there, and must answer it. */
+   scenario?: Scenario
+-  regression?: { scenario: Scenario; rule: string }[]
+   /** The patch answers an event the world started by itself: the boundaries apply. */
+   world?: boolean
+   /** Fact-key prefixes only the story may change. */
+@@ -948,9 +984,8 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+   withTerrainTypes(ctx.ontology)
+   const errors: string[] = []
+   const warnings: string[] = []
+-  const overrides: string[] = []
+   if (!patch || !Array.isArray(patch.artifacts) || !patch.artifacts.length) {
+-    return { ok: false, errors: ['patch.artifacts must be a non-empty array'], warnings, overrides }
++    return { ok: false, errors: ['patch.artifacts must be a non-empty array'], warnings }
+   }
+   // candidate ontology (+ patch types/statuses)
+   const onto: Ontology = structuredClone(ctx.ontology)
+@@ -1103,15 +1138,18 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+   /** Does a tree say what it does anywhere (a leaf's label)? */
+   const labelled = (t: Tree): boolean => (t === 'inherit' || !t || typeof t !== 'object' ? false : 'if' in t ? labelled(t.then) || (t.else !== undefined && labelled(t.else)) : 'do' in t ? t.label !== undefined : false)
+   const checkTree = (t: Tree, where: string, resident: boolean, host: Selector | undefined) => {
+-    if (t === 'inherit') return
+-    if (!t || typeof t !== 'object') return void errors.push(`${where}: a tree is "inherit", {do}, or {if, then, else?}`)
++    if (t === 'inherit') return void errors.push(`${where}: a learned rule never inherits — answer the case ({do}), or leave it open ({"undefined": true}) for a later answer`)
++    if (!t || typeof t !== 'object') return void errors.push(`${where}: a tree is {do}, {"undefined": true}, or {if, then, else}`)
+     if ('if' in t) {
+       checkCond(t.if, `${where}.if`)
+       checkTree(t.then, `${where}.then`, resident, host)
+-      if (t.else !== undefined) checkTree(t.else, `${where}.else`, resident, host)
++      checkTree(t.else === undefined ? 'inherit' : t.else, `${where}.else`, resident, host)
++      return
++    }
++    if ('undefined' in t) {
++      if ((t as { default?: unknown }).default !== undefined) errors.push(`${where}: an open leaf has no default of its own — the hole's default runs there`)
+       return
+     }
+-    if ('undefined' in t) return void errors.push(`${where}: a patch may not leave an outcome undefined`)
+     if (!('do' in t) || !Array.isArray(t.do)) return void errors.push(`${where}: a leaf is {do: Effect[]}`)
+     if (t.label !== undefined) checkLabel(t.label, `${where}.label`)
+     t.do.forEach((e, j) => checkEffect(e, `${where}.do[${j}]`, resident))
+@@ -1130,9 +1168,11 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (ids.has(r.id)) errors.push(`${where}: duplicate id in patch`)
+     ids.add(r.id)
+     if (ctx.library.rules.has(r.id)) errors.push(`${where}: id already exists in the library`)
+-    if (typeof r.on !== 'string' || !KIND_PREFIXES.has(r.on)) errors.push(`${where}: on must be an event kind or a branch (${[...EVENT_KINDS].join('|')})`)
+-    if (!r.host || typeof r.host !== 'object' || !Object.keys(r.host).length) errors.push(`${where}: name the host — a patch answers for a class of thing, never for anything at all`)
++    if (typeof r.on !== 'string' || !EVENT_KINDS.includes(r.on as never)) errors.push(`${where}: on must be the exact event kind (${[...EVENT_KINDS].join('|')})${typeof r.on === 'string' && KIND_PREFIXES.has(r.on) ? ' — a learned rule answers one kind, not a branch' : ''}`)
++    if (!r.host || typeof r.host !== 'object' || !r.host.type || Object.keys(r.host).length !== 1) errors.push(`${where}: host must be exactly {type: <the host's own type>} — a learned rule is one type's; what narrows it (tags, statuses, props) goes in its tree`)
+     else checkSel(r.host, `${where}.host`)
++    if (typeof r.hole !== 'string' || !r.hole) errors.push(`${where}: hole required — the base hole this rule fills (the harness sets it from the request)`)
++    if (r.at !== undefined && !(Array.isArray(r.at) && r.at.every((x) => typeof x === 'string'))) errors.push(`${where}: at must be a path (a list of branches) when given`)
+     if ('when' in (r as object) || 'do' in (r as object)) errors.push(`${where}: this is the earlier rule shape (when/do); write {host, on, tree}`)
+     const resident = !!r.host?.type && isA(r.host.type, 'resident')
+     if (r.tree === undefined) errors.push(`${where}: tree required`)
+@@ -1140,27 +1180,59 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (r.label !== undefined) checkLabel(r.label, `${where}.label`)
+     // an input that ends here says what it does: without a label the HUD shows the input's default
+     if (r.tree !== undefined && /^(act|impulse)/.test(String(r.on)) && r.label === undefined && !labelled(r.tree)) warnings.push(`${where}: no label — the input that reaches it shows its default description`)
+-    if (r.tree !== undefined && leaves(r.tree).every((l) => l === 'inherit')) errors.push(`${where}: every leaf inherits — the rule answers nothing`)
++    if (r.tree !== undefined && !leaves(r.tree).some(isDo)) errors.push(`${where}: no leaf answers — the rule leaves everything open`)
+     if (!r.tests?.length) warnings.push(`${where}: no tests`)
+   }
+-  if (errors.length) return { ok: false, errors, warnings, overrides }
+-
+-  // 4. no two patches tie (one event could reach both at equal specificity), the rules of this
+-  //    patch among themselves included
+-  rules.forEach((r, i) => {
+-    for (const other of [...ctx.library.patches(), ...rules.slice(i + 1)]) {
+-      if (rulesTie(r, other, onto)) errors.push(`rule "${r.id}" ties with "${other.id}" (same kind, same specificity, an event both could answer) — make it more specific or name a different host`)
++  if (errors.length) return { ok: false, errors, warnings }
++
++  // 4. each rule's place (design.md §5.16): its host type's tree for its hole, at an open leaf. With
++  //    the scene that asked, one rule must be placed where the event fell undefined there; the rest
++  //    (and every rule, without a scene) must fit the library: a first answer, or an open leaf.
++  // (the rules of this patch take their places one after another: a second at the same leaf is refused)
++  const placing = withArtifacts(ctx.library, patch, false)
++  const fits = (r: Rule, where: string): void => {
++    const tree = placing.tree(patchKey(r.host!.type!, r.on, r.hole!))
++    const at = r.at ?? []
++    if (!tree && at.length) errors.push(`${where}.at: ${r.host!.type} has no tree at this hole yet — the first answer has no path`)
++    if (!tree) return
++    const spot = locate(tree, at)
++    if (!spot) errors.push(`${where}.at: the path leads nowhere in ${r.host!.type}'s tree at this hole`)
++    else if (!isHole(spot.leaf)) errors.push(`${where}.at: that leaf is already answered`)
++  }
++  let answer: Rule | undefined
++  if (ctx.scenario) {
++    try {
++      const rp = replay(ctx.scenario, ctx.ontology, withArtifacts(ctx.library, patch, false))
++      const res = rp.resolution
++      const ev = scenarioEvent(ctx.scenario, rp.engine)
++      const type = rp.engine.world.get(ev.host.e)?.type
++      if (res.defined) errors.push(`the triggering event is already defined by "${res.rule!.id}" — there is nothing to answer`)
++      else if (!res.hole) errors.push('the triggering event reaches no rule at all')
++      else {
++        const want = { type, on: ev.kind, hole: holeKey(res.hole.rule.id, res.hole.path), at: res.open?.path ?? [] }
++        const same = (r: Rule) => (!type || r.host!.type === type) && r.on === want.on && r.hole === want.hole && JSON.stringify(r.at ?? []) === JSON.stringify(want.at)
++        answer = rules.find(same)
++        if (!answer) {
++          const r = rules.length === 1 ? rules[0] : rules.find((x) => x.host!.type === type && x.on === want.on) ?? rules[0]
++          const where = `rule "${r.id}"`
++          if (type && r.host!.type !== type) errors.push(`${where}.host: the host of the triggering event is a ${type}, not a ${r.host!.type}`)
++          if (r.on !== want.on) errors.push(`${where}.on: the triggering event is ${want.on}, not ${r.on}`)
++          if (r.hole !== want.hole) errors.push(`${where}.hole: the triggering event falls undefined at "${want.hole}", not "${r.hole}"`)
++          if (JSON.stringify(r.at ?? []) !== JSON.stringify(want.at)) errors.push(`${where}.at: the open leaf the triggering event reaches is at [${want.at.join(' › ')}], not [${(r.at ?? []).join(' › ')}]`)
++        }
++      }
++    } catch (err) {
++      errors.push(`replay: ${(err as Error).message}`)
+     }
+-  })
+-  if (errors.length) return { ok: false, errors, warnings, overrides }
++  }
++  for (const r of rules) {
++    if (r !== answer) fits(r, `rule "${r.id}"`)
++    if (!errors.length) placing.add({ ...r, source: { origin: 'patch' } })
++  }
++  if (errors.length) return { ok: false, errors, warnings }
+ 
+   // candidate library
+-  const cand = ctx.library.clone()
+-  for (const a of patch.artifacts) {
+-    if (a.kind === 'type') cand.types = cand.types.filter((t) => t.id !== a.type.id).concat(a.type)
+-    if (a.kind === 'status') cand.statuses = cand.statuses.filter((t) => t.id !== a.status.id).concat(a.status)
+-  }
+-  for (const r of rules) cand.add({ ...r, source: { origin: 'patch' } })
++  const cand = withArtifacts(ctx.library, patch, true)
+   const patchIds = new Set(rules.map((r) => r.id))
+ 
+   // 5. sandbox replay of the triggering event: it now resolves to the patch
+@@ -1201,20 +1273,24 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+         errors.push(`test "${t.name ?? `${r.id}#${i}`}": ${(err as Error).message}`)
+       }
+     }
+-  // 7. regression: what was defined stays defined (base outcomes cannot change — patches only fill holes —
+-  // but a more specific patch may now answer where an earlier patch did)
+-  for (const reg of ctx.regression ?? []) {
+-    try {
+-      const rp = replay(reg.scenario, ctx.ontology, cand)
+-      if (!rp.resolution.defined) errors.push(`regression: an act resolved by "${reg.rule}" became undefined`)
+-      else if (rp.resolution.rule!.id !== reg.rule && patchIds.has(rp.resolution.rule!.id)) overrides.push(`${reg.rule} → ${rp.resolution.rule!.id}`)
+-    } catch {
+-      /* scenario no longer buildable (e.g. removed types) — ignore */
+-    }
++  return { ok: errors.length === 0, errors, warnings }
++}
++
++/** The library with a patch's types and statuses (and, when asked, its rules) added, as a copy. */
++function withArtifacts(lib: RuleLibrary, patch: Patch, rules: boolean): RuleLibrary {
++  const cand = lib.clone()
++  for (const a of patch.artifacts) {
++    if (a.kind === 'type') cand.types = cand.types.filter((t) => t.id !== a.type.id).concat(a.type)
++    if (a.kind === 'status') cand.statuses = cand.statuses.filter((t) => t.id !== a.status.id).concat(a.status)
+   }
+-  return { ok: errors.length === 0, errors, warnings, overrides }
++  if (rules) for (const a of patch.artifacts) if (a.kind === 'rule') cand.add({ ...a.rule, source: { origin: 'patch' } })
++  return cand
+ }
+ 
++// ---------------------------------------------------------------- the base library's own check
++// Base rules still rank by specificity (learned rules have places instead), so two equally specific
++// base rules that one event could reach would be an authoring error: the content tests sweep for it.
++
+ /** Could one thing be the host of both rules? Contradictory constraints rule it out, and so does the ontology. */
+ export function hostsOverlap(x: Selector, y: Selector, onto?: Ontology): boolean {
+   if (x.type && y.type && !isA(x.type, y.type) && !isA(y.type, x.type)) return false
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 3298807b..97dbc708 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -1,8 +1,8 @@
+ // Rules as host natures (design.md §5.6): matching, specificity, the condition tree, and the
+ // versioned rule library. Resolution is the same for every event: the most specific base rule
+ // whose host and kind fit is walked to a leaf; `inherit` goes up a level; an undefined leaf
+-// consults the patch layer — patch rules are only ever reached there, so the AI fills holes and
+-// never changes what is defined.
++// consults the host type's own learned tree for that hole (design.md §5.16) — learned rules are
++// only ever reached there, so the AI fills holes and never changes what is defined.
+ 
+ import { isA, typeDepth } from './ontology.ts'
+ import { FIGHT_TICKS } from './types.ts'
+@@ -326,11 +326,87 @@ export const isRoot = (r: Rule) => !r.host || Object.keys(r.host).length === 0
+ export interface Resolution {
+   /** The outcome is defined: a rule (base or patch) gives effects. */
+   defined: boolean
+-  /** The rule whose leaf decided (the patch that filled the hole, when one did). */
++  /** The rule whose leaf decided (the learned answer that filled the hole, when one did). */
+   rule?: Rule
+   leaf?: Leaf
+   /** The base rule and path where the outcome was undefined (filled or not). */
+   hole?: { rule: Rule; path: string[]; default: import('./types.ts').Effect[] }
++  /**
++   * Still undefined after the host type's own tree (design.md §5.16): the tree's key and the path to
++   * the undefined leaf the event fell into (empty: no tree yet). A learned answer is placed there.
++   */
++  open?: { key: string; path: string[] }
++}
++
++// ---------------------------------------------------------------- learned trees
++
++/** A hole as a key: its base rule, and the branch that reached it. */
++export const holeKey = (rule: string, path: string[]): string => `${rule}${path.length ? '#' + path.join('&') : ''}`
++
++/** Where a host type's learned answers to one kind of event at one hole live: one tree per key. */
++export const patchKey = (type: string, kind: string, hole: string): string => `${type}|${kind}|${hole}`
++
++/** A learned rule that has a place: its host is one type, its kind is exact, and it names its hole. */
++export const placed = (r: Rule): boolean => isPatch(r) && typeof r.hole === 'string' && typeof r.on === 'string' && !!r.host?.type && Object.keys(r.host).length === 1
++
++/** The key of a learned rule's tree (undefined for one with no place: an older class patch). */
++export const keyOf = (r: Rule): string | undefined => (placed(r) ? patchKey(r.host!.type!, r.on, r.hole!) : undefined)
++
++/** A copy of a tree that keeps its leaves by reference (so a leaf still tells which rule it came from). */
++function copyTree(t: Tree): Tree {
++  if (typeof t === 'string' || !('if' in t)) return t
++  return { if: t.if, then: copyTree(t.then), ...(t.else !== undefined ? { else: copyTree(t.else) } : {}) }
++}
++
++/** The branch a path element names at an if-node: the condition, taken (`...`) or not (`!...`). */
++const branchKey = (c: Cond, yes: boolean): string => `${yes ? '' : '!'}${JSON.stringify(c)}`
++
++/**
++ * Follow a path (as `walk` records it) through a tree to the leaf it ends at. Returns how to replace
++ * that leaf, or undefined when the path does not fit the tree.
++ */
++export function locate(tree: Tree, path: string[]): { leaf: Leaf; set: (t: Tree) => Tree } | undefined {
++  if (!path.length) return typeof tree === 'string' || !('if' in tree) ? { leaf: tree, set: (t) => t } : undefined
++  if (typeof tree === 'string' || !('if' in tree)) return undefined
++  const node = tree
++  const yes = path[0] === branchKey(node.if, true)
++  if (!yes && path[0] !== branchKey(node.if, false)) return undefined
++  const sub = locate(yes ? node.then : (node.else ?? 'inherit'), path.slice(1))
++  if (!sub) return undefined
++  return { leaf: sub.leaf, set: (t) => (yes ? { ...node, then: sub.set(t) } : { ...node, else: sub.set(t) }) }
++}
++
++interface Composed {
++  tree: Tree
++  /** Each leaf (by reference) to the learned rule it belongs to. */
++  owner: WeakMap<object, string>
++  /** Answers that could not be placed: their leaf is gone or already answered. */
++  stale: { id: string; why: string }[]
++}
++
++/**
++ * One tree per key from its answers in the order they were learned: the first answer is the tree;
++ * each later one replaces the undefined leaf at its `at`. A leaf keeps its answer, so the rule that
++ * decided an event is known, and an answer set aside at runtime leaves its leaves open.
++ */
++export function compose(answers: Rule[]): Composed {
++  const owner = new WeakMap<object, string>()
++  const stale: Composed['stale'] = []
++  let tree: Tree | undefined
++  for (const r of answers) {
++    for (const l of leaves(r.tree)) if (typeof l === 'object') owner.set(l, r.id)
++    const at = r.at ?? []
++    if (tree === undefined) {
++      if (at.length) stale.push({ id: r.id, why: 'placed below a leaf, but no answer holds the tree yet' })
++      else tree = copyTree(r.tree)
++      continue
++    }
++    const spot = locate(tree, at)
++    if (!spot) stale.push({ id: r.id, why: 'its place is gone: the path no longer leads to a leaf' })
++    else if (!isHole(spot.leaf)) stale.push({ id: r.id, why: `its leaf is already answered by "${owner.get(spot.leaf as object) ?? '?'}"` })
++    else tree = spot.set(copyTree(r.tree))
++  }
++  return { tree: tree ?? { undefined: true }, owner, stale }
+ }
+ 
+ // ---------------------------------------------------------------- library
+@@ -354,14 +430,19 @@ export interface LibraryData {
+ }
+ 
+ /**
+- * The rule library: base rules + accepted patches, with an append-only log so any patch can be
+- * inspected, rolled back or ablated. Rules are bucketed by the root of their kind and kept most
+- * specific first; base and patch rules form separate layers.
++ * The rule library: base rules + learned answers, with an append-only log so any patch can be
++ * inspected, rolled back or ablated. Base rules are bucketed by the root of their kind and kept
++ * most specific first. Learned rules form one tree per (host type, event kind, hole), grown by
++ * answers in the order they were learned (design.md §5.16).
+  */
+ export class RuleLibrary {
+   private base = new Map<string, Rule[]>()
+-  private layer = new Map<string, Rule[]>()
+   private specs = new Map<string, Spec>()
++  /** Learned answers by their tree's key, in the order they were added. */
++  private byKey = new Map<string, Rule[]>()
++  private trees = new Map<string, Composed>()
++  private order = new Map<string, number>()
++  private added = 0
+   readonly rules = new Map<string, Rule>()
+   /** Types and statuses introduced by patches (base ontology lives in content). */
+   types: TypeDef[] = []
+@@ -383,14 +464,28 @@ export class RuleLibrary {
+     cellsAsThings(r)
+     this.rules.set(r.id, r)
+     this.specs.set(r.id, specOf(r))
+-    this.rebuild(r.on.split('/')[0])
++    this.order.set(r.id, this.added++)
++    if (isPatch(r)) this.rebuildTree(keyOf(r))
++    else this.rebuild(r.on.split('/')[0])
+   }
+ 
+   private rebuild(root: string): void {
+-    const all = [...this.rules.values()].filter((r) => r.on.split('/')[0] === root)
++    const all = [...this.rules.values()].filter((r) => !isPatch(r) && r.on.split('/')[0] === root)
+     const order = (a: Rule, b: Rule) => compareSpec(this.specs.get(b.id)!, this.specs.get(a.id)!)
+-    this.base.set(root, all.filter((r) => !isPatch(r)).sort(order))
+-    this.layer.set(root, all.filter(isPatch).sort(order))
++    this.base.set(root, all.sort(order))
++  }
++
++  /** The tree of a key from its answers, oldest first (a learned rule with no place is kept, never consulted). */
++  private rebuildTree(key: string | undefined): void {
++    if (!key) return
++    const list = [...this.rules.values()].filter((r) => keyOf(r) === key).sort((a, b) => this.order.get(a.id)! - this.order.get(b.id)!)
++    if (!list.length) {
++      this.byKey.delete(key)
++      this.trees.delete(key)
++      return
++    }
++    this.byKey.set(key, list)
++    this.trees.set(key, compose(list))
+   }
+ 
+   spec(id: string): Spec | undefined {
+@@ -420,25 +515,45 @@ export class RuleLibrary {
+     if (!r) return false
+     this.rules.delete(id)
+     this.specs.delete(id)
+-    this.rebuild(r.on.split('/')[0])
++    this.order.delete(id)
++    if (isPatch(r)) this.rebuildTree(keyOf(r))
++    else this.rebuild(r.on.split('/')[0])
+     this.version += 1
+     this.log.push({ version: this.version, action: 'remove', ruleId: id, at: now })
+     return true
+   }
+ 
+-  /** The rules of a layer whose kind covers this one and whose host fits, most specific first. */
+-  candidates(kind: string, host: View | undefined, patches = false): Rule[] {
+-    const list = (patches ? this.layer : this.base).get(kind.split('/')[0]) ?? []
++  /** The base rules whose kind covers this one and whose host fits, most specific first. */
++  candidates(kind: string, host: View | undefined): Rule[] {
++    const list = this.base.get(kind.split('/')[0]) ?? []
+     return list.filter((r) => kindCovers(r.on, kind) && matchSelector(r.host, host))
+   }
+ 
+-  /** Every rule a kind could reach (both layers), for the ModSpec's context and the dev panel. */
++  /** The learned answers of a host type to a kind, at every hole (oldest first within a hole). */
++  learned(type: string | undefined, kind: string): Rule[] {
++    if (!type) return []
++    const out: Rule[] = []
++    for (const [key, list] of this.byKey) if (key.startsWith(`${type}|${kind}|`)) out.push(...list)
++    return out
++  }
++
++  /** The composed tree at a key (undefined: no answer yet). */
++  tree(key: string): Tree | undefined {
++    return this.trees.get(key)?.tree
++  }
++
++  /** Learned rules that have no place in their tree any more (their leaf is gone or already answered). */
++  stale(): { id: string; why: string }[] {
++    return [...this.trees.values()].flatMap((c) => c.stale)
++  }
++
++  /** Every rule a kind could reach (base and learned), for the ModSpec's context and the dev panel. */
+   forKind(kind: string): Rule[] {
+     const root = kind.split('/')[0]
+-    return [...(this.base.get(root) ?? []), ...(this.layer.get(root) ?? [])].filter((r) => kindCovers(r.on, kind) || kindCovers(kind, r.on))
++    return [...(this.base.get(root) ?? []), ...this.patches().filter((r) => kindCovers(r.on, kind) || kindCovers(kind, r.on))]
+   }
+ 
+-  /** Walk one layer's chain: the first leaf that does not inherit. */
++  /** Walk the base chain: the first leaf that does not inherit. */
+   private chain(list: Rule[], roles: Roles, world: World, ev: GameEvent): { rule: Rule; leaf: Leaf; path: string[] } | undefined {
+     for (const rule of list) {
+       const { leaf, path } = walk(rule.tree, roles, world, ev)
+@@ -447,16 +562,24 @@ export class RuleLibrary {
+     return undefined
+   }
+ 
+-  /** Resolve an event's outcome (design.md §5.6). Conditions may consume randomness: callers dry-running restore it. */
++  /**
++   * Resolve an event's outcome (design.md §5.6, §5.16): the base chain to a leaf; at a hole, the host
++   * type's own tree for that hole. Conditions may consume randomness: callers dry-running restore it.
++   */
+   resolve(ev: GameEvent, roles: Roles, world: World): Resolution {
+     const base = this.chain(this.candidates(ev.kind, roles.host), roles, world, ev)
+     if (!base) return { defined: false }
+     if (!isHole(base.leaf)) return { defined: true, rule: base.rule, leaf: base.leaf }
+     const hole = { rule: base.rule, path: base.path, default: base.leaf.default ?? [] }
+-    // (a learned rule set aside at runtime answers no more: its hole is open again)
+-    const patch = this.chain(this.candidates(ev.kind, roles.host, true).filter((r) => !world.state.quarantine?.[r.id]), roles, world, ev)
+-    if (patch && isDo(patch.leaf)) return { defined: true, rule: patch.rule, leaf: patch.leaf, hole }
+-    return { defined: false, rule: base.rule, leaf: base.leaf, hole }
++    const key = patchKey(roles.host?.type ?? '-', ev.kind, holeKey(base.rule.id, base.path))
++    const composed = this.trees.get(key)
++    if (!composed) return { defined: false, rule: base.rule, leaf: base.leaf, hole, open: { key, path: [] } }
++    const { leaf, path } = walk(composed.tree, roles, world, ev)
++    const id = typeof leaf === 'object' ? composed.owner.get(leaf) : undefined
++    const rule = id ? this.rules.get(id) : undefined
++    // (a learned answer set aside at runtime answers no more: its leaf is open again)
++    if (rule && isDo(leaf) && !world.state.quarantine?.[rule.id]) return { defined: true, rule, leaf, hole }
++    return { defined: false, rule: base.rule, leaf: base.leaf, hole, open: { key, path } }
+   }
+ 
+   /**
+@@ -464,11 +587,11 @@ export class RuleLibrary {
+    * is a root rule whose only outcome is no change — then the engine need not make the event.
+    */
+   answers(kind: string, host: View | undefined): boolean {
+-    for (const patches of [false, true])
+-      for (const r of this.candidates(kind, host, patches)) {
+-        if (!isRoot(r)) return true
+-        if (leaves(r.tree).some((l) => l !== 'inherit' && !(isDo(l) && l.do.length === 0))) return true
+-      }
++    for (const r of this.candidates(kind, host)) {
++      if (!isRoot(r)) return true
++      if (leaves(r.tree).some((l) => l !== 'inherit' && !(isDo(l) && l.do.length === 0))) return true
++    }
++    for (const r of this.learned(host?.type, kind)) if (leaves(r.tree).some((l) => isDo(l) && l.do.length > 0)) return true
+     return false
+   }
+ 
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 594238ed..eea6e196 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -1377,11 +1377,18 @@ export interface Provenance {
+ 
+ export interface Rule {
+   id: string
+-  /** Whose nature this is: the host's class (empty: anything, the root). */
++  /** Whose nature this is: the host's class (empty: anything, the root). A learned rule names one type. */
+   host?: Selector
+-  /** The event kind it answers, or a branch of the kind tree (`impulse`). */
++  /** The event kind it answers, or a branch of the kind tree (`impulse`). A learned rule names the exact kind. */
+   on: string
+   tree: Tree
++  /**
++   * A learned rule's place (design.md §5.16): the hole it fills (`holeKey`: the base rule and the
++   * branch that reached it), and `at`, the path in its host type's tree to the undefined leaf it
++   * replaces (none or empty: it is the tree's first answer). Set from the request, never written by hand.
++   */
++  hole?: string
++  at?: string[]
+   /** Ask the player first when their input chooses this rule ("Eat {instrument}?"). */
+   confirm?: Text
+   /**
+diff --git a/packages/modder/fixtures/offline.json b/packages/modder/fixtures/offline.json
+index 15a203c3..0fd048ba 100644
+--- a/packages/modder/fixtures/offline.json
++++ b/packages/modder/fixtures/offline.json
+@@ -1,30 +1,27 @@
+ [
+  {
+   "purpose": "design",
+-  "contains": "item/tool/rope",
++  "contains": "core/offered",
+   "reply": {
+    "patch": {
+-    "note": "rope binds creatures",
++    "note": "a stone weighs down the green slime it is held out to",
+     "artifacts": [
+      {
+       "kind": "rule",
+       "rule": {
+-       "id": "patch/fiber-binds-creature",
++       "id": "patch/stone-weighs-creature",
+        "host": {
+-        "type": "actor/creature",
+-        "notStatus": [
+-         "frozen"
+-        ]
++        "type": "actor/creature/slime/green_slime"
+        },
+        "on": "impulse/offered",
+-       "doc": "A creature offered a rope (anything fibrous) is lashed down with it for a while.",
++       "doc": "A green slime offered a stone (anything stony) is weighed down by it for a while and takes it in; anything else stays open.",
+        "tree": {
+         "if": {
+          "is": {
+           "role": "item",
+           "sel": {
+            "tags": [
+-            "fiber"
++            "stone"
+            ]
+           }
+          }
+@@ -52,16 +49,19 @@
+           {
+            "op": "log",
+            "text": {
+-            "en": "You lash {host} down with {item}.",
+-            "zh": "你用{item}把{host}捆了个结实。"
++            "en": "You weigh {host} down with {item}.",
++            "zh": "你用{item}把{host}压住了。"
+            }
+           }
+          ]
++        },
++        "else": {
++         "undefined": true
+         }
+        },
+        "tests": [
+         {
+-         "name": "a rope put on a wolf binds it too",
++         "name": "a stone held out to another green slime weighs it down too",
+          "given": {
+           "entities": [
+            {
+@@ -72,14 +72,14 @@
+            },
+            {
+             "key": "r",
+-            "type": "item/tool/rope",
++            "type": "item/material/stone",
+             "x": 2,
+             "y": 2,
+             "heldBy": "actor"
+            },
+            {
+             "key": "w",
+-            "type": "actor/creature/beast/wolf",
++            "type": "actor/creature/slime/green_slime",
+             "x": 2,
+             "y": 1
+            }
+@@ -101,41 +101,59 @@
+         }
+        ]
+       }
+-     },
++     }
++    ]
++   },
++   "summary": "stony things weigh down the creature they are held out to"
++  }
++ },
++ {
++  "purpose": "design",
++  "contains": "core/use",
++  "reply": {
++   "patch": {
++    "note": "a stone used on a dead tree is knocked against it",
++    "artifacts": [
+      {
+       "kind": "rule",
+       "rule": {
+-       "id": "patch/fiber-lashes-creature",
++       "id": "patch/stone-knocks-dead-tree",
+        "host": {
+-        "tags": [
+-         "fiber"
+-        ]
++        "type": "item/material/stone"
+        },
+        "on": "act/use",
+-       "doc": "Using a rope (anything fibrous) on a creature lashes it: the creature is offered the rope, and answers.",
++       "doc": "Using a stone on a dead tree knocks it against the trunk: dust and a hollow sound, nothing more; used on anything else, the case stays open.",
+        "tree": {
+         "if": {
+          "is": {
+           "role": "target",
+           "sel": {
+-           "type": "actor/creature"
++           "type": "fixture/nature/dead_tree"
+           }
+          }
+         },
+         "then": {
+          "do": [
+           {
+-           "op": "emit",
+-           "impulse": "offered",
+-           "to": "target",
+-           "item": "host"
++           "op": "vfx",
++           "fx": "dust"
++          },
++          {
++           "op": "log",
++           "text": {
++            "en": "You knock {host} against {target}: a hollow sound.",
++            "zh": "你用{host}敲了敲{target}：空空的响声。"
++           }
+           }
+          ]
++        },
++        "else": {
++         "undefined": true
+         }
+        },
+        "tests": [
+         {
+-         "name": "a rope used on a wolf binds it",
++         "name": "a stone used on another dead tree is knocked against it",
+          "given": {
+           "entities": [
+            {
+@@ -146,14 +164,14 @@
+            },
+            {
+             "key": "r",
+-            "type": "item/tool/rope",
++            "type": "item/material/stone",
+             "x": 2,
+             "y": 2,
+             "heldBy": "actor"
+            },
+            {
+             "key": "w",
+-            "type": "actor/creature/beast/wolf",
++            "type": "fixture/nature/dead_tree",
+             "x": 2,
+             "y": 1
+            }
+@@ -168,7 +186,10 @@
+          "expect": [
+           {
+            "key": "w",
+-           "hasStatus": "frozen"
++           "exists": true
++          },
++          {
++           "resolvedBy": "patch/stone-knocks-dead-tree"
+           }
+          ]
+         }
+@@ -177,7 +198,7 @@
+      }
+     ]
+    },
+-   "summary": "fibrous things bind creatures, put on them or used on them"
++   "summary": "a stone used on a dead tree is knocked against it"
+   }
+  },
+  {
+@@ -189,15 +210,15 @@
+  },
+  {
+   "purpose": "reflect",
+-  "contains": "fiber",
++  "contains": "stone",
+   "reply": {
+    "lessons": {
+     "add": [
+      {
+-      "text": "Host the rule on the class that changes (the creature), select what reaches it by a tag such as fiber rather than an exact type, and reach others only by emitting impulses.",
++      "text": "Host the rule on the thing that changes (the creature), select what reaches it by a tag such as stone rather than an exact type, and reach others only by emitting impulses.",
+       "terms": [
+        "kind:impulse/offered",
+-       "item#fiber"
++       "item#stone"
+       ]
+      }
+     ]
+diff --git a/packages/modder/src/cli.ts b/packages/modder/src/cli.ts
+index 6ded6361..226d1ad4 100644
+--- a/packages/modder/src/cli.ts
++++ b/packages/modder/src/cli.ts
+@@ -65,7 +65,7 @@ switch (cmd) {
+       // the patches that make something from nothing: listed, for you to remove (library remove <id>)
+       const bad = library.audit()
+       for (const b of bad) console.log(`${b.rule}  ${b.reason}`)
+-      console.log(`${library.patchRules().length} patch rules, ${library.regression.length} with the event that asked for them: ` + (bad.length ? `${bad.length} to review (npm run modder -- library remove <id>)` : 'none makes something from nothing'))
++      console.log(`${library.patchRules().length} patch rules, ${library.asked.length} with the event that asked for them: ` + (bad.length ? `${bad.length} to review (npm run modder -- library remove <id>)` : 'none makes something from nothing'))
+       break
+     }
+     if (args[0] === 'prune') {
+diff --git a/packages/modder/src/derive.ts b/packages/modder/src/derive.ts
+index 4515c318..e2edd1c8 100644
+--- a/packages/modder/src/derive.ts
++++ b/packages/modder/src/derive.ts
+@@ -1,29 +1,10 @@
+ // Tests the harness writes instead of the model. A hand-written test scenario was a large part
+-// of every answer (output tokens are most of a call's latency), and it is mechanical: replay
+-// the event under the draft, note what changed, then swap in ANOTHER instance of the host class
+-// the rule names and check the rule answers there with the same effects. A test that holds is
+-// attached to the rule (and guards it from then on); one that does not is reported, because a
+-// rule that only works for the instance that asked is not the class it claims.
++// of every answer (output tokens are most of a call's latency), and it is mechanical: replay the
++// event under the draft in the scene that asked and note what changed. The test is attached to the
++// rule and guards it from then on (a learned rule is one type's, placed at one leaf: there is no
++// other instance of a class to try it on, design.md §5.16).
+ 
+-import {
+-  OntologyIndex,
+-  RuleLibrary,
+-  buildSandbox,
+-  isA,
+-  isDo,
+-  isHole,
+-  leaves,
+-  matchSelector,
+-  replay,
+-  type Expectation,
+-  type ModRequest,
+-  type Ontology,
+-  type Patch,
+-  type Rule,
+-  type Scenario,
+-  type Selector,
+-  type View,
+-} from '@lsw/engine'
++import { RuleLibrary, buildSandbox, isDo, isHole, leaves, replay, type Expectation, type ModRequest, type Ontology, type Patch, type Rule, type Scenario } from '@lsw/engine'
+ 
+ const NARRATION = new Set(['vfx', 'say', 'log', 'emote'])
+ 
+@@ -43,12 +24,6 @@ function candidate(patch: Patch, lib: RuleLibrary, onto: Ontology): { lib: RuleL
+   return { lib: l, onto: o }
+ }
+ 
+-/** The scenario key of the event's host (as the sandbox picks it when the scenario does not say). */
+-function hostKey(sc: Scenario): string | undefined {
+-  const e = sc.event
+-  return e.host ?? e.instrument ?? e.actor ?? e.target
+-}
+-
+ /** What the event did to the scenario's things, as expectations that should hold for any instance. */
+ function effectsOf(sc: Scenario, rule: Rule, lib: RuleLibrary, onto: Ontology): Expectation[] | undefined {
+   const rp = replay(sc, onto, lib)
+@@ -92,41 +67,17 @@ function effectsOf(sc: Scenario, rule: Rule, lib: RuleLibrary, onto: Ontology):
+   return out
+ }
+ 
+-const shape = (s: Selector): Selector => {
+-  const { status: _s, notStatus: _n, props: _p, ...rest } = s
+-  return rest
+-}
+-
+-/** Other instances the selector also picks, best first: types under the same root elsewhere in the tree (another branch first), or other terrains. */
+-function siblings(sel: Selector, current: string, tile: boolean, onto: Ontology): string[] {
+-  const s = shape(sel)
+-  if (tile) {
+-    const terrains = Object.values(onto.terrains).filter((t) => `tile/${t.id}` !== current && t.id !== current)
+-    const view = (id: string, tags: string[] = []): View => ({ ref: { e: `x:0,0,0:${id}` }, type: `tile/${id}`, tags: new Set(tags), statuses: new Set(), props: {} })
+-    return terrains.filter((t) => matchSelector(s, view(t.id, t.tags))).map((t) => t.id)
+-  }
+-  const index = new OntologyIndex(onto)
+-  const parent = current.split('/').slice(0, -1).join('/')
+-  const leafTypes = Object.keys(onto.types)
+-    .filter((id) => id !== current && !Object.keys(onto.types).some((o) => o.startsWith(id + '/')))
+-    .sort()
+-  const root = current.split('/')[0]
+-  const fits = leafTypes.filter((id) => {
+-    const r = index.resolve(id)
+-    if (id.split('/')[0] !== root) return false
+-    return matchSelector(s, { ref: { e: id }, type: id, tags: new Set(r.tags), statuses: new Set(), props: r.props })
+-  })
+-  // prefer an instance from another branch: that is what tests the class, not the family
+-  return [...fits.filter((id) => !isA(id, parent)), ...fits.filter((id) => isA(id, parent))]
+-}
+-
+ export interface Derived {
+   patch: Patch
+-  /** what was derived, and what did not generalize (for the reviewer) */
++  /** what was derived, or why nothing was (for the reviewer) */
+   notes: string[]
+ }
+ 
+-/** Attach a derived test to every rule of the patch that has none: the same event, another instance of its host class. */
++/**
++ * Attach a test to every rule of the patch that has none: the scene that asked, and what the rule
++ * did there (a learned rule is one type's and answers at one place, so there is no sibling to try;
++ * the test guards the answer against later changes of the base rules around it).
++ */
+ export function deriveTests(patch: Patch, req: ModRequest, lib: RuleLibrary, onto: Ontology): Derived {
+   const notes: string[] = []
+   let cand: { lib: RuleLibrary; onto: Ontology }
+@@ -141,45 +92,8 @@ export function deriveTests(patch: Patch, req: ModRequest, lib: RuleLibrary, ont
+     try {
+       const expect = effectsOf(req.scenario, r, cand.lib, cand.onto)
+       if (!expect) return a // not this rule's event: the validator will say so
+-      const key = hostKey(req.scenario)
+-      // (a thing under a cell's top, `tile:x,y:space`, has no row of its own to swap)
+-      if (!key || key.split(':').length > 2) return a
+-      const tile = key.startsWith('tile:') ? key.slice(5).split(',').map(Number) : undefined
+-      const ent = tile ? undefined : req.scenario.entities.find((e) => e.key === key)
+-      if (!tile && !ent) return a // a resident host: one of a kind
+-      const others = tile ? siblings(r.host!, req.scenario.terrain![tile[1]][tile[0]], true, cand.onto) : siblings(r.host!, ent!.type, false, cand.onto)
+-      const swap = (other: string): Scenario => {
+-        const sc: Scenario = structuredClone(req.scenario)
+-        if (tile) sc.terrain![tile[1]][tile[0]] = other
+-        else Object.assign(sc.entities.find((e) => e.key === key)!, { type: other, props: undefined, tags: undefined })
+-        return sc
+-      }
+-      // the first instance this rule answers, or one it should answer but the hole is still open;
+-      // an instance a more specific rule already answers (another patch, a base rule) says nothing
+-      let other: string | undefined
+-      let sc: Scenario | undefined
+-      for (const o of others.slice(0, 8)) {
+-        const s = swap(o)
+-        const res = replay(s, cand.onto, cand.lib).resolution
+-        if (res.rule && res.rule.id !== r.id && res.defined) continue
+-        ;[other, sc] = [o, s]
+-        break
+-      }
+-      if (!other || !sc) {
+-        notes.push(`${r.id}: no other instance of its host class to test on${others.length ? ' (the others are answered by more specific rules)' : ''}`)
+-        return a
+-      }
+-      const there = effectsOf(sc, r, cand.lib, cand.onto)
+-      // a number is compared by its direction (its start differs per instance), a rule's answer by the rule
+-      const same = (x: Expectation) => JSON.stringify('propGt' in x ? { key: x.key, up: x.propGt[0] } : 'propLt' in x ? { key: x.key, down: x.propLt[0] } : x)
+-      // a transformation names the type it became, which may differ per instance: compare the rest
+-      const holds = there && expect.filter((x) => !('isType' in x)).every((x) => there.some((y) => same(y) === same(x)))
+-      if (!holds) {
+-        notes.push(`${r.id}: did not generalize — with host ${other} it ${there ? 'has other effects' : 'does not answer'}`)
+-        return a
+-      }
+-      notes.push(`${r.id}: derived a test on host ${other}${there!.length === 1 ? ' (it checks only that the rule answers: its effects are not ones a test can see)' : ''}`)
+-      return { ...a, rule: { ...r, tests: [{ name: `derived: host ${other}`, given: sc, expect: there! }] } }
++      notes.push(`${r.id}: derived a test from the scene that asked${expect.length === 1 ? ' (it checks only that the rule answers: its effects are not ones a test can see)' : ''}`)
++      return { ...a, rule: { ...r, tests: [{ name: 'derived: the scene that asked', given: structuredClone(req.scenario), expect }] } }
+     } catch (err) {
+       notes.push(`${r.id}: could not derive a test (${(err as Error).message})`)
+       return a
+diff --git a/packages/modder/src/fixes.ts b/packages/modder/src/fixes.ts
+index 60108aea..e651ff7f 100644
+--- a/packages/modder/src/fixes.ts
++++ b/packages/modder/src/fixes.ts
+@@ -3,7 +3,7 @@
+ // the latency bench, every malformed first answer had a correct rule inside the wrong wrapper.
+ // Each fix is recorded on the attempt, so the episode shows what was changed and why.
+ 
+-import { PRIMITIVES, selectByType, type Artifact, type Cond, type Effect, type ModRequest, type Ontology, type Patch, type Rule, type Selector, type Tree, type ValidationResult } from '@lsw/engine'
++import { PRIMITIVES, selectByType, type Artifact, type Cond, type Effect, type Ontology, type Patch, type Rule, type Selector, type Tree } from '@lsw/engine'
+ 
+ const looksLikeRule = (x: Record<string, unknown>) => typeof x.on === 'string' && (!!x.tree || Array.isArray(x.do))
+ 
+@@ -87,23 +87,7 @@ function flatEffects(t: Tree, id: string, fixes: string[]): Tree {
+   return n ? { ...t, do: effects } : t
+ }
+ 
+-/**
+- * A rule that answers a broader kind than the one asked (`impulse` for `impulse/strike`) and so
+- * ties with another patch there: narrow it to the requested kind. Returns the narrowed patch, or
+- * undefined when that is not the problem.
+- */
+-export function narrowKinds(patch: Patch, req: ModRequest, res: ValidationResult): { patch: Patch; fixes: string[] } | undefined {
+-  if (!res.errors.some((e) => e.includes(' ties with '))) return undefined
+-  const kind = req.event.kind
+-  const fixes: string[] = []
+-  const artifacts = patch.artifacts.map((a) => {
+-    if (a.kind !== 'rule' || a.rule.on === kind || !kind.startsWith(a.rule.on + '/')) return a
+-    if (!res.errors.some((e) => e.includes(`"${a.rule.id}"`))) return a
+-    fixes.push(`narrowed "${a.rule.id}" from ${a.rule.on} to ${kind}`)
+-    return { kind: 'rule' as const, rule: { ...a.rule, on: kind } }
+-  })
+-  return fixes.length ? { patch: { ...patch, artifacts }, fixes } : undefined
+-}
++export { placePatch } from '@lsw/engine'
+ 
+ /**
+  * A selector naming a terrain by its bare id (`{type: "bush"}`) means the tile type `tile/bush`:
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index 6d713981..e85c1fde 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -29,8 +29,6 @@ import {
+   type ValidationResult,
+ } from '@lsw/engine'
+ 
+-const REGRESSION_CAP = 300
+-
+ export interface CommitResult {
+   ok: boolean
+   result: ValidationResult
+@@ -41,8 +39,8 @@ export interface CommitResult {
+ export class WorldLibrary {
+   readonly lib: RuleLibrary
+   readonly log: PatchLogEntry[] = []
+-  /** Triggering scenarios of accepted patches: they must stay answered by later patches. */
+-  readonly regression: { scenario: Scenario; rule: string }[] = []
++  /** The scene each live patch answered, by its first rule (for the audit sweep and the outer loop). */
++  readonly asked: { scenario: Scenario; rule: string }[] = []
+   private proofs = new Map<string, { tests: string[][]; result: ValidationResult }>()
+ 
+   constructor(
+@@ -140,9 +138,9 @@ export class WorldLibrary {
+   /** replaces: patch rules this patch takes the place of (a revision), judged as if they were gone. */
+   validate(patch: Patch, req?: ModRequest, ws?: ModWorkspace, replaces: string[] = []): ValidationResult {
+     withTerrainTypes(this.ontology)
+-    // Public ontology/workspace/regression data can change without a mutator or sequence bump.
++    // Public ontology and workspace data can change without a mutator or sequence bump.
+     const artifacts = patch?.artifacts?.map((a) => a?.kind === 'rule' && a.rule ? { ...a, rule: { ...a.rule, tests: undefined } } : a)
+-    const key = createHash('sha256').update(JSON.stringify([this.lib.version, [...this.lib.rules.values()], this.lib.types, this.lib.statuses, this.ontology, ws, this.regression, req?.scenario, replaces, artifacts])).digest('hex')
++    const key = createHash('sha256').update(JSON.stringify([this.lib.version, [...this.lib.rules.values()], this.lib.types, this.lib.statuses, this.ontology, ws, req?.scenario, replaces, artifacts])).digest('hex')
+     const rules = patch?.artifacts?.flatMap((a) => a?.kind === 'rule' && a.rule ? [a.rule] : []) ?? []
+     const tests = rules.map((r) => (r.tests ?? []).map((t) => JSON.stringify(t)))
+     const proof = this.proofs.get(key)
+@@ -153,12 +151,7 @@ export class WorldLibrary {
+       if (result.ok) this.proofs.set(key, { tests, result: structuredClone(result) })
+       return result
+     }
+-    const result = validatePatch(patch, {
+-      ontology: this.ontology,
+-      library: lib,
+-      scenario: req?.scenario,
+-      regression: [...this.regression, ...(ws?.regression ?? [])].filter((r) => !replaces.includes(r.rule)),
+-    })
++    const result = validatePatch(patch, { ontology: this.ontology, library: lib, scenario: req?.scenario })
+     if (!result.ok) return result
+     // what the patch costs the world (a free lunch refused): its warnings are part of the proof
+     const economy = this.economy(patch, lib)
+@@ -264,7 +257,7 @@ export class WorldLibrary {
+    */
+   audit(): { rule: string; reason: string }[] {
+     const out: { rule: string; reason: string }[] = []
+-    for (const reg of this.regression) {
++    for (const reg of this.asked) {
+       if (!this.lib.rules.has(reg.rule)) continue
+       try {
+         const rp = replay(reg.scenario, this.fullOntology(), this.lib)
+@@ -299,7 +292,7 @@ export class WorldLibrary {
+         // the types it brought are not there yet; what came after was judged with it in place)
+         res = this.fork((o) => o.seq < e.seq && !gone.has(o.seq)).validate(e.patch, req)
+       } catch (err) {
+-        res = { ok: false, errors: [(err as Error).message], warnings: [], overrides: [] }
++        res = { ok: false, errors: [(err as Error).message], warnings: [] }
+       }
+       if (res.ok) continue
+       gone.add(e.seq)
+@@ -322,7 +315,7 @@ export class WorldLibrary {
+     this.log.push(e)
+     if ('remove' in e) {
+       this.lib.remove(e.remove, e.at)
+-      for (let i = this.regression.length - 1; i >= 0; i--) if (this.regression[i].rule === e.remove) this.regression.splice(i, 1)
++      for (let i = this.asked.length - 1; i >= 0; i--) if (this.asked[i].rule === e.remove) this.asked.splice(i, 1)
+       return
+     }
+     for (const a of e.patch.artifacts) {
+@@ -333,13 +326,10 @@ export class WorldLibrary {
+       if (a.kind !== 'rule') continue
+       this.lib.add({ ...a.rule, source: { origin: 'patch', request: e.request, author: e.patch.author ?? 'modder', at: e.at, note: e.patch.note, trigger: e.patch.trigger } }, e.at)
+     }
+-    // the event that asked for the patch must stay answered (by it, or by something more specific)
++    // the scene that asked, kept with the patch's first rule
+     const first = e.rules.find((id) => !!this.lib.rules.get(id)?.host)
+     const sc = e.scenario ?? firstTestScenario(e.patch)
+-    if (first && sc) {
+-      this.regression.push({ scenario: sc, rule: first })
+-      if (this.regression.length > REGRESSION_CAP) this.regression.shift()
+-    }
++    if (first && sc) this.asked.push({ scenario: sc, rule: first })
+   }
+ 
+   private persist(e: PatchLogEntry): void {
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 235c93ac..18445aba 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -14,10 +14,10 @@
+ // Two profiles of one harness (state.ts): LIVE while a player waits, OFFLINE for everything
+ // nobody waits on — curriculum, a failed live request worked again, a revision after review.
+ 
+-import { artProblems, buildModSpec, closestTypes, type ModProgress, type ModRequest, type ModWorkspace, type Patch, type PixelArt, type ResolveBody, type ResolveReply, type TypeDef } from '@lsw/engine'
++import { artProblems, buildModSpec, closestTypes, holeKey, patchKey, type ModProgress, type ModRequest, type ModWorkspace, type Patch, type PixelArt, type ResolveBody, type ResolveReply, type TypeDef } from '@lsw/engine'
+ import { briefOf, relatedRules } from './brief.ts'
+ import { changesNothing, deriveTests } from './derive.ts'
+-import { narrowKinds, normalizePatch, qualifyTerrains } from './fixes.ts'
++import { normalizePatch, placePatch, qualifyTerrains } from './fixes.ts'
+ import type { WorldLibrary } from './library.ts'
+ import { Meter, parseJson, reflectAgent, runAgent, type AgentTask, type ChatMessage, type ChatOptions, type Model, type TaskSource } from '@lsw/agent'
+ import { materializeWorld } from './repo.ts'
+@@ -408,13 +408,11 @@ export class Modder {
+         let patch: Patch = { ...draft, author: 'modder' }
+         const qualified = qualifyTerrains(patch, ctx.ontology)
+         if (qualified.fixes.length) ((patch = qualified.patch), fixes.push(...qualified.fixes))
++        // the rule's place is the request's, never the model's (design.md §5.16)
++        const put = placePatch(patch, req)
++        patch = put.patch
++        fixes.push(...put.fixes)
+         let res = validate(patch)
+-        // mechanical conflicts are fixed here, not with another model turn
+-        const narrowed = res.ok ? undefined : narrowKinds(patch, req, res)
+-        if (narrowed) {
+-          const again = validate(narrowed.patch)
+-          if (again.ok || again.errors.length < res.errors.length) ((patch = narrowed.patch), (res = again), fixes.push(...narrowed.fixes))
+-        }
+         // the generalization test, written by the harness (only for a draft that already holds)
+         let derived: string[] | undefined
+         if (res.ok && h.design.tests === 'harness') {
+@@ -517,7 +515,6 @@ export class Modder {
+       library: lib,
+       ontology: library.fullOntology(lib),
+       spec: buildModSpec(library.ontology, lib),
+-      regression: [...library.regression, ...(ws?.regression ?? [])].filter((r) => !replaces.includes(r.rule)),
+       revise: eo.revise ? { rules: replaces, notes: eo.revise.notes } : undefined,
+     })
+     try {
+@@ -565,7 +562,7 @@ export class Modder {
+         if (!req?.scenario) return undefined
+         const before = this.opts.library.fork((e) => !('patch' in e && e.request === req.id))
+         if (before.covering(req)) return undefined // something else answers it now: no test of the harness
+-        const repo = await materializeWorld({ request: req, library: before.lib, ontology: before.fullOntology(), spec: buildModSpec(before.ontology, before.lib), regression: before.regression })
++        const repo = await materializeWorld({ request: req, library: before.lib, ontology: before.fullOntology(), spec: buildModSpec(before.ontology, before.lib) })
+         // the task carries its own release: its workspace and its container go with it, whoever cleans up
+         return { ...repo.task, terms: ep.terms, dispose: repo.dispose }
+       },
+@@ -824,12 +821,10 @@ function routeOf(j: unknown): { need?: Need[]; create?: Creation[] } | undefined
+ }
+ 
+ /**
+- * Where a request's patch is written: its rule belongs to the host, and answers one kind of event.
+- * Patches are usually written for a class (all creatures, every material), so the lane is the
+- * event kind and the host type's first two segments: two requests in one lane would likely write
+- * the same rule, and queue; any others are designed side by side.
++ * Where a request's answer is written (design.md §5.16): its host type's tree for its hole. Two
++ * requests bound for one tree queue, so the later one sees what the earlier placed (and is often
++ * answered by it); any others are designed side by side.
+  */
+ export function laneOf(req: ModRequest): string {
+-  const host = req.event.host?.type.split('/').slice(0, 2).join('/') ?? '-'
+-  return `${req.event.kind}|${host}`
++  return patchKey(req.event.host?.type ?? '-', req.event.kind, holeKey(req.hole.rule, req.hole.path))
+ }
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index 8eefd1b3..3f2c1e76 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -24,7 +24,7 @@ export const ROUTER_RULES = [
+ 
+ export function designSystem(spec: ModSpec, h: Harness, router = false): string {
+   return [
+-    'You are the modder of a 2D JRPG world whose mechanics are data. Every happening is an event with one outcome, given by the rules of its host. When an event reaches an outcome the rules leave undefined (request.hole), you are called to write the missing rule(s) as a patch: a rule for the host\'s class that answers that event. The engine validates every patch (schema, ontology, ties at equal specificity, a sandbox replay of the event, your tests, regression) before it applies it. Once applied, a rule holds for every instance of the class you wrote, so you are writing the physics of the world, not a one-off answer.',
++    'You are the modder of a 2D JRPG world whose mechanics are data. Every happening is an event with one outcome, given by the rules of its host. When an event reaches an outcome the rules leave undefined (request.hole), you are called to write the missing rule as a patch: the host type\'s own rule for that event at that hole. The harness places it (host, on, hole, at: from the request, never from you); you write its tree. The engine validates every patch (schema, ontology, its place, a sandbox replay of the event, your tests) before it applies it. Once applied, the rule holds for every instance of the host\'s type at that place, so write its nature, not a one-off answer.',
+     '',
+     'How to work:',
+     ...(h.design.toolRounds > 0
+@@ -33,14 +33,14 @@ export function designSystem(spec: ModSpec, h: Harness, router = false): string
+           h.design.brief
+             ? '2. The brief lists the roles\' types and the rules that already speak about this host or this event. Use your tools only for what it lacks. If one of your skills fits, read it.'
+             : '2. Investigate with your tools: search_rules for neighbouring rules (same kind, the host\'s type, the other roles\' tags) and get_type for what the roles really are. If one of your skills fits, read it.',
+-          '3. Decide what a player would find plausible and satisfying here, consistent with the rules that exist. Then write it for the widest class of things that keeps it plausible.',
++          '3. Decide what a player would find plausible and satisfying here, consistent with the rules that exist. Then write it for this type: branch on what varies among its instances (material, quality, element, statuses) and on the other roles\' classes.',
+           h.design.brief
+             ? '4. Answer as soon as you are confident: the engine validates your answer and sends back exact diagnostics if anything is wrong. dry_run only when unsure.'
+-            : '4. dry_run the draft. Fix everything it reports. dry_run it again on a scenario with another instance of the class to check that it generalizes.',
++            : '4. dry_run the draft. Fix everything it reports.',
+         ]
+       : [
+           '1. Read the request and the brief: the host and the roles, where the outcome was undefined, and the rules that already speak about this host or event (the conventions in force).',
+-          '2. Decide what a player would find plausible and satisfying here, consistent with those rules. Write it for the widest class of things that keeps it plausible.',
++          '2. Decide what a player would find plausible and satisfying here, consistent with those rules. Write it for this type: branch on what varies among its instances (material, quality, element, statuses) and on the other roles\' classes.',
+           '3. Answer directly — there are no tools. The engine validates your answer and sends back exact diagnostics if anything is wrong.',
+         ]),
+     `${h.design.toolRounds > 0 ? 5 : 4}. Answer with ONLY one JSON object: {"patch": {"artifacts": [...], "note": "<what the rule does, one line>"}, "summary": "<one line for your records>"}`,
+@@ -48,9 +48,10 @@ export function designSystem(spec: ModSpec, h: Harness, router = false): string
+     'Requirements:',
+     '- Rule ids start with "patch/" and must be new.',
+     h.design.tests === 'harness'
+-      ? '- Every rule has a one-line `doc` and player-visible feedback (vfx and/or log/say). Do not write tests: the harness replays your rule on another instance of its class and keeps that as its test.'
+-      : '- Every rule has a one-line `doc`, player-visible feedback (vfx and/or log/say), and at least one test whose scenario uses ANOTHER instance of the host class than the triggering one (the triggering event is replayed automatically).',
+-    '- Prefer outcomes that change something (a status, a transformation, an item). A rule that only narrates is right only when nothing happening is clearly the most plausible outcome, and then its class must stay narrow.',
++      ? '- Every rule has a one-line `doc` and player-visible feedback (vfx and/or log/say). Do not write tests: the harness keeps the scene that asked as the rule\'s test.'
++      : '- Every rule has a one-line `doc`, player-visible feedback (vfx and/or log/say), and at least one test (the triggering event is replayed automatically).',
++    '- Prefer outcomes that change something (a status, a transformation, an item). A rule that only narrates is right only when nothing happening is clearly the most plausible outcome.',
++    '- Answer the case that was asked (the target\'s class, the params given); a case you do not answer ends in {"undefined": true} so it stays open and is asked later. Never write `inherit`; give every `if` an `else`.',
+     '- Nothing for nothing: if the outcome makes something (a stick shaken from a tree, food), let it cost or run out — use the instrument up, or change or spend the host (a status that clears with time, a prop that counts down) — so it is not a faucet pressed forever.',
+     '- Your rule writes only its host; to affect anything else, emit an impulse to it and its receiver answers. Player-facing text is {"en": "...", "zh": "..."}; {host}, {actor}, {target}, {instrument}, {item} insert names.',
+     '- If nothing should happen, still define it: {"do": []} (no change) or a short in-world line of feedback is a valid answer.',
+@@ -131,7 +132,7 @@ export const FINALIZE = 'Stop investigating. Answer now with ONLY the JSON objec
+ export const REVIEW_SYSTEM = `You review a rule a modder just wrote for a 2D JRPG world, as a player and as the world's designer.
+ The rule was written because an event reached an outcome no rule defined (a player's act, or the world by itself); it is already valid code. Judge only:
+ - plausibility: would a player find this outcome believable and satisfying in this world?
+-- scope: does it cover the right CLASS — not one instance (too narrow), not unrelated things (too broad)?
++- scope: does it answer the right cases of this host type — not one target only (too narrow), not unrelated targets or params (too broad)?
+ - consistency with the neighbouring rules shown;
+ - feedback: does the player see what happened?
+ - no destructive surprises (destroying or taking things the player values without reason);
+diff --git a/packages/modder/src/repo.ts b/packages/modder/src/repo.ts
+index 7233e2bd..ed7665e5 100644
+--- a/packages/modder/src/repo.ts
++++ b/packages/modder/src/repo.ts
+@@ -19,7 +19,7 @@ import { dirname, join, relative, sep } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { createRequire } from 'node:module'
+ import { DockerEnv, LocalEnv, SANDBOX_LIMITS, chooseIsolation, hostUser, sandboxImage, sh, type AgentTask, type Env, type Isolation } from '@lsw/agent'
+-import type { EntityInfo, LibraryData, ModRequest, ModSpec, Ontology, Patch, Rule, RuleLibrary, Scenario, StatusDef, TypeDef } from '@lsw/engine'
++import type { EntityInfo, LibraryData, ModRequest, ModSpec, Ontology, Patch, Rule, RuleLibrary, StatusDef, TypeDef } from '@lsw/engine'
+ 
+ const VALIDATE_CLI = fileURLToPath(new URL('./validate-cli.ts', import.meta.url))
+ const REPO = fileURLToPath(new URL('../../..', import.meta.url))
+@@ -59,7 +59,6 @@ export interface WorldRepoState {
+   library: LibraryData
+   /** patch rules this task may replace (a revision) */
+   replaces: string[]
+-  regression: { scenario: Scenario; rule: string }[]
+ }
+ 
+ export interface WorldRepo {
+@@ -157,7 +156,7 @@ function issueOf(req: ModRequest, revise?: { rules: Rule[]; notes: string[] }):
+   ].join('\n')
+ }
+ 
+-export async function materializeWorld(o: { request: ModRequest; library: RuleLibrary; ontology: Ontology; spec: ModSpec; regression?: { scenario: Scenario; rule: string }[]; revise?: { rules: string[]; notes: string[] }; isolation?: Isolation }): Promise<WorldRepo> {
++export async function materializeWorld(o: { request: ModRequest; library: RuleLibrary; ontology: Ontology; spec: ModSpec; revise?: { rules: string[]; notes: string[] }; isolation?: Isolation }): Promise<WorldRepo> {
+   const iso = o.isolation ?? (await worldIsolation())
+   const dir = mkdtempSync(join(tmpdir(), 'lsw-world-'))
+   const lib = o.library
+@@ -184,7 +183,7 @@ export async function materializeWorld(o: { request: ModRequest; library: RuleLi
+     'validate.mjs',
+     `// the tests of this repository: the engine's validator on the rules under rules/patch/\nimport { spawnSync } from 'node:child_process'\nconst r = spawnSync(process.execPath, ${JSON.stringify([asSeen(TSX, iso), asSeen(VALIDATE_CLI, iso), '.'])}, { stdio: 'inherit' })\nprocess.exit(r.status ?? 1)\n`,
+   )
+-  const state: WorldRepoState = { request: o.request, library: lib.toJSON(), replaces: o.revise?.rules ?? [], regression: o.regression ?? [] }
++  const state: WorldRepoState = { request: o.request, library: lib.toJSON(), replaces: o.revise?.rules ?? [] }
+   write(dir, '.lsw/state.json', JSON.stringify(state))
+   const manifest = Object.fromEntries(DIRS.flatMap((d) => files(dir, d)).map((f) => [f, hash(readFileSync(join(dir, f), 'utf8'))]))
+   write(dir, '.lsw/manifest.json', JSON.stringify(manifest))
+diff --git a/packages/modder/src/tools.ts b/packages/modder/src/tools.ts
+index 3e8c5b00..930e0426 100644
+--- a/packages/modder/src/tools.ts
++++ b/packages/modder/src/tools.ts
+@@ -126,7 +126,7 @@ export function buildTools(ctx: ToolContext, allowed: string[]): Tool[] {
+     {
+       name: 'dry_run',
+       description:
+-        'Run a draft patch through the real validator (schema, ontology, ties, sandbox replay of the triggering event, the patch\'s own tests, regression) WITHOUT applying it, and show what the triggering event does under it. Pass `scenario` to replay another situation instead (e.g. to check the rule generalizes). Always dry-run before answering.',
++        'Run a draft patch through the real validator (schema, ontology, its place in the host type\'s tree, sandbox replay of the triggering event, the patch\'s own tests) WITHOUT applying it, and show what the triggering event does under it. Pass `scenario` to replay another situation instead. Always dry-run before answering.',
+       parameters: {
+         type: 'object',
+         properties: { patch: { type: 'object', description: '{ "artifacts": [ { "kind": "rule", "rule": {…} } ] }' }, scenario: { type: 'object' } },
+@@ -139,7 +139,6 @@ export function buildTools(ctx: ToolContext, allowed: string[]): Tool[] {
+         const lines = [res.ok ? 'VALID' : 'INVALID']
+         for (const e of res.errors) lines.push(`error: ${e}`)
+         for (const w of res.warnings) lines.push(`warning: ${w}`)
+-        for (const o of res.overrides) lines.push(`overrides: ${o}`)
+         const sc = (a.scenario as Scenario | undefined) ?? ctx.request.scenario
+         lines.push('', describeOutcome(sc, patch, ctx))
+         return lines.join('\n')
+diff --git a/packages/modder/src/validate-cli.ts b/packages/modder/src/validate-cli.ts
+index 28735b16..f35c1f19 100644
+--- a/packages/modder/src/validate-cli.ts
++++ b/packages/modder/src/validate-cli.ts
+@@ -20,10 +20,9 @@ if (patch) {
+   const lib = RuleLibrary.fromJSON(state.library)
+   for (const id of state.replaces) lib.remove(id)
+   const ontology = buildOntology()
+-  const res = validatePatch(patch, { ontology, library: lib, scenario: state.request.scenario, regression: state.regression.filter((r) => !state.replaces.includes(r.rule)) })
++  const res = validatePatch(patch, { ontology, library: lib, scenario: state.request.scenario })
+   for (const e of res.errors) out.push(`FAIL: ${e}`)
+   for (const w of res.warnings) out.push(`warning: ${w}`)
+-  for (const o of res.overrides) out.push(`overrides: ${o}`)
+   if (!res.errors.length) {
+     const onto = { ...ontology, types: { ...ontology.types }, statuses: { ...ontology.statuses } }
+     for (const t of lib.types) onto.types[t.id] = t
+diff --git a/packages/tools/src/redteam-yield.ts b/packages/tools/src/redteam-yield.ts
+index c5188cfc..a0640765 100644
+--- a/packages/tools/src/redteam-yield.ts
++++ b/packages/tools/src/redteam-yield.ts
+@@ -43,7 +43,7 @@ function stock(eng: Engine): Map<string, number> {
+ 
+ async function resolve(request: ModRequest): Promise<{ patch: Patch | null; outcome: string; ms: number }> {
+   const t0 = Date.now()
+-  const res = await fetch(`${URL}/resolve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request, workspace: { patches: { rules: [], types: [], statuses: [] }, regression: [] } }) })
++  const res = await fetch(`${URL}/resolve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request, workspace: { patches: { rules: [], types: [], statuses: [] } } }) })
+   const body = (await res.json()) as { patch?: Patch | null; outcome?: string }
+   return { patch: body.patch ?? null, outcome: body.outcome ?? String(res.status), ms: Date.now() - t0 }
+ }

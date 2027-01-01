@@ -1,0 +1,34 @@
+{
+ "tests": [
+  "games/openworld/tools/test/looks.test.ts",
+  "games/openworld/tools/test/portrait.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/looks.test.ts::the portrait a covering hat: the hair is under it above its brim, beside it too, and comes out from under it below"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/looks.test.ts::restyle: a look changes as an outcome of its bearer (the event model) a rule on the bearer restyles it: its look, its tags and the mark that the look is its own follow",
+  "games/openworld/tools/test/looks.test.ts::restyle: a look changes as an outcome of its bearer (the event model) the validator takes only the parts and colours of the table",
+  "games/openworld/tools/test/looks.test.ts::the look says what it draws a restyle changes it and marks it the bearer's own",
+  "games/openworld/tools/test/looks.test.ts::the look says what it draws its tags come from its parts and colours",
+  "games/openworld/tools/test/looks.test.ts::the look says what it draws its words name its parts in its colours, in both languages",
+  "games/openworld/tools/test/looks.test.ts::the look table draws every part on the map: a head part once for every body, a worn piece on each body it fits",
+  "games/openworld/tools/test/looks.test.ts::the look table is the ontology the engine checks looks against",
+  "games/openworld/tools/test/looks.test.ts::the look table is whole: every part fills a known slot, fits known bodies, uses known colours, and has words in both languages",
+  "games/openworld/tools/test/looks.test.ts::the look table lays the shoes and the stockings on the map in their colour, at the feet",
+  "games/openworld/tools/test/looks.test.ts::the map sprite is a sheet of 4 facings by the walk and the idle pose, 24x36 frames, its feet on the sole row",
+  "games/openworld/tools/test/looks.test.ts::the map sprite paints the hair in the hair colour: the same colour the portrait repaints its hair in",
+  "games/openworld/tools/test/looks.test.ts::the people a child has a child body, an adult an adult one, as their sex",
+  "games/openworld/tools/test/looks.test.ts::the people are built into the world with their look, and the codex shows each their own",
+  "games/openworld/tools/test/looks.test.ts::the people each has a valid look, drawn the same every time",
+  "games/openworld/tools/test/looks.test.ts::the people no two look alike",
+  "games/openworld/tools/test/looks.test.ts::the people the old show their age: grey hair or lines",
+  "games/openworld/tools/test/looks.test.ts::the portrait an enclosing boot: below its rim only the boot and what falls over it show; the leg shows in its opening",
+  "games/openworld/tools/test/looks.test.ts::the portrait draws a part only on the body it was drawn for (a man has his own face, never hers)",
+  "games/openworld/tools/test/looks.test.ts::the portrait has a bust per body: the square the dialogue box shows",
+  "games/openworld/tools/test/looks.test.ts::the portrait is the whole figure, the boots over the trousers and a long skirt over the boots",
+  "games/openworld/tools/test/looks.test.ts::what is worn shows on the look as seen (an item's look) an iron breastplate and a helmet put on: the snapshot's look, its tags, its words and its sprite follow; the own look is kept",
+  "games/openworld/tools/test/looks.test.ts::what is worn shows on the look as seen (an item's look) every item worn as a look part names a part the table has, in a slot only worn things fill or a hat"
+ ]
+}

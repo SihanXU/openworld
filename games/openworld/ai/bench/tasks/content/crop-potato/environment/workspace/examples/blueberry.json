@@ -1,0 +1,10 @@
+{
+ "artifacts": [
+  {"kind":"type","type":{"id":"fixture/crop/blueberry","name":{"en":"blueberries","zh":"蓝莓"},"tags":["perennial","crop:berry"],"sprite":"fixture:blueberry","props":{"yieldType":"item/food/blueberry","seedType":"item/seed/blueberry","growHours":4,"regrowType":"fixture/crop/blueberry/young"}}},
+  {"kind":"type","type":{"id":"fixture/crop/blueberry/sprout","name":{"en":"blueberries sprout","zh":"蓝莓嫩芽"},"tags":["growing"],"sprite":"fixture:blueberry_sprout","stage":{"into":"fixture/crop/blueberry/young","lasts":2400,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/blueberry/young","name":{"en":"young blueberries","zh":"蓝莓幼株"},"tags":["growing","ripening"],"sprite":"fixture:blueberry_young","stage":{"into":"fixture/crop/blueberry/ripe","lasts":2400,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/blueberry/ripe","name":{"en":"ripe blueberries","zh":"成熟的蓝莓"},"tags":["ripe"],"sprite":"fixture:blueberry_ripe"}},
+  {"kind":"type","type":{"id":"item/food/blueberry","name":{"en":"Blueberries","zh":"蓝莓"},"sprite":"item:blueberry","tags":["edible","plant","vegetable"],"props":{"value":6,"heal":2,"food":1}}},
+  {"kind":"type","type":{"id":"item/seed/blueberry","name":{"en":"Blueberries Seeds","zh":"蓝莓种子"},"sprite":"item:blueberry_seed","tags":["plantable"],"props":{"value":6.4,"cropType":"fixture/crop/blueberry/sprout","growHours":4,"regrows":true}}}
+ ]
+}

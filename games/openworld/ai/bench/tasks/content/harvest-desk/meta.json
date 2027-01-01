@@ -1,0 +1,17 @@
+{
+  "id": "harvest-desk",
+  "track": "content",
+  "system": "npc",
+  "source": "commission",
+  "difficulty": "medium",
+  "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+  "tags": [
+    "npc"
+  ],
+  "artifacts": [
+    "/app/out"
+  ],
+  "agentTimeout": 1800,
+  "verifierTimeout": 600,
+  "network": "no-network"
+}

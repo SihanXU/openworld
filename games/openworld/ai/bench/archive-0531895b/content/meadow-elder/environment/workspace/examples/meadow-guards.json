@@ -1,0 +1,50 @@
+{
+ "map": {
+  "id": "meadow.guards",
+  "name": {"en":"The Watch House","zh":"守卫之家"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 22,
+  "height": 18,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXXXXXXXXV",
+   "VXFFFFFFFFXFXFFFFFFFXV",
+   "VXFFFFFFFFFFXFFFFFFFXV",
+   "VXFFFFFFFFFFXFFFFFFFXV",
+   "VXFFFFFFFFFFFFFFFFFFXV",
+   "VXFFFFFFFFFFFFFFFFFFXV",
+   "VXFFFFFFFFFFXFFFFFFFXV",
+   "VXFFFFFFFFFFXFFFFFFFXV",
+   "VXFFFFFFFFFFXFFFFFFFXV",
+   "VXXXXFFFXXXXXXXXXXXXXV",
+   "VVVVXXDXXVVVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"meadow.guards~1","type":"fixture/furniture/rack/arms","place":{"on":"tile","map":"meadow.guards","x":2,"y":8}},
+  {"id":"meadow.guards~2","type":"fixture/furniture/rack/arms","place":{"on":"tile","map":"meadow.guards","x":3,"y":8}},
+  {"id":"meadow.guards~3","type":"fixture/light/fireplace","place":{"on":"tile","map":"meadow.guards","x":8,"y":8}},
+  {"id":"meadow.guards~4","type":"fixture/furniture/table/long","place":{"on":"tile","map":"meadow.guards","x":6,"y":11}},
+  {"id":"meadow.guards~5","type":"fixture/furniture/chair","place":{"on":"tile","map":"meadow.guards","x":4,"y":11}},
+  {"id":"meadow.guards~6","type":"fixture/furniture/chair","place":{"on":"tile","map":"meadow.guards","x":8,"y":11}},
+  {"id":"meadow.guards~7","type":"fixture/container/barrel","place":{"on":"tile","map":"meadow.guards","x":2,"y":14}},
+  {"id":"meadow.guards~8","type":"fixture/container/crate","place":{"on":"tile","map":"meadow.guards","x":10,"y":14}},
+  {"id":"meadow.guards~9","type":"fixture/furniture/bed","place":{"on":"tile","map":"meadow.guards","x":13,"y":9}},
+  {"id":"meadow.guards~a","type":"fixture/furniture/bed","place":{"on":"tile","map":"meadow.guards","x":15,"y":9}},
+  {"id":"meadow.guards~b","type":"fixture/furniture/bed","place":{"on":"tile","map":"meadow.guards","x":17,"y":9}},
+  {"id":"meadow.guards~c","type":"fixture/container/chest","place":{"on":"tile","map":"meadow.guards","x":14,"y":14}},
+  {"id":"meadow.guards~d","type":"fixture/container/chest","place":{"on":"tile","map":"meadow.guards","x":18,"y":14}},
+  {"id":"meadow.guards~e","type":"fixture/container/drawers","place":{"on":"tile","map":"meadow.guards","x":16,"y":14}}
+ ]
+}

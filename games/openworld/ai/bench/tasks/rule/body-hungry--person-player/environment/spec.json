@@ -1,0 +1,738 @@
+{
+ "scenes": [
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "grass",
+     "dirt",
+     "dirt",
+     "dirt",
+     "dirt",
+     "dirt",
+     "dirt"
+    ],
+    [
+     "grass",
+     "grass",
+     "dirt",
+     "wall",
+     "wall",
+     "dirt",
+     "farmland"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "grass",
+     "grass",
+     "grass"
+    ],
+    [
+     "tree",
+     "tree",
+     "tree",
+     "pine",
+     "pine",
+     "pine",
+     "pine"
+    ],
+    [
+     "tree",
+     "tree",
+     "pine",
+     "pine",
+     "pine",
+     "pine",
+     "pine"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "host",
+     "type": "actor/person/player",
+     "x": 3,
+     "y": 3,
+     "props": {
+      "hp": 40,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 11,
+      "visited.summit": 1,
+      "visited.waystation": 1
+     }
+    },
+    {
+     "key": "n1",
+     "type": "actor/companion/fairy",
+     "x": 1,
+     "y": 2,
+     "props": {
+      "companion": "player"
+     }
+    }
+   ],
+   "player": "host",
+   "event": {
+    "kind": "threshold/cross",
+    "params": {
+     "name": "hungry",
+     "prop": "hunger"
+    },
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 3,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/dirt"
+    },
+    {
+     "x": 4,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/dirt"
+    },
+    {
+     "x": 0,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 1,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 2,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 3,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 4,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 0,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 1,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 2,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 3,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 4,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 0,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 1,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 2,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 3,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/drygrass"
+    },
+    {
+     "x": 4,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true
+    }
+   }
+  },
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "bush",
+     "bush",
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "grass"
+    ],
+    [
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "grass",
+     "grass"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "bush"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "bush"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "bush",
+     "bush",
+     "grass",
+     "bush"
+    ],
+    [
+     "drygrass",
+     "drygrass",
+     "drygrass",
+     "grass",
+     "bush",
+     "grass",
+     "bush"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "host",
+     "type": "actor/person/player",
+     "x": 3,
+     "y": 3,
+     "statuses": [
+      "poisoned"
+     ],
+     "props": {
+      "hp": 9,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 11,
+      "visited.summit": 1,
+      "visited.hollow": 1
+     }
+    },
+    {
+     "key": "n1",
+     "type": "fixture/nature/briar",
+     "x": 6,
+     "y": 1
+    },
+    {
+     "key": "n2",
+     "type": "fixture/nature/web",
+     "x": 4,
+     "y": 2,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n3",
+     "type": "fixture/nature/briar",
+     "x": 2,
+     "y": 3
+    },
+    {
+     "key": "n4",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n5",
+     "type": "fixture/nature/web",
+     "x": 5,
+     "y": 3,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n6",
+     "type": "fixture/nature/web",
+     "x": 2,
+     "y": 4,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n7",
+     "type": "actor/creature/spider",
+     "x": 2,
+     "y": 4
+    },
+    {
+     "key": "n8",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 4,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n9",
+     "type": "actor/creature/beast/wolf",
+     "x": 3,
+     "y": 4
+    },
+    {
+     "key": "n10",
+     "type": "fixture/nature/web",
+     "x": 3,
+     "y": 5,
+     "statuses": [
+      "stage"
+     ]
+    },
+    {
+     "key": "n11",
+     "type": "actor/companion/fairy",
+     "x": 3,
+     "y": 5,
+     "props": {
+      "companion": "player"
+     }
+    },
+    {
+     "key": "n12",
+     "type": "fixture/nature/web",
+     "x": 4,
+     "y": 5,
+     "statuses": [
+      "stage"
+     ]
+    }
+   ],
+   "player": "host",
+   "event": {
+    "kind": "threshold/cross",
+    "params": {
+     "name": "hungry",
+     "prop": "hunger"
+    },
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 1,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 2,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 5,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 3,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 4,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 6,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/grass"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "seen.hollow_first": 4203,
+     "step.last": "hollow_first",
+     "world.experiments": 1
+    }
+   }
+  },
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud"
+    ],
+    [
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud"
+    ],
+    [
+     "grass",
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud"
+    ],
+    [
+     "grass",
+     "grass",
+     "mud",
+     "mud",
+     "mud",
+     "mud",
+     "mud"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "mud",
+     "mud",
+     "mud"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "wall",
+     "flags"
+    ],
+    [
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "grass",
+     "flags",
+     "flags"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "host",
+     "type": "actor/person/player",
+     "x": 3,
+     "y": 3,
+     "statuses": [
+      "wet"
+     ],
+     "props": {
+      "hp": 21,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 11,
+      "visited.summit": 1,
+      "visited.boneisle": 1
+     }
+    },
+    {
+     "key": "n1",
+     "type": "item/food/bread/tithe_chaff_bread",
+     "x": 3,
+     "y": 0,
+     "props": {
+      "owner": "player"
+     }
+    },
+    {
+     "key": "n2",
+     "type": "actor/companion/fairy",
+     "x": 3,
+     "y": 1,
+     "statuses": [
+      "wet"
+     ],
+     "props": {
+      "companion": "player",
+      "hp": 4,
+      "wear:feet": "carry.20"
+     }
+    },
+    {
+     "key": "n3",
+     "type": "fixture/sacred/gravestone",
+     "x": 0,
+     "y": 2,
+     "props": {
+      "text": "A name, and under it a nail driven into the stone.",
+      "text_zh": "一个名字，名字下面的石头里钉着一颗钉子。"
+     }
+    },
+    {
+     "key": "n4",
+     "type": "fixture/remains/bones",
+     "x": 0,
+     "y": 3
+    },
+    {
+     "key": "n5",
+     "type": "fixture/light/brazier",
+     "x": 4,
+     "y": 6,
+     "statuses": [
+      "lit"
+     ]
+    },
+    {
+     "key": "n6",
+     "type": "fixture/fog",
+     "x": 6,
+     "y": 6,
+     "props": {
+      "boss": "nacht",
+      "interior": "deadford",
+      "interiorX": 14,
+      "interiorY": 26
+     }
+    }
+   ],
+   "player": "host",
+   "event": {
+    "kind": "threshold/cross",
+    "params": {
+     "name": "hungry",
+     "prop": "hunger"
+    },
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 5,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/mud"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "world.experiments": 2
+    }
+   }
+  }
+ ],
+ "open": {
+  "rule": "core/break",
+  "path": [
+   "else"
+  ]
+ },
+ "heldOut": "body/hungry"
+}

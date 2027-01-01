@@ -1,0 +1,33 @@
+{
+ "map": {
+  "id": "emberfall.smithy",
+  "name": {"en":"Garrick's Smithy","zh":"加里克的铁匠铺"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 12,
+  "height": 9,
+  "portals": [],
+  "zone": "combat",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "XXXXXXXXXXXX",
+   "XFFFFFFFFFFX",
+   "XFFFFFFFFFFX",
+   "XFFFFFFFFFFX",
+   "XFFFFFFFFFFX",
+   "XFFFFFFFFFFX",
+   "XFFFFFFFFFFX",
+   "XFFFFFFFFFFX",
+   "XXXXXXDXXXXX"
+  ]
+ },
+ "entities": [
+  {"id":"emberfall.smithy~1","type":"fixture/furniture/rack","name":{"en":"Tool rack","zh":"工具架"},"place":{"on":"tile","map":"emberfall.smithy","x":2,"y":1}},
+  {"id":"emberfall.smithy~2","type":"fixture/furniture/rack/arms","place":{"on":"tile","map":"emberfall.smithy","x":3,"y":1}},
+  {"id":"emberfall.smithy~3","type":"fixture/furniture/table","name":{"en":"The dragon-blade pattern","zh":"屠龙剑图样"},"place":{"on":"tile","map":"emberfall.smithy","x":6,"y":3}},
+  {"id":"emberfall.smithy~4","type":"fixture/container/barrel","name":{"en":"Quench barrel","zh":"淬火桶"},"place":{"on":"tile","map":"emberfall.smithy","x":1,"y":5}},
+  {"id":"emberfall.smithy~5","type":"fixture/container/crate","name":{"en":"Coal crate","zh":"煤箱"},"place":{"on":"tile","map":"emberfall.smithy","x":10,"y":5}},
+  {"id":"emberfall.smithy~6","type":"fixture/furniture/bed","place":{"on":"tile","map":"emberfall.smithy","x":10,"y":1}}
+ ]
+}

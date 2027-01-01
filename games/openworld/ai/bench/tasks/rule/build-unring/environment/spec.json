@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/tool/pickaxe",
+   "target": "fixture/build/ring",
+   "verb": "use",
+   "rule": "build/unring",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/pickaxe/redmarch_redmarch_pickaxe",
+   "target": "fixture/build/ring",
+   "verb": "use",
+   "rule": "build/unring",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "build/unring"
+}

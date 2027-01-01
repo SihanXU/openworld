@@ -1,0 +1,387 @@
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index fe69ce33..69a974a1 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -289,7 +289,13 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+   sendRecords()
+   void connectModder(init.modder ?? modderUrl)
+   if (timer) clearInterval(timer)
+-  timer = setInterval(loop, TICK_MS)
++  timer = setInterval(() => {
++    try {
++      loop()
++    } catch (err) {
++      post({ t: 'error', message: (err as Error).stack ?? String(err) })
++    }
++  }, TICK_MS)
+ }
+ 
+ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+diff --git a/packages/content/src/chunk.ts b/packages/content/src/chunk.ts
+index f6609010..c2ff1d20 100644
+--- a/packages/content/src/chunk.ts
++++ b/packages/content/src/chunk.ts
+@@ -16,7 +16,6 @@ export interface RawMap {
+   rooms?: MapData['rooms']
+   music?: string
+   light?: MapData['light']
+-  solid?: number[]
+   anchors?: MapData['anchors']
+   regions?: MapData['regions']
+ }
+@@ -42,7 +41,6 @@ export function decodeMap(m: RawMap): MapData {
+     rooms: m.rooms,
+     music: m.music,
+     light: m.light,
+-    solid: m.solid,
+     anchors: m.anchors,
+     regions: m.regions,
+   }
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 882e41d2..cc9383ca 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -228,7 +228,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/furniture/chair', 'chair', '椅子', [], { solid: false }),
+   F('fixture/furniture/bed', 'bed', '床', ['cloth'], { solid: false }),
+   F('fixture/furniture/bench', 'bench', '长椅', ['surface'], { solid: false }),
+-  F('fixture/furniture/bench/log', 'log bench', '原木长凳', [], { solid: true, sprite: 'fixture:log_bench' }),
++  F('fixture/furniture/bench/log', 'log bench', '原木长凳', [], { solid: true, footprint: [3, 1], sprite: 'fixture:log_bench' }),
+   F('fixture/furniture/rack', 'cooking rack', '炊架', ['surface']),
+   F('fixture/furniture/counter', 'counter', '柜台', ['surface']),
+   F('fixture/furniture/stall', 'market stall', '市集摊位', ['cloth', 'surface']),
+@@ -247,7 +247,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/water/fountain', 'fountain', '喷泉', []),
+   F('fixture/water/trough', 'trough', '水槽', ['wooden']),
+   F('fixture/sign', 'sign', '告示牌', ['wooden', 'flammable', 'readable'], { solid: true }),
+-  F('fixture/tent', 'tent', '帐篷', ['cloth', 'flammable', 'shelter'], { solid: false }),
++  F('fixture/tent', 'tent', '帐篷', ['cloth', 'flammable', 'shelter'], { solid: true, footprint: [3, 3] }),
+   F('fixture/sign/noticeboard', 'notice board', '布告栏', ['paper']),
+   F('fixture/craft', 'workstation', '工作台', [], { solid: true }),
+   F('fixture/craft/anvil', 'anvil', '铁砧', ['metal', 'conductive', 'surface']),
+@@ -277,7 +277,7 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/nature/mushroom_ring', 'mushroom ring', '蘑菇圈', ['plant', 'fungus'], { solid: false }),
+   F('fixture/nature/beehive', 'beehive', '蜂巢', ['wooden', 'flammable', 'bees']),
+   F('fixture/nature/dead_tree', 'dead tree', '枯树', ['wooden', 'flammable', 'dry', 'tall', 'tree'], { props: { cuts: 0 } }),
+-  F('fixture/nature/burrow', 'slime burrow', '史莱姆洞', ['stone', 'cave'], { solid: false }),
++  F('fixture/nature/burrow', 'slime burrow', '史莱姆洞', ['stone', 'cave'], { solid: true, footprint: [3, 3] }),
+   F('fixture/ferry', 'ferry', '渡船', ['wooden', 'flammable'], { solid: true }),
+   F('fixture/ferry/winch', 'ferry winch', '渡口绞盘', ['mechanism']),
+   F('fixture/ferry/raft', 'ferry raft', '渡筏', ['surface']),
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index 8a4064e8..fa9044cd 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -10,6 +10,8 @@ export interface ResolvedType {
+   props: Record<string, PropValue>
+   sprite?: string
+   solid: boolean
++  /** The base on the ground, [width, depth] (TypeDef.footprint). */
++  footprint: [number, number]
+   name?: TypeDef['name']
+   /** Ancestor chain from root to self (only registered ids). */
+   chain: string[]
+@@ -32,10 +34,22 @@ export class OntologyIndex {
+     this.data = data
+   }
+ 
++  private biggest?: [number, number]
++  /** The widest and deepest footprint of any type: how far around a tile a base can reach. */
++  get maxFootprint(): [number, number] {
++    if (!this.biggest) {
++      let [w, d] = [1, 1]
++      for (const t of Object.values(this.data.types)) if (t.footprint) [w, d] = [Math.max(w, t.footprint[0]), Math.max(d, t.footprint[1])]
++      this.biggest = [w, d]
++    }
++    return this.biggest
++  }
++
+   /** Register (or replace) a type at runtime, e.g. from an accepted patch. */
+   addType(def: TypeDef): void {
+     this.data.types[def.id] = def
+     this.cache.clear()
++    this.biggest = undefined
+   }
+ 
+   addStatus(def: StatusDef): void {
+@@ -71,6 +85,7 @@ export class OntologyIndex {
+     let kind: ResolvedType['kind'] = parts[0] === 'tile' ? 'tile' : (parts[0] as EntityKind)
+     let sprite: string | undefined
+     let solid = false
++    let footprint: [number, number] = [1, 1]
+     let name: TypeDef['name']
+     for (let i = 1; i <= parts.length; i++) {
+       const p = parts.slice(0, i).join('/')
+@@ -82,9 +97,10 @@ export class OntologyIndex {
+       Object.assign(props, def.props ?? {})
+       if (def.sprite) sprite = def.sprite
+       if (def.solid !== undefined) solid = def.solid
++      if (def.footprint) footprint = def.footprint
+       if (def.name) name = def.name
+     }
+-    const r: ResolvedType = { id, kind, tags: [...tags], props, sprite, solid, name, chain, depth: parts.length }
++    const r: ResolvedType = { id, kind, tags: [...tags], props, sprite, solid, footprint, name, chain, depth: parts.length }
+     this.cache.set(id, r)
+     return r
+   }
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index d4ecfcdd..b9d4923b 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -35,6 +35,12 @@ export interface TypeDef {
+   sprite?: string
+   /** Fixtures and tiles: does it block movement? */
+   solid?: boolean
++  /**
++   * Fixtures bigger than a tile: the base they stand on, [width, depth] in tiles — centred on
++   * their own tile, reaching back (north) from it. A solid thing blocks all of it, and only
++   * while it is there. Default [1, 1].
++   */
++  footprint?: [number, number]
+ }
+ 
+ export type PropValue = number | string | boolean
+@@ -324,8 +330,6 @@ export interface MapData {
+   rooms?: { style: string; x: number; y: number; w: number; h: number }[]
+   music?: string
+   light?: 'outdoor' | 'indoor' | 'dark'
+-  /** The collision layer: tile indices (y * width + x) that block movement whatever the terrain. */
+-  solid?: number[]
+   /** Named spots ('square.well') for schedules, scenes and authors. */
+   anchors?: Record<string, [number, number]>
+   /** Named areas [x, y, w, h] ('far_bank') for scenes and goals. */
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 940f4472..13cf809a 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -35,6 +35,11 @@ export interface View {
+   entity?: Entity
+ }
+ 
++/** Does a base of [width, depth] standing on (ex,ey) — centred on it, reaching back (north) — cover (x,y)? */
++export function baseCovers(ex: number, ey: number, [w, d]: [number, number], x: number, y: number): boolean {
++  return x >= ex - Math.floor((w - 1) / 2) && x <= ex + Math.floor(w / 2) && y <= ey && y > ey - d
++}
++
+ export class World {
+   state: WorldState
+   onto: OntologyIndex
+@@ -194,25 +199,33 @@ export class World {
+     return !d || !!d.solid
+   }
+ 
+-  private collision = new Map<string, Set<number>>()
+-  /** Blocked by the ground: solid terrain, or the map's collision layer (under big things and buildings). */
+-  blocked(map: string, x: number, y: number): boolean {
+-    if (this.isSolidTerrain(this.terrainAt(map, x, y))) return true
+-    const m = this.state.maps[map]
+-    if (!m?.solid?.length) return false
+-    let set = this.collision.get(map)
+-    if (!set) this.collision.set(map, (set = new Set(m.solid)))
+-    return set.has(y * m.width + x)
++  /** Does a thing's base (its tile, or its footprint for a bigger one) cover this tile? */
++  covers(e: Entity, map: string, x: number, y: number): boolean {
++    if (e.place.on !== 'tile' || e.place.map !== map) return false
++    return baseCovers(e.place.x, e.place.y, this.onto.resolve(e.type).footprint, x, y)
++  }
++
++  /** The solid thing whose base covers this tile, if any: one standing on it, or a bigger one in front or beside. */
++  solidAt(map: string, x: number, y: number, ignore?: Id): Entity | undefined {
++    const [mw, md] = this.onto.maxFootprint
++    for (let dy = 0; dy < md; dy++)
++      for (let dx = -Math.floor(mw / 2); dx <= Math.floor(mw / 2); dx++)
++        for (const e of this.entitiesAt(map, x + dx, y + dy)) {
++          if (e.id === ignore) continue
++          const r = this.onto.resolve(e.type)
++          if (r.kind === 'fixture' && r.solid && this.covers(e, map, x, y)) return e
++        }
++    return undefined
+   }
+ 
+-  /** Static passability for path planning: terrain and solid fixtures, ignoring actors. */
++  /** Blocked whoever moves: solid terrain, or the base of a solid thing. Nothing else blocks — no layer of the map's own. */
++  blocked(map: string, x: number, y: number, ignore?: Id): boolean {
++    return this.isSolidTerrain(this.terrainAt(map, x, y)) || !!this.solidAt(map, x, y, ignore)
++  }
++
++  /** Static passability for path planning: terrain and solid things, ignoring actors. */
+   passable(map: string, x: number, y: number): boolean {
+-    if (!this.inBounds(map, x, y) || this.blocked(map, x, y)) return false
+-    for (const e of this.entitiesAt(map, x, y)) {
+-      const r = this.onto.resolve(e.type)
+-      if (r.kind === 'fixture' && r.solid) return false
+-    }
+-    return true
++    return this.inBounds(map, x, y) && !this.blocked(map, x, y)
+   }
+ 
+   /**
+@@ -221,15 +234,11 @@ export class World {
+    */
+   walkable(map: string, x: number, y: number, ignore?: Id, ghostNpcs = false): boolean {
+     if (!this.inBounds(map, x, y)) return false
+-    if (this.blocked(map, x, y)) return false
++    if (this.blocked(map, x, y, ignore)) return false
+     for (const e of this.entitiesAt(map, x, y)) {
+-      if (e.id === ignore) continue
+-      const r = this.onto.resolve(e.type)
+-      if (r.kind === 'actor') {
+-        if (ghostNpcs && e.npc) continue
+-        return false
+-      }
+-      if (r.kind === 'fixture' && r.solid) return false
++      if (e.id === ignore || this.kindOf(e) !== 'actor') continue
++      if (ghostNpcs && e.npc) continue
++      return false
+     }
+     return true
+   }
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index e065640c..202dd15b 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -1,18 +1,21 @@
+ // A small authoring DSL for hand-crafted maps: terrain painting, prefab stamps (houses),
+ // room frames, fixtures, items, creatures and portals — emitted as engine chunks — and the
+ // tools of composition (docs/game-design.md §8.7): curved paths with soft edges, organic
+-// shapes, fences and yards, mask-driven scattering of small things, the collision layer and
+-// named anchors. There is no picture without a thing: what the map shows is terrain or an entity.
++// shapes, fences and yards, mask-driven scattering of small things, and named anchors. There is
++// no picture without a thing, and no wall without one: what the map shows and what blocks are
++// terrain or entities (a big thing blocks its type's footprint, and only while it stands).
+ 
+ import type { AiData, Entity, Portal, PropValue, Text } from '@lsw/engine'
+-import { CHAR_OF, FORM_BY_ID, makeItem, type RawChunk } from '@lsw/content'
+-import { Rng } from '@lsw/engine'
++import { CHAR_OF, FORM_BY_ID, buildOntology, makeItem, type RawChunk } from '@lsw/content'
++import { OntologyIndex, Rng, baseCovers } from '@lsw/engine'
+ import type { PrefabDef } from '../../../client/src/assets/types.ts'
+ import { CATALOG } from '../../../client/src/assets/catalog.ts'
+ 
+ export const rng = new Rng(4242)
+ 
+ const SOLID_TERRAIN = new Set(['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
++/** The content's types, for what the builder must know of a thing: its footprint, whether it is solid. */
++const ONTO = new OntologyIndex(buildOntology())
+ 
+ export type Cell = [number, number]
+ 
+@@ -27,8 +30,6 @@ export class MapBuilder {
+   private seq = 0
+   /** Door tiles of stamped prefabs, by a name the author chooses. */
+   doors: Record<string, [number, number]> = {}
+-  /** The collision layer (see MapData.solid). */
+-  solid = new Set<number>()
+   anchors: Record<string, [number, number]> = {}
+   /** Named areas [x, y, w, h] (the goal's far bank). */
+   regions: Record<string, [number, number, number, number]> = {}
+@@ -98,18 +99,23 @@ export class MapBuilder {
+     return [x, y]
+   }
+ 
+-  /** Mark a tile as blocking (the collision layer), whatever its terrain. */
+-  block(x: number, y: number) {
+-    if (this.in(x, y)) this.solid.add(y * this.w + x)
+-  }
+-
+-  /** Is the tile open ground: walkable terrain, not blocked, no entity? */
++  /** Is the tile open ground: walkable terrain, nothing standing on it, under no thing's base? */
+   free(x: number, y: number): boolean {
+     if (!this.in(x, y)) return false
+-    const i = y * this.w + x
+-    if (this.solid.has(i)) return false
+     if (SOLID_TERRAIN.has(this.get(x, y)) || this.get(x, y) === 'door') return false
+-    return !this.entities.some((e) => e.place.on === 'tile' && e.place.x === x && e.place.y === y)
++    return !this.entities.some((e) => this.under(e, x, y))
++  }
++
++  /** Can one walk here: walkable terrain, and no solid thing's base covers it? */
++  walkable(x: number, y: number): boolean {
++    if (!this.in(x, y) || SOLID_TERRAIN.has(this.get(x, y))) return false
++    return !this.entities.some((e) => ONTO.resolve(e.type).solid && this.under(e, x, y))
++  }
++
++  /** Does a placed thing stand on (x,y), or cover it with its base (its type's footprint)? */
++  private under(e: Entity, x: number, y: number): boolean {
++    if (e.place.on !== 'tile') return false
++    return baseCovers(e.place.x, e.place.y, ONTO.resolve(e.type).footprint, x, y)
+   }
+ 
+   /** Any tile within `r` (Chebyshev) of (x,y) passes `pred`. */
+@@ -190,8 +196,8 @@ export class MapBuilder {
+   }
+ 
+   /**
+-   * Stamp a catalog prefab as scenery: the ground under it stays as painted, '#' cells join the
+-   * collision layer, 'D' becomes a door (named `doorName`).
++   * Stamp a catalog prefab as scenery: the look of terrain. '#' cells become the prefab's solid
++   * terrain (a wall, a cliff) unless already solid, 'D' becomes a door (named `doorName`).
+    */
+   scenery(key: string, x: number, y: number, doorName?: string) {
+     const def = CATALOG.prefabs[key]
+@@ -199,7 +205,7 @@ export class MapBuilder {
+     this.stamps.push({ key, x, y })
+     def.grid.forEach((row, j) =>
+       [...row].forEach((c, i) => {
+-        if (c === '#') this.block(x + i, y + j)
++        if (c === '#' && this.in(x + i, y + j) && !SOLID_TERRAIN.has(this.get(x + i, y + j))) this.set(x + i, y + j, def.terrain ?? 'wall')
+         if (c === 'D') {
+           this.set(x + i, y + j, 'door')
+           if (doorName) this.doors[doorName] = [x + i, y + j]
+@@ -369,7 +375,6 @@ export class MapBuilder {
+         portals: this.portals,
+         stamps: this.stamps,
+         rooms: this.rooms,
+-        solid: this.solid.size ? [...this.solid].sort((a, b) => a - b) : undefined,
+         anchors: Object.keys(this.anchors).length ? this.anchors : undefined,
+         regions: Object.keys(this.regions).length ? this.regions : undefined,
+         music: this.music,
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 61a2bdf0..598b205b 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -36,7 +36,7 @@ export const FAR_BANK = 32
+ export const AT = {
+   spawn: [14, 17],
+   campfire: [14, 16],
+-  /** the tent's mouth: the tent stands three by three behind it */
++  /** the tent: three by three, standing on this, its front middle */
+   tent: [10, 14],
+   chest: [12, 14],
+   cart: [20, 14],
+@@ -99,7 +99,6 @@ function buildMap(): MapBuilder {
+   clump(m, 24.5, 1.5, 2.6, 0.85)
+   // the hollow: a rock mound with a cave mouth, bare trodden earth before it, bones and stones
+   m.organic(5.5, 5.6, 3.2, 1.8, 'dirt', { only: grass })
+-  for (const [x, y] of [[4, 2], [5, 2], [6, 2], [4, 3], [5, 3], [6, 3], [4, 4], [6, 4]] as const) m.block(x, y)
+   m.item('item/material/bone', 3, 6)
+   m.item('item/material/bone', 7, 7)
+   m.fixture('fixture/nature/boulder', 2, 4)
+@@ -127,9 +126,8 @@ function buildMap(): MapBuilder {
+   // the landing and the far one: a short pier out into the pool on each side, the gap the ferry crossed
+   for (const [x, y] of [[26, 16], [27, 16], [31, 16], [32, 16]] as const) m.set(x, y, 'bridge')
+   // ------------------------------------------------------------ the camp
+-  // the tent is a thing, not a stamp: drawn three by three over its mouth, its walls in the way
++  // the tent is a thing, not a stamp: three by three, in the way while it stands
+   m.fixture('fixture/tent', ...AT.tent, { id: 'ford.tent' })
+-  for (let dy = -2; dy <= 0; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) m.block(AT.tent[0] + dx, AT.tent[1] + dy)
+   m.fixture('fixture/light/campfire', ...AT.campfire, { id: 'ford.campfire', statuses: { lit: -1 } })
+   m.fixture('fixture/container/chest', ...AT.chest, { id: 'ford.chest', props: { owner: 'npc.hesper', capacity: 8 } }, [
+     { form: 'item/tool/rope', props: { owner: '' } },
+@@ -138,7 +136,6 @@ function buildMap(): MapBuilder {
+   // around the fire: a log bench to sit on, a rack for the pot; the woodpile and the chopping stump by the tent
+   // anything that looks like a thing is one: every input reaches it (requirement F11)
+   m.fixture('fixture/furniture/bench/log', 14, 18)
+-  for (const x of [13, 15]) m.block(x, 18)
+   m.fixture('fixture/furniture/rack', 17, 15)
+   m.fixture('fixture/nature/logpile/stack', 8, 15)
+   m.fixture('fixture/nature/stump', 6, 16)
+@@ -306,7 +303,7 @@ export function buildFord(): FordWorld {
+   const m = buildMap()
+   for (const [name, [x, y]] of Object.entries(m.anchors)) {
+     const t = m.get(x, y)
+-    if (SOLID.has(t) || m.solid.has(y * m.w + x)) throw new Error(`anchor ${name} at ${x},${y} is not walkable (${t})`)
++    if (SOLID.has(t) || !m.walkable(x, y)) throw new Error(`anchor ${name} at ${x},${y} is not walkable (${t})`)
+   }
+   const at = (name: string): Pos => {
+     const a = m.anchors[name]

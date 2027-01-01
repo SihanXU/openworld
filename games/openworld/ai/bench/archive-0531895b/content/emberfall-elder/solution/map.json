@@ -1,0 +1,34 @@
+{
+ "map": {
+  "id": "emberfall.elder",
+  "name": {"en":"Mara's Teahouse","zh":"玛拉的茶屋"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 12,
+  "height": 9,
+  "portals": [],
+  "zone": "combat",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "XXXXXXXXXXXX",
+   "XffffffffffX",
+   "XffffffffffX",
+   "XffffffffffX",
+   "XffffffffffX",
+   "XffffffffffX",
+   "XffffffffffX",
+   "XffffffffffX",
+   "XXXXXXDXXXXX"
+  ]
+ },
+ "entities": [
+  {"id":"emberfall.elder~1","type":"fixture/furniture/bed","place":{"on":"tile","map":"emberfall.elder","x":1,"y":1}},
+  {"id":"emberfall.elder~2","type":"fixture/light/fireplace","place":{"on":"tile","map":"emberfall.elder","x":9,"y":1}},
+  {"id":"emberfall.elder~3","type":"fixture/furniture/table","name":{"en":"The tea table","zh":"茶桌"},"place":{"on":"tile","map":"emberfall.elder","x":5,"y":4}},
+  {"id":"emberfall.elder~4","type":"fixture/furniture/chair","place":{"on":"tile","map":"emberfall.elder","x":4,"y":4}},
+  {"id":"emberfall.elder~5","type":"fixture/furniture/chair","place":{"on":"tile","map":"emberfall.elder","x":6,"y":4}},
+  {"id":"emberfall.elder~6","type":"fixture/container/shelf","place":{"on":"tile","map":"emberfall.elder","x":3,"y":1}},
+  {"id":"emberfall.elder~7","type":"fixture/container/chest","place":{"on":"tile","map":"emberfall.elder","x":10,"y":6}}
+ ]
+}

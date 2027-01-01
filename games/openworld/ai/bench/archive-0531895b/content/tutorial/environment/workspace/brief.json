@@ -1,0 +1,80 @@
+{
+ "split": "map",
+ "map": "tutorial",
+ "name": "The Waking Glade",
+ "kind": "wild",
+ "bounds": {
+  "width": [
+   27,
+   45
+  ],
+  "height": [
+   19,
+   33
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/nature/leaves",
+   "name": "fallen leaves",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "item/food/berries",
+   "name": "Berries",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "item/material/grass",
+   "name": "Cut Grass",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "item/material/stone",
+   "name": "Stone",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "item/material/stick",
+   "name": "Stick",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 135
+  },
+  {
+   "kind": "terrain",
+   "id": "tree",
+   "name": "tree",
+   "min": 107
+  },
+  {
+   "kind": "terrain",
+   "id": "pine",
+   "name": "pine tree",
+   "min": 44
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.35
+  },
+  {
+   "id": "empty",
+   "limit": 0.51
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  }
+ ]
+}

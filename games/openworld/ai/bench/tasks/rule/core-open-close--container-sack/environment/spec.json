@@ -1,0 +1,511 @@
+{
+ "scenes": [
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "floor_wood",
+     "wall",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood"
+    ],
+    [
+     "floor_wood",
+     "wall",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood"
+    ],
+    [
+     "floor_wood",
+     "wall",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood"
+    ],
+    [
+     "floor_wood",
+     "wall",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood"
+    ],
+    [
+     "floor_wood",
+     "wall",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood"
+    ],
+    [
+     "floor_wood",
+     "wall",
+     "floor_wood",
+     "floor_wood",
+     "wall",
+     "floor_wood",
+     "floor_wood"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "actor",
+     "type": "actor/person/player",
+     "x": 2,
+     "y": 2,
+     "statuses": [
+      "hungry"
+     ],
+     "props": {
+      "hp": 30,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 10,
+      "visited.summit": 1,
+      "visited.waystation": 1,
+      "visited.meadow.elder": 1,
+      "karma": -28,
+      "visited.altar.martyrfen.home-5": 1,
+      "visited.meadow.store": 1
+     }
+    },
+    {
+     "key": "host",
+     "type": "fixture/container/sack",
+     "x": 3,
+     "y": 3,
+     "statuses": [
+      "open"
+     ]
+    },
+    {
+     "key": "n1",
+     "type": "actor/companion/fairy",
+     "x": 4,
+     "y": 0,
+     "props": {
+      "companion": "player",
+      "wear:shoulders": "carry.7",
+      "hp": 6
+     }
+    },
+    {
+     "key": "n2",
+     "type": "fixture/container/crate",
+     "x": 6,
+     "y": 3,
+     "statuses": [
+      "open"
+     ]
+    }
+   ],
+   "player": "actor",
+   "event": {
+    "kind": "impulse/handle",
+    "params": {},
+    "actor": "actor",
+    "source": "actor",
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 1,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 1,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 1,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 1,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 1,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 1,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 4,
+     "y": 5,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 0,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 1,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 2,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 3,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 4,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 5,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 6,
+     "y": 6,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "world.experiments": 55
+    }
+   }
+  },
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "wall",
+     "wall"
+    ],
+    [
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "wall",
+     "wall"
+    ],
+    [
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "wall",
+     "wall"
+    ],
+    [
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "floor_wood",
+     "wall",
+     "wall"
+    ],
+    [
+     "wall",
+     "wall",
+     "door",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "actor",
+     "type": "actor/person/player",
+     "x": 4,
+     "y": 2,
+     "statuses": [
+      "hungry"
+     ],
+     "props": {
+      "hp": 40,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 10,
+      "visited.summit": 1,
+      "visited.hollow": 1,
+      "visited.deadford": 1,
+      "visited.mine": 1,
+      "visited.holy.quarter-6.home-11": 1,
+      "visited.pasture": 1,
+      "visited.forest": 1,
+      "visited.holy.graceridge-camp.tent-3": 1,
+      "home": "holy.graceridge-camp.tent-3~1",
+      "restocked": 2,
+      "karma": -8
+     }
+    },
+    {
+     "key": "host",
+     "type": "fixture/container/sack",
+     "x": 3,
+     "y": 3,
+     "tags": [
+      "larder"
+     ],
+     "props": {
+      "stock": "item/food/cauliflower*3|item/food/bread/altar_monastery_loaf*2|item/food/cheese/holy_pilgrim_s_cheese*4",
+      "restocked": 2
+     }
+    },
+    {
+     "key": "c1",
+     "type": "item/food/cauliflower",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c2",
+     "type": "item/food/cauliflower",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c3",
+     "type": "item/food/cauliflower",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c4",
+     "type": "item/food/bread/altar_monastery_loaf",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c5",
+     "type": "item/food/bread/altar_monastery_loaf",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c6",
+     "type": "item/food/cheese/holy_pilgrim_s_cheese",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c7",
+     "type": "item/food/cheese/holy_pilgrim_s_cheese",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c8",
+     "type": "item/food/cheese/holy_pilgrim_s_cheese",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "c9",
+     "type": "item/food/cheese/holy_pilgrim_s_cheese",
+     "x": 3,
+     "y": 3,
+     "inside": "host"
+    },
+    {
+     "key": "n1",
+     "type": "fixture/light/lantern",
+     "x": 1,
+     "y": 0,
+     "statuses": [
+      "lit"
+     ]
+    },
+    {
+     "key": "n2",
+     "type": "fixture/container/crate",
+     "x": 4,
+     "y": 0,
+     "tags": [
+      "larder"
+     ],
+     "statuses": [
+      "open"
+     ],
+     "props": {
+      "stock": "item/food/bread/altar_monastery_loaf*1|item/food/pie/altar_lenten_pie*3|item/food/apple/altar_highland_pear*2|item/food/apple/holy_candied_apple*6|item/food/eggplant*4",
+      "restocked": 2
+     }
+    },
+    {
+     "key": "n3",
+     "type": "actor/companion/fairy",
+     "x": 2,
+     "y": 3,
+     "props": {
+      "companion": "player",
+      "hp": 8
+     }
+    }
+   ],
+   "player": "actor",
+   "event": {
+    "kind": "impulse/handle",
+    "params": {},
+    "actor": "actor",
+    "source": "actor",
+    "host": "host"
+   },
+   "cells": [
+    {
+     "x": 5,
+     "y": 0,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 5,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 5,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 5,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 0,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 1,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 3,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 4,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    },
+    {
+     "x": 5,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/floor_wood"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "seen.hollow_first": 4203,
+     "step.last": "forest_quiet",
+     "world.experiments": 41,
+     "seen.dead_ford": 5401,
+     "seen.pasture_first": 9003,
+     "seen.forest_quiet": 9213
+    }
+   }
+  }
+ ],
+ "heldOut": "core/open-close"
+}

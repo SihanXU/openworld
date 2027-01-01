@@ -1,0 +1,89 @@
+{
+  "id": "patch/reference",
+  "doc": "A wand cast at something strikes it with its element — at a person only with it drawn.",
+  "host": {
+    "type": "item/weapon/magic"
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "any": [
+        {
+          "all": [
+            {
+              "same": [
+                "actor",
+                "target"
+              ]
+            },
+            {
+              "not": {
+                "param": {
+                  "key": "attack",
+                  "cmp": true
+                }
+              }
+            }
+          ]
+        },
+        {
+          "all": [
+            {
+              "is": {
+                "role": "target",
+                "sel": {
+                  "type": "actor/person"
+                }
+              }
+            },
+            {
+              "not": {
+                "has": {
+                  "role": "actor",
+                  "status": "drawn"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "then": "inherit",
+    "else": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "strike",
+          "to": "target",
+          "params": {
+            "power": {
+              "param": "power"
+            },
+            "element": {
+              "param": "element"
+            },
+            "edge": "magic",
+            "bleed": {
+              "param": "bleed"
+            },
+            "drain": {
+              "param": "drain"
+            },
+            "afflict": {
+              "param": "afflict"
+            },
+            "afflictFor": {
+              "param": "afflictFor"
+            },
+            "ends": {
+              "param": "ends"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

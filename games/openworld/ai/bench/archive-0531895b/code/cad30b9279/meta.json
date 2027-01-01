@@ -1,0 +1,22 @@
+{
+ "id": "cad30b9279",
+ "track": "code",
+ "system": "content",
+ "source": "history",
+ "difficulty": "hard",
+ "commit": "b8b82b62815b3c9c7a713f8fa3fb8fabd838c6d9",
+ "tags": [
+  "R3",
+  "content",
+  "engine",
+  "runtime",
+  "156-lines"
+ ],
+ "artifacts": [
+  "/app/packages",
+  "/app/games"
+ ],
+ "agentTimeout": 3600,
+ "verifierTimeout": 1200,
+ "network": "no-network"
+}

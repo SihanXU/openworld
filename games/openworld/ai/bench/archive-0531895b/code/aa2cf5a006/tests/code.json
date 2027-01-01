@@ -1,0 +1,16 @@
+{
+ "tests": [
+  "packages/content/test/newtypes.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/content/test/newtypes.test.ts::a patch that brings a new thing arrives in the hand that waited for it: the held ore becomes the ingot, in the same slot"
+ ],
+ "PASS_TO_PASS": [
+  "packages/content/test/newtypes.test.ts::a patch that brings a new thing draws a valid 16x16 picture",
+  "packages/content/test/newtypes.test.ts::a patch that brings a new thing is not another name for something the world has",
+  "packages/content/test/newtypes.test.ts::a patch that brings a new thing may define a new type with its own picture and make it",
+  "packages/content/test/newtypes.test.ts::a patch that brings a new thing names it by the world's conventions: new, under a parent that exists, snake_case, in both languages",
+  "packages/content/test/newtypes.test.ts::a patch that brings a new thing points at what exists when a patch names a type that does not"
+ ]
+}

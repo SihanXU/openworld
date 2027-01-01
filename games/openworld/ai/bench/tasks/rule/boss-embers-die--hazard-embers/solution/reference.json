@@ -1,0 +1,32 @@
+{
+  "id": "patch/reference",
+  "doc": "The dragon's embers die down when their while is out.",
+  "host": {
+    "type": "fixture/hazard/embers"
+  },
+  "on": "time/timer",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "status",
+        "cmp": "stage"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "vfx",
+          "fx": "smoke",
+          "at": "tileOf:host"
+        },
+        {
+          "op": "destroy"
+        }
+      ]
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

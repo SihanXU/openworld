@@ -1,0 +1,861 @@
+diff --git a/games/openworld/content/src/leading.ts b/games/openworld/content/src/leading.ts
+new file mode 100644
+index 00000000..257aba6a
+--- /dev/null
++++ b/games/openworld/content/src/leading.ts
+@@ -0,0 +1,39 @@
++// Lumi leads the way (the engine's companion.ts, GuideParams): when the player has done nothing for five seconds with a
++// quest tracked, she flies to where it goes next — over the dawnbloom, to Bram, to the door out toward the hill — and
++// calls out. Her words, said in turn; an objective's own `nudge` says it better where it has one (quests/).
++
++import type { GuideParams, Text } from '@openworld/engine'
++
++const L = (en: string, zh: string): Text => ({ en, zh })
++
++export const LEADING: GuideParams = {
++  // five seconds of nothing (ten ticks a second), eight over the spot, then twenty before she shows it again
++  after: 50,
++  show: 80,
++  every: 200,
++  here: [
++    L('Here! {thing}, right here!', '这儿！{thing}就在这里！'),
++    L('Look — {thing}! This one!', '看——{thing}！就是这个！'),
++    L('Hi! Over here!', '嗨！在这里！'),
++  ],
++  way: [
++    L('This way! {thing} is off to the {dir}.', '这边这边！{thing}在{dir}边。'),
++    L('Come on, {dir}! Follow me!', '往{dir}走，跟我来！'),
++    L("Over here — it's {dir} of us!", '在{dir}边呢，快过来！'),
++  ],
++  exit: [
++    L('{place} is through here!', '{place}从这儿走！'),
++    L('This way to {place}! Come on!', '去{place}走这边！快来！'),
++    L('Out through here!', '从这里出去！'),
++  ],
++  dirs: {
++    n: L('north', '北'),
++    ne: L('north-east', '东北'),
++    e: L('east', '东'),
++    se: L('south-east', '东南'),
++    s: L('south', '南'),
++    sw: L('south-west', '西南'),
++    w: L('west', '西'),
++    nw: L('north-west', '西北'),
++  },
++}
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index 88ee1275..ee5dead7 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -23,6 +23,7 @@ import { SKILL_PROFESSIONS } from './skills.ts'
+ import { BOON_STATUSES } from './boons.ts'
+ import { DEEDS, LAWS, SOCIAL, SOCIAL_STATUSES, SOCIAL_TYPES, TALK } from './social.ts'
+ import { MINOR_SUBJECTS } from './protection.ts'
++import { LEADING } from './leading.ts'
+ 
+ /** One char per terrain: maps are stored as strings. */
+ export const TERRAIN_CHARS: Record<string, string> = {
+@@ -783,6 +784,8 @@ export function buildOntology(): Ontology {
+     affixes: AFFIX_TABLE,
+     // each kind of monster's own piece: sure at the fiftieth, and what the finder is told (the loot module, trophies.ts)
+     loot: LOOT,
++    // Lumi leading the way when the player stands idle (leading.ts)
++    guide: LEADING,
+     efficiency: EFFICIENCY,
+     params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST, storeys: STOREYS, roomSize: ROOM_SIZE, riseHour: 6, rest: 0.5, reach: 1, carry: 1, slotCount: { ring: 2 }, nightFact: 'night.shift', gearLevels: GEAR_LEVELS, restyle: { coin: 10, needs: [{ type: 'item/material/flower', count: 3 }] } },
+     // what makes a room what it is: a bed a bedroom (a night there gives everything back), a cooking fire a
+diff --git a/games/openworld/content/src/quests/main.ts b/games/openworld/content/src/quests/main.ts
+index e3bb4061..d84885f1 100644
+--- a/games/openworld/content/src/quests/main.ts
++++ b/games/openworld/content/src/quests/main.ts
+@@ -128,9 +128,9 @@ const vigil: QuestDef = {
+   summary: L('When someone comes home safe, Firstlight keeps a vigil at its flame, and Sister Ilse has asked you to help her prepare it. She needs lamp oil from the cellar at Millbrook, west of the village, dawnbloom from Dawn Hill to the north, and the old bell rung in the Chapel of the First Dawn on the hill\'s top.', '初原村有个规矩：有人平安归来，就在圣火前守夜。伊尔丝修女托你帮她准备：村子西边水车磨坊地窖里的灯油，北边晨光丘上的晨光花，还要去丘顶的初晓礼拜堂敲响那口旧钟。'),
+   aliases: { giver: { id: 'npc.ilse', essential: true }, mill: { place: 'millcellar' }, hill: { place: 'dawnhill' }, belfry: { place: 'chapel:belfry' } },
+   objectives: [
+-    { id: 'oil', text: L('Fetch the lamp oil from the mill cellar at Millbrook (west)', '去西边水车磨坊的地窖取灯油'), target: 'mill', count: { carry: { type: 'item/vessel/flask/oil' } }, need: 2 },
+-    { id: 'bloom', text: L('Pick dawnbloom on Dawn Hill (north)', '去北边的晨光丘采晨光花'), target: 'hill', count: { carry: { type: 'item/material/herb' } }, need: 3 },
+-    { id: 'bell', text: L('Ring the bell in the Chapel of the First Dawn, on top of Dawn Hill', '敲响晨光丘顶初晓礼拜堂里的钟'), target: 'belfry', on: { step: 'chapel_bell' } },
++    { id: 'oil', text: L('Fetch the lamp oil from the mill cellar at Millbrook (west)', '去西边水车磨坊的地窖取灯油'), target: 'mill', count: { carry: { type: 'item/vessel/flask/oil' } }, need: 2, nudge: L('The oil! Here, before the shelves at the back. Two flasks!', '灯油！在这儿，后面架子前头。要两瓶哦！') },
++    { id: 'bloom', text: L('Pick dawnbloom on Dawn Hill (north)', '去北边的晨光丘采晨光花'), target: 'hill', count: { carry: { type: 'item/material/herb' } }, need: 3, nudge: L('Hi, here! This one is dawnbloom — not the little flowers round it. Pick three!', '嗨，在这里！这朵就是晨光花——不是旁边那些小花哦。要摘三朵！') },
++    { id: 'bell', text: L('Ring the bell in the Chapel of the First Dawn, on top of Dawn Hill', '敲响晨光丘顶初晓礼拜堂里的钟'), target: 'belfry', on: { step: 'chapel_bell' }, nudge: L('The bell is up here! Ring it!', '钟就在这上面！敲响它吧！') },
+     { id: 'back', text: L('Back to Sister Ilse', '回去找伊尔丝修女'), target: 'giver', talk: true },
+   ],
+   stages: [
+diff --git a/packages/engine/src/companion.ts b/packages/engine/src/companion.ts
+index 7584e54e..0f9ca253 100644
+--- a/packages/engine/src/companion.ts
++++ b/packages/engine/src/companion.ts
+@@ -5,9 +5,15 @@
+ // (it is down) it reports `stuck` (design.md §5.7), whose outcome is the world's to say. What it
+ // says when the story moves, and when spoken to, is the story's (story.ts); what it remarks on for its leader (a way
+ // the story has not opened, run up against), a rule's (the `remark` primitive).
++//
++// It leads the way too (the game's `guide`, GuideParams): when the one at the keys has done nothing for a while, with a
++// quest tracked, it flies to where the quest goes next (Quests.lead) — over the thing to get or the one to see, or out
++// ahead toward one farther off, up to the way off the map — and calls out; the leader walking after it, it goes on
++// ahead, and comes back once they are there, go another way or it has shown the spot a while.
+ 
+ import type { Engine } from './engine.ts'
+-import type { Entity, Id } from './types.ts'
++import type { QuestLead } from './quests.ts'
++import type { Entity, Id, Text } from './types.ts'
+ import { DIRS } from './types.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
+ 
+@@ -20,6 +26,25 @@ const NEAR = 2
+ const LAG = 3
+ /** A companion that cannot follow says so at most this often (ticks). */
+ const STUCK_EVERY = TICKS_PER_HOUR
++/** How far out ahead of its leader a companion leading the way flies (tiles): it stays in their sight. */
++const AHEAD = 8
++/** A companion leading the way hops every this many ticks (slower than it follows: the leader sees it go). */
++const HOP_EVERY = 2
++/** How often (ticks) a companion leading the way looks again at where the quest goes next. */
++const LOOK_EVERY = 10
++/** The compass, clockwise from north (up): the keys of GuideParams.dirs. */
++const COMPASS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']
++
++/** A companion leading the way (runtime only): where to, since when, how near the leader has come, what it said, when it got there. */
++interface Leading {
++  lead: QuestLead
++  since: number
++  near: number
++  said: Set<string>
++  there?: { x: number; y: number; at: number; over: boolean }
++}
++
++const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+ 
+ export class Companions {
+   /** Where each companion's leader last stood, and for how many ticks (runtime only). */
+@@ -28,9 +53,31 @@ export class Companions {
+   private stuckUntil = new Map<Id, number>()
+   /** When each line remarked on was last said, by what said it and the line (runtime only: after a load, it is new again). */
+   private remarked = new Map<string, number>()
++  /** The ways being led (runtime only). */
++  private leading = new Map<Id, Leading>()
++  /** When each companion may lead again after showing a spot while its leader still does nothing (runtime only). */
++  private rest = new Map<Id, number>()
++  /** When the one at the keys last did something (runtime only: an act, a step, an input the host passes on). */
++  private stirred?: number
++  /** Which line comes next (they are said in turn). */
++  private line = 0
++  /** Does a companion lead the way (the player's option; runtime only)? */
++  guiding = true
+ 
+   constructor(private eng: Engine) {}
+ 
++  /** The one at the keys did something: the idle count begins again, and a companion that rested may lead again. */
++  stir(): void {
++    this.stirred = this.eng.world.state.tick
++    this.rest.clear()
++  }
++
++  /** The spot a companion leading the way is showing now, on the leader's map (the view marks it). */
++  pointing(): { who: Id; x: number; y: number } | undefined {
++    for (const [who, g] of this.leading) if (g.there?.over) return { who, x: g.lead.x, y: g.lead.y }
++    return undefined
++  }
++
+   /** The companions following an actor. */
+   of(leader: Id): Entity[] {
+     const w = this.eng.world
+@@ -60,10 +107,109 @@ export class Companions {
+     const w = this.eng.world
+     const lead = typeof e.props?.companion === 'string' ? w.get(e.props.companion) : undefined
+     if (!lead) return false
+-    this.keepUp(e, lead)
++    if (!this.guide(e, lead)) this.keepUp(e, lead)
++    return true
++  }
++
++  /**
++   * Lead the way (GuideParams): begin when the leader has done nothing for a while with somewhere for the quest to go,
++   * fly there or out ahead toward it, call out, and come back when they are there, go another way, or it has shown the
++   * spot a while. False: it is not leading now (it keeps up instead).
++   */
++  private guide(e: Entity, lead: Entity): boolean {
++    const eng = this.eng
++    const w = eng.world
++    const p = w.onto.data.guide
++    const now = w.state.tick
++    const to = w.posOf(lead)
++    const at = w.posOf(e)
++    // never in a scene, a question, a lesson or a fight, nor while the leader is held or elsewhere
++    const calm =
++      !!p && this.guiding && lead.id === w.state.player && lead.place.on === 'tile' && !!to && !!at && at.map === to.map && !w.scene && !w.state.question && !eng.busy(lead) && !eng.busy(e) && !w.fighting(lead) && !eng.story.lesson()
++    if (!calm || !to || !at) return this.stop(e, false)
++    const idle = now - (this.stirred ??= now)
++    let g = this.leading.get(e.id)
++    if (!g) {
++      if (idle < (p.after ?? 50) || now < (this.rest.get(e.id) ?? 0)) return false
++      // nowhere to go yet: looked at again now and then, not every tick
++      if (idle > (p.after ?? 50) && (idle - (p.after ?? 50)) % LOOK_EVERY) return false
++      const l = eng.quests.lead()
++      if (!l || l.map !== to.map || (l.kind !== 'exit' && far(l, to) <= 1)) return false
++      g = { lead: l, since: now, near: far(l, to), said: new Set() }
++      this.leading.set(e.id, g)
++    } else if ((now - g.since) % LOOK_EVERY === 0) {
++      // where the quest goes next, again (a thing picked up, a step through a door)
++      const l = eng.quests.lead()
++      if (!l || l.map !== to.map) return this.stop(e, false)
++      if (l.key !== g.lead.key) (g = { lead: l, since: now, near: far(l, to), said: new Set() }), this.leading.set(e.id, g)
++    }
++    const d = far(g.lead, to)
++    // the leader went another way: it comes back; they are there: it is done
++    if (d > g.near && idle < (p.after ?? 50)) return this.stop(e, false)
++    g.near = Math.min(g.near, d)
++    if (g.lead.kind !== 'exit' && d <= 1) return this.stop(e, true)
++    // over the spot when it is near the leader (just above it, not hiding it), else out ahead toward it
++    const over = d <= AHEAD
++    const spot = over ? (w.inBounds(to.map, g.lead.x, g.lead.y - 1) ? { x: g.lead.x, y: g.lead.y - 1 } : g.lead) : this.ahead(to.map, to, g.lead)
++    if (at.x !== spot.x || at.y !== spot.y) {
++      if (g.there && (g.there.over !== over || far(g.there, spot) > 1)) g.there = undefined
++      if (now % HOP_EVERY === 0) {
++        const x = at.x + Math.sign(spot.x - at.x)
++        const y = at.y + Math.sign(spot.y - at.y)
++        e.facing = x !== at.x ? (x > at.x ? 'right' : 'left') : y > at.y ? 'down' : 'up'
++        this.fly(e, to.map, x, y)
++      }
++      return true
++    }
++    // there: it turns to the leader and calls out, once for each kind of spot
++    e.facing = Math.abs(to.x - at.x) >= Math.abs(to.y - at.y) ? (to.x > at.x ? 'right' : 'left') : to.y > at.y ? 'down' : 'up'
++    if (!g.there || g.there.over !== over) g.there = { x: spot.x, y: spot.y, at: now, over }
++    const kind = g.lead.kind === 'exit' ? 'exit' : over ? 'here' : 'way'
++    if (!g.said.has(kind)) {
++      g.said.add(kind)
++      const text = kind === 'here' && g.lead.nudge ? g.lead.nudge : this.words(p[kind], { thing: g.lead.name, place: g.lead.name, dir: p.dirs?.[this.compass(to, g.lead)] })
++      if (text) w.fx.push({ t: 'say', who: e.id, text, aside: true })
++    }
++    // shown a while, the leader still doing nothing: it comes back and rests before it leads again
++    if (now - g.there.at >= (p.show ?? 80)) return this.stop(e, true)
+     return true
+   }
+ 
++  /** It stops leading (false: it keeps up again this turn); `done`: the leader got there or it showed the spot. */
++  private stop(e: Entity, done: boolean): false {
++    if (this.leading.delete(e.id) && done) this.rest.set(e.id, this.eng.world.state.tick + (this.eng.world.onto.data.guide?.every ?? 200))
++    return false
++  }
++
++  /** The tile AHEAD tiles from the leader on the straight way to the spot (within the map). */
++  private ahead(map: string, from: { x: number; y: number }, to: { x: number; y: number }): { x: number; y: number } {
++    const dx = to.x - from.x
++    const dy = to.y - from.y
++    const k = AHEAD / Math.max(1, Math.abs(dx), Math.abs(dy))
++    const x = from.x + Math.round(dx * k)
++    const y = from.y + Math.round(dy * k)
++    const m = this.eng.world.map(map)
++    return m ? { x: Math.max(0, Math.min(m.width - 1, x)), y: Math.max(0, Math.min(m.height - 1, y)) } : { x, y }
++  }
++
++  /** Which way the spot lies from the leader, of the compass's eight (north is up). */
++  private compass(from: { x: number; y: number }, to: { x: number; y: number }): string {
++    const a = Math.atan2(to.x - from.x, from.y - to.y)
++    return COMPASS[(Math.round(a / (Math.PI / 4)) + 8) % 8]
++  }
++
++  /** The next of the game's lines whose blanks can all be filled, filled in each language. */
++  private words(lines: Text[] | undefined, vars: Record<string, Text | undefined>): Text | undefined {
++    const fits = (lines ?? []).filter((t) => [...(typeof t === 'string' ? t : t.en).matchAll(/\{(\w+)\}/g)].every((m) => vars[m[1]] !== undefined))
++    if (!fits.length) return undefined
++    const t = fits[this.line++ % fits.length]
++    const fill = (s: string, l: 'en' | 'zh') => s.replace(/\{(\w+)\}/g, (_, k: string) => {
++      const v = vars[k]!
++      return typeof v === 'string' ? v : ((l === 'zh' ? v.zh : undefined) ?? v.en)
++    })
++    return typeof t === 'string' ? fill(t, 'en') : { en: fill(t.en, 'en'), ...(t.zh && { zh: fill(t.zh, 'zh') }) }
++  }
++
+   /**
+    * Keep near the leader, behind them (never where they face and act): across maps at once,
+    * else a hop toward its perch when they draw away. It flies over whatever stands between.
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index acb85cc5..4fe8467a 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -643,6 +643,8 @@ export class Engine {
+   act(verb: Verb, actorId: Id, target: Ref, opts: { instrument?: Ref | null; params?: Record<string, PropValue>; reach?: number } = {}): Resolution {
+     const w = this.world
+     const actor = w.get(actorId)
++    // the one at the keys does something: a companion waiting to lead the way waits again
++    if (actorId === w.state.player) this.companions.stir()
+     if (!actor || this.busy(actor)) return { defined: false }
+     // the held item, unless the caller names another (an item from the bag) or none (talking while holding a tool)
+     const instrument = opts.instrument === undefined ? (actor.held ? { e: actor.held } : undefined) : (opts.instrument ?? undefined)
+@@ -1567,6 +1569,7 @@ export class Engine {
+   /** Player movement request (held direction); respects speed. `walk` (Shift) is slower than the default run. */
+   movePlayer(dir: Dir, walk = false): boolean {
+     const p = this.world.player
++    this.companions.stir()
+     // a lesson at hand that does not let the keys move (docs/prologue.md, the drills)
+     if (!this.controls.allows('move')) return false
+     if (!this.ready(p.id) || this.pendingTransition) {
+diff --git a/packages/engine/src/quests.ts b/packages/engine/src/quests.ts
+index 1179aedd..bf8ecf36 100644
+--- a/packages/engine/src/quests.ts
++++ b/packages/engine/src/quests.ts
+@@ -108,6 +108,8 @@ export interface ObjectiveDef {
+   on?: QuestTrigger
+   say?: Text
+   optional?: boolean
++  /** What a companion says when it shows the way to it (companion.ts; else the game's `guide` lines). */
++  nudge?: Text
+ }
+ 
+ export interface QuestReward {
+@@ -229,8 +231,30 @@ export interface QuestTarget {
+   map: string
+   x: number
+   y: number
++  /** Not the objective's own spot but the way off the taker's map toward it (a door, an edge): the world map leaves it out. */
++  way?: boolean
+ }
+ 
++/** Where the tracked quest goes next from where the taker stands, for a companion to lead the way (companion.ts). */
++export interface QuestLead {
++  objective: string
++  /** The spot as a key: one lead, shown once while it stays the same. */
++  key: string
++  map: string
++  x: number
++  y: number
++  /** A thing or person there; an area; the way off this map toward the objective (`to`: the map it leads into). */
++  kind: 'thing' | 'place' | 'exit'
++  /** The thing or person's name; for the way off, the map the objective is on. */
++  name?: Text
++  to?: string
++  /** The objective's own line for it (its `nudge`). */
++  nudge?: Text
++}
++
++/** A spot an objective points at: a thing's (`id`), or an area's middle. */
++type Mark = { map: string; x: number; y: number; id?: Id }
++
+ const QUEST_TYPE = 'resident/quest'
+ /** How many times a quest may move on from one look (a stage reached, then the next already holding …). */
+ const CHAIN = 12
+@@ -1076,17 +1100,22 @@ export class Quests {
+     return out.sort((a, b) => w.num(w.get(b.id)!, 'since') - w.num(w.get(a.id)!, 'since'))
+   }
+ 
+-  /** Where an objective points: its targets' places (an alias's thing, or what holds it; an area's middle). */
+-  private targetsOf(q: Entity, o: ObjectiveDef): { map: string; x: number; y: number }[] {
++  /**
++   * Where an objective points: its targets' places (an alias's thing, or what holds it; an area's middle). An objective
++   * to get a class of thing points at the nearest one lying loose in its area (on a map loaded now; else anywhere on
++   * that map), not at the area's middle; with no target named, at the nearest on the taker's map.
++   */
++  private targetsOf(q: Entity, o: ObjectiveDef): Mark[] {
+     const w = this.w
+-    const out: { map: string; x: number; y: number }[] = []
++    const out: Mark[] = []
++    const sought = this.sought(o)
+     for (const a of typeof o.target === 'string' ? [o.target] : (o.target ?? [])) {
+       const id = this.alias(q, a)
+       if (!id) continue
+       const e = w.get(id)
+       if (e) {
+         const p = w.posOf(e)
+-        if (p && e.place.on !== 'resident') out.push({ map: p.map, x: p.x, y: p.y })
++        if (p && e.place.on !== 'resident') out.push({ map: p.map, x: p.x, y: p.y, id: e.id })
+         continue
+       }
+       const i = id.indexOf(':')
+@@ -1095,11 +1124,79 @@ export class Quests {
+       const m = w.map(map) ?? this.eng.maps[map]
+       if (!m) continue
+       const r = i < 0 ? undefined : m.regions?.[id.slice(i + 1)]
+-      out.push(r ? { map, x: r[0] + Math.floor(r[2] / 2), y: r[1] + Math.floor(r[3] / 2) } : { map, x: Math.floor(m.width / 2), y: Math.floor(m.height / 2) })
++      const found = sought && this.lying(sought, map, r)
++      if (found) out.push(found)
++      else out.push(r ? { map, x: r[0] + Math.floor(r[2] / 2), y: r[1] + Math.floor(r[3] / 2) } : { map, x: Math.floor(m.width / 2), y: Math.floor(m.height / 2) })
++    }
++    const here = w.posOf(w.player)?.map
++    if (!out.length && sought && here) {
++      const found = this.lying(sought, here)
++      if (found) out.push(found)
+     }
+     return out
+   }
+ 
++  /** The class of thing an objective asks one to get (its count's or its trigger's `carry`), when it names a class. */
++  private sought(o: ObjectiveDef): Selector | undefined {
++    const c = o.count && 'carry' in o.count ? o.count.carry : o.on && 'carry' in o.on ? o.on.carry : undefined
++    return typeof c === 'object' ? c : undefined
++  }
++
++  /**
++   * The nearest thing of a class lying loose on a loaded map, to be picked up (never another's): in the area first, then
++   * anywhere on the map; nearest the taker when they stand on that map, else the area's middle.
++   */
++  private lying(sel: Selector, map: string, area?: [number, number, number, number]): Mark | undefined {
++    const w = this.w
++    const m = w.map(map)
++    if (!m) return undefined
++    const me = w.state.player
++    const at = w.posOf(w.player)
++    const from = at?.map === map ? at : area ? { x: area[0] + area[2] / 2, y: area[1] + area[3] / 2 } : { x: m.width / 2, y: m.height / 2 }
++    let best: Mark | undefined
++    let bestD = Infinity
++    for (const e of sel.type ? w.ofType(sel.type) : w.entitiesOnMap(map)) {
++      if (e.place.on !== 'tile' || e.place.map !== map || !w.isLoose(e)) continue
++      const owner = w.prop(e, 'owner')
++      if (owner && owner !== me) continue
++      if (!matchSelector(sel, this.itemView(e.id))) continue
++      const { x, y } = e.place
++      const inside = !area || (x >= area[0] && x < area[0] + area[2] && y >= area[1] && y < area[1] + area[3])
++      const d = Math.max(Math.abs(x - from.x), Math.abs(y - from.y)) + (inside ? 0 : 1e4)
++      if (d < bestD) (best = { map, x, y, id: e.id }), (bestD = d)
++    }
++    return best
++  }
++
++  /**
++   * Where the tracked quest goes next from where the taker stands (a companion leads the way there, companion.ts): the
++   * first open objective with a spot on this map, the nearest of them; else the first with one elsewhere, the way off
++   * this map toward it (the portal graph).
++   */
++  lead(): QuestLead | undefined {
++    const w = this.w
++    const q = this.tracked()
++    const d = q && this.defOf(q)
++    const at = w.posOf(w.player)
++    if (!q || !d || !at) return undefined
++    const far = (m: Mark) => Math.max(Math.abs(m.x - at.x), Math.abs(m.y - at.y))
++    const open = (d.objectives ?? []).filter((o) => !o.optional && this.shown(q, o) && !this.objectiveDone(q, o) && q.props?.[`obj.${o.id}`] !== 'failed').map((o) => ({ o, marks: this.targetsOf(q, o) }))
++    for (const { o, marks } of open) {
++      const here = marks.filter((m) => m.map === at.map).sort((a, b) => far(a) - far(b))[0]
++      if (!here) continue
++      const nudge = o.nudge && this.fill(q, o.nudge)
++      return { objective: o.id, key: `${o.id}:${here.map}:${here.x}:${here.y}`, map: here.map, x: here.x, y: here.y, kind: here.id ? 'thing' : 'place', ...(here.id && { name: { en: this.eng.nameOf({ e: here.id }, 'en'), zh: this.eng.nameOf({ e: here.id }, 'zh') } }), ...(nudge && { nudge }) }
++    }
++    for (const { o, marks } of open)
++      for (const m of marks) {
++        const hop = this.eng.npcs.nextHop(at.map, m.map)
++        if (!hop) continue
++        const place = w.map(m.map)?.name ?? this.eng.maps[m.map]?.name
++        return { objective: o.id, key: `${o.id}:${at.map}>${hop.to}`, map: at.map, x: hop.x, y: hop.y, kind: 'exit', to: hop.to, ...(place && { name: place }) }
++      }
++    return undefined
++  }
++
+   /** The markers: the tracked quest's open objectives' targets. */
+   targets(): QuestTarget[] {
+     const q = this.tracked()
+@@ -1107,10 +1204,16 @@ export class Quests {
+     if (!q || !d) return []
+     const out: QuestTarget[] = []
+     const at = new Set<string>()
++    const here = this.w.posOf(this.w.player)?.map
+     for (const o of d.objectives ?? []) {
+       if (!this.shown(q, o) || this.objectiveDone(q, o) || q.props?.[`obj.${o.id}`] === 'failed') continue
++      const marks = this.targetsOf(q, o)
+       // one marker for one spot (the beef and the eggs on one grassland)
+-      for (const t of this.targetsOf(q, o)) if (!at.has(`${t.map}:${t.x}:${t.y}`)) (at.add(`${t.map}:${t.x}:${t.y}`), out.push({ objective: o.id, text: this.fill(q, o.text), ...t }))
++      for (const { map, x, y } of marks) if (!at.has(`${map}:${x}:${y}`)) (at.add(`${map}:${x}:${y}`), out.push({ objective: o.id, text: this.fill(q, o.text), map, x, y }))
++      // none on this map: the way off it toward one too (the arrow at the screen's edge, the minimap)
++      if (!here || !marks.length || marks.some((m) => m.map === here)) continue
++      const hop = marks.map((m) => this.eng.npcs.nextHop(here, m.map)).find((h) => h)
++      if (hop && !at.has(`${here}:${hop.x}:${hop.y}`)) (at.add(`${here}:${hop.x}:${hop.y}`), out.push({ objective: o.id, text: this.fill(q, o.text), map: here, x: hop.x, y: hop.y, way: true }))
+     }
+     return out
+   }
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index ab0474e6..c60df833 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -291,6 +291,8 @@ export interface Frame {
+   quests: { marks: Record<Id, '!' | '?'>; journal: JournalQuest[]; tracked?: Id; targets: QuestTarget[]; board: QuestOffer[] }
+   /** The lesson at hand (docs/prologue.md, the drills): what to spotlight, the key to draw, what the keys may do. */
+   lesson?: LessonView
++  /** The spot a companion leading the way shows now, on this map (companion.ts): who, and where. */
++  guide?: { who: Id; x: number; y: number }
+ }
+ 
+ /** Render-only fishing state; the client sends input edges and never submits progress or a catch. */
+@@ -747,6 +749,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id; view?: FrameView } = {
+     ...(fallen(eng) && { fallen: fallen(eng) }),
+     facts: { ...(w.story?.props ?? {}) },
+     ...(questView.lesson && { lesson: questView.lesson }),
++    ...((g) => g && { guide: g })(eng.companions.pointing()),
+     container: box && {
+       id: box.id,
+       name: box.name ?? w.onto.resolve(box.type).name ?? box.type.split('/').pop()!,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 17020b8e..f3f4ec8c 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -268,6 +268,8 @@ export interface Ontology {
+   protection?: ProtectionDef
+   /** What a felled creature's kind leaves its feller beyond the rules' spoils: its own piece's pity and words (the loot module). */
+   loot?: LootParams
++  /** A companion leading the way when its leader stands idle (companion.ts): when, and its words; none, it never leads. */
++  guide?: GuideParams
+   /** The verbs of the talk panel (docs/npc-sandbox.md §2.9): each offered when its condition holds (host: the one spoken to; actor: the speaker). */
+   talk?: TalkVerb[]
+   statuses: Record<string, StatusDef>
+@@ -889,6 +891,29 @@ export interface LootParams {
+   found?: Text
+ }
+ 
++/**
++ * A companion leading the way (companion.ts): when its leader has done nothing for `after` ticks with a quest tracked, it
++ * flies to where the quest goes next — over the thing to get or the one to see, or out ahead toward one farther off, up
++ * to the way off the map toward another — and says so. Its lines are the game's, one picked in turn: `{thing}` what or
++ * whom it points at, `{place}` the map the way leads to, `{dir}` which way (from `dirs`). A line missing, it only flies.
++ */
++export interface GuideParams {
++  /** Ticks of the leader doing nothing before it leads (default 50). */
++  after?: number
++  /** Ticks it shows a spot before it comes back (default 80). */
++  show?: number
++  /** Ticks it rests after showing before it leads again while the leader still does nothing (default 200). */
++  every?: number
++  /** Over what is near: "{thing}: here!" */
++  here?: Text[]
++  /** Out ahead toward what is farther off on this map: "This way: {thing}, {dir}." */
++  way?: Text[]
++  /** At the way off this map, or out ahead toward it: "{place} is this way!" */
++  exit?: Text[]
++  /** Which way, the eight of the compass (`n`, `ne`, `e` … `nw`; north is up). */
++  dirs?: Record<string, Text>
++}
++
+ /** The numbers of the people's social life (data, docs/npc-sandbox.md): the engine holds the mechanisms. */
+ export interface SocialParams {
+   /** The coin trade and fines are paid in. */
+@@ -2142,7 +2167,7 @@ export interface Rule {
+ 
+ export type FxEvent =
+   | { t: 'vfx'; fx: string; map: string; x: number; y: number; angle?: number; span?: number; /** who made it (a blow's swing, a bolt loosed): drawn wielding it wherever they are drawn now */ who?: Id }
+-  | { t: 'say'; who: Id; text: Text; mood?: Mood; scene?: boolean; /** said to another (one person telling another): heard in passing, not a talk with the one at the keys */ to?: Id }
++  | { t: 'say'; who: Id; text: Text; mood?: Mood; scene?: boolean; /** said to another (one person telling another): heard in passing, not a talk with the one at the keys */ to?: Id; /** called out (a companion leading the way): a bubble, never the talk's box */ aside?: boolean }
+   | { t: 'emote'; who: Id; mood: Mood }
+   | { t: 'fade'; dir: 'out' | 'in' }
+   | { t: 'card'; text: Text; art?: string }
+diff --git a/packages/format/schema/ontology.schema.json b/packages/format/schema/ontology.schema.json
+index d9cc6519..a011f9e7 100644
+--- a/packages/format/schema/ontology.schema.json
++++ b/packages/format/schema/ontology.schema.json
+@@ -104,6 +104,10 @@
+           "$ref": "#/definitions/LootParams",
+           "description": "What a felled creature's kind leaves its feller beyond the rules' spoils: its own piece's pity and words (the loot module)."
+         },
++        "guide": {
++          "$ref": "#/definitions/GuideParams",
++          "description": "A companion leading the way when its leader stands idle (companion.ts): when, and its words; none, it never leads."
++        },
+         "talk": {
+           "type": "array",
+           "items": {
+@@ -1951,6 +1955,53 @@
+       "additionalProperties": false,
+       "description": "The loot module's numbers and words (packages/modules/src/loot): a creature kind's own piece of gear (its type's `trophy` prop, found by its `trophyChance`) comes to the one who fells it by that chance, or surely after so many."
+     },
++    "GuideParams": {
++      "type": "object",
++      "properties": {
++        "after": {
++          "type": "number",
++          "description": "Ticks of the leader doing nothing before it leads (default 50)."
++        },
++        "show": {
++          "type": "number",
++          "description": "Ticks it shows a spot before it comes back (default 80)."
++        },
++        "every": {
++          "type": "number",
++          "description": "Ticks it rests after showing before it leads again while the leader still does nothing (default 200)."
++        },
++        "here": {
++          "type": "array",
++          "items": {
++            "$ref": "#/definitions/Text"
++          },
++          "description": "Over what is near: \"{thing}: here!\""
++        },
++        "way": {
++          "type": "array",
++          "items": {
++            "$ref": "#/definitions/Text"
++          },
++          "description": "Out ahead toward what is farther off on this map: \"This way: {thing}, {dir}.\""
++        },
++        "exit": {
++          "type": "array",
++          "items": {
++            "$ref": "#/definitions/Text"
++          },
++          "description": "At the way off this map, or out ahead toward it: \"{place} is this way!\""
++        },
++        "dirs": {
++          "type": "object",
++          "additionalProperties": {
++            "$ref": "#/definitions/Text"
++          },
++          "description": "Which way, the eight of the compass (`n`, `ne`, `e` … `nw`; north is up)."
++        }
++      },
++      "additionalProperties": false,
++      "description": "A companion leading the way (companion.ts): when its leader has done nothing for `after` ticks with a quest tracked, it flies to where the quest goes next — over the thing to get or the one to see, or out ahead toward one farther off, up to the way off the map toward another — and says so. Its lines are the game's, one picked in turn: `{thing}` what or whom it points at, `{place}` the map the way leads to, `{dir}` which way (from `dirs`). A line missing, it only flies."
++    },
+     "TalkVerb": {
+       "type": "object",
+       "properties": {
+diff --git a/packages/format/schema/quest.schema.json b/packages/format/schema/quest.schema.json
+index 42cc79eb..137b52c6 100644
+--- a/packages/format/schema/quest.schema.json
++++ b/packages/format/schema/quest.schema.json
+@@ -456,6 +456,10 @@
+         },
+         "optional": {
+           "type": "boolean"
++        },
++        "nudge": {
++          "$ref": "#/definitions/Text",
++          "description": "What a companion says when it shows the way to it (companion.ts; else the game's `guide` lines)."
+         }
+       },
+       "required": [
+diff --git a/packages/runtime/src/main.ts b/packages/runtime/src/main.ts
+index 7aba236e..c914c10a 100644
+--- a/packages/runtime/src/main.ts
++++ b/packages/runtime/src/main.ts
+@@ -16,7 +16,7 @@ import { OwnModel, namedModder, ownModel } from './ownModel.ts'
+ import { writeSlot, type Slot } from './saves.ts'
+ import { Cover } from './ui/cover.ts'
+ import { DeathScreen } from './ui/death.ts'
+-import { locale, relabelKeys, t, tx } from './ui/common.ts'
++import { locale, prefs, relabelKeys, t, tx } from './ui/common.ts'
+ import { actionOf, codeLabel, keys, setLayout, type Action } from './keymap.ts'
+ import { PanelTabs, type Panel } from './ui/paneltabs.ts'
+ import { Cursor } from './ui/cursor.ts'
+@@ -64,7 +64,7 @@ const modderWhere = (): string => (!NAMED && ownModel.ready ? LOCAL_MODDER : (MO
+ /** A game begun or loaded: the engine's worker is told the modder with it. */
+ function sendInit(m: Extract<ToWorker, { t: 'init' }>): void {
+   const link = modderNow()
+-  worker.postMessage({ ...m, ...link }, 'modderPort' in link ? [link.modderPort] : [])
++  worker.postMessage({ ...m, guiding: prefs.get('guide'), ...link }, 'modderPort' in link ? [link.modderPort] : [])
+ }
+ // the player chose another model, or none: the engine asks the modder that is now (a model of the same name: nothing to tell)
+ ownModel.listen((s, before) => {
+@@ -128,6 +128,7 @@ const menu = new Menu({
+   keyOnItem: (key, item) => send({ t: 'keyOnItem', key, item }),
+   useItemOnHeldItem: (instrument, target) => send({ t: 'useItemOnHeldItem', instrument, target }),
+   setQuality: (quality) => send({ t: 'quality', quality }),
++  guiding: (on) => send({ t: 'guiding', on }),
+ })
+ // (dev: the panels, for checking them by hand)
+ if (import.meta.env.DEV) Object.assign((window as unknown as { lsw: object }).lsw, { menu })
+diff --git a/packages/runtime/src/protocol.ts b/packages/runtime/src/protocol.ts
+index e8abb951..c2e8ccfc 100644
+--- a/packages/runtime/src/protocol.ts
++++ b/packages/runtime/src/protocol.ts
+@@ -43,7 +43,7 @@ export class FishingInputLatch {
+ 
+ export type ToWorker =
+   | { t: 'skipLearning' }
+-  | { t: 'init'; base: string; save?: SaveWithQuestions; library?: StoredLibrary; /** how far `library` has synced the modder's shared log (the same service's) */ librarySeq?: number; /** the modder service, if any ('': none) */ modder?: string; /** the player's own modder, over this port (docs/byok.md; sent with the message) */ modderPort?: MessagePort; /** true: prefetch undefined acts the pointer rests on (?prefetch=1: at least the medium setting's) */ prefetch?: boolean; /** the player's AI setting (the engine's quality.ts) */ quality?: AiQuality; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string; /** how a new game's traveller looks (docs/looks.md) */ look?: Look; /** a new game begun at this cell instead of a start (the editor's playtest) */ at?: Pos; /** a step of the story begun at once in a new game (the editor's "play from this scene") */ scene?: string }
++  | { t: 'init'; base: string; save?: SaveWithQuestions; library?: StoredLibrary; /** how far `library` has synced the modder's shared log (the same service's) */ librarySeq?: number; /** the modder service, if any ('': none) */ modder?: string; /** the player's own modder, over this port (docs/byok.md; sent with the message) */ modderPort?: MessagePort; /** true: prefetch undefined acts the pointer rests on (?prefetch=1: at least the medium setting's) */ prefetch?: boolean; /** the player's AI setting (the engine's quality.ts) */ quality?: AiQuality; /** does a companion lead the way when the player stands still (Options) */ guiding?: boolean; /** a new game's difficulty */ difficulty?: Difficulty; /** where a new game begins: one of the world's other starts (the tutorial skipped) */ start?: string; /** how a new game's traveller looks (docs/looks.md) */ look?: Look; /** a new game begun at this cell instead of a start (the editor's playtest) */ at?: Pos; /** a step of the story begun at once in a new game (the editor's "play from this scene") */ scene?: string }
+   /**
+    * The world behind the title (the cover's backdrop): a world of its own at a place of the game's and an hour, with no
+    * story, nothing asked of the modder and nothing saved; its frames are only drawn. An `init` replaces it.
+@@ -141,6 +141,8 @@ export type ToWorker =
+   | { t: 'pause'; on: boolean }
+   /** The player changed the AI setting (the options' AI section): it holds from the next event. */
+   | { t: 'quality'; quality: AiQuality }
++  /** The player's option: does a companion lead the way when they stand still (the engine's companion.ts)? */
++  | { t: 'guiding'; on: boolean }
+   /** Ask another modder from now on: the player's own over this port (sent with the message), a service, or none. */
+   | { t: 'modder'; port?: MessagePort; url?: string }
+   | { t: 'patch'; id?: string; patch: Patch }
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 95e57666..42a51cc2 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -727,6 +727,7 @@ export class WorldScene extends Phaser.Scene {
+     for (const [id, v] of this.views) if (!seen.has(id)) (this.destroyView(v), this.views.delete(id))
+     this.drawQuestMarks(f)
+     this.drawQuestArrows(f)
++    this.guideAt = f.guide
+     const me = this.views.get(this.playerId)
+     // a free camera (the editor's, a film's) is never taken over by a boss fight
+     if (!this.free && !this.cinema) this.frameBossFight(f, me)
+@@ -780,6 +781,28 @@ export class WorldScene extends Phaser.Scene {
+     }
+   }
+ 
++  /** The spot a companion leading the way shows (Frame.guide): a ring of light that breathes on it, and motes rising. */
++  private guideAt?: Frame['guide']
++  private guideRing?: Phaser.GameObjects.Graphics
++  private drawGuide(time: number): void {
++    if (!this.guideAt && !this.guideRing?.visible) return
++    this.guideRing ??= this.add.graphics().setDepth(1e5 - 2)
++    const g = this.guideRing.clear().setVisible(!!this.guideAt)
++    if (!this.guideAt) return
++    const cx = this.guideAt.x * T + T / 2
++    const cy = this.guideAt.y * T + T / 2
++    const s = time / 1000
++    const breath = 0.5 + 0.5 * Math.sin(s * 4)
++    g.lineStyle(1.5, 0xfff1a8, 0.55 + 0.4 * breath).strokeEllipse(cx, cy + 3, T * (0.95 + 0.15 * breath), T * (0.45 + 0.08 * breath))
++    g.fillStyle(0xfff6c8, 0.12 + 0.12 * breath).fillEllipse(cx, cy + 3, T * 0.9, T * 0.4)
++    // four motes rising round it, each on its own beat
++    for (let i = 0; i < 4; i++) {
++      const p = (s * 0.7 + i / 4) % 1
++      const a = i * (Math.PI / 2) + s
++      g.fillStyle(0xfffbe0, 1 - p).fillCircle(cx + Math.cos(a) * 5, cy + 2 - p * 12, 1)
++    }
++  }
++
+   private markLayer(v: EView): Phaser.GameObjects.Container {
+     if (!v.markLayer) {
+       v.markLayer = this.add.container(0, 0)
+@@ -1833,6 +1856,7 @@ export class WorldScene extends Phaser.Scene {
+   update(time: number): void {
+     if (this.cinema) this.driftCinema(time)
+     this.drawWeather(time)
++    this.drawGuide(time)
+     this.swimFish(time)
+     this.fadeOver()
+     for (const v of this.views.values()) {
+diff --git a/packages/runtime/src/ui/common.ts b/packages/runtime/src/ui/common.ts
+index 5b6e4dee..eeec41b0 100644
+--- a/packages/runtime/src/ui/common.ts
++++ b/packages/runtime/src/ui/common.ts
+@@ -199,6 +199,7 @@ export const STRINGS: Record<string, [string, string]> = {
+   qBoardEmpty: ['Nobody wants anything done just now. Come back later.', '眼下没人有事相托。过些时候再来看看。'],
+   qTake: ['Take it on', '接下'],
+   optMarkers: ['Quest markers (map and screen edge)', '任务标记（地图和屏幕边缘）'],
++  optGuide: ['Companion shows the way when you stand still', '站着不动时同伴带路'],
+   optFilter: ['World filter', '画面滤镜'],
+   filterOff: ['Off', '关'],
+   filterLight: ['Light', '轻'],
+@@ -377,14 +378,14 @@ export const STRINGS: Record<string, [string, string]> = {
+ 
+ /** The player's view preferences (docs/quests.md §2.5): kept in this browser, read with care (it may be blocked). */
+ export const prefs = {
+-  get(k: 'markers' | 'tracker'): boolean {
++  get(k: 'markers' | 'tracker' | 'guide'): boolean {
+     try {
+       return localStorage.getItem(`lsw.${k}`) !== 'off'
+     } catch {
+       return true
+     }
+   },
+-  set(k: 'markers' | 'tracker', on: boolean): void {
++  set(k: 'markers' | 'tracker' | 'guide', on: boolean): void {
+     try {
+       localStorage.setItem(`lsw.${k}`, on ? 'on' : 'off')
+     } catch {
+diff --git a/packages/runtime/src/ui/hud.ts b/packages/runtime/src/ui/hud.ts
+index b290b830..ded0f800 100644
+--- a/packages/runtime/src/ui/hud.ts
++++ b/packages/runtime/src/ui/hud.ts
+@@ -790,6 +790,8 @@ export class Hud {
+         const p = frame?.player
+         if (fx.mood && fx.mood !== 'neutral') this.bubble(fx.who, MOOD_GLYPH[fx.mood])
+         if (fx.scene) return this.openDialog(fx.who, who ? tx(who.name) : '', text, true, fx.mood)
++        // called out (a companion leading the way): over its head, never a box to close
++        if (fx.aside) return this.bubble(fx.who, text)
+         const near = who && p && who.id !== p.id && Math.abs(who.x - p.x) + Math.abs(who.y - p.y) <= 2 && (who.look || who.tags.includes('person'))
+         // the one the talk is with answers in the talk's box, wherever they stand; one person telling
+         // another is heard in passing (a bubble), however near
+diff --git a/packages/runtime/src/ui/menu.ts b/packages/runtime/src/ui/menu.ts
+index 40049b22..c762ba57 100644
+--- a/packages/runtime/src/ui/menu.ts
++++ b/packages/runtime/src/ui/menu.ts
+@@ -200,6 +200,8 @@ export interface MenuSend {
+   board(who: string, ref: string): void
+   /** The AI setting changed (the options' AI section): to the engine. */
+   setQuality(q: AiQuality): void
++  /** The player turned a companion's leading the way on or off (Options). */
++  guiding(on: boolean): void
+ }
+ 
+ type PickedStack = { slot: number; item: string; count: number; sourceCount: number }
+@@ -926,6 +928,7 @@ export class Menu {
+       ${volumeRows('o')}
+       <div class="opt"><span>${t('optTracker')}</span><button id="oTracker">${prefs.get('tracker') ? t('on') : t('off')}</button></div>
+       <div class="opt"><span>${t('optMarkers')}</span><button id="oMarkers">${prefs.get('markers') ? t('on') : t('off')}</button></div>
++      <div class="opt"><span>${t('optGuide')}</span><button id="oGuide">${prefs.get('guide') ? t('on') : t('off')}</button></div>
+       ${game().worldFilter ? `<div class="opt"><span>${t('optFilter')}</span><button id="oFilter">${t({ off: 'filterOff', light: 'filterLight', full: 'filterFull' }[prefs.filter()])}</button></div>` : ''}
+       <div class="opt-acts"><button id="oSave">${t('save')}</button><button id="oNew">${t('toTitle')}</button>${import.meta.env.DEV ? `<button id="oDev">${t('devConsole')}</button>` : ''}</div>
+       ${this.ai.html()}
+@@ -939,6 +942,7 @@ export class Menu {
+     wireVolumes($('#menuSheet'), () => this.send.levels())
+     $('#oTracker').onclick = () => (prefs.set('tracker', !prefs.get('tracker')), this.render())
+     $('#oMarkers').onclick = () => (prefs.set('markers', !prefs.get('markers')), this.render())
++    $('#oGuide').onclick = () => (prefs.set('guide', !prefs.get('guide')), this.send.guiding(prefs.get('guide')), this.render())
+     document.querySelector<HTMLButtonElement>('#oFilter')?.addEventListener('click', () => {
+       const next = { off: 'light', light: 'full', full: 'off' } as const
+       prefs.setFilter(next[prefs.filter()])
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index 7c751150..d49524fe 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -119,6 +119,8 @@ const PREFETCH: Record<Exclude<AiLevel, 'off'>, { dwell: number; cap: number }>
+ let prefetchAsked = false // the page's ?prefetch=1 (init)
+ /** The player's AI setting (the engine's quality.ts): the main thread's stored one, sent at init and on every change. */
+ let quality: AiQuality = { ...DEFAULT_QUALITY }
++/** Does a companion lead the way when the player stands still (the player's option, Options)? */
++let guiding = true
+ const prefetchLevel = (): Exclude<AiLevel, 'off'> | undefined => (quality.prefetch !== 'off' ? quality.prefetch : prefetchAsked ? 'medium' : undefined)
+ let probe: { key: string; spot: string; ev: GameEvent; res: Resolution; ticks: number } | undefined
+ const prefetched = new Set<string>()
+@@ -493,7 +495,8 @@ async function atlas(): Promise<Atlas | undefined> {
+     }
+     maps.push({ id: m.id, name: m.name, at: m.at, width: m.width, height: m.height, terrain })
+   }
+-  const targets = game.engine.quests.targets().map((x) => ({ map: x.map, x: x.x, y: x.y, text: x.text }))
++  // the objectives' own spots (not the way off this map toward one)
++  const targets = game.engine.quests.targets().filter((x) => !x.way).map((x) => ({ map: x.map, x: x.x, y: x.y, text: x.text }))
+   const named = new Map((index.waypoints ?? []).map((x) => [x.id, x.name]))
+   const stones = waypoints(game.engine).map(({ e, attuned }) => ({ id: e.id, map: (e.place as { map: string }).map, x: (e.place as { x: number }).x, y: (e.place as { y: number }).y, name: named.get(e.id) ?? e.name ?? { en: 'Waypoint', zh: '传送雕像' }, attuned }))
+   const pos = w.posOf(w.player)!
+@@ -606,7 +609,8 @@ function loop(): void {
+   const stopped = timeStopped(game)
+   if (!stopped) {
+     if (moveDir) eng.movePlayer(moveDir, walk)
+-    if (fishingActive(eng)) (attacking = false), (swinging = undefined)
++    // a line in the water is the player at work: a companion does not lead them off
++    if (fishingActive(eng)) (attacking = false), (swinging = undefined), eng.companions.stir()
+     else {
+       if (attacking) eng.controls.strike()
+       // the left button held: its act again at the aim, as a swing's pace allows
+@@ -712,6 +716,7 @@ async function backdrop(m: Extract<ToWorker, { t: 'backdrop' }>): Promise<void>
+   g.worldVersion = index.version
+   g.keepMaps = KEEP_MAPS
+   g.engine.quality = quality
++  g.engine.companions.guiding = false
+   for (const s of played().skills.all) g.engine.skills.set(s.id, s)
+   game = g
+   backdropOn = true
+@@ -755,6 +760,7 @@ async function begin(init: Extract<ToWorker, { t: 'init' }>, fresh: boolean, min
+   base = init.base
+   if (init.prefetch !== undefined) prefetchAsked = init.prefetch
+   if (init.quality) quality = qualityOf(init.quality)
++  if (init.guiding !== undefined) guiding = init.guiding
+   index = await fetchJson<WorldIndex>('index.json')
+   if (mine !== generation) return
+   const compatible = init.save?.world === index.version
+@@ -796,6 +802,7 @@ async function begin(init: Extract<ToWorker, { t: 'init' }>, fresh: boolean, min
+   view = undefined
+   // the player's AI setting: which tier each kind of event is asked at, and takes learned answers from
+   game.engine.quality = quality
++  game.engine.companions.guiding = guiding
+   // what was learned past the checks of its time (an older client's copy) and nothing here needs is forgotten
+   for (const id of forgetInvalid(game.engine, kept.types)) console.info(`[library] forgotten on loading (no longer valid): ${id}`)
+   // a night's sleep (a long step) passes a game hour a tick: the screen keeps up, and one lies asleep all the while
+@@ -1112,6 +1119,10 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         // the player chose another modder (their own model in the settings, or none): asked from now on
+         void connectModder(m.port ? portLink(m.port) : m.url ? serviceLink(m.url) : undefined)
+         break
++      case 'guiding':
++        guiding = m.on
++        if (game) game.engine.companions.guiding = guiding
++        break
+       case 'quality':
+         // a change of setting holds from the next event: its tier asks, and takes the answers it reaches
+         quality = qualityOf(m.quality)

@@ -88,7 +88,10 @@ describe('the paths the AI names from its own files', () => {
   it('lead somewhere: every new URL(…, import.meta.url) in packages/ai and games/*/ai exists', () => {
     const games = readdirSync(join(REPO, 'games')).map((g) => join(REPO, 'games', g, 'ai'))
     const missing: string[] = []
-    for (const f of [join(REPO, 'packages/ai'), ...games].flatMap(sources).filter((f) => !f.includes('node_modules') && !f.includes('/tasks/')))
+    for (const f of [join(REPO, 'packages/ai'), ...games].flatMap(sources).filter((f) => {
+      const posix = f.split('\\').join('/')
+      return !posix.includes('node_modules') && !posix.includes('/tasks/') && !posix.includes('/bench/archive-')
+    }))
       for (const m of readFileSync(f, 'utf8').matchAll(/new URL\('([^']+)', import\.meta\.url\)/g)) {
         const where = `${relative(REPO, f).split('\\').join('/')}: ${m[1]}`
         if (!ELSEWHERE.has(where) && !existsSync(resolve(dirname(f), m[1]))) missing.push(where)

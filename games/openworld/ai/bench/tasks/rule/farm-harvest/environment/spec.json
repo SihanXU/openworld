@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/tool/sickle",
+   "target": "fixture/crop/wheat/ripe",
+   "verb": "use",
+   "rule": "farm/harvest",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/sickle/tithe_barley_sickle",
+   "target": "fixture/crop/wheat/ripe",
+   "verb": "use",
+   "rule": "farm/harvest",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "farm/harvest"
+}

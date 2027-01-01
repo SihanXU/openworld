@@ -1,0 +1,2112 @@
+diff --git a/packages/agent/src/state.ts b/packages/agent/src/state.ts
+index f10a0c5d..99e44b22 100644
+--- a/packages/agent/src/state.ts
++++ b/packages/agent/src/state.ts
+@@ -82,6 +82,8 @@ export interface Episode<Req = unknown, P = unknown> {
+   calls?: CallRecord[]
+   ms: number
+   error?: string
++  /** Where an error the program threw came from (its stack's first lines): a failure no model output explains. */
++  stack?: string
+   /** the agent's own one-line summary when it submitted (repo-form tasks) */
+   submission?: string
+ }
+diff --git a/packages/client/src/learned.ts b/packages/client/src/learned.ts
+new file mode 100644
+index 00000000..9791df02
+--- /dev/null
++++ b/packages/client/src/learned.ts
+@@ -0,0 +1,204 @@
++// What the world learned that the main thread shows: the recipes of learned things (a patch's type
++// with a station and a makeup is crafted like the content's own, world-model.md §6.4).
++
++import { deriveRecipes, namesClash, newStatusProblems, newTypeProblems, type Engine, type Entity, type LibraryData, type Patch, type Recipe, type SaveData, type StatusDef, type TypeDef } from '@lsw/engine'
++import { RECIPE_BY_ID } from '@lsw/content'
++
++/** The recipes whose result is a type a patch brought (the engine derives them when the patch lands). */
++export function learnedRecipes(eng: Engine): Recipe[] {
++  const learned = new Set(eng.lib.types.map((t) => t.id))
++  return [...eng.recipes.values()].filter((r) => learned.has(r.make.type))
++}
++
++/** A recipe by id: the content's, else one the engine holds (a learned thing's). */
++export function recipeById(eng: Engine | undefined, id: string): Recipe | undefined {
++  return RECIPE_BY_ID[id] ?? eng?.recipes.get(id)
++}
++
++/** The types a learned type names: what it is made of, what it becomes (by its stage, or a prop a rule turns it by: cookedType, cropType), what it leaves. */
++const named = (t: TypeDef): string[] => [
++  ...(t.makeup ?? []).map((m) => m.type),
++  ...(t.stage?.into ? [t.stage.into] : []),
++  ...(t.stage?.yields ?? []).map((y) => y.type),
++  ...Object.values(t.props ?? {}).filter((v): v is string => typeof v === 'string' && v.includes('/')),
++]
++
++/** A type and the kinds it is a kind of (item/food/jam: item, item/food, item/food/jam). */
++const kinds = (id: string): string[] => id.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'))
++
++/** Is a learned type still wanted here: a thing is of it or of a kind of it, or another learned type is a kind of it or names it. */
++function wanted(id: string, entities: Entity[], learned: TypeDef[]): boolean {
++  const under = (t: string) => t === id || t.startsWith(`${id}/`)
++  return entities.some((e) => under(e.type)) || learned.some((t) => t.id !== id && (under(t.id) || named(t).includes(id)))
++}
++
++/**
++ * The shared library rolled a learned type back (with the patch that brought it): forget it, with its
++ * recipe, unless something here is made of it already (that thing keeps what it is). Returns whether it went.
++ */
++export function forgetType(eng: Engine, id: string): boolean {
++  const w = eng.world
++  if (!eng.lib.types.some((t) => t.id === id)) return false
++  if (wanted(id, Object.values(w.state.entities), eng.lib.types)) return false
++  eng.lib.removeType(id)
++  w.onto.removeType(id)
++  for (const [rid, r] of eng.recipes) if (r.make.type === id) eng.recipes.delete(rid)
++  return true
++}
++
++/**
++ * The shared library is the one source of what a learned thing is: a synced patch that brings a type (or
++ * status) this client learned differently (one it kept for a thing it holds when the library forgot it,
++ * before the corrected one came) replaces it, so the patch is taken and what it made becomes the new kind.
++ * Returns how to put the old ones back, should the patch not be taken after all.
++ */
++export function takeDefinitions(eng: Engine, patch: Patch): { replaced: string[]; restore: () => void; done: () => string[] } {
++  const w = eng.world
++  const old: { types: TypeDef[]; statuses: StatusDef[] } = { types: [], statuses: [] }
++  // a learned thing here with the name of one the patch brings under another id (one kept for what is made of
++  // it after the library forgot it): stepped aside while the patch is judged, then back if still needed
++  const incoming = (patch.artifacts ?? []).flatMap((a) => (a?.kind === 'type' && a.type?.id ? [a.type] : []))
++  const aside = eng.lib.types.filter((t) => incoming.some((n) => n.id !== t.id && !incoming.some((m) => m.id === t.id) && namesClash(n, t)))
++  for (const t of aside) {
++    eng.lib.removeType(t.id)
++    w.onto.removeType(t.id)
++    for (const [rid, r] of eng.recipes) if (r.make.type === t.id) eng.recipes.delete(rid)
++  }
++  for (const a of patch.artifacts ?? []) {
++    if (a?.kind === 'type' && a.type?.id) {
++      const was = eng.lib.types.find((t) => t.id === a.type.id)
++      if (!was || JSON.stringify(was) === JSON.stringify(a.type)) continue
++      eng.lib.removeType(was.id)
++      w.onto.removeType(was.id)
++      // its recipe is the new definition's to make again (or not, if it has no station now)
++      for (const [rid, r] of eng.recipes) if (r.make.type === was.id) eng.recipes.delete(rid)
++      old.types.push(was)
++    } else if (a?.kind === 'status' && a.status?.id) {
++      const was = eng.lib.statuses.find((x) => x.id === a.status.id)
++      if (!was || JSON.stringify(was) === JSON.stringify(a.status)) continue
++      eng.lib.removeStatus(was.id)
++      w.onto.removeStatus(was.id)
++      old.statuses.push(was)
++    }
++  }
++  const putBack = (types: TypeDef[]) => {
++    for (const t of types) if (!eng.lib.types.some((x) => x.id === t.id)) (eng.lib.addType(t), w.onto.addType(t))
++    if (types.length) for (const r of deriveRecipes(w.onto)) if (!eng.recipes.has(r.id)) eng.recipes.set(r.id, r)
++  }
++  const restore = () => {
++    putBack([...old.types, ...aside])
++    for (const st of old.statuses) if (!eng.lib.statuses.some((x) => x.id === st.id)) (eng.lib.addStatus(st), w.onto.addStatus(st))
++  }
++  // the patch taken: what stepped aside comes back only for what is made of it
++  const done = () => {
++    const back = aside.filter((t) => wanted(t.id, Object.values(w.state.entities), eng.lib.types))
++    putBack(back)
++    return back.map((t) => t.id)
++  }
++  return { replaced: [...old.types, ...old.statuses].map((d) => d.id), restore, done }
++}
++
++/** The shared library forgot a learned status: forgotten here too, unless something here has it. */
++export function forgetStatus(eng: Engine, id: string): boolean {
++  const w = eng.world
++  if (!eng.lib.statuses.some((s) => s.id === id)) return false
++  if (Object.values(w.state.entities).some((e) => e.statuses?.[id] !== undefined)) return false
++  eng.lib.removeStatus(id)
++  w.onto.removeStatus(id)
++  return true
++}
++
++/**
++ * The shared library as one save takes it up. The library is every save's, so a sync while another game
++ * was played may have forgotten a learned kind that game had none of; this save's own things keep theirs:
++ * the kinds they are (with the kinds those are kinds of, and what they are made of, become and leave) and
++ * the statuses they have come back from the save's copy of the library. `kept` names them: they are this
++ * save's, and are not written back to the shared library.
++ */
++export function withKept(shared: LibraryData | undefined, save: SaveData | undefined): { library: LibraryData | undefined; kept: { types: string[]; statuses: string[] } } {
++  const own = save?.library
++  const none = { types: [], statuses: [] }
++  if (!shared || !own) return { library: shared ?? own, kept: none }
++  const entities = Object.values(save.state.entities)
++  const missing = (own.types ?? []).filter((t) => !shared.types.some((x) => x.id === t.id))
++  const want = new Set(entities.flatMap((e) => kinds(e.type)))
++  for (let grew = true; grew; ) {
++    grew = false
++    for (const t of missing) if (want.has(t.id)) for (const k of named(t).flatMap(kinds)) if (!want.has(k)) (want.add(k), (grew = true))
++  }
++  const types = missing.filter((t) => want.has(t.id))
++  const had = new Set(entities.flatMap((e) => Object.keys(e.statuses ?? {})))
++  const statuses = (own.statuses ?? []).filter((s) => had.has(s.id) && !shared.statuses.some((x) => x.id === s.id))
++  if (!types.length && !statuses.length) return { library: shared, kept: none }
++  return { library: { ...shared, types: [...shared.types, ...types], statuses: [...shared.statuses, ...statuses] }, kept: { types: types.map((t) => t.id), statuses: statuses.map((s) => s.id) } }
++}
++
++/** The library as the shared store keeps it: without what only this save keeps (`withKept`). */
++export function sharedPart(lib: LibraryData, kept: { types: Set<string>; statuses: Set<string> }): LibraryData {
++  if (!kept.types.size && !kept.statuses.size) return lib
++  return { ...lib, types: lib.types.filter((t) => !kept.types.has(t.id)), statuses: lib.statuses.filter((s) => !kept.statuses.has(s.id)) }
++}
++
++/** An answer taken brings definitions from the library: what it brings that only this save kept is the library's again. Returns how to undo it, should the answer be refused. */
++export function shareKept(kept: { types: Set<string>; statuses: Set<string> }, patch: Patch): () => void {
++  const back: (() => void)[] = []
++  for (const a of patch.artifacts ?? []) {
++    const set = a?.kind === 'type' ? kept.types : a?.kind === 'status' ? kept.statuses : undefined
++    const id = a?.kind === 'type' ? a.type?.id : a?.kind === 'status' ? a.status?.id : undefined
++    if (set && id && set.delete(id)) back.push(() => set.add(id))
++  }
++  return () => back.forEach((f) => f())
++}
++
++/** The pictures of learned things the main thread has not got as they are now: new ones, and ones a definition taken again redrew. Marks them sent. */
++export function artsToSend(types: TypeDef[], sent: Map<string, string>): { id: string; art: NonNullable<TypeDef['art']> }[] {
++  const out: { id: string; art: NonNullable<TypeDef['art']> }[] = []
++  for (const t of types) {
++    if (!t.art) continue
++    const sig = JSON.stringify(t.art)
++    if (sent.get(t.id) === sig) continue
++    sent.set(t.id, sig)
++    out.push({ id: t.id, art: t.art })
++  }
++  return out
++}
++
++/**
++ * On loading: a learned kind or status the checks no longer take (one an older client kept when the shared
++ * library forgot it, or one restored past the checks of its time) is forgotten, as the shared library's
++ * prune does, unless a thing here needs it. Each type is judged with its own rules, against the world and
++ * the rest of what was learned, the later of two by one name being the other name. Returns what went.
++ */
++export function forgetInvalid(eng: Engine, kept: Set<string> = new Set()): string[] {
++  const w = eng.world
++  const gone: string[] = []
++  // in the order they were first learned (a definition taken anew moves a type to the end of the list); what only
++  // this save keeps comes last, giving way to the library's (a corrected kind beside the old one kept for its things)
++  const first = (id: string) => ((i) => (i < 0 ? Infinity : i))(eng.lib.log.findIndex((e) => e.action === 'add' && e.type?.id === id))
++  const rank = (id: string) => (kept.has(id) ? 1e9 : 0) + first(id)
++  const learned = [...eng.lib.types].sort((a, b) => rank(a.id) - rank(b.id))
++  for (const [i, t] of learned.entries()) {
++    const full = { ...w.onto.data, types: { ...w.onto.data.types } }
++    delete full.types[t.id]
++    for (const later of learned.slice(i + 1)) if (namesClash(t, later)) delete full.types[later.id]
++    const own = eng.lib.patches().filter((r) => r.host?.type === t.id)
++    const patch: Patch = { artifacts: [{ kind: 'type', type: t }, ...own.map((rule) => ({ kind: 'rule' as const, rule }))] }
++    if (newTypeProblems(t, full, patch).length && forgetType(eng, t.id)) gone.push(t.id)
++  }
++  for (const st of [...eng.lib.statuses]) if (newStatusProblems(st).length && forgetStatus(eng, st.id)) gone.push(st.id)
++  // a learned rule that makes a kind forgotten here would make a thing of no kind: it goes too
++  const forgotten = new Set(gone)
++  for (const r of eng.lib.patches()) if (makes(r.tree).some((id) => forgotten.has(id))) (eng.lib.remove(r.id), gone.push(r.id))
++  return gone
++}
++
++/** The kinds a tree's effects make (spawn, transform into, a bundle dropped), an open leaf's default too. */
++function makes(t: unknown): string[] {
++  if (!t || typeof t !== 'object') return []
++  const n = t as { if?: unknown; then?: unknown; else?: unknown; do?: unknown; default?: unknown }
++  if ('if' in n) return [...makes(n.then), ...makes(n.else)]
++  const effects = [...(Array.isArray(n.do) ? n.do : []), ...(Array.isArray(n.default) ? n.default : [])]
++  return effects.flatMap((e: { op?: string; type?: unknown; into?: unknown; bundle?: unknown }) =>
++    e?.op === 'spawn' && typeof e.type === 'string' ? [e.type] : e?.op === 'transform' && typeof e.into === 'string' ? [e.into] : e?.op === 'dropContents' && typeof e.bundle === 'string' ? [e.bundle] : [],
++  )
++}
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index d26e06e0..f957187b 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -16,12 +16,12 @@ import { DeathScreen } from './ui/death.ts'
+ import { locale, t, tx } from './ui/common.ts'
+ import { ModConsole } from './ui/dev.ts'
+ import { Hud } from './ui/hud.ts'
+-import { BuildingMode } from './ui/building.ts'
++import { BuildingMode, setLearnedPlaceables } from './ui/building.ts'
+ import { LessonGuide } from './ui/lesson.ts'
+-import { Menu } from './ui/menu.ts'
++import { Menu, setLearnedRecipes } from './ui/menu.ts'
+ import { PeoplePanels } from './ui/people.ts'
+ import { SkillBar } from './ui/skillbar.ts'
+-import { Tooltip } from './ui/tooltip.ts'
++import { Tooltip, setLearnedStatuses } from './ui/tooltip.ts'
+ import { Minimap } from './ui/worldmap.ts'
+ import { AfterSave } from './afterSave.ts'
+ import './styles.css'
+@@ -252,6 +252,8 @@ hud.paintIcons = paintIcons
+ menu.paintIcons = paintIcons
+ people.paintIcons = paintIcons
+ building.paint = (sprite, across) => {
++  // a learned thing's own picture (a texture `art:<id>`)
++  if (sprite.startsWith('art:') && scene.textures.exists(sprite)) return crop(sprite, 0, 0, 16, 16)
+   const f = CATALOG.fixtures[sprite]
+   const d = (across && f?.across) || f?.base || CATALOG.items[sprite]
+   return d ? crop(d.img, d.x, d.y, d.w, d.h) : undefined
+@@ -346,6 +348,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       quietSave = false
+       break
+     case 'library':
++      setLearnedStatuses(m.statuses ?? m.library.statuses ?? [])
+       void kvSet('library', m.library).then(storeSeq)
+       break
+     case 'synced':
+@@ -360,6 +363,11 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+     case 'art':
+       for (const a of m.arts) registerArt(scene, a.id, a.art)
+       break
++    case 'recipes':
++      setLearnedRecipes(m.recipes)
++      setLearnedPlaceables(m.recipes)
++      if (menu.menuOpen && (menu.tab === 'craft' || menu.tab === 'shop')) menu.render()
++      break
+     case 'creating':
+       hud.message(`✦ ${t('creating')}: ${m.names.map((n) => tx(n)).join(locale.value === 'zh' ? '、' : ', ')}…`, 'ai')
+       break
+@@ -517,6 +525,8 @@ function release(key: Key): void {
+  * stood still while it was open: it runs again before the key goes (a key while paused is dropped).
+  */
+ onChoices = (key, tile, list) =>
++  // nothing the input reaches there (F held on a person): no list to choose from, and time does not stop for one
++  list.length &&
+   hud.showChooser(KEY_NAME[key] === 'L' ? t('lmb') : KEY_NAME[key] === 'R' ? t('rmb') : KEY_NAME[key], tile ?? aimFront(), list, (layer) => (syncPause(), send({ t: 'ui', what: 'chooser' }), send({ t: 'key', key, tile, layer })))
+ 
+ /** Esc held this long skips the lesson at hand (docs/prologue.md, the drills). */
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index e619ebb2..5a98fb8e 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -1,6 +1,6 @@
+ // Messages between the main thread (render + UI) and the engine Worker.
+ 
+-import type { Aim, CodexView, Difficulty, Dir, Frame, Key, LibraryData, Look, MapData, ModSpec, Patch, PixelArt, PlacementPreview, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
++import type { Aim, CodexView, Difficulty, Dir, Frame, Key, LibraryData, Look, MapData, ModSpec, Patch, PixelArt, PlacementPreview, Recipe, Rule, SaveData, StatusDef, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
+ 
+ /** Where the mouse points: its tile, and what is drawn at the point, top first (the keys act there when it is next to the player). */
+ export type Tile = Aim
+@@ -124,13 +124,15 @@ export type FromWorker =
+   | { t: 'validation'; id?: string; result: ValidationResult }
+   | { t: 'saved'; save: SaveData; library: LibraryData; summary: SaveSummary; /** the world's own save (no toast: on the overworld one comes with every block) */ auto?: boolean }
+   /** The library changed (a patch was accepted or removed): keep it at once, not at the next save. */
+-  | { t: 'library'; library: LibraryData }
++  | { t: 'library'; library: LibraryData; /** every learned status, this save's kept ones too: what the tooltips name */ statuses: StatusDef[] }
+   | { t: 'loading'; what: string }
+   /** The layer chooser's list for a key at a tile. */
+   | { t: 'choices'; key: Key; tile?: Tile; list: { layer: number; name: Text; label?: Text; unknown?: boolean }[] }
+   | { t: 'modder'; online: boolean; url?: string; model?: string | null }
+   /** The pictures of things the world learned (types a patch introduced): drawn as textures `art:<id>`. */
+   | { t: 'art'; arts: { id: string; art: PixelArt }[] }
++  /** The recipes of learned things (a patch's type made at hand or at a workbench from its makeup): the crafting panel lists them beside the content's. */
++  | { t: 'recipes'; recipes: Recipe[] }
+   /** The modder is making things the world does not have yet; the act waits for them. */
+   | { t: 'creating'; names: Text[] }
+   | { t: 'error'; message: string }
+diff --git a/packages/client/src/render/assets.ts b/packages/client/src/render/assets.ts
+index 86987c48..32c3e7fd 100644
+--- a/packages/client/src/render/assets.ts
++++ b/packages/client/src/render/assets.ts
+@@ -52,14 +52,18 @@ export function spriteFrames(scene: Phaser.Scene, key: string, d: SpriteDef): st
+   return names
+ }
+ 
+-/** A learned thing's picture (16x16 as data) as the texture `art:<id>`, once. */
++/** Pictures of learned things drawn so far: a panel that shows them repaints when it moves (its copies of a redrawn one are stale). */
++export let artEpoch = 0
++
++/** A learned thing's picture (16x16 as data) as the texture `art:<id>`; drawn again in place when its definition redraws it (what shows it follows). */
+ export function registerArt(scene: Phaser.Scene, id: string, art: PixelArt): void {
+   const key = `art:${id}`
+-  if (scene.textures.exists(key)) return
+-  const c = document.createElement('canvas')
++  const had = scene.textures.exists(key) ? scene.textures.get(key) : undefined
++  const c = had instanceof Phaser.Textures.CanvasTexture ? had.getCanvas() : document.createElement('canvas')
+   c.width = 16
+   c.height = 16
+   const g = c.getContext('2d')!
++  g.clearRect(0, 0, 16, 16)
+   art.grid.forEach((row, y) =>
+     [...row].forEach((ch, x) => {
+       const colour = art.palette[ch]
+@@ -68,7 +72,9 @@ export function registerArt(scene: Phaser.Scene, id: string, art: PixelArt): voi
+       g.fillRect(x, y, 1, 1)
+     }),
+   )
+-  scene.textures.addCanvas(key, c)
++  if (had instanceof Phaser.Textures.CanvasTexture) had.refresh()
++  else if (!had) scene.textures.addCanvas(key, c)
++  artEpoch++
+ }
+ 
+ /** Actor sheet: frame name `${key}:${col},${row}` (col = direction, row = frame). */
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 28a2541a..8414a6c2 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -88,7 +88,7 @@ const OVERLAY_FX: [string, string][] = [
+   ['flame', 'ovl:lit'],
+   ['mend', 'ovl:mend'],
+ ]
+-/** A cell carries its statuses by name only: the overlay each of the base statuses names (ontology.ts). */
++/** The overlay each of the base statuses names (ontology.ts), for a cell whose snapshot names none. */
+ const CELL_OVERLAY: Record<string, string> = { burning: 'fire', frozen: 'ice', electrified: 'spark', wet: 'wet', oiled: 'oil', lit: 'flame' }
+ // The engine's DIRS, kept here so the main thread does not bundle the engine.
+ const STEP: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+@@ -568,7 +568,13 @@ export class WorldScene extends Phaser.Scene {
+     const wx = cam.worldView.x + sx / cam.zoom
+     const wy = cam.worldView.y + sy / cam.zoom
+     const hits: { ref: Ref; depth: number }[] = []
+-    for (const v of this.views.values()) if (this.drawnAt(v.body, wx, wy)) hits.push({ ref: { e: v.snap.id }, depth: v.root.depth })
++    const z = this.playerAt?.z ?? 0
++    const x = Math.floor(wx / T)
++    const y = Math.floor((wy + z * STOREY_LIFT) / T)
++    // one's own body is aimed at only in one's own cell: drawn taller than a tile, it covers the foot of what
++    // stands just north, which is what the pointer there means (oneself has the right click)
++    const mine = !this.playerAt || (this.playerAt.x === x && this.playerAt.y === y)
++    for (const v of this.views.values()) if ((mine || v.snap.id !== this.playerId) && this.drawnAt(v.body, wx, wy)) hits.push({ ref: { e: v.snap.id }, depth: v.root.depth })
+     for (const [k, img] of this.objects) {
+       if (!this.drawnAt(img, wx, wy)) continue
+       const [x, y] = k.split(',').map(Number)
+@@ -578,9 +584,7 @@ export class WorldScene extends Phaser.Scene {
+     // the cell under the point on the storey the player stands on (drawn a storey higher for each)
+     // the cell of the player's storey under the point, and the cell whose ceiling (a storey up, drawn a
+     // tile higher) is drawn there (docs/building.md §5)
+-    const z = this.playerAt?.z ?? 0
+-    const x = Math.floor(wx / T)
+-    return { x, y: Math.floor((wy + z * STOREY_LIFT) / T), stack: hits.map((h) => h.ref), over: { x, y: Math.floor((wy + (z + 1) * STOREY_LIFT) / T) } }
++    return { x, y, stack: hits.map((h) => h.ref), over: { x, y: Math.floor((wy + (z + 1) * STOREY_LIFT) / T) } }
+   }
+ 
+   /** Is a picture's own (not transparent) pixel at this world point? */
+@@ -605,9 +609,11 @@ export class WorldScene extends Phaser.Scene {
+   private applyTiles(f: Frame): void {
+     const now = new Map<string, string>()
+     const statusNow = new Map<string, string[]>()
++    const overlayOf = new Map<string, Record<string, string>>()
+     for (const t of f.tiles) {
+       if (t.terrain) now.set(`${t.x},${t.y}`, t.terrain)
+       if (t.statuses?.length) statusNow.set(`${t.x},${t.y}`, t.statuses)
++      if (t.overlays) overlayOf.set(`${t.x},${t.y}`, t.overlays)
+     }
+     const dirty = new Set<string>()
+     for (const [k, terrain] of now) if (this.overrides.get(k) !== terrain) (this.overrides.set(k, terrain), dirty.add(k))
+@@ -634,7 +640,7 @@ export class WorldScene extends Phaser.Scene {
+       const [x, y] = k.split(',').map(Number)
+       const sprites: Phaser.GameObjects.GameObject[] = []
+       for (const [o, ov] of OVERLAY_FX) {
+-        const st = list.find((s) => CELL_OVERLAY[s] === o)
++        const st = list.find((s) => (overlayOf.get(k)?.[s] ?? CELL_OVERLAY[s]) === o)
+         if (!st) continue
+         const s = this.overlaySprite(ov, x * T + T / 2, (y + 1) * T)
+         if (s) {
+diff --git a/packages/client/src/ui/building.ts b/packages/client/src/ui/building.ts
+index f79d7c3b..135e39af 100644
+--- a/packages/client/src/ui/building.ts
++++ b/packages/client/src/ui/building.ts
+@@ -1,7 +1,8 @@
+-import type { Dir, Frame, PlacementPreview, PlacementRecipe, Text } from '@lsw/engine'
++import type { Dir, Frame, PlacementPreview, PlacementRecipe, Recipe, Text } from '@lsw/engine'
+ import { BUILDINGS, FORM_BY_ID, PLACEMENTS, RECIPES, buildOntology } from '@lsw/content'
+ import type { Tile, ToWorker } from '../protocol.ts'
+ import { esc, locale, tx } from './common.ts'
++import { artEpoch } from '../render/assets.ts'
+ 
+ /** What the palette offers: a placement recipe (a campfire, a chest, sowing), or setting a built thing down (`put:<type>`). */
+ interface Entry {
+@@ -40,8 +41,8 @@ const PUT_HELP: Text = { en: 'Set down one you carry (as G does); with none, one
+ 
+ const fromRecipe = (r: PlacementRecipe): Entry => ({ id: r.id, category: r.category, name: r.name, description: r.description, sprite: r.sprite, result: r.result, needs: r.needs.map((n) => ({ name: n.name, count: n.count, match: n.match, consume: n.consume })) })
+ 
+-/** The things one makes and sets down (walls, floors, doors, beds, a workbench): from the recipes that make them. */
+-const MADE: Entry[] = RECIPES.filter((r) => placeable(r.make.type)).map((r) => ({
++/** Setting down a thing a recipe makes: one carried, or one made first from what the recipe needs. */
++const madeEntry = (r: Recipe): Entry => ({
+   id: `put:${r.make.type}`,
+   category: 'building',
+   name: r.name,
+@@ -49,7 +50,14 @@ const MADE: Entry[] = RECIPES.filter((r) => placeable(r.make.type)).map((r) => (
+   sprite: r.sprite,
+   put: r.make.type,
+   needs: r.needs.map((n) => ({ name: FORM_BY_ID[n.type] ? { en: FORM_BY_ID[n.type].en, zh: FORM_BY_ID[n.type].zh } : { en: n.type.split('/').pop()!, zh: n.type.split('/').pop()! }, count: n.count, type: n.type, consume: true })),
+-}))
++})
++/** The things one makes and sets down (walls, floors, doors, beds, a workbench): from the recipes that make them. */
++const MADE: Entry[] = RECIPES.filter((r) => placeable(r.make.type)).map(madeEntry)
++/** The things the world learned to make and set down (the worker's `recipes`): after the content's. */
++let LEARNED: Entry[] = []
++export function setLearnedPlaceables(recipes: Recipe[]): void {
++  LEARNED = recipes.filter((r) => placeable(r.make.type) && !MADE.some((m) => m.put === r.make.type)).map(madeEntry)
++}
+ 
+ /**
+  * The build palette (B): everything one can set in a place — the things one makes and carries
+@@ -114,9 +122,9 @@ export class BuildingMode {
+     if (this.category !== 'building') return PLACEMENTS.filter((r) => r.category === this.category).map(fromRecipe)
+     // anything else carried that is set in a place (a found chest, a crate) is offered too
+     const carried = [...(this.frame?.player.inventory ?? []), ...(this.frame?.player.held ? [this.frame.player.held] : [])]
+-    const extra = [...new Map(carried.filter((it) => placeable(it.type) && !MADE.some((m) => m.put === it.type)).map((it) => [it.type, it])).values()]
++    const extra = [...new Map(carried.filter((it) => placeable(it.type) && ![...MADE, ...LEARNED].some((m) => m.put === it.type)).map((it) => [it.type, it])).values()]
+       .map((it): Entry => ({ id: `put:${it.type}`, category: 'building', name: it.name, description: PUT_HELP, sprite: it.sprite, put: it.type, needs: [] }))
+-    return [...MADE, ...extra, ...BUILDINGS.map(fromRecipe)]
++    return [...MADE, ...LEARNED, ...extra, ...BUILDINGS.map(fromRecipe)]
+   }
+ 
+   /** R: a floor between one's storey and the ceiling over it; anything else the next way round (clockwise), from the way it would face now. */
+@@ -158,7 +166,7 @@ export class BuildingMode {
+     if (!this.open) return
+     if (f.scene || f.question || f.container) return this.toggle(false)
+     // what is carried changes what is offered (a found crate)
+-    const list = this.entries().map((e) => e.id).join('|')
++    const list = `${this.entries().map((e) => e.id).join('|')}|${artEpoch}`
+     if (list !== this.listSignature) this.render()
+     this.refreshAim()
+     this.details()
+@@ -257,7 +265,7 @@ export class BuildingMode {
+   /** The ghost's picture: the thing's, across when it faces east or west (a fence running north-south). */
+   private artSig = ''
+   private setArt(sprite: string, across = false): void {
+-    const sig = `${sprite}|${across}`
++    const sig = `${sprite}|${across}|${artEpoch}`
+     if (sig === this.artSig) return
+     this.artSig = sig
+     this.ghost.replaceChildren()
+@@ -296,7 +304,7 @@ export class BuildingMode {
+   private render(): void {
+     const zh = locale.value === 'zh'
+     const entries = this.entries()
+-    this.listSignature = entries.map((e) => e.id).join('|')
++    this.listSignature = `${entries.map((e) => e.id).join('|')}|${artEpoch}`
+     if (!entries.some((e) => e.id === this.selected.id)) this.selected = entries[0]
+     this.panel.innerHTML = `<header><strong>${zh ? '建筑模式' : 'BUILD MODE'}</strong><button data-close="1" title="B / Esc">×</button></header>
+       <nav><button data-category="building" class="${this.category === 'building' ? 'chosen' : ''}">${zh ? '建筑' : 'Structures'}</button><button data-category="farming" class="${this.category === 'farming' ? 'chosen' : ''}">${zh ? '种植' : 'Farming'}</button></nav>
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index 359b0dfe..0ed47bb6 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -5,7 +5,7 @@
+ 
+ import { xpToNext, type Frame, type FxEvent, type ItemInfo, type KeyView, type Mood, type Text, type WorldIndex } from '@lsw/engine'
+ import { CATALOG } from '../assets/catalog.ts'
+-import { assetUrl, cssAssetUrl } from '../render/assets.ts'
++import { artEpoch, assetUrl, cssAssetUrl } from '../render/assets.ts'
+ import { $, MOOD_GLYPH, SLOT_KEYS, controlsTable, esc, locale, prefs, t, tx } from './common.ts'
+ import { skillPng } from './skillIcons.ts'
+ 
+@@ -296,7 +296,7 @@ export class Hud {
+     const top = !!me && me.y > window.innerHeight * 0.78 && $('#sinBoss').classList.contains('hidden')
+     $('#hotbar').classList.toggle('top', top)
+     const off = f.player.offhand
+-    const sig = `${f.player.selected}|${row.map((s) => (s ? `${s.item.id}:${s.count}${s.worn ? 'w' : ''}` : '')).join(',')}|${off?.id}:${off?.works}`
++    const sig = `${f.player.selected}|${row.map((s) => (s ? `${s.item.id}:${s.count}${s.worn ? 'w' : ''}` : '')).join(',')}|${off?.id}:${off?.works}|${artEpoch}`
+     if (sig === this.barSig) return
+     this.barSig = sig
+     $('#toolbar').innerHTML = row
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index 6573af84..c3e270a6 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -3,12 +3,12 @@
+ // every thread the world has learned, and whose act taught it) and the chest panel: the chest's
+ // grid above the bag, a click moving a stack to the other side.
+ 
+-import type { CodexEntry, CodexView, Frame, ItemInfo, Key, Look, Rule, Text, Tree } from '@lsw/engine'
++import type { CodexEntry, CodexView, Frame, ItemInfo, Key, Look, Recipe, Rule, Text, Tree } from '@lsw/engine'
+ import { COIN, FORM_BY_ID, RECIPES, stationName } from '@lsw/content'
+ import { CATALOG } from '../assets/catalog.ts'
+ import { personLook } from '../assets/looks.ts'
+ import { FH, FW, composeSprite } from '../assets/figure/sprite.ts'
+-import { assetUrl } from '../render/assets.ts'
++import { artEpoch, assetUrl } from '../render/assets.ts'
+ import type { LibraryView } from '../protocol.ts'
+ import { SkillTree } from './skilltree.ts'
+ import { WorldMap } from './worldmap.ts'
+@@ -356,7 +356,7 @@ export class Menu {
+   }
+ 
+   private sigOf(f: Frame): string {
+-    return `${this.tab}|${locale.value}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${f.player.offhand?.id}:${f.player.offhand?.works}|${Object.entries(f.player.worn ?? {}).map(([k, v]) => k + v.id).join()}|${f.player.stations.join()}|${this.picked}`
++    return `${this.tab}|${locale.value}|${JSON.stringify(f.player.slots.map((s) => s && [s.item.id, s.count]))}|${f.player.offhand?.id}:${f.player.offhand?.works}|${Object.entries(f.player.worn ?? {}).map(([k, v]) => k + v.id).join()}|${f.player.stations.join()}|${this.picked}|${artEpoch}`
+   }
+ 
+   // ---------------------------------------------------------------- inventory
+@@ -480,7 +480,7 @@ export class Menu {
+     const have = (type: string) => f.player.slots.reduce((n, s) => n + (s && s.item.type === type ? s.count : 0), 0)
+     const tool = (tag: string) => f.player.slots.some((s) => s?.item.tags.includes(tag))
+     // the crafting panel shows what is made; the stall's offers are the stall's (its own tab)
+-    const list = shelf ? RECIPES.filter((r) => r.station === 'stall' && r.group === shelf) : RECIPES.filter((r) => r.station !== 'stall')
++    const list = shelf ? RECIPES.filter((r) => r.station === 'stall' && r.group === shelf) : allRecipes().filter((r) => r.station !== 'stall')
+     const verb = shelf === 'sell' ? (locale.value === 'zh' ? '出售' : 'Sell') : shelf ? (locale.value === 'zh' ? '购买' : 'Buy') : t('craftIt')
+     const rows = list.map((r) => {
+       // how many times what is carried makes it (the tools are not used up)
+@@ -649,6 +649,13 @@ export class Menu {
+   }
+ }
+ 
++/** The recipes of things the world learned (the worker's `recipes`): made like the content's, listed after them. */
++let LEARNED: Recipe[] = []
++export function setLearnedRecipes(recipes: Recipe[]): void {
++  LEARNED = recipes
++}
++const allRecipes = (): Recipe[] => [...RECIPES, ...LEARNED.filter((l) => !RECIPES.some((r) => r.id === l.id))]
++
+ /** The crafting panel's items (each recipe's result, each material), keyed `recipe:<id>` / `need:<type>`: for their icons and tooltips. */
+ function craftInfos(): ItemInfo[] {
+   const of = (id: string, type: string, extra: { name?: ItemInfo['name']; tags?: string[]; props?: ItemInfo['props']; sprite?: string } = {}): ItemInfo | undefined => {
+@@ -657,8 +664,11 @@ function craftInfos(): ItemInfo[] {
+     if (!f) return extra.sprite && extra.name ? { id, type, sprite: extra.sprite, name: extra.name, tags: [...(extra.tags ?? [])], statuses: [], props: { ...(extra.props ?? {}) } } : undefined
+     return { id, type, sprite: f.sprite, name: extra.name ?? { en: f.en, zh: f.zh }, tags: [...(f.tags ?? []), ...(extra.tags ?? [])], statuses: [], props: { ...(f.props ?? {}), ...(extra.props ?? {}) } }
+   }
+-  const needs = [...new Set([...RECIPES.flatMap((r) => r.needs.map((n) => n.type)), ...RECIPES.flatMap((r) => (r.tools ?? []).map(toolForm)).filter((x): x is string => !!x)])]
+-  return [...RECIPES.map((r) => of(`recipe:${r.id}`, r.make.type, { name: r.name, tags: r.make.tags, props: r.make.props, sprite: r.sprite })), ...needs.map((n) => of(`need:${n}`, n))].filter((x): x is ItemInfo => !!x)
++  const recipes = allRecipes()
++  const needs = [...new Set([...recipes.flatMap((r) => r.needs.map((n) => n.type)), ...recipes.flatMap((r) => (r.tools ?? []).map(toolForm)).filter((x): x is string => !!x)])]
++  // a learned thing a recipe needs shows the picture and name of the recipe that makes it
++  const made = (n: string) => recipes.find((r) => r.make.type === n)
++  return [...recipes.map((r) => of(`recipe:${r.id}`, r.make.type, { name: r.name, tags: r.make.tags, props: r.make.props, sprite: r.sprite })), ...needs.map((n) => of(`need:${n}`, n, made(n) ? { name: made(n)!.name, sprite: made(n)!.sprite } : {}))].filter((x): x is ItemInfo => !!x)
+ }
+ 
+ /** The item form that stands for a tool tag in the crafting panel (an axe for `tool:axe`). */
+diff --git a/packages/client/src/ui/tooltip.ts b/packages/client/src/ui/tooltip.ts
+index fc60eb81..8e487e7e 100644
+--- a/packages/client/src/ui/tooltip.ts
++++ b/packages/client/src/ui/tooltip.ts
+@@ -3,7 +3,7 @@
+ // of thing it is; "When held:" with its attack in dark green; what a tool does and what food
+ // restores in blue and gold; its traits as purple italic lore; statuses and an owner in red.
+ 
+-import type { Frame, ItemInfo } from '@lsw/engine'
++import type { Frame, ItemInfo, StatusDef } from '@lsw/engine'
+ import { MATERIALS, PROFESSION_BY_ID, RELICS, STATUSES } from '@lsw/content'
+ import { esc, locale, tx } from './common.ts'
+ 
+@@ -173,13 +173,24 @@ export function tooltipHtml(it: ItemInfo, ctx: TipContext): string {
+   if (traits.length) out.push(line(esc([...new Set(traits)].join(' · ')), '#aa00aa', 'lore'))
+   // what has happened to it, and whose it is
+   for (const s of it.statuses) {
+-    const def = STATUSES.find((d) => d.id === s)
+-    out.push(line(esc(def ? tx(def.name) : s), '#ff5555'))
++    const def = STATUSES.find((d) => d.id === s) ?? LEARNED_STATUSES.find((d) => d.id === s)
++    out.push(line(esc(def?.name ? tx(def.name) : readable(s)), '#ff5555'))
+   }
+   if (typeof p.owner === 'string' && p.owner) out.push(line(esc(L(`Belongs to ${ctx.nameOf(p.owner) ?? p.owner}`, `属于${ctx.nameOf(p.owner) ?? p.owner}`)), '#ff5555'))
+   return out.join('')
+ }
+ 
++/** The statuses the world learned (the shared library's): named on the things that have them. */
++let LEARNED_STATUSES: StatusDef[] = []
++export function setLearnedStatuses(statuses: StatusDef[]): void {
++  LEARNED_STATUSES = statuses
++}
++/** A status with no name of its own: its id, as words ("well_honeyed" → "Well honeyed"). */
++const readable = (id: string): string => {
++  const w = id.replace(/[_-]+/g, ' ').trim()
++  return w.charAt(0).toUpperCase() + w.slice(1)
++}
++
+ /** The box that follows the cursor over anything marked `data-item` (an item id, or a key `register`ed). */
+ export class Tooltip {
+   private el: HTMLDivElement
+diff --git a/packages/client/src/untilUp.ts b/packages/client/src/untilUp.ts
+new file mode 100644
+index 00000000..6a81fa1d
+--- /dev/null
++++ b/packages/client/src/untilUp.ts
+@@ -0,0 +1,25 @@
++// Asking a service until it answers: one that is not up yet (started after the page, or starting
++// again) is asked again after a while, each while twice the last up to a cap, and the asking stops
++// once it answers or is called off.
++
++/**
++ * Try `attempt` now and, while it fails, again after `ms`, then twice as long each time up to `max`; `stop()` calls off
++ * the tries still to come. A try under way when it is called off learns it from `live()` (it acts on nothing then).
++ */
++export function untilUp(attempt: (live: () => boolean) => Promise<boolean>, ms: number, max = ms): { stop: () => void } {
++  let timer: ReturnType<typeof setTimeout> | undefined
++  let stopped = false
++  let wait = ms
++  const go = async (): Promise<void> => {
++    if (stopped || (await attempt(() => !stopped)) || stopped) return
++    timer = setTimeout(() => void go(), wait)
++    wait = Math.min(max, wait * 2)
++  }
++  void go()
++  return {
++    stop: () => {
++      stopped = true
++      if (timer) clearTimeout(timer)
++    },
++  }
++}
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 1c1b2c33..4b95e021 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -1,5 +1,7 @@
+ // The engine runs here, off the render thread: 10 ticks per second, streaming snapshots.
+ 
++import { untilUp } from './untilUp.ts'
++import { artsToSend, forgetInvalid, forgetStatus, forgetType, learnedRecipes, recipeById, shareKept, sharedPart, takeDefinitions, withKept } from './learned.ts'
+ import {
+   lookProblems,
+   signatureOf,
+@@ -37,7 +39,7 @@ import {
+   CEILING,
+   TICKS_PER_HOUR,
+ } from '@lsw/engine'
+-import { BASE_RULES, BOSS_LAYOUT, createBoss, COMPANION_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, RECIPE_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateCompanion, migrateFirstlight, wildChunkFor, type RawChunk } from '@lsw/content'
++import { BASE_RULES, BOSS_LAYOUT, createBoss, COMPANION_LAYOUT, FIRSTLIGHT_LAYOUT, PLACEMENT_BY_ID, PROFESSION_BY_ID, SKILL_BY_ID, SKILLS, STORY_RULES, buildOntology, decodeChunk, decodeMap, migrateBosses, migrateCompanion, migrateFirstlight, wildChunkFor, type RawChunk } from '@lsw/content'
+ import type { Atlas, AtlasMap, FromWorker, LibraryView, RecordView, SaveSummary, Tile, ToWorker } from './protocol.ts'
+ 
+ const TICK_MS = 100
+@@ -87,9 +89,13 @@ function buildPreview(eng: Engine, id: string, at: { map: string; x: number; y:
+ const MODDER_TIMEOUT_TICKS = 150 // with a modder online, an interaction waits up to 15 s; a later patch still teaches the world
+ const PROGRESS_MS = 1000 // how often a waiting request asks where it is
+ const SYNC_MS = 15_000
++/** How soon a service not up yet is asked again (twice as long after each failure, up to a minute). */
++const RETRY_MS = 5_000
+ let modderUrl = ''
+ let modderSeq = 0
+ let syncTimer: ReturnType<typeof setInterval> | undefined
++/** The probes of a service not up yet (connectModder). */
++let connecting: { stop: () => void } | undefined
+ let modderOnline = false
+ 
+ // Prefetch: the action prompt knows an interaction is undefined before E is pressed. Pointing at
+@@ -106,26 +112,38 @@ let prefetching = false
+ /** Probe the service; if it answers, undefined interactions go to it and the shared library syncs from it. */
+ async function connectModder(url: string, since = 0): Promise<void> {
+   if (syncTimer) clearInterval(syncTimer)
++  connecting?.stop()
+   modderUrl = url.replace(/\/+$/, '')
+   // the library restored has the log up to `since` in it already: only what came after is new
+   modderSeq = since
+   if (!modderUrl || !game) return
++  // a service not up yet (started after the page, or starting again) is asked again until it answers
++  connecting = untilUp(probeModder, RETRY_MS, 60_000)
++}
++
++/** One probe of the service: true once it answers (or there is no game to connect any more). `live`: false once a newer connection called it off. */
++async function probeModder(live: () => boolean): Promise<boolean> {
+   try {
+     const health = (await (await fetch(`${modderUrl}/health`, { signal: AbortSignal.timeout(2500) })).json()) as { model?: string | null }
+-    if (!game) return
++    if (!game || !live()) return true
+     // a service with no model answers only from the shared library, which syncs here anyway:
+     // asking it would only pause the world before the default, so the default runs at once
+     if (health.model) {
+       game.mods.provider = { resolve: resolveRemote }
++      // an answer to our own question wins over a learned definition kept here, as a synced one does
++      game.mods.adopt = adoptAnswer
+       game.mods.timeoutTicks = MODDER_TIMEOUT_TICKS
+     }
+     modderOnline = true
+     post({ t: 'modder', online: true, url: modderUrl, model: health.model })
+     await syncLibrary()
+-    syncTimer = setInterval(() => void syncLibrary(), SYNC_MS)
++    if (live()) syncTimer = setInterval(() => void syncLibrary(), SYNC_MS)
++    return true
+   } catch {
++    if (!live()) return true
+     modderOnline = false
+     post({ t: 'modder', online: false, url: modderUrl })
++    return !game
+   }
+ }
+ 
+@@ -169,13 +187,37 @@ function watchProgress(id: string): { stop: () => void } {
+   return { stop: () => clearInterval(timer) }
+ }
+ 
++/** What only the save loaded keeps (learned kinds its things are of that the shared library forgot): never written back to it. */
++let kept: { types: Set<string>; statuses: Set<string> } = { types: new Set(), statuses: new Set() }
++
++/** Take a learned definition an answer brings anew, and make what it brings shared; both undone should the answer be refused. */
++function adoptAnswer(patch: Patch): { restore: () => void; done: () => void } {
++  const took = takeDefinitions(game!.engine, patch)
++  const unshare = shareKept(kept, patch)
++  return {
++    restore: () => (took.restore(), unshare()),
++    // a kind kept beside the library's new one, for what is made of it here, is this save's alone
++    done: () => took.done().forEach((id) => kept.types.add(id)),
++  }
++}
++
++/** The recipes of learned things (derived from their makeup when a patch brings a type with a station), sent when they change. */
++let recipesSent = ''
++function sendRecipes(): void {
++  if (!game) return
++  const recipes = learnedRecipes(game.engine)
++  // (what each makes and needs: a definition taken again may change them under the same id)
++  const sig = JSON.stringify(recipes.map((r) => [r.id, r.needs, r.count, r.station, r.name]))
++  if (sig === recipesSent) return
++  recipesSent = sig
++  post({ t: 'recipes', recipes })
++}
++
+ /** The pictures of learned things not sent to the main thread yet. */
+-const artSent = new Set<string>()
++const artSent = new Map<string, string>()
+ function sendArts(): void {
+-  const arts = (game?.engine.lib.types ?? []).filter((t) => t.art && !artSent.has(t.id)).map((t) => ({ id: t.id, art: t.art! }))
+-  if (!arts.length) return
+-  for (const a of arts) artSent.add(a.id)
+-  post({ t: 'art', arts })
++  const arts = artsToSend(game?.engine.lib.types ?? [], artSent)
++  if (arts.length) post({ t: 'art', arts })
+ }
+ 
+ function noteProbe(hole: { ev: GameEvent; res: Resolution } | undefined, spot: string): void {
+@@ -196,7 +238,12 @@ function maybePrefetch(): void {
+   const request = buildRequest(eng, probe.ev, probe.res, `pre-${eng.world.state.tick.toString(36)}`)
+   resolveRemote(request)
+     .then((patch) => {
+-      if (patch && game) game.mods.submit(undefined, patch, request.scenario)
++      if (patch && game) {
++        // as any answer: a learned definition it brings anew replaces the one kept here
++        const took = adoptAnswer(patch)
++        if (!game.mods.submit(undefined, patch, request.scenario).ok) took.restore()
++        else took.done()
++      }
+     })
+     .catch(() => undefined)
+     .finally(() => (prefetching = false))
+@@ -215,9 +262,17 @@ async function syncLibrary(): Promise<void> {
+     const lib = game.engine.lib
+     const before = lib.version
+     for (const e of log.entries) {
+-      if ('remove' in e) {
++      // what the library forgot but a thing here needs is this save's from now on: not written back to the shared store
++      if ('removeType' in e) forgetType(game.engine, e.removeType) || (game.engine.lib.types.some((t) => t.id === e.removeType) && kept.types.add(e.removeType))
++      else if ('removeStatus' in e) forgetStatus(game.engine, e.removeStatus) || (game.engine.lib.statuses.some((s) => s.id === e.removeStatus) && kept.statuses.add(e.removeStatus))
++      else if ('remove' in e) {
+         if (lib.rules.get(e.remove)?.source?.origin === 'patch') lib.remove(e.remove)
+-      } else game.mods.submit(undefined, e.patch, e.scenario, e.replaces, e.request)
++      } else {
++        // the library's definition of a learned thing wins over one kept here (put back if the patch is not taken)
++        const took = adoptAnswer(e.patch)
++        if (!game.mods.submit(undefined, e.patch, e.scenario, e.replaces, e.request).ok) took.restore()
++        else took.done()
++      }
+     }
+     if (log.seq !== modderSeq) post({ t: 'synced', url: modderUrl, seq: log.seq, changed: lib.version !== before })
+     modderSeq = log.seq
+@@ -394,7 +449,7 @@ function doSave(auto = false): void {
+     difficulty,
+     ...(fallen && { ended: true }),
+   }
+-  post({ t: 'saved', save, library: game.engine.lib.toJSON(), summary, auto })
++  post({ t: 'saved', save, library: sharedPart(game.engine.lib.toJSON(), kept), summary, auto })
+ }
+ 
+ /** How long the world stands still for the player's own question, in real seconds: an answer, a thing being made. */
+@@ -475,7 +530,7 @@ function loop(): void {
+   post({ t: 'frame', frame, perf: { tickMs: lastTickMs, entities: Object.keys(w.state.entities).length, loaded: w.state.loadedMaps.length }, codex: game.codex.version, learning })
+   if (buildAim) post({ t: 'placement', preview: buildPreview(eng, buildAim.id, { map: frame.map, x: buildAim.tile.x, y: buildAim.tile.y }, buildAim.up) })
+   if (eng.lib.version !== lastRecordsVersion || frame.fx.some((f) => f.t === 'undefined' || f.t === 'patched')) {
+-    if (eng.lib.version !== lastRecordsVersion) (post({ t: 'library', library: eng.lib.toJSON() }), sendArts())
++    if (eng.lib.version !== lastRecordsVersion) (post({ t: 'library', library: sharedPart(eng.lib.toJSON(), kept), statuses: eng.lib.statuses }), sendArts(), sendRecipes())
+     lastRecordsVersion = eng.lib.version
+     sendRecords()
+   }
+@@ -495,8 +550,11 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+   base = init.base
+   if (init.prefetch !== undefined) prefetchOn = init.prefetch
+   index = await fetchJson<WorldIndex>('index.json')
+-  const lib = libraryFrom(init.library ?? init.save?.library, index.protectedFacts)
+   const compatible = init.save?.world === index.version
++  // the shared library, with what the save loaded keeps of its own though another game's sync forgot it
++  const taken = withKept(init.library, init.save && !fresh && compatible ? init.save : undefined)
++  kept = { types: new Set(taken.kept.types), statuses: new Set(taken.kept.statuses) }
++  const lib = libraryFrom(taken.library ?? init.save?.library, index.protectedFacts)
+   if (init.save && !fresh && compatible) {
+     game = Game.load(init.save, index, ontology, lib)
+     if (!game.engine.world.fact(FIRSTLIGHT_LAYOUT)) {
+@@ -531,16 +589,23 @@ async function start(init: Extract<ToWorker, { t: 'init' }>, fresh = false): Pro
+     if (init.look && ontology.looks && !lookProblems(init.look, ontology.looks).length) game.engine.author(() => (w.player.look = structuredClone(init.look)))
+   }
+   game.worldVersion = index.version
++  // what was learned past the checks of its time (an older client's copy) and nothing here needs is forgotten
++  for (const id of forgetInvalid(game.engine, kept.types)) console.info(`[library] forgotten on loading (no longer valid): ${id}`)
+   // a night's sleep (a long step) passes a game hour a tick: the screen keeps up, and one lies asleep all the while
+   game.engine.fastForwardChunk = TICKS_PER_HOUR
+   // every skill the tree has, so a skill set in the bar can be cast from a loaded game (actives.ts)
+   for (const s of SKILLS) game.engine.skills.set(s.id, s)
+   game.mods.onChange = () => sendRecords()
+   lastMap = ''
++  // a game begun or loaded tells the main thread its library, whatever the last one's version was
++  lastRecordsVersion = -1
+   await ensureMaps()
+   post({ t: 'ready', stats: index.stats, name: index.name, resumed: !!init.save && !fresh && compatible })
+   artSent.clear()
+   sendArts()
++  // a new game: whatever the main thread was told before, it is told again
++  recipesSent = '\0'
++  sendRecipes()
+   sendRecords()
+   void connectModder(init.modder ?? modderUrl, init.library ? init.librarySeq : 0)
+   if (timer) clearInterval(timer)
+@@ -561,7 +626,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         await start(m)
+         break
+       case 'newGame': {
+-        const library = game?.engine.lib.toJSON()
++        const library = game && sharedPart(game.engine.lib.toJSON(), kept)
+         await start({ t: 'init', base, library }, true)
+         break
+       }
+@@ -664,7 +729,8 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         game?.engine.controls.wear(m.item, m.putOn)
+         break
+       case 'craft': {
+-        const r = RECIPE_BY_ID[m.id]
++        // the content's recipes, and those of things the world learned (the engine derives them from a patch's type)
++        const r = recipeById(game?.engine, m.id)
+         if (r) m.all ? game?.engine.controls.craftAll(r) : game?.engine.controls.craft(r)
+         break
+       }
+@@ -743,7 +809,10 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         break
+       case 'patch': {
+         if (!game) break
++        const took = adoptAnswer(m.patch)
+         const result = game.mods.submit(m.id, m.patch)
++        if (!result.ok) took.restore()
++        else took.done()
+         post({ t: 'validation', id: m.id, result })
+         sendRecords()
+         break
+@@ -780,7 +849,9 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+         const w = eng.world
+         if (m.op === 'teleport') eng.author(() => eng.travel(w.player, { map: m.map ?? w.posOf(w.player)!.map, x: m.x, y: m.y }))
+         // into the bag, and onto a slot of it (the bag shows its slots)
+-        if (m.op === 'give') eng.author(() => (w.create(m.type, { on: 'inside', holder: w.state.player }, m.tags ? { tags: m.tags } : {}), eng.controls.sync()))
++        // a type the world has: an unknown id would make a nameless thing that is saved with the game
++        if (m.op === 'give' && !w.onto.hasType(m.type)) w.fx.push({ t: 'log', text: { en: `No such type: ${m.type}.`, zh: `没有这个类型：${m.type}。` }, tone: 'bad' })
++        else if (m.op === 'give') eng.author(() => (w.create(m.type, { on: 'inside', holder: w.state.player }, m.tags ? { tags: m.tags } : {}), eng.controls.sync()))
+         // the hour only goes forward (the next time it comes round): cooldowns and timers are ticks, and a clock
+         // put back left them in the future (one could not move, nor strike, until it caught up)
+         if (m.op === 'hour') {
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index daf15436..b4b28183 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -374,7 +374,8 @@ export function itemTypes(): TypeDef[] {
+     { id: 'item/food/meat', name: { en: 'Meat', zh: '肉' }, tags: ['edible'] },
+     { id: 'item/food/mushroom', name: { en: 'Mushroom', zh: '蘑菇' }, tags: ['edible', 'fungus'] },
+     { id: 'item/food/egg', name: { en: 'Egg', zh: '蛋' }, tags: ['edible'] },
+-    { id: 'item/potion', tags: ['potion'] },
++    // every potion is drunk (use/drink keys on the tag): one the world learns is too
++    { id: 'item/potion', tags: ['potion', 'drinkable'] },
+     { id: 'item/material', tags: ['material'] },
+     { id: 'item/seed', name: { en: 'Seeds', zh: '种子' }, tags: ['seed', 'plant'] },
+     { id: 'item/valuable', tags: ['valuable'] },
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index c331f8c6..d1d0f511 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -1649,7 +1649,8 @@ const BUILDING: Rule[] = [
+     doc: 'An open door taken hold of shuts.',
+     host: { type: 'structure/door/open' },
+     on: 'impulse/handle',
+-    tree: AS(L('Close {target}', '关上{target}'), DO({ op: 'transform', into: 'structure/door' }, vfx('dust'))),
++    // (its name is "Open Door": the label names the act, not the state again)
++    tree: AS(L('Close the door', '关上门'), DO({ op: 'transform', into: 'structure/door' }, vfx('dust'))),
+   }),
+   rule({
+     id: 'bed/sleep',
+diff --git a/packages/engine/src/combat.ts b/packages/engine/src/combat.ts
+index e60b322d..1909fe1a 100644
+--- a/packages/engine/src/combat.ts
++++ b/packages/engine/src/combat.ts
+@@ -279,8 +279,6 @@ export function combatDamage(eng: Engine, e: Entity, damage: number, attacker: E
+   state.fightTick = w.state.tick
+   // a War Cry's guard while it lasts (actives.ts)
+   if ((state.rallyUntil ?? 0) > w.state.tick) damage *= 0.7
+-  state.lastHurtBy = attacker.id
+-  state.lastHurtByType = attacker.type
+   if (skill(w, e, 'evasive-step') && recentlyMoved(w, e)) damage *= 0.75
+   if (skill(w, e, 'defiance') && w.num(e, 'hp') <= w.num(e, 'maxHp', 1) * 0.3) damage *= 0.75
+   if (warrior(w, e, 'bulwark')) damage *= warrior(w, e, 'warlord') ? 0.7 : 0.85
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index da37713b..6ca36a5d 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -225,7 +225,9 @@ export class Controls {
+   /** "Give {instrument} to {target}" with the names filled in. */
+   private label(t: Text, target: Ref, instrument?: Ref): Text {
+     const me = { e: this.w.state.player }
+-    const fill = (s: string, l: 'en' | 'zh') => s.replace('{target}', this.eng.nameOf(target, l)).replace('{instrument}', this.eng.nameOf(instrument, l)).replace('{actor}', this.eng.nameOf(me, l))
++    // a label is said to the one at the keys: aimed at them, it is "yourself" ("Bandage yourself")
++    const whom = (l: 'en' | 'zh') => ('e' in target && target.e === me.e ? (l === 'zh' ? '自己' : 'yourself') : this.eng.nameOf(target, l))
++    const fill = (s: string, l: 'en' | 'zh') => s.replace('{target}', whom(l)).replace('{instrument}', this.eng.nameOf(instrument, l)).replace('{actor}', this.eng.nameOf(me, l))
+     const tt = typeof t === 'string' ? { en: t, zh: t } : t
+     return { en: fill(tt.en, 'en'), zh: fill(tt.zh ?? tt.en, 'zh') }
+   }
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index feceb908..1ebb7755 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -21,9 +21,9 @@ import { restyled } from './looks.ts'
+ const SPAWN_MAX = 64
+ 
+ export const PRIMITIVES: Record<Effect['op'], string> = {
+-  spawn: 'spawn {type, at: role ref, into?: tile|contents|hand, count?, still?} — create new things at a role\'s place (its tile, contents or hand); type may be "@prop:<role>.<key>" (a crop\'s yieldType); count may read a prop or a param; items on the ground pop out for the magnet unless still (then they are taken with F)',
++  spawn: 'spawn {type, at: role ref, into?: tile|contents|hand, count?, still?} — create new things at a role\'s place (its tile, contents or hand); type may be "@prop:<role>.<key>" (a crop\'s yieldType); count may read a prop or a param; items on the ground pop out for the magnet unless still (then they are taken with F); what cannot be carried (not portable) is made on the holder\'s tile, never in a hand or bag',
+   destroy: 'destroy {} — the host is gone (with what it holds); the essential (people) never are: they go down instead',
+-  transform: 'transform {into} — the host becomes another type ("@prop:key" reads the type from its own prop, e.g. emptyType). A cell is made of things (tile/<terrain>: the floor, what roots in the soil, what fills the volume): water becoming ice is the water transforming; becoming a type whose space in its cell another thing holds (rock into gravel, where a floor is), the host is gone instead',
++  transform: 'transform {into} — the host becomes another type ("@prop:key" reads the type from its own prop, e.g. emptyType). A cell is made of things (tile/<terrain>: the floor, what roots in the soil, what fills the volume): water becoming ice is the water transforming; becoming a type whose space in its cell another thing holds (rock into gravel, where a floor is), the host is gone instead; a carried host become a thing that cannot be carried is set down at its holder\'s feet',
+   move: 'move {to: role ref, into?: tile|contents|hand} — the host moves itself to a role\'s tile, contents or hand',
+   step: 'step {dir?} — the host steps one tile (dir, or the act\'s `dir` param): walls and the solid stop it (a bump), portals carry it',
+   addStatus: 'addStatus {status, duration?} — the host gains a status (a threshold/gain event follows)',
+@@ -181,12 +181,17 @@ export class EffectRunner {
+    * had when the outcome started: "you pour out {instrument}" reads right after it was emptied.
+    */
+   private fill(ev: GameEvent, s: string, locale: 'en' | 'zh' = 'en'): string {
+-    return s.replace(/\{(host|actor|target|instrument|other|item|source|param)(?:\.(\w+))?\}/g, (_, role: RoleName | 'param', key?: string) => {
++    const filled = s.replace(/\{(host|actor|target|instrument|other|item|source|param)(?:\.(\w+))?\}/g, (_, role: RoleName | 'param', key?: string) => {
+       if (role === 'param') return key && ev.params?.[key] !== undefined ? String(ev.params[key]) : '?'
+-      if (!key) return this.names?.get(`${role}:${locale}`) ?? this.eng.nameOf(this.roleRef(ev, role), locale)
++      if (!key) {
++        const name = this.names?.get(`${role}:${locale}`) ?? this.eng.nameOf(this.roleRef(ev, role), locale)
++        // the one at the keys is "you": marked, so what follows agrees with it (agreeYou)
++        return locale === 'en' && name === 'you' ? YOU : name
++      }
+       const v = this.eng.world.view(this.roleRef(ev, role))?.props[key]
+       return v === undefined ? '?' : String(v)
+     })
++    return agreeYou(filled)
+   }
+ 
+   /** Run an outcome's effects on its event (the rule id names it in warnings). */
+@@ -231,8 +236,10 @@ export class EffectRunner {
+         const at = this.ref(ev, eff.at)
+         const into = eff.into ?? 'tile'
+         const n = this.most(eff.count === undefined ? 1 : Math.max(0, Math.floor(this.amount(ev, eff.count))), 'a spawn')
++        // what cannot be carried is not made into a hand or a bag: it is set down where its holder is
++        const carried = into === 'tile' || w.onto.resolve(type).tags.includes('portable') ? into : 'tile'
+         for (let i = 0; i < n; i++) {
+-          let place = this.placeFor(at, into)
++          let place = this.placeFor(at, carried)
+           if (!place) continue
+           const made = w.create(type, place)
+           // an actor never appears on top of another, or in a wall: it takes the nearest free tile
+@@ -270,6 +277,13 @@ export class EffectRunner {
+         // anything that can still act, and stays essential as what it becomes (a hen, a frog)
+         const essential = w.hasTag(host, 'essential')
+         if (essential && !w.onto.resolve(into).tags.includes('agent')) throw new Error(`${host.id} cannot become a thing that cannot act (${into})`)
++        // to become a thing that cannot be carried, it leaves the hand or the bag it is in for its holder's feet first
++        // (and stays as it is where there is no room there)
++        if (host.place.on !== 'tile' && !w.onto.resolve(into).tags.includes('portable')) {
++          const down = this.placeFor({ e: host.id }, 'tile', host.id)
++          if (!down) return
++          w.place(host, down)
++        }
+         // becoming a thing that takes a space of its cell another holds, it gives way: it is gone (rock
+         // turning to gravel where there is a floor already), as one destroyed
+         const p = host.place.on === 'tile' ? host.place : undefined
+@@ -878,7 +892,11 @@ export class EffectRunner {
+         const you = toPlayer(to) ? to.id : undefined
+         if (newest) w.fx.push({ t: 'say', who: host.id, to: to.id, text: { en: `Did you hear? ${s.deedWords(newest, 'en', you)}.`, zh: `你听说了吗？${s.deedWords(newest, 'zh', you)}。` } })
+         else if (grudge) w.fx.push({ t: 'say', who: host.id, text: { en: `I know what you did. ${s.deedWords(grudge, 'en', to.id)}.`, zh: `我知道你干了什么。${s.deedWords(grudge, 'zh', to.id)}。` }, mood: 'angry' })
+-        else if (ev.kind === 'impulse/handle') w.fx.push({ t: 'say', who: host.id, text: { en: 'Nothing much has happened. Quiet days.', zh: '没出什么事。日子挺平静的。' } })
++        else if (ev.kind === 'impulse/handle') {
++          // no deed to tell: the place's fresh news (the story's topic, if they have a word on it), else quiet days
++          const news = chooseLine(eng, host, { topicOnly: true })
++          w.fx.push({ t: 'say', who: host.id, text: news?.text ?? { en: 'Nothing much has happened. Quiet days.', zh: '没出什么事。日子挺平静的。' }, ...(news?.mood && { mood: news.mood }) })
++        }
+         if (told.length) eng.queue({ kind: 'impulse/notify', host: { e: to.id }, roles: { source: ev.host }, params: { what: 'news', deeds: told.map((d) => s.key(d)).join('|') }, cause: ev.cause, origin: ev.origin, depth: (ev.depth ?? 0) + 1 })
+         return
+       }
+@@ -1299,3 +1317,40 @@ export class EffectRunner {
+     return { on: 'inside', holder: holder.id }
+   }
+ }
++
++/** A name slot filled with "you" (the one at the keys), marked until what follows it is made to agree. */
++const YOU = '\u0001you\u0002'
++const SECOND: Record<string, string> = { is: 'are', was: 'were', has: 'have', does: 'do', goes: 'go', aches: 'ache', "isn't": "aren't", "wasn't": "weren't", "hasn't": "haven't", "doesn't": "don't" }
++/** Words that end in s after a name and are no verb ("you always", "you perhaps"). */
++const NOT_VERBS = new Set(['always', 'perhaps', 'sometimes', 'towards', 'afterwards', 'besides', 'backwards', 'forwards', 'upwards', 'downwards', 'as', 'yes', 'thus', 'less', 'this', 'his', 'its', 'us'])
++/** What opens a clause before "you", so it is the one doing what follows (not "hands you this map"). */
++const OPENS = /(^|[.!?;:,\u2014\u2013]\s*|["\u201c\u2018(]\s*|\b(?:and|but|then|so|while|as|when|until|before|after|because|if|or|now)\s+)$/i
++
++/**
++ * Lines are written about anyone ("{actor} comes up clean"), and a slot reads "you" when it is the
++ * player: where "you" opens a clause the verb after it is made second person ("you come"), "'s" becomes
++ * "your" anywhere, and "you" opening a sentence is capitalised. Only a marked "you" is touched (English).
++ */
++export function agreeYou(s: string): string {
++  if (!s.includes(YOU)) return s
++  const verb = (w: string): string => {
++    const l = w.toLowerCase().replace('\u2019', "'")
++    const curly = w.includes('\u2019')
++    if (SECOND[l]) {
++      const to = curly ? SECOND[l].replace("'", '\u2019') : SECOND[l]
++      return w[0] === w[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to
++    }
++    if (NOT_VERBS.has(l) || !l.endsWith('s') || l.endsWith('ss') || l.endsWith('us') || l.length < 3) return w
++    // dies, lies (die, lie) but carries, tries (carry, try)
++    if (l.endsWith('ies')) return l.length <= 4 ? w.slice(0, -1) : w.slice(0, -3) + 'y'
++    // washes, watches, fixes, buzzes, echoes (wash, watch, fix, buzz, echo); freezes, rises, tiptoes (freeze, rise, tiptoe)
++    if (/(sh|ch|x|zz|ss|echo|veto|torpedo|embargo)es$/.test(l)) return w.slice(0, -2)
++    return w.slice(0, -1)
++  }
++  let out = s.replace(new RegExp(`${YOU}['\u2019]s\\b`, 'g'), '\u0001your\u0002')
++  out = out.replace(new RegExp(`${YOU} ([A-Za-z]+(?:['\u2019]t)?)`, 'g'), (m, w: string, at: number) => (OPENS.test(out.slice(0, at).replace(/[\u0001\u0002]/g, '')) ? `${YOU} ${verb(w)}` : m))
++  return out
++    .replace(/(^|[.!?]\s+|^["\u201c\u2018]|[.!?]\s+["\u201c\u2018])\u0001(you|your)\u0002/g, (_, pre: string, w: string) => `${pre}${w[0].toUpperCase()}${w.slice(1)}`)
++    .replace(/[\u0001\u0002]/g, '')
++}
++
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index dc45fd34..00fe4fd4 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -125,7 +125,7 @@ export class Engine {
+   /** Portal graph of every map (loaded or not): map -> outgoing portals. */
+   graph: Record<string, { to: string; x: number; y: number; tx: number; ty: number }[]> = {}
+   /** Every map's name and size, from the world's index (a quest's marker on a map not loaded yet, docs/quests.md). */
+-  maps: Record<string, { name: Text; width: number; height: number }> = {}
++  maps: Record<string, { name: Text; width: number; height: number; regions?: Record<string, [number, number, number, number]> }> = {}
+   /** Set when the player walked into a portal whose map isn't loaded yet. */
+   pendingTransition?: { map: string; x: number; y: number; entry?: Entry }
+   /** Ticks to run at once at the end of this tick: a long step (the overworld) passing (world-model.md §6.11). */
+@@ -156,7 +156,8 @@ export class Engine {
+   private touched = new Map<string, Ref>()
+ 
+   constructor(state: WorldState, ontology: Ontology, lib: RuleLibrary) {
+-    const onto = new OntologyIndex(ontology)
++    // this game's own definitions: what it learns is its own, the world's are left for the next game (another save)
++    const onto = new OntologyIndex({ ...ontology, types: { ...ontology.types }, statuses: { ...ontology.statuses } })
+     for (const t of lib.types) onto.addType(t)
+     for (const s of lib.statuses) onto.addStatus(s)
+     this.world = new World(state, onto)
+@@ -464,7 +465,15 @@ export class Engine {
+   replay(ev: GameEvent): void {
+     if (!ev.kind.startsWith('act/') || ev.kind === 'act/move') return this.queue({ ...ev, depth: 0 })
+     const before = this.before(ev)
+-    this.queue({ ...ev, depth: 0 })
++    // as `act` runs it: the act's own outcome, and what it sets off answered as it goes (an impulse sent
++    // before the host is used up meets it still there) — not queued behind the whole outcome, or a patch
++    // would do one thing the first time (replayed here) and another every time after
++    this.dispatching++
++    try {
++      this.dispatch({ ...ev, depth: 0 })
++    } finally {
++      this.dispatching--
++    }
+     this.flush()
+     this.see(ev, true, before)
+     this.flush()
+@@ -878,6 +887,15 @@ export class Engine {
+     // a blow that found nothing (dodged, or the moment after a dash)
+     if (dmg <= 0) return
+     w.fx.push({ t: 'damage', who: e.id, amount: dmg, element })
++    // who felled it (the death screen): the source of this harm, never an older blow's; none for a fall, hunger, the world.
++    // A status's pulse from one now gone (a bleed they opened) keeps naming them, if they are the last who struck.
++    const status = by?.kind.startsWith('time/') && typeof by.params?.status === 'string' ? by.params.status : undefined
++    const giver = status ? w.statusBy({ e: e.id }, status) : undefined
++    if (attacker && attacker.id !== e.id) Object.assign((e.combat ??= {}), { lastHurtBy: attacker.id, lastHurtByType: attacker.type })
++    else if (e.combat && !(giver && giver !== e.id && e.combat.lastHurtBy === giver)) {
++      delete e.combat.lastHurtBy
++      delete e.combat.lastHurtByType
++    }
+     // what has durability starts whole: its hp is its maxHp until it is struck
+     // health stops at nothing: a blow past it is a blow that fells, not a debt (thresholds read lte 0)
+     let hp = Math.max(0, w.num(e, 'hp', w.num(e, 'maxHp', 1)) - dmg)
+diff --git a/packages/engine/src/game.ts b/packages/engine/src/game.ts
+index dd5b96fd..0c9bba09 100644
+--- a/packages/engine/src/game.ts
++++ b/packages/engine/src/game.ts
+@@ -22,6 +22,8 @@ export interface MapMeta {
+   items: number
+   /** Where the map lies in the world (tiles, its top left), from the edge links; the world map lays maps out by it. */
+   at?: { x: number; y: number }
++  /** Its named areas (x, y, w, h): a quest points at one while the map is not loaded. */
++  regions?: Record<string, [number, number, number, number]>
+ }
+ 
+ /** A place a new game may begin, and what the player is there (the story's stage they begin at). */
+@@ -112,7 +114,7 @@ export class Game {
+       spawn: at,
+     }
+     const eng = new Engine(state, ontology, library)
+-    for (const m of index.maps) (eng.graph[m.id] = m.portals), (eng.maps[m.id] = { name: m.name, width: m.width, height: m.height })
++    for (const m of index.maps) (eng.graph[m.id] = m.portals), (eng.maps[m.id] = { name: m.name, width: m.width, height: m.height, ...(m.regions && { regions: m.regions }) })
+     eng.ensureResidents()
+     eng.author(() => {
+       const player = structuredClone(index.player)
+@@ -132,7 +134,7 @@ export class Game {
+   static load(save: SaveData, index: WorldIndex, ontology: Ontology, library?: RuleLibrary): Game {
+     const lib = library ?? RuleLibrary.fromJSON(save.library)
+     const eng = new Engine(save.state, ontology, lib)
+-    for (const m of index.maps) (eng.graph[m.id] = m.portals), (eng.maps[m.id] = { name: m.name, width: m.width, height: m.height })
++    for (const m of index.maps) (eng.graph[m.id] = m.portals), (eng.maps[m.id] = { name: m.name, width: m.width, height: m.height, ...(m.regions && { regions: m.regions }) })
+     eng.ensureResidents()
+     loadContent(eng, index)
+     // loading is the author's: an older save is brought up to the world as it is now
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 7aac33d7..e17f16e2 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -98,7 +98,7 @@ export interface ModSpec {
+   expectations: string[]
+   ontology: {
+     types: { id: string; tags: string[]; name?: string }[]
+-    statuses: { id: string; duration?: number; immobilize?: boolean; moveDelay?: number; clears?: string[] }[]
++    statuses: { id: string; name?: string; duration?: number; immobilize?: boolean; moveDelay?: number; clears?: string[] }[]
+     terrains: { id: string; tags: string[]; solid?: boolean; liquid?: boolean }[]
+     elements: string[]
+     /** Factions: an actor belongs to those its faction:<id> tags name; the wild is hostile to folk. */
+@@ -151,6 +151,10 @@ export interface ModProgress {
+ export type PatchLogEntry =
+   | { seq: number; at: string; patch: Patch; rules: string[]; request?: string; /** the scene that asked (clients replay it before taking the patch) */ scenario?: Scenario; /** a revision: the learned rules it took the place of (removed just before it) */ replaces?: string[] }
+   | { seq: number; at: string; remove: string }
++  /** A learned type rolled back with the patch that brought it (the validator no longer takes it): forgotten where nothing is made of it yet. */
++  | { seq: number; at: string; removeType: string }
++  /** A learned status rolled back with the patch that brought it (the validator no longer takes it). */
++  | { seq: number; at: string; removeStatus: string }
+ 
+ export type RecordStatus = 'pending' | 'patched' | 'fallback' | 'rejected'
+ 
+@@ -196,6 +200,7 @@ const AUTHORING_RULES = [
+   'A yield must cost its host (world-model.md §8.4): what someone can do again at will (an act, what it sets off) may not keep making things from a host that is neither changed nor used up — the validator replays the triggering event 12 times with no time between, and refuses an endless yield. Change the host (a status that gates the yield and runs out, its durability, its type) or use it up.',
+   'Things with durability (props.maxHp) already lose it to blows and fire, and break into their makeup: a blow on a tree, rock or a wall is defined. A new type that can break names props.material and what it leaves (makeup [{type, count}] or a rule of its own on threshold/cross "broken").',
+   'An act hosted by an instrument that consumes or changes it says so: `destroy` or `transform` the host.',
++  'One thing made out of two (the held thing used on another thing): both go into it. A rule writes only its host, so the other is used up by its own answer: emit to it (strike with an edge, coat, receive) and let it become the result (the knife on a pumpkin sends a cut; the pumpkin turns into slices). Make the result from the host alone only when the other is a tool or a station that stays (a workbench, a lit forge).',
+   'Outcomes the world started by itself (origin "world") happen without the player asking: keep them small and legible, never harm a person, never touch the story\'s facts, and let people react with say/emote, a notice to the story (a topic), or goto.',
+   'A topic a patch raises (notify the story, what "topic", value <id>) is news of its own: a new snake_case id. The story\'s own topics (the crown, the slain dragon, ...) are raised by the story when they happen; a patch raising one is refused.',
+ ]
+@@ -315,7 +320,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+     ontology: {
+       // without types: the model is shown the request's own types (the brief) and asks for the rest (the router)
+       types: opts.types === false ? [] : Object.values(types).map((t) => ({ id: t.id, tags: t.tags ?? [], name: t.name ? textOf(t.name) : undefined })),
+-      statuses: Object.values(statuses).map((s) => ({ id: s.id, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })),
++      statuses: Object.values(statuses).map((s) => ({ id: s.id, name: s.name ? textOf(s.name) : undefined, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })),
+       terrains: Object.values(onto.terrains).map((t) => ({ id: t.id, tags: t.tags ?? [], solid: t.solid, liquid: t.liquid })),
+       elements: onto.elements,
+       factions: onto.factions ?? {},
+@@ -408,6 +413,13 @@ const MAX_UNREACHABLE = 3
+ 
+ export class ModPort implements UndefinedSink {
+   provider?: ModProvider
++  /**
++   * The host's part before its own answer is taken: a learned definition the answer brings anew replaces one
++   * kept here (a client's copy the shared library has since corrected), put back if the answer is refused.
++   */
++  adopt?: (patch: Patch) => { restore(): void; done?(): void }
++  /** What the host put aside for the answer being judged: back before the hole's default runs, should the answer be refused. */
++  private putBack?: () => void
+   records: UndefinedRecord[] = []
+   onChange?: () => void
+   /** How long an outcome waits for a patch before the default runs (a late patch still applies). */
+@@ -481,8 +493,20 @@ export class ModPort implements UndefinedSink {
+       .resolve(rec.request, this.spec())
+       .then((p) => {
+         rec.awaiting = false
+-        if (p) this.submit(id, p)
+-        else {
++        if (p) {
++          const took = this.adopt?.(p)
++          this.putBack = took && (() => took.restore())
++          let ok = false
++          try {
++            ok = this.submit(id, p).ok
++          } finally {
++            // never left set: what was put aside comes back (a refusal, a throw), or what is still needed does (taken)
++            const back = this.putBack
++            this.putBack = undefined
++            if (ok) took?.done?.()
++            else back?.()
++          }
++        } else {
+           this.failed.add(rec.signature)
+           this.fallback(id)
+         }
+@@ -523,7 +547,9 @@ export class ModPort implements UndefinedSink {
+   }
+ 
+   private unfreeze(id: string): void {
+-    for (const e of Object.values(this.eng.world.state.entities)) if (e.frozenBy === id) delete e.frozenBy
++    const w = this.eng.world
++    // a cell's own thing (the ground asked about) is kept for its id, outside the state, and waits as well
++    for (const e of [...Object.values(w.state.entities), ...w.staticThings()]) if (e.frozenBy === id) delete e.frozenBy
+   }
+ 
+   /** Nobody answered in time (or the answer failed): the default runs; a later patch still applies. */
+@@ -577,6 +603,10 @@ export class ModPort implements UndefinedSink {
+       if (rec && wasPending) {
+         rec.status = 'rejected'
+         this.unfreeze(rec.id)
++        // what the host put aside for this answer is back before the default runs (it sees the world as it was)
++        const back = this.putBack
++        this.putBack = undefined
++        back?.()
+         eng.run(rec.request.hole.default, rec.event, rec.request.hole.rule)
+       }
+       w.fx.push({ t: 'log', text: `patch rejected: ${res.errors[0]}`, tone: 'dev' })
+@@ -1067,8 +1097,8 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       }
+     } else if (a?.kind === 'status') {
+       if (!a.status?.id) errors.push(`${where}: status.id required`)
+-      else if (a.status.overlay !== undefined && !(OVERLAYS as readonly string[]).includes(a.status.overlay)) errors.push(`${where}: overlay "${a.status.overlay}" is not one the world can draw: one of ${OVERLAYS.join(', ')}`)
+       else if (statuses.some((s) => s.id === a.status.id && statusDefinition(s) !== statusDefinition(a.status))) errors.push(`${where}: status "${a.status.id}" already exists with a different definition`)
++      else if (!statuses.some((s) => s.id === a.status.id) && newStatusProblems(a.status).length) errors.push(...newStatusProblems(a.status).map((p) => `${where}: ${p}`))
+       else {
+         onto.statuses[a.status.id] = a.status
+         statuses.push(a.status)
+@@ -1173,6 +1203,9 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (e.op === 'dropContents' && e.bundle && !(e.bundle in onto.types)) errors.push(`${where}: unknown type "${e.bundle}"${closest(e.bundle, onto)}`)
+     if (e.op === 'transform' && !e.into.startsWith('@prop:') && !(e.into in onto.types)) errors.push(`${where}: unknown type "${e.into}"${closest(e.into, onto)}`)
+     if ((e.op === 'addStatus' || e.op === 'removeStatus') && !(e.status in onto.statuses)) errors.push(`${where}: unknown status "${e.status}"`)
++    // a status that holds its bearer still must end, or the one at the keys can never act again
++    else if (e.op === 'addStatus' && onto.statuses[e.status]?.immobilize && !lasts(e.duration !== undefined ? e.duration : onto.statuses[e.status].duration))
++      errors.push(`${where}: "${e.status}" holds its bearer still and would never end: give the effect a duration (ticks, > 0)`)
+     if (e.op === 'vfx' && !onto.vfx.includes(e.fx)) errors.push(`${where}: unknown vfx "${e.fx}"`)
+     if (e.op === 'hurt' && e.element && !ctx.ontology.elements.includes(e.element)) errors.push(`${where}: unknown element "${e.element}"`)
+     if (e.op === 'goto' && !(e.hours > 0 && e.hours <= 12)) errors.push(`${where}: goto hours must be in (0, 12]`)
+@@ -1304,7 +1337,9 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+         const want = { type, on: ev.kind, hole: holeKey(res.hole.rule.id, res.hole.path), at: res.open?.path ?? [] }
+         const same = (r: Rule) => (!type || r.host!.type === type) && r.on === want.on && r.hole === want.hole && JSON.stringify(r.at ?? []) === JSON.stringify(want.at)
+         answer = rules.find(same)
+-        if (!answer) {
++        // a thing or a status alone changes nothing that happens: the event is answered by a rule
++        if (!answer && !rules.length) errors.push(`the patch has no rule: the triggering event (${want.on} on a ${type ?? 'thing'}) is still undefined; a type or status alone answers nothing, so add the rule that uses it`)
++        else if (!answer) {
+           const r = rules.length === 1 ? rules[0] : rules.find((x) => x.host!.type === type && x.on === want.on) ?? rules[0]
+           const where = `rule "${r.id}"`
+           if (type && r.host!.type !== type) errors.push(`${where}.host: the host of the triggering event is a ${type}, not a ${r.host!.type}`)
+@@ -1543,6 +1578,33 @@ export function closest(id: string, onto: Ontology, n = 4): string {
+   return found.length ? ` — the closest known types: ${found.join(', ')}` : ''
+ }
+ 
++/** A duration that runs out (ticks, > 0); none or 0 is for good (Engine.applyStatus). */
++const lasts = (d: unknown): boolean => typeof d === 'number' && d > 0
++
++/** What a new status must say: an overlay the world can draw (if any), what it is called (the things that have it show it), and an end if it holds one still. */
++export function newStatusProblems(st: StatusDef): string[] {
++  const out: string[] = []
++  if (st.immobilize && !lasts(st.duration)) out.push('a status that holds its bearer still lasts a while: duration (ticks, > 0), or it would never end')
++  if (st.overlay !== undefined && !(OVERLAYS as readonly string[]).includes(st.overlay)) out.push(`overlay "${st.overlay}" is not one the world can draw: one of ${OVERLAYS.join(', ')}`)
++  if (typeof st.name !== 'object' || !st.name?.en?.trim() || !st.name?.zh?.trim()) out.push('a new status says what it is called, as the things that have it show it: name {"en": "...", "zh": "..."}')
++  return out
++}
++
++/** The base rules that turn a thing into the type a prop of its own names, by the tags they key on (rules.ts). */
++const TURNS: { when: (id: string, tags: string[]) => boolean; prop: string; what: string; as: string }[] = [
++  { when: (_, tags) => tags.includes('plantable'), prop: 'cropType', what: 'a seed sown on farmland becomes the crop it names', as: 'carrot seeds become fixture/crop/carrot/sprout' },
++  { when: (_, tags) => tags.includes('cookable') && tags.includes('raw'), prop: 'cookedType', what: 'raw food cooked at a fire becomes what it names', as: 'raw fish becomes item/food/fish/cooked' },
++  { when: (_, tags) => tags.includes('empty-vessel'), prop: 'waterType', what: 'an empty vessel filled at water becomes the full one it names', as: 'the empty bucket becomes item/vessel/bucket/water' },
++  { when: (id, tags) => id.startsWith('item/material/') && tags.includes('ore'), prop: 'smelts', what: 'ore smelted in a lit forge becomes the bar it names', as: 'iron ore becomes item/material/iron_ingot' },
++  { when: (id, tags) => id.startsWith('item/vessel/') && (tags.includes('drinkable') || tags.some((t) => t.startsWith('liquid:'))), prop: 'emptyType', what: 'a vessel of something drunk or poured out leaves the vessel it names', as: 'the bucket of milk leaves item/vessel/bucket/empty' },
++]
++
++/** Is one type the same thing as another under another name: the same leaf or English name (either number), or the same Chinese name? */
++export function namesClash(t: TypeDef, o: TypeDef): boolean {
++  const leaf = (x: TypeDef) => x.id.split('/').at(-1)!
++  return o.id !== t.id && (nameKey(leaf(o)) === nameKey(leaf(t)) || (!!enName(t) && nameKey(enName(o)) === nameKey(enName(t))) || (!!zhName(t) && zhName(o) === zhName(t)))
++}
++
+ /**
+  * What is wrong with a type a patch introduces: it must be new, live under a type that exists
+  * (or another of the patch's own), have a lowercase snake_case id, an English and a Chinese
+@@ -1560,11 +1622,7 @@ export function newTypeProblems(t: TypeDef, onto: Ontology, patch: Patch): strin
+   if (segs.length > 2 && !(parent in onto.types) && !ownTypes.has(parent)) out.push(`its parent "${parent}" does not exist${closest(parent, onto)}`)
+   const name = t.name
+   if (!name || typeof name === 'string' || !name.en?.trim() || !name.zh?.trim()) out.push('a new type needs a name in both languages: {"en": "...", "zh": "..."}')
+-  const leaf = segs.at(-1)!
+-  // the same thing under another name: the same leaf or English name (either number), or the same Chinese name
+-  const same = Object.values(onto.types).find(
+-    (o) => o.id !== t.id && (nameKey(o.id.split('/').at(-1)!) === nameKey(leaf) || (!!enName(t) && nameKey(enName(o)) === nameKey(enName(t))) || (!!zhName(t) && zhName(o) === zhName(t))),
+-  )
++  const same = Object.values(onto.types).find((o) => namesClash(t, o))
+   if (same) out.push(`"${same.id}" already is this thing (same name): use it, or name what is different about the new one`)
+   if (t.art) out.push(...artProblems(t.art))
+   // what it is made of and how it breaks (world-model.md §8.3), read through what it inherits
+@@ -1581,6 +1639,32 @@ export function newTypeProblems(t: TypeDef, onto: Ontology, patch: Patch): strin
+     if (!m || typeof m.type !== 'string' || !(m.type in onto.types || ownTypes.has(m.type))) out.push(`makeup[${i}]: unknown type "${m?.type}"${m?.type ? closest(m.type, onto) : ''}`)
+     if (!(Number.isSafeInteger(m?.count) && m.count > 0)) out.push(`makeup[${i}].count: a positive safe integer`)
+   }
++  // a food is used by its tags (use/eat keys on edible, use/drink on drinkable), and item/food does not carry
++  // them: a dish made without the tag could not be eaten, and every new food would be asked how it is eaten
++  const nourishes = typeof r.props.food === 'number' && r.props.food > 0
++  if ((nourishes || t.id.startsWith('item/food/')) && !r.tags.includes('edible') && !r.tags.includes('drinkable'))
++    out.push('a food is eaten by the tag "edible" (a drink is drunk by "drinkable"): the world\'s food rules key on the tag, and item/food does not carry it, so add it to tags')
++  // eaten, a food is gone and fills by its food (the world's own each fill by theirs): one without would fill nothing
++  // what the world's rules turn a thing into by a tag it carries, it names (every one of the world's own does): one that
++  // names none would be told it happened (sown, cooked, filled, smelted, drunk) and stay as it was
++  for (const turn of TURNS) {
++    if (!turn.when(t.id, r.tags)) continue
++    const into = r.props[turn.prop]
++    if (!(typeof into === 'string' && (into in onto.types || ownTypes.has(into))))
++      out.push(`${turn.what}: props.${turn.prop}, a type the world has (as ${turn.as})${typeof into === 'string' ? closest(into, onto) : ''}`)
++  }
++  if (r.tags.includes('edible') && !nourishes) out.push('a food says how much it fills: props.food, a positive number (eating it restores hunger by that, and it is gone)')
++  // a thing worn goes on in its slot (the wear effect does nothing without one), and item/clothing and item/armor name none
++  if (r.tags.includes('wearable')) {
++    // the slots the world's own things are worn in (not one this patch makes up)
++    const known = new OntologyIndex({ ...onto, types: { ...onto.types } })
++    const slots = [...new Set(Object.keys(onto.types).map((id) => known.resolve(id).props.slot).filter((s): s is string => typeof s === 'string'))]
++    const slot = r.props.slot
++    if (typeof slot !== 'string' || !slots.includes(slot)) out.push(`a thing worn names where it is worn: props.slot, one of ${slots.join(', ')} (its parent names none)`)
++  }
++  // what is made at hand or at a station comes into the maker's hand, and only a portable thing leaves it (set down, put away)
++  if (t.station && !r.tags.includes('portable'))
++    out.push('a thing made at hand or at a station comes into the maker\'s hand and could never be set down: add the tag "portable" (as the world\'s bed and workbench have)')
+   return out
+ }
+ 
+diff --git a/packages/engine/src/ontology.ts b/packages/engine/src/ontology.ts
+index 414a5779..16060ed5 100644
+--- a/packages/engine/src/ontology.ts
++++ b/packages/engine/src/ontology.ts
+@@ -83,6 +83,20 @@ export class OntologyIndex {
+     this.data.statuses[def.id] = def
+   }
+ 
++  /** Forget a status registered at runtime (a learned status rolled back). */
++  removeStatus(id: string): void {
++    // the ontology's table of what statuses are, not any thing's statuses
++    const definitions = this.data.statuses
++    delete definitions[id]
++  }
++
++  /** Forget a type registered at runtime (a learned type rolled back). */
++  removeType(id: string): void {
++    delete this.data.types[id]
++    this.cache.clear()
++    this.biggest = undefined
++  }
++
+   hasType(id: string): boolean {
+     return id in this.data.types
+   }
+@@ -127,7 +141,10 @@ export class OntologyIndex {
+       chain.push(p)
+       for (const t of def.tags ?? []) tags.add(t)
+       Object.assign(props, def.props ?? {})
++      // a type that carries its own picture is drawn by it (the client's texture `art:<id>`), sprite named or not;
++      // an agent is drawn by its kind's animated sheet, which a 16x16 picture is not, so it keeps its kind's
+       if (def.sprite) sprite = def.sprite
++      else if (def.art && !p.startsWith('actor/')) sprite = `art:${p}`
+       if (def.solid !== undefined) solid = def.solid
+       if (def.footprint) footprint = def.footprint
+       if (def.reach) reach = def.reach
+diff --git a/packages/engine/src/people.ts b/packages/engine/src/people.ts
+index a57e4707..5f1ab280 100644
+--- a/packages/engine/src/people.ts
++++ b/packages/engine/src/people.ts
+@@ -22,13 +22,18 @@ export function scheduleFor(eng: Engine, e: Entity, cal: Calendar = eng.world.ca
+   if (o && o.until > eng.world.state.tick) return [{ from: 0, to: 24, map: o.map, x: o.x, y: o.y, activity: o.activity }]
+   const variants = e.npc?.person?.schedules
+   if (!variants?.length) return e.npc?.schedule ?? []
+-  const rank = (key: string): number => {
++  const one = (key: string): number => {
+     if (key.startsWith('fact:') && truthy(eng.world.fact(key.slice(5)))) return 90
+     if (key === cal.weather && (key === 'rain' || key === 'storm')) return 70
+     if (key === 'rain' && cal.weather === 'storm') return 65
+     if (key === 'default') return 1
+     return -1
+   }
++  // a variant may join conditions with '+' (a fact and the weather): all must hold, and the more it names, the more specific
++  const rank = (key: string): number => {
++    const parts = key.split('+').map(one)
++    return parts.some((r) => r < 0) ? -1 : Math.max(...parts) + (parts.length - 1) * 10
++  }
+   let best: ScheduleEntry[] | undefined
+   let score = 0
+   for (const v of variants) {
+@@ -64,6 +69,8 @@ export interface LineContext {
+   given?: Entity
+   /** false: the line is chosen for another's outcome (the story has them speak); their memory is left as it is */
+   record?: boolean
++  /** only a line on a fresh topic (the story's news), or none: what they tell when asked for news */
++  topicOnly?: boolean
+ }
+ 
+ export interface ChosenLine {
+@@ -94,6 +101,7 @@ export function chooseLine(eng: Engine, e: Entity, ctx: LineContext = {}): Chose
+     }
+     if (k.startsWith('given')) return -1
+     if (k.startsWith('topic:')) return w.topicFresh(k.slice(6), cal.day) ? 100 : -1
++    if (ctx.topicOnly) return -1
+     if (k.startsWith('fact:')) return truthy(w.fact(k.slice(5))) ? 95 : -1
+     if (k === 'greeting:first') return mem.talked === undefined ? 99 : -1
+     if (k === `weather:${cal.weather}`) return 55
+diff --git a/packages/engine/src/quests.ts b/packages/engine/src/quests.ts
+index 63ef3ac1..fdf025df 100644
+--- a/packages/engine/src/quests.ts
++++ b/packages/engine/src/quests.ts
+@@ -1029,7 +1029,7 @@ export class Quests {
+       // a map not loaded here yet: its middle, as the world's index knows it
+       const m = w.map(map) ?? this.eng.maps[map]
+       if (!m) continue
+-      const r = i < 0 ? undefined : w.map(map)?.regions?.[id.slice(i + 1)]
++      const r = i < 0 ? undefined : m.regions?.[id.slice(i + 1)]
+       out.push(r ? { map, x: r[0] + Math.floor(r[2] / 2), y: r[1] + Math.floor(r[3] / 2) } : { map, x: Math.floor(m.width / 2), y: Math.floor(m.height / 2) })
+     }
+     return out
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index 4f060a9a..3b58e2c3 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -469,6 +469,8 @@ export interface LibraryEntry {
+   ruleId?: string
+   rule?: Rule
+   type?: TypeDef
++  typeId?: string
++  statusId?: string
+   status?: StatusDef
+   at: string
+ }
+@@ -560,6 +562,24 @@ export class RuleLibrary {
+     this.log.push({ version: this.version, action: 'add', type: t, at: now })
+   }
+ 
++  /** Forget a learned type (rolled back with the patch that brought it). */
++  removeType(id: string, now = new Date().toISOString()): boolean {
++    if (!this.types.some((t) => t.id === id)) return false
++    this.types = this.types.filter((t) => t.id !== id)
++    this.version += 1
++    this.log.push({ version: this.version, action: 'remove', typeId: id, at: now })
++    return true
++  }
++
++  /** Forget a learned status (rolled back with the patch that brought it). */
++  removeStatus(id: string, now = new Date().toISOString()): boolean {
++    if (!this.statuses.some((s) => s.id === id)) return false
++    this.statuses = this.statuses.filter((s) => s.id !== id)
++    this.version += 1
++    this.log.push({ version: this.version, action: 'remove', statusId: id, at: now })
++    return true
++  }
++
+   addStatus(s: StatusDef, now = new Date().toISOString()): void {
+     this.statuses = this.statuses.filter((x) => x.id !== s.id).concat(s)
+     this.version += 1
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 78d6f9bb..3b8b6173 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -74,6 +74,8 @@ export interface TileSnap {
+   y: number
+   terrain?: string
+   statuses?: string[]
++  /** The overlay each of its statuses names, a learned one too (status → overlay). */
++  overlays?: Record<string, string>
+   /** The durability of what fills or makes up the cell, when it has lost some (a notched tree, a cracked rock). */
+   hp?: number
+   maxHp?: number
+@@ -425,7 +427,8 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+     const statuses = w.entitiesAt(map, x, y).filter((c) => w.isTerrain(c)).flatMap((c) => Object.keys(c.statuses ?? {}))
+     const top = w.cellTop(map, x, y)
+     const hurt = top && w.prop(top, 'maxHp') !== undefined && w.num(top, 'hp', w.num(top, 'maxHp')) < w.num(top, 'maxHp')
+-    tiles.push({ x, y, terrain: w.terrainAt(map, x, y), statuses: statuses.length ? statuses : undefined, ...(hurt && { hp: w.num(top!, 'hp'), maxHp: w.num(top!, 'maxHp') }) })
++    const overlays = Object.fromEntries(statuses.flatMap((s) => ((o) => (o ? [[s, o]] : []))(w.onto.status(s)?.overlay)))
++    tiles.push({ x, y, terrain: w.terrainAt(map, x, y), statuses: statuses.length ? statuses : undefined, ...(Object.keys(overlays).length && { overlays }), ...(hurt && { hp: w.num(top!, 'hp'), maxHp: w.num(top!, 'maxHp') }) })
+   }
+   const panel = opts.panel ? w.get(opts.panel) : undefined
+   const box = panel && w.hasStatus({ e: panel.id }, 'open') ? panel : undefined
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index de0aebf6..9d0a88ed 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -190,6 +190,11 @@ export class World {
+ 
+   // ---------------------------------------------------------------- indices
+ 
++  /** The static cell things asked for so far (the ground, the air above it): kept for their ids, never saved. */
++  staticThings(): IterableIterator<Entity> {
++    return this.statics.values()
++  }
++
+   reindex(): void {
+     this.onTile.clear()
+     this.onMap.clear()
+diff --git a/packages/modder/src/fixes.ts b/packages/modder/src/fixes.ts
+index e651ff7f..1ee46b65 100644
+--- a/packages/modder/src/fixes.ts
++++ b/packages/modder/src/fixes.ts
+@@ -3,9 +3,10 @@
+ // the latency bench, every malformed first answer had a correct rule inside the wrong wrapper.
+ // Each fix is recorded on the attempt, so the episode shows what was changed and why.
+ 
+-import { PRIMITIVES, selectByType, type Artifact, type Cond, type Effect, type Ontology, type Patch, type Rule, type Selector, type Tree } from '@lsw/engine'
++import { OntologyIndex, PRIMITIVES, selectByType, type Artifact, type Cond, type Effect, type Ontology, type Patch, type Rule, type Selector, type Tree } from '@lsw/engine'
+ 
+-const looksLikeRule = (x: Record<string, unknown>) => typeof x.on === 'string' && (!!x.tree || Array.isArray(x.do))
++// a rule's kind and place are the harness's now (design.md §5.16): one the model wrote without `on` is a rule by its id
++const looksLikeRule = (x: Record<string, unknown>) => (typeof x.on === 'string' || (typeof x.id === 'string' && x.id.startsWith('patch/'))) && (!!x.tree || Array.isArray(x.do))
+ 
+ /**
+  * Bring a draft into the Patch shape: a bare rule, a list of rules, or an artifact with the
+@@ -112,3 +113,68 @@ export function qualifyTerrains(patch: Patch, onto: Ontology): { patch: Patch; f
+   const artifacts = patch.artifacts.map((a) => (a.kind === 'rule' && a.rule ? { ...a, rule: { ...a.rule, host: sel(a.rule.host, a.rule.id), tree: tree(a.rule.tree, a.rule.id) } } : a))
+   return { patch: fixes.length ? { ...patch, artifacts } : patch, fixes }
+ }
++
++/**
++ * A new thing a rule makes by using something on a station (a workbench: a fixture tagged `station:<id>`)
++ * is that station's craft, and is listed in the crafting panel too (world-model.md §6.4): its type says
++ * so (`station`). The designer often leaves it out; the harness reads it off the branch that makes it.
++ */
++export function stationFromRules(patch: Patch, onto: Ontology): { patch: Patch; fixes: string[] } {
++  const made = stationsOf(patch, onto)
++  // made at hand or a station, it comes into the maker's hand and has to leave it: a fixture is carried (as the world's workbench is)
++  const fixes = [...made.fixes]
++  const artifacts = made.patch.artifacts.map((a) => {
++    if (a?.kind !== 'type' || !a.type?.id || !a.type.station) return a
++    if (new OntologyIndex({ ...onto, types: { ...onto.types, [a.type.id]: a.type } }).resolve(a.type.id).tags.includes('portable')) return a
++    fixes.push(`"${a.type.id}" is made into the maker's hand: portable, so the hand can set it down`)
++    return { ...a, type: { ...a.type, tags: [...(a.type.tags ?? []), 'portable'] } }
++  })
++  return fixes.length > made.fixes.length ? { patch: { ...made.patch, artifacts }, fixes } : made
++}
++
++function stationsOf(patch: Patch, onto: Ontology): { patch: Patch; fixes: string[] } {
++  const fixes: string[] = []
++  const open = new Map(patch.artifacts.flatMap((a) => (a.kind === 'type' && a.type?.id && (!a.type.station || !a.type.yields) ? [[a.type.id, a.type]] : [])))
++  if (!open.size) return { patch, fixes }
++  const stationOf = (c: Cond): string | undefined => {
++    if (!c || typeof c !== 'object' || !('is' in c) || c.is?.role !== 'target' || !c.is.sel?.type) return undefined
++    const tag = onto.types[c.is.sel.type]?.tags?.find((t) => t.startsWith('station:'))
++    const s = tag?.slice('station:'.length)
++    return s && s !== 'stall' ? s : undefined
++  }
++  const found = new Map<string, string>()
++  const counts = new Map<string, number>()
++  const walk = (t: Tree, path: Cond[]): void => {
++    if (!t || typeof t !== 'object') return
++    if ('if' in t) {
++      const c = t.if as Cond | null
++      const here = c && typeof c === 'object' && 'all' in c && Array.isArray(c.all) ? c.all : [c as Cond]
++      walk(t.then, [...path, ...here])
++      if (t.else !== undefined) walk(t.else, path)
++      return
++    }
++    if (!('do' in t) || !Array.isArray(t.do)) return
++    const station = path.map(stationOf).find(Boolean)
++    if (!station) return
++    for (const e of t.do) {
++      if (!e || typeof e !== 'object') continue
++      const id = e.op === 'spawn' ? e.type : e.op === 'transform' ? e.into : undefined
++      if (typeof id !== 'string' || !open.has(id) || found.has(id)) continue
++      found.set(id, station)
++      // what the rule makes at once, the recipe makes too (a bolt cut into two bandages)
++      const n = e.op === 'spawn' && typeof e.count === 'number' ? e.count : 1
++      if (n > 1) counts.set(id, n)
++    }
++  }
++  for (const a of patch.artifacts) if (a.kind === 'rule' && a.rule?.tree) walk(a.rule.tree, [])
++  if (!found.size) return { patch, fixes }
++  const artifacts = patch.artifacts.map((a) => {
++    if (a?.kind !== 'type' || !a.type?.id || !found.has(a.type.id)) return a
++    const station = a.type.station ? undefined : found.get(a.type.id)
++    const n = a.type.yields ? undefined : counts.get(a.type.id)
++    if (!station && !n) return a
++    fixes.push(`"${a.type.id}" is made at a ${found.get(a.type.id)}: it is that station's craft too${station ? ` (station "${station}")` : ''}${n ? `, ${n} at a time as the rule makes it (yields ${n})` : ''}`)
++    return { ...a, type: { ...a.type, ...(station && { station }), ...(n && { yields: n }) } }
++  })
++  return fixes.length ? { patch: { ...patch, artifacts }, fixes } : { patch, fixes }
++}
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index 3c849176..e65a4c77 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -17,6 +17,9 @@ import {
+   replay,
+   scenarioEvent,
+   validatePatch,
++  newStatusProblems,
++  newTypeProblems,
++  namesClash,
+   withTerrainTypes,
+   type ModRequest,
+   type ModSpec,
+@@ -39,6 +42,8 @@ export interface CommitResult {
+ export class WorldLibrary {
+   readonly lib: RuleLibrary
+   readonly log: PatchLogEntry[] = []
++  /** What the log rolled back (rules) or forgot (types), until a later patch brings it again: a client that still holds it does not bring it back in its workspace. */
++  private readonly gone = { rules: new Set<string>(), types: new Set<string>(), statuses: new Set<string>() }
+   /** The scene each live patch answered, by its first rule (for the audit sweep and the outer loop). */
+   readonly asked: { scenario: Scenario; rule: string }[] = []
+   private proofs = new Map<string, { tests: string[][]; result: ValidationResult }>()
+@@ -79,14 +84,33 @@ export class WorldLibrary {
+   }
+ 
+   /** The library a request is judged against: the shared one plus the client's own local patches. */
+-  workspace(ws?: ModWorkspace, without: string[] = []): RuleLibrary {
++  workspace(ws?: ModWorkspace, without: string[] = [], redefines?: Patch): RuleLibrary {
+     const lib = this.lib.clone()
+     for (const id of without) lib.remove(id)
++    // a revision may define again what the patches it replaces made (a jam that was not edible): the types
++    // and statuses it brings anew leave with the patches they came with, unless a patch that stays brought
++    // them too (what it only goes on using stays as it is)
++    const redefined = { types: new Set<string>(), statuses: new Set<string>() }
++    if (without.length && redefines) {
++      const replaced = (e: PatchLogEntry) => 'patch' in e && e.rules.length > 0 && e.rules.every((r) => without.includes(r))
++      const stays = (e: PatchLogEntry) => 'patch' in e && !replaced(e) && (e.rules.length === 0 || e.rules.some((r) => this.lib.rules.has(r)))
++      for (const kind of ['type', 'status'] as const) {
++        const kept = new Set(this.log.filter(stays).flatMap((e) => broughtBy(e, kind)))
++        const anew = new Set(broughtBy({ seq: 0, at: '', patch: redefines, rules: [] }, kind))
++        for (const id of new Set(this.log.filter(replaced).flatMap((e) => broughtBy(e, kind)))) {
++          if (kept.has(id) || !anew.has(id)) continue
++          if (kind === 'type') lib.removeType(id)
++          else lib.removeStatus(id)
++          redefined[kind === 'type' ? 'types' : 'statuses'].add(id)
++        }
++      }
++    }
+     const p = ws?.patches
+     if (!p) return lib
+-    for (const t of p.types ?? []) if (!lib.types.some((x) => x.id === t.id)) lib.types.push(t)
+-    for (const s of p.statuses ?? []) if (!lib.statuses.some((x) => x.id === s.id)) lib.statuses.push(s)
+-    for (const r of p.rules ?? []) if (r?.id && !lib.rules.has(r.id) && !without.includes(r.id) && r.source?.origin === 'patch') lib.add(r, r.source.at)
++    // (what the log forgot, or a revision defines again, a client's own copy does not bring back)
++    for (const t of p.types ?? []) if (!lib.types.some((x) => x.id === t.id) && !this.gone.types.has(t.id) && !redefined.types.has(t.id)) lib.types.push(t)
++    for (const s of p.statuses ?? []) if (!lib.statuses.some((x) => x.id === s.id) && !this.gone.statuses.has(s.id) && !redefined.statuses.has(s.id)) lib.statuses.push(s)
++    for (const r of p.rules ?? []) if (r?.id && !lib.rules.has(r.id) && !without.includes(r.id) && !this.gone.rules.has(r.id) && r.source?.origin === 'patch') lib.add(r, r.source.at)
+     return lib
+   }
+ 
+@@ -145,7 +169,7 @@ export class WorldLibrary {
+     const tests = rules.map((r) => (r.tests ?? []).map((t) => JSON.stringify(t)))
+     const proof = this.proofs.get(key)
+     if (proof && tests.every((ts, i) => ts.length === proof.tests[i].length && ts.every((t, j) => t === proof.tests[i][j]))) return structuredClone(proof.result)
+-    const lib = this.workspace(ws, replaces)
++    const lib = this.workspace(ws, replaces, patch)
+     if (proof && tests.every((ts, i) => proof.tests[i].every((t, j) => t === ts[j]))) {
+       const result = this.addedTests(patch, lib, proof)
+       if (result.ok) this.proofs.set(key, { tests, result: structuredClone(result) })
+@@ -282,7 +306,7 @@ export class WorldLibrary {
+     const out: { rules: string[]; reason: string }[] = []
+     const gone = new Set<number>()
+     for (const e of [...this.log]) {
+-      if ('remove' in e) continue
++      if (!('patch' in e)) continue
+       const live = e.rules.filter((id) => this.lib.rules.get(id)?.source?.origin === 'patch')
+       if (!live.length) continue
+       const req = e.scenario ? ({ scenario: e.scenario, origin: e.patch.trigger ?? 'player' } as ModRequest) : undefined
+@@ -290,7 +314,12 @@ export class WorldLibrary {
+       try {
+         // judged as it was taken: against what came before it and still holds (its own rules and
+         // the types it brought are not there yet; what came after was judged with it in place)
+-        res = this.fork((o) => o.seq < e.seq && !gone.has(o.seq)).validate(e.patch, req)
++        const before = this.fork((o) => o.seq < e.seq && !gone.has(o.seq))
++        // without what the library has forgotten since (its removal comes later in the log)
++        for (const t of [...before.lib.types]) if (!this.lib.types.some((x) => x.id === t.id)) before.lib.removeType(t.id)
++        for (const st of [...before.lib.statuses]) if (!this.lib.statuses.some((x) => x.id === st.id)) before.lib.removeStatus(st.id)
++        // a revision is judged in the place of what it replaced (it may define that patch's things again)
++        res = before.validate(e.patch, req, undefined, e.replaces ?? [])
+       } catch (err) {
+         res = { ok: false, errors: [(err as Error).message], warnings: [] }
+       }
+@@ -299,9 +328,63 @@ export class WorldLibrary {
+       for (const id of live) this.remove(id, now)
+       out.push({ rules: live, reason: res.errors[0] ?? 'no longer valid' })
+     }
++    // the types and statuses a rolled-back patch brought go with it, unless a patch that holds brought them too:
++    // left in the library, a later answer would make the thing the validator no longer takes (and no corrected
++    // one could be defined, its id being taken)
++    for (const kind of ['type', 'status'] as const) {
++      const kept = new Set(this.log.filter((e) => 'patch' in e && !gone.has(e.seq)).flatMap((e) => broughtBy(e, kind)))
++      for (const e of this.log.filter((x) => gone.has(x.seq)))
++        for (const id of broughtBy(e, kind)) {
++          if (kept.has(id)) continue
++          if (kind === 'type' && this.lib.types.some((t) => t.id === id)) this.removeType(id, now)
++          if (kind === 'status' && this.lib.statuses.some((t) => t.id === id)) this.removeStatus(id, now)
++        }
++    }
++    // and a learned type or status the checks no longer take, whatever brought it (a patch rolled back before
++    // this pass, a type-only patch): forgotten, and what makes it is judged again without it. A type is judged
++    // with the patch that brought it (its own rules count: a thing that breaks by a rule of its own)
++    let dropped = false
++    // in the order they were first brought (a revision's definition does not make a thing later)
++    const first = (id: string) => this.log.find((e) => 'patch' in e && broughtBy(e, 'type').includes(id))?.seq ?? Infinity
++    const learned = [...this.lib.types].sort((a, b) => first(a.id) - first(b.id))
++    for (const [i, t] of learned.entries()) {
++      // judged against the world and everything else learned, but of two by one name the later is the other name:
++      // a later one with its name is left out (what it is made of may well be learned after it was first brought)
++      const full = this.fullOntology()
++      delete full.types[t.id]
++      for (const later of learned.slice(i + 1)) if (namesClash(t, later)) delete full.types[later.id]
++      const from = [...this.log].reverse().find((e) => 'patch' in e && !gone.has(e.seq) && broughtBy(e, 'type').includes(t.id))
++      // the patch's own types count as far as the library still has them (a kind of a forgotten thing has no parent)
++      const own = (a: Patch['artifacts'][number]) => a?.kind !== 'type' || a.type?.id === t.id || this.lib.types.some((x) => x.id === a.type?.id)
++      const patch = from && 'patch' in from ? { ...from.patch, artifacts: from.patch.artifacts.filter(own) } : { artifacts: [{ kind: 'type' as const, type: t }] }
++      if (newTypeProblems(t, full, patch).length) {
++        this.removeType(t.id, now)
++        dropped = true
++      }
++    }
++    for (const st of [...this.lib.statuses]) {
++      if (st.id in this.ontology.statuses || !newStatusProblems(st).length) continue
++      this.removeStatus(st.id, now)
++      dropped = true
++    }
++    if (dropped) out.push(...this.prune(now))
+     return out
+   }
+ 
++  /** Forget a learned status (the log keeps both its addition and its removal). */
++  removeStatus(id: string, now = new Date()): void {
++    const entry: PatchLogEntry = { seq: this.seq + 1, at: now.toISOString(), removeStatus: id }
++    this.apply(entry)
++    this.persist(entry)
++  }
++
++  /** Forget a learned type (the log keeps both its addition and its removal). */
++  removeType(id: string, now = new Date()): void {
++    const entry: PatchLogEntry = { seq: this.seq + 1, at: now.toISOString(), removeType: id }
++    this.apply(entry)
++    this.persist(entry)
++  }
++
+   /** Roll a patch rule back (the log keeps both the addition and the removal). */
+   remove(ruleId: string, now = new Date()): boolean {
+     if (this.lib.rules.get(ruleId)?.source?.origin !== 'patch') return false
+@@ -313,14 +396,26 @@ export class WorldLibrary {
+ 
+   private apply(e: PatchLogEntry): void {
+     this.log.push(e)
++    if ('removeType' in e) {
++      this.lib.removeType(e.removeType, e.at)
++      this.gone.types.add(e.removeType)
++      return
++    }
++    if ('removeStatus' in e) {
++      this.lib.removeStatus(e.removeStatus, e.at)
++      this.gone.statuses.add(e.removeStatus)
++      return
++    }
+     if ('remove' in e) {
+       this.lib.remove(e.remove, e.at)
++      this.gone.rules.add(e.remove)
+       for (let i = this.asked.length - 1; i >= 0; i--) if (this.asked[i].rule === e.remove) this.asked.splice(i, 1)
+       return
+     }
+     for (const a of e.patch.artifacts) {
+-      if (a.kind === 'type') this.lib.addType(a.type, e.at)
+-      if (a.kind === 'status') this.lib.addStatus(a.status, e.at)
++      if (a.kind === 'type') (this.lib.addType(a.type, e.at), this.gone.types.delete(a.type.id))
++      if (a.kind === 'rule') this.gone.rules.delete(a.rule.id)
++      if (a.kind === 'status') (this.lib.addStatus(a.status, e.at), this.gone.statuses.delete(a.status.id))
+     }
+     for (const a of e.patch.artifacts) {
+       if (a.kind !== 'rule') continue
+@@ -343,3 +438,10 @@ function firstTestScenario(p: Patch): Scenario | undefined {
+   for (const a of p.artifacts) if (a.kind === 'rule' && a.rule.tests?.length) return a.rule.tests[0].given
+   return undefined
+ }
++
++/** The ids of the types (or statuses) a log entry's patch brought. */
++function broughtBy(e: PatchLogEntry, kind: 'type' | 'status'): string[] {
++  if (!('patch' in e)) return []
++  return e.patch.artifacts.flatMap((a) => (kind === 'type' && a.kind === 'type' && a.type?.id ? [a.type.id] : kind === 'status' && a.kind === 'status' && a.status?.id ? [a.status.id] : []))
++}
++
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index ac77034a..3b340bc1 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -14,10 +14,10 @@
+ // Two profiles of one harness (state.ts): LIVE while a player waits, OFFLINE for everything
+ // nobody waits on — curriculum, a failed live request worked again, a revision after review.
+ 
+-import { artProblems, buildModSpec, closestTypes, holeKey, patchKey, type ModProgress, type ModRequest, type ModWorkspace, type Patch, type PixelArt, type ResolveBody, type ResolveReply, type TypeDef } from '@lsw/engine'
++import { artProblems, buildModSpec, closestTypes, holeKey, isDo, isHole, leaves, patchKey, type ModProgress, type Ontology, type ModRequest, type ModWorkspace, type Patch, type PixelArt, type ResolveBody, type ResolveReply, type TypeDef } from '@lsw/engine'
+ import { briefOf, relatedRules } from './brief.ts'
+ import { changesNothing, deriveTests } from './derive.ts'
+-import { normalizePatch, placePatch, qualifyTerrains } from './fixes.ts'
++import { normalizePatch, placePatch, qualifyTerrains, stationFromRules } from './fixes.ts'
+ import type { WorldLibrary } from './library.ts'
+ import { Meter, parseJson, reflectAgent, runAgent, type AgentTask, type ChatMessage, type ChatOptions, type Model, type TaskSource } from '@lsw/agent'
+ import { materializeWorld } from './repo.ts'
+@@ -217,6 +217,11 @@ export class Modder {
+     }
+     const base = this.opts.library.answeredByBase(req)
+     if (base) return { patch: null, outcome: 'failed', diagnostics: [`answered by the base rule "${base}" here: the client's base rules are older than the service's`] }
++    // the thing asked about is a kind only the asking client knows (its own patch, or one its save kept after the
++    // library forgot it): an answer hosted on it could never be shared (the library refuses its host), so none is designed
++    const host = req.event.host?.type
++    if (host && body.workspace?.patches?.types?.some((t) => t?.id === host) && !(host in this.opts.library.fullOntology().types))
++      return { patch: null, outcome: 'failed', diagnostics: [`"${host}" is known only to this client (a kind of its own, or one its save kept): no answer for it can be shared`] }
+     if (!this.opts.model) return { patch: null, outcome: 'unavailable' }
+     // the backend said it is out (of quota, or signed out): no calls until the pause is over
+     const why = this.down()
+@@ -346,6 +351,7 @@ export class Modder {
+     let reviews = 0
+     let phase: Attempt['phase'] = 'design'
+     let reviewed: Patch | undefined // a valid draft a reviewer sent back: shipped if the revision never validates
++    let lastRaw = '' // the last answer, kept for an attempt the program failed on before it was recorded
+     const retry = (content: string, next: Attempt['phase']) => {
+       messages.push({ role: 'user', content })
+       phase = next
+@@ -353,6 +359,7 @@ export class Modder {
+     try {
+       for (;;) {
+         const answer = await this.converse(model, messages, tools, h, ep, stage === 'local' ? undefined : SLOW_MS)
++        lastRaw = answer
+         let bracketsRepaired = false
+         const parsed = parseJson(answer, () => (bracketsRepaired = true))
+         const ask = router ? routeOf(parsed) : undefined
+@@ -386,7 +393,7 @@ export class Modder {
+           stage = 'create'
+           ep.route!.push('create')
+           creations = ask.create
+-          at({ stage: 'create', creating: creations.map((c) => c.name) })
++          at({ stage: 'create', creating: creations.map((c) => shownName(c.name)) })
+           ep.attempts.push({ phase, errors: [], warnings: [], raw: answer.slice(0, 2000) })
+           retry(createUser(creations, Object.keys(ctx.ontology.materials ?? {})), 'create')
+           continue
+@@ -410,6 +417,8 @@ export class Modder {
+         let patch: Patch = { ...draft, author: 'modder' }
+         const qualified = qualifyTerrains(patch, ctx.ontology)
+         if (qualified.fixes.length) ((patch = qualified.patch), fixes.push(...qualified.fixes))
++        const crafted = stationFromRules(patch, ctx.ontology)
++        if (crafted.fixes.length) ((patch = crafted.patch), fixes.push(...crafted.fixes))
+         // the rule's place is the request's, never the model's (design.md §5.16)
+         const put = placePatch(patch, req, { ontology: ctx.ontology, library: lib })
+         patch = put.patch
+@@ -443,6 +452,18 @@ export class Modder {
+             ep.patch = meanwhile.patch
+             break
+           }
++          // the draft makes a thing the world has no type for (a spawn or a transform into an unknown id): a
++          // creation, not a slip to repair; told only "unknown type", the designer swaps in something known
++          // and learns never to create
++          const missing = router && stage !== 'create' ? unknownMade(patch, ctx.ontology) : []
++          if (missing.length) {
++            stage = 'create'
++            ep.route!.push('create')
++            creations = missing
++            at({ stage: 'create', creating: creations.map((c) => shownName(c.name)) })
++            retry(createUser(creations, Object.keys(ctx.ontology.materials ?? {})), 'create')
++            continue
++          }
+           if (repairs++ >= h.repair.maxRounds) break
+           retry(repairUser(res.errors, res.warnings), 'repair')
+           continue
+@@ -482,6 +503,10 @@ export class Modder {
+       if (ep.outcome === 'failed' && reviewed && this.commit(ep, reviewed, req, replaces)) ep.error = 'the revision never validated; shipped the reviewed draft'
+     } catch (err) {
+       ep.error = (err as Error).message
++      // the program's own failure (a stack overflow, a crash in a fix): where it came from, kept with the episode
++      const stack = (err as Error).stack?.split('\n').slice(1, 12).map((l) => l.trim()).join('\n')
++      if (stack) ep.stack = stack
++      if (lastRaw && !ep.attempts.some((x) => x.raw === lastRaw.slice(0, 2000))) ep.attempts.push({ phase, errors: [`the harness failed on this answer: ${(err as Error).message}`], warnings: [], raw: lastRaw.slice(0, 4000) })
+       if (reviewed && ep.outcome === 'failed' && this.commit(ep, reviewed, req, replaces)) ep.error += '; shipped the reviewed draft'
+     }
+ 
+@@ -531,7 +556,7 @@ export class Modder {
+       const collected = repo.collect()
+       const problems = collected.problems
+       // the rule's place is the request's, as the library is now (design.md §5.16)
+-      const patch = collected.patch ? placePatch(collected.patch, req, { ontology: library.fullOntology(lib), library: lib }).patch : collected.patch
++      const patch = collected.patch ? placePatch(stationFromRules(collected.patch, library.fullOntology(lib)).patch, req, { ontology: library.fullOntology(lib), library: lib }).patch : collected.patch
+       ep.patch = undefined
+       // the auditor, before shipping: a patch it breaks in the sandbox is not committed (nor one it
+       // could not audit because the backend went out)
+@@ -648,7 +673,8 @@ export class Modder {
+       }
+       const why = creations.find((c) => c.id === a.type.id)?.why ?? `a new kind of ${a.type.id.split('/').slice(-2, -1)[0] ?? 'thing'}`
+       const art = await this.draw(model, a.type, why)
+-      artifacts.push(art ? { ...a, type: { ...a.type, art, sprite: `art:${a.type.id}` } } : a)
++      // drawn by its picture; an agent keeps its kind's animated sheet (the picture is kept with it)
++      artifacts.push(art ? { ...a, type: { ...a.type, art, ...(!a.type.id.startsWith('actor/') && { sprite: `art:${a.type.id}` }) } } : a)
+     }
+     return { ...patch, artifacts }
+   }
+@@ -810,9 +836,41 @@ function unreadable(answer: string): string {
+   }
+ }
+ 
++/** A creation's name as the waiting player reads it: one named only in English (from its id) is so in Chinese too. */
++const shownName = (n: { en: string; zh: string }) => ({ en: n.en, zh: n.zh || n.en })
++
+ /** Finding and creating take longer than a design (a long catalogue, a picture): their calls may. */
+ const SLOW_MS = 60_000
+ 
++/**
++ * The things a draft makes that the world has no type for and the patch does not define: spawned, or
++ * transformed into, under a parent the world has (a new kind of ground is never made). Named from the id;
++ * the create prompt names them properly.
++ */
++export function unknownMade(patch: Patch, onto: Ontology): Creation[] {
++  const own = new Set(patch.artifacts.flatMap((a) => (a.kind === 'type' ? [a.type.id] : [])))
++  const ids = new Set<string>()
++  for (const a of patch.artifacts) {
++    if (a.kind !== 'rule' || !a.rule?.tree) continue
++    for (const l of leaves(a.rule.tree)) {
++      // a malformed draft (effects not a list, a null among them) is the validator's to name, not a crash here
++      const effects = isDo(l) ? l.do : isHole(l) ? l.default : undefined
++      for (const e of Array.isArray(effects) ? effects : []) {
++        if (!e || typeof e !== 'object') continue
++        const id = e.op === 'spawn' ? e.type : e.op === 'transform' ? e.into : undefined
++        if (typeof id !== 'string' || id in onto.types || own.has(id) || id.startsWith('tile/') || id.startsWith('@')) continue
++        const segs = id.split('/')
++        // a slip of a known id (item/food/berry for berries) is the repair's to point out, not a creation
++        const most = segs.at(-1)!.length >= 6 ? 2 : 1
++        const slip = Object.keys(onto.types).some((k) => k.startsWith(segs.slice(0, -1).join('/') + '/') && editDistance(k, id) <= most)
++        if (segs.length > 2 && segs.slice(0, -1).join('/') in onto.types && !slip) ids.add(id)
++      }
++    }
++  }
++  const title = (s: string) => s.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
++  return [...ids].map((id) => ({ id, name: { en: title(id.split('/').at(-1)!), zh: '' } }))
++}
++
+ /** The router's two answers besides a patch: things needed beyond the request, or things to create. */
+ function routeOf(j: unknown): { need?: Need[]; create?: Creation[] } | undefined {
+   if (!j || typeof j !== 'object' || 'patch' in j) return undefined
+@@ -833,3 +891,16 @@ function routeOf(j: unknown): { need?: Need[]; create?: Creation[] } | undefined
+ export function laneOf(req: ModRequest): string {
+   return patchKey(req.event.host?.type ?? '-', req.event.kind, holeKey(req.hole.rule, req.hole.path))
+ }
++
++/** How many single-character edits turn one id into the other (small ids only: a slip, not a resemblance). */
++function editDistance(a: string, b: string): number {
++  if (Math.abs(a.length - b.length) > 2) return 3
++  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
++  for (let i = 1; i <= a.length; i++) {
++    const row = [i]
++    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
++    prev = row
++  }
++  return prev[b.length]
++}
++
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index 3f2c1e76..e1c963ce 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -82,7 +82,7 @@ export function designUser(req: ModRequest, recall: Recall, brief?: string, adde
+   if (added && (added.types.length || added.statuses.length)) {
+     out.push('', '# Types and statuses added by patches (beyond the ModSpec; use them like any other)')
+     for (const t of added.types) out.push(`- type ${JSON.stringify({ id: t.id, tags: t.tags ?? [], name: t.name })}`)
+-    for (const s of added.statuses) out.push(`- status ${JSON.stringify({ id: s.id, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })}`)
++    for (const s of added.statuses) out.push(`- status ${JSON.stringify({ id: s.id, name: s.name, duration: s.duration, immobilize: s.immobilize, moveDelay: s.moveDelay, clears: s.clears })}`)
+   }
+   out.push('', tools ? '# Your skills (read one with read_skill)' : '# Your skills')
+   out.push(...(recall.skills.length ? recall.skills.map((s) => `- ${s.name}: ${s.description} (used ${s.uses}×, ${s.accepted} accepted)`) : ['(none yet)']))
+@@ -303,14 +303,15 @@ export function findUser(needs: Need[], candidates: Map<string, string[]>, catal
+ export function createUser(creations: Creation[], materials: string[] = []): string {
+   return [
+     '# Create',
+-    `The world is making ${creations.length === 1 ? 'a new thing' : 'new things'}: ${creations.map((c) => `${c.id} (${c.name.en} / ${c.name.zh})`).join(', ')}.`,
++    `The world is making ${creations.length === 1 ? 'a new thing' : 'new things'}: ${creations.map((c) => `${c.id} (${[c.name.en, c.name.zh].filter(Boolean).join(' / ')})`).join(', ')}.`,
+     'Write the patch with, for each, a type artifact beside your rule(s):',
+-    '{"kind": "type", "type": {"id": "<parent>/<snake_case>", "name": {"en": "...", "zh": "..."}, "tags": ["only what it adds to its parent"], "props": {"material": "<one of the materials>"}, "makeup": [{"type": "<a type the world has>", "count": 1}], "station": "hands | workbench (optional)"}}',
+-    '- The parent must exist; the new type inherits its tags and its rules, so choose the parent whose behaviour fits (an ingot under item/material, a dish under item/food).',
++    '{"kind": "type", "type": {"id": "<parent>/<snake_case>", "name": {"en": "...", "zh": "..."}, "tags": ["what the world uses it by"], "props": {"material": "<one of the materials>"}, "makeup": [{"type": "<a type the world has>", "count": 1}], "station": "hands | workbench (optional)"}}',
++    '- The parent must exist; the new type inherits its rules and the few tags its parent has, so choose the parent whose behaviour fits (an ingot under item/material, a dish under item/food).',
++    '- tags: the world uses a thing by its tags, and a parent carries few of them (item/food has only portable and food): a food that can be eaten has "edible" (and props.food, how much it fills), a drink "drinkable", something that binds "fiber"; give the ones it is used by, as the things beside it have them. A tag some rule turns it by names what it becomes: a "plantable" seed props.cropType, raw "cookable" food props.cookedType, an "empty-vessel" props.waterType, an "ore" props.smelts, a drink in a vessel props.emptyType. Made at hand or a station, a fixture is "portable". Something worn (under item/clothing or item/armor) names where in props.slot (head, body, shoulders, waist, feet, hands, ring, neck, ear, arm).',
+     '- Its name is what a player would call it, in both languages; it must not be another name for a thing the world has.',
+     `- props.material: what it is made of, one of: ${materials.join(', ') || '(see the ModSpec)'}.`,
+     '- makeup: the things it is made of, by type and count (an iron ingot: one iron ore); it is also what it leaves when broken, so it takes no more than the outcome took to make it.',
+-    '- station (optional): "hands" or "workbench" when a player could also make it there from its makeup; leave it out when only your rule makes it (smelting in a forge).',
++    '- station (optional): where a player could also make it from its makeup, listed in the crafting panel: "workbench" when your rule makes it by using its makeup on a workbench, "hands" when its makeup alone makes it with no tool or place; leave it out when only your rule makes it somewhere else (smelting in a forge, cooking in a cauldron).',
+     '- A new kind of ground (tile/...) cannot be made; make a thing that lies on the cell instead.',
+     '- Do not draw it: an artist draws its icon next.',
+     'Answer with ONLY the JSON object {"patch": {"artifacts": [...]}, "summary": "..."}.',
+diff --git a/packages/tools/src/demo/garden.ts b/packages/tools/src/demo/garden.ts
+index 04885158..783baca6 100644
+--- a/packages/tools/src/demo/garden.ts
++++ b/packages/tools/src/demo/garden.ts
+@@ -5,12 +5,30 @@ import { MapBuilder, type ItemSpec } from './builder.ts'
+ 
+ export const GARDEN = FIRSTLIGHT.garden
+ 
++/** Terrains drawn as trees: their canopies (up to 48px, the big ones) reach two rows up and a column to each side. */
++export const CANOPIES = new Set(['tree', 'tree_autumn', 'tree_blossom', 'pine', 'pine_snow', 'charred_tree'])
++
++/** The cells from which a canopy would reach over a rect: beside it and the two rows south of it, a column wider on each side. */
++function reaching(x0: number, y0: number, w: number, h: number): [number, number][] {
++  const out: [number, number][] = []
++  const inside = (x: number, y: number) => x >= x0 && x < x0 + w && y < y0 + h
++  for (let y = y0; y < y0 + h + 2; y++) for (let x = x0 - 1; x <= x0 + w; x++) if (!inside(x, y)) out.push([x, y])
++  return out
++}
++
++/** The cells from which a canopy would hide a plot or the supplies crate. */
++export function reachingPlots(): [number, number][] {
++  return [...reaching(GARDEN.x, GARDEN.y, GARDEN.width, GARDEN.height), ...reaching(...GARDEN.supplies, 1, 1)]
++}
++
+ export function plantGarden(m: MapBuilder): void {
+   // Scattered cosmetic grass must not occupy a sowing plot.
+   m.entities = m.entities.filter((e) => !(['fixture/nature/tuft', 'fixture/nature/flowers', 'fixture/nature/leaves'].includes(e.type) && e.place.on === 'tile'
+     && e.place.x >= GARDEN.x && e.place.x < GARDEN.x + GARDEN.width
+     && e.place.y >= GARDEN.y && e.place.y < GARDEN.y + GARDEN.height))
+   m.rect(GARDEN.x, GARDEN.y, GARDEN.width, GARDEN.height, 'farmland')
++  // A tree beside or just south of the garden would hide a plot (or the supplies crate) under its canopy, and the pointer there meets the tree.
++  for (const [x, y] of reachingPlots()) if (CANOPIES.has(m.get(x, y))) m.set(x, y, 'grass')
+   GARDEN_CROPS.forEach((c, column) => {
+     CROP_STAGES.forEach((stage, row) => m.fixture(`fixture/crop/${c.id}/${stage}`,
+       GARDEN.x + column, GARDEN.y + row, { id: `ford.garden.${c.id}.${stage}` }))
+diff --git a/packages/tools/src/demo/people/tobin.ts b/packages/tools/src/demo/people/tobin.ts
+index 2a9d7cb1..2f360e4c 100644
+--- a/packages/tools/src/demo/people/tobin.ts
++++ b/packages/tools/src/demo/people/tobin.ts
+@@ -35,6 +35,19 @@ export const tobin: PersonDef = {
+       [22, 6, 'meadow:cart.bed', 'sleep'],
+       [6, 22, 'meadow:market.shelter', 'wait out the storm'],
+     ],
++    // the Firstlight taken: he sits by the cold pit and does not strike a flint in it (chapter-1.md: the altar stays
++    // cold unless the pilgrim lights it; a fire he needed lit, he would light again)
++    'fact:ch1.flame_stolen': [
++      [22, 6, 'meadow:cart.bed', 'sleep'],
++      [6, 9, 'meadow:cart', 'mind the cart', CART],
++      [9, 11, 'meadow:square.well', 'fetch water'],
++      [11, 19, 'meadow:cart', 'mind the cart', CART],
++      [19, 22, 'meadow:square.warm', 'sit by the cold fire'],
++    ],
++    'fact:ch1.flame_stolen+storm': [
++      [22, 6, 'meadow:cart.bed', 'sleep'],
++      [6, 22, 'meadow:market.shelter', 'wait out the storm'],
++    ],
+   },
+   lines: [
+     // the news the story spreads (its topics), said once while fresh
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 4bfdc1d6..8cdfc928 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -689,7 +689,7 @@ export function buildFord(): FordWorld {
+     else if (e.type.startsWith('fixture/')) fixtures++
+     else if (e.type.startsWith('actor/creature')) creatures++
+   }
+-  const metaOf = (b: MapBuilder, c: RawChunk): MapMeta => ({ id: b.id, name: b.name, kind: b.kind, region: b.region, width: b.w, height: b.h, portals: b.portals, npcs: npcs.filter((n) => n.place.on === 'tile' && n.place.map === b.id).length, items: c.entities.filter((e) => e.type.startsWith('item/')).length, at: at.get(b.id) })
++  const metaOf = (b: MapBuilder, c: RawChunk): MapMeta => ({ id: b.id, name: b.name, kind: b.kind, region: b.region, width: b.w, height: b.h, portals: b.portals, npcs: npcs.filter((n) => n.place.on === 'tile' && n.place.map === b.id).length, items: c.entities.filter((e) => e.type.startsWith('item/')).length, at: at.get(b.id), ...(Object.keys(b.regions).length && { regions: b.regions }) })
+   // the story's one script (world-model.md §6.12): the tutorial's beats, then the scenes
+   const steps = [...PROLOGUE_BEATS, ...FIRSTLIGHT_BEATS, ...scenes, ...CHAPTER1_STORY, ...CHAPTER1_SCENES, ...HAVEN_STORY, ...QUEST_SCENES]
+   const index: WorldIndex = {
+diff --git a/packages/tools/src/eval-objects.ts b/packages/tools/src/eval-objects.ts
+index 968aef0b..317aefd8 100644
+--- a/packages/tools/src/eval-objects.ts
++++ b/packages/tools/src/eval-objects.ts
+@@ -83,7 +83,7 @@ interface Result {
+   cost?: number
+   s: number
+   rules: { id: string; doc?: string }[]
+-  types: { id: string; name: unknown; tags?: string[]; material?: unknown; makeup?: unknown }[]
++  types: { id: string; name: unknown; tags?: string[]; material?: unknown; makeup?: unknown; station?: string }[]
+   pictures: string[]
+ }
+ const results: Result[] = []
+@@ -146,7 +146,7 @@ for (const c of cases) {
+   const cost = eps.reduce((a, e) => a + (e.usage.cost ?? 0), 0)
+   const calls = eps.reduce((a, e) => a + e.usage.calls, 0)
+   const pictures = types.filter((t) => t.art).map((t) => picture(t.id, t.art!))
+-  const r: Result = { case: c.name, kind: c.find ? 'find' : 'create', pass, why, holes, routes: eps.map((e) => e.route ?? []), needed: eps.flatMap((e) => e.needed ?? []), calls, cost, s: (Date.now() - t0) / 1000, rules: rules.map((x) => ({ id: x.id, doc: x.doc })), types: types.map((t) => ({ id: t.id, name: t.name, tags: t.tags, material: t.props?.material, makeup: t.makeup })), pictures }
++  const r: Result = { case: c.name, kind: c.find ? 'find' : 'create', pass, why, holes, routes: eps.map((e) => e.route ?? []), needed: eps.flatMap((e) => e.needed ?? []), calls, cost, s: (Date.now() - t0) / 1000, rules: rules.map((x) => ({ id: x.id, doc: x.doc })), types: types.map((t) => ({ id: t.id, name: t.name, tags: t.tags, material: t.props?.material, makeup: t.makeup, station: t.station })), pictures }
+   results.push(r)
+   console.log(`  ${pass ? 'PASS' : 'FAIL'} — ${why}`)
+   console.log(`  holes: ${holes}`)

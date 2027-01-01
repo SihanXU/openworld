@@ -1,0 +1,399 @@
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 90e4d3ea..a3803ee5 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -75,6 +75,8 @@ export class WorldScene extends Phaser.Scene {
+   private base?: MapData
+   private overrides = new Map<string, string>() // "x,y" -> terrain
+   private statics: Phaser.GameObjects.GameObject[] = []
++  /** The durability bars over struck cells. */
++  private tileBars?: Phaser.GameObjects.Graphics
+   private objects = new Map<string, Phaser.GameObjects.Image>() // terrain objects by "x,y"
+   private views = new Map<string, EView>()
+   private tileFx = new Map<string, { sprites: Phaser.GameObjects.GameObject[]; sig: string }>()
+@@ -212,6 +214,7 @@ export class WorldScene extends Phaser.Scene {
+       }
+     for (const s of map.stamps ?? []) this.stamp(s.key, s.x, s.y)
+     for (const r of map.rooms ?? []) this.roomFrame(r.style, r.x, r.y, r.w, r.h)
++    this.drawHeights(map)
+     this.fitBounds()
+     this.playMusic(map.music)
+     this.hooks.onMap?.(map)
+@@ -470,6 +473,49 @@ export class WorldScene extends Phaser.Scene {
+       this.tileFx.set(k, { sprites, sig })
+     }
+     for (const [k, v] of this.tileFx) if (!statusNow.has(k)) (v.sprites.forEach((s) => s.destroy()), this.tileFx.delete(k))
++    // what a struck tree or rock has left: a small bar over its cell
++    this.tileBars ??= this.add.graphics().setDepth(1e7)
++    this.tileBars.clear()
++    for (const t of f.tiles) {
++      if (t.hp === undefined || !t.maxHp) continue
++      const w = 12
++      const bx = t.x * T + (T - w) / 2
++      const by = t.y * T - 4
++      this.tileBars.fillStyle(0x000000, 0.6).fillRect(bx, by, w, 2)
++      this.tileBars.fillStyle(0xd8b060, 1).fillRect(bx, by, Math.max(1, (w * t.hp) / t.maxHp), 2)
++    }
++  }
++
++  /**
++   * The ground's height (world-model.md §5.2): higher ground a little lighter, a cliff where it
++   * drops a level or more (a dark lip on every side, a rock face and its shadow below it), and a
++   * ramp's steps. Heights are half levels.
++   */
++  private drawHeights(map: MapData): void {
++    const hs = map.heights
++    if (!hs?.some((h) => h)) return
++    const g = this.add.graphics().setDepth(-90)
++    this.statics.push(g)
++    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= map.width || y >= map.height ? undefined : hs[y * map.width + x] ?? 0)
++    for (let y = 0; y < map.height; y++)
++      for (let x = 0; x < map.width; x++) {
++        const h = at(x, y)!
++        if (h >= 2) g.fillStyle(0xffffff, Math.min(0.12, 0.03 * Math.floor(h / 2))).fillRect(x * T, y * T, T, T)
++        // a ramp: the steps across it
++        if (h % 2) for (let i = 3; i < T; i += 5) g.fillStyle(0x000000, 0.12).fillRect(x * T + 1, y * T + i, T - 2, 1)
++        const drop = (dx: number, dy: number) => h - (at(x + dx, y + dy) ?? h) >= 2
++        g.fillStyle(0x2a2018, 0.55)
++        if (drop(0, -1)) g.fillRect(x * T, y * T, T, 1)
++        if (drop(-1, 0)) g.fillRect(x * T, y * T, 1, T)
++        if (drop(1, 0)) g.fillRect((x + 1) * T - 1, y * T, 1, T)
++        if (drop(0, 1)) {
++          // the face of the cliff, on the ground below it, and its shadow
++          g.fillStyle(0x6b5a48, 0.85).fillRect(x * T, (y + 1) * T, T, 5)
++          for (let i = 2; i < T; i += 4) g.fillStyle(0x4a3c30, 0.9).fillRect(x * T + i, (y + 1) * T, 1, 5)
++          g.fillStyle(0x000000, 0.22).fillRect(x * T, (y + 1) * T + 5, T, 3)
++          g.fillStyle(0xfff2d8, 0.35).fillRect(x * T, (y + 1) * T - 1, T, 1)
++        }
++      }
+   }
+ 
+   private overlaySprite(name: string, x: number, y: number): Phaser.GameObjects.Sprite | undefined {
+@@ -674,11 +720,12 @@ export class WorldScene extends Phaser.Scene {
+     if (!lit && v.glow) (v.glow.destroy(), (v.glow = undefined))
+     // hp bar
+     v.hp.clear()
+-    if (e.tags.includes('agent') && !e.boss && e.maxHp && e.hp !== undefined && (e.hp < e.maxHp || e.hostile) && e.id !== this.playerId) {
++    // a body's health, or what a thing has left of its durability once struck (world-model.md §6.3)
++    if (!e.boss && e.maxHp && e.hp !== undefined && (e.hp < e.maxHp || (e.tags.includes('agent') && e.hostile)) && e.id !== this.playerId) {
+       const w = 14
+       const top2 = -v.body.displayHeight - 3
+       v.hp.fillStyle(0x000000, 0.6).fillRect(-w / 2, top2, w, 2)
+-      v.hp.fillStyle(e.hostile ? 0xe04848 : 0x6ad06a, 1).fillRect(-w / 2, top2, Math.max(1, (w * e.hp) / e.maxHp), 2)
++      v.hp.fillStyle(e.hostile ? 0xe04848 : e.tags.includes('agent') ? 0x6ad06a : 0xd8b060, 1).fillRect(-w / 2, top2, Math.max(1, (w * e.hp) / e.maxHp), 2)
+     }
+   }
+ 
+diff --git a/packages/content/src/chunk.ts b/packages/content/src/chunk.ts
+index f2ede76a..cefaa31e 100644
+--- a/packages/content/src/chunk.ts
++++ b/packages/content/src/chunk.ts
+@@ -11,6 +11,8 @@ export interface RawMap {
+   width: number
+   height: number
+   rows: string[]
++  /** Ground heights in half levels, one digit per column (omitted: all 0). */
++  heights?: string[]
+   portals: Portal[]
+   stamps?: MapData['stamps']
+   rooms?: MapData['rooms']
+@@ -38,6 +40,7 @@ export function decodeMap(m: RawMap): MapData {
+     width: m.width,
+     height: m.height,
+     terrain,
++    heights: m.heights ? m.heights.flatMap((row) => [...row].map(Number)) : undefined,
+     portals: m.portals,
+     stamps: m.stamps,
+     rooms: m.rooms,
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 4b7a9f47..df158126 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -56,6 +56,9 @@ const T = (id: string, zh: string, en: string, tags: string[], extra: Partial<Te
+ 
+ /** The share of what a thing is made of that it leaves when it breaks (world-model.md §6.4, D9). */
+ export const RECOVERY = 0.5
++/** A drop of a level does no harm; each level beyond it hurts this much (world-model.md §5.5). */
++export const SAFE_FALL = 1
++export const FALL_DAMAGE = 6
+ 
+ /**
+  * How well each capability and each edge works on each material category (world-model.md §6.1,
+@@ -387,7 +390,7 @@ export function buildOntology(): Ontology {
+     // what things are made of, and how well each instrument works on each (world-model.md §4.5, §6.1)
+     materials: MATERIAL_DEFS,
+     efficiency: EFFICIENCY,
+-    params: { recovery: RECOVERY },
++    params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE },
+     periods: [
+       { name: 'hunger', every: HUNGER_EVERY, everyProp: 'hungerEvery', host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+       { name: 'vitals', every: HUNGER_EFFECT_EVERY, host: { type: 'actor', props: { maxHunger: { gt: 0 } } } },
+diff --git a/packages/engine/src/bosses.ts b/packages/engine/src/bosses.ts
+index 3c6ea2d6..5026bdb0 100644
+--- a/packages/engine/src/bosses.ts
++++ b/packages/engine/src/bosses.ts
+@@ -53,7 +53,7 @@ function moveToward(eng: Engine, e: Entity, goal: Pos): boolean {
+   faceToward(e, pos, goal)
+   if (eng.step(e, e.facing!)) return true
+   const map = w.map(pos.map)!
+-  const path = astar(map.width, map.height, (x, y) => w.fits(e, pos.map, x, y), pos.x, pos.y, goal.x, goal.y, 2000)
++  const path = astar(map.width, map.height, (x, y) => w.fits(e, pos.map, x, y), pos.x, pos.y, goal.x, goal.y, 2000, (ax, ay, bx, by) => w.safeStep(e, pos.map, ax, ay, bx, by))
+   if (!path?.length || !nextStep(path[0])) return false
+   ai.detour = { x: goal.x, y: goal.y, path: path.slice(1) }
+   return true
+diff --git a/packages/engine/src/creatures.ts b/packages/engine/src/creatures.ts
+index 92cb34df..cef4d724 100644
+--- a/packages/engine/src/creatures.ts
++++ b/packages/engine/src/creatures.ts
+@@ -110,7 +110,7 @@ function go(eng: Engine, e: Entity, gx: number, gy: number, safe: (x: number, y:
+   const w = eng.world
+   const { map, x, y } = e.place
+   const m = w.map(map)
+-  const path = m && astar(m.width, m.height, (px, py) => w.passable(map, px, py) || (px === gx && py === gy), x, y, gx, gy, 2000)
++  const path = m && astar(m.width, m.height, (px, py) => w.passable(map, px, py) || (px === gx && py === gy), x, y, gx, gy, 2000, (ax, ay, bx, by) => w.safeStep(e, map, ax, ay, bx, by))
+   if (!path?.length || !stepTo(eng, e, path[0], safe)) return false
+   ai.detour = { x: gx, y: gy, path: path.slice(1) }
+   return true
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 5c49ce2e..c586a8e6 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -425,6 +425,8 @@ export class Engine {
+       if (x === b.x && y === b.y) return true
+       const tags = w.onto.terrain(w.terrainAt(map, x, y))?.tags ?? []
+       if (tags.some((t) => OPAQUE_TERRAIN.includes(t))) return false
++      // ground higher than both ends stands in the way (world-model.md §5.5: height blocks sight)
++      if (w.heightAt(map, x, y) > Math.max(w.heightAt(map, a.x, a.y), w.heightAt(map, b.x, b.y)) + 1) return false
+       if (w.entitiesAt(map, x, y).some((o) => w.hasTag(o, 'opaque') || w.hasTag(o, 'tall'))) return false
+     }
+     return true
+@@ -714,6 +716,13 @@ export class Engine {
+     const portalHere = w.map(map)?.portals.find((p) => p.x === nx && p.y === ny)
+     // only the player uses portals by stepping on them; NPCs transfer from the tile beside
+     if (portalHere && !isPlayer) return false
++    // a cliff cannot be climbed: one bumps into it (what makes up the cell above)
++    const over = w.stepOver(e, map, x, y, nx, ny)
++    if ('climb' in over) {
++      const cliff = w.cellTop(map, nx, ny)
++      this.offer({ kind: 'bump', host: { e: e.id }, roles: cliff ? { other: { e: cliff.id } } : {}, params: { dir }, cause: ev.cause, origin: ev.origin })
++      return false
++    }
+     if (!w.fits(e, map, nx, ny)) {
+       const other = w.actorAt(map, nx, ny)
+       if (!isPlayer || !other?.npc || this.busy(other) || w.blocked(map, nx, ny)) {
+@@ -736,12 +745,29 @@ export class Engine {
+     this.touch({ e: e.id })
+     w.place(e, { on: 'tile', map, x: nx, y: ny })
+     this.touch({ e: e.id })
++    // a step off a ledge is a fall (world-model.md §5.5): the faller strikes itself by the drop
++    if ('fall' in over) this.fallBy(e, over.fall, ev)
+     // a successful step charges the swiftness talents (combat.ts)
+     recordCombatStep(w, e)
+     if (isPlayer && portalHere) this.travel(e, { map: portalHere.to, x: portalHere.tx, y: portalHere.ty })
+     return true
+   }
+ 
++  /**
++   * A fall of `levels` (world-model.md §5.5, D12): beyond the safe height each level hurts the
++   * faller, as a blow to itself (physics: defined, never asked).
++   */
++  fallBy(e: Entity, levels: number, ev?: GameEvent): void {
++    const w = this.world
++    const p = w.onto.data.params
++    const harm = Math.max(0, levels - (p?.safeFall ?? 1)) * (p?.fallDamage ?? 0)
++    const at = w.posOf(e)
++    if (at) w.fx.push({ t: 'vfx', fx: 'dust', map: at.map, x: at.x, y: at.y })
++    if (harm <= 0) return
++    if (e.id === w.state.player) w.fx.push({ t: 'log', text: { en: 'A hard fall.', zh: '重重地摔了下去。' } })
++    this.hurt(e, harm, undefined, true, ev)
++  }
++
+   /** A step to a place: an act of moving there (a scene's direction, a person arriving through a portal). */
+   relocate(e: Entity, to: Pos): void {
+     this.act('move', e.id, { e: e.id }, { instrument: null, params: { map: to.map, x: to.x, y: to.y } })
+diff --git a/packages/engine/src/npc.ts b/packages/engine/src/npc.ts
+index c5619d6b..b96a70cd 100644
+--- a/packages/engine/src/npc.ts
++++ b/packages/engine/src/npc.ts
+@@ -243,7 +243,7 @@ export class NpcSim {
+       budget--
+       const m = w.map(active)!
+       const free = (px: number, py: number) => w.passable(active, px, py) && !(rt.around && (px !== gx || py !== gy) && w.actorAt(active, px, py))
+-      rt.path = astar(m.width, m.height, free, x, y, gx, gy) ?? []
++      rt.path = astar(m.width, m.height, free, x, y, gx, gy, undefined, (ax, ay, bx, by) => w.safeStep(e, active, ax, ay, bx, by)) ?? []
+       rt.around = false
+       rt.goal = goal
+       if (!rt.path.length) {
+diff --git a/packages/engine/src/path.ts b/packages/engine/src/path.ts
+index 7402c3b0..6596dc2f 100644
+--- a/packages/engine/src/path.ts
++++ b/packages/engine/src/path.ts
+@@ -10,6 +10,8 @@ export function astar(
+   tx: number,
+   ty: number,
+   maxNodes = 6000,
++  /** Can one go from a column to the next (heights: no climbing a cliff, no unsafe drop)? */
++  step?: (ax: number, ay: number, bx: number, by: number) => boolean,
+ ): [number, number][] | undefined {
+   if (sx === tx && sy === ty) return []
+   const N = width * height
+@@ -72,6 +74,7 @@ export function astar(
+       const ni = ny * width + nx
+       if (closed[ni]) continue
+       if (ni !== goal && !passable(nx, ny)) continue
++      if (step && !step(cx, cy, nx, ny)) continue
+       const ng = g[cur] + 1
+       if (ng < g[ni]) {
+         g[ni] = ng
+diff --git a/packages/engine/src/scenes.ts b/packages/engine/src/scenes.ts
+index 98ef0d61..35e016c7 100644
+--- a/packages/engine/src/scenes.ts
++++ b/packages/engine/src/scenes.ts
+@@ -153,7 +153,7 @@ export class Scenes {
+       const e = this.who(c.move)
+       if (!e || e.place.on !== 'tile') return
+       const map = w.map(e.place.map)!
+-      const path = astar(map.width, map.height, (x, y) => w.walkable(map.id, x, y, e.id, true) || (x === c.x && y === c.y), e.place.x, e.place.y, c.x, c.y)
++      const path = astar(map.width, map.height, (x, y) => w.walkable(map.id, x, y, e.id, true) || (x === c.x && y === c.y), e.place.x, e.place.y, c.x, c.y, undefined, (ax, ay, bx, by) => w.safeStep(e, map.id, ax, ay, bx, by))
+       s.mover = { who: e.id, path: path ?? [[c.x, c.y]], next: w.state.tick + MOVE_STEP_TICKS }
+       s.until = undefined
+       s.waiting = 'move'
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index a0cf602f..80f59198 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -56,6 +56,9 @@ export interface TileSnap {
+   y: number
+   terrain?: string
+   statuses?: string[]
++  /** The durability of what fills or makes up the cell, when it has lost some (a notched tree, a cracked rock). */
++  hp?: number
++  maxHp?: number
+ }
+ 
+ export interface Frame {
+@@ -197,7 +200,9 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+   for (const k of changed) {
+     const [x, y] = k.split(',').map(Number)
+     const statuses = w.entitiesAt(map, x, y).filter((c) => w.isTerrain(c)).flatMap((c) => Object.keys(c.statuses ?? {}))
+-    tiles.push({ x, y, terrain: w.terrainAt(map, x, y), statuses: statuses.length ? statuses : undefined })
++    const top = w.cellTop(map, x, y)
++    const hurt = top && w.prop(top, 'maxHp') !== undefined && w.num(top, 'hp', w.num(top, 'maxHp')) < w.num(top, 'maxHp')
++    tiles.push({ x, y, terrain: w.terrainAt(map, x, y), statuses: statuses.length ? statuses : undefined, ...(hurt && { hp: w.num(top!, 'hp'), maxHp: w.num(top!, 'maxHp') }) })
+   }
+   const panel = opts.panel ? w.get(opts.panel) : undefined
+   const box = panel && w.hasStatus({ e: panel.id }, 'open') ? panel : undefined
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 34634cd9..49601939 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -95,6 +95,10 @@ export interface MaterialDef {
+ export interface WorldParams {
+   /** The share of its makeup a thing leaves when it breaks (D9). */
+   recovery: number
++  /** A drop of this many levels or less does no harm (world-model.md §5.5). */
++  safeFall: number
++  /** The harm of each level fallen beyond the safe height. */
++  fallDamage: number
+ }
+ 
+ /** The spaces of a cell (world-model.md §5.2): what one stands on, what fills it, what roots in it, a body. */
+@@ -524,6 +528,12 @@ export interface MapData {
+    * The engine makes the cell's things from it (cells.ts): the floor, and what fills or roots in it.
+    */
+   terrain: string[]
++  /**
++   * Row-major ground height of each column, in half levels (world-model.md §5.2; default 0): a
++   * level is two; a column between two levels is a ramp. One walks at most half a level up or
++   * down; more down is a fall, more up a cliff.
++   */
++  heights?: number[]
+   portals: Portal[]
+   /** Render hints (the engine ignores them): prefab stamps, room wall frames, music, light. */
+   stamps?: { key: string; x: number; y: number }[]
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 38759165..f1323888 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -385,6 +385,32 @@ export class World {
+     return rows.length ? Math.max(...rows.map((r) => table[r][category])) : 1
+   }
+ 
++  /** The ground height of a column, in half levels (0 off the map or where the map says none). */
++  heightAt(map: string, x: number, y: number): number {
++    const m = this.state.maps[map]
++    if (!m?.heights || !this.inBounds(map, x, y)) return 0
++    return m.heights[y * m.width + x] ?? 0
++  }
++
++  /**
++   * What a step from one column to the next is for a thing (world-model.md §5.5): a walk (half a
++   * level up or down at most: level ground, a ramp), a fall (further down: that many levels), or a
++   * climb, which one cannot make (a cliff). What flies does neither.
++   */
++  stepOver(e: Entity | undefined, map: string, ax: number, ay: number, bx: number, by: number): { walk: true } | { fall: number } | { climb: true } {
++    if (e && this.stanceOf(e) === 'air') return { walk: true }
++    const d = this.heightAt(map, bx, by) - this.heightAt(map, ax, ay)
++    if (d > 1) return { climb: true }
++    if (d < -1) return { fall: -d / 2 }
++    return { walk: true }
++  }
++
++  /** A step one would plan to take: a walk, or a fall that does no harm (behaviour avoids unsafe drops). */
++  safeStep(e: Entity | undefined, map: string, ax: number, ay: number, bx: number, by: number): boolean {
++    const s = this.stepOver(e, map, ax, ay, bx, by)
++    return 'walk' in s || ('fall' in s && s.fall <= (this.onto.data.params?.safeFall ?? 1))
++  }
++
+   /** Can it be carried? (the `portable` tag) */
+   isPortable(e: Entity): boolean {
+     return this.hasTag(e, 'portable')
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index 15a76387..dccdfe60 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -41,6 +41,8 @@ export class MapBuilder {
+   forage: Forage[] = []
+   /** Peaceful (towns, camps) or combat (night brings monsters): MapData.zone. */
+   zone: 'peaceful' | 'combat' = 'combat'
++  /** Ground heights in half levels (MapData.heights): a level is two, a ramp is a column between. */
++  heights: number[][] = []
+ 
+   constructor(
+     public id: string,
+@@ -54,6 +56,12 @@ export class MapBuilder {
+     public region = 'frostfang',
+   ) {
+     this.cells = Array.from({ length: h }, () => Array(w).fill(fill))
++    this.heights = Array.from({ length: h }, () => Array(w).fill(0))
++  }
++
++  /** Raise ground to `half` half levels (a level is 2; an odd height is a ramp between two levels). */
++  raise(x: number, y: number, w: number, h: number, half: number) {
++    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (this.in(i, j)) this.heights[j][i] = half
+   }
+ 
+   in(x: number, y: number) {
+@@ -398,6 +406,7 @@ export class MapBuilder {
+         width: this.w,
+         height: this.h,
+         rows,
++        heights: this.heights.some((r) => r.some((v) => v)) ? this.heights.map((r) => r.join('')) : undefined,
+         portals: this.portals,
+         stamps: this.stamps,
+         rooms: this.rooms,
+diff --git a/packages/tools/src/demo/prologue.ts b/packages/tools/src/demo/prologue.ts
+index 9443677a..bdc47948 100644
+--- a/packages/tools/src/demo/prologue.ts
++++ b/packages/tools/src/demo/prologue.ts
+@@ -73,6 +73,10 @@ export function buildSummit(): MapBuilder {
+   for (let x = 2; x < m.w - 2; x++) for (const y of [20, 21]) m.set(x, y, x === PAT.pine[0] ? 'grass' : 'rock')
+   m.set(...PAT.pine, 'pine')
+   m.regions.below_cut = [2, 22, m.w - 4, 6]
++  // the plateau stands two levels above the land below the cut, the cut its cliff: a ramp runs
++  // down through the gap (each column half a level lower), and a drop anywhere else hurts
++  m.raise(0, 0, m.w, 22, 4)
++  for (const [y, h] of [[20, 3], [21, 2], [22, 1]] as const) m.raise(PAT.pine[0], y, 1, 1, h)
+   m.path([[10, 9], [13, 13], [18, 16], [20, 19]], 'path', 1)
+   m.path([[20, 22], [20, 25], [20, 29]], 'path', 2)
+   m.anchor('spawn', ...PAT.spawn)

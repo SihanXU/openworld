@@ -1,0 +1,139 @@
+diff --git a/packages/client/src/ui/dev.ts b/packages/client/src/ui/dev.ts
+index 869e13cd..6cd1208c 100644
+--- a/packages/client/src/ui/dev.ts
++++ b/packages/client/src/ui/dev.ts
+@@ -258,7 +258,7 @@ function ruleCard(r: Rule): string {
+ export function llmPrompt(r: RecordView, spec?: ModSpec): string {
+   return [
+     'You are the modder of a 2D RPG world whose mechanics are data (rules). An event just happened that no rule covers.',
+-    'Write ONE JSON patch {"artifacts":[{"kind":"rule","rule":{...}}]} that defines the CLASS of this event, following the ModSpec exactly. Output only JSON.',
++    'Write ONE JSON patch {"artifacts":[{"kind":"rule","rule":{...}}]} that answers this event for its host\'s own type at the open leaf it fell into (design.md §5.16): host exactly {"type": <the host\'s type>}, "on" the event\'s kind, "hole" the request\'s hole.rule, then "#" and its path joined by "&" when the path is not empty, "at" the request\'s hole.at; a case you do not answer is {"undefined": true}, never "inherit". Follow the ModSpec exactly. Output only JSON.',
+     '',
+     '## ModRequest',
+     JSON.stringify(r.request, null, 2),
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index fd163244..daf15436 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -426,8 +426,10 @@ const VALUES: [string, number][] = [
+   ['item/food/meat', 5],
+   ['item/food/bread', 4],
+   ['item/food', 3],
+-  ['item/material/ingot', 15],
+-  ['item/material/ore', 6],
++  ['item/material/iron_ingot', 15],
++  ['item/material/gold_ingot', 15],
++  ['item/material/iron_ore', 6],
++  ['item/material/gold_ore', 20],
+   ['item/material/plank', 3],
+   ['item/material', 2],
+   ['item/seed', 1],
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index d6b5bb61..c331f8c6 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -1707,7 +1707,7 @@ const CREATURE: Selector = { type: 'actor/creature' }
+ const GENERAL: Rule[] = [
+   rule({
+     id: 'creature/offered',
+-    doc: 'A creature held out a thing: something fibrous lashes it down (the rope goes onto it); something edible it snaps up; anything else, and anything offered a boss, is its own kind\'s to answer (undefined at the root).',
++    doc: 'A creature held out a thing: something fibrous lashes it down (the rope goes onto it); something edible it snaps up (the food is told it is eaten: food/eaten); anything else, and anything offered a boss, is its own kind\'s to answer (undefined at the root).',
+     host: CREATURE,
+     on: 'impulse/offered',
+     tree: IF(
+@@ -1718,12 +1718,19 @@ const GENERAL: Rule[] = [
+         AS(L('Bind {target} with {instrument}', '用{instrument}捆住{target}'), DO(add('frozen', 30), taken('contents'), vfx('dust'), log('{host} is lashed down with {item}.', '{host}被{item}捆住了。'))),
+         IF(
+           tag('item', 'edible'),
+-          AS(L('Feed {instrument} to {target}', '给{target}吃{instrument}'), DO(taken('contents'), { op: 'emote', mood: 'happy' }, vfx('sparkle'), log('{host} snaps up {item}.', '{host}一口吞下了{item}。'))),
++          AS(L('Feed {instrument} to {target}', '给{target}吃{instrument}'), DO(emit('notify', 'item', { what: 'eaten' }), { op: 'emote', mood: 'happy' }, vfx('sparkle'), log('{host} snaps up {item}.', '{host}一口吞下了{item}。'))),
+           'inherit',
+         ),
+       ),
+     ),
+   }),
++  rule({
++    id: 'food/eaten',
++    doc: 'Food told it is eaten (snapped up by a creature it was held out to: creature/offered) is gone; any other news it only notes.',
++    host: { tags: ['edible'] },
++    on: 'impulse/notify',
++    tree: IF(param('what', 'eaten'), DO({ op: 'destroy' }), 'inherit'),
++  }),
+   rule({
+     id: 'creature/handle',
+     label: L('Reach out to {target}', '向{target}伸手'),
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index 220dd2cb..da37713b 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -153,6 +153,12 @@ export class Controls {
+    * What stands on the tile always comes before its ground: a pointer on the tile but beside a small
+    * sprite (a stone) still meets the stone, not the bare ground.
+    */
++  /** The ground: a cell's terrain, or a floor laid there (what a hand on it only touches). */
++  private ground(r: Ref): boolean {
++    const e = this.w.get(r.e)
++    return e ? this.w.isTerrain(e) || this.w.spacesOf(e).includes('floor') : !!parseCellId(r.e)
++  }
++
+   layers(at: Pos, stack?: Ref[]): Ref[] {
+     const w = this.w
+     // only the storey aimed at (the one the player stands on): what is above or below is out of the
+@@ -388,9 +394,10 @@ export class Controls {
+     }
+     const p = this.planAt(key, a.at, a.stack, layer)
+     // E with no spot pointed at (or the pointer beyond reach): the spot in front or toward the
+-    // pointer — unless what is there has no answer of its own and what one stands on has one that
+-    // does something (the bed one lies on, a place of the overworld; not the ground's "touched")
+-    if (key === 'hands' && layer === 0 && !a.pointed && (!p || p.unknown)) {
++    // pointer — unless what is there has no answer of its own, or is only the ground touched, and
++    // what one stands on has one that does something (the bed one lies on, a place of the
++    // overworld; never the ground's "touched" itself)
++    if (key === 'hands' && layer === 0 && !a.pointed && (!p || p.unknown || (!p.changes && this.ground(p.target)))) {
+       const pos = this.w.posOf(this.w.player)
+       const own = pos && this.planAt(key, pos, undefined, 0)
+       if (own && !own.unknown && own.changes) return own
+diff --git a/packages/wiki/src/templates.ts b/packages/wiki/src/templates.ts
+index 6cd0e258..d26c79f0 100644
+--- a/packages/wiki/src/templates.ts
++++ b/packages/wiki/src/templates.ts
+@@ -139,6 +139,9 @@ let IDX: Indices | undefined
+ const RULE_WAYS: Record<string, { way: string; page: string; text: string }> = {
+   'core/fish': { way: '钓鱼', page: '钓鱼', text: '用鱼竿在水里钓到' },
+   'home/milk': { way: '挤奶', page: '动物', text: '拿空木桶给吃饱的牛挤奶' },
++  'smelt/ore': { way: '熔炼', page: '熔炉', text: '拿着矿石对点着的熔炉按左键，熔成锭' },
++  'use/cook': { way: '烹饪', page: '烹饪', text: '拿着生的东西对点着的营火、火盆等炊具按左键，烤熟' },
++  'element/cook': { way: '烹饪', page: '烹饪', text: '被火烧到（放进点着的炊具、被火焰打中）也会熟' },
+ }
+ let IDX_FOR: Game | undefined
+ 
+@@ -192,14 +195,23 @@ function idx(g: Game): Indices {
+     for (const m of maps) { if (!mapPeople.has(m)) mapPeople.set(m, new Set()); mapPeople.get(m)!.add(p.id) }
+   }
+   const ruleMade = new Map<string, string[]>()
+-  const walk = (n: any, rule: string): void => {
++  const made = (type: string, rule: string) => { if (!(ruleMade.get(type) ?? []).includes(rule)) push(ruleMade, type, rule) }
++  // what a rule's host may be: the kinds its selector names (a type prefix and the tags it needs)
++  const hosts = (h: { type?: string; tags?: string[] } | undefined) =>
++    Object.values(g.types).filter((t) => (!h?.type || matchesPrefix(t.id, h.type)) && (h?.tags ?? []).every((x) => (t.tags ?? []).includes(x)))
++  const walk = (n: any, r: (typeof BASE_RULES)[number]): void => {
+     if (!n || typeof n !== 'object') return
+-    if (Array.isArray(n)) return n.forEach((x) => walk(x, rule))
+-    const made = n.op === 'spawn' ? n.type : n.op === 'transform' ? n.into : undefined
+-    if (typeof made === 'string' && !made.startsWith('@') && !(ruleMade.get(made) ?? []).includes(rule)) push(ruleMade, made, rule)
+-    for (const v of Object.values(n)) walk(v, rule)
++    if (Array.isArray(n)) return n.forEach((x) => walk(x, r))
++    const into = n.op === 'spawn' ? n.type : n.op === 'transform' ? n.into : undefined
++    if (typeof into === 'string' && !into.startsWith('@')) made(into, r.id)
++    // a kind read off the host's own prop (`@prop:smelts`, `@prop:host.babyType`): each host kind's own
++    else if (typeof into === 'string' && into.startsWith('@prop:')) {
++      const key = into.slice(6).replace(/^host\./, '')
++      for (const t of hosts(r.host as any)) if (typeof t.props?.[key] === 'string') made(t.props[key] as string, r.id)
++    }
++    for (const v of Object.values(n)) walk(v, r)
+   }
+-  for (const r of BASE_RULES) walk(r.tree, r.id)
++  for (const r of BASE_RULES) walk(r.tree, r)
+   IDX = { madeFrom, reward, ingredient, tool, questNeeds, appearOn, carried, yields, given, personQuests, mapPeople, ruleMade }
+   IDX_FOR = g
+   return IDX

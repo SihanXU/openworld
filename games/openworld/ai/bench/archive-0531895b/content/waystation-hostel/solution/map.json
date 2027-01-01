@@ -1,0 +1,44 @@
+{
+ "map": {
+  "id": "waystation.hostel",
+  "name": {"en":"The Pilgrims' Hostel","zh":"朝圣者客舍"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 23,
+  "height": 18,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXXXXXXXXXV",
+   "VXXffffffXXXfffffffffXV",
+   "VXfffffffffXfffffffffXV",
+   "VXfffffffffXfffffffffXV",
+   "VXfffcccfffffffffffffXV",
+   "VXfffcccfffffffffffffXV",
+   "VXXffcccfffXfffffffffXV",
+   "VXfffffffffXfffffffffXV",
+   "VXfffffffffXfffffffffXV",
+   "VXXXXfffXXXXXXXXXXXXXXV",
+   "VVVVXXDXXVVVVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"waystation.hostel~6","type":"fixture/light/fireplace","place":{"on":"tile","map":"waystation.hostel","x":6,"y":8}},
+  {"id":"waystation.hostel~7","type":"fixture/furniture/table","name":{"en":"The pilgrims' book","zh":"朝圣者名册"},"place":{"on":"tile","map":"waystation.hostel","x":6,"y":12}},
+  {"id":"waystation.hostel~8","type":"fixture/container/chest","place":{"on":"tile","map":"waystation.hostel","x":10,"y":14}},
+  {"id":"waystation.hostel~1","type":"fixture/furniture/bed","place":{"on":"tile","map":"waystation.hostel","x":12,"y":9}},
+  {"id":"waystation.hostel~2","type":"fixture/furniture/bed","place":{"on":"tile","map":"waystation.hostel","x":14,"y":9}},
+  {"id":"waystation.hostel~3","type":"fixture/furniture/bed","name":{"en":"An empty cot","zh":"一张空床"},"place":{"on":"tile","map":"waystation.hostel","x":16,"y":9}},
+  {"id":"waystation.hostel~4","type":"fixture/furniture/bed","name":{"en":"An empty cot","zh":"一张空床"},"place":{"on":"tile","map":"waystation.hostel","x":18,"y":9}},
+  {"id":"waystation.hostel~5","type":"fixture/furniture/bed","name":{"en":"An empty cot","zh":"一张空床"},"place":{"on":"tile","map":"waystation.hostel","x":20,"y":9}}
+ ]
+}

@@ -1,0 +1,80 @@
+{
+ "split": "map",
+ "map": "whitestair",
+ "name": "The White Stair",
+ "kind": "wild",
+ "bounds": {
+  "width": [
+   30,
+   50
+  ],
+  "height": [
+   30,
+   50
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 5
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/robe_pole",
+   "name": "a robe on a pole",
+   "min": 5
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/boulder",
+   "name": "boulder",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/remains/bones",
+   "name": "bones",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "actor/creature/beast",
+   "name": "beast",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 256
+  },
+  {
+   "kind": "terrain",
+   "id": "drygrass",
+   "name": "dry grass",
+   "min": 162
+  },
+  {
+   "kind": "terrain",
+   "id": "path",
+   "name": "dirt road",
+   "min": 64
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.35
+  },
+  {
+   "id": "empty",
+   "limit": 0.51
+  },
+  {
+   "id": "parts",
+   "limit": 6
+  }
+ ]
+}

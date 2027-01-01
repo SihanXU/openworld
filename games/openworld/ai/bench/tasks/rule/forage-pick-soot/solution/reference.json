@@ -1,0 +1,40 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Pick up {target}",
+    "zh": "捡起{target}"
+  },
+  "doc": "A hand on soot picks it up: ash in the bag, and it is gone from the ground.",
+  "host": {
+    "type": "fixture/nature/soot"
+  },
+  "on": "impulse/handle",
+  "tree": {
+    "do": [
+      {
+        "op": "spawn",
+        "type": "item/material/ash",
+        "at": "actor",
+        "into": "contents",
+        "count": 1
+      },
+      {
+        "op": "destroy"
+      },
+      {
+        "op": "vfx",
+        "fx": "leaves"
+      },
+      {
+        "op": "log",
+        "text": {
+          "en": "You scrape up the soot.",
+          "zh": "你刮起了炭灰。"
+        }
+      }
+    ]
+  },
+  "source": {
+    "origin": "base"
+  }
+}

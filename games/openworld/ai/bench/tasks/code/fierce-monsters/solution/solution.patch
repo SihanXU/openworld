@@ -1,0 +1,631 @@
+diff --git a/games/openworld/content/src/levels.ts b/games/openworld/content/src/levels.ts
+index 9375defd..32f355e7 100644
+--- a/games/openworld/content/src/levels.ts
++++ b/games/openworld/content/src/levels.ts
+@@ -2,7 +2,10 @@
+ // is its place in the world — the level its own piece of gear is made at (trophies.ts) — and its health grows with it as
+ // gear does (a quarter a level, GEAR_LEVELS.perLevel), so a monster met with gear of its own level takes as long to fell
+ // at level 7 as at level 1. Its role says how it plays: many and soft, a fighter, a soft caster, a wall, a gatekeeper.
++// One in twelve comes fierce (§23, Diablo's champions, Ark's alphas, Monster Hunter's tempered): thrice the health and so
++// thrice the experience, half again the attack, thrice the chance of its piece, under a name of its own.
+ 
++import type { RareDef, StatusDef } from '@openworld/engine'
+ import { GEAR_LEVELS } from './gear.ts'
+ import { TROPHY_OF } from './trophies.ts'
+ 
+@@ -81,3 +84,12 @@ export function creatureStats(level: number, role: Role): { level: number; hp: n
+ export const CREATURE_STATS = Object.fromEntries(
+   Object.entries(CREATURE_ROLES).map(([type, role]) => [type, creatureStats(MET_AT[type] ?? TROPHY_OF[type]?.level ?? 1, ROLES[role])]),
+ )
++
++export const FIERCE_STATUS: StatusDef = { id: 'fierce', name: { en: 'fierce', zh: '凶悍' } }
++
++export const FIERCE: RareDef = {
++  chance: 1 / 12,
++  name: { en: 'fierce {name}', zh: '凶悍的{name}' },
++  mul: { hp: 3, maxHp: 3, atk: 1.5, trophyChance: 3 },
++  statuses: [FIERCE_STATUS.id],
++}
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index eb29ff16..43ae3506 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -25,7 +25,7 @@ import { FLOWER_CROPS, GARDEN_SPECIES, VEGETABLE_CROPS, cropHours } from './crop
+ import { BOSSES, BOSS_ENCOUNTERS, BOSS_KITS, BOSS_TYPES } from './bosses.ts'
+ import { CREATURE_TACTICS, ELITE_KITS, KIT_TYPES, KITS } from './kits.ts'
+ import { CREATURE_DROPS } from './drops.ts'
+-import { CREATURE_ROLES, CREATURE_STATS } from './levels.ts'
++import { CREATURE_ROLES, CREATURE_STATS, FIERCE, FIERCE_STATUS } from './levels.ts'
+ import { affinityOf } from './affinities.ts'
+ import { SKILL_STATUSES } from './afflictions.ts'
+ import { SKILL_PROFESSIONS } from './skills.ts'
+@@ -804,7 +804,7 @@ export function buildOntology(): Ontology {
+       refusal: { en: 'I will not harm a child.', zh: '我不会伤害孩子。' },
+     },
+     types,
+-    statuses: Object.fromEntries([...STATUSES, ...BOON_STATUSES, ...SOCIAL_STATUSES, ...FAITH_STATUSES, ...SKILL_STATUSES].map((s) => [s.id, s])),
++    statuses: Object.fromEntries([...STATUSES, FIERCE_STATUS, ...BOON_STATUSES, ...SOCIAL_STATUSES, ...FAITH_STATUSES, ...SKILL_STATUSES].map((s) => [s.id, s])),
+     // the creatures' own skills (kits.ts, docs/creatures.md), taken up by the kit goal before they fight as before
+     // every monster's skills, the minor monsters' (kits.ts) and the bosses' (bosses.ts), and the boss fights that take
+     // theirs up in turn (docs/skills.md)
+@@ -902,6 +902,7 @@ export function buildOntology(): Ontology {
+         every: NIGHT_EVERY,
+         tag: 'nightborn',
+         ai: { behaviour: 'melee', temper: 'aggressive', sight: 8, leash: 14 },
++        rare: FIERCE,
+       },
+     ],
+     elements: ELEMENTS,
+diff --git a/games/openworld/tools/src/demo/builder.ts b/games/openworld/tools/src/demo/builder.ts
+index a61e8b32..294a3f2a 100644
+--- a/games/openworld/tools/src/demo/builder.ts
++++ b/games/openworld/tools/src/demo/builder.ts
+@@ -20,7 +20,7 @@ export function reseed(seed: number): void {
+ 
+ const SOLID_TERRAIN = new Set(['water', 'deepwater', 'tree', 'pine', 'thornhedge', 'rock', 'wall', 'woodwall', 'burnt_wall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
+ /** The content's types, for what the builder must know of a thing: its footprint, whether it is solid. */
+-const ONTO = new OntologyIndex(buildOntology())
++export const ONTO = new OntologyIndex(buildOntology())
+ 
+ export type Cell = [number, number]
+ 
+diff --git a/games/openworld/tools/src/demo/kit.ts b/games/openworld/tools/src/demo/kit.ts
+index 1c7c43e2..35df0d39 100644
+--- a/games/openworld/tools/src/demo/kit.ts
++++ b/games/openworld/tools/src/demo/kit.ts
+@@ -1,9 +1,11 @@
+ // Shared tools of map composition for the demo's maps (the Ford, the meadow, the forest, and
+-// the main quest's maps under quest/).
++// the main quest's maps under quest/). `fierce`: every minor monster's appearance may bring a fierce one, and about one
++// in twelve of those placed is (content levels.ts FIERCE), chosen by where it stands so the maps' other draws stay;
++// never one an older save knows by its id (quest/kept-ids.json), which stays as that save had it.
+ 
+-import { APPEAR_EVERY, type AppearDef, type Text } from '@openworld/engine'
+-import { CREATURE_ROLES, NIGHT_WALKERS, ROLES, creatureStats } from '@openworld-game/content'
+-import { MapBuilder, rng } from './builder.ts'
++import { APPEAR_EVERY, rarify, type AppearDef, type Text } from '@openworld/engine'
++import { CREATURE_ROLES, FIERCE, NIGHT_WALKERS, ROLES, creatureStats } from '@openworld-game/content'
++import { MapBuilder, ONTO, rng } from './builder.ts'
+ 
+ export const L = (en: string, zh: string): Text => ({ en, zh })
+ 
+@@ -40,3 +42,24 @@ export function levelCreatures(m: MapBuilder): void {
+   for (const e of m.entities) if (CREATURE_ROLES[e.type]) e.props = { ...e.props, ...statsOf(e.type) }
+   for (const type of [...Object.keys(NIGHT_WALKERS), ...m.appear.flatMap((a) => Object.keys(a.types))]) if (CREATURE_ROLES[type]) m.levelled[type] = statsOf(type)
+ }
++
++const minor = (type: string) => !!CREATURE_ROLES[type] && CREATURE_ROLES[type] !== 'elite'
++
++const share = (s: string) => {
++  let h = 2166136261
++  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
++  return (h >>> 0) / 2 ** 32
++}
++
++export function fierce(m: MapBuilder, kept: [string, string, string][] = []): void {
++  const old = new Set(kept.map(([id]) => id))
++  m.appear = m.appear.map((a) => (Object.keys(a.types).length && Object.keys(a.types).every(minor) ? { ...a, rare: FIERCE } : a))
++  for (const e of m.entities) {
++    if (!minor(e.type) || e.place.on !== 'tile' || old.has(e.id) || share(`${m.id}:${e.type}:${e.place.x},${e.place.y}`) >= FIERCE.chance) continue
++    const def = ONTO.resolve(e.type)
++    const made = rarify(FIERCE, def.name ?? e.type, { ...def.props, ...e.props })
++    e.name = made.name
++    e.props = { ...e.props, ...made.props }
++    e.statuses = { ...e.statuses, ...Object.fromEntries((FIERCE.statuses ?? []).map((s) => [s, -1])) }
++  }
++}
+diff --git a/games/openworld/tools/src/demo/world.ts b/games/openworld/tools/src/demo/world.ts
+index e92ef771..4c7be1b4 100644
+--- a/games/openworld/tools/src/demo/world.ts
++++ b/games/openworld/tools/src/demo/world.ts
+@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
+ import { storyTopics, tickAt, type AiData, type Entity, type MapMeta, type Pos, type StepDef, type ScheduleEntry, type ScheduleVariant, type Text, type WorldIndex } from '@openworld/engine'
+ import { CH2, CHAPTER_FIVE, CHAPTER_FOUR, CHAPTER_THREE, FIN, FINALE, REGIONS, QUESTS, STORY_RULES, SOCIAL_COIN, codexEntries, FIRSTLIGHT, GUIDE_BEATS, INVARIANTS, PROLOGUE_BEATS, PROTECTED_FACTS, PLAYER_LOOK, favouriteFor, generateLook, piecesSoldBy, type RawChunk } from '@openworld-game/content'
+ import { MapBuilder, itemOf, linkEdge, reseed, rng } from './builder.ts'
+-import { GROUND_YIELD, appears, clump, lay } from './kit.ts'
++import { GROUND_YIELD, appears, clump, fierce, lay } from './kit.ts'
+ import { plantGarden } from './garden.ts'
+ import { EAST_ROAD, EMBERFALL, LAIR, MINE, PASS, buildEastRoad, buildEmberfall, buildLair, buildMine, buildPass } from './quest/maps.ts'
+ import { QUEST_SCENES } from './quest/scenes.ts'
+@@ -918,6 +918,7 @@ export function buildFord(opts: { overworld?: boolean } = {}): FordWorld {
+   // the maps redrawn since a save could hold them: their things under the ids they had (builder.ts keepIds)
+   const kept = JSON.parse(readFileSync(new URL('./quest/kept-ids.json', import.meta.url), 'utf8')) as Record<string, [string, string, string][]>
+   for (const b of builders) b.keepIds(kept[b.id])
++  for (const b of builders) fierce(b, kept[b.id])
+   const chunks = builders.map((b) => b.chunk())
+   if (opts.overworld === false) return { index: undefined as unknown as WorldIndex, chunks, backdrop: [], cells }
+   const overworld = buildOverworld(chunks, cells)
+diff --git a/packages/engine/src/appear.ts b/packages/engine/src/appear.ts
+index eaae08c8..b1d31ffd 100644
+--- a/packages/engine/src/appear.ts
++++ b/packages/engine/src/appear.ts
+@@ -5,10 +5,11 @@
+ // (Ontology.appear). The world's `appear` period runs the primitive on the active map (dormant maps
+ // are frozen, design.md §5.12): an appearance whose time has come, at its hours and weather, adds
+ // one more of its weighted types on a free cell of its ground, at its distance from the one at the
+-// keys, until `max` are on the map. A creature comes with its behaviour, at home where it appears.
++// keys, until `max` are on the map. A creature comes with its behaviour, at home where it appears; now and
++// then one comes rare, under a name of its own and with its numbers raised (`rare`).
+ 
+-import type { Engine } from './engine.ts'
+-import type { AppearDef, MapData } from './types.ts'
++import { textOf, type Engine } from './engine.ts'
++import type { AppearDef, MapData, PropValue, RareDef, Text } from './types.ts'
+ 
+ /** How often (ticks) the world looks at what appears: every appearance's `every` is a multiple of it. */
+ export const APPEAR_TICK = 30
+@@ -81,17 +82,31 @@ function one(eng: Engine, active: string, a: AppearDef): void {
+     if (!w.inBounds(active, x, y)) continue
+     if (a.on && !a.on.includes(w.terrainAt(active, x, y))) continue
+     if (!w.walkable(active, x, y) || w.placedAt(active, x, y).length) continue
++    const def = w.onto.resolve(type)
++    const rare = a.rare && w.rand() < a.rare.chance ? rarify(a.rare, def.name ?? type.split('/').pop()!.replace(/_/g, ' '), { ...def.props, ...map.levelled?.[type] }) : undefined
++    const props = { ...map.levelled?.[type], ...rare?.props }
+     const made = w.create(type, { on: 'tile', map: active, x, y }, {
+       ...(a.ai && { facing: 'down' as const, ai: { ...structuredClone(a.ai), home: { map: active, x, y } } }),
+       ...(a.tag && { tags: [a.tag] }),
+-      ...(map.levelled?.[type] && { props: { ...map.levelled[type] } }),
++      ...(Object.keys(props).length && { props }),
++      ...(rare?.name && { name: rare.name }),
+     })
+     eng.touch({ e: made.id })
+-    for (const st of a.statuses ?? []) eng.applyStatus({ e: made.id }, st)
++    for (const st of [...(a.statuses ?? []), ...((rare && a.rare!.statuses) ?? [])]) eng.applyStatus({ e: made.id }, st)
+     return
+   }
+ }
+ 
++export function rarify(rare: RareDef, kind: Text, props: Record<string, PropValue | undefined>): { name?: Text; props: Record<string, number> } {
++  const fill = (l: 'en' | 'zh') => textOf(rare.name, l).replaceAll('{name}', textOf(kind, l))
++  const out: Record<string, number> = {}
++  for (const [k, m] of Object.entries(rare.mul ?? {})) {
++    const v = props[k]
++    if (typeof v === 'number') out[k] = Number.isInteger(v) ? Math.round(v * m) : v * m
++  }
++  return { ...(rare.name && { name: { en: fill('en'), zh: fill('zh') } }), props: out }
++}
++
+ /** An older chunk's yield (MapData.forage, one type each) as appearances. */
+ export function appearFromForage(map: MapData): AppearDef[] | undefined {
+   return map.forage?.map((f) => ({ types: { [f.type]: 1 }, on: f.on, max: f.max, every: f.every ?? APPEAR_EVERY, ...(f.ai && { ai: f.ai }), ...(f.statuses && { statuses: f.statuses }) }))
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 2e181fb0..05a6fea1 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -404,6 +404,18 @@ export interface AppearDef {
+   /** A creature's behaviour (its home is where it appears), and statuses it appears with. */
+   ai?: Omit<AiData, 'home'>
+   statuses?: string[]
++  /**
++   * Now and then one comes rare (Diablo's champions, Ark's alphas): by `chance`, named `name` (`{name}` the kind's), its
++   * numbers `mul` times its kind's (the map's levelled ones where it has them), with `statuses` besides.
++   */
++  rare?: RareDef
++}
++
++export interface RareDef {
++  chance: number
++  name?: Text
++  mul?: Record<string, number>
++  statuses?: string[]
+ }
+ 
+ export interface ThresholdDef {
+diff --git a/packages/format/schema/learned.schema.json b/packages/format/schema/learned.schema.json
+index 3b1178f3..922062d6 100644
+--- a/packages/format/schema/learned.schema.json
++++ b/packages/format/schema/learned.schema.json
+@@ -2218,6 +2218,10 @@
+           "items": {
+             "type": "string"
+           }
++        },
++        "rare": {
++          "$ref": "#/definitions/RareDef",
++          "description": "Now and then one comes rare (Diablo's champions, Ark's alphas): by `chance`, named `name` (`{name}` the kind's), its numbers `mul` times its kind's (the map's levelled ones where it has them), with `statuses` besides."
+         }
+       },
+       "required": [
+@@ -2252,6 +2256,55 @@
+       ],
+       "additionalProperties": false
+     },
++    "RareDef": {
++      "type": "object",
++      "properties": {
++        "chance": {
++          "type": "number"
++        },
++        "name": {
++          "$ref": "#/definitions/Text"
++        },
++        "mul": {
++          "type": "object",
++          "additionalProperties": {
++            "type": "number"
++          }
++        },
++        "statuses": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        }
++      },
++      "required": [
++        "chance"
++      ],
++      "additionalProperties": false
++    },
++    "Text": {
++      "anyOf": [
++        {
++          "type": "string"
++        },
++        {
++          "type": "object",
++          "properties": {
++            "en": {
++              "type": "string"
++            },
++            "zh": {
++              "type": "string"
++            }
++          },
++          "required": [
++            "en"
++          ],
++          "additionalProperties": false
++        }
++      ]
++    },
+     "Impulse": {
+       "type": "string",
+       "enum": [
+@@ -2387,28 +2440,6 @@
+       ],
+       "description": "Where an emitted event goes: a role, a resident host, a named thing, or a place of the host's map."
+     },
+-    "Text": {
+-      "anyOf": [
+-        {
+-          "type": "string"
+-        },
+-        {
+-          "type": "object",
+-          "properties": {
+-            "en": {
+-              "type": "string"
+-            },
+-            "zh": {
+-              "type": "string"
+-            }
+-          },
+-          "required": [
+-            "en"
+-          ],
+-          "additionalProperties": false
+-        }
+-      ]
+-    },
+     "Mood": {
+       "type": "string",
+       "enum": [
+diff --git a/packages/format/schema/map.schema.json b/packages/format/schema/map.schema.json
+index 67e910e7..d69b8c06 100644
+--- a/packages/format/schema/map.schema.json
++++ b/packages/format/schema/map.schema.json
+@@ -710,6 +710,10 @@
+           "items": {
+             "type": "string"
+           }
++        },
++        "rare": {
++          "$ref": "#/definitions/RareDef",
++          "description": "Now and then one comes rare (Diablo's champions, Ark's alphas): by `chance`, named `name` (`{name}` the kind's), its numbers `mul` times its kind's (the map's levelled ones where it has them), with `statuses` besides."
+         }
+       },
+       "required": [
+@@ -747,6 +751,33 @@
+       ],
+       "additionalProperties": false
+     },
++    "RareDef": {
++      "type": "object",
++      "properties": {
++        "chance": {
++          "type": "number"
++        },
++        "name": {
++          "$ref": "#/definitions/Text"
++        },
++        "mul": {
++          "type": "object",
++          "additionalProperties": {
++            "type": "number"
++          }
++        },
++        "statuses": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        }
++      },
++      "required": [
++        "chance"
++      ],
++      "additionalProperties": false
++    },
+     "Forage": {
+       "type": "object",
+       "properties": {
+diff --git a/packages/format/schema/ontology.schema.json b/packages/format/schema/ontology.schema.json
+index 3351b7e7..408ccf2f 100644
+--- a/packages/format/schema/ontology.schema.json
++++ b/packages/format/schema/ontology.schema.json
+@@ -2950,6 +2950,10 @@
+           "items": {
+             "type": "string"
+           }
++        },
++        "rare": {
++          "$ref": "#/definitions/RareDef",
++          "description": "Now and then one comes rare (Diablo's champions, Ark's alphas): by `chance`, named `name` (`{name}` the kind's), its numbers `mul` times its kind's (the map's levelled ones where it has them), with `statuses` besides."
+         }
+       },
+       "required": [
+@@ -2984,6 +2988,33 @@
+       ],
+       "additionalProperties": false
+     },
++    "RareDef": {
++      "type": "object",
++      "properties": {
++        "chance": {
++          "type": "number"
++        },
++        "name": {
++          "$ref": "#/definitions/Text"
++        },
++        "mul": {
++          "type": "object",
++          "additionalProperties": {
++            "type": "number"
++          }
++        },
++        "statuses": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        }
++      },
++      "required": [
++        "chance"
++      ],
++      "additionalProperties": false
++    },
+     "LookTable": {
+       "type": "object",
+       "properties": {
+diff --git a/packages/format/schema/quest.schema.json b/packages/format/schema/quest.schema.json
+index 179ea1ee..7cc32545 100644
+--- a/packages/format/schema/quest.schema.json
++++ b/packages/format/schema/quest.schema.json
+@@ -2841,6 +2841,10 @@
+           "items": {
+             "type": "string"
+           }
++        },
++        "rare": {
++          "$ref": "#/definitions/RareDef",
++          "description": "Now and then one comes rare (Diablo's champions, Ark's alphas): by `chance`, named `name` (`{name}` the kind's), its numbers `mul` times its kind's (the map's levelled ones where it has them), with `statuses` besides."
+         }
+       },
+       "required": [
+@@ -2875,6 +2879,33 @@
+       ],
+       "additionalProperties": false
+     },
++    "RareDef": {
++      "type": "object",
++      "properties": {
++        "chance": {
++          "type": "number"
++        },
++        "name": {
++          "$ref": "#/definitions/Text"
++        },
++        "mul": {
++          "type": "object",
++          "additionalProperties": {
++            "type": "number"
++          }
++        },
++        "statuses": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        }
++      },
++      "required": [
++        "chance"
++      ],
++      "additionalProperties": false
++    },
+     "Impulse": {
+       "type": "string",
+       "enum": [
+diff --git a/packages/format/schema/rules.schema.json b/packages/format/schema/rules.schema.json
+index 2bdd41b7..8e76ca3f 100644
+--- a/packages/format/schema/rules.schema.json
++++ b/packages/format/schema/rules.schema.json
+@@ -2199,6 +2199,10 @@
+           "items": {
+             "type": "string"
+           }
++        },
++        "rare": {
++          "$ref": "#/definitions/RareDef",
++          "description": "Now and then one comes rare (Diablo's champions, Ark's alphas): by `chance`, named `name` (`{name}` the kind's), its numbers `mul` times its kind's (the map's levelled ones where it has them), with `statuses` besides."
+         }
+       },
+       "required": [
+@@ -2233,6 +2237,55 @@
+       ],
+       "additionalProperties": false
+     },
++    "RareDef": {
++      "type": "object",
++      "properties": {
++        "chance": {
++          "type": "number"
++        },
++        "name": {
++          "$ref": "#/definitions/Text"
++        },
++        "mul": {
++          "type": "object",
++          "additionalProperties": {
++            "type": "number"
++          }
++        },
++        "statuses": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        }
++      },
++      "required": [
++        "chance"
++      ],
++      "additionalProperties": false
++    },
++    "Text": {
++      "anyOf": [
++        {
++          "type": "string"
++        },
++        {
++          "type": "object",
++          "properties": {
++            "en": {
++              "type": "string"
++            },
++            "zh": {
++              "type": "string"
++            }
++          },
++          "required": [
++            "en"
++          ],
++          "additionalProperties": false
++        }
++      ]
++    },
+     "Impulse": {
+       "type": "string",
+       "enum": [
+@@ -2368,28 +2421,6 @@
+       ],
+       "description": "Where an emitted event goes: a role, a resident host, a named thing, or a place of the host's map."
+     },
+-    "Text": {
+-      "anyOf": [
+-        {
+-          "type": "string"
+-        },
+-        {
+-          "type": "object",
+-          "properties": {
+-            "en": {
+-              "type": "string"
+-            },
+-            "zh": {
+-              "type": "string"
+-            }
+-          },
+-          "required": [
+-            "en"
+-          ],
+-          "additionalProperties": false
+-        }
+-      ]
+-    },
+     "Mood": {
+       "type": "string",
+       "enum": [
+diff --git a/packages/format/schema/story.schema.json b/packages/format/schema/story.schema.json
+index 15394daf..180f909c 100644
+--- a/packages/format/schema/story.schema.json
++++ b/packages/format/schema/story.schema.json
+@@ -3518,6 +3518,10 @@
+           "items": {
+             "type": "string"
+           }
++        },
++        "rare": {
++          "$ref": "#/definitions/RareDef",
++          "description": "Now and then one comes rare (Diablo's champions, Ark's alphas): by `chance`, named `name` (`{name}` the kind's), its numbers `mul` times its kind's (the map's levelled ones where it has them), with `statuses` besides."
+         }
+       },
+       "required": [
+@@ -3552,6 +3556,33 @@
+       ],
+       "additionalProperties": false
+     },
++    "RareDef": {
++      "type": "object",
++      "properties": {
++        "chance": {
++          "type": "number"
++        },
++        "name": {
++          "$ref": "#/definitions/Text"
++        },
++        "mul": {
++          "type": "object",
++          "additionalProperties": {
++            "type": "number"
++          }
++        },
++        "statuses": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        }
++      },
++      "required": [
++        "chance"
++      ],
++      "additionalProperties": false
++    },
+     "Impulse": {
+       "type": "string",
+       "enum": [
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 1c16eba5..ebcb1044 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -147,7 +147,7 @@ const STEP: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [
+ 
+ /** The ground a stocked pond's fish shadows swim in. */
+ const FISH_WATER = new Set(['water', 'deepwater'])
+-const TINT_OF: Record<string, number> ={ frozen: 0xbfe9ff, burning: 0xffc9a0, wet: 0xc8dcff, electrified: 0xfff6a0, oiled: 0xb9b29a, poisoned: 0xb6ec8c, webbed: 0xd9d2e6, frenzied: 0xff9f9f, shelled: 0xcfc4ad, hunted: 0xffc2a8, branded: 0xffb070, weighing: 0xffe08a, robed: 0xf0f4ff }
++const TINT_OF: Record<string, number> ={ frozen: 0xbfe9ff, burning: 0xffc9a0, wet: 0xc8dcff, electrified: 0xfff6a0, oiled: 0xb9b29a, poisoned: 0xb6ec8c, webbed: 0xd9d2e6, frenzied: 0xff9f9f, shelled: 0xcfc4ad, hunted: 0xffc2a8, branded: 0xffb070, weighing: 0xffe08a, robed: 0xf0f4ff, fierce: 0xffa890 }
+ const ELEMENT_COLOR: Record<string, number> = { fire: 0xff7a1a, ice: 0x9fe8ff, lightning: 0xfff27a, water: 0x4aa0ff, wind: 0xe8fff4, earth: 0xb08850, none: 0xffffff }
+ 
+ /** A stable hash of a string (an entity's id), salted. */
+@@ -1735,6 +1735,8 @@ export class WorldScene extends Phaser.Scene {
+       }
+     }
+     this.paint(v)
++    // a fierce one stands a head taller than its kind
++    v.root.setScale(e.statuses.includes('fierce') ? 1.3 : 1)
+     // a thing an act waits on shimmers; one who is down lies on the ground
+     v.body.setAlpha(this.alphaOf(v))
+     this.drawPose(v, e.boss ? undefined : e.tags.includes('body') ? 'lie' : e.pose)

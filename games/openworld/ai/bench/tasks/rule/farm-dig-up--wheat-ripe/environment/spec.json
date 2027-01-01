@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/tool/shovel",
+   "target": "fixture/crop/wheat/ripe",
+   "verb": "use",
+   "rule": "farm/dig-up",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/shovel/frostfang_snow_shovel",
+   "target": "fixture/crop/wheat/ripe",
+   "verb": "use",
+   "rule": "farm/dig-up",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "farm/dig-up"
+}

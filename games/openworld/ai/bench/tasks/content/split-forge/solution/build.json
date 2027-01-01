@@ -1,0 +1,14 @@
+{
+  "scout": {
+    "imbue": "ice",
+    "ticks": 20,
+    "cooldown": 56,
+    "bonus": 15
+  },
+  "guard": {
+    "imbue": "fire",
+    "ticks": 6,
+    "cooldown": 20,
+    "bonus": 15
+  }
+}

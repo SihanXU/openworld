@@ -1,0 +1,112 @@
+{
+ "split": "map",
+ "map": "whiteveil",
+ "name": "Whiteveil Abbey",
+ "kind": "village",
+ "bounds": {
+  "width": [
+   34,
+   58
+  ],
+  "height": [
+   27,
+   45
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/gravestone",
+   "name": "gravestone",
+   "min": 5
+  },
+  {
+   "kind": "object",
+   "id": "fixture/garden/cypress",
+   "name": "clipped cypress",
+   "min": 4
+  },
+  {
+   "kind": "object",
+   "id": "fixture/garden/topiary",
+   "name": "box topiary",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/boulder",
+   "name": "boulder",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/robe_pole",
+   "name": "a robe on a pole",
+   "min": 2
+  },
+  {
+   "kind": "terrain",
+   "id": "grass",
+   "name": "grass",
+   "min": 317
+  },
+  {
+   "kind": "terrain",
+   "id": "drygrass",
+   "name": "dry grass",
+   "min": 73
+  },
+  {
+   "kind": "terrain",
+   "id": "flagstone",
+   "name": "flagstones",
+   "min": 68
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.48
+  },
+  {
+   "id": "empty",
+   "limit": 0.5
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "doorways",
+   "limit": 6
+  },
+  {
+   "id": "floors",
+   "limit": 3
+  }
+ ],
+ "brief": "A map of \"Whiteveil Abbey\" (kind village, lit outdoor, a peaceful zone, in the region The White Altar Heights) for a 2D role-playing game, written as a grid of terrain cells with objects standing on cells. It was to be 34 to 58 cells wide and 27 to 45 high and to hold at least: 5 x gravestone (objects), 4 x clipped cypress (objects), 2 x box topiary (objects), 2 x boulder (objects), 2 x a robe on a pole (objects), 317 x grass (cells), 73 x dry grass (cells), 68 x flagstones (cells).",
+ "rubric": [
+  {
+   "id": "place",
+   "basis": "instruction",
+   "ask": "Image 1 is a plan of the submitted map and image 2 a plan of the authors' own map of the same place, both seen from above: each cell is one flat colour for its terrain, and a small black-edged square marks an object. Does image 1 read as \"Whiteveil Abbey\" (kind village, lit outdoor, a peaceful zone, in the region The White Altar Heights)? It need not match image 2, only be as believable a map of that place."
+  },
+  {
+   "id": "layout",
+   "basis": "art_bible#layout",
+   "ask": "Is the layout of image 1 deliberate, at least as much as that of image 2: rooms, paths, banks or clusters with clear shapes, and not random scatter or noise?"
+  },
+  {
+   "id": "placement",
+   "basis": "art_bible#placement",
+   "ask": "Do the objects of image 1 stand where they make sense for this place: furniture inside rooms, things of one kind together, nothing strewn evenly over the map or lined up only to make up a number?"
+  },
+  {
+   "id": "finished",
+   "basis": "art_bible#craft",
+   "ask": "Is image 1 a finished place of about the richness of image 2: closed edges (walls round an interior, natural borders outdoors), no large empty area without a purpose, no stray cells?"
+  }
+ ],
+ "pass": 1
+}

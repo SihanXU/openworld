@@ -1,0 +1,922 @@
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index d4c82a46..d76aebda 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -499,7 +499,9 @@ export class WorldScene extends Phaser.Scene {
+     if (tintStatus) v.body.setTint(TINT_OF[tintStatus]).setTintMode(Phaser.TintModes.MULTIPLY)
+     else if (v.actor?.tint) v.body.setTint(v.actor.tint).setTintMode(Phaser.TintModes.OVERLAY)
+     else v.body.clearTint()
+-    v.body.setAlpha(e.frozen ? 0.75 : 1)
++    // a thing an act waits on shimmers; one who is down lies on the ground
++    v.body.setAlpha(e.frozen && e.kind !== 'actor' ? 0.75 : 1)
++    v.body.setAngle(e.statuses.includes('down') ? 90 : 0)
+     // held item (small, at the hand)
+     if (e.held && e.kind === 'actor') {
+       const d = CATALOG.items[e.held]
+@@ -542,8 +544,11 @@ export class WorldScene extends Phaser.Scene {
+         const moving = time < v.movingUntil
+         const col = DIR_COL[e.facing] ?? 0
+         const walkRows = Math.min(4, v.actor.rows)
+-        const row = moving ? Math.floor((time + v.phase) / 130) % walkRows : e.look || e.appearance ? 0 : Math.floor((time + v.phase) / 260) % walkRows
++        // working something out (an act the world is learning): busy hands in place, a little bob
++        const working = e.frozen && !e.statuses.includes('down')
++        const row = moving ? Math.floor((time + v.phase) / 130) % walkRows : working ? Math.floor(time / 110) % walkRows : e.look || e.appearance ? 0 : Math.floor((time + v.phase) / 260) % walkRows
+         v.body.setFrame(`${v.actor.key}:${col},${row}`)
++        v.body.y = working ? -Math.abs(Math.sin(time / 95)) * 1.5 : 0
+       }
+       if (v.glow) v.glow.setPosition(v.root.x, v.root.y - 8).setAlpha(this.darkness * 1.4 * (0.85 + 0.15 * Math.sin((time + v.phase) / 120)))
+     }
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index 01252a21..069ffb8c 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -119,13 +119,15 @@ export class Hud {
+     this.renderKeys(f)
+     this.renderScene(f)
+     this.renderQuestion(f)
+-    // pending-request dots over the things that wait for the weave
++    // while the world learns an act: the one acting is at work on it (a working bubble), the
++    // things it is done to shimmer with dots
+     const frozen = new Set(f.entities.filter((e) => e.frozen).map((e) => e.id))
+     for (const id of frozen)
+       if (!this.dotEls.has(id)) {
+         const el = document.createElement('div')
+-        el.className = 'pending-dots'
+-        el.textContent = '…'
++        const actor = f.entities.find((e) => e.id === id)?.kind === 'actor'
++        el.className = actor ? 'pending-dots working' : 'pending-dots'
++        el.innerHTML = actor ? '<span class="gear">✦</span><i></i><i></i><i></i>' : '…'
+         $('#labels').appendChild(el)
+         this.dotEls.set(id, el)
+       }
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index e5206ef0..fe69ce33 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -248,7 +248,8 @@ function loop(): void {
+   }
+   const frame = snapshot(eng, { panel })
+   if (panel && !frame.container) panel = undefined // closed by the world (it burned, a rule shut it)
+-  frame.keys = stopped ? undefined : keyViews()
++  // no labels while the player cannot act (working out an act, down, in a scene)
++  frame.keys = stopped || eng.busy(w.player) ? undefined : keyViews()
+   maybePrefetch()
+   lastTickMs = performance.now() - t0
+   post({ t: 'frame', frame, perf: { tickMs: lastTickMs, entities: Object.keys(w.state.entities).length, loaded: w.state.loadedMaps.length } })
+diff --git a/packages/content/src/ford.ts b/packages/content/src/ford.ts
+index 1a53d2ae..ba4a6775 100644
+--- a/packages/content/src/ford.ts
++++ b/packages/content/src/ford.ts
+@@ -70,7 +70,7 @@ export const STORY_RULES: Rule[] = [
+     doc: 'With the line mended, the ferrykeeper takes you across.',
+     on: 'interaction',
+     priority: 1,
+-    when: { verb: ['interact'], actor: { player: true }, target: { type: 'actor/person/ferrykeeper' }, instrument: EMPTY },
++    when: { verb: ['interact'], actor: { type: 'actor/person' }, target: { type: 'actor/person/ferrykeeper' }, instrument: EMPTY },
+     guard: { all: [{ fact: { key: 'ford.winch', cmp: 1 } }, { fact: { key: 'ford.crossed', cmp: 0 } }] },
+     do: [{ op: 'scene', id: 'ferry' }],
+   }),
+@@ -105,7 +105,7 @@ export const STORY_RULES: Rule[] = [
+     id: 'ford/feed-peddler',
+     doc: 'The hungry peddler trades his frost wand for a meal.',
+     on: 'interaction',
+-    when: { verb: ['put'], actor: { player: true }, target: { type: 'actor/person/peddler' }, instrument: { tags: ['edible'] } },
++    when: { verb: ['put'], actor: { type: 'actor/person' }, target: { type: 'actor/person/peddler' }, instrument: { tags: ['edible'] } },
+     guard: { fact: { key: 'ford.charm', cmp: 0 } },
+     do: [
+       { op: 'give', to: 'target', item: 'instrument' },
+@@ -116,9 +116,9 @@ export const STORY_RULES: Rule[] = [
+   }),
+   story({
+     id: 'ford/wand-is-yours',
+-    doc: 'Once traded, the peddler does not mind you taking the wand.',
++    doc: 'Once traded, the peddler does not mind the wand being taken.',
+     on: 'witness',
+-    when: { about: ['take:owner'], actor: { type: 'actor/person/peddler' }, target: { type: WAND } },
++    when: { about: ['take:owner'], actor: { type: 'actor/person/peddler' }, instrument: { type: WAND } },
+     guard: { fact: { key: 'ford.charm', cmp: 1 } },
+     do: [say('actor', 'That one is yours now. Mind the cold: it bites the hand that holds it.', '那根现在是你的了。小心寒气，它咬拿着它的手。')],
+   }),
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 788b64b9..6fd5f990 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -106,6 +106,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'chilled', name: { en: 'thin ice', zh: '薄冰' }, duration: 1500 },
+   // a mechanism that needs mending (the ferry winch whose rope snapped)
+   { id: 'broken', name: { en: 'broken', zh: '坏了' } },
++  // at no health the essential (people, the player) collapse for a while instead of dying
++  { id: 'down', name: { en: 'down', zh: '倒地' }, duration: 300, immobilize: true },
+ ]
+ 
+ export const ELEMENTS = ['fire', 'water', 'ice', 'lightning', 'wind', 'earth']
+@@ -167,13 +169,13 @@ export const PERSON_ROLES: [string, string, string][] = [
+ const actorTypes: TypeDef[] = [
+   P('actor', 'creature', '生物'),
+   P('actor/person', 'person', '人', {
+-    tags: ['person', 'living', 'talkable'],
++    tags: ['person', 'living', 'talkable', 'faction:folk', 'essential'],
+     props: { hp: 20, maxHp: 20, atk: 1, def: 0, speed: 2 },
+     sprite: 'person',
+   }),
+   P('actor/person/player', 'you', '你', { props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2 } }),
+   ...PERSON_ROLES.map(([id, en, zh]) => P(`actor/person/${id}`, en, zh)),
+-  P('actor/creature', 'creature', '怪物', { tags: ['creature', 'living'], props: { hp: 10, maxHp: 10, atk: 2, def: 0, speed: 6 } }),
++  P('actor/creature', 'creature', '怪物', { tags: ['creature', 'living', 'faction:wild'], props: { hp: 10, maxHp: 10, atk: 2, def: 0, speed: 6 } }),
+   P('actor/creature/slime', 'slime', '史莱姆', { tags: ['slime', 'gelatinous'], sprite: 'creature:slime', props: { hp: 9, maxHp: 9, atk: 2, speed: 7 } }),
+   P('actor/creature/slime/green_slime', 'green slime', '绿史莱姆', {}),
+   P('actor/creature/slime/fire_slime', 'fire slime', '火焰史莱姆', { tags: ['fiery'], props: { element: 'fire', hp: 11, maxHp: 11 } }),
+@@ -287,6 +289,11 @@ export function buildOntology(): Ontology {
+   return {
+     types,
+     statuses: Object.fromEntries(STATUSES.map((s) => [s.id, s])),
++    // who attacks whom: the wild attacks folk (when a creature's temper says so); folk attack no one
++    factions: {
++      folk: { name: { en: 'folk', zh: '人们' }, hostile: [] },
++      wild: { name: { en: 'the wild', zh: '野物' }, hostile: ['folk'] },
++    },
+     terrains: Object.fromEntries(TERRAINS.map((t) => [t.id, t])),
+     elements: ELEMENTS,
+     vfx: VFX,
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 945544ce..bf0c6100 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -122,7 +122,7 @@ const TAKING: Rule[] = [
+     id: 'core/give',
+     doc: 'Hand the held item to a person: they take it and say what they make of it.',
+     on: 'interaction',
+-    when: { verb: ['put'], target: { type: 'actor/person', player: false } },
++    when: { verb: ['put'], target: { type: 'actor/person', self: false } },
+     do: [{ op: 'give', to: 'target', item: 'instrument' }],
+   }),
+ ]
+@@ -134,7 +134,7 @@ const HANDS: Rule[] = [
+     id: 'core/talk',
+     doc: 'Talk to a person: they say what fits the moment.',
+     on: 'interaction',
+-    when: { verb: ['interact'], target: { type: 'actor/person', player: false }, instrument: EMPTY_HAND },
++    when: { verb: ['interact'], target: { type: 'actor/person', self: false }, instrument: EMPTY_HAND },
+     do: [{ op: 'say', who: 'target', text: '@line' }],
+   }),
+   base({
+@@ -187,7 +187,7 @@ const HANDS: Rule[] = [
+     id: 'core/examine-self',
+     fallback: true,
+     on: 'interaction',
+-    when: { verb: ['interact'], target: { player: true }, instrument: EMPTY_HAND },
++    when: { verb: ['interact'], target: { self: true }, instrument: EMPTY_HAND },
+     do: [say('actor', 'I feel fine.', '我感觉还行。')],
+   }),
+ ]
+@@ -199,7 +199,7 @@ const USING: Rule[] = [
+     id: 'core/eat',
+     confirm: { en: 'Eat {instrument}?', zh: '要吃掉{instrument}吗？' },
+     on: 'interaction',
+-    when: { verb: ['interact'], target: { player: true }, instrument: { tags: ['edible'] } },
++    when: { verb: ['interact'], target: { self: true }, instrument: { tags: ['edible'] } },
+     do: [
+       { op: 'heal', of: 'actor', amount: { prop: 'heal', of: 'instrument', add: 1 } },
+       vfx('heal', 'actor'),
+@@ -211,7 +211,7 @@ const USING: Rule[] = [
+     id: 'core/drink',
+     confirm: { en: 'Drink {instrument}?', zh: '要喝掉{instrument}吗？' },
+     on: 'interaction',
+-    when: { verb: ['interact'], target: { player: true }, instrument: { tags: ['drinkable'] } },
++    when: { verb: ['interact'], target: { self: true }, instrument: { tags: ['drinkable'] } },
+     do: [{ op: 'heal', of: 'actor', amount: { prop: 'heal', of: 'instrument', add: 1 } }, vfx('heal', 'actor'), log('You drink {instrument}.', '你喝下了{instrument}。'), { op: 'destroy', of: 'instrument' }],
+   }),
+   base({
+@@ -219,7 +219,7 @@ const USING: Rule[] = [
+     confirm: { en: 'Drink {instrument}?', zh: '要喝掉{instrument}吗？' },
+     on: 'interaction',
+     priority: 1,
+-    when: { verb: ['interact'], target: { player: true }, instrument: { tags: ['liquid:water'] } },
++    when: { verb: ['interact'], target: { self: true }, instrument: { tags: ['liquid:water'] } },
+     do: [{ op: 'heal', of: 'actor', amount: 2 }, { op: 'transform', of: 'instrument', into: '@prop:emptyType' }, log('Refreshing.', '清凉解渴。')],
+   }),
+   base({
+@@ -1122,10 +1122,24 @@ const WORLD: Rule[] = [
+ ]
+ 
+ const DEFEAT: Rule[] = [
++  base({
++    id: 'combat/down',
++    doc: 'At no health the essential (people, the player) collapse for a while.',
++    on: 'defeat',
++    when: { target: { kind: 'actor', tags: ['essential'] } },
++    do: [{ op: 'addStatus', of: 'target', status: 'down' }, vfx('poof', 'tileOf:target'), log('{target} collapses.', '{target}倒下了。')],
++  }),
++  base({
++    id: 'combat/come-to',
++    doc: 'They come to with half their health.',
++    on: 'expire',
++    when: { status: ['down'], target: { kind: 'actor', tags: ['essential'] } },
++    do: [{ op: 'setProp', of: 'target', key: 'hp', value: 1 }, { op: 'heal', of: 'target', amount: { prop: 'maxHp', of: 'target', mul: 0.5 } }, log('{target} comes to.', '{target}醒了过来。')],
++  }),
+   base({
+     id: 'combat/defeat',
+     on: 'defeat',
+-    when: { target: { kind: 'actor' } },
++    when: { target: { kind: 'actor', notTags: ['essential'] } },
+     do: [{ op: 'dropContents', of: 'target' }, vfx('poof', 'tileOf:target'), log('{target} is defeated.', '{target}被打倒了。'), { op: 'destroy', of: 'target' }],
+   }),
+ ]
+diff --git a/packages/engine/src/creatures.ts b/packages/engine/src/creatures.ts
+index 5b257d06..16fc3538 100644
+--- a/packages/engine/src/creatures.ts
++++ b/packages/engine/src/creatures.ts
+@@ -1,61 +1,87 @@
+-// Creature controllers (active map only): idle wander near home, chase and attack the
+-// player when hostile and in sight, return home when the player is gone. Attacks are
+-// ordinary `hit` events, so every elemental reaction is a rule.
++// Creature controllers (active map only). A creature attacks the nearest actor it is hostile to
++// (Engine.hostileTo: its foes, and the factions its own are hostile to when its temper says so)
++// that it can see; otherwise it keeps near home — by day its home, after dark where it roams.
++// Creatures that fear fire never come near a lit or burning thing, nor chase anyone who stands
++// by one. Attacks are ordinary `hit` events, so every elemental reaction is a rule.
+ 
+ import { isNight } from './calendar.ts'
+ import type { Engine } from './engine.ts'
+-import type { Dir, Entity } from './types.ts'
++import type { Dir, Entity, Pos } from './types.ts'
++import { DIRS, FIRE_RADIUS } from './types.ts'
+ 
+-const DIRS: Dir[] = ['up', 'down', 'left', 'right']
++const DIR_LIST: Dir[] = ['up', 'down', 'left', 'right']
++/** How far a creature chases from where it lives, unless it says otherwise. */
++const LEASH = 8
+ 
+ export function stepCreatures(eng: Engine, active: string): void {
+   const w = eng.world
+-  const player = w.player
+-  const pp = w.posOf(player)
+   const night = isNight(w.hour())
+-  for (const e of w.entitiesOnMap(active)) {
++  const actors = w.entitiesOnMap(active).filter((e) => e.place.on === 'tile' && w.kindOf(e) === 'actor')
++  let fires: Pos[] | undefined
++  for (const e of actors) {
+     if (!e.ai || e.place.on !== 'tile' || eng.busy(e)) continue
+     if (!eng.ready(e.id)) continue
+     const ai = e.ai
+     const { x, y } = e.place
+     const speed = w.num(e, 'speed', 6)
+-    const dist = pp && pp.map === active ? Math.abs(pp.x - x) + Math.abs(pp.y - y) : Infinity
+-    if (ai.hostile && dist <= ai.sight) {
++    const afraid = eng.fearsFire(e)
++    if (afraid) fires ??= eng.fires(active)
++    const safe = (px: number, py: number) => !afraid || !fires!.some((f) => Math.max(Math.abs(f.x - px), Math.abs(f.y - py)) <= FIRE_RADIUS)
++    // where it lives now (after dark, the place it roams); it chases no farther than its leash from there
++    const home = night && ai.night ? ai.night : ai.home
++    const leashed = Math.abs(home.x - x) + Math.abs(home.y - y) > (ai.leash ?? LEASH)
++    // the nearest one it would attack, in sight and not under a fire's protection
++    let target: Entity | undefined
++    let best = Infinity
++    for (const o of leashed ? [] : actors) {
++      if (o.place.on !== 'tile' || !eng.hostileTo(e, o)) continue
++      const d = Math.abs(o.place.x - x) + Math.abs(o.place.y - y)
++      if (d <= ai.sight && d < best && safe(o.place.x, o.place.y)) (target = o), (best = d)
++    }
++    if (target && target.place.on === 'tile') {
+       ai.state = 'chase'
+-      const dx = pp!.x - x
+-      const dy = pp!.y - y
++      const dx = target.place.x - x
++      const dy = target.place.y - y
+       const face: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
+       const aligned = dx === 0 || dy === 0
+-      if (dist === 1 || (ai.behaviour === 'ranged' && aligned && dist <= 5)) {
++      if (best === 1 || (ai.behaviour === 'ranged' && aligned && best <= 5)) {
+         e.facing = face
+         if (eng.ready('atk:' + e.id)) {
+-          eng.attack(e)
++          eng.attack(e, { e: target.id })
+           eng.setCooldown('atk:' + e.id, ai.behaviour === 'ranged' ? 22 : 14)
+         }
+         eng.setCooldown(e.id, speed)
+         continue
+       }
+-      if (!towards(eng, e, dx, dy)) eng.step(e, DIRS[Math.floor(w.rand() * 4)])
++      if (!towards(eng, e, dx, dy, safe)) wander(eng, e, safe)
+       eng.setCooldown(e.id, speed)
+       continue
+     }
+     // idle / return home (after dark, the place it roams)
+-    const home = night && ai.night ? ai.night : ai.home
+     const hx = home.x - x
+     const hy = home.y - y
+     if (Math.abs(hx) + Math.abs(hy) > 4) {
+       ai.state = 'return'
+-      towards(eng, e, hx, hy)
++      towards(eng, e, hx, hy, safe)
+     } else {
+       ai.state = 'idle'
+-      if (w.rand() < 0.3) eng.step(e, DIRS[Math.floor(w.rand() * 4)])
++      if (w.rand() < 0.3) wander(eng, e, safe)
+     }
+     eng.setCooldown(e.id, speed * 2)
+   }
+ }
+ 
+-/** Greedy step reducing distance along the longer axis first. */
+-function towards(eng: Engine, e: Entity, dx: number, dy: number): boolean {
++/** One step in a random direction, if it is safe. */
++function wander(eng: Engine, e: Entity, safe: (x: number, y: number) => boolean): boolean {
++  if (e.place.on !== 'tile') return false
++  const d = DIR_LIST[Math.floor(eng.world.rand() * 4)]
++  const [dx, dy] = DIRS[d]
++  return safe(e.place.x + dx, e.place.y + dy) && eng.step(e, d)
++}
++
++/** Greedy step reducing distance along the longer axis first (never into a fire's reach). */
++function towards(eng: Engine, e: Entity, dx: number, dy: number, safe: (x: number, y: number) => boolean): boolean {
++  if (e.place.on !== 'tile') return false
+   const order: Dir[] = []
+   const hx: Dir = dx > 0 ? 'right' : 'left'
+   const vy: Dir = dy > 0 ? 'down' : 'up'
+@@ -64,6 +90,8 @@ function towards(eng: Engine, e: Entity, dx: number, dy: number): boolean {
+   for (const d of order) {
+     if ((d === 'left' || d === 'right') && dx === 0) continue
+     if ((d === 'up' || d === 'down') && dy === 0) continue
++    const [sx, sy] = DIRS[d]
++    if (!safe(e.place.x + sx, e.place.y + sy)) continue
+     if (eng.step(e, d)) return true
+   }
+   return false
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index ffd681e4..cc252900 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -140,7 +140,8 @@ export class EffectRunner {
+       }
+       case 'destroy': {
+         const e = this.entity(ev, eff.of)
+-        if (e && e.id !== w.state.player) w.destroy(e)
++        // the essential (people, the player) are never removed: they collapse and come to
++        if (e && !w.hasTag(e, 'essential')) w.destroy(e)
+         return
+       }
+       case 'transform': {
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 1c54e08d..d7aea59d 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -1,7 +1,7 @@
+ // The engine: resolves events through the rule library, runs the simulation tick,
+ // and raises undefined interactions through the Mod port. Pure, deterministic, no AI.
+ 
+-import { rainy } from './calendar.ts'
++import { isNight, rainy } from './calendar.ts'
+ import { EffectRunner } from './effects.ts'
+ import { Controls } from './controls.ts'
+ import { Scenes } from './scenes.ts'
+@@ -57,7 +57,7 @@ export const SIGHT = 7
+ const MEET_COOLDOWN = 600
+ const INVARIANT_EVERY = 30
+ /** Events the world raises by itself (design.md §5.4 B and C), asked about through the salience filter. */
+-export const WORLD_KINDS = new Set(['status', 'hit', 'meet', 'blocked', 'witness', 'invalid'])
++export const WORLD_KINDS = new Set(['status', 'hit', 'enter', 'meet', 'blocked', 'witness', 'invalid'])
+ 
+ export class Engine {
+   world: World
+@@ -220,7 +220,7 @@ export class Engine {
+     }
+     this.undefinedSink?.observe?.(ev, res.rule!.id)
+     // who sees it is decided before the act (a thing taken from her chest is hers until it is taken)
+-    const seen = actorId === w.state.player ? this.witnesses(ev) : []
++    const seen = this.witnesses(ev)
+     this.queue(ev)
+     for (const s of seen) this.queue(s)
+     return res
+@@ -264,27 +264,71 @@ export class Engine {
+   }
+ 
+   /**
+-   * People who see the player act on something that is someone's (design.md §5.4 source 11):
+-   * one `witness` event per person awake within sight — about = verb:owner or verb:bystander.
++   * People who see someone act on a thing that is another's (design.md §5.4 source 11): one
++   * `witness` event per person awake within sight of the doer — actor = the witness, target =
++   * the doer, instrument = the thing; about = <verb>:owner (the witness owns it) or :bystander.
+    */
+   witnesses(ev: GameEvent): GameEvent[] {
+     const w = this.world
+     const t = ev.roles.target
++    const a = ev.roles.actor
+     const thing = t && 'e' in t ? w.get(t.e) : undefined
+-    if (!thing || !ev.verb) return []
+-    const owner = thing.npc?.person ? undefined : this.ownerOf(thing)
+-    if (!owner || owner === w.state.player) return []
+-    const at = w.posOf(w.player)
++    const doer = a && 'e' in a ? w.get(a.e) : undefined
++    if (!thing || !doer || !ev.verb || w.kindOf(thing) === 'actor') return []
++    const owner = this.ownerOf(thing)
++    if (!owner || owner === doer.id) return []
++    const at = w.posOf(doer)
+     if (!at) return []
+     const out: GameEvent[] = []
+     for (const e of w.entitiesOnMap(at.map)) {
+-      if (!e.npc?.person || e.id === w.state.player || e.place.on !== 'tile') continue
+-      if (Math.max(Math.abs(e.place.x - at.x), Math.abs(e.place.y - at.y)) > SIGHT || this.asleep(e)) continue
+-      out.push({ kind: 'witness', roles: { actor: { e: e.id }, target: { e: thing.id }, instrument: ev.roles.instrument }, about: `${ev.verb}:${e.id === owner ? 'owner' : 'bystander'}` })
++      if (!e.npc?.person || e.id === doer.id || e.place.on !== 'tile') continue
++      if (Math.max(Math.abs(e.place.x - at.x), Math.abs(e.place.y - at.y)) > SIGHT || this.asleep(e) || this.busy(e)) continue
++      out.push({ kind: 'witness', roles: { actor: { e: e.id }, target: { e: doer.id }, instrument: { e: thing.id } }, about: `${ev.verb}:${e.id === owner ? 'owner' : 'bystander'}` })
+     }
+     return out
+   }
+ 
++  // ---------------------------------------------------------------- factions and fear
++
++  /** The factions an entity belongs to: its `faction:<id>` tags. */
++  factionsOf(e: Entity): string[] {
++    return [...(this.world.view({ e: e.id })?.tags ?? [])].filter((t) => t.startsWith('faction:')).map((t) => t.slice(8))
++  }
++
++  /**
++   * Would `a` attack `b` now? Its foes (whoever struck it) always; the factions its own
++   * factions are hostile to, when its temper says so (always, or after dark). Nobody attacks
++   * one who is down.
++   */
++  hostileTo(a: Entity, b: Entity): boolean {
++    const w = this.world
++    if (!a.ai || a.id === b.id || w.kindOf(b) !== 'actor' || b.place.on !== 'tile' || w.hasStatus({ e: b.id }, 'down')) return false
++    if (a.ai.foes?.includes(b.id)) return true
++    const t = a.ai.temper
++    if (t === 'wary' || (t === 'nocturnal' && !isNight(w.hour()))) return false
++    const factions = w.onto.data.factions ?? {}
++    const theirs = this.factionsOf(b)
++    return this.factionsOf(a).some((f) => (factions[f]?.hostile ?? []).some((h) => theirs.includes(h)))
++  }
++
++  /** Where fire burns on a map: lit things and burning things and tiles. */
++  fires(map: string): Pos[] {
++    const w = this.world
++    const out: Pos[] = []
++    for (const key of w.statusful) {
++      const ref = w.keyRef(key)
++      if (!w.hasStatus(ref, 'lit') && !w.hasStatus(ref, 'burning')) continue
++      const p = w.refPos(ref)
++      if (p?.map === map) out.push(p)
++    }
++    return out
++  }
++
++  /** Does it keep away from fire? Everything with an AI, unless it is fiery itself. */
++  fearsFire(e: Entity): boolean {
++    return !!e.ai && !this.world.hasTag(e, 'fiery')
++  }
++
+   /** A creature came up to things (design.md §5.4 source 9): a `meet` event per thing, now and then. */
+   private meet(c: Entity, map: string, x: number, y: number): void {
+     const w = this.world
+@@ -311,8 +355,8 @@ export class Engine {
+       if (inv.when && !evalCond(inv.when, {}, w)) continue
+       if (evalCond(inv.holds, {}, w)) continue
+       w.setFact(`invalid.${inv.id}`, true)
+-      const giver: Ref = inv.giver && w.get(inv.giver) ? { e: inv.giver } : { e: w.state.player }
+-      this.queue({ kind: 'invalid', roles: { actor: giver, target: giver }, about: inv.id })
++      const giver: Ref | undefined = inv.giver && w.get(inv.giver) ? { e: inv.giver } : undefined
++      this.queue({ kind: 'invalid', roles: giver ? { actor: giver, target: giver } : {}, about: inv.id })
+     }
+   }
+ 
+@@ -376,26 +420,23 @@ export class Engine {
+     if (fresh) this.queue({ kind: 'status', roles: { target: ref }, status })
+   }
+ 
++  /**
++   * Hurt an actor. At no health it is defeated (the rules decide what that means: the essential
++   * collapse, the rest are gone); whoever struck an actor with an AI becomes its foe.
++   */
+   damage(e: Entity, amount: number, element?: string, pierce?: boolean, by?: Ref): void {
+     const w = this.world
++    if (w.hasStatus({ e: e.id }, 'down')) return
+     const def = pierce ? 0 : w.num(e, 'def')
+     const dmg = Math.max(1, Math.round(amount - def))
+     const hp = w.num(e, 'hp', 1) - dmg
+     ;(e.props ??= {}).hp = hp
+     w.fx.push({ t: 'damage', who: e.id, amount: dmg, element })
+-    if (hp <= 0) {
+-      if (e.id === w.state.player) this.respawn()
+-      else this.queue({ kind: 'defeat', roles: { target: { e: e.id }, actor: by } })
+-    } else if (e.ai && by && 'e' in by && by.e === w.state.player) e.ai.hostile = true
+-  }
+-
+-  private respawn(): void {
+-    const w = this.world
+-    const p = w.player
+-    ;(p.props ??= {}).hp = w.num(p, 'maxHp', 30)
+-    for (const s of Object.keys(p.statuses ?? {})) w.clearStatus({ e: p.id }, s)
+-    w.fx.push({ t: 'log', text: { en: 'You black out… and come to by the fire.', zh: '你眼前一黑……醒来时已躺在火堆旁。' }, tone: 'bad' })
+-    this.teleport(p, w.state.spawn)
++    if (hp <= 0) this.queue({ kind: 'defeat', roles: { target: { e: e.id }, actor: by } })
++    else if (e.ai && by && 'e' in by && by.e !== e.id && w.get(by.e)) {
++      const foes = (e.ai.foes ??= [])
++      if (!foes.includes(by.e)) foes.push(by.e)
++    }
+   }
+ 
+   // ---------------------------------------------------------------- movement
+@@ -425,8 +466,8 @@ export class Engine {
+   /** Step one tile. Returns true if the entity moved. */
+   step(e: Entity, dir: Dir): boolean {
+     const w = this.world
+-    e.facing = dir
+     if (this.busy(e) || e.place.on !== 'tile') return false
++    e.facing = dir
+     const { map, x, y } = e.place
+     const [dx, dy] = DIRS[dir]
+     const nx = x + dx
+@@ -467,7 +508,7 @@ export class Engine {
+   movePlayer(dir: Dir, walk = false): boolean {
+     const p = this.world.player
+     if (!this.ready(p.id) || this.pendingTransition) {
+-      p.facing = dir
++      if (!this.busy(p)) p.facing = dir
+       return false
+     }
+     const moved = this.step(p, dir)
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 57dd984e..0ff7a99c 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -97,6 +97,8 @@ export interface ModSpec {
+     statuses: { id: string; duration?: number; immobilize?: boolean; clears?: string[] }[]
+     terrains: { id: string; tags: string[]; solid?: boolean; liquid?: boolean }[]
+     elements: string[]
++    /** Factions: an actor belongs to those its faction:<id> tags name; the wild is hostile to folk. */
++    factions: Record<string, { hostile?: string[] }>
+   }
+   assets: { vfx: string[] }
+   authoringRules: string[]
+@@ -187,7 +189,7 @@ export function buildModSpec(onto: Ontology, lib: RuleLibrary): ModSpec {
+   return {
+     version: `lsw-modspec/1 lib@${lib.version}`,
+     summary:
+-      'Author RULES for a 2D JRPG world whose mechanics are data. Rules match events by role patterns and run effect primitives. You are called because an event matched no rule. From the player: an interaction (the player used, put or took something, or touched it bare-handed — event.strict: catch-all descriptions do not count), a hit (a blow or a spell landed on something with no reaction), or a step onto a tile in some state (enter). From the world itself: a status taking hold of something, a hit nobody aimed (lightning), a creature meeting a thing (meet), a person who cannot go on with their day (blocked), a person who saw the player act on something owned (witness), or content that state has broken (invalid).',
++      'Author RULES for a 2D JRPG world whose mechanics are data. Rules match events by role patterns and run effect primitives. You are called because an event matched no rule. From the player: an interaction (the player used, put or took something, or touched it bare-handed — event.strict: catch-all descriptions do not count), a hit (a blow or a spell landed on something with no reaction), or a step onto a tile in some state (enter). From the world itself: a status taking hold of something, a hit nobody aimed (lightning), a creature meeting a thing (meet), a person who cannot go on with their day (blocked), a person who saw someone act on something owned (witness), or content that state has broken (invalid).',
+     rule: {
+       id: 'unique string, e.g. "patch/oil-coats-frozen"',
+       on: 'event kind: interaction | hit | status | expire | tick | enter | defeat | meet | blocked | witness | invalid',
+@@ -210,7 +212,8 @@ export function buildModSpec(onto: Ontology, lib: RuleLibrary): ModSpec {
+       notStatus: 'none of these statuses',
+       props: 'property comparisons: {key: value | {eq,ne,gt,gte,lt,lte}}',
+       none: 'true = the role must be empty (e.g. empty-handed)',
+-      player: 'true/false = the role is/isn\'t the player',
++      player: 'true/false = the role is/isn\'t the player (rarely right: say what the role IS, by type, tags or status)',
++      self: 'true/false = the role is/isn\'t the event\'s actor (eating is an interaction with oneself)',
+       id: 'instance id (discouraged)',
+     },
+     conditions: [
+@@ -235,7 +238,7 @@ export function buildModSpec(onto: Ontology, lib: RuleLibrary): ModSpec {
+       defeat: 'target\'s hp reached 0 (actor = killer)',
+       meet: 'a creature (actor) came up to a thing or another creature (target)',
+       blocked: 'a person (actor) cannot go on with their activity (about): target is what it needs (gone, or not as it must be), or the anchor tile they cannot reach',
+-      witness: 'a person (actor) saw the player act on something owned (target; instrument = what the player held); about = "<verb>:owner" when the witness owns it, else "<verb>:bystander"',
++      witness: 'a person (actor) saw someone (target) act on a thing that is another\'s (instrument); about = "<verb>:owner" when the witness owns it, else "<verb>:bystander"',
+       invalid: 'state broke content the world must keep playable: about = the invariant id, detail = what it was; actor = target = the person it belongs to',
+     },
+     primitives: { ...PRIMITIVES, _roles: 'RoleRef = actor | target | instrument | tileOf:actor | tileOf:target | tileOf:instrument', _amount: 'Amount = number | "power" | {prop, of, mul?, add?}' },
+@@ -249,6 +252,7 @@ export function buildModSpec(onto: Ontology, lib: RuleLibrary): ModSpec {
+       statuses: Object.values(statuses).map((s) => ({ id: s.id, duration: s.duration, immobilize: s.immobilize, clears: s.clears })),
+       terrains: Object.values(onto.terrains).map((t) => ({ id: t.id, tags: t.tags ?? [], solid: t.solid, liquid: t.liquid })),
+       elements: onto.elements,
++      factions: onto.factions ?? {},
+     },
+     assets: { vfx: onto.vfx },
+     authoringRules: AUTHORING_RULES,
+@@ -283,7 +287,8 @@ export function signatureOf(eng: Engine, ev: GameEvent): string {
+     if ('tile' in r) return `tile:${w.terrainAt(r.tile.map, r.tile.x, r.tile.y)}`
+     const e = w.get(r.e)
+     if (!e) return '?'
+-    return e.id === w.state.player && r === ev.roles.target ? 'self' : e.type
++    const actor = ev.roles.actor
++    return r === ev.roles.target && actor && 'e' in actor && actor.e === e.id ? 'self' : e.type
+   }
+   const actor = ev.kind === 'interaction' || ev.kind === 'enter' ? '' : `|by:${kind(ev.roles.actor)}`
+   return `${ev.kind}:${ev.verb ?? ev.element ?? ev.status ?? ev.about ?? ''}|${kind(ev.roles.target)}|${kind(ev.roles.instrument)}${ev.strict ? '|strict' : ''}${actor}`
+@@ -327,9 +332,11 @@ export class ModPort implements UndefinedSink {
+     }
+     this.asks.set(signature, (this.asks.get(signature) ?? 0) + 1)
+     const rec = this.open(ev, signature, 'player')
+-    for (const r of [ev.roles.target, ev.roles.instrument]) {
++    // everyone and everything in the act waits for its outcome — the one acting too: they are
++    // busy working it out (no other act, no step) until the patch or the fallback comes
++    for (const r of [ev.roles.actor, ev.roles.target, ev.roles.instrument]) {
+       const e = r && 'e' in r ? w.get(r.e) : undefined
+-      if (e && e.id !== w.state.player) e.frozenBy = rec.id
++      if (e) e.frozenBy = rec.id
+     }
+     // say at once what the player is doing (never what comes of it: that is the patch's to decide)
+     w.fx.push({ t: 'log', text: attemptLine(eng, ev) })
+@@ -374,10 +381,17 @@ export class ModPort implements UndefinedSink {
+     if (ev.kind === 'invalid') return true
+     if (ev.kind === 'witness' || ev.kind === 'blocked') return seen
+     if (!seen) return false
++    // something steps into a tile in some state: the one stepping is what the world asks about
++    if (ev.kind === 'enter') {
++      const tile = ev.roles.target && 'tile' in ev.roles.target ? ev.roles.target.tile : undefined
++      const st = tile && w.tileState(tile.map, tile.x, tile.y)?.statuses
++      const a = ev.roles.actor && 'e' in ev.roles.actor ? w.get(ev.roles.actor.e) : undefined
++      return !!st && Object.keys(st).length > 0 && !!a && !isA(a.type, 'actor/person') && REACTIVE.some((g) => w.hasTag(a, g))
++    }
+     const t = ev.roles.target
+     if (!t || !('e' in t)) return false // the ground itself does not ask (a meadow catching fire is just fire)
+     const e = w.get(t.e)
+-    if (!e || e.id === w.state.player || e.npc) return false
++    if (!e || isA(e.type, 'actor/person')) return false
+     if (ev.kind === 'hit' && !ev.element) return false
+     const v = w.view(t)!
+     return REACTIVE.some((g) => v.tags.has(g)) || eng.lib.nearMisses(ev, rolesOf(ev, w)).length > 0
+@@ -613,7 +627,7 @@ export function summarize(eng: Engine, ev: GameEvent): string {
+   if (ev.kind === 'status') return `${n(ev.roles.target)} becomes ${ev.status}`
+   if (ev.kind === 'meet') return `${n(ev.roles.actor)} meets → ${n(ev.roles.target)}`
+   if (ev.kind === 'blocked') return `${n(ev.roles.actor)} is blocked from "${ev.about}" by → ${n(ev.roles.target)}`
+-  if (ev.kind === 'witness') return `${n(ev.roles.actor)} witnesses the player ${ev.about?.split(':')[0]} → ${n(ev.roles.target)}${inst} (${ev.about?.split(':')[1]})`
++  if (ev.kind === 'witness') return `${n(ev.roles.actor)} witnesses ${n(ev.roles.target)} ${ev.about?.split(':')[0]} → ${n(ev.roles.instrument)} (${ev.about?.split(':')[1]})`
+   if (ev.kind === 'invalid') return `content "${ev.about}" of ${n(ev.roles.actor)} is broken`
+   return `${n(ev.roles.actor)} ${ev.verb} → ${n(ev.roles.target)}${inst}${ev.strict && !ev.roles.instrument ? ' (bare hand)' : ''}`
+ }
+@@ -691,9 +705,9 @@ function detailOf(eng: Engine, ev: GameEvent): string | undefined {
+     return inv ? textOf(inv.text) : undefined
+   }
+   if (ev.kind === 'witness') {
+-    const t = ev.roles.target && 'e' in ev.roles.target ? w.get(ev.roles.target.e) : undefined
++    const t = ev.roles.instrument && 'e' in ev.roles.instrument ? w.get(ev.roles.instrument.e) : undefined
+     const owner = t && eng.ownerOf(t)
+-    return `the player ${ev.about?.split(':')[0]}s ${n(ev.roles.target)}${owner ? ` (it belongs to ${n({ e: owner })})` : ''}${ev.roles.instrument ? ` with ${n(ev.roles.instrument)}` : ''}`
++    return `${n(ev.roles.actor)} saw ${n(ev.roles.target)} ${ev.about?.split(':')[0]} ${n(ev.roles.instrument)}${owner ? ` (it belongs to ${n({ e: owner })})` : ''}`
+   }
+   if (ev.kind === 'blocked') {
+     const p = ev.roles.actor && 'e' in ev.roles.actor ? w.get(ev.roles.actor.e) : undefined
+@@ -922,7 +936,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if (ctx.world && Array.isArray(r.do) && ['witness', 'blocked', 'invalid'].includes(r.on))
+       for (const [j, e] of r.do.entries()) {
+         const of = (e as { of?: string }).of
+-        if (HARMFUL.has(e.op) && (of === 'actor' || (r.on === 'invalid' && of === 'target'))) errors.push(`${where}.do[${j}]: a world event may not harm a person (${e.op} on ${of})`)
++        if (HARMFUL.has(e.op) && (of === 'actor' || (r.on !== 'blocked' && of === 'target'))) errors.push(`${where}.do[${j}]: a world event may not harm a person (${e.op} on ${of})`)
+       }
+     if (!r.tests?.length) warnings.push(`${where}: no tests`)
+   }
+@@ -1055,6 +1069,13 @@ function satisfiable(x: Selector, y: Selector, onto: Ontology): boolean {
+     if (q.type && !isA('actor/person/player', q.type)) return false
+     if (q.player === false) return false
+   }
++  // oneself is the event's actor, and actors are actors: anything else is disjoint from it
++  for (const [p, q] of [[x, y], [y, x]]) {
++    if (p.self !== true) continue
++    if (q.kind && q.kind !== 'actor') return false
++    if (q.type && !isA(q.type, 'actor') && !isA('actor', q.type)) return false
++    if (q.self === false) return false
++  }
+   if (x.none || y.none || x.id || y.id || x.player !== undefined || y.player !== undefined) return true
+   const need = [...(x.tags ?? []), ...(y.tags ?? [])]
+   const forbid = [...(x.notTags ?? []), ...(y.notTags ?? [])]
+diff --git a/packages/engine/src/npc.ts b/packages/engine/src/npc.ts
+index 741e5ea4..8f0019e9 100644
+--- a/packages/engine/src/npc.ts
++++ b/packages/engine/src/npc.ts
+@@ -3,6 +3,7 @@
+ //  - everywhere else: NPCs jump between anchors on the hour (cost ~ schedule transitions).
+ // A person whose day cannot go on — the thing their activity needs is gone or not as it must
+ // be, or the anchor cannot be reached — raises a `blocked` event (design.md §5.4 source 10).
++// A person who sees something about to attack them runs from it, toward a fire if one is near.
+ 
+ import type { Engine } from './engine.ts'
+ import { astar } from './path.ts'
+@@ -10,6 +11,7 @@ import { scheduleFor } from './people.ts'
+ import { matchSelector } from './rules.ts'
+ import { TICKS_PER_HOUR } from './calendar.ts'
+ import type { Ref } from './types.ts'
++import { DIRS, FIRE_RADIUS } from './types.ts'
+ import type { Dir, Entity, Id, Pos, ScheduleEntry } from './types.ts'
+ 
+ interface Runtime {
+@@ -21,8 +23,13 @@ interface Runtime {
+   unreachable?: number
+   /** someone stood in the way: the next path goes around people */
+   around?: boolean
++  /** running from a threat (their alarm is shown once per flight) */
++  fleeing?: boolean
+ }
+ 
++/** A person runs from what would attack them within this many tiles. */
++const FLEE = 3
++
+ /** A person is blocked about one activity at most once an hour. */
+ const BLOCKED_EVERY = TICKS_PER_HOUR
+ 
+@@ -131,6 +138,45 @@ export class NpcSim {
+     this.rt.clear()
+   }
+ 
++  /**
++   * Run from the nearest one that would attack: the step that leaves it farthest, and a fire's
++   * reach (where creatures that fear fire do not come) counts as far.
++   */
++  private flee(e: Entity, active: string, rt: Runtime): boolean {
++    const eng = this.eng
++    const w = eng.world
++    if (e.place.on !== 'tile') return false
++    const { x, y } = e.place
++    let threat: Entity | undefined
++    let near = Infinity
++    let fires: Pos[] | undefined
++    // by a fire one is safe from what fears fire
++    const sheltered = (o: Entity) => eng.fearsFire(o) && (fires ??= eng.fires(active)).some((f) => Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) <= FIRE_RADIUS)
++    for (const o of w.entitiesOnMap(active)) {
++      if (o.place.on !== 'tile' || !eng.hostileTo(o, e) || sheltered(o)) continue
++      const d = Math.abs(o.place.x - x) + Math.abs(o.place.y - y)
++      if (d <= FLEE && d < near) (threat = o), (near = d)
++    }
++    if (!threat || threat.place.on !== 'tile') return void (rt.fleeing = false), false
++    if (!rt.fleeing) w.fx.push({ t: 'emote', who: e.id, mood: 'surprised' })
++    rt.fleeing = true
++    rt.path = undefined
++    fires ??= eng.fires(active)
++    const tp = threat.place
++    const score = (px: number, py: number) => Math.abs(px - tp.x) + Math.abs(py - tp.y) + (eng.fearsFire(threat) && fires!.some((f) => Math.max(Math.abs(f.x - px), Math.abs(f.y - py)) <= FIRE_RADIUS) ? 6 : 0)
++    let bestDir: Dir | undefined
++    let best = score(x, y)
++    for (const d of ['up', 'down', 'left', 'right'] as Dir[]) {
++      const [dx, dy] = DIRS[d]
++      if (!w.walkable(active, x + dx, y + dy, e.id, true)) continue
++      const s = score(x + dx, y + dy)
++      if (s > best) (best = s), (bestDir = d)
++    }
++    if (bestDir) eng.step(e, bestDir)
++    eng.setCooldown(e.id, NPC_STEP_TICKS - 1)
++    return true
++  }
++
+   /** At the anchor: is the thing the activity needs there, and as it must be? */
+   private checkNeed(e: Entity, s: ScheduleEntry): void {
+     const w = this.eng.world
+@@ -155,6 +201,7 @@ export class NpcSim {
+     if (!eng.ready(e.id) || eng.busy(e) || e.place.on !== 'tile') return budget
+     const rt = this.rt.get(e.id) ?? { wait: 0, blocked: 0 }
+     this.rt.set(e.id, rt)
++    if (this.flee(e, active, rt)) return budget
+     const s = scheduleAt(scheduleFor(this.eng, e), w.hour())
+     if (!s) return budget
+     const { x, y } = e.place
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index c455ec67..af5334af 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -124,7 +124,11 @@ export function matchPattern(rule: Rule, ev: GameEvent, roles: Roles): boolean {
+   if (w.element && !w.element.includes(ev.element ?? 'none')) return false
+   if (w.status && (!ev.status || !w.status.includes(ev.status))) return false
+   if (w.about && (!ev.about || !w.about.includes(ev.about))) return false
+-  for (const r of ROLES) if (!matchSelector(w[r], roles[r])) return false
++  for (const r of ROLES) {
++    const sel = w[r]
++    if (!matchSelector(sel, roles[r])) return false
++    if (sel?.self !== undefined && (!!roles[r]?.id && roles[r]?.id === roles.actor?.id) !== sel.self) return false
++  }
+   return true
+ }
+ 
+@@ -141,6 +145,7 @@ function selSpec(s: Selector | undefined): [number, number, number] {
+     (s.kind ? 1 : 0) +
+     (s.none ? 1 : 0) +
+     (s.player !== undefined ? 1 : 0) +
++    (s.self !== undefined ? 1 : 0) +
+     (s.tags?.length ?? 0) +
+     (s.notTags?.length ?? 0) +
+     (s.status?.length ?? 0) +
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index ee18aa7b..62f54265 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -145,7 +145,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       maxHp: r.kind === 'actor' ? w.num(e, 'maxHp', 1) : undefined,
+       appearance: e.npc?.appearance ?? (e.id === w.state.player ? PLAYER_LOOK : e.npc ? PLAYER_LOOK : undefined),
+       look: e.look ?? e.npc?.look,
+-      hostile: e.ai?.hostile,
++      hostile: e.ai ? e.ai.state === 'chase' : undefined,
+       frozen: !!e.frozenBy,
+       element: (w.prop(e, 'element') as string | undefined) ?? undefined,
+       open: !!e.statuses?.open,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 2984879b..07562cfe 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -8,6 +8,9 @@ export type Id = string
+ export type Text = string | { en: string; zh?: string }
+ 
+ export type Dir = 'up' | 'down' | 'left' | 'right'
++/** How near a lit or burning thing the creatures that fear fire will not come (tiles, Chebyshev). */
++export const FIRE_RADIUS = 2
++
+ export const DIRS: Record<Dir, [number, number]> = {
+   up: [0, -1],
+   down: [0, 1],
+@@ -67,6 +70,14 @@ export interface Ontology {
+   vfx: string[]
+   /** Tags an instance may carry beyond its type's (materials, qualities…); used by conflict checks. */
+   instanceTags?: string[]
++  /** Factions (an actor belongs to those its `faction:<id>` tags name) and whom each is hostile to. */
++  factions?: Record<string, FactionDef>
++}
++
++export interface FactionDef {
++  name?: Text
++  /** Factions its members attack on sight (when their temper says so). */
++  hostile?: string[]
+ }
+ 
+ // ------------------------------------------------------------------ world state
+@@ -270,7 +281,15 @@ export interface Appearance {
+ 
+ export interface AiData {
+   behaviour: 'melee' | 'ranged' | 'passive'
+-  hostile: boolean
++  /**
++   * When it attacks those its factions are hostile to: always, after dark only, or only once
++   * provoked. Whoever strikes it becomes a foe, whatever its temper.
++   */
++  temper: 'aggressive' | 'nocturnal' | 'wary'
++  /** Whoever struck it: attacked on sight. */
++  foes?: Id[]
++  /** How far from where it lives (home, or its night roam) it will chase before it gives up (default 8). */
++  leash?: number
+   sight: number
+   home: Pos
+   state?: 'idle' | 'chase' | 'return'
+@@ -434,8 +453,10 @@ export interface Selector {
+   id?: Id
+   /** The role must be empty (e.g. `instrument: { none: true }` = empty-handed). */
+   none?: boolean
+-  /** The role is the player. */
++  /** The role is the player (the controlled character). Rules about the world should not need it. */
+   player?: boolean
++  /** The role is (true) or is not (false) the event's actor: eating is an interaction with oneself. */
++  self?: boolean
+ }
+ 
+ export type Cmp =
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index 6083b6da..969806a9 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -335,7 +335,7 @@ export class MapBuilder {
+       facing: 'down',
+       ai: {
+         behaviour: opts.behaviour ?? (ranged ? 'ranged' : 'melee'),
+-        hostile: opts.hostile ?? true,
++        temper: opts.temper ?? 'aggressive',
+         sight: opts.sight ?? 5,
+         home: { map: this.id, x, y },
+       },
+diff --git a/packages/tools/src/demo/check.ts b/packages/tools/src/demo/check.ts
+index fe88778d..550e0411 100644
+--- a/packages/tools/src/demo/check.ts
++++ b/packages/tools/src/demo/check.ts
+@@ -28,6 +28,9 @@ for (let t = 0; t < TICKS_PER_HOUR * 48; t++) {
+       const e = w.get(n.id)!
+       const s = scheduleAt(scheduleFor(eng, e), w.hour())
+       const p = w.posOf(e)
++      // an hour with a threat at hand (or flat on the ground) is not the schedule's to keep
++      const threatened = w.entitiesOnMap(p?.map ?? '').some((o) => o.place.on === 'tile' && p && eng.hostileTo(o, e) && Math.abs(o.place.x - p.x) + Math.abs(o.place.y - p.y) <= 6)
++      if (threatened || w.hasStatus({ e: e.id }, 'down')) continue
+       total++
+       if (!s || !p || p.map !== s.map || Math.abs(p.x - s.x) + Math.abs(p.y - s.y) > 3) (off++, (report[n.id] = (report[n.id] ?? 0) + 1), process.env.CHECK_VERBOSE && console.log(n.id, Math.floor(w.hour()), s?.activity, s && [s.x, s.y], p && [p.x, p.y], w.calendar().weather))
+     }
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 144e6165..7dffc06c 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -103,8 +103,8 @@ function buildMap(): MapBuilder {
+   // the dead tree at the narrows, and the hollow the slimes come out of
+   m.fixture('fixture/nature/dead_tree', ...AT.deadTree, { id: 'ford.dead_tree' })
+   m.fixture('fixture/nature/burrow', ...AT.burrow, { id: 'ford.burrow' })
+-  m.creature('slime/fire_slime', ...AT.fireSlime, { id: 'ford.fire_slime', hostile: false, sight: 4 }).ai!.night = { map: 'ford', x: 11, y: 16 }
+-  m.creature('slime/frost_slime', ...AT.frostSlime, { id: 'ford.frost_slime', hostile: false, sight: 4 }).ai!.night = { map: 'ford', x: 14, y: 12 }
++  m.creature('slime/fire_slime', ...AT.fireSlime, { id: 'ford.fire_slime', temper: 'wary', sight: 4 }).ai!.night = { map: 'ford', x: 11, y: 16 }
++  m.creature('slime/frost_slime', ...AT.frostSlime, { id: 'ford.frost_slime', temper: 'nocturnal', sight: 4 }).ai!.night = { map: 'ford', x: 14, y: 12 }
+   // ------------------------------------------------------------ anchors (schedules, scenes) and the goal
+   m.anchor('camp.fire', 15, 15)
+   m.anchor('camp.warm', 17, 15)
+diff --git a/packages/tools/src/genWorld.ts b/packages/tools/src/genWorld.ts
+index b0f481a6..e12e3c1b 100644
+--- a/packages/tools/src/genWorld.ts
++++ b/packages/tools/src/genWorld.ts
+@@ -706,7 +706,7 @@ function populateCreatures(m: GenMap, kinds: string[], n: number) {
+     const type = `actor/creature/${k}`
+     const ai: AiData = {
+       behaviour: RANGED.has(k) ? 'ranged' : 'melee',
+-      hostile: !PASSIVE.has(k),
++      temper: PASSIVE.has(k) ? 'wary' : 'aggressive',
+       sight: RANGED.has(k) ? 7 : 6,
+       home: { map: m.id, x: p[0], y: p[1] },
+     }
+@@ -957,7 +957,7 @@ function genStart(): GenMap {
+     ['beast/boar', 38, 15, false],
+   ]
+   for (const [k, x, y, hostile] of slimes)
+-    m.entities.push({ id: eid(m.id), type: `actor/creature/${k}`, place: { on: 'tile', map: m.id, x, y }, facing: 'down', ai: { behaviour: 'melee', hostile, sight: 5, home: { map: m.id, x, y } } })
++    m.entities.push({ id: eid(m.id), type: `actor/creature/${k}`, place: { on: 'tile', map: m.id, x, y }, facing: 'down', ai: { behaviour: 'melee', temper: hostile ? 'aggressive' : 'wary', sight: 5, home: { map: m.id, x, y } } })
+   m.spots.plaza = [[17, 17], [19, 16], [21, 18], [24, 17], [16, 20], [20, 19]]
+   m.spots.field = [[30, 11], [34, 11], [38, 11], [27, 8]]
+   m.spots.street = [[22, 10], [22, 24], [12, 16], [8, 16]]

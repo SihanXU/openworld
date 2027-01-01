@@ -1,0 +1,22 @@
+{
+ "id": "sprite-fixture-tall-wayside-scale",
+ "track": "art",
+ "system": "scale",
+ "source": "heldout",
+ "difficulty": "hard",
+ "commit": "8074b46afc8f92d757844f9462d590ae85940bfd",
+ "tags": [
+  "sprite",
+  "fixture-tall",
+  "16x32",
+  "scale",
+  "wayside"
+ ],
+ "artifacts": [
+  "/app/out"
+ ],
+ "agentTimeout": 900,
+ "verifierTimeout": 300,
+ "judge": true,
+ "network": "no-network"
+}

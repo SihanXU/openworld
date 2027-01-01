@@ -1,0 +1,140 @@
+{
+ "heldOut": "water/ashore",
+ "cases": [
+  {
+   "id": "1",
+   "said": "water begins contact (under) → fairy",
+   "scenario": {
+    "tier": "medium",
+    "terrain": [
+     [
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "mud",
+      "mud",
+      "water",
+      "water",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "water",
+      "water",
+      "water"
+     ],
+     [
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "water"
+     ],
+     [
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud",
+      "mud"
+     ]
+    ],
+    "entities": [
+     {
+      "key": "other",
+      "type": "actor/companion/fairy",
+      "x": 3,
+      "y": 3,
+      "props": {
+       "companion": "player"
+      }
+     },
+     {
+      "key": "n1",
+      "type": "actor/person/player",
+      "x": 3,
+      "y": 5,
+      "statuses": [
+       "wet"
+      ],
+      "props": {
+       "hp": 40,
+       "maxHp": 40,
+       "atk": 2,
+       "def": 0,
+       "speed": 2,
+       "hunger": 12,
+       "visited.summit": 1,
+       "visited.boneisle": 1
+      }
+     },
+     {
+      "key": "n2",
+      "type": "actor/creature/wisp/storm_wisp",
+      "x": 5,
+      "y": 5,
+      "props": {
+       "level": 15,
+       "hp": 95,
+       "maxHp": 95,
+       "atk": 10,
+       "def": 3
+      }
+     }
+    ],
+    "player": "n1",
+    "event": {
+     "kind": "contact/begin",
+     "params": {
+      "how": "under"
+     },
+     "other": "other",
+     "host": "tile:3,3"
+    },
+    "residents": {
+     "story": {
+      "seen.arrival": true
+     }
+    }
+   },
+   "signature": [
+    "now | other: gains status wet",
+    "now | other: stands at 2,4 (was at 3,3)",
+    "later | other: gains status wet",
+    "later | other: stands at 2,4 (was at 3,3)"
+   ]
+  }
+ ]
+}

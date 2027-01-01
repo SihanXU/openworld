@@ -1,0 +1,13 @@
+{
+ "tests": [
+  "packages/tools/test/topics.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/tools/test/topics.test.ts::the story's topics a patch may not raise one, by a notice or as the story's own effect, for the player or the world",
+  "packages/tools/test/topics.test.ts::the story's topics are collected from its steps and its own rules, and protected in the world"
+ ],
+ "PASS_TO_PASS": [
+  "packages/tools/test/topics.test.ts::the story's topics a topic of its own is news a patch may raise, a near name included"
+ ]
+}

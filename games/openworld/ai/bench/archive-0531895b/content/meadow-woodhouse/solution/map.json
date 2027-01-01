@@ -1,0 +1,47 @@
+{
+ "map": {
+  "id": "meadow.woodhouse",
+  "name": {"en":"The Woodcutter's House","zh":"樵夫之家"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 22,
+  "height": 18,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "interior",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXVVVVVVVV",
+   "VXffffffffXXfXVVVVVVVV",
+   "VXfffffffffffXXXXXXXXV",
+   "VXfffffffffffXffffffXV",
+   "VXfffffffffffXffffffXV",
+   "VXffffffffffffffffffXV",
+   "VXffffffffffffffffffXV",
+   "VXfffffffffffXffffffXV",
+   "VXfffffffffffXffffffXV",
+   "VXXXXfffXXXXXXXXXXXXXV",
+   "VVVVXXDXXVVVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"meadow.woodhouse~1","type":"fixture/light/fireplace","place":{"on":"tile","map":"meadow.woodhouse","x":2,"y":8}},
+  {"id":"meadow.woodhouse~2","type":"fixture/container/woodpile","place":{"on":"tile","map":"meadow.woodhouse","x":4,"y":8}},
+  {"id":"meadow.woodhouse~3","type":"fixture/craft/loom","name":{"en":"Cass's loom","zh":"卡丝的织布机"},"place":{"on":"tile","map":"meadow.woodhouse","x":8,"y":9}},
+  {"id":"meadow.woodhouse~4","type":"fixture/furniture/table","place":{"on":"tile","map":"meadow.woodhouse","x":4,"y":11}},
+  {"id":"meadow.woodhouse~5","type":"fixture/furniture/chair","place":{"on":"tile","map":"meadow.woodhouse","x":3,"y":11}},
+  {"id":"meadow.woodhouse~6","type":"fixture/furniture/chair","place":{"on":"tile","map":"meadow.woodhouse","x":5,"y":11}},
+  {"id":"meadow.woodhouse~7","type":"fixture/container/sack","place":{"on":"tile","map":"meadow.woodhouse","x":2,"y":14}},
+  {"id":"meadow.woodhouse~8","type":"fixture/container/barrel","place":{"on":"tile","map":"meadow.woodhouse","x":11,"y":14}},
+  {"id":"meadow.woodhouse~9","type":"fixture/furniture/bed","place":{"on":"tile","map":"meadow.woodhouse","x":15,"y":11}},
+  {"id":"meadow.woodhouse~a","type":"fixture/furniture/bed","place":{"on":"tile","map":"meadow.woodhouse","x":18,"y":11}},
+  {"id":"meadow.woodhouse~b","type":"fixture/container/drawers","place":{"on":"tile","map":"meadow.woodhouse","x":16,"y":10}}
+ ]
+}

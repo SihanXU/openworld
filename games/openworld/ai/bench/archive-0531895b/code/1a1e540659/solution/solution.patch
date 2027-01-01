@@ -1,0 +1,2441 @@
+diff --git a/games/starter/catalog.json b/games/starter/catalog.json
+index d7f81724..bae3505f 100644
+--- a/games/starter/catalog.json
++++ b/games/starter/catalog.json
+@@ -396,8 +396,76 @@
+       }
+     ]
+   },
+-  "prefabs": {},
++  "prefabs": {
++    "house_orange": {
++      "img": "Backgrounds/Tilesets/TilesetHouse.png",
++      "x": 0,
++      "y": 0,
++      "tw": 4,
++      "th": 3,
++      "grid": ["####", "####", "#D##"]
++    },
++    "house_plaster": {
++      "img": "Backgrounds/Tilesets/TilesetHouse.png",
++      "x": 64,
++      "y": 0,
++      "tw": 4,
++      "th": 3,
++      "grid": ["####", "####", "#D##"]
++    },
++    "house_thatch": {
++      "img": "Backgrounds/Tilesets/TilesetHouse.png",
++      "x": 128,
++      "y": 0,
++      "tw": 4,
++      "th": 3,
++      "grid": ["####", "####", "#D##"]
++    },
++    "house_red": {
++      "img": "Backgrounds/Tilesets/TilesetHouse.png",
++      "x": 192,
++      "y": 0,
++      "tw": 4,
++      "th": 3,
++      "grid": ["####", "####", "#D##"]
++    },
++    "house_wood": {
++      "img": "Backgrounds/Tilesets/TilesetHouse.png",
++      "x": 416,
++      "y": 0,
++      "tw": 3,
++      "th": 3,
++      "grid": ["###", "###", "#D#"]
++    },
++    "cabin": {
++      "img": "Backgrounds/Tilesets/TilesetHouse.png",
++      "x": 304,
++      "y": 304,
++      "tw": 3,
++      "th": 3,
++      "grid": ["###", "###", "#D#"]
++    },
++    "shop": {
++      "img": "Backgrounds/Tilesets/TilesetHouse.png",
++      "x": 256,
++      "y": 0,
++      "tw": 3,
++      "th": 3,
++      "grid": ["###", "###", "#D#"]
++    },
++    "hut_straw": {
++      "img": "Backgrounds/Tilesets/TilesetHouse.png",
++      "x": 48,
++      "y": 128,
++      "tw": 3,
++      "th": 2,
++      "grid": ["###", "#D#"]
++    }
++  },
+   "rooms": {
++    "plaster": { "img": "Backgrounds/Tilesets/Interior/TilesetWallSimple.png", "col": 0, "row": 0, "size": 5 },
++    "stone": { "img": "Backgrounds/Tilesets/Interior/TilesetWallSimple.png", "col": 0, "row": 6, "size": 5 },
++    "moss": { "img": "Backgrounds/Tilesets/Interior/TilesetWallSimple.png", "col": 5, "row": 6, "size": 5 },
+     "wood": { "img": "Backgrounds/Tilesets/Interior/TilesetWallSimple.png", "col": 5, "row": 0, "size": 5 }
+   },
+   "fixtures": {
+diff --git a/packages/editor/src/app/canvas.ts b/packages/editor/src/app/canvas.ts
+index d21eb0ca..230b06e0 100644
+--- a/packages/editor/src/app/canvas.ts
++++ b/packages/editor/src/app/canvas.ts
+@@ -1,15 +1,25 @@
+-// The editor's canvas (docs/engine-split.md §6): the runtime's own renderer, WorldScene, drawing the map as the
+-// game draws it — autotiles, heights, rooms, every thing on it — from an engine made over the project as it is
+-// now. The camera is free (drag with the right or middle button, or with space held; the wheel zooms); the
+-// left button is the tool's. What the editor marks (the selection, anchors, areas, portals) is drawn over it.
++// The editor's canvas (docs/engine-split.md §6, §16 E1): the runtime's own renderer, WorldScene, drawing the map as
++// the game draws it — autotiles, heights, rooms, every thing on it — from an engine made over the project as it is
++// now. As RPG Maker's map is used: the left button is the tool's, the right button picks what is under it (dragged:
++// a block), the middle button or space held pans, the wheel scrolls (Shift: across) and Ctrl+wheel zooms. What the
++// editor marks (the selection, anchors, areas, portals, a grid) is drawn over it; a layer not being edited is dimmed.
+ 
+ import Phaser from 'phaser'
+ import { Game, RuleLibrary, decodeRawChunk, snapshot, type MapData } from '@openworld/engine'
+ import type { Compiled } from '@openworld/format'
+ import { WorldScene } from '@openworld/runtime/src/render/scene.ts'
+ 
+-export type CellEvent = 'down' | 'drag' | 'up' | 'hover'
++/** The left button's down, drag and up; the right's; a double click; the pointer over a cell, or gone off the map. */
++export type CellEvent = 'down' | 'drag' | 'up' | 'rdown' | 'rdrag' | 'rup' | 'double' | 'hover' | 'leave'
+ export type Overlay = (g: Phaser.GameObjects.Graphics, tile: number) => void
++export interface Keys {
++  shift: boolean
++  alt: boolean
++  ctrl: boolean
++}
++
++/** The zoom levels the status bar offers (1: a cell is 16 screen pixels). */
++export const ZOOMS = [0.5, 1, 2, 3, 4, 6]
+ 
+ export class Canvas {
+   scene!: WorldScene
+@@ -20,39 +30,69 @@ export class Canvas {
+   private shown?: string
+   private overlay?: Overlay
+   private panning?: { x: number; y: number }
+-  private painting = false
++  /** Which button is held over the map: the tool's (left) or the picker's (right). */
++  private held?: 'left' | 'right'
+   private space = false
++  private at?: { x: number; y: number }
++  private dimmed: { ground?: number; things?: number } = {}
+   /** The cell under the pointer, and the tool's hand on it. */
+-  onCell?: (cell: { x: number; y: number }, ev: CellEvent) => void
++  onCell?: (cell: { x: number; y: number }, ev: CellEvent, keys: Keys) => void
++  /** The view moved or zoomed (the status bar's zoom). */
++  onView?: () => void
+   /** The map as it was drawn last (its terrain decoded). */
+   map?: MapData
++  /** Grid lines over the cells. */
++  grid = false
+ 
+   constructor(private parent: HTMLElement) {
+     this.boot()
+-    const local = (e: PointerEvent | WheelEvent) => { const r = parent.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
++    const local = (e: PointerEvent | WheelEvent | MouseEvent) => { const r = parent.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
++    const keys = (e: PointerEvent | MouseEvent): Keys => ({ shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey || e.metaKey })
++    const cell = (e: PointerEvent | MouseEvent) => this.scene.cellAt(local(e).x, local(e).y)
+     parent.addEventListener('contextmenu', (e) => e.preventDefault())
+     parent.addEventListener('pointerdown', (e) => {
+       parent.setPointerCapture(e.pointerId)
+-      if (e.button === 1 || e.button === 2 || this.space) return void (this.panning = local(e))
+-      if (e.button !== 0) return
+-      const c = this.scene.cellAt(local(e).x, local(e).y)
+-      if (c) (this.painting = true), this.onCell?.(c, 'down')
++      if (e.button === 1 || (e.button === 0 && this.space)) return void ((this.panning = local(e)), (parent.style.cursor = 'grabbing'))
++      const c = cell(e)
++      if (!c || (e.button !== 0 && e.button !== 2)) return
++      this.held = e.button === 0 ? 'left' : 'right'
++      this.at = c
++      this.onCell?.(c, this.held === 'left' ? 'down' : 'rdown', keys(e))
+     })
+     parent.addEventListener('pointermove', (e) => {
+       const p = local(e)
+-      if (this.panning) return void (this.scene.panBy(p.x - this.panning.x, p.y - this.panning.y), (this.panning = p))
++      if (this.panning) return void (this.scene.panBy(p.x - this.panning.x, p.y - this.panning.y), (this.panning = p), this.onView?.())
+       const c = this.scene.cellAt(p.x, p.y)
+-      if (c) this.onCell?.(c, this.painting ? 'drag' : 'hover')
++      if (!c) return
++      const moved = !this.at || c.x !== this.at.x || c.y !== this.at.y
++      this.at = c
++      if (this.held) moved && this.onCell?.(c, this.held === 'left' ? 'drag' : 'rdrag', keys(e))
++      else if (moved) this.onCell?.(c, 'hover', keys(e))
+     })
+     parent.addEventListener('pointerup', (e) => {
+-      if (this.panning) return void (this.panning = undefined)
+-      const c = this.scene.cellAt(local(e).x, local(e).y)
+-      if (this.painting && c) this.onCell?.(c, 'up')
+-      this.painting = false
++      if (this.panning) return void ((this.panning = undefined), (parent.style.cursor = this.space ? 'grab' : ''))
++      const held = this.held
++      this.held = undefined
++      const c = cell(e) ?? this.at
++      if (held && c) this.onCell?.(c, held === 'left' ? 'up' : 'rup', keys(e))
++    })
++    parent.addEventListener('pointerleave', () => {
++      if (this.held || this.panning) return
++      this.at = undefined
++      this.onCell?.({ x: -1, y: -1 }, 'leave', { shift: false, alt: false, ctrl: false })
+     })
+-    parent.addEventListener('wheel', (e) => (e.preventDefault(), this.scene.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, local(e).x, local(e).y)), { passive: false })
+-    window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) this.space = true })
+-    window.addEventListener('keyup', (e) => { if (e.code === 'Space') this.space = false })
++    parent.addEventListener('dblclick', (e) => { const c = cell(e); if (c) this.onCell?.(c, 'double', keys(e)) })
++    parent.addEventListener('wheel', (e) => {
++      e.preventDefault()
++      const p = local(e)
++      if (e.ctrlKey || e.metaKey) this.scene.zoomBy(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 300), p.x, p.y)
++      else if (e.shiftKey && !e.deltaX) this.scene.panBy(-e.deltaY, 0)
++      else this.scene.panBy(-e.deltaX, -e.deltaY)
++      this.onView?.()
++    }, { passive: false })
++    const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement
++    window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !typing(e)) { e.preventDefault(); this.space = true; if (!this.panning) parent.style.cursor = 'grab' } })
++    window.addEventListener('keyup', (e) => { if (e.code === 'Space') (this.space = false), !this.panning && (parent.style.cursor = '') })
+   }
+ 
+   /** The renderer made (anew: the game's pictures changed, which it loads as it starts). */
+@@ -60,7 +100,7 @@ export class Canvas {
+     const parent = this.parent
+     this.scene = new WorldScene()
+     this.ready = false
+-    this.scene.hooks = { onFx: () => {}, onFrame: () => {}, onReady: () => ((this.ready = true), this.scene.setFreeCamera(true), this.pending?.(), (this.pending = undefined)) }
++    this.scene.hooks = { onFx: () => {}, onFrame: () => {}, onReady: () => ((this.ready = true), this.scene.setFreeCamera(true), this.scene.setEditorDim(this.dimmed), this.pending?.(), (this.pending = undefined)) }
+     this.game = new Phaser.Game({ type: Phaser.WEBGL, parent, pixelArt: true, backgroundColor: '#0b0d12', scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth, height: parent.clientHeight }, scene: [this.scene], input: { keyboard: false }, audio: { noAudio: true } })
+   }
+ 
+@@ -100,6 +140,7 @@ export class Canvas {
+     if (frame) this.scene.applyFrame(frame)
+     if (first) this.scene.lookAt(where.x, where.y)
+     this.redraw()
++    if (first) this.onView?.()
+   }
+ 
+   setOverlay(o: Overlay | undefined): void {
+@@ -109,7 +150,41 @@ export class Canvas {
+ 
+   redraw(): void {
+     const o = this.overlay
+-    if (this.ready) this.scene.drawOverlay((g, t) => o?.(g, t))
++    const m = this.map
++    if (this.ready)
++      this.scene.drawOverlay((g, t) => {
++        if (this.grid && m && this.scene.zoom >= 1) {
++          g.lineStyle(1, 0xffffff, 0.14)
++          for (let x = 0; x <= m.width; x++) g.lineBetween(x * t, 0, x * t, m.height * t)
++          for (let y = 0; y <= m.height; y++) g.lineBetween(0, y * t, m.width * t, y * t)
++        }
++        o?.(g, t)
++      })
++  }
++
++  /** The layers not being edited dimmed (1 or none: as drawn). */
++  dim(d: { ground?: number; things?: number }): void {
++    if (d.ground === this.dimmed.ground && d.things === this.dimmed.things) return
++    this.dimmed = d
++    if (this.ready) this.scene.setEditorDim(d)
++  }
++
++  get zoom(): number {
++    return this.ready ? this.scene.zoom : 1
++  }
++  zoomTo(z: number): void {
++    if (!this.ready) return
++    this.scene.zoomTo(z)
++    this.onView?.()
++  }
++  /** The whole map in view. */
++  fit(): void {
++    const m = this.map
++    if (!this.ready || !m) return
++    const { w, h } = this.size
++    this.scene.zoomTo(Math.max(0.5, Math.min(6, Math.min(w / (m.width * 16), h / (m.height * 16)) * 0.95)))
++    this.scene.lookAtPoint(m.width / 2, m.height / 2)
++    this.onView?.()
+   }
+ 
+   get size(): { w: number; h: number } {
+diff --git a/packages/editor/src/app/context.ts b/packages/editor/src/app/context.ts
+index ffd8ea53..3f0475d4 100644
+--- a/packages/editor/src/app/context.ts
++++ b/packages/editor/src/app/context.ts
+@@ -35,8 +35,10 @@ export interface Mode {
+   render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void
+   /** A mode that needs the middle of the window (the rules, the story, the quests) draws there instead of the canvas. */
+   main?(ctx: Ctx, el: HTMLElement): void
+-  /** The canvas's cell under the tool. */
++  /** The canvas's cell under the tool (or the picker, the right button). */
+   cell?(ctx: Ctx, c: { x: number; y: number }, ev: CellEvent): void
++  /** A key pressed over the editor while no field is typed in: true when the mode took it. */
++  keydown?(ctx: Ctx, e: KeyboardEvent): boolean
+   overlay?(ctx: Ctx): Overlay | undefined
+   /** Open at a file (and a place in it). */
+   focus?(ctx: Ctx, file: string, at?: string): void
+diff --git a/packages/editor/src/app/main.ts b/packages/editor/src/app/main.ts
+index b5251d0d..57cb511f 100644
+--- a/packages/editor/src/app/main.ts
++++ b/packages/editor/src/app/main.ts
+@@ -7,7 +7,9 @@
+ import '@openworld/modules'
+ import { useGame } from '@openworld/runtime/src/game.ts'
+ import { clientGameOf } from '@openworld/runtime/src/bundle.ts'
+-import { Canvas } from './canvas.ts'
++import { Canvas, ZOOMS } from './canvas.ts'
++import type { PersonFile } from '@openworld/format'
++import type { RawChunk } from '@openworld/engine'
+ import type { Ctx, Mode } from './context.ts'
+ import { MapMode } from './mapMode.ts'
+ import { PeopleMode } from './peopleMode.ts'
+@@ -36,8 +38,8 @@ async function openProject(id: string): Promise<void> {
+   document.body.innerHTML = `<div class="editor">
+     <header><a href="./" class="home-link">OpenWorld Editor</a> <b>${esc(tx(store.game.name))}</b> <nav id="modes"></nav>
+       <span class="grow"></span><span id="status" class="muted"></span>
+-      <button id="undo" title="Ctrl+Z">Undo</button><button id="save" title="Ctrl+S">Save</button><button id="play" title="Save, and play from the start (or the selected cell)">▶ Playtest</button><button id="export" title="Save, and make the game a folder anyone can play">Export…</button></header>
+-    <aside id="left"></aside><main id="canvas"></main><main id="center" class="hidden"></main><aside id="right"></aside>
++      <button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Y or Ctrl+Shift+Z">Redo</button><button id="save" title="Ctrl+S">Save</button><button id="play" title="Save, and play from the start (or the selected cell)">▶ Playtest</button><button id="export" title="Save, and make the game a folder anyone can play">Export…</button></header>
++    <aside id="left"></aside><main id="canvas"><div id="statusbar"><span id="sbCell" class="muted"></span><span class="grow"></span><button id="sbGrid" title="the grid (G)">Grid</button><span class="sep"></span><button id="sbOut" title="zoom out (-)">−</button>${ZOOMS.map((z) => `<button data-zoom="${z}">${z * 100}%</button>`).join('')}<button id="sbIn" title="zoom in (+)">+</button><button id="sbFit" title="the whole map (0)">Fit</button></div></main><main id="center" class="hidden"></main><aside id="right"></aside>
+     <footer id="problems"></footer><div id="toasts"></div></div>`
+   const canvas = new Canvas($('#canvas'))
+   const modes: Mode[] = [new MapMode(), new PeopleMode(), ...MORE]
+@@ -90,7 +92,37 @@ async function openProject(id: string): Promise<void> {
+     const n = store.unsaved()
+     $('#status').textContent = n ? `${n} unsaved` : 'saved'
+     $<HTMLButtonElement>('#save').disabled = !n
++    const next = store.next()
++    $<HTMLButtonElement>('#undo').disabled = !next.undo
++    $<HTMLButtonElement>('#undo').title = next.undo ? `Undo: ${next.undo} (Ctrl+Z)` : 'Nothing to undo'
++    $<HTMLButtonElement>('#redo').disabled = !next.redo
++    $<HTMLButtonElement>('#redo').title = next.redo ? `Redo: ${next.redo} (Ctrl+Y)` : 'Nothing to redo'
+   }
++  // the status bar: the cell under the pointer (its ground, height and things), the zoom, the grid
++  function cellInfo(c: { x: number; y: number }): string {
++    const f = store.mapFile(ctx.map)
++    const ch = f ? store.get<RawChunk>(f) : undefined
++    if (!ch || c.x < 0) return ''
++    const char = ch.map.rows[c.y]?.[c.x] ?? ''
++    const terrain = store.game.terrainChars[char] ?? '?'
++    const things = ch.entities.filter((e) => e.place.on === 'tile' && e.place.x === c.x && e.place.y === c.y)
++    const people = store.list<PersonFile>('people').filter((p) => p.data.place.on === 'tile' && p.data.place.map === ctx.map && p.data.place.x === c.x && p.data.place.y === c.y)
++    const what = [...people.map((p) => tx(p.data.name) || p.data.id), ...things.map((e) => e.type.split('/').pop())]
++    return `${esc(ctx.map)} · <b>${c.x}, ${c.y}</b> · ${esc(terrain)} <code>${esc(char)}</code> · height ${esc(ch.map.heights?.[c.y]?.[c.x] ?? '0')}${what.length ? ` · ${esc(what.join(', '))}` : ''}`
++  }
++  function zoomShown(): void {
++    const z = canvas.zoom
++    document.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((b) => b.classList.toggle('on', Math.abs(Number(b.dataset.zoom) - z) < 0.01))
++    $('#sbGrid').classList.toggle('on', canvas.grid)
++  }
++  canvas.onView = zoomShown
++  const step = (dir: 1 | -1) => canvas.zoomTo(dir > 0 ? (ZOOMS.find((z) => z > canvas.zoom + 0.01) ?? ZOOMS[ZOOMS.length - 1]) : ([...ZOOMS].reverse().find((z) => z < canvas.zoom - 0.01) ?? ZOOMS[0]))
++  const grid = () => ((canvas.grid = !canvas.grid), canvas.redraw(), zoomShown())
++  document.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((b) => (b.onclick = () => canvas.zoomTo(Number(b.dataset.zoom))))
++  $<HTMLButtonElement>('#sbIn').onclick = () => step(1)
++  $<HTMLButtonElement>('#sbOut').onclick = () => step(-1)
++  $<HTMLButtonElement>('#sbFit').onclick = () => canvas.fit()
++  $<HTMLButtonElement>('#sbGrid').onclick = grid
+   async function save(): Promise<void> {
+     try {
+       if (store.unsaved()) await store.save()
+@@ -99,7 +131,10 @@ async function openProject(id: string): Promise<void> {
+       throw e
+     }
+   }
+-  canvas.onCell = (c, ev) => mode.cell?.(ctx, c, ev)
++  canvas.onCell = (c, ev) => {
++    if (ev === 'hover' || ev === 'drag' || ev === 'rdrag' || ev === 'leave') $('#sbCell').innerHTML = cellInfo(c)
++    mode.cell?.(ctx, c, ev)
++  }
+   // the canvas follows the project: drawn again a frame after an edit (a stroke is many)
+   let redraw = 0
+   store.on((why, file) => {
+@@ -113,13 +148,25 @@ async function openProject(id: string): Promise<void> {
+     refresh()
+   })
+   $<HTMLButtonElement>('#undo').onclick = () => store.undo() ?? toast('Nothing to undo.', 'warn')
++  $<HTMLButtonElement>('#redo').onclick = () => store.redo() ?? toast('Nothing to redo.', 'warn')
+   $<HTMLButtonElement>('#save').onclick = () => void save().then(() => toast('Saved.'))
+   $<HTMLButtonElement>('#play').onclick = () => void ctx.playtest()
+   $<HTMLButtonElement>('#export').onclick = () => void save().then(() => exportDialog(id, store))
++  // the keys: Ctrl+S anywhere; the rest only while no field is being typed in (a field's own Ctrl+Z is its own)
+   window.addEventListener('keydown', (e) => {
+-    if (!(e.ctrlKey || e.metaKey)) return
+-    if (e.key === 'z') (e.preventDefault(), store.undo())
+-    if (e.key === 's') (e.preventDefault(), void save().then(() => toast('Saved.')))
++    const mod = e.ctrlKey || e.metaKey
++    const k = e.key.toLowerCase()
++    if (mod && k === 's') return (e.preventDefault(), void save().then(() => toast('Saved.')))
++    const t = e.target as HTMLElement
++    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable) return
++    if (mod && k === 'z' && !e.shiftKey) return (e.preventDefault(), void store.undo())
++    if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) return (e.preventDefault(), void store.redo())
++    if (mode.keydown?.(ctx, e)) return e.preventDefault()
++    if (mode.main || mod || e.altKey) return
++    if (k === 'g') grid()
++    else if (k === '+' || k === '=') step(1)
++    else if (k === '-') step(-1)
++    else if (k === '0') canvas.fit()
+   })
+   window.addEventListener('beforeunload', (e) => { if (store.unsaved()) e.preventDefault() })
+   ctx.showMap(ctx.map)
+diff --git a/packages/editor/src/app/mapEdit.ts b/packages/editor/src/app/mapEdit.ts
+new file mode 100644
+index 00000000..af2b2626
+--- /dev/null
++++ b/packages/editor/src/app/mapEdit.ts
+@@ -0,0 +1,449 @@
++// The map's edits as the map mode makes them (docs/engine-split.md §16, E1): the cells of a shape (a brush, a
++// rectangle, an ellipse, a flood fill), the ground or its height painted over them, a block copied with the things
++// on it and pasted elsewhere, a building stamped from the catalogue's prefabs, a room's walls, an interior made
++// behind a door, a map duplicated. Pure: a map file's data in, the same data changed; the store keeps it as an edit.
++
++import type { Entity, Portal, RawChunk, Text } from '@openworld/engine'
++
++export interface Cell {
++  x: number
++  y: number
++}
++export interface Box {
++  x: number
++  y: number
++  w: number
++  h: number
++}
++
++/** What a shape paints: the ground (a terrain's character) or its height (a digit, half levels). */
++export type Layer = 'ground' | 'height'
++
++/** The box two corners span. */
++export const boxOf = (a: Cell, b: Cell): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x) + 1, h: Math.abs(a.y - b.y) + 1 })
++
++/** A square brush of `size` cells a side about a cell (an even size reaches further right and down). */
++export function brushCells(c: Cell, size: number): Cell[] {
++  const n = Math.max(1, Math.floor(size))
++  const o = Math.floor((n - 1) / 2)
++  return rectCells({ x: c.x - o, y: c.y - o }, { x: c.x - o + n - 1, y: c.y - o + n - 1 })
++}
++
++export function rectCells(a: Cell, b: Cell): Cell[] {
++  const r = boxOf(a, b)
++  const out: Cell[] = []
++  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) out.push({ x, y })
++  return out
++}
++
++/** The ellipse inscribed in the box two corners span: a cell is in when its centre is. */
++export function ellipseCells(a: Cell, b: Cell): Cell[] {
++  const r = boxOf(a, b)
++  const cx = r.x + r.w / 2
++  const cy = r.y + r.h / 2
++  return rectCells(a, b).filter(({ x, y }) => ((x + 0.5 - cx) / (r.w / 2)) ** 2 + ((y + 0.5 - cy) / (r.h / 2)) ** 2 <= 1 + 1e-9)
++}
++
++const inside = (m: RawChunk['map'], c: Cell) => c.x >= 0 && c.y >= 0 && c.x < m.width && c.y < m.height
++
++/** The character of a layer at a cell (a height with no heights written is 0). */
++export function valueAt(ch: RawChunk, layer: Layer, c: Cell): string | undefined {
++  if (!inside(ch.map, c)) return undefined
++  return layer === 'ground' ? ch.map.rows[c.y][c.x] : (ch.map.heights?.[c.y]?.[c.x] ?? '0')
++}
++
++/** The cells joined to one by sides with its value on the layer (RPG Maker's flood fill). */
++export function floodCells(ch: RawChunk, layer: Layer, from: Cell): Cell[] {
++  const v = valueAt(ch, layer, from)
++  if (v === undefined) return []
++  const seen = new Set<number>()
++  const out: Cell[] = []
++  const w = ch.map.width
++  const todo = [from]
++  while (todo.length) {
++    const c = todo.pop()!
++    if (!inside(ch.map, c) || seen.has(c.y * w + c.x) || valueAt(ch, layer, c) !== v) continue
++    seen.add(c.y * w + c.x)
++    out.push(c)
++    todo.push({ x: c.x + 1, y: c.y }, { x: c.x - 1, y: c.y }, { x: c.x, y: c.y + 1 }, { x: c.x, y: c.y - 1 })
++  }
++  return out
++}
++
++const setAt = (row: string, x: number, ch: string) => row.slice(0, x) + ch + row.slice(x + 1)
++
++/**
++ * The ground around a box: the character most of the cells just outside it have, walls and doors aside (what the
++ * cells a cut, a move or a building taken away leave behind are given). None around: the fallback.
++ */
++export function groundAround(ch: RawChunk, r: Box, chars: Record<string, string>, fallback: string): string {
++  const n = new Map<string, number>()
++  for (let x = r.x - 1; x <= r.x + r.w; x++)
++    for (let y = r.y - 1; y <= r.y + r.h; y++) {
++      if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) continue
++      const c = valueAt(ch, 'ground', { x, y })
++      if (c !== undefined && chars[c] !== 'wall' && chars[c] !== 'door') n.set(c, (n.get(c) ?? 0) + 1)
++    }
++  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? fallback
++}
++
++/** Paint a layer over cells (those off the map left alone). */
++export function paint(ch: RawChunk, layer: Layer, cells: Cell[], value: string): void {
++  const m = ch.map
++  if (layer === 'height') m.heights ??= m.rows.map((r) => '0'.repeat(r.length))
++  const rows = layer === 'ground' ? m.rows : m.heights!
++  for (const c of cells) if (inside(m, c)) rows[c.y] = setAt(rows[c.y], c.x, value)
++  if (layer === 'height' && m.heights!.every((r) => /^0*$/.test(r))) delete m.heights
++}
++
++// ------------------------------------------------------------------ things
++
++/** The ids the project's things and people have: a new thing takes none of them. */
++export function idsOf(chunks: RawChunk[], people: string[] = []): Set<string> {
++  return new Set([...chunks.flatMap((c) => c.entities.map((e) => e.id)), ...people])
++}
++
++/** A thing's new id: its map's, its kind's, a number no other thing has (and now taken). */
++export function newId(mapId: string, type: string, taken: Set<string>): string {
++  const base = `${mapId}.${type.split('/').pop()}`
++  for (let n = 1; ; n++)
++    if (!taken.has(`${base}${n}`)) {
++      taken.add(`${base}${n}`)
++      return `${base}${n}`
++    }
++}
++
++/** The things standing on cells of a box, and all they hold (in it, in hand; what that holds, and so on). */
++export function thingsIn(ch: RawChunk, r: Box): Entity[] {
++  const top = ch.entities.filter((e) => e.place.on === 'tile' && e.place.x >= r.x && e.place.y >= r.y && e.place.x < r.x + r.w && e.place.y < r.y + r.h)
++  return withContents(ch, top)
++}
++
++function withContents(ch: RawChunk, top: Entity[]): Entity[] {
++  const ids = new Set(top.map((e) => e.id))
++  const out = [...top]
++  for (let grew = true; grew; ) {
++    grew = false
++    for (const e of ch.entities)
++      if ((e.place.on === 'inside' || e.place.on === 'hand') && ids.has(e.place.holder) && !ids.has(e.id)) (ids.add(e.id), out.push(e), (grew = true))
++  }
++  return out
++}
++
++/** Things moved on their map: those on a tile by so many cells, what they hold with them; their homes too. */
++function shift(es: Entity[], dx: number, dy: number, map: string): void {
++  for (const e of es) {
++    if (e.place.on === 'tile') e.place = { ...e.place, map, x: e.place.x + dx, y: e.place.y + dy }
++    if (e.ai?.home) e.ai.home = { ...e.ai.home, map, x: e.ai.home.x + dx, y: e.ai.home.y + dy }
++  }
++}
++
++/** Copies of things with new ids, the ids among them (what holds what) changed alike. */
++function renew(es: Entity[], mapId: string, taken: Set<string>): Entity[] {
++  const ids = new Map(es.map((e) => [e.id, newId(mapId, e.type, taken)]))
++  return es.map((e0) => {
++    const e = structuredClone(e0)
++    e.id = ids.get(e0.id)!
++    if ((e.place.on === 'inside' || e.place.on === 'hand') && ids.has(e.place.holder)) e.place = { ...e.place, holder: ids.get(e.place.holder)! }
++    if (e.contents) e.contents = e.contents.map((c) => ids.get(c) ?? c)
++    if (e.held) e.held = ids.get(e.held) ?? e.held
++    return e
++  })
++}
++
++/** Move one thing to a cell of its map (what it holds goes with it). */
++export function moveThing(ch: RawChunk, id: string, to: Cell): boolean {
++  const e = ch.entities.find((x) => x.id === id)
++  if (!e || e.place.on !== 'tile' || !inside(ch.map, to)) return false
++  shift([e], to.x - e.place.x, to.y - e.place.y, ch.map.id)
++  return true
++}
++
++/** Remove things, and what they hold. */
++export function removeThings(ch: RawChunk, ids: string[]): number {
++  const gone = new Set(withContents(ch, ch.entities.filter((e) => ids.includes(e.id))).map((e) => e.id))
++  ch.entities = ch.entities.filter((e) => !gone.has(e.id))
++  return gone.size
++}
++
++// ------------------------------------------------------------------ blocks: copy, cut, paste
++
++/**
++ * A block of a map as copied: its ground and heights, the things on it, and the buildings' pictures and rooms' walls
++ * wholly inside it (their places from its top left). A block of things alone (`things`) leaves the ground as it is.
++ */
++export interface Block {
++  w: number
++  h: number
++  rows: string[]
++  heights?: string[]
++  entities: Entity[]
++  stamps?: NonNullable<RawChunk['map']['stamps']>
++  rooms?: NonNullable<RawChunk['map']['rooms']>
++  things?: boolean
++}
++
++type Stamp = NonNullable<RawChunk['map']['stamps']>[number]
++type Room = NonNullable<RawChunk['map']['rooms']>[number]
++const within = (r: Box, x: number, y: number, w = 1, h = 1) => x >= r.x && y >= r.y && x + w <= r.x + r.w && y + h <= r.y + r.h
++
++/** The stamps (by the catalogue's prefab sizes) and rooms wholly inside a box. */
++function laidIn(ch: RawChunk, r: Box, prefabs: Record<string, Prefab>): { stamps: Stamp[]; rooms: Room[] } {
++  return {
++    stamps: (ch.map.stamps ?? []).filter((s) => prefabs[s.key] && within(r, s.x, s.y, prefabs[s.key].tw, prefabs[s.key].th)),
++    rooms: (ch.map.rooms ?? []).filter((m) => within(r, m.x, m.y, m.w, m.h)),
++  }
++}
++
++export function copyBlock(ch: RawChunk, r0: Box, prefabs: Record<string, Prefab> = {}): Block {
++  const r = clip(ch.map, r0)
++  const rows = ch.map.rows.slice(r.y, r.y + r.h).map((row) => row.slice(r.x, r.x + r.w))
++  const heights = ch.map.heights?.slice(r.y, r.y + r.h).map((row) => row.slice(r.x, r.x + r.w))
++  const entities = structuredClone(thingsIn(ch, r))
++  shift(entities, -r.x, -r.y, '')
++  const laid = laidIn(ch, r, prefabs)
++  const stamps = laid.stamps.map((s) => ({ ...s, x: s.x - r.x, y: s.y - r.y }))
++  const rooms = laid.rooms.map((m) => ({ ...m, x: m.x - r.x, y: m.y - r.y }))
++  return { w: r.w, h: r.h, rows, ...(heights && { heights }), entities, ...(stamps.length && { stamps }), ...(rooms.length && { rooms }) }
++}
++
++/** A block of one thing (and what it holds), from its cell. */
++export function copyThing(ch: RawChunk, id: string): Block | undefined {
++  const e = ch.entities.find((x) => x.id === id)
++  if (!e || e.place.on !== 'tile') return undefined
++  const entities = structuredClone(withContents(ch, [e]))
++  shift(entities, -e.place.x, -e.place.y, '')
++  return { w: 1, h: 1, rows: [], entities, things: true }
++}
++
++/** A box inside the map. */
++export function clip(m: RawChunk['map'], r: Box): Box {
++  const x = Math.max(0, r.x)
++  const y = Math.max(0, r.y)
++  return { x, y, w: Math.max(0, Math.min(m.width, r.x + r.w) - x), h: Math.max(0, Math.min(m.height, r.y + r.h) - y) }
++}
++
++/** Clear a box: its things taken away, the buildings and rooms wholly in it too, its ground the given terrain's (none: left), its height 0. */
++export function clearBlock(ch: RawChunk, r: Box, ground?: string, prefabs: Record<string, Prefab> = {}): void {
++  removeThings(ch, thingsIn(ch, r).map((e) => e.id))
++  const laid = laidIn(ch, r, prefabs)
++  if (ch.map.stamps) ch.map.stamps = ch.map.stamps.filter((s) => !laid.stamps.includes(s))
++  if (ch.map.rooms) ch.map.rooms = ch.map.rooms.filter((m) => !laid.rooms.includes(m))
++  tidy(ch)
++  const cells = rectCells(r, { x: r.x + r.w - 1, y: r.y + r.h - 1 })
++  if (ground) paint(ch, 'ground', cells, ground)
++  if (ch.map.heights) paint(ch, 'height', cells, '0')
++}
++
++const tidy = (ch: RawChunk) => {
++  if (ch.map.stamps && !ch.map.stamps.length) delete ch.map.stamps
++  if (ch.map.rooms && !ch.map.rooms.length) delete ch.map.rooms
++}
++
++/** Lay a block's ground and heights with its top left at a cell, where they fall on the map. */
++function layGround(ch: RawChunk, b: Block, at: Cell): void {
++  const m = ch.map
++  if (b.things) return
++  if (b.heights && !m.heights) m.heights = m.rows.map((r) => '0'.repeat(r.length))
++  for (let j = 0; j < b.h; j++) {
++    const y = at.y + j
++    if (y < 0 || y >= m.height) continue
++    for (let i = 0; i < b.w; i++) {
++      const x = at.x + i
++      if (x < 0 || x >= m.width) continue
++      m.rows[y] = setAt(m.rows[y], x, b.rows[j][i])
++      if (m.heights) m.heights[y] = setAt(m.heights[y], x, b.heights?.[j]?.[i] ?? '0')
++    }
++  }
++  if (m.heights?.every((r) => /^0*$/.test(r))) delete m.heights
++}
++
++/** What of a block's things falls on the map at a cell: those off it left out, with all they hold. */
++function onMap(m: RawChunk['map'], es: Entity[], at: Cell): Entity[] {
++  const out = new Set(es.filter((e) => e.place.on === 'tile' && !inside(m, { x: at.x + e.place.x, y: at.y + e.place.y })).map((e) => e.id))
++  for (let grew = true; grew; ) {
++    grew = false
++    for (const e of es) if ((e.place.on === 'inside' || e.place.on === 'hand') && out.has(e.place.holder) && !out.has(e.id)) (out.add(e.id), (grew = true))
++  }
++  return es.filter((e) => !out.has(e.id))
++}
++
++/** Paste a block with its top left at a cell: its ground, heights, buildings and rooms where they fall on the map, its things anew. The new things' ids. */
++export function pasteBlock(ch: RawChunk, b: Block, at: Cell, taken: Set<string>, prefabs: Record<string, Prefab> = {}): string[] {
++  const m = ch.map
++  layGround(ch, b, at)
++  const fits = (x: number, y: number, w: number, h: number) => x >= 0 && y >= 0 && x + w <= m.width && y + h <= m.height
++  for (const s of b.stamps ?? []) if (prefabs[s.key] && fits(at.x + s.x, at.y + s.y, prefabs[s.key].tw, prefabs[s.key].th)) (m.stamps ??= []).push({ ...s, x: at.x + s.x, y: at.y + s.y })
++  for (const r of b.rooms ?? []) if (fits(at.x + r.x, at.y + r.y, r.w, r.h)) (m.rooms ??= []).push({ ...r, x: at.x + r.x, y: at.y + r.y })
++  const made = renew(onMap(m, b.entities, at), m.id, taken)
++  shift(made, at.x, at.y, m.id)
++  ch.entities.push(...made)
++  return made.map((e) => e.id)
++}
++
++/**
++ * Move a box's contents by so much (a selection dragged): its ground, heights, things (the same ids), buildings,
++ * rooms, portals, anchors and areas wholly in it; the cells it leaves get the given ground. Things carried off the
++ * map are removed. The box where it now is.
++ */
++export function moveBlock(ch: RawChunk, r0: Box, d: Cell, ground: string, prefabs: Record<string, Prefab> = {}): Box {
++  const m = ch.map
++  const r = clip(m, r0)
++  const b = copyBlock(ch, r)
++  const things = thingsIn(ch, r)
++  const laid = laidIn(ch, r, prefabs)
++  const cells = rectCells(r, { x: r.x + r.w - 1, y: r.y + r.h - 1 })
++  paint(ch, 'ground', cells, ground)
++  if (m.heights) paint(ch, 'height', cells, '0')
++  const to = { x: r.x + d.x, y: r.y + d.y }
++  layGround(ch, b, to)
++  const top = things.filter((e) => e.place.on === 'tile')
++  const off = top.filter((e) => e.place.on === 'tile' && !inside(m, { x: e.place.x + d.x, y: e.place.y + d.y }))
++  removeThings(ch, off.map((e) => e.id))
++  shift(top.filter((e) => !off.includes(e)), d.x, d.y, m.id)
++  const fits = (x: number, y: number, w: number, h: number) => x >= 0 && y >= 0 && x + w <= m.width && y + h <= m.height
++  for (const s of laid.stamps) if (fits(s.x + d.x, s.y + d.y, prefabs[s.key].tw, prefabs[s.key].th)) (s.x += d.x), (s.y += d.y)
++  else m.stamps!.splice(m.stamps!.indexOf(s), 1)
++  for (const o of laid.rooms) if (fits(o.x + d.x, o.y + d.y, o.w, o.h)) (o.x += d.x), (o.y += d.y)
++  else m.rooms!.splice(m.rooms!.indexOf(o), 1)
++  tidy(ch)
++  for (const p of m.portals) if (within(r, p.x, p.y) && inside(m, { x: p.x + d.x, y: p.y + d.y })) (p.x += d.x), (p.y += d.y)
++  for (const a of Object.values(m.anchors ?? {})) if (within(r, a[0], a[1]) && inside(m, { x: a[0] + d.x, y: a[1] + d.y })) (a[0] += d.x), (a[1] += d.y)
++  for (const g of Object.values(m.regions ?? {})) if (within(r, g[0], g[1], g[2], g[3]) && fits(g[0] + d.x, g[1] + d.y, g[2], g[3])) (g[0] += d.x), (g[1] += d.y)
++  return { ...to, w: r.w, h: r.h }
++}
++
++// ------------------------------------------------------------------ buildings, rooms, interiors
++
++/** A building from the catalogue (its prefab): its cells, '#' solid, 'D' its door, '.' drawn and free, ' ' nothing. */
++export interface Prefab {
++  tw: number
++  th: number
++  grid: string[]
++  /** The terrain its solid cells get (default `wall`). */
++  terrain?: string
++}
++
++/** Which character a map writes a terrain by (the game's terrain characters read backwards). */
++export function charOf(chars: Record<string, string>, terrain: string): string | undefined {
++  return Object.entries(chars).find(([, t]) => t === terrain)?.[0]
++}
++
++export class EditError extends Error {}
++
++/**
++ * Stamp a building with its top left at a cell (as the builder's `prefab` does): its picture as one of the map's
++ * stamps, its solid cells the prefab's terrain, its door a door. Its door cell, if it has one on the map.
++ */
++export function stampBuilding(ch: RawChunk, key: string, p: Prefab, at: Cell, chars: Record<string, string>): Cell | undefined {
++  const solid = charOf(chars, p.terrain ?? 'wall')
++  const door = charOf(chars, 'door')
++  if (!solid) throw new EditError(`the game writes no character for the terrain ${p.terrain ?? 'wall'} (its terrain characters, the Game mode)`)
++  if (p.grid.some((r) => r.includes('D')) && !door) throw new EditError('the game writes no character for the terrain door')
++  ;(ch.map.stamps ??= []).push({ key, x: at.x, y: at.y })
++  let doorAt: Cell | undefined
++  p.grid.forEach((row, j) =>
++    [...row].forEach((c, i) => {
++      const cell = { x: at.x + i, y: at.y + j }
++      if (!inside(ch.map, cell)) return
++      if (c === '#') paint(ch, 'ground', [cell], solid)
++      if (c === 'D') (paint(ch, 'ground', [cell], door!), (doorAt = cell))
++    }),
++  )
++  return doorAt
++}
++
++/** The stamp whose picture covers a cell (the last laid on top), by its index in the map's stamps. */
++export function stampAt(ch: RawChunk, prefabs: Record<string, Prefab>, c: Cell): number | undefined {
++  const s = ch.map.stamps ?? []
++  for (let i = s.length - 1; i >= 0; i--) {
++    const p = prefabs[s[i].key]
++    if (p && c.x >= s[i].x && c.y >= s[i].y && c.x < s[i].x + p.tw && c.y < s[i].y + p.th) return i
++  }
++  return undefined
++}
++
++/** A stamp taken away: its picture, and its cells given back the ground around it (the given terrain's). */
++export function removeStamp(ch: RawChunk, prefabs: Record<string, Prefab>, i: number, ground: string): void {
++  const s = ch.map.stamps?.[i]
++  if (!s) return
++  const p = prefabs[s.key]
++  if (p) p.grid.forEach((row, j) => [...row].forEach((c, k) => (c === '#' || c === 'D') && paint(ch, 'ground', [{ x: s.x + k, y: s.y + j }], ground)))
++  ch.map.stamps!.splice(i, 1)
++  if (!ch.map.stamps!.length) delete ch.map.stamps
++}
++
++/** A room (as the builder's `partition`): its ring walls, drawn in a wall frame's style, its inside the floor given (none: left), doorways in its walls. */
++export function room(ch: RawChunk, style: string, r: Box, chars: Record<string, string>, floor?: string, doorways: Cell[] = []): void {
++  const wall = charOf(chars, 'wall')
++  const door = charOf(chars, 'door')
++  if (!wall) throw new EditError('the game writes no character for the terrain wall')
++  if (doorways.length && !door) throw new EditError('the game writes no character for the terrain door')
++  for (let y = r.y; y < r.y + r.h; y++)
++    for (let x = r.x; x < r.x + r.w; x++) {
++      const ring = x === r.x || y === r.y || x === r.x + r.w - 1 || y === r.y + r.h - 1
++      if (ring) paint(ch, 'ground', [{ x, y }], doorways.some((d) => d.x === x && d.y === y) ? door! : wall)
++      else if (floor) paint(ch, 'ground', [{ x, y }], floor)
++    }
++  ;(ch.map.rooms ??= []).push({ style, x: r.x, y: r.y, w: r.w, h: r.h })
++}
++
++/** The room whose walls are on a cell (the last laid), by its index. */
++export function roomAt(ch: RawChunk, c: Cell): number | undefined {
++  const rs = ch.map.rooms ?? []
++  for (let i = rs.length - 1; i >= 0; i--) {
++    const r = rs[i]
++    if (c.x >= r.x && c.y >= r.y && c.x < r.x + r.w && c.y < r.y + r.h) return i
++  }
++  return undefined
++}
++
++export interface InteriorSpec {
++  id: string
++  name: Text
++  w: number
++  h: number
++  /** The wall frame's style (the catalogue's rooms). */
++  style: string
++  /** The floor's terrain. */
++  floor: string
++  music?: string
++}
++
++/**
++ * The room behind a door (RPG Maker's house and its inside): a new interior map, walls round a floor, a door in
++ * the middle of its bottom wall; a portal from the door outside to the cell inside it, and one from the door
++ * inside back to the cell before the door outside. The new map; the outside map gets its portal.
++ */
++export function interiorBehind(outside: RawChunk, door: Cell, spec: InteriorSpec, chars: Record<string, string>): RawChunk {
++  const floor = charOf(chars, spec.floor)
++  if (!floor) throw new EditError(`the game writes no character for the terrain ${spec.floor}`)
++  const w = Math.max(4, spec.w)
++  const h = Math.max(4, spec.h)
++  const inner: RawChunk = {
++    map: { id: spec.id, name: spec.name, kind: 'interior', width: w, height: h, rows: Array.from({ length: h }, () => floor.repeat(w)), portals: [], light: 'indoor', zone: 'peaceful', ...(spec.music && { music: spec.music }) },
++    entities: [],
++  }
++  const d = { x: Math.floor(w / 2), y: h - 1 }
++  room(inner, spec.style, { x: 0, y: 0, w, h }, chars, undefined, [d])
++  const out = { x: door.x, y: Math.min(outside.map.height - 1, door.y + 1) }
++  outside.map.portals = outside.map.portals.filter((p) => !(p.x === door.x && p.y === door.y))
++  outside.map.portals.push({ x: door.x, y: door.y, to: spec.id, tx: d.x, ty: d.y - 1, label: spec.name })
++  inner.map.portals.push({ x: d.x, y: d.y, to: outside.map.id, tx: out.x, ty: out.y, label: outside.map.name } satisfies Portal)
++  return inner
++}
++
++// ------------------------------------------------------------------ maps
++
++/** A map copied under a new id: its things anew (their ids the new map's), its portals, anchors and areas as they were. */
++export function duplicateMap(ch: RawChunk, id: string, name: Text, taken: Set<string>): RawChunk {
++  const m = structuredClone(ch.map)
++  m.id = id
++  m.name = name
++  delete m.strokes
++  const top = ch.entities.filter((e) => e.place.on === 'tile')
++  const made = renew(withContents(ch, top), id, taken)
++  shift(made, 0, 0, id)
++  return { map: m, entities: made }
++}
++
+diff --git a/packages/editor/src/app/mapForms.ts b/packages/editor/src/app/mapForms.ts
+new file mode 100644
+index 00000000..af28d62d
+--- /dev/null
++++ b/packages/editor/src/app/mapForms.ts
+@@ -0,0 +1,110 @@
++// A map's settings as forms (docs/engine-split.md §16 E1, RPG Maker's map properties): its name and group, kind,
++// light, zone and music; the law kept here, fish in its water; and what appears on it by itself (MapData.appear:
++// the ground's yield, creatures that come back) — each entry its kinds with their weights, the grounds, how many
++// and how often, the hours, the night, the weather, and a creature's behaviour.
++
++import { WEATHERS, type AppearDef, type RawChunk } from '@openworld/engine'
++import type { Catalog } from '@openworld/runtime/src/assets/types.ts'
++import type { Ctx } from './context.ts'
++import { enOf, esc, textOf, tx, zhOf } from './ui.ts'
++
++const KINDS = ['village', 'town', 'wild', 'forest', 'dungeon', 'cave', 'interior', 'overworld']
++const BEHAVIOURS: NonNullable<AppearDef['ai']>['behaviour'][] = ['melee', 'ranged', 'passive']
++const TEMPERS: NonNullable<AppearDef['ai']>['temper'][] = ['wary', 'aggressive', 'nocturnal']
++
++type Edit = (why: string, fn: (c: RawChunk) => void) => void
++
++const opt = (v: string, cur: string | undefined, label = v) => `<option value="${esc(v)}" ${v === (cur ?? '') ? 'selected' : ''}>${esc(label)}</option>`
++
++/** The map's settings, as a form. */
++export function mapSettings(ctx: Ctx, ch: RawChunk): string {
++  const m = ch.map
++  const onto = ctx.onto()
++  const music = Object.keys(ctx.store.get<Catalog>('catalog.json')?.music ?? {})
++  const laws = Object.keys(onto.laws ?? {})
++  const groups = [...new Set(ctx.store.maps().map((x) => x.data.map.region).filter(Boolean))] as string[]
++  return `<h3>${esc(m.id)}</h3>
++    <label>name <input data-m="en" value="${esc(enOf(m.name))}"> <input data-m="zh" value="${esc(zhOf(m.name))}" placeholder="中文"></label>
++    <label>group <input data-m="region" list="mfGroups" value="${esc(m.region ?? '')}" placeholder="(none)"><datalist id="mfGroups">${groups.map((g) => `<option value="${esc(g)}">`).join('')}</datalist></label>
++    <label>kind <input data-m="kind" list="mfKinds" value="${esc(m.kind)}"><datalist id="mfKinds">${KINDS.map((k) => `<option value="${k}">`).join('')}</datalist></label>
++    <label>light <select data-m="light">${['outdoor', 'indoor', 'dark'].map((l) => opt(l, m.light ?? 'outdoor')).join('')}</select></label>
++    <label>zone <select data-m="zone" title="peaceful: nothing comes out at night; combat: the night's walkers do">${['peaceful', 'combat'].map((l) => opt(l, m.zone ?? 'combat')).join('')}</select></label>
++    <label>music <select data-m="music">${opt('', m.music, '(none)')}${[...new Set([...music, ...(m.music ? [m.music] : [])])].map((k) => opt(k, m.music)).join('')}</select></label>
++    <label>law kept here <select data-m="law">${opt('', m.law, '(none)')}${[...new Set([...laws, ...(m.law ? [m.law] : [])])].map((k) => opt(k, m.law)).join('')}</select></label>
++    <label class="chip"><input type="checkbox" data-m="fish" ${m.fish ? 'checked' : ''}> fish in its water (worth a line)</label>
++    <details ${m.appear?.length ? 'open' : ''}><summary>What appears here by itself (${m.appear?.length ?? 0})</summary>
++      <p class="muted">The ground's yield and creatures that come back: on the grounds named, up to so many at once, one more every so many ticks while there are fewer.</p>
++      ${(m.appear ?? []).map((a, i) => appearForm(ctx, a, i)).join('')}
++      <button id="apAdd">+ What appears</button>
++    </details>`
++}
++
++function appearForm(ctx: Ctx, a: AppearDef, i: number): string {
++  const onto = ctx.onto()
++  const terrains = Object.keys(onto.terrains)
++  const creature = Object.keys(a.types).some((t) => t.startsWith('actor/'))
++  const chip = (field: string, v: string, on: boolean, label = v) => `<label class="chip"><input type="checkbox" data-ap="${i}" data-f="${field}" value="${esc(v)}" ${on ? 'checked' : ''}>${esc(label)}</label>`
++  return `<div class="box appear">
++    <div class="row"><b>${i + 1}.</b><span class="grow"></span><a data-ap-del="${i}" class="x" title="remove">✕</a></div>
++    <table class="sched">${Object.entries(a.types).map(([t, w]) => `<tr><td><input data-ap="${i}" data-type="${esc(t)}" list="apTypes" value="${esc(t)}"></td><td><input type="number" min="0" step="1" data-ap="${i}" data-weight="${esc(t)}" value="${w}" title="weight"></td><td><a data-ap="${i}" data-type-del="${esc(t)}" class="x">✕</a></td></tr>`).join('')}
++      <tr><td colspan="3"><input data-ap="${i}" data-type-add list="apTypes" placeholder="+ a kind (type)"></td></tr></table>
++    <div class="chips">on ${terrains.map((t) => chip('on', t, !!a.on?.includes(t), tx(onto.terrains[t]?.name) || t)).join('')}</div>
++    <label>at most <input type="number" min="1" data-ap="${i}" data-f="max" value="${a.max}"> · every <input type="number" min="1" data-ap="${i}" data-f="every" value="${a.every}"> ticks</label>
++    <label>hours <input type="number" min="0" max="23" data-ap="${i}" data-f="from" value="${a.hours?.[0] ?? ''}" placeholder="any"> to <input type="number" min="0" max="24" data-ap="${i}" data-f="to" value="${a.hours?.[1] ?? ''}" placeholder="any"> <label class="chip inline"><input type="checkbox" data-ap="${i}" data-f="night" ${a.night ? 'checked' : ''}>at night</label></label>
++    <div class="chips">weather ${WEATHERS.map((w) => chip('weather', w, !!a.weather?.includes(w))).join('')}</div>
++    <label>tag <input data-ap="${i}" data-f="tag" value="${esc(a.tag ?? '')}" placeholder="(counted by its kinds)"></label>
++    ${creature ? `<label>behaviour <select data-ap="${i}" data-f="behaviour">${BEHAVIOURS.map((b) => opt(b, a.ai?.behaviour ?? 'melee')).join('')}</select> <select data-ap="${i}" data-f="temper">${TEMPERS.map((b) => opt(b, a.ai?.temper ?? 'wary')).join('')}</select> sight <input type="number" min="1" data-ap="${i}" data-f="sight" value="${a.ai?.sight ?? 4}"> leash <input type="number" min="1" data-ap="${i}" data-f="leash" value="${a.ai?.leash ?? 8}"></label>` : ''}
++  </div>`
++}
++
++/** The settings' fields wired to the map file. */
++export function wireMapSettings(ctx: Ctx, root: HTMLElement, edit: Edit): void {
++  const types = Object.keys(ctx.onto().types).filter((t) => /^(item|fixture|actor\/creature)\//.test(t)).sort()
++  if (!root.querySelector('#apTypes')) root.insertAdjacentHTML('beforeend', `<datalist id="apTypes">${types.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>`)
++  root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-m]').forEach((el) => (el.onchange = () => edit('the map\'s settings', (c) => {
++    const k = el.dataset.m!
++    const m = c.map as unknown as Record<string, unknown>
++    if (k === 'en' || k === 'zh') c.map.name = textOf(k === 'en' ? el.value : enOf(c.map.name), k === 'zh' ? el.value : zhOf(c.map.name))
++    else if (k === 'fish') (el as HTMLInputElement).checked ? (c.map.fish = true) : delete c.map.fish
++    else if (el.value.trim()) m[k] = el.value.trim()
++    else if (k !== 'kind') delete m[k]
++  })))
++  const at = (el: HTMLElement, why: string, fn: (a: AppearDef) => void) => edit(why, (c) => { const a = c.map.appear?.[Number(el.dataset.ap)]; if (a) fn(a) })
++  root.querySelector<HTMLButtonElement>('#apAdd')?.addEventListener('click', () => edit('what appears', (c) => (c.map.appear ??= []).push({ types: {}, max: 3, every: 600 })))
++  root.querySelectorAll<HTMLElement>('[data-ap-del]').forEach((a) => (a.onclick = () => edit('what appears, removed', (c) => {
++    c.map.appear?.splice(Number(a.dataset.apDel), 1)
++    if (!c.map.appear?.length) delete c.map.appear
++  })))
++  root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-ap]').forEach((el) => {
++    if (el instanceof HTMLAnchorElement) return
++    el.onchange = () => {
++      const v = el.value.trim()
++      if (el.dataset.typeAdd !== undefined) return v && at(el, 'what appears: a kind', (a) => (a.types[v] ??= 1))
++      if (el.dataset.type !== undefined) return at(el, 'what appears: a kind', (a) => { const w = a.types[el.dataset.type!]; delete a.types[el.dataset.type!]; if (v) a.types[v] = w })
++      if (el.dataset.weight !== undefined) return at(el, 'what appears: a weight', (a) => (a.types[el.dataset.weight!] = Math.max(0, Number(v) || 0)))
++      const f = el.dataset.f!
++      const box = el as HTMLInputElement
++      at(el, `what appears: ${f}`, (a) => {
++        if (f === 'on' || f === 'weather') {
++          const list = new Set(a[f] ?? [])
++          box.checked ? list.add(el.value) : list.delete(el.value)
++          if (list.size) (a as unknown as Record<string, unknown>)[f] = [...list]
++          else delete a[f]
++        } else if (f === 'max' || f === 'every') a[f] = Math.max(1, Number(v) || 1)
++        else if (f === 'from' || f === 'to') {
++          const h: [number, number] = [...(a.hours ?? [0, 24])] as [number, number]
++          if (v === '') delete a.hours
++          else ((h[f === 'from' ? 0 : 1] = Number(v)), (a.hours = h))
++        } else if (f === 'night') box.checked ? (a.night = true) : delete a.night
++        else if (f === 'tag') v ? (a.tag = v) : delete a.tag
++        else if (f === 'behaviour' || f === 'temper' || f === 'sight' || f === 'leash') {
++          const ai = (a.ai ??= { behaviour: 'melee', temper: 'wary', sight: 4 })
++          if (f === 'behaviour') ai.behaviour = v as typeof ai.behaviour
++          else if (f === 'temper') ai.temper = v as typeof ai.temper
++          else ai[f] = Math.max(1, Number(v) || 1)
++        }
++      })
++    }
++  })
++  root.querySelectorAll<HTMLElement>('[data-type-del]').forEach((a) => (a.onclick = () => at(a, 'what appears: a kind removed', (x) => delete x.types[a.dataset.typeDel!])))
++}
+diff --git a/packages/editor/src/app/mapMode.ts b/packages/editor/src/app/mapMode.ts
+index fd965f1e..8b807745 100644
+--- a/packages/editor/src/app/mapMode.ts
++++ b/packages/editor/src/app/mapMode.ts
+@@ -1,45 +1,144 @@
+-// The map (docs/engine-split.md §6, RPG Maker's map and tiles): paint terrain and heights, set things down and
+-// take them away, lay portals, name anchors and areas, say where the game begins; select a cell to see and
+-// change what is there. Every stroke is the format's data: a map file's rows, heights, portals, anchors,
+-// regions and entities with ids of their own.
++// The map (docs/engine-split.md §6, §16 E1; RPG Maker's map and tiles, used as RPG Maker is used). Four layers —
++// the ground, its height, the things on it, and the marks (portals, anchors, areas, the start) — each with its
++// tools: a pencil with a brush size, a rectangle, an ellipse, a flood fill, a selection to copy, cut, paste, clear
++// and drag; buildings from the catalogue and rooms' walls, an interior made behind a door; the builder's brushes
++// (a path, a patch, things scattered, a yard). The right button picks what is under it (dragged: a block to stamp);
++// things are dragged to move and nudged with the arrows. Every stroke is the format's data: a map file's rows,
++// heights, stamps, rooms, portals, anchors, regions and entities with ids of their own (mapEdit.ts).
+ 
+ import type { Entity, Portal, RawChunk } from '@openworld/engine'
+-import { paintOrganic, paintPath, scatter, yard } from '@openworld/format'
++import { paintOrganic, paintPath, scatter, yard, type PersonFile } from '@openworld/format'
++import type { Catalog } from '@openworld/runtime/src/assets/types.ts'
++import type { CellEvent } from './canvas.ts'
+ import type { Ctx, Mode } from './context.ts'
+-import { esc, parseValue, textOf, toast, tx, enOf, zhOf } from './ui.ts'
+-
+-type Tool = 'select' | 'terrain' | 'height' | 'thing' | 'erase' | 'portal' | 'anchor' | 'region' | 'start' | 'path' | 'organic' | 'scatter' | 'yard'
+-const TOOLS: [Tool, string, string][] = [
+-  ['select', 'Select', 'see and change what is in a cell'],
+-  ['terrain', 'Terrain', 'paint the ground (drag)'],
+-  ['height', 'Height', 'paint the ground\'s height in half levels (drag)'],
+-  ['thing', 'Thing', 'set a thing down'],
+-  ['erase', 'Erase', 'take the things in a cell away'],
+-  ['portal', 'Portal', 'a way to another map'],
+-  ['anchor', 'Anchor', 'a named spot (people\'s days, scenes)'],
+-  ['region', 'Area', 'a named area (drag a rectangle)'],
+-  ['start', 'Start', 'where a new game begins'],
+-  // the builder's brushes (format/src/brushes.ts): each stroke from a seed of its own, kept in the map
+-  ['path', 'Path', 'a curved path through the points you click'],
+-  ['organic', 'Patch', 'an organic patch of ground (drag its box): a pond, a clearing'],
+-  ['scatter', 'Scatter', 'small things by a mask (drag a box): on the ground you name'],
+-  ['yard', 'Yard', 'a fenced yard of the thing chosen (drag its box), a gate at its foot'],
++import { mapSettings, wireMapSettings } from './mapForms.ts'
++import { mapTree, overview, paintMinis } from './mapTree.ts'
++import {
++  EditError,
++  boxOf,
++  brushCells,
++  charOf,
++  clearBlock,
++  copyBlock,
++  copyThing,
++  duplicateMap,
++  ellipseCells,
++  floodCells,
++  groundAround,
++  idsOf,
++  interiorBehind,
++  moveBlock,
++  moveThing,
++  newId,
++  paint,
++  pasteBlock,
++  rectCells,
++  removeStamp,
++  removeThings,
++  room,
++  roomAt,
++  stampAt,
++  stampBuilding,
++  thingsIn,
++  valueAt,
++  type Block,
++  type Box,
++  type Cell,
++  type Prefab,
++} from './mapEdit.ts'
++import { paintPics, prefabPic, terrainPic, typePic, type Pic } from './thumbs.ts'
++import { enOf, esc, parseValue, textOf, toast, tx, zhOf } from './ui.ts'
++
++type LayerId = 'ground' | 'height' | 'things' | 'marks'
++type Tool =
++  | 'pencil' | 'rect' | 'ellipse' | 'fill' | 'select' | 'building' | 'room' | 'path' | 'organic'
++  | 'pick' | 'put' | 'putRect' | 'erase' | 'scatter' | 'yard'
++  | 'mark' | 'portal' | 'anchor' | 'region' | 'start'
++
++/** A layer's tools: the tool, its name, what it does, its key. */
++const LAYERS: { id: LayerId; label: string; tip: string; tools: [Tool, string, string, string?][] }[] = [
++  {
++    id: 'ground', label: 'Ground', tip: 'the ground: terrain, buildings, rooms',
++    tools: [
++      ['pencil', 'Pencil', 'paint cells (drag); the brush size below', 'P'],
++      ['rect', 'Rectangle', 'drag a box: painted whole', 'R'],
++      ['ellipse', 'Ellipse', 'drag a box: the ellipse in it', 'E'],
++      ['fill', 'Fill', 'the cells joined to this one by the same ground', 'F'],
++      ['select', 'Select', 'drag a box: Ctrl+C copy, Ctrl+X cut, Ctrl+V paste, Delete takes its things away; drag it (or the arrows) to move it', 'S'],
++      ['building', 'Building', 'a building from the catalogue: click where its top left goes; then make the room behind its door', 'B'],
++      ['room', 'Room', 'drag a box: walls round a floor; click one of its walls for a doorway', 'O'],
++      ['path', 'Path', 'a curved path through the points you click'],
++      ['organic', 'Patch', 'an organic patch of ground (drag its box): a pond, a clearing'],
++    ],
++  },
++  {
++    id: 'height', label: 'Height', tip: 'the ground\'s height in half levels',
++    tools: [
++      ['pencil', 'Pencil', 'paint heights (drag); the brush size below', 'P'],
++      ['rect', 'Rectangle', 'drag a box', 'R'],
++      ['ellipse', 'Ellipse', 'drag a box: the ellipse in it', 'E'],
++      ['fill', 'Fill', 'the cells joined to this one at the same height', 'F'],
++      ['select', 'Select', 'drag a box: copy, cut, paste, move (as on the ground)', 'S'],
++    ],
++  },
++  {
++    id: 'things', label: 'Things', tip: 'the things on the map, and the people standing there',
++    tools: [
++      ['pick', 'Select', 'click a thing or a person: drag to move, the arrows nudge, Delete removes, Ctrl+C / Ctrl+V copy', 'S'],
++      ['put', 'Set down', 'the kind chosen, in each cell clicked or dragged over', 'P'],
++      ['putRect', 'Rectangle', 'one in every cell of a box', 'R'],
++      ['erase', 'Erase', 'take away the things in the cells (drag; the brush size)', 'X'],
++      ['scatter', 'Scatter', 'small things by a mask (drag a box): on the ground you name'],
++      ['yard', 'Yard', 'a fenced yard of the kind chosen (drag its box), a gate at its foot'],
++    ],
++  },
++  {
++    id: 'marks', label: 'Marks', tip: 'portals, anchors, areas and where the game begins',
++    tools: [
++      ['mark', 'Select', 'click a portal, an anchor or the start: drag one to move it, the arrows nudge', 'S'],
++      ['portal', 'Portal', 'a way to another map', 'T'],
++      ['anchor', 'Anchor', 'a named spot (people\'s days, scenes)', 'A'],
++      ['region', 'Area', 'a named area (drag a rectangle)', 'R'],
++      ['start', 'Start', 'where a new game begins'],
++    ],
++  },
+ ]
+-const TERRAIN_TOOLS = new Set<Tool>(['terrain', 'path', 'organic'])
+-const THING_TOOLS = new Set<Tool>(['thing', 'scatter', 'yard'])
++const layerOf = (id: LayerId) => LAYERS.find((l) => l.id === id)!
+ /** What can be set down: the kinds of things the inputs and the world handle. */
+ const PLACEABLE = /^(fixture|item|actor\/creature|structure)\//
++/** Tools that paint the chosen ground (the eyedropper leaves them as they are). */
++const PAINTS = new Set<Tool>(['pencil', 'rect', 'ellipse', 'fill', 'path', 'organic'])
++const SIZED = new Set<Tool>(['pencil', 'erase'])
++
++/** What was copied last (any map's): a block, or a thing alone. */
++let clipboard: Block | undefined
+ 
+ export class MapMode implements Mode {
+   id = 'map'
+   label = 'Map'
+-  private tool: Tool = 'select'
++  private layer: LayerId = 'ground'
++  private tools: Record<LayerId, Tool> = { ground: 'pencil', height: 'pencil', things: 'pick', marks: 'mark' }
+   private char = '.'
+   private height = 0
+   private thing = ''
+   private filter = ''
++  private size = 1
++  private prefab = ''
++  private style = ''
++  private floor = ''
++  private markName = ''
+   private stroke = 0
+-  private drag?: { x: number; y: number; to: { x: number; y: number } }
++  /** A box being dragged out, and a right-button drag (a block picked). */
++  private drag?: { from: Cell; to: Cell }
++  private rpick?: { from: Cell; to: Cell }
++  /** The selection on the ground or height layer, and it being dragged. */
++  private selBox?: Box
++  private moving?: { from: Cell; to: Cell }
++  /** A thing, a person or a mark being dragged. */
++  private grab?: { kind: 'entity' | 'person' | 'portal' | 'anchor' | 'start'; id: string; from: Cell; to: Cell }
++  /** A block being pasted: it follows the pointer, a click lays it (again and again, until Esc). */
++  private paste?: Block
++  private hover?: Cell
+   /** The path brush's points, and the brushes' settings. */
+   private points: [number, number][] = []
+   private width = 2
+@@ -47,6 +146,15 @@ export class MapMode implements Mode {
+   private rough = 0.22
+   private only = ''
+   private density = 0.15
++  /** The world overview in the middle instead of the map. */
++  main?: (ctx: Ctx, el: HTMLElement) => void
++
++  private get tool(): Tool {
++    return this.tools[this.layer]
++  }
++  private set tool(t: Tool) {
++    this.tools[this.layer] = t
++  }
+ 
+   private file(ctx: Ctx): string | undefined {
+     return ctx.store.mapFile(ctx.map)
+@@ -57,56 +165,124 @@ export class MapMode implements Mode {
+   }
+   private edit(ctx: Ctx, why: string, fn: (c: RawChunk) => void, stroke?: number): void {
+     const f = this.file(ctx)
+-    if (f) ctx.store.change<RawChunk>(f, why, fn, stroke)
++    if (!f) return
++    try {
++      ctx.store.change<RawChunk>(f, why, fn, stroke)
++    } catch (e) {
++      if (e instanceof EditError) toast(e.message, 'warn')
++      else throw e
++    }
++  }
++  private catalog(ctx: Ctx): Catalog {
++    return { prefabs: {}, rooms: {}, blobs: {}, plain: {}, terrainObjects: {}, fixtures: {}, items: {}, creatures: {}, music: {}, ...(ctx.store.get<Catalog>('catalog.json') ?? {}) } as Catalog
++  }
++  private prefabs(ctx: Ctx): Record<string, Prefab> {
++    return this.catalog(ctx).prefabs
++  }
++  private taken(ctx: Ctx): Set<string> {
++    return idsOf(ctx.store.maps().map((m) => m.data), ctx.store.list<PersonFile>('people').map((p) => p.data.id))
++  }
++  /** The ground a box's emptied cells get: what is around it (else the first terrain). */
++  private background(ctx: Ctx, ch: RawChunk, b: Box): string {
++    return groundAround(ch, b, ctx.store.game.terrainChars, Object.keys(ctx.store.game.terrainChars)[0] ?? '.')
+   }
+ 
++  // ---------------------------------------------------------------- the left panel
++
+   render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void {
+     const onto = ctx.onto()
++    const cat = this.catalog(ctx)
+     const chars = Object.entries(ctx.store.game.terrainChars)
+     if (!chars.some(([c]) => c === this.char)) this.char = chars[0]?.[0] ?? '.'
+-    const things = Object.keys(onto.types).filter((t) => PLACEABLE.test(t) && (!this.filter || t.includes(this.filter))).sort()
+-    left.innerHTML = `
+-      <div class="tools">${TOOLS.map(([t, name, tip]) => `<button data-tool="${t}" class="${t === this.tool ? 'on' : ''}" title="${esc(tip)}">${name}</button>`).join('')}</div>
+-      ${this.brushOptions(chars)}
+-      ${TERRAIN_TOOLS.has(this.tool) ? `<h3>Terrain</h3><div class="palette">${chars.map(([c, id]) => `<button data-char="${esc(c)}" class="${c === this.char ? 'on' : ''}" title="${esc(id)} (${esc(c)})"><span class="sw" style="background:${esc(onto.terrains[id]?.color ?? '#555')}"></span>${esc(tx(onto.terrains[id]?.name) || id)}</button>`).join('')}</div>` : ''}
+-      ${this.tool === 'height' ? `<h3>Height</h3><div class="palette row">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((h) => `<button data-height="${h}" class="${h === this.height ? 'on' : ''}">${h}</button>`).join('')}</div><p class="muted">Half levels: 2 is a level. One walks at most half a level up or down.</p>` : ''}
+-      ${THING_TOOLS.has(this.tool) ? `<h3>Thing</h3><input id="thingFilter" placeholder="filter types" value="${esc(this.filter)}"><div class="palette list">${things.map((t) => `<button data-thing="${esc(t)}" class="${t === this.thing ? 'on' : ''}">${esc(t)}<small>${esc(tx(onto.types[t]?.name))}</small></button>`).join('')}</div>` : ''}
+-      <h3>Maps</h3>
+-      <div class="palette list">${ctx.store.maps().map((m) => `<button data-map="${esc(m.data.map.id)}" class="${m.data.map.id === ctx.map ? 'on' : ''}">${esc(m.data.map.id)}<small>${esc(tx(m.data.map.name))} · ${m.data.map.width}×${m.data.map.height}</small></button>`).join('')}</div>
+-      <details><summary>New map</summary>
++    if (!this.prefab || !cat.prefabs[this.prefab]) this.prefab = Object.keys(cat.prefabs)[0] ?? ''
++    if (!this.style || !cat.rooms[this.style]) this.style = Object.keys(cat.rooms)[0] ?? ''
++    if (!this.floor || !chars.some(([c]) => c === this.floor)) this.floor = charOf(ctx.store.game.terrainChars, 'floor') ?? this.char
++    const pics = new Map<string, Pic | undefined>()
++    const L = layerOf(this.layer)
++    const parts: string[] = []
++    parts.push(`<div class="layers">${LAYERS.map((l) => `<button data-layer="${l.id}" class="${l.id === this.layer ? 'on' : ''}" title="${esc(l.tip)}">${l.label}</button>`).join('')}</div>`)
++    parts.push(`<div class="tools">${L.tools.map(([t, name, tip, key]) => `<button data-tool="${t}" class="${t === this.tool ? 'on' : ''}" title="${esc(tip)}${key ? ` (${key})` : ''}">${name}</button>`).join('')}</div>`)
++    parts.push(`<p class="muted hint">${esc(L.tools.find(([t]) => t === this.tool)?.[2] ?? '')}</p>`)
++    if (this.paste) parts.push(`<p class="pasting">Pasting a block ${this.paste.w}×${this.paste.h}: click where its top left goes. <a id="pasteOff">Done (Esc)</a></p>`)
++    if (SIZED.has(this.tool)) parts.push(`<label>brush <span class="palette row inline">${[1, 2, 3, 4, 5].map((n) => `<button data-size="${n}" class="${n === this.size ? 'on' : ''}">${n}</button>`).join('')}</span></label>`)
++    parts.push(this.brushOptions(chars))
++    if (this.layer === 'ground' && this.tool === 'building') {
++      const keys = Object.keys(cat.prefabs).sort()
++      for (const k of keys) pics.set(`pf:${k}`, prefabPic(cat, k))
++      parts.push(`<h3>Buildings</h3>${keys.length ? `<div class="palette grid">${keys.map((k) => `<button data-prefab="${esc(k)}" class="pic ${k === this.prefab ? 'on' : ''}" title="${esc(k)}"><canvas data-pic="pf:${esc(k)}" width="48" height="48"></canvas><small>${esc(k)}</small></button>`).join('')}</div>` : '<p class="muted">The catalogue has no buildings: cut one from a picture in the Assets mode (Buildings).</p>'}`)
++    } else if (this.layer === 'ground' && this.tool === 'room') {
++      parts.push(`<h3>Room</h3>${Object.keys(cat.rooms).length ? `<label>walls <select id="roomStyle">${Object.keys(cat.rooms).map((s) => `<option ${s === this.style ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : '<p class="muted">The catalogue has no room walls (Assets mode, Rooms): the walls are drawn as their terrain.</p>'}<label>floor <select id="roomFloor">${chars.map(([c, id]) => `<option value="${esc(c)}" ${c === this.floor ? 'selected' : ''}>${esc(tx(onto.terrains[id]?.name) || id)}</option>`).join('')}</select></label>`)
++    } else if (this.layer === 'ground' && PAINTS.has(this.tool)) {
++      for (const [, id] of chars) pics.set(`t:${id}`, terrainPic(cat, id))
++      parts.push(`<h3>Ground</h3><div class="palette grid">${chars.map(([c, id]) => `<button data-char="${esc(c)}" class="pic ${c === this.char ? 'on' : ''}" title="${esc(id)} (${esc(c)}); right-click on the map picks one"><canvas data-pic="t:${esc(id)}" width="32" height="32" style="background:${esc(onto.terrains[id]?.color ?? '#555')}"></canvas><small>${esc(tx(onto.terrains[id]?.name) || id)}</small></button>`).join('')}</div>`)
++    }
++    if (this.layer === 'height' && this.tool !== 'select') parts.push(`<h3>Height</h3><div class="palette row">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((h) => `<button data-height="${h}" class="${h === this.height ? 'on' : ''}">${h}</button>`).join('')}</div><p class="muted">Half levels: 2 is a level. One walks at most half a level up or down.</p>`)
++    if (this.layer === 'things' && this.tool !== 'pick' && this.tool !== 'erase') parts.push(this.thingPalette(ctx, pics))
++    if (this.layer === 'marks' && (this.tool === 'anchor' || this.tool === 'region')) parts.push(`<label>its name <input id="markName" value="${esc(this.markName)}" placeholder="${this.tool === 'anchor' ? 'well (or the next spot)' : 'square (or the next area)'}"></label>`)
++    parts.push(`<h3>Maps <a id="mOverview" class="x" title="every map, laid out by its edges, its portals' lines">world ▸</a></h3>${mapTree(ctx)}`)
++    parts.push(`<details><summary>New map</summary>
+         <label>id <input id="nmId" placeholder="meadow"></label>
+         <label>name <input id="nmEn" placeholder="The Meadow"> <input id="nmZh" placeholder="草地"></label>
+         <label>size <input id="nmW" type="number" value="24" min="4" max="200"> × <input id="nmH" type="number" value="16" min="4" max="200"></label>
+         <label>ground <select id="nmFill">${chars.map(([c, id]) => `<option value="${esc(c)}">${esc(id)}</option>`).join('')}</select></label>
+         <button id="nmMake">Make the map</button>
+-      </details>`
+-    left.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => (b.onclick = () => ((this.tool = b.dataset.tool as Tool), ctx.refresh())))
+-    left.querySelectorAll<HTMLButtonElement>('[data-char]').forEach((b) => (b.onclick = () => ((this.char = b.dataset.char!), ctx.refresh())))
+-    left.querySelectorAll<HTMLButtonElement>('[data-height]').forEach((b) => (b.onclick = () => ((this.height = Number(b.dataset.height)), ctx.refresh())))
+-    left.querySelectorAll<HTMLButtonElement>('[data-thing]').forEach((b) => (b.onclick = () => ((this.thing = b.dataset.thing!), ctx.refresh())))
+-    left.querySelectorAll<HTMLButtonElement>('[data-map]').forEach((b) => (b.onclick = () => ctx.showMap(b.dataset.map!)))
+-    const filter = left.querySelector<HTMLInputElement>('#thingFilter')
+-    if (filter) filter.oninput = () => { this.filter = filter.value; const at = filter.selectionStart; ctx.refresh(); const f = document.querySelector<HTMLInputElement>('#thingFilter'); f?.focus(); f?.setSelectionRange(at, at) }
+-    left.querySelector<HTMLButtonElement>('#nmMake')!.onclick = () => this.newMap(ctx, left)
+-    this.wireBrush(ctx, left)
++      </details>`)
++    left.innerHTML = parts.join('')
++    paintPics(left, ctx.store.id, pics)
++    paintMinis(ctx, left)
++    this.wireLeft(ctx, left)
+     this.inspector(ctx, right)
++    ctx.canvas.dim(this.layer === 'things' ? { ground: 0.55 } : this.layer === 'marks' ? { ground: 0.8, things: 0.6 } : { things: 0.45 })
++  }
++
++  private thingPalette(ctx: Ctx, pics: Map<string, Pic | undefined>): string {
++    const onto = ctx.onto()
++    const cat = this.catalog(ctx)
++    const f = this.filter.toLowerCase()
++    const things = Object.keys(onto.types).filter((t) => PLACEABLE.test(t) && (!f || t.includes(f) || tx(onto.types[t]?.name).toLowerCase().includes(f))).sort()
++    // grouped as the type tree has them: the first two steps of a kind's path (fixture/furniture, item/tool …)
++    const groups = new Map<string, string[]>()
++    for (const t of things) {
++      const g = t.split('/').slice(0, 2).join('/')
++      groups.set(g, [...(groups.get(g) ?? []), t])
++    }
++    for (const t of things) pics.set(`ty:${t}`, typePic(cat, onto, t))
++    return `<h3>Kinds of things</h3><input id="thingFilter" placeholder="filter kinds" value="${esc(this.filter)}">
++      <div class="palette list things-pal">${[...groups].map(([g, ts]) => `<details ${f || ts.includes(this.thing) || things.length <= 40 ? 'open' : ''}><summary>${esc(g)} <small class="muted">${ts.length}</small></summary><div class="palette grid">${ts.map((t) => `<button data-thing="${esc(t)}" class="pic ${t === this.thing ? 'on' : ''}" title="${esc(t)}"><canvas data-pic="ty:${esc(t)}" width="32" height="32"></canvas><small>${esc(tx(onto.types[t]?.name) || t.split('/').pop())}</small></button>`).join('')}</div></details>`).join('')}</div>`
+   }
+ 
+   private brushOptions(chars: [string, string][]): string {
+     const opt = (cur: string, none: string) => `<option value="">${none}</option>${chars.map(([c, id]) => `<option value="${esc(c)}" ${c === cur ? 'selected' : ''}>${esc(id)}</option>`).join('')}`
+-    if (this.tool === 'path') return `<h3>Path</h3><p class="muted">Click its points on the map, then lay it.</p><label>width <input id="bWidth" type="number" min="1" max="6" value="${this.width}"></label><label>frayed with <select id="bEdge">${opt(this.edge, 'nothing')}</select></label><p>${this.points.length} point${this.points.length === 1 ? '' : 's'}</p><button id="bLay" ${this.points.length ? '' : 'disabled'}>Lay the path</button> <button id="bClear">Clear the points</button>`
+-    if (this.tool === 'organic') return `<h3>Patch</h3><label>rough <input id="bRough" type="number" step="0.05" min="0" max="0.6" value="${this.rough}"></label><label>only over <select id="bOnly">${opt(this.only, 'anything')}</select></label>`
+-    if (this.tool === 'scatter') return `<h3>Scatter</h3><label>chance a cell <input id="bDensity" type="number" step="0.05" min="0.01" max="1" value="${this.density}"></label><label>only on <select id="bOnly">${opt(this.only, 'any ground')}</select></label>`
+-    if (this.tool === 'yard') return '<h3>Yard</h3><p class="muted">Choose its fence (a fixture), then drag the yard\'s box.</p>'
++    if (this.layer === 'ground' && this.tool === 'path') return `<p class="muted">${this.points.length} point${this.points.length === 1 ? '' : 's'}</p><label>width <input id="bWidth" type="number" min="1" max="6" value="${this.width}"></label><label>frayed with <select id="bEdge">${opt(this.edge, 'nothing')}</select></label><button id="bLay" ${this.points.length ? '' : 'disabled'}>Lay the path</button> <button id="bClear">Clear the points</button>`
++    if (this.layer === 'ground' && this.tool === 'organic') return `<label>rough <input id="bRough" type="number" step="0.05" min="0" max="0.6" value="${this.rough}"></label><label>only over <select id="bOnly">${opt(this.only, 'anything')}</select></label>`
++    if (this.layer === 'things' && this.tool === 'scatter') return `<label>chance a cell <input id="bDensity" type="number" step="0.05" min="0.01" max="1" value="${this.density}"></label><label>only on <select id="bOnly">${opt(this.only, 'any ground')}</select></label>`
++    if (this.layer === 'things' && this.tool === 'yard') return '<p class="muted">Choose its fence (a fixture) below, then drag the yard\'s box.</p>'
+     return ''
+   }
+ 
+-  private wireBrush(ctx: Ctx, left: HTMLElement): void {
++  private wireLeft(ctx: Ctx, left: HTMLElement): void {
++    const on = (sel: string, f: (b: HTMLElement) => void) => left.querySelectorAll<HTMLElement>(sel).forEach((b) => (b.onclick = () => f(b)))
++    on('[data-layer]', (b) => this.setLayer(ctx, b.dataset.layer as LayerId))
++    on('[data-tool]', (b) => this.setTool(ctx, b.dataset.tool as Tool))
++    on('[data-char]', (b) => ((this.char = b.dataset.char!), ctx.refresh()))
++    on('[data-height]', (b) => ((this.height = Number(b.dataset.height)), ctx.refresh()))
++    on('[data-thing]', (b) => ((this.thing = b.dataset.thing!), this.tool === 'pick' && (this.tool = 'put'), ctx.refresh()))
++    on('[data-size]', (b) => ((this.size = Number(b.dataset.size)), ctx.refresh()))
++    on('[data-prefab]', (b) => ((this.prefab = b.dataset.prefab!), ctx.refresh()))
++    on('[data-map]', (b) => ((this.main = undefined), (this.selBox = undefined), ctx.showMap(b.dataset.map!)))
++    on('#pasteOff', () => ((this.paste = undefined), ctx.refresh()))
++    on('#mOverview', () => this.showOverview(ctx))
++    const sel = (id: string, f: (v: string) => void) => { const el = left.querySelector<HTMLSelectElement | HTMLInputElement>(id); if (el) el.onchange = () => f(el.value) }
++    sel('#roomStyle', (v) => (this.style = v))
++    sel('#roomFloor', (v) => (this.floor = v))
++    sel('#markName', (v) => (this.markName = v.trim()))
++    const filter = left.querySelector<HTMLInputElement>('#thingFilter')
++    if (filter) filter.oninput = () => { this.filter = filter.value; const at = filter.selectionStart; ctx.refresh(); const f = document.querySelector<HTMLInputElement>('#thingFilter'); f?.focus(); f?.setSelectionRange(at, at) }
++    left.querySelector<HTMLButtonElement>('#nmMake')!.onclick = () => this.newMap(ctx, left)
+     const num = (id: string, f: (v: number) => void) => { const el = left.querySelector<HTMLInputElement>(id); if (el) el.onchange = () => f(Number(el.value)) }
+     num('#bWidth', (v) => (this.width = Math.max(1, Math.min(6, v || 2))))
+     num('#bRough', (v) => (this.rough = Math.max(0, Math.min(0.6, v))))
+     num('#bDensity', (v) => (this.density = Math.max(0.01, Math.min(1, v || 0.15))))
+-    const sel = (id: string, f: (v: string) => void) => { const el = left.querySelector<HTMLSelectElement>(id); if (el) el.onchange = () => f(el.value) }
+     sel('#bEdge', (v) => (this.edge = v))
+     sel('#bOnly', (v) => (this.only = v))
+     left.querySelector<HTMLButtonElement>('#bClear')?.addEventListener('click', () => ((this.points = []), ctx.refresh()))
+@@ -118,15 +294,28 @@ export class MapMode implements Mode {
+     })
+   }
+ 
+-  /** The project's ids, so a brush's new things never take one. */
+-  private taken(ctx: Ctx): Set<string> {
+-    return new Set([...ctx.store.maps().flatMap((m) => m.data.entities.map((e) => e.id)), ...ctx.store.list<Entity>('people').map((p) => p.data.id)])
++  private setLayer(ctx: Ctx, l: LayerId): void {
++    this.layer = l
++    this.drag = this.moving = this.grab = undefined
++    if (l !== 'ground' && l !== 'height') this.selBox = undefined
++    ctx.refresh()
++  }
++  private setTool(ctx: Ctx, t: Tool): void {
++    this.tool = t
++    this.drag = this.moving = undefined
++    if (t !== 'select') this.selBox = undefined
++    ctx.refresh()
++  }
++
++  private showOverview(ctx: Ctx): void {
++    this.main = (c, el) => overview(c, el, (id) => ((this.main = undefined), c.showMap(id)))
++    ctx.refresh()
+   }
+ 
+   private newMap(ctx: Ctx, left: HTMLElement): void {
+     const v = (id: string) => left.querySelector<HTMLInputElement>(id)!.value
+     const id = v('#nmId').trim()
+-    if (!/^[a-z][a-z0-9_-]*$/.test(id)) return toast('A map\'s id: lower case letters, digits, - and _.', 'warn')
++    if (!validId(id)) return toast('A map\'s id: lower case letters, digits, - and _.', 'warn')
+     if (ctx.store.mapFile(id)) return toast(`There is a map ${id} already.`, 'warn')
+     const w = Math.max(4, Math.min(200, Number(v('#nmW')) || 24))
+     const h = Math.max(4, Math.min(200, Number(v('#nmH')) || 16))
+@@ -138,33 +327,70 @@ export class MapMode implements Mode {
+ 
+   // ---------------------------------------------------------------- the tool on a cell
+ 
+-  cell(ctx: Ctx, c: { x: number; y: number }, ev: 'down' | 'drag' | 'up' | 'hover'): void {
+-    if (ev === 'hover') return
++  cell(ctx: Ctx, c: Cell, ev: CellEvent): void {
++    if (ev === 'leave') return void ((this.hover = undefined), ctx.canvas.redraw())
++    if (ev === 'hover' || ev === 'drag' || ev === 'rdrag') this.hover = c
++    if (ev === 'hover') return void ((this.paste || this.preview()) && ctx.canvas.redraw())
++    if (ev === 'rdown' || ev === 'rdrag' || ev === 'rup') return this.picker(ctx, c, ev)
++    if (ev === 'double') return
+     if (ev === 'down') this.stroke++
+     const s = this.stroke
++    // a block being pasted goes where it is clicked, whatever the tool
++    if (this.paste) {
++      if (ev !== 'down') return
++      const b = this.paste
++      this.edit(ctx, `paste ${b.w}×${b.h}`, (ch) => pasteBlock(ch, b, c, this.taken(ctx), this.prefabs(ctx)))
++      return
++    }
++    const ground = this.layer === 'ground'
++    const layer = ground ? 'ground' : 'height'
++    const value = ground ? this.char : String(this.height)
+     switch (this.tool) {
++      case 'pencil':
++        return this.edit(ctx, `paint ${value}`, (ch) => paint(ch, layer, brushCells(c, this.size), value), s)
++      case 'fill':
++        if (ev !== 'down') return
++        return this.edit(ctx, `fill ${value}`, (ch) => paint(ch, layer, floodCells(ch, layer, c), value))
++      case 'rect':
++      case 'ellipse':
++      case 'putRect':
++      case 'region':
++      case 'organic':
++      case 'scatter':
++      case 'yard':
++      case 'room':
++        return this.box(ctx, c, ev, (b, from) => this.boxDone(ctx, b, from, c, value))
+       case 'select':
+-        if (ev === 'down') (ctx.sel = { cell: c }), ctx.refresh()
+-        return
+-      case 'terrain':
+-        return this.edit(ctx, `paint ${this.char}`, (ch) => { const r = ch.map.rows[c.y]; ch.map.rows[c.y] = r.slice(0, c.x) + this.char + r.slice(c.x + 1) }, s)
+-      case 'height':
+-        return this.edit(ctx, `height ${this.height}`, (ch) => {
+-          ch.map.heights ??= ch.map.rows.map((r) => '0'.repeat(r.length))
+-          const r = ch.map.heights[c.y]
+-          ch.map.heights[c.y] = r.slice(0, c.x) + String(this.height) + r.slice(c.x + 1)
+-        }, s)
+-      case 'thing':
++        return this.select(ctx, c, ev)
++      case 'building': {
+         if (ev !== 'down') return
+-        if (!this.thing) return toast('Choose a kind of thing first.', 'warn')
+-        return this.edit(ctx, `set down ${this.thing}`, (ch) => {
+-          const e: Entity = { id: newId(ctx, this.thing), type: this.thing, place: { on: 'tile', map: ch.map.id, x: c.x, y: c.y } }
+-          if (this.thing.startsWith('actor/creature')) e.ai = { behaviour: 'melee', temper: 'wary', sight: 4, home: { map: ch.map.id, x: c.x, y: c.y }, leash: 6 }
+-          ch.entities.push(e)
+-          ctx.sel = { cell: c, entity: e.id }
+-        })
++        const p = this.prefabs(ctx)[this.prefab]
++        if (!p) return toast('Choose a building first (or cut one in the Assets mode).', 'warn')
++        let door: Cell | undefined
++        this.edit(ctx, `the building ${this.prefab}`, (ch) => (door = stampBuilding(ch, this.prefab, p, c, ctx.store.game.terrainChars)))
++        if (door) (ctx.sel = { cell: door }), toast('Its door is selected: make the room behind it on the right.'), ctx.refresh()
++        return
++      }
++      case 'path':
++        if (ev === 'down') (this.points.push([c.x, c.y]), ctx.refresh())
++        return
++      case 'pick':
++        return this.pick(ctx, c, ev)
++      case 'put': {
++        if (!this.thing) return ev === 'down' ? toast('Choose a kind of thing first.', 'warn') : undefined
++        const ch = this.chunk(ctx)
++        if (ev === 'drag' && ch?.entities.some((e) => e.place.on === 'tile' && e.place.x === c.x && e.place.y === c.y && e.type === this.thing)) return
++        if (ev === 'up') return
++        let made = ''
++        this.edit(ctx, `set down ${this.thing}`, (x) => (made = this.setDown(ctx, x, c)), s)
++        ctx.sel = { cell: c, entity: made }
++        return ctx.refresh()
++      }
+       case 'erase':
+-        return this.edit(ctx, 'take away', (ch) => (ch.entities = ch.entities.filter((e) => !(e.place.on === 'tile' && e.place.x === c.x && e.place.y === c.y))), s)
++        if (ev === 'up') return
++        return this.edit(ctx, 'take away', (ch) => { const b = brushCells(c, this.size); const box = boxOf(b[0], b[b.length - 1]); removeThings(ch, thingsIn(ch, box).map((e) => e.id)) }, s)
++      case 'mark':
++        return this.markPick(ctx, c, ev)
+       case 'portal': {
+         if (ev !== 'down') return
+         const ch = this.chunk(ctx)!
+@@ -177,62 +403,353 @@ export class MapMode implements Mode {
+       }
+       case 'anchor': {
+         if (ev !== 'down') return
+-        const name = prompt('The anchor\'s name (a person\'s day names it as map:name):')?.trim()
+-        if (name) this.edit(ctx, `anchor ${name}`, (ch) => ((ch.map.anchors ??= {})[name] = [c.x, c.y]))
+-        return
+-      }
+-      case 'region': {
+-        if (ev === 'down') this.drag = { x: c.x, y: c.y, to: c }
+-        else if (this.drag) this.drag.to = c
+-        ctx.canvas.redraw()
+-        if (ev !== 'up' || !this.drag) return
+-        const d = this.drag
+-        this.drag = undefined
+-        const name = prompt('The area\'s name:')?.trim()
+-        if (name) this.edit(ctx, `area ${name}`, (ch) => ((ch.map.regions ??= {})[name] = [Math.min(d.x, d.to.x), Math.min(d.y, d.to.y), Math.abs(d.to.x - d.x) + 1, Math.abs(d.to.y - d.y) + 1]))
+-        ctx.canvas.redraw()
+-        return
++        const ch = this.chunk(ctx)!
++        const name = this.markName || nextName(Object.keys(ch.map.anchors ?? {}), 'spot')
++        this.edit(ctx, `anchor ${name}`, (x) => ((x.map.anchors ??= {})[name] = [c.x, c.y]))
++        this.markName = ''
++        ctx.sel = { cell: c }
++        return ctx.refresh()
+       }
+       case 'start':
+         if (ev !== 'down') return
+         return ctx.store.change('game.json', 'the start', (g: { start: { map: string; x: number; y: number } }) => (g.start = { map: ctx.map, x: c.x, y: c.y }))
+-      case 'path':
+-        if (ev === 'down') (this.points.push([c.x, c.y]), ctx.refresh())
+-        return
+-      case 'organic':
++    }
++  }
++
++  /** A box dragged out: its corners as the pointer goes, done on release. */
++  private box(ctx: Ctx, c: Cell, ev: CellEvent, done: (b: Box, from: Cell) => void): void {
++    if (ev === 'down') this.drag = { from: c, to: c }
++    else if (this.drag) this.drag.to = c
++    ctx.canvas.redraw()
++    if (ev !== 'up' || !this.drag) return
++    const d = this.drag
++    this.drag = undefined
++    done(boxOf(d.from, d.to), d.from)
++    ctx.canvas.redraw()
++  }
++
++  private boxDone(ctx: Ctx, b: Box, from: Cell, to: Cell, value: string): void {
++    const layer = this.layer === 'ground' ? 'ground' : 'height'
++    const chars = ctx.store.game.terrainChars
++    switch (this.tool) {
++      case 'rect':
++        return this.edit(ctx, `a rectangle of ${value}`, (ch) => paint(ch, layer, rectCells(from, to), value))
++      case 'ellipse':
++        return this.edit(ctx, `an ellipse of ${value}`, (ch) => paint(ch, layer, ellipseCells(from, to), value))
++      case 'putRect':
++        if (!this.thing) return toast('Choose a kind of thing first.', 'warn')
++        return this.edit(ctx, `${b.w * b.h} × ${this.thing}`, (ch) => rectCells(from, to).forEach((c) => this.setDown(ctx, ch, c)))
++      case 'region': {
++        const ch = this.chunk(ctx)!
++        const name = this.markName || nextName(Object.keys(ch.map.regions ?? {}), 'area')
++        this.markName = ''
++        return this.edit(ctx, `area ${name}`, (x) => ((x.map.regions ??= {})[name] = [b.x, b.y, b.w, b.h]))
++      }
++      case 'room': {
++        const ch = this.chunk(ctx)!
++        // a click on a room's wall: a doorway there (or the wall again)
++        if (b.w === 1 && b.h === 1) {
++          const i = roomAt(ch, from)
++          const r = i !== undefined ? ch.map.rooms![i] : undefined
++          const ring = r && (from.x === r.x || from.y === r.y || from.x === r.x + r.w - 1 || from.y === r.y + r.h - 1)
++          if (!ring) return toast('Drag a room\'s box; click one of its walls for a doorway.', 'warn')
++          const door = charOf(chars, 'door')
++          const wall = charOf(chars, 'wall')
++          if (!door || !wall) return toast('The game writes no character for a door or a wall.', 'warn')
++          return this.edit(ctx, 'a doorway', (x) => paint(x, 'ground', [from], valueAt(x, 'ground', from) === door ? wall : door))
++        }
++        if (b.w < 3 || b.h < 3) return toast('A room is at least 3 cells a side.', 'warn')
++        return this.edit(ctx, `a room ${b.w}×${b.h}`, (x) => room(x, this.style || 'wood', b, chars, this.floor))
++      }
++      case 'organic': {
++        const seed = newSeed()
++        return this.edit(ctx, `a patch (seed ${seed})`, (ch) => paintOrganic(ch, b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, this.char, seed, { rough: this.rough, ...(this.only && { only: [this.only] }) }))
++      }
+       case 'scatter':
+       case 'yard': {
+-        if (ev === 'down') this.drag = { x: c.x, y: c.y, to: c }
+-        else if (this.drag) this.drag.to = c
+-        ctx.canvas.redraw()
+-        if (ev !== 'up' || !this.drag) return
+-        const d = this.drag
+-        this.drag = undefined
+-        const x = Math.min(d.x, d.to.x), y = Math.min(d.y, d.to.y), w = Math.abs(d.to.x - d.x) + 1, h = Math.abs(d.to.y - d.y) + 1
+-        const seed = newSeed()
+-        if (this.tool === 'organic') return this.edit(ctx, `a patch (seed ${seed})`, (ch) => paintOrganic(ch, x + w / 2, y + h / 2, w / 2, h / 2, this.char, seed, { rough: this.rough, ...(this.only && { only: [this.only] }) }))
+         if (!this.thing) return toast('Choose a kind of thing first.', 'warn')
++        const seed = newSeed()
+         const taken = this.taken(ctx)
+-        if (this.tool === 'scatter') return this.edit(ctx, `scatter ${this.thing} (seed ${seed})`, (ch) => scatter(ch, [x, y, w, h], this.thing, this.density, seed, taken, this.only ? { on: [this.only] } : {}))
+-        return this.edit(ctx, `a yard of ${this.thing}`, (ch) => yard(ch, [x, y, w, h], this.thing, taken, [[x + Math.floor(w / 2), y + h - 1]]))
++        if (this.tool === 'scatter') return this.edit(ctx, `scatter ${this.thing} (seed ${seed})`, (ch) => scatter(ch, [b.x, b.y, b.w, b.h], this.thing, this.density, seed, taken, this.only ? { on: [this.only] } : {}))
++        return this.edit(ctx, `a yard of ${this.thing}`, (ch) => yard(ch, [b.x, b.y, b.w, b.h], this.thing, taken, [[b.x + Math.floor(b.w / 2), b.y + b.h - 1]]))
+       }
+     }
+   }
+ 
++  /** A thing of the chosen kind set down in a cell; its id. */
++  private setDown(ctx: Ctx, ch: RawChunk, c: Cell): string {
++    const e: Entity = { id: newId(ch.map.id, this.thing, this.taken(ctx)), type: this.thing, place: { on: 'tile', map: ch.map.id, x: c.x, y: c.y } }
++    if (this.thing.startsWith('actor/creature')) e.ai = { behaviour: 'melee', temper: 'wary', sight: 4, home: { map: ch.map.id, x: c.x, y: c.y }, leash: 6 }
++    ch.entities.push(e)
++    return e.id
++  }
++
++  /** The selection tool: a box dragged out; dragged from inside, the box's contents moved. */
++  private select(ctx: Ctx, c: Cell, ev: CellEvent): void {
++    const inBox = (b: Box | undefined) => b && c.x >= b.x && c.y >= b.y && c.x < b.x + b.w && c.y < b.y + b.h
++    if (ev === 'down' && inBox(this.selBox)) return void (this.moving = { from: c, to: c })
++    if (this.moving) {
++      this.moving.to = c
++      ctx.canvas.redraw()
++      if (ev !== 'up') return
++      const d = { x: this.moving.to.x - this.moving.from.x, y: this.moving.to.y - this.moving.from.y }
++      this.moving = undefined
++      if (d.x || d.y) this.moveSelection(ctx, d)
++      return
++    }
++    this.box(ctx, c, ev, (b) => {
++      this.selBox = b.w * b.h > 1 ? b : undefined
++      ctx.sel = { cell: c }
++      ctx.refresh()
++    })
++  }
++
++  private moveSelection(ctx: Ctx, d: Cell): void {
++    const b = this.selBox
++    if (!b) return
++    let now = b
++    this.edit(ctx, `move ${b.w}×${b.h}`, (ch) => (now = moveBlock(ch, b, d, this.background(ctx, ch, b), this.prefabs(ctx))))
++    this.selBox = now
++    ctx.refresh()
++  }
++
++  /** The top thing in a cell: a person standing there first, then the last thing set down. */
++  private topAt(ctx: Ctx, c: Cell): { kind: 'entity' | 'person'; id: string } | undefined {
++    const person = ctx.store.list<PersonFile>('people').find((p) => p.data.place.on === 'tile' && p.data.place.map === ctx.map && p.data.place.x === c.x && p.data.place.y === c.y)
++    if (person) return { kind: 'person', id: person.data.id }
++    const e = [...(this.chunk(ctx)?.entities ?? [])].reverse().find((x) => x.place.on === 'tile' && x.place.x === c.x && x.place.y === c.y)
++    return e && { kind: 'entity', id: e.id }
++  }
++
++  /** The things layer's select: a thing or a person clicked, dragged to move. */
++  private pick(ctx: Ctx, c: Cell, ev: CellEvent): void {
++    if (ev === 'down') {
++      const top = this.topAt(ctx, c)
++      ctx.sel = top?.kind === 'entity' ? { cell: c, entity: top.id } : top?.kind === 'person' ? { cell: c, person: top.id } : { cell: c }
++      this.grab = top && { ...top, from: c, to: c }
++      return ctx.refresh()
++    }
++    if (!this.grab) return
++    this.grab.to = c
++    ctx.canvas.redraw()
++    if (ev !== 'up') return
++    const g = this.grab
++    this.grab = undefined
++    if (g.to.x === g.from.x && g.to.y === g.from.y) return
++    this.moveTop(ctx, g.kind as 'entity' | 'person', g.id, g.to)
++  }
++
++  private moveTop(ctx: Ctx, kind: 'entity' | 'person', id: string, to: Cell): void {
++    const m = ctx.canvas.map
++    if (m && (to.x < 0 || to.y < 0 || to.x >= m.width || to.y >= m.height)) return
++    if (kind === 'entity') this.edit(ctx, `move ${id}`, (ch) => moveThing(ch, id, to))
++    else {
++      const f = ctx.store.list<PersonFile>('people').find((p) => p.data.id === id)?.file
++      if (f) ctx.store.change<PersonFile>(f, `move ${id}`, (p) => p.place.on === 'tile' && ((p.place.x = to.x), (p.place.y = to.y)))
++    }
++    ctx.sel = { ...ctx.sel, cell: to }
++    ctx.refresh()
++  }
++
++  /** The marks layer's select: a portal, an anchor or the start, dragged to move. */
++  private markPick(ctx: Ctx, c: Cell, ev: CellEvent): void {
++    const ch = this.chunk(ctx)
++    if (!ch) return
++    if (ev === 'down') {
++      const i = ch.map.portals.findIndex((p) => p.x === c.x && p.y === c.y)
++      const a = Object.entries(ch.map.anchors ?? {}).find(([, [x, y]]) => x === c.x && y === c.y)?.[0]
++      const st = ctx.store.game.start
++      this.grab = i >= 0 ? { kind: 'portal', id: String(i), from: c, to: c } : a ? { kind: 'anchor', id: a, from: c, to: c } : st.map === ctx.map && st.x === c.x && st.y === c.y ? { kind: 'start', id: '', from: c, to: c } : undefined
++      ctx.sel = i >= 0 ? { cell: c, portal: i } : { cell: c }
++      return ctx.refresh()
++    }
++    if (!this.grab) return
++    this.grab.to = c
++    ctx.canvas.redraw()
++    if (ev !== 'up') return
++    const g = this.grab
++    this.grab = undefined
++    if (g.to.x !== g.from.x || g.to.y !== g.from.y) this.moveMark(ctx, g.kind, g.id, g.to)
++  }
++
++  private moveMark(ctx: Ctx, kind: string, id: string, to: Cell): void {
++    if (kind === 'portal') this.edit(ctx, 'move a portal', (x) => { const p = x.map.portals[Number(id)]; if (p) (p.x = to.x), (p.y = to.y) })
++    if (kind === 'anchor') this.edit(ctx, `move ${id}`, (x) => x.map.anchors && (x.map.anchors[id] = [to.x, to.y]))
++    if (kind === 'start') ctx.store.change('game.json', 'the start', (g: { start: { map: string; x: number; y: number } }) => (g.start = { map: ctx.map, x: to.x, y: to.y }))
++    ctx.sel = { ...ctx.sel, cell: to }
++    ctx.refresh()
++  }
++
++  /** The right button: a click picks what is in the cell; a drag picks a block to paste. */
++  private picker(ctx: Ctx, c: Cell, ev: CellEvent): void {
++    if (ev === 'rdown') this.rpick = { from: c, to: c }
++    else if (this.rpick) this.rpick.to = c
++    ctx.canvas.redraw()
++    if (ev !== 'rup' || !this.rpick) return
++    const r = this.rpick
++    this.rpick = undefined
++    const ch = this.chunk(ctx)
++    if (!ch) return
++    if (r.from.x !== r.to.x || r.from.y !== r.to.y) {
++      clipboard = this.paste = copyBlock(ch, boxOf(r.from, r.to), this.prefabs(ctx))
++      toast(`Picked ${this.paste.w}×${this.paste.h}: click to lay it, Esc when done.`)
++      return ctx.refresh()
++    }
++    if (this.layer === 'ground') {
++      this.char = valueAt(ch, 'ground', c) ?? this.char
++      if (!PAINTS.has(this.tool)) this.tool = 'pencil'
++    } else if (this.layer === 'height') {
++      this.height = Number(valueAt(ch, 'height', c) ?? 0)
++      if (this.tool === 'select') this.tool = 'pencil'
++    } else if (this.layer === 'things') {
++      const top = this.topAt(ctx, c)
++      const e = top?.kind === 'entity' ? ch.entities.find((x) => x.id === top.id) : undefined
++      if (!e) return toast('No thing there to pick.', 'warn')
++      this.thing = e.type
++      if (this.tool === 'pick' || this.tool === 'erase') this.tool = 'put'
++    }
++    ctx.refresh()
++  }
++
++  /** The keyboard over the map (none while a field is being typed in). */
++  keydown(ctx: Ctx, e: KeyboardEvent): boolean {
++    const ch = this.chunk(ctx)
++    if (!ch) return false
++    const mod = e.ctrlKey || e.metaKey
++    const k = e.key.toLowerCase()
++    if (e.key === 'Escape') {
++      if (this.main) return (this.main = undefined), ctx.refresh(), true
++      this.paste = this.drag = this.moving = this.grab = this.rpick = this.selBox = undefined
++      this.points = []
++      ctx.refresh()
++      return true
++    }
++    if (mod && k === 'c') return this.copy(ctx, ch, false)
++    if (mod && k === 'x') return this.copy(ctx, ch, true)
++    if (mod && k === 'v') {
++      if (!clipboard) return toast('Nothing copied yet.', 'warn'), true
++      this.paste = clipboard
++      ctx.refresh()
++      return true
++    }
++    if (mod && k === 'a' && (this.layer === 'ground' || this.layer === 'height')) {
++      this.tool = 'select'
++      this.selBox = { x: 0, y: 0, w: ch.map.width, h: ch.map.height }
++      ctx.refresh()
++      return true
++    }
++    if (e.key === 'Delete' || e.key === 'Backspace') {
++      if (this.layer === 'things' && ctx.sel.entity) {
++        const id = ctx.sel.entity
++        this.edit(ctx, `remove ${id}`, (x) => removeThings(x, [id]))
++        ctx.sel = { cell: ctx.sel.cell }
++        return true
++      }
++      if (this.selBox) {
++        const b = this.selBox
++        this.edit(ctx, `take away the things in ${b.w}×${b.h}`, (x) => removeThings(x, thingsIn(x, b).map((t) => t.id)))
++        return true
++      }
++      return false
++    }
++    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] as [number, number] | undefined
++    if (arrow && !mod) {
++      const [dx, dy] = arrow
++      if (this.selBox) return this.moveSelection(ctx, { x: dx, y: dy }), true
++      const c = ctx.sel.cell
++      if (!c) return false
++      const to = { x: c.x + dx, y: c.y + dy }
++      if (this.layer === 'things' && ctx.sel.entity) return this.moveTop(ctx, 'entity', ctx.sel.entity, to), true
++      if (this.layer === 'things' && ctx.sel.person) return this.moveTop(ctx, 'person', ctx.sel.person, to), true
++      if (this.layer === 'marks' && ctx.sel.portal !== undefined) return this.moveMark(ctx, 'portal', String(ctx.sel.portal), to), true
++      return false
++    }
++    if (mod || e.altKey) return false
++    const t = layerOf(this.layer).tools.find(([, , , key]) => key?.toLowerCase() === k)
++    if (t) return this.setTool(ctx, t[0]), true
++    return false
++  }
++
++  private copy(ctx: Ctx, ch: RawChunk, cut: boolean): boolean {
++    if (this.layer === 'things' && ctx.sel.entity) {
++      const id = ctx.sel.entity
++      clipboard = copyThing(ch, id)
++      if (cut) (this.edit(ctx, `cut ${id}`, (x) => removeThings(x, [id])), (ctx.sel = { cell: ctx.sel.cell }))
++      toast(`${cut ? 'Cut' : 'Copied'} ${id}: Ctrl+V, then click where it goes.`)
++      return true
++    }
++    const b = this.selBox
++    if (!b) return toast('Select a box first (the Select tool), or a thing on the Things layer.', 'warn'), true
++    clipboard = copyBlock(ch, b, this.prefabs(ctx))
++    if (cut) this.edit(ctx, `cut ${b.w}×${b.h}`, (x) => clearBlock(x, b, this.background(ctx, x, b), this.prefabs(ctx)))
++    toast(`${cut ? 'Cut' : 'Copied'} ${b.w}×${b.h}: Ctrl+V, then click where it goes.`)
++    return true
++  }
++
++  // ---------------------------------------------------------------- what is drawn over the map
++
++  /** Something follows the pointer (a brush's square, a building's box). */
++  private preview(): boolean {
++    return SIZED.has(this.tool) || (this.layer === 'ground' && this.tool === 'building')
++  }
++
+   overlay(ctx: Ctx) {
+     const ch = this.chunk(ctx)
+-    const sel = ctx.sel
+     const start = ctx.store.game.start
++    const onto = ctx.onto()
++    const chars = ctx.store.game.terrainChars
++    const colour = (c: string) => parseInt((onto.terrains[chars[c] ?? '']?.color ?? '#888888').replace('#', '').padEnd(6, '0').slice(0, 6), 16)
++    const prefabs = this.prefabs(ctx)
+     return (g: Phaser.GameObjects.Graphics, T: number) => {
+-      // (the box being dragged, as it is now: the canvas draws this again while the pointer moves)
+-      const drag = this.drag
+       if (!ch) return
+-      for (const [, [x, y, w, h]] of Object.entries(ch.map.regions ?? {})) (g.fillStyle(0x4aa3ff, 0.12), g.fillRect(x * T, y * T, w * T, h * T), g.lineStyle(1, 0x4aa3ff, 0.8), g.strokeRect(x * T, y * T, w * T, h * T))
+-      for (const [, [x, y]] of Object.entries(ch.map.anchors ?? {})) (g.fillStyle(0x3ff0e0, 0.9), g.fillCircle(x * T + T / 2, y * T + T / 2, 3))
+-      for (const p of ch.map.portals) (g.lineStyle(2, 0xff4fd8, 0.9), g.strokeRect(p.x * T + 1, p.y * T + 1, T - 2, T - 2))
+-      if (start.map === ch.map.id) (g.lineStyle(2, 0x6dff6d, 1), g.strokeCircle(start.x * T + T / 2, start.y * T + T / 2, T / 2 - 1))
++      const sel = ctx.sel
++      const marks = this.layer === 'marks' ? 1 : 0.4
++      const box = (b: Box, colour: number, alpha = 1, fill = 0) => {
++        if (fill) (g.fillStyle(colour, fill), g.fillRect(b.x * T, b.y * T, b.w * T, b.h * T))
++        g.lineStyle(this.layer === 'marks' ? 2 : 1, colour, alpha)
++        g.strokeRect(b.x * T, b.y * T, b.w * T, b.h * T)
++      }
++      if (this.layer === 'height' && ch.map.heights)
++        ch.map.heights.forEach((row, y) => [...row].forEach((h, x) => h !== '0' && (g.fillStyle(0xffffff, Math.min(0.6, Number(h) * 0.07)), g.fillRect(x * T, y * T, T, T))))
++      for (const [, [x, y, w, h]] of Object.entries(ch.map.regions ?? {})) box({ x, y, w, h }, 0x4aa3ff, 0.8 * marks, 0.12 * marks)
++      for (const [, [x, y]] of Object.entries(ch.map.anchors ?? {})) (g.fillStyle(0x3ff0e0, 0.9 * marks), g.fillCircle(x * T + T / 2, y * T + T / 2, 3))
++      for (const p of ch.map.portals) (g.lineStyle(2, 0xff4fd8, 0.9 * marks), g.strokeRect(p.x * T + 1, p.y * T + 1, T - 2, T - 2))
++      if (start.map === ch.map.id) (g.lineStyle(2, 0x6dff6d, marks), g.strokeCircle(start.x * T + T / 2, start.y * T + T / 2, T / 2 - 1))
+       for (const [i, [px, py]] of this.points.entries()) (g.fillStyle(0xffd23f, 1), g.fillCircle(px * T + T / 2, py * T + T / 2, 3), i && (g.lineStyle(1, 0xffd23f, 0.8), g.lineBetween(this.points[i - 1][0] * T + T / 2, this.points[i - 1][1] * T + T / 2, px * T + T / 2, py * T + T / 2)))
+-      if (drag) { const x = Math.min(drag.x, drag.to.x), y = Math.min(drag.y, drag.to.y); g.lineStyle(1, 0xffffff, 1); g.strokeRect(x * T, y * T, (Math.abs(drag.to.x - drag.x) + 1) * T, (Math.abs(drag.to.y - drag.y) + 1) * T) }
++      // a shape being dragged: its cells as they will be
++      const d = this.drag
++      if (d) {
++        const cells = this.tool === 'ellipse' ? ellipseCells(d.from, d.to) : this.tool === 'rect' || this.tool === 'putRect' ? rectCells(d.from, d.to) : []
++        const tint = this.layer === 'ground' ? colour(this.char) : 0xffffff
++        for (const c of cells) (g.fillStyle(tint, 0.55), g.fillRect(c.x * T, c.y * T, T, T))
++        box(boxOf(d.from, d.to), this.tool === 'room' ? 0xf0b85a : 0xffffff, 1)
++      }
++      if (this.rpick) box(boxOf(this.rpick.from, this.rpick.to), 0x3ff0e0, 1, 0.15)
++      if (this.selBox) {
++        box(this.selBox, 0xffd23f, 1, 0.08)
++        const m = this.moving
++        if (m) box({ ...this.selBox, x: this.selBox.x + m.to.x - m.from.x, y: this.selBox.y + m.to.y - m.from.y }, 0xffd23f, 0.7, 0.18)
++      }
++      if (this.grab && (this.grab.to.x !== this.grab.from.x || this.grab.to.y !== this.grab.from.y)) {
++        const { from, to } = this.grab
++        g.lineStyle(1, 0xffd23f, 0.8)
++        g.lineBetween(from.x * T + T / 2, from.y * T + T / 2, to.x * T + T / 2, to.y * T + T / 2)
++        box({ x: to.x, y: to.y, w: 1, h: 1 }, 0xffd23f, 1, 0.3)
++      }
++      const h = this.hover
++      if (h && this.paste) {
++        const b = this.paste
++        if (!b.things) b.rows.forEach((row, j) => [...row].forEach((c, i) => (g.fillStyle(colour(c), 0.6), g.fillRect((h.x + i) * T, (h.y + j) * T, T, T))))
++        for (const e of b.entities) if (e.place.on === 'tile') (g.fillStyle(0xffd23f, 0.9), g.fillCircle((h.x + e.place.x) * T + T / 2, (h.y + e.place.y) * T + T / 2, 3))
++        box({ x: h.x, y: h.y, w: b.w, h: b.h }, 0x3ff0e0, 1)
++      } else if (h && SIZED.has(this.tool) && !this.drag) {
++        const cells = brushCells(h, this.size)
++        box(boxOf(cells[0], cells[cells.length - 1]), this.tool === 'erase' ? 0xff6b6b : 0xffffff, 0.9)
++      } else if (h && this.layer === 'ground' && this.tool === 'building' && prefabs[this.prefab]) {
++        const p = prefabs[this.prefab]
++        box({ x: h.x, y: h.y, w: p.tw, h: p.th }, 0xf0b85a, 1, 0.15)
++        p.grid.forEach((row, j) => [...row].forEach((c, i) => c === 'D' && (g.fillStyle(0xff4fd8, 0.7), g.fillRect((h.x + i) * T + 3, (h.y + j) * T + 3, T - 6, T - 6))))
++      }
+       if (sel.cell) (g.lineStyle(2, 0xffd23f, 1), g.strokeRect(sel.cell.x * T, sel.cell.y * T, T, T))
+     }
+   }
+@@ -245,46 +762,77 @@ export class MapMode implements Mode {
+     const m = ch.map
+     const onto = ctx.onto()
+     const c = ctx.sel.cell
++    const chars = ctx.store.game.terrainChars
++    const prefabs = this.prefabs(ctx)
+     const parts: string[] = []
+-    parts.push(`<h3>${esc(m.id)}</h3>
+-      <label>name <input data-m="en" value="${esc(enOf(m.name))}"> <input data-m="zh" value="${esc(zhOf(m.name))}"></label>
+-      <label>kind <input data-m="kind" value="${esc(m.kind)}"></label>
+-      <label>light <select data-m="light">${['outdoor', 'indoor', 'dark'].map((l) => `<option ${m.light === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+-      <label>zone <select data-m="zone">${['peaceful', 'combat'].map((l) => `<option ${m.zone === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+-      <label>music <input data-m="music" value="${esc(m.music ?? '')}"></label>`)
++    if (this.selBox) {
++      const b = this.selBox
++      parts.push(`<h3>Selection ${b.w}×${b.h}</h3><p class="muted">at ${b.x}, ${b.y} · ${thingsIn(ch, b).length} things. Drag it, or the arrows, to move it.</p>
++        <div class="row"><button id="sCopy" title="Ctrl+C">Copy</button><button id="sCut" title="Ctrl+X">Cut</button><button id="sFill" title="paint it with the ground chosen">Fill</button><button id="sThings" title="Delete">Take its things away</button></div>`)
++    }
+     if (c) {
+       const ch2 = m.rows[c.y]?.[c.x]
+-      const terrain = ctx.store.game.terrainChars[ch2 ?? '']
++      const terrain = chars[ch2 ?? '']
+       const here = ch.entities.filter((e) => e.place.on === 'tile' && e.place.x === c.x && e.place.y === c.y)
+-      const people = ctx.store.list<Entity>('people').filter((p) => p.data.place.on === 'tile' && p.data.place.map === m.id && p.data.place.x === c.x && p.data.place.y === c.y)
++      const people = ctx.store.list<PersonFile>('people').filter((p) => p.data.place.on === 'tile' && p.data.place.map === m.id && p.data.place.x === c.x && p.data.place.y === c.y)
+       parts.push(`<h3>Cell ${c.x}, ${c.y}</h3>
+-        <p>${esc(terrain)} <code>${esc(ch2)}</code> · height ${esc(m.heights?.[c.y]?.[c.x] ?? '0')}</p>
+-        <button id="playHere">Playtest from here</button>
+-        <ul class="things">${here.map((e) => `<li><a data-entity="${esc(e.id)}" class="${ctx.sel.entity === e.id ? 'on' : ''}">${esc(e.id)}</a> <small>${esc(e.type)}</small></li>`).join('')}${people.map((p) => `<li><a data-person="${esc(p.data.id)}">${esc(p.data.id)}</a> <small>a person</small></li>`).join('')}</ul>`)
++        <p>${esc(tx(onto.terrains[terrain ?? '']?.name) || terrain)} <code>${esc(ch2)}</code> · height ${esc(m.heights?.[c.y]?.[c.x] ?? '0')}</p>
++        <button id="playHere">▶ Playtest from here</button>
++        <ul class="things">${here.map((e) => `<li><a data-entity="${esc(e.id)}" class="${ctx.sel.entity === e.id ? 'on' : ''}">${esc(e.id)}</a> <small>${esc(e.type)}</small></li>`).join('')}${people.map((p) => `<li><a data-person="${esc(p.data.id)}" class="${ctx.sel.person === p.data.id ? 'on' : ''}">${esc(tx(p.data.name) || p.data.id)}</a> <small>a person · <a data-person-open="${esc(p.data.id)}">open</a></small></li>`).join('')}</ul>`)
++      // a door: where it leads, or the room behind it to make
++      const pi = m.portals.findIndex((p) => p.x === c.x && p.y === c.y)
++      if (terrain === 'door' && pi < 0) {
++        const styles = Object.keys(this.catalog(ctx).rooms)
++        const floors = Object.entries(chars)
++        parts.push(`<div class="box"><b>A door that leads nowhere yet.</b>
++          <label>the room behind it <input id="inW" type="number" min="4" max="40" value="9"> × <input id="inH" type="number" min="4" max="40" value="7"></label>
++          <label>walls <select id="inStyle">${styles.map((s) => `<option ${s === this.style ? 'selected' : ''}>${esc(s)}</option>`).join('') || '<option value="wood">(none in the catalogue)</option>'}</select> floor <select id="inFloor">${floors.map(([k, id]) => `<option value="${esc(id)}" ${k === this.floor ? 'selected' : ''}>${esc(id)}</option>`).join('')}</select></label>
++          <label>its name <input id="inEn" value="${esc(`${enOf(m.name)} house`)}"> <input id="inZh" placeholder="中文"></label>
++          <button id="inMake">Make the room behind this door</button></div>`)
++      }
++      const si = stampAt(ch, prefabs, c)
++      if (si !== undefined) parts.push(`<p>Building <b>${esc(m.stamps![si].key)}</b> at ${m.stamps![si].x}, ${m.stamps![si].y} <button id="stDel" class="danger">Remove it</button></p>`)
++      const ri = roomAt(ch, c)
++      if (ri !== undefined) parts.push(`<p>Room walls <b>${esc(m.rooms![ri].style)}</b> ${m.rooms![ri].w}×${m.rooms![ri].h} <button id="rmDel" class="danger" title="the frame's picture only: the walls stay as terrain">Remove the frame</button></p>`)
+       const e = here.find((x) => x.id === ctx.sel.entity)
+       if (e) parts.push(this.entityForm(e, onto.types[e.type] ? '' : ' (no such type)'))
+     }
+     const pi = ctx.sel.portal
+     const p = pi !== undefined ? m.portals[pi] : undefined
+     if (p) parts.push(`<h3>Portal at ${p.x}, ${p.y}</h3>
+-      <label>to <select data-p="to">${ctx.store.maps().map((x) => `<option ${x.data.map.id === p.to ? 'selected' : ''}>${esc(x.data.map.id)}</option>`).join('')}</select></label>
++      <label>to <select data-p="to">${ctx.store.maps().map((x) => `<option ${x.data.map.id === p.to ? 'selected' : ''}>${esc(x.data.map.id)}</option>`).join('')}</select> <a id="pGo">open ▸</a></label>
+       <label>lands at <input data-p="tx" type="number" value="${p.tx}"> <input data-p="ty" type="number" value="${p.ty}"></label>
+       <label>label <input data-p="en" value="${esc(enOf(p.label))}"> <input data-p="zh" value="${esc(zhOf(p.label))}"></label>
+       <button id="pDel" class="danger">Remove the portal</button>`)
+-    parts.push(`<h3>Anchors</h3><ul class="things">${Object.entries(m.anchors ?? {}).map(([n, [x, y]]) => `<li>${esc(n)} <small>${x}, ${y}</small> <a data-anchor-del="${esc(n)}" class="x">✕</a></li>`).join('') || '<li class="muted">none</li>'}</ul>`)
+-    parts.push(`<h3>Areas</h3><ul class="things">${Object.entries(m.regions ?? {}).map(([n, [x, y, w, h]]) => `<li>${esc(n)} <small>${x}, ${y} · ${w}×${h}</small> <a data-region-del="${esc(n)}" class="x">✕</a></li>`).join('') || '<li class="muted">none</li>'}</ul>`)
++    parts.push(`<h3>Anchors</h3><ul class="things">${Object.entries(m.anchors ?? {}).map(([n, [x, y]]) => `<li><a data-anchor-go="${esc(n)}">${esc(n)}</a> <small>${x}, ${y}</small> <a data-anchor-del="${esc(n)}" class="x">✕</a></li>`).join('') || '<li class="muted">none</li>'}</ul>`)
++    parts.push(`<h3>Areas</h3><ul class="things">${Object.entries(m.regions ?? {}).map(([n, [x, y, w, h]]) => `<li><a data-region-go="${esc(n)}">${esc(n)}</a> <small>${x}, ${y} · ${w}×${h}</small> <a data-region-del="${esc(n)}" class="x">✕</a></li>`).join('') || '<li class="muted">none</li>'}</ul>`)
++    parts.push(mapSettings(ctx, ch))
+     parts.push(`<details><summary>Size</summary><label><input id="rsW" type="number" value="${m.width}"> × <input id="rsH" type="number" value="${m.height}"></label><button id="rsGo">Resize (new cells: the first terrain)</button></details>`)
++    parts.push(`<details><summary>Duplicate</summary><label>as <input id="dupId" value="${esc(nextName(ctx.store.maps().map((x) => x.data.map.id), `${m.id}_`))}"></label><button id="dupGo">Duplicate this map</button></details>`)
+     parts.push(`<button id="delMap" class="danger">Delete this map</button>`)
+     right.innerHTML = parts.join('')
++    this.wireInspector(ctx, right, ch)
++  }
+ 
+-    right.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-m]').forEach((el) => (el.onchange = () => this.edit(ctx, 'the map', (x) => {
+-      const k = el.dataset.m!
+-      if (k === 'en' || k === 'zh') x.map.name = textOf(k === 'en' ? el.value : enOf(x.map.name), k === 'zh' ? el.value : zhOf(x.map.name))
+-      else (x.map as unknown as Record<string, unknown>)[k] = el.value || undefined
+-    })))
+-    right.querySelectorAll<HTMLElement>('[data-entity]').forEach((a) => (a.onclick = () => ((ctx.sel = { ...ctx.sel, entity: a.dataset.entity }), ctx.refresh())))
+-    right.querySelectorAll<HTMLElement>('[data-person]').forEach((a) => (a.onclick = () => ((ctx.sel = { person: a.dataset.person }), ctx.open('people'))))
+-    right.querySelector<HTMLButtonElement>('#playHere')?.addEventListener('click', () => c && void ctx.playtest({ map: m.id, ...c }))
++  private wireInspector(ctx: Ctx, right: HTMLElement, ch: RawChunk): void {
++    const m = ch.map
++    const c = ctx.sel.cell
++    const pi = ctx.sel.portal
++    const click = (sel: string, f: (el: HTMLElement) => void) => right.querySelectorAll<HTMLElement>(sel).forEach((a) => (a.onclick = () => f(a)))
++    const prefabs = this.prefabs(ctx)
++    wireMapSettings(ctx, right, (why, fn) => this.edit(ctx, why, fn))
++    click('[data-entity]', (a) => ((ctx.sel = { ...ctx.sel, entity: a.dataset.entity, person: undefined }), ctx.refresh()))
++    click('[data-person]', (a) => ((ctx.sel = { ...ctx.sel, person: a.dataset.person, entity: undefined }), ctx.refresh()))
++    click('[data-person-open]', (a) => ((ctx.sel = { person: a.dataset.personOpen }), ctx.open('people')))
++    click('#playHere', () => c && void ctx.playtest({ map: m.id, ...c }))
++    const box = () => this.selBox!
++    click('#sCopy', () => this.copy(ctx, ch, false))
++    click('#sCut', () => this.copy(ctx, ch, true))
++    click('#sFill', () => this.edit(ctx, `fill ${box().w}×${box().h}`, (x) => paint(x, 'ground', rectCells(box(), { x: box().x + box().w - 1, y: box().y + box().h - 1 }), this.char)))
++    click('#sThings', () => this.edit(ctx, 'take the things away', (x) => removeThings(x, thingsIn(x, box()).map((t) => t.id))))
++    click('#stDel', () => c && this.edit(ctx, 'remove a building', (x) => { const i = stampAt(x, prefabs, c); const s = i !== undefined ? x.map.stamps![i] : undefined; if (s) removeStamp(x, prefabs, i!, this.background(ctx, x, { x: s.x, y: s.y, w: prefabs[s.key]?.tw ?? 1, h: prefabs[s.key]?.th ?? 1 })) }))
++    click('#rmDel', () => c && this.edit(ctx, 'remove a room\'s frame', (x) => { const i = roomAt(x, c); if (i !== undefined) x.map.rooms!.splice(i, 1); if (!x.map.rooms?.length) delete x.map.rooms }))
++    click('#inMake', () => c && this.makeInterior(ctx, right, c))
+     this.wireEntity(ctx, right)
+     right.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-p]').forEach((el) => (el.onchange = () => this.edit(ctx, 'the portal', (x) => {
+       const q = x.map.portals[pi!] as Portal
+@@ -293,17 +841,42 @@ export class MapMode implements Mode {
+       else if (k === 'tx' || k === 'ty') q[k] = Number(el.value)
+       else { const en = k === 'en' ? el.value : enOf(q.label), zh = k === 'zh' ? el.value : zhOf(q.label); q.label = en ? textOf(en, zh) : undefined }
+     })))
+-    right.querySelector<HTMLButtonElement>('#pDel')?.addEventListener('click', () => (this.edit(ctx, 'remove a portal', (x) => x.map.portals.splice(pi!, 1)), (ctx.sel = { cell: c })))
+-    right.querySelectorAll<HTMLElement>('[data-anchor-del]').forEach((a) => (a.onclick = () => this.edit(ctx, 'remove an anchor', (x) => delete x.map.anchors?.[a.dataset.anchorDel!])))
+-    right.querySelectorAll<HTMLElement>('[data-region-del]').forEach((a) => (a.onclick = () => this.edit(ctx, 'remove an area', (x) => delete x.map.regions?.[a.dataset.regionDel!])))
+-    right.querySelector<HTMLButtonElement>('#rsGo')!.onclick = () => this.resize(ctx, Number(right.querySelector<HTMLInputElement>('#rsW')!.value), Number(right.querySelector<HTMLInputElement>('#rsH')!.value))
+-    right.querySelector<HTMLButtonElement>('#delMap')!.onclick = () => {
++    click('#pGo', () => { const p = m.portals[pi!]; if (p) (ctx.showMap(p.to, { x: p.tx, y: p.ty }), (ctx.sel = { cell: { x: p.tx, y: p.ty } }), ctx.canvas.scene.lookAt(p.tx, p.ty), ctx.refresh()) })
++    click('#pDel', () => (this.edit(ctx, 'remove a portal', (x) => x.map.portals.splice(pi!, 1)), (ctx.sel = { cell: c })))
++    click('[data-anchor-go]', (a) => { const at = m.anchors?.[a.dataset.anchorGo!]; if (at) (ctx.sel = { cell: { x: at[0], y: at[1] } }), ctx.canvas.scene.lookAt(at[0], at[1]), ctx.refresh() })
++    click('[data-region-go]', (a) => { const r = m.regions?.[a.dataset.regionGo!]; if (r) (ctx.canvas.scene.lookAt(r[0] + Math.floor(r[2] / 2), r[1] + Math.floor(r[3] / 2)), ctx.canvas.redraw()) })
++    click('[data-anchor-del]', (a) => this.edit(ctx, 'remove an anchor', (x) => delete x.map.anchors?.[a.dataset.anchorDel!]))
++    click('[data-region-del]', (a) => this.edit(ctx, 'remove an area', (x) => delete x.map.regions?.[a.dataset.regionDel!]))
++    click('#rsGo', () => this.resize(ctx, Number(right.querySelector<HTMLInputElement>('#rsW')!.value), Number(right.querySelector<HTMLInputElement>('#rsH')!.value)))
++    click('#dupGo', () => {
++      const id = right.querySelector<HTMLInputElement>('#dupId')!.value.trim()
++      if (!validId(id)) return toast('A map\'s id: lower case letters, digits, - and _.', 'warn')
++      if (ctx.store.mapFile(id)) return toast(`There is a map ${id} already.`, 'warn')
++      ctx.store.add(`maps/${id}.json`, duplicateMap(ch, id, textOf(`${enOf(m.name)} (copy)`, zhOf(m.name) ? `${zhOf(m.name)}（副本）` : ''), this.taken(ctx)), `duplicate ${m.id} as ${id}`)
++      ctx.showMap(id)
++    })
++    click('#delMap', () => {
+       if (!confirm(`Delete the map ${m.id}? (Undo brings it back; Save deletes its file.)`)) return
+       const f = this.file(ctx)!
+       ctx.store.remove(f, `delete ${m.id}`)
+       const next = ctx.store.maps()[0]?.data.map.id
+       if (next) ctx.showMap(next)
+-    }
++    })
++  }
++
++  /** The interior behind the selected door: a new map, a portal each way; then the new map shown. */
++  private makeInterior(ctx: Ctx, right: HTMLElement, door: Cell): void {
++    const v = (id: string) => right.querySelector<HTMLInputElement>(id)!.value.trim()
++    const id = nextName(ctx.store.maps().map((x) => x.data.map.id), `${ctx.map}_room`)
++    const spec = { id, name: textOf(v('#inEn') || id, v('#inZh')), w: Number(v('#inW')) || 9, h: Number(v('#inH')) || 7, style: v('#inStyle') || 'wood', floor: v('#inFloor') || 'floor', music: this.catalog(ctx).music.interior ? 'interior' : undefined }
++    let inner: RawChunk | undefined
++    this.edit(ctx, `the room behind ${door.x}, ${door.y}`, (ch) => (inner = interiorBehind(ch, door, spec, ctx.store.game.terrainChars)))
++    if (!inner) return
++    ctx.store.add(`maps/${id}.json`, inner, `a new interior ${id}`)
++    toast(`${id}: the room behind the door, a portal each way.`)
++    ctx.showMap(id)
++    ctx.sel = { cell: { x: Math.floor(inner.map.width / 2), y: inner.map.height - 2 } }
++    ctx.refresh()
+   }
+ 
+   private entityForm(e: Entity, warn: string): string {
+@@ -314,7 +887,7 @@ export class MapMode implements Mode {
+       <label>tags <input data-e="tags" value="${esc((e.tags ?? []).join(', '))}"></label>
+       <label>props <textarea data-e="props" rows="3">${esc(e.props ? JSON.stringify(e.props) : '')}</textarea></label>
+       ${e.ai ? `<label>behaviour <textarea data-e="ai" rows="3">${esc(JSON.stringify(e.ai))}</textarea></label>` : ''}
+-      <button id="eDel" class="danger">Remove ${esc(e.id)}</button>`
++      <button id="eDel" class="danger" title="Delete">Remove ${esc(e.id)}</button>`
+   }
+ 
+   private wireEntity(ctx: Ctx, right: HTMLElement): void {
+@@ -337,7 +910,7 @@ export class MapMode implements Mode {
+         toast(String(err), 'error')
+       }
+     }))
+-    right.querySelector<HTMLButtonElement>('#eDel')?.addEventListener('click', () => (this.edit(ctx, `remove ${id}`, (ch) => (ch.entities = ch.entities.filter((x) => x.id !== id))), (ctx.sel = { cell: ctx.sel.cell })))
++    right.querySelector<HTMLButtonElement>('#eDel')?.addEventListener('click', () => (this.edit(ctx, `remove ${id}`, (ch) => removeThings(ch, [id])), (ctx.sel = { cell: ctx.sel.cell })))
+   }
+ 
+   private resize(ctx: Ctx, w: number, h: number): void {
+@@ -350,16 +923,18 @@ export class MapMode implements Mode {
+       if (m.heights) m.heights = fit(m.heights, '0')
+       m.width = w
+       m.height = h
+-      ch.entities = ch.entities.filter((e) => e.place.on !== 'tile' || (e.place.x < w && e.place.y < h))
++      const gone = ch.entities.filter((e) => e.place.on === 'tile' && (e.place.x >= w || e.place.y >= h)).map((e) => e.id)
++      removeThings(ch, gone)
+     })
+   }
+ 
+   focus(ctx: Ctx, file: string, at?: string): void {
+     const m = ctx.store.get<RawChunk>(file)
+     if (!m) return
++    this.main = undefined
+     ctx.showMap(m.map.id)
+     const e = at && m.entities.find((x) => x.id === at)
+-    if (e && e.place.on === 'tile') (ctx.sel = { cell: { x: e.place.x, y: e.place.y }, entity: e.id }), ctx.canvas.scene.lookAt(e.place.x, e.place.y)
++    if (e && e.place.on === 'tile') (this.layer = 'things'), (ctx.sel = { cell: { x: e.place.x, y: e.place.y }, entity: e.id }), ctx.canvas.scene.lookAt(e.place.x, e.place.y)
+     const cell = at?.match(/rows\[(\d+)\]/)
+     if (cell) ctx.canvas.scene.lookAt(0, Number(cell[1]))
+   }
+@@ -367,11 +942,8 @@ export class MapMode implements Mode {
+ 
+ /** A stroke's seed: shown to the author, kept in the map's strokes. */
+ const newSeed = () => Math.floor(Math.random() * 1e6)
+-
+-/** A thing's new id: its map's, its kind's, a number no other thing has. */
+-function newId(ctx: Ctx, type: string): string {
+-  const taken = new Set([...ctx.store.maps().flatMap((m) => m.data.entities.map((e) => e.id)), ...ctx.store.list<Entity>('people').map((p) => p.data.id)])
+-  const base = `${ctx.map}.${type.split('/').pop()}`
+-  for (let n = 1; ; n++) if (!taken.has(`${base}${n}`)) return `${base}${n}`
++const validId = (id: string) => /^[a-z][a-z0-9_-]*$/.test(id)
++/** A name not yet taken: the base and the first number free. */
++function nextName(taken: string[], base: string): string {
++  for (let n = 1; ; n++) if (!taken.includes(`${base}${n}`)) return `${base}${n}`
+ }
+-
+diff --git a/packages/editor/src/app/mapTree.ts b/packages/editor/src/app/mapTree.ts
+new file mode 100644
+index 00000000..f8355f91
+--- /dev/null
++++ b/packages/editor/src/app/mapTree.ts
+@@ -0,0 +1,148 @@
++// The maps as RPG Maker's map tree (docs/engine-split.md §16 E1): grouped by their group (a map's `region`), each
++// with a small picture of its ground; and the world overview — every map where the edge links lay it (the
++// compiler's `at`), the maps reached only by portals beside them, a line for each portal between two maps.
++
++import type { RawChunk } from '@openworld/engine'
++import type { Sourced } from '@openworld/format'
++import type { Ctx } from './context.ts'
++import { esc, tx } from './ui.ts'
++
++/** The colour a map's character is drawn in: its terrain's. */
++function colours(ctx: Ctx): (c: string) => [number, number, number] {
++  const onto = ctx.onto()
++  const chars = ctx.store.game.terrainChars
++  const memo = new Map<string, [number, number, number]>()
++  return (c) => {
++    if (!memo.has(c)) {
++      const hex = onto.terrains[chars[c] ?? '']?.color ?? '#333'
++      const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16)
++      memo.set(c, [(n >> 16) & 255, (n >> 8) & 255, n & 255])
++    }
++    return memo.get(c)!
++  }
++}
++
++const drawn = new Map<string, { rows: string; data: ImageData }>()
++/** A map's ground as one pixel a cell (kept until its rows change). */
++function groundOf(ctx: Ctx, ch: RawChunk): ImageData {
++  const rows = ch.map.rows.join('')
++  const key = `${ctx.store.id}:${ch.map.id}`
++  const had = drawn.get(key)
++  if (had?.rows === rows && had.data.width === ch.map.width) return had.data
++  const col = colours(ctx)
++  const data = new ImageData(Math.max(1, ch.map.width), Math.max(1, ch.map.height))
++  for (let i = 0; i < rows.length && i < data.width * data.height; i++) {
++    const [r, g, b] = col(rows[i])
++    data.data.set([r, g, b, 255], i * 4)
++  }
++  drawn.set(key, { rows, data })
++  return data
++}
++
++/** Draw every `<canvas data-mini="<map id>">` under an element. */
++export function paintMinis(ctx: Ctx, root: HTMLElement): void {
++  const maps = new Map(ctx.store.maps().map((m) => [m.data.map.id, m.data]))
++  for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-mini]')) {
++    const ch = maps.get(cv.dataset.mini!)
++    if (!ch) continue
++    const img = groundOf(ctx, ch)
++    cv.width = img.width
++    cv.height = img.height
++    cv.getContext('2d')!.putImageData(img, 0, 0)
++  }
++}
++
++/** The maps' list as a tree by group. */
++export function mapTree(ctx: Ctx): string {
++  const groups = new Map<string, Sourced<RawChunk>[]>()
++  for (const m of ctx.store.maps()) {
++    const g = m.data.map.region ?? ''
++    groups.set(g, [...(groups.get(g) ?? []), m])
++  }
++  const order = [...groups.keys()].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
++  const row = (m: Sourced<RawChunk>) => `<button data-map="${esc(m.data.map.id)}" class="maprow ${m.data.map.id === ctx.map ? 'on' : ''}"><canvas data-mini="${esc(m.data.map.id)}" class="mini"></canvas><span>${esc(m.data.map.id)}<small>${esc(tx(m.data.map.name))} · ${m.data.map.width}×${m.data.map.height}${m.data.map.id === ctx.store.game.start.map ? ' · start' : ''}</small></span></button>`
++  return order
++    .map((g) => {
++      const list = groups.get(g)!
++      const body = `<div class="palette list maps">${list.map(row).join('')}</div>`
++      return order.length === 1 && g === '' ? body : `<details open class="group"><summary>${esc(g || '(no group)')} <small class="muted">${list.length}</small></summary>${body}</details>`
++    })
++    .join('')
++}
++
++/** The world overview: each map where the world lays it, the others in a row below; click one to open it. */
++export function overview(ctx: Ctx, el: HTMLElement, open: (id: string) => void): void {
++  const c = ctx.store.compiled()
++  const at = new Map(c.index.maps.filter((m) => m.at).map((m) => [m.id, m.at!]))
++  const chunks = ctx.store.maps().map((m) => m.data)
++  const placed = chunks.filter((m) => at.has(m.map.id))
++  const loose = chunks.filter((m) => !at.has(m.map.id))
++  // the world's box, in cells; the loose maps in a row under it
++  let x0 = 0, y0 = 0, x1 = 1, y1 = 1
++  for (const m of placed) {
++    const p = at.get(m.map.id)!
++    ;(x0 = Math.min(x0, p.x)), (y0 = Math.min(y0, p.y)), (x1 = Math.max(x1, p.x + m.map.width)), (y1 = Math.max(y1, p.y + m.map.height))
++  }
++  if (!placed.length) (x1 = 0), (y1 = 0)
++  const pos = new Map<string, { x: number; y: number }>()
++  for (const m of placed) pos.set(m.map.id, { x: at.get(m.map.id)!.x - x0, y: at.get(m.map.id)!.y - y0 })
++  const gap = 6
++  let lx = 0
++  const ly = (placed.length ? y1 - y0 : 0) + gap * 3
++  let rowH = 0
++  const wide = Math.max(x1 - x0, 120)
++  let lyy = ly
++  for (const m of loose) {
++    if (lx && lx + m.map.width > wide) (lx = 0), (lyy += rowH + gap * 2), (rowH = 0)
++    pos.set(m.map.id, { x: lx, y: lyy })
++    lx += m.map.width + gap
++    rowH = Math.max(rowH, m.map.height)
++  }
++  const W = Math.max(wide, lx)
++  const H = Math.max(lyy + rowH, 1)
++  const room = Math.max(320, el.clientWidth - 40)
++  const k = Math.max(1, Math.min(8, Math.floor(room / W)))
++  el.innerHTML = `<div class="overview-head"><h3>The world</h3><span class="muted">${placed.length} laid out by their edges, ${loose.length} reached by portals. Click a map to open it.</span> <button id="ovBack">Back to the map</button></div><canvas id="ovCanvas" width="${W * k}" height="${H * k + 14}"></canvas>`
++  const cv = el.querySelector<HTMLCanvasElement>('#ovCanvas')!
++  const g = cv.getContext('2d')!
++  g.imageSmoothingEnabled = false
++  g.fillStyle = '#0f121a'
++  g.fillRect(0, 0, cv.width, cv.height)
++  if (loose.length) (g.fillStyle = '#8b93a7'), (g.font = '11px system-ui'), g.fillText('reached by portals', 0, (ly - gap) * k)
++  const tmp = document.createElement('canvas')
++  for (const m of chunks) {
++    const p = pos.get(m.map.id)!
++    const img = groundOf(ctx, m)
++    tmp.width = img.width
++    tmp.height = img.height
++    tmp.getContext('2d')!.putImageData(img, 0, 0)
++    g.drawImage(tmp, p.x * k, p.y * k, m.map.width * k, m.map.height * k)
++    g.strokeStyle = m.map.id === ctx.map ? '#f0b85a' : '#2e3548'
++    g.lineWidth = m.map.id === ctx.map ? 2 : 1
++    g.strokeRect(p.x * k + 0.5, p.y * k + 0.5, m.map.width * k - 1, m.map.height * k - 1)
++    g.fillStyle = '#e7e9f0'
++    g.font = '11px system-ui'
++    g.fillText(m.map.id, p.x * k + 3, p.y * k + 12)
++  }
++  // a portal's line: from its cell to where it lands, across maps
++  g.strokeStyle = '#ff4fd8aa'
++  g.lineWidth = 1
++  for (const m of chunks)
++    for (const pt of m.map.portals) {
++      const a = pos.get(m.map.id)
++      const b = pos.get(pt.to)
++      if (!a || !b || pt.to === m.map.id) continue
++      g.beginPath()
++      g.moveTo((a.x + pt.x + 0.5) * k, (a.y + pt.y + 0.5) * k)
++      g.lineTo((b.x + pt.tx + 0.5) * k, (b.y + pt.ty + 0.5) * k)
++      g.stroke()
++    }
++  cv.onclick = (e) => {
++    const r = cv.getBoundingClientRect()
++    const x = (e.clientX - r.left) / k
++    const y = (e.clientY - r.top) / k
++    const hit = chunks.find((m) => { const p = pos.get(m.map.id)!; return x >= p.x && y >= p.y && x < p.x + m.map.width && y < p.y + m.map.height })
++    if (hit) open(hit.map.id)
++  }
++  el.querySelector<HTMLButtonElement>('#ovBack')!.onclick = () => open(ctx.map)
++}
+diff --git a/packages/editor/src/app/store.ts b/packages/editor/src/app/store.ts
+index 34a1f950..b467fc0a 100644
+--- a/packages/editor/src/app/store.ts
++++ b/packages/editor/src/app/store.ts
+@@ -1,6 +1,6 @@
+ // The project open in the editor: every file of it by path, as the format writes it (docs/engine-split.md §5).
+ // An edit changes a file's data in memory and marks it unsaved; Save writes what changed through the service;
+-// Undo takes the last edit back. The compiler runs here as it runs anywhere (it is pure): what the canvas draws
++// Undo takes the last edit back and Redo makes it again (until another edit). The compiler runs here as it runs anywhere (it is pure): what the canvas draws
+ // and what the validation panel lists are the project as it is now, saved or not.
+ 
+ import { compile, type Compiled, type GameJson, type Project, type Sourced } from '@openworld/format'
+@@ -15,6 +15,8 @@ interface Edit {
+   file: string
+   /** The file's text before the edit (none: it did not exist). */
+   before?: string
++  /** An undone edit: the file's text as the edit left it (none: it was removed), which Redo puts back. */
++  after?: string
+   why: string
+   stroke?: number
+ }
+@@ -25,6 +27,7 @@ export class Store {
+   private dirty = new Set<string>()
+   private deleted = new Set<string>()
+   private undos: Edit[] = []
++  private redos: Edit[] = []
+   private listeners = new Set<(why: string, file?: string) => void>()
+   private made?: Compiled
+   private madeFor = -1
+@@ -82,6 +85,7 @@ export class Store {
+     if (JSON.stringify(data) === before) return
+     const last = this.undos[this.undos.length - 1]
+     if (!(stroke !== undefined && last?.stroke === stroke && last.file === file)) this.undos.push({ file, before, why, stroke })
++    this.redos = []
+     this.dirty.add(file)
+     this.emit(why, file)
+   }
+@@ -90,9 +94,8 @@ export class Store {
+   add(file: string, data: unknown, why: string): void {
+     if (this.docs.has(file)) throw new Error(`${file} exists`)
+     this.undos.push({ file, why })
+-    this.docs.set(file, data)
+-    this.deleted.delete(file)
+-    this.dirty.add(file)
++    this.redos = []
++    this.put(file, data)
+     this.emit(why, file)
+   }
+ 
+@@ -101,29 +104,52 @@ export class Store {
+     const data = this.docs.get(file)
+     if (data === undefined) return
+     this.undos.push({ file, before: JSON.stringify(data), why })
+-    this.docs.delete(file)
+-    this.dirty.delete(file)
+-    this.deleted.add(file)
++    this.redos = []
++    this.put(file, undefined)
+     this.emit(why, file)
+   }
+ 
++  /** A file set to a value (none: removed), as unsaved. */
++  private put(file: string, data: unknown): void {
++    if (data === undefined) {
++      this.docs.delete(file)
++      this.dirty.delete(file)
++      this.deleted.add(file)
++    } else {
++      this.docs.set(file, data)
++      this.deleted.delete(file)
++      this.dirty.add(file)
++    }
++  }
++  private text(file: string): string | undefined {
++    return this.docs.has(file) ? JSON.stringify(this.docs.get(file)) : undefined
++  }
++
+   /** Take the last edit back: what it was called. */
+   undo(): string | undefined {
+     const u = this.undos.pop()
+     if (!u) return undefined
+-    if (u.before === undefined) {
+-      this.docs.delete(u.file)
+-      this.deleted.add(u.file)
+-      this.dirty.delete(u.file)
+-    } else {
+-      this.docs.set(u.file, JSON.parse(u.before))
+-      this.deleted.delete(u.file)
+-      this.dirty.add(u.file)
+-    }
++    this.redos.push({ ...u, after: this.text(u.file) })
++    this.put(u.file, u.before === undefined ? undefined : JSON.parse(u.before))
+     this.emit(`undo: ${u.why}`, u.file)
+     return u.why
+   }
+ 
++  /** Make the last undone edit again: what it was called. */
++  redo(): string | undefined {
++    const r = this.redos.pop()
++    if (!r) return undefined
++    this.undos.push({ file: r.file, before: this.text(r.file), why: r.why })
++    this.put(r.file, r.after === undefined ? undefined : JSON.parse(r.after))
++    this.emit(`redo: ${r.why}`, r.file)
++    return r.why
++  }
++
++  /** What Undo and Redo would take back or make again (for their buttons' titles). */
++  next(): { undo?: string; redo?: string } {
++    return { undo: this.undos[this.undos.length - 1]?.why, redo: this.redos[this.redos.length - 1]?.why }
++  }
++
+   unsaved(): number {
+     return this.dirty.size + this.deleted.size
+   }
+diff --git a/packages/editor/src/app/thumbs.ts b/packages/editor/src/app/thumbs.ts
+new file mode 100644
+index 00000000..b714e912
+--- /dev/null
++++ b/packages/editor/src/app/thumbs.ts
+@@ -0,0 +1,87 @@
++// Small pictures for the map's palettes (docs/engine-split.md §16 E1, RPG Maker's tile palette): a terrain as its
++// tile, a kind of thing as the catalogue draws it, a building as its picture — read from the project's catalogue as
++// it is now, drawn into `<canvas data-pic>` elements once a panel is in the page.
++
++import type { Ontology } from '@openworld/engine'
++import type { Catalog, SpriteDef } from '@openworld/runtime/src/assets/types.ts'
++import { image } from './sheet.ts'
++
++/** A rectangle of a picture (in pixels), or a sheet whose first frame is shown (cut into `cols` × `rows`). */
++export type Pic = { img: string; x: number; y: number; w: number; h: number } | { img: string; cols: number; rows: number }
++
++const T = 16
++
++/** A type's sprite key: its own, or the nearest kind's above it. */
++export function spriteOf(onto: Ontology, type: string): string | undefined {
++  for (let t = type; t; t = t.includes('/') ? t.slice(0, t.lastIndexOf('/')) : '') {
++    const s = (onto.types[t] as { sprite?: string } | undefined)?.sprite
++    if (s) return s
++  }
++  return undefined
++}
++
++const rect = (d: SpriteDef): Pic => ({ img: d.img, x: d.x, y: d.y, w: d.w, h: d.h })
++
++/** How the canvas draws a kind of thing (as scene.ts picks: a creature's sheet, a fixture's picture, an item's icon). */
++export function typePic(c: Catalog, onto: Ontology, type: string): Pic | undefined {
++  const s = spriteOf(onto, type) ?? ''
++  if (type.startsWith('actor/')) {
++    const variant = type.split('/').pop()
++    const a = c.creatures[`${s}:${variant}`] ?? c.creatures[s]
++    return a ? { img: `${a.dir}/${a.sheet}`, cols: a.cols, rows: a.rows } : undefined
++  }
++  if (!type.startsWith('item/')) {
++    const f = c.fixtures[s] ?? c.fixtures[`fixture:${type.split('/')[1]}`]
++    if (f) return rect(f.variants?.[0] ?? f.base)
++  }
++  const i = c.items[s]
++  return i ? rect(i) : undefined
++}
++
++/** A terrain as one cell of it: the thing drawn on it (a tree, a stump), else an autotile's middle, else a plain tile. */
++export function terrainPic(c: Catalog, terrain: string): Pic | undefined {
++  const o = c.terrainObjects[terrain]?.[0]
++  if (o) return rect(o)
++  const b = c.blobs[terrain]
++  if (b) return { img: b.img, x: (b.col + 1) * T, y: (b.row + 1) * T, w: T, h: T }
++  const p = c.plain[terrain]?.[0]
++  return p ? { img: p[0], x: p[1] * T, y: p[2] * T, w: T, h: T } : undefined
++}
++
++/** A building as stamped. */
++export function prefabPic(c: Catalog, key: string): Pic | undefined {
++  const p = c.prefabs[key]
++  return p ? { img: p.img, x: p.x, y: p.y, w: p.tw * T, h: p.th * T } : undefined
++}
++
++/** A room's walls: its nine-slice block. */
++export function roomPic(c: Catalog, style: string): Pic | undefined {
++  const r = c.rooms[style]
++  return r ? { img: r.img, x: r.col * T, y: r.row * T, w: r.size * T, h: r.size * T } : undefined
++}
++
++/** A picture's URL in the project: its own art as written, the pack's under na/ (render/assets.ts). */
++export const picUrl = (project: string, img: string) => encodeURI(`/games/${encodeURIComponent(project)}/assets/${/^(lsw|own)\//.test(img) ? img : `na/${img}`}`)
++
++/**
++ * Draw every `<canvas data-pic="…">` under an element: `pics` names what each shows. A picture is fitted into its
++ * canvas whole, kept sharp, and centred; one that cannot be loaded leaves the canvas empty.
++ */
++export function paintPics(root: HTMLElement, project: string, pics: Map<string, Pic | undefined>): void {
++  for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-pic]')) {
++    const p = pics.get(cv.dataset.pic!)
++    if (!p) continue
++    void image(picUrl(project, p.img)).then(
++      (img) => {
++        const r = 'cols' in p ? { x: 0, y: 0, w: Math.floor(img.width / p.cols), h: Math.floor(img.height / p.rows) } : p
++        const g = cv.getContext('2d')!
++        const k = Math.min(cv.width / r.w, cv.height / r.h)
++        const s = k >= 1 ? Math.floor(k) : k
++        g.imageSmoothingEnabled = false
++        g.clearRect(0, 0, cv.width, cv.height)
++        g.drawImage(img, r.x, r.y, r.w, r.h, Math.round((cv.width - r.w * s) / 2), Math.round((cv.height - r.h * s) / 2), r.w * s, r.h * s)
++      },
++      () => {},
++    )
++  }
++}
+diff --git a/packages/runtime/src/render/scene.ts b/packages/runtime/src/render/scene.ts
+index 404c8e71..ffe7cb02 100644
+--- a/packages/runtime/src/render/scene.ts
++++ b/packages/runtime/src/render/scene.ts
+@@ -311,6 +311,7 @@ export class WorldScene extends Phaser.Scene {
+     for (const s of map.stamps ?? []) this.stamp(s.key, s.x, s.y)
+     for (const r of map.rooms ?? []) this.roomFrame(r.style, r.x, r.y, r.w, r.h)
+     this.drawHeights(map)
++    if (this.free) this.setEditorDim(this.dim)
+     this.fitBounds()
+     this.playMusic(map.music)
+     this.hooks.onMap?.(map)
+@@ -351,6 +352,7 @@ export class WorldScene extends Phaser.Scene {
+     if (t === 'drygrass') img.setTint(0xe8cf7a)
+     // loose growth (tall grass, flowers, bushes) sits a little off the grid, never in rows
+     if (LOOSE.has(t)) img.setPosition(img.x + (hash2(x, y, 17) % 9) - 4, img.y + (hash2(x, y, 19) % 5) - 2)
++    if (this.free && this.dim.ground < 1) img.setAlpha(this.dim.ground)
+     this.objects.set(k, img)
+   }
+ 
+@@ -675,10 +677,31 @@ export class WorldScene extends Phaser.Scene {
+     cam.scrollX += before.x - after.x
+     cam.scrollY += before.y - after.y
+   }
++  /** Zoom the free camera to a level (1: a cell is 16 screen pixels), about a screen point (default its middle). */
++  zoomTo(z: number, sx?: number, sy?: number): void {
++    this.zoomBy(z / this.cameras.main.zoom, sx, sy)
++  }
++  get zoom(): number {
++    return this.cameras.main.zoom
++  }
+   /** Centre the camera on a cell. */
+   lookAt(x: number, y: number): void {
+     this.cameras.main.centerOn(x * T + T / 2, y * T + T / 2)
+   }
++  /** Centre the camera on a point of the world, in cells (a map's middle: half cells). */
++  lookAtPoint(x: number, y: number): void {
++    this.cameras.main.centerOn(x * T, y * T)
++  }
++
++  /** The editor's layers (docs/engine-split.md §16 E1): the ground (its tiles, what is drawn on it) and the things, each as opaque as given. */
++  private dim = { ground: 1, things: 1 }
++  setEditorDim(d: { ground?: number; things?: number }): void {
++    this.dim = { ground: d.ground ?? 1, things: d.things ?? 1 }
++    this.layer?.setAlpha(this.dim.ground)
++    for (const o of this.statics) (o as unknown as Phaser.GameObjects.Components.Alpha).setAlpha?.(this.dim.ground)
++    for (const o of this.objects.values()) o.setAlpha(this.dim.ground)
++    for (const v of this.views.values()) (v.root.setAlpha(this.dim.things), v.head.setAlpha(this.dim.things))
++  }
+ 
+   /** The cell under a screen point (the editor's: the ground storey's). */
+   cellAt(sx: number, sy: number): { x: number; y: number } | undefined {
+@@ -1104,6 +1127,7 @@ export class WorldScene extends Phaser.Scene {
+     const v: EView = { snap: e, root, body, shadow, hp, head, key: `${t.img}|${t.frame}`, movingUntil: 0, phase: Math.random() * 1000, actor: t.actor }
+     if (e.sprite === 'boss:dragon' && catalog().ui.dragonBody1) v.dragon = this.dragonParts(root, body)
+     this.updateView(v, e, true)
++    if (this.free && this.dim.things < 1) (root.setAlpha(this.dim.things), head.setAlpha(this.dim.things))
+     return v
+   }
+ 

@@ -1,0 +1,162 @@
+diff --git a/games/openworld/content/src/kits.ts b/games/openworld/content/src/kits.ts
+index 6c1626f2..42443af6 100644
+--- a/games/openworld/content/src/kits.ts
++++ b/games/openworld/content/src/kits.ts
+@@ -6,7 +6,7 @@
+ // an answer none before them did: the Hollow Clerk weighs a blow and gives it back (wait it out), the bog wisp draws one
+ // in to its corpse-light (step off its row), the Restless robe the dead and mend them (fell them first).
+ 
+-import type { CreatureSkill, Effect, Rule, TypeDef } from '@openworld/engine'
++import type { CreatureSkill, Effect, Rule, StatusDef, TypeDef } from '@openworld/engine'
+ import { CALL, CLING, DO, ELEMENT, HARM, POWER, kitRule, skill, unleash } from './afflictions.ts'
+ 
+ // ------------------------------------------------------------------ the skills
+@@ -260,3 +260,41 @@ export const WEB_RULES: Rule[] = [
+     tree: { if: { param: { key: 'status', cmp: 'stage' } }, then: DO({ op: 'destroy' }), else: 'inherit' },
+   }),
+ ]
++
++// ------------------------------------------------------------------ kin fallen (docs/creatures.md §26)
++
++/**
++ * What a kind makes of one of its kin felled within six cells of it (combat/defeat tells them): the beasts that hunt
++ * together and the crab rage at it, as Monster Hunter's monsters do, quicker and harder for twenty seconds; the bat, the
++ * imp and the whelp break and run, as Diablo's Fallen do when one of them drops. The wolf and the frost wolf are one kin.
++ * The dead, the golems, the spirits and the slimes make nothing of it.
++ */
++export const KIN_FALL: { kin: string[]; then: 'rage' | 'rout' }[] = [
++  { kin: [`${C}/beast/wolf`, `${C}/beast/frost_wolf`], then: 'rage' },
++  { kin: [`${C}/beast/boar`], then: 'rage' },
++  { kin: [`${C}/spider`], then: 'rage' },
++  { kin: [`${C}/crab`], then: 'rage' },
++  { kin: [`${C}/beast/bat`], then: 'rout' },
++  { kin: [`${C}/imp/fire_imp`], then: 'rout' },
++  { kin: [`${C}/whelp`], then: 'rout' },
++]
++
++export const KIN_STATUSES: StatusDef[] = [
++  { id: 'enraged', name: L('enraged', '暴怒'), duration: 200, clears: ['dozing', 'routed'], props: { atk: 2, attackHaste: 0.3, moveHaste: 0.3 } },
++  { id: 'routed', name: L('routed', '溃逃'), duration: 80, clears: ['dozing'] },
++]
++
++const KIN_THEN: Record<'rage' | 'rout', Effect[]> = {
++  rage: [{ op: 'addStatus', status: 'enraged' }, { op: 'emote', mood: 'angry' }, { op: 'log', text: L('{host} rages at its fallen kin!', '{host}为倒下的同伴暴怒！') }],
++  rout: [{ op: 'addStatus', status: 'routed' }, { op: 'emote', mood: 'sad' }, { op: 'log', text: L('{host} breaks and flees!', '{host}惊慌失措地逃走了！') }],
++}
++
++export const KIN_RULES: Rule[] = KIN_FALL.flatMap(({ kin, then }) =>
++  kin.map((type) => ({
++    id: `kin/${then}/${type.split('/').pop()}`,
++    doc: `One of its kin felled near it (docs/creatures.md §26): it ${then === 'rage' ? 'rages, quicker and harder for a while' : 'breaks and runs for a while'}.`,
++    host: { type },
++    on: 'impulse/notify',
++    tree: { if: { all: [{ param: { key: 'what', cmp: 'kin-fell' } }, { any: kin.map((k) => ({ param: { key: 'kind', cmp: k } })) }] }, then: DO(...KIN_THEN[then]), else: 'inherit' },
++  })),
++)
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index 5bc86668..bcb59bf4 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -23,7 +23,7 @@ import { FOG, FOG_EVERY } from './bossrooms.ts'
+ import { FAITH_STATUSES } from './faith.ts'
+ import { FLOWER_CROPS, GARDEN_SPECIES, VEGETABLE_CROPS, cropHours } from './crops.ts'
+ import { BOSSES, BOSS_ENCOUNTERS, BOSS_KITS, BOSS_TYPES } from './bosses.ts'
+-import { CREATURE_TACTICS, ELITE_KITS, KIT_TYPES, KITS } from './kits.ts'
++import { CREATURE_TACTICS, ELITE_KITS, KIN_STATUSES, KIT_TYPES, KITS } from './kits.ts'
+ import { CREATURE_DROPS } from './drops.ts'
+ import { CREATURE_ROLES, CREATURE_STATS, FIERCE, FIERCE_STATUS } from './levels.ts'
+ import { affinityOf } from './affinities.ts'
+@@ -808,7 +808,7 @@ export function buildOntology(): Ontology {
+       refusal: { en: 'I will not harm a child.', zh: '我不会伤害孩子。' },
+     },
+     types,
+-    statuses: Object.fromEntries([...STATUSES, FIERCE_STATUS, ...BOON_STATUSES, ...SOCIAL_STATUSES, ...FAITH_STATUSES, ...SKILL_STATUSES].map((s) => [s.id, s])),
++    statuses: Object.fromEntries([...STATUSES, FIERCE_STATUS, ...BOON_STATUSES, ...SOCIAL_STATUSES, ...FAITH_STATUSES, ...SKILL_STATUSES, ...KIN_STATUSES].map((s) => [s.id, s])),
+     // the creatures' own skills (kits.ts, docs/creatures.md), taken up by the kit goal before they fight as before
+     // every monster's skills, the minor monsters' (kits.ts) and the bosses' (bosses.ts), and the boss fights that take
+     // theirs up in turn (docs/skills.md)
+diff --git a/games/openworld/content/src/rules.ts b/games/openworld/content/src/rules.ts
+index a6bd0c66..5c5dbdb0 100644
+--- a/games/openworld/content/src/rules.ts
++++ b/games/openworld/content/src/rules.ts
+@@ -13,7 +13,7 @@ import { ORCHARD_RULES } from './orchard.ts'
+ import { MARKET_RULES } from './market.ts'
+ import { LIFE_RULES } from './life.ts'
+ import { CROP_GROWTH_RULE, waterCrop } from './farming.ts'
+-import { ELITE_RULES, KIT_RULES, WEB_RULES } from './kits.ts'
++import { ELITE_RULES, KIN_RULES, KIT_RULES, WEB_RULES } from './kits.ts'
+ import { DROP_RULES } from './drops.ts'
+ import { AFFLICTION_RULES } from './afflictions.ts'
+ import { BOSS_KIT_RULES } from './bosses.ts'
+@@ -326,6 +326,8 @@ const DEFEAT: Effect[] = [
+   emit('notify', 'actor', { what: 'defeat', xp: { prop: 'maxHp', of: 'host' }, trophy: { prop: 'trophy', of: 'host' }, trophyChance: { prop: 'trophyChance', of: 'host' } }),
+   // the story hears what fell, and to whom (quests count it)
+   vfx('poof', 'tileOf:host'),
++  // its kin about see it fall, and rage or run as their kind does (kits.ts KIN_FALL)
++  emit('notify', { around: 6 }, { what: 'kin-fell', kind: { typeOf: 'host' } }, { filter: { type: 'actor/creature', notTags: ['boss'] } }),
+   log('{host} is defeated.', '{host}被打倒了。'),
+   { op: 'breakdown', still: true },
+ ]
+@@ -2198,4 +2200,4 @@ const GENERAL: Rule[] = [
+   }),
+ ]
+ 
+-export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...SOCIAL_RULES, ...FAITH_RULES, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...TENTS, ...BUILDING, ...HOMESTEAD_RULES, ...WATER_RULES, ...PROCESSING_RULES, ...ORCHARD_RULES, ...MARKET_RULES, ...GENERAL, ...LIFE_RULES, ...AFFLICTION_RULES, ...KIT_RULES, ...ELITE_RULES, ...WEB_RULES, ...DROP_RULES, ...BOSS_KIT_RULES, ...ADVANCEMENT_RULES, ...VILLAGE_SHOP_RULES, ...FISHING_RULES, ...DRESSER_RULES]
++export const BASE_RULES: Rule[] = [...ROOTS, ...BODIES, ...PEOPLE, ...SOCIAL_RULES, ...FAITH_RULES, ...INSTRUMENTS, ...PLACING, ...GROUND, ...FIRE, ...BUILD, ...FARM, ...WORLD_RULES, ...JOURNEY, ...SITES, ...TENTS, ...BUILDING, ...HOMESTEAD_RULES, ...WATER_RULES, ...PROCESSING_RULES, ...ORCHARD_RULES, ...MARKET_RULES, ...GENERAL, ...LIFE_RULES, ...AFFLICTION_RULES, ...KIT_RULES, ...ELITE_RULES, ...WEB_RULES, ...KIN_RULES, ...DROP_RULES, ...BOSS_KIT_RULES, ...ADVANCEMENT_RULES, ...VILLAGE_SHOP_RULES, ...FISHING_RULES, ...DRESSER_RULES]
+diff --git a/packages/modules/src/kits/doze.ts b/packages/modules/src/kits/doze.ts
+index c5b75508..3ea7a3ba 100644
+--- a/packages/modules/src/kits/doze.ts
++++ b/packages/modules/src/kits/doze.ts
+@@ -3,7 +3,8 @@
+ // or `day`. Back near where it lives, with no foe in its sight, it settles into the status `dozing` (a posture: it ends as
+ // it moves) and holds still while it lasts. It stirs for a foe come within WAKE cells unless that foe goes sneaking, for
+ // one that struck it, for one of its kind fighting within ROUSE cells, and as its hour ends; then the goals after this one
+-// take it up, and its first step gets it up. The first blow on one asleep is the struck rule's to weigh (content rules.ts).
++// take it up, and its first step gets it up. While it holds a status that clears `dozing` (riled: its kin fell, content
++// kits.ts KIN_FALL) it does not lie down. The first blow on one asleep is the struck rule's to weigh (content rules.ts).
+ // As behaviour it only asks: its own settle impulse puts it down, and its own step gets it up (design.md §5.4).
+ 
+ import { homeNow, provokedBy, type Engine, type Entity, type Scene } from '@openworld/engine'
+@@ -28,7 +29,8 @@ export function dozeGoal(eng: Engine, e: Entity, sc: Scene): boolean {
+     eng.setCooldown(e.id, LOOK)
+     return true
+   }
+-  if (!hour || stirred || ai.state === 'chase' || ai.state === 'flee') return false
++  const riled = Object.keys(e.statuses ?? {}).some((s) => w.onto.status(s)?.clears?.includes(DOZING))
++  if (!hour || stirred || riled || ai.state === 'chase' || ai.state === 'flee') return false
+   const home = homeNow(e, sc)
+   if (Math.abs(home.x - at.x) + Math.abs(home.y - at.y) > HOME_NEAR || sc.actors.some((o) => foe(o) && within(o, ai.sight))) return false
+   eng.queue({ kind: 'impulse/settle', host: { e: e.id }, roles: { source: { e: e.id }, actor: { e: e.id } }, params: { pose: 'sit', status: DOZING }, cause: e.id, origin: 'world' })
+diff --git a/packages/modules/src/kits/tactics.ts b/packages/modules/src/kits/tactics.ts
+index 9b93e473..67309503 100644
+--- a/packages/modules/src/kits/tactics.ts
++++ b/packages/modules/src/kits/tactics.ts
+@@ -5,7 +5,8 @@
+ // - the tag `pack`: one of a pack goes round to the foe's far side from a packmate already beside it (a flank), even
+ //   past the foe's other sides;
+ // - `harry` (cells): its blow struck, it falls back that far until it may strike again (hit and run);
+-// - `rally` (cells): seeing no foe itself, it comes on toward the foe of one of its kind that near already in a fight.
++// - `rally` (cells): seeing no foe itself, it comes on toward the foe of one of its kind that near already in a fight;
++// - the status `routed` (one of its kin felled, content kits.ts KIN_FALL): it runs from its foe while it lasts.
+ // Taking nothing up, it leaves the fight to the kit and threat goals as before.
+ 
+ import { fireSafety, homeNow, type Dir, type Engine, type Entity, type Pos, type Scene } from '@openworld/engine'
+@@ -72,7 +73,8 @@ export function tacticsGoal(eng: Engine, e: Entity, sc: Scene, mode: 'rout' | 'p
+   const pack = mode === 'place' && w.hasTag(e, 'pack')
+   const harry = mode === 'place' ? w.num(e, 'harry', 0) : 0
+   const rally = mode === 'place' ? w.num(e, 'rally', 0) : 0
+-  if (!keepAway && !fleeBelow && !pack && !harry && !rally) return false
++  const routed = mode === 'rout' && w.hasStatus({ e: e.id }, 'routed')
++  if (!keepAway && !fleeBelow && !pack && !harry && !rally && !routed) return false
+   const pos = w.posOf(e)!
+   const pace = () => eng.setCooldown(e.id, eng.combat.delay(e, w.num(e, 'speed', 6), 'move'))
+   const may = mayStand(eng, e, sc)
+@@ -86,7 +88,7 @@ export function tacticsGoal(eng: Engine, e: Entity, sc: Scene, mode: 'rout' | 'p
+     return true
+   }
+   // hurt past its line: it runs, as far from its foe as each step takes it (within its leash)
+-  if (fleeBelow && w.num(e, 'hp') <= w.num(e, 'maxHp', 1) * fleeBelow) {
++  if (routed || (fleeBelow && w.num(e, 'hp') <= w.num(e, 'maxHp', 1) * fleeBelow)) {
+     if (stepBy(eng, e, (x, y) => (may(x, y) ? manhattan(seen.at, { x, y }) : -1))) {
+       e.ai.state = 'flee'
+       pace()

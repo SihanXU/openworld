@@ -1,0 +1,1189 @@
+{
+  "visual_judge": {"model": "gpt-6.1-terra", "effort": "high"},
+  "included": {
+    "Art": [
+      {
+        "id": "armor-parrying-dagger",
+        "task_dir": "games/openworld/ai/bench/tasks/art/armor-parrying-dagger"
+      },
+      {
+        "id": "armor-pauldrons",
+        "task_dir": "games/openworld/ai/bench/tasks/art/armor-pauldrons"
+      },
+      {
+        "id": "armor-quiver",
+        "task_dir": "games/openworld/ai/bench/tasks/art/armor-quiver"
+      },
+      {
+        "id": "clothing-belt",
+        "task_dir": "games/openworld/ai/bench/tasks/art/clothing-belt"
+      },
+      {
+        "id": "food-chicken-cooked",
+        "task_dir": "games/openworld/ai/bench/tasks/art/food-chicken-cooked"
+      },
+      {
+        "id": "food-chicken-raw",
+        "task_dir": "games/openworld/ai/bench/tasks/art/food-chicken-raw"
+      },
+      {
+        "id": "food-cider",
+        "task_dir": "games/openworld/ai/bench/tasks/art/food-cider"
+      },
+      {
+        "id": "key-granary",
+        "task_dir": "games/openworld/ai/bench/tasks/art/key-granary"
+      },
+      {
+        "id": "material-ectoplasm",
+        "task_dir": "games/openworld/ai/bench/tasks/art/material-ectoplasm"
+      },
+      {
+        "id": "material-feed",
+        "task_dir": "games/openworld/ai/bench/tasks/art/material-feed"
+      },
+      {
+        "id": "material-fertilizer",
+        "task_dir": "games/openworld/ai/bench/tasks/art/material-fertilizer"
+      },
+      {
+        "id": "misc-crate-hen",
+        "task_dir": "games/openworld/ai/bench/tasks/art/misc-crate-hen"
+      },
+      {
+        "id": "misc-ninth-nail",
+        "task_dir": "games/openworld/ai/bench/tasks/art/misc-ninth-nail"
+      },
+      {
+        "id": "misc-thornmark",
+        "task_dir": "games/openworld/ai/bench/tasks/art/misc-thornmark"
+      },
+      {
+        "id": "misc-warm-ember",
+        "task_dir": "games/openworld/ai/bench/tasks/art/misc-warm-ember"
+      },
+      {
+        "id": "relic-crown-of-thorns",
+        "task_dir": "games/openworld/ai/bench/tasks/art/relic-crown-of-thorns"
+      },
+      {
+        "id": "relic-holy-wood",
+        "task_dir": "games/openworld/ai/bench/tasks/art/relic-holy-wood"
+      },
+      {
+        "id": "relic-oath-thorn",
+        "task_dir": "games/openworld/ai/bench/tasks/art/relic-oath-thorn"
+      },
+      {
+        "id": "set-crop-blueberry",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-crop-blueberry"
+      },
+      {
+        "id": "set-crop-carrot",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-crop-carrot"
+      },
+      {
+        "id": "set-crop-cauliflower",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-crop-cauliflower"
+      },
+      {
+        "id": "set-crop-corn",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-crop-corn"
+      },
+      {
+        "id": "set-crop-melon",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-crop-melon"
+      },
+      {
+        "id": "set-crop-parsnip",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-crop-parsnip"
+      },
+      {
+        "id": "set-gear-chalkstair",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-gear-chalkstair"
+      },
+      {
+        "id": "set-gear-fivewounds",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-gear-fivewounds"
+      },
+      {
+        "id": "set-gear-pilgrims",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-gear-pilgrims"
+      },
+      {
+        "id": "set-gear-restless",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-gear-restless"
+      },
+      {
+        "id": "set-gear-tithe",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-gear-tithe"
+      },
+      {
+        "id": "set-gear-watch",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-gear-watch"
+      },
+      {
+        "id": "set-walk-chicken",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-walk-chicken"
+      },
+      {
+        "id": "set-walk-cow",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-walk-cow"
+      },
+      {
+        "id": "set-walk-crab",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-walk-crab"
+      },
+      {
+        "id": "set-walk-stone-golem",
+        "task_dir": "games/openworld/ai/bench/tasks/art/set-walk-stone-golem"
+      },
+      {
+        "id": "sprite-fixture-tall-dead-wheat",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tall-dead-wheat"
+      },
+      {
+        "id": "sprite-fixture-tall-ledger",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tall-ledger"
+      },
+      {
+        "id": "sprite-fixture-tall-red-standard",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tall-red-standard"
+      },
+      {
+        "id": "sprite-fixture-tall-scarecrow",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tall-scarecrow"
+      },
+      {
+        "id": "sprite-fixture-tall-sewing-frame",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tall-sewing-frame"
+      },
+      {
+        "id": "sprite-fixture-tall-standing-a",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tall-standing-a"
+      },
+      {
+        "id": "sprite-fixture-tall-wayside-scale",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tall-wayside-scale"
+      },
+      {
+        "id": "sprite-fixture-tile-binding-sigil",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-binding-sigil"
+      },
+      {
+        "id": "sprite-fixture-tile-blast-trap",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-blast-trap"
+      },
+      {
+        "id": "sprite-fixture-tile-briar",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-briar"
+      },
+      {
+        "id": "sprite-fixture-tile-caltrops",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-caltrops"
+      },
+      {
+        "id": "sprite-fixture-tile-channel-black",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-channel-black"
+      },
+      {
+        "id": "sprite-fixture-tile-channel-dust",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-channel-dust"
+      },
+      {
+        "id": "sprite-fixture-tile-channel-thorn",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-channel-thorn"
+      },
+      {
+        "id": "sprite-fixture-tile-dust-heap",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-dust-heap"
+      },
+      {
+        "id": "sprite-fixture-tile-sprinkler",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-tile-sprinkler"
+      },
+      {
+        "id": "sprite-fixture-wide-apple-fruiting",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-wide-apple-fruiting"
+      },
+      {
+        "id": "sprite-fixture-wide-arms-rack",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-wide-arms-rack"
+      },
+      {
+        "id": "sprite-fixture-wide-bier",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-wide-bier"
+      },
+      {
+        "id": "sprite-fixture-wide-great-scale",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-wide-great-scale"
+      },
+      {
+        "id": "sprite-fixture-wide-loom",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-wide-loom"
+      },
+      {
+        "id": "sprite-fixture-wide-millstone",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-fixture-wide-millstone"
+      },
+      {
+        "id": "sprite-skill-all-five",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-all-five"
+      },
+      {
+        "id": "sprite-skill-all-is-kindling",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-all-is-kindling"
+      },
+      {
+        "id": "sprite-skill-ambusher",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-ambusher"
+      },
+      {
+        "id": "sprite-skill-angler",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-angler"
+      },
+      {
+        "id": "sprite-skill-anointed",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-anointed"
+      },
+      {
+        "id": "sprite-skill-apiarist",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-apiarist"
+      },
+      {
+        "id": "sprite-skill-apostles",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-apostles"
+      },
+      {
+        "id": "sprite-skill-apprentice-smith",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-apprentice-smith"
+      },
+      {
+        "id": "sprite-skill-arcane-barrier",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-arcane-barrier"
+      },
+      {
+        "id": "sprite-skill-arcane-missiles",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-arcane-missiles"
+      },
+      {
+        "id": "sprite-skill-army-of-the-dead",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-army-of-the-dead"
+      },
+      {
+        "id": "sprite-skill-arrow-flurry",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-arrow-flurry"
+      },
+      {
+        "id": "sprite-skill-arrow-rain",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-arrow-rain"
+      },
+      {
+        "id": "sprite-skill-assassinate",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-assassinate"
+      },
+      {
+        "id": "sprite-skill-bait-saver",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-bait-saver"
+      },
+      {
+        "id": "sprite-skill-beekeeper",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-beekeeper"
+      },
+      {
+        "id": "sprite-skill-black-flame",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-black-flame"
+      },
+      {
+        "id": "sprite-skill-blade-spell-union",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-blade-spell-union"
+      },
+      {
+        "id": "sprite-skill-blessed-arms",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-blessed-arms"
+      },
+      {
+        "id": "sprite-skill-blizzard",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-blizzard"
+      },
+      {
+        "id": "sprite-skill-cleave",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-cleave"
+      },
+      {
+        "id": "sprite-skill-cut-deep",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-cut-deep"
+      },
+      {
+        "id": "sprite-skill-dawn-flight",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-dawn-flight"
+      },
+      {
+        "id": "sprite-skill-death-mark",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-death-mark"
+      },
+      {
+        "id": "sprite-skill-envenom",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-envenom"
+      },
+      {
+        "id": "sprite-skill-falling-feathers",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-falling-feathers"
+      },
+      {
+        "id": "sprite-skill-gale-step",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-gale-step"
+      },
+      {
+        "id": "sprite-skill-mend",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-mend"
+      },
+      {
+        "id": "sprite-skill-sixth-suffering",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-sixth-suffering"
+      },
+      {
+        "id": "sprite-skill-whirlwind",
+        "task_dir": "games/openworld/ai/bench/tasks/art/sprite-skill-whirlwind"
+      },
+      {
+        "id": "valuable-blue-scarf",
+        "task_dir": "games/openworld/ai/bench/tasks/art/valuable-blue-scarf"
+      },
+      {
+        "id": "valuable-earring",
+        "task_dir": "games/openworld/ai/bench/tasks/art/valuable-earring"
+      },
+      {
+        "id": "valuable-ferry-coin",
+        "task_dir": "games/openworld/ai/bench/tasks/art/valuable-ferry-coin"
+      },
+      {
+        "id": "vessel-bucket-milk",
+        "task_dir": "games/openworld/ai/bench/tasks/art/vessel-bucket-milk"
+      },
+      {
+        "id": "weapon-blade-katana",
+        "task_dir": "games/openworld/ai/bench/tasks/art/weapon-blade-katana"
+      },
+      {
+        "id": "weapon-blunt-cross",
+        "task_dir": "games/openworld/ai/bench/tasks/art/weapon-blunt-cross"
+      },
+      {
+        "id": "weapon-polearm-spear-holy-lance",
+        "task_dir": "games/openworld/ai/bench/tasks/art/weapon-polearm-spear-holy-lance"
+      }
+    ],
+    "Rule": [
+      {
+        "id": "body-afflict--companion-fairy",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/body-afflict--companion-fairy"
+      },
+      {
+        "id": "body-fireproof",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/body-fireproof"
+      },
+      {
+        "id": "body-hungry--person-player",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/body-hungry--person-player"
+      },
+      {
+        "id": "body-wear",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/body-wear"
+      },
+      {
+        "id": "body-wear--companion-fairy",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/body-wear--companion-fairy"
+      },
+      {
+        "id": "boss-embers-die--hazard-embers",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/boss-embers-die--hazard-embers"
+      },
+      {
+        "id": "build-fence",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/build-fence"
+      },
+      {
+        "id": "build-sign",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/build-sign"
+      },
+      {
+        "id": "build-unframe",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/build-unframe"
+      },
+      {
+        "id": "build-unpost",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/build-unpost"
+      },
+      {
+        "id": "build-unring",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/build-unring"
+      },
+      {
+        "id": "build-unstake",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/build-unstake"
+      },
+      {
+        "id": "combat-come-to--companion-fairy",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/combat-come-to--companion-fairy"
+      },
+      {
+        "id": "combat-learn--person-player",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/combat-learn--person-player"
+      },
+      {
+        "id": "core-open-close",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/core-open-close"
+      },
+      {
+        "id": "core-open-close--container-sack",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/core-open-close--container-sack"
+      },
+      {
+        "id": "farm-dig-up",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-dig-up"
+      },
+      {
+        "id": "farm-dig-up--wheat-ripe",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-dig-up--wheat-ripe"
+      },
+      {
+        "id": "farm-fertilize",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-fertilize"
+      },
+      {
+        "id": "farm-harvest",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-harvest"
+      },
+      {
+        "id": "farm-harvest--berry-ripe",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-harvest--berry-ripe"
+      },
+      {
+        "id": "farm-pick",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-pick"
+      },
+      {
+        "id": "farm-pick--berry-ripe",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-pick--berry-ripe"
+      },
+      {
+        "id": "farm-plant-acorn",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-plant-acorn"
+      },
+      {
+        "id": "farm-sow",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/farm-sow"
+      },
+      {
+        "id": "fire-burn-out-ground--tile-carpet",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/fire-burn-out-ground--tile-carpet"
+      },
+      {
+        "id": "fire-burn-out-ground--tile-floor-wood",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/fire-burn-out-ground--tile-floor-wood"
+      },
+      {
+        "id": "fire-burn-out-item--belt-palefen-fenland-belt",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/fire-burn-out-item--belt-palefen-fenland-belt"
+      },
+      {
+        "id": "fire-burn-out-thing--container-chest",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/fire-burn-out-thing--container-chest"
+      },
+      {
+        "id": "fixture-receive--furniture-bed",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/fixture-receive--furniture-bed"
+      },
+      {
+        "id": "food-eaten--apple-holy-candied-apple",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/food-eaten--apple-holy-candied-apple"
+      },
+      {
+        "id": "forage-mushrooms",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-mushrooms"
+      },
+      {
+        "id": "forage-pick-ferns",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-pick-ferns"
+      },
+      {
+        "id": "forage-pick-flowers",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-pick-flowers"
+      },
+      {
+        "id": "forage-pick-leaves",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-pick-leaves"
+      },
+      {
+        "id": "forage-pick-moss",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-pick-moss"
+      },
+      {
+        "id": "forage-pick-pebbles",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-pick-pebbles"
+      },
+      {
+        "id": "forage-pick-reeds",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-pick-reeds"
+      },
+      {
+        "id": "forage-pick-soot",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-pick-soot"
+      },
+      {
+        "id": "forage-pick-tuft",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-pick-tuft"
+      },
+      {
+        "id": "forage-reeds",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/forage-reeds"
+      },
+      {
+        "id": "furniture-pavilion",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/furniture-pavilion"
+      },
+      {
+        "id": "furniture-sit-bench",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/furniture-sit-bench"
+      },
+      {
+        "id": "furniture-sit-chair",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/furniture-sit-chair"
+      },
+      {
+        "id": "orchard-pick",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/orchard-pick"
+      },
+      {
+        "id": "orchard-plant",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/orchard-plant"
+      },
+      {
+        "id": "ranch-cheese",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/ranch-cheese"
+      },
+      {
+        "id": "use-cook",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-cook"
+      },
+      {
+        "id": "use-drink",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-drink"
+      },
+      {
+        "id": "use-fire",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-fire"
+      },
+      {
+        "id": "use-hammer",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-hammer"
+      },
+      {
+        "id": "use-hoe",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-hoe"
+      },
+      {
+        "id": "use-oil",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-oil"
+      },
+      {
+        "id": "use-pickaxe",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-pickaxe"
+      },
+      {
+        "id": "use-shovel",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-shovel"
+      },
+      {
+        "id": "use-sickle",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-sickle"
+      },
+      {
+        "id": "use-spell",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-spell"
+      },
+      {
+        "id": "use-spell--staff-rimecrown",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/use-spell--staff-rimecrown"
+      },
+      {
+        "id": "water-ashore--tile-water",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/water-ashore--tile-water"
+      },
+      {
+        "id": "web-sags--nature-web",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/web-sags--nature-web"
+      },
+      {
+        "id": "web-snare--nature-web",
+        "task_dir": "games/openworld/ai/bench/tasks/rule/web-snare--nature-web"
+      }
+    ],
+    "Code": [
+      {
+        "id": "artisan-invention-dialogue",
+        "task_dir": "games/openworld/ai/bench/tasks/code/artisan-invention-dialogue"
+      },
+      {
+        "id": "bog-wisp-beckon",
+        "task_dir": "games/openworld/ai/bench/tasks/code/bog-wisp-beckon"
+      },
+      {
+        "id": "cancellable-crafting-batches",
+        "task_dir": "games/openworld/ai/bench/tasks/code/cancellable-crafting-batches"
+      },
+      {
+        "id": "combat-click-handling",
+        "task_dir": "games/openworld/ai/bench/tasks/code/combat-click-handling"
+      },
+      {
+        "id": "container-slots-and-guards",
+        "task_dir": "games/openworld/ai/bench/tasks/code/container-slots-and-guards"
+      },
+      {
+        "id": "contextual-right-click",
+        "task_dir": "games/openworld/ai/bench/tasks/code/contextual-right-click"
+      },
+      {
+        "id": "destructible-buildings",
+        "task_dir": "games/openworld/ai/bench/tasks/code/destructible-buildings"
+      },
+      {
+        "id": "drill-yard-entrance",
+        "task_dir": "games/openworld/ai/bench/tasks/code/drill-yard-entrance"
+      },
+      {
+        "id": "elemental-damage-reactions",
+        "task_dir": "games/openworld/ai/bench/tasks/code/elemental-damage-reactions"
+      },
+      {
+        "id": "evil-action-confirmation",
+        "task_dir": "games/openworld/ai/bench/tasks/code/evil-action-confirmation"
+      },
+      {
+        "id": "fierce-monsters",
+        "task_dir": "games/openworld/ai/bench/tasks/code/fierce-monsters"
+      },
+      {
+        "id": "first-seal-shrine-markers",
+        "task_dir": "games/openworld/ai/bench/tasks/code/first-seal-shrine-markers"
+      },
+      {
+        "id": "friendly-fire",
+        "task_dir": "games/openworld/ai/bench/tasks/code/friendly-fire"
+      },
+      {
+        "id": "hungry-residents-resell-food",
+        "task_dir": "games/openworld/ai/bench/tasks/code/hungry-residents-resell-food"
+      },
+      {
+        "id": "legacy-elemental-reactions",
+        "task_dir": "games/openworld/ai/bench/tasks/code/legacy-elemental-reactions"
+      },
+      {
+        "id": "lumi-shrine-guide",
+        "task_dir": "games/openworld/ai/bench/tasks/code/lumi-shrine-guide"
+      },
+      {
+        "id": "map-region-lifecycle",
+        "task_dir": "games/openworld/ai/bench/tasks/code/map-region-lifecycle"
+      },
+      {
+        "id": "material-based-combat",
+        "task_dir": "games/openworld/ai/bench/tasks/code/material-based-combat"
+      },
+      {
+        "id": "minor-monster-respawn",
+        "task_dir": "games/openworld/ai/bench/tasks/code/minor-monster-respawn"
+      },
+      {
+        "id": "monster-elemental-affinities",
+        "task_dir": "games/openworld/ai/bench/tasks/code/monster-elemental-affinities"
+      },
+      {
+        "id": "monster-kin-reactions",
+        "task_dir": "games/openworld/ai/bench/tasks/code/monster-kin-reactions"
+      },
+      {
+        "id": "monster-pursuit",
+        "task_dir": "games/openworld/ai/bench/tasks/code/monster-pursuit"
+      },
+      {
+        "id": "nearby-tree-targeting",
+        "task_dir": "games/openworld/ai/bench/tasks/code/nearby-tree-targeting"
+      },
+      {
+        "id": "necromancer-advancement",
+        "task_dir": "games/openworld/ai/bench/tasks/code/necromancer-advancement"
+      },
+      {
+        "id": "npc-care-for-others",
+        "task_dir": "games/openworld/ai/bench/tasks/code/npc-care-for-others"
+      },
+      {
+        "id": "npc-danger-and-needs",
+        "task_dir": "games/openworld/ai/bench/tasks/code/npc-danger-and-needs"
+      },
+      {
+        "id": "npc-remedy-shopping",
+        "task_dir": "games/openworld/ai/bench/tasks/code/npc-remedy-shopping"
+      },
+      {
+        "id": "offscreen-meals",
+        "task_dir": "games/openworld/ai/bench/tasks/code/offscreen-meals"
+      },
+      {
+        "id": "parcel-favour-frequency",
+        "task_dir": "games/openworld/ai/bench/tasks/code/parcel-favour-frequency"
+      },
+      {
+        "id": "protect-ninth-nail",
+        "task_dir": "games/openworld/ai/bench/tasks/code/protect-ninth-nail"
+      },
+      {
+        "id": "resident-invitations",
+        "task_dir": "games/openworld/ai/bench/tasks/code/resident-invitations"
+      },
+      {
+        "id": "rule-based-remedies",
+        "task_dir": "games/openworld/ai/bench/tasks/code/rule-based-remedies"
+      },
+      {
+        "id": "sleeping-monsters",
+        "task_dir": "games/openworld/ai/bench/tasks/code/sleeping-monsters"
+      },
+      {
+        "id": "slime-king-single-split",
+        "task_dir": "games/openworld/ai/bench/tasks/code/slime-king-single-split"
+      },
+      {
+        "id": "slime-splitting",
+        "task_dir": "games/openworld/ai/bench/tasks/code/slime-splitting"
+      },
+      {
+        "id": "status-immunity",
+        "task_dir": "games/openworld/ai/bench/tasks/code/status-immunity"
+      },
+      {
+        "id": "swing-and-use-controls",
+        "task_dir": "games/openworld/ai/bench/tasks/code/swing-and-use-controls"
+      },
+      {
+        "id": "tile-interaction-prompts",
+        "task_dir": "games/openworld/ai/bench/tasks/code/tile-interaction-prompts"
+      },
+      {
+        "id": "transformed-item-slots",
+        "task_dir": "games/openworld/ai/bench/tasks/code/transformed-item-slots"
+      },
+      {
+        "id": "unknown-ground-actions",
+        "task_dir": "games/openworld/ai/bench/tasks/code/unknown-ground-actions"
+      }
+    ],
+    "Content": [
+      {
+        "id": "abbey",
+        "task_dir": "games/openworld/ai/bench/tasks/content/abbey"
+      },
+      {
+        "id": "apiary-guard",
+        "task_dir": "games/openworld/ai/bench/tasks/content/apiary-guard"
+      },
+      {
+        "id": "aurora-vault",
+        "task_dir": "games/openworld/ai/bench/tasks/content/aurora-vault"
+      },
+      {
+        "id": "basalt-elk",
+        "task_dir": "games/openworld/ai/bench/tasks/content/basalt-elk"
+      },
+      {
+        "id": "bell-procession",
+        "task_dir": "games/openworld/ai/bench/tasks/content/bell-procession"
+      },
+      {
+        "id": "bell-tower",
+        "task_dir": "games/openworld/ai/bench/tasks/content/bell-tower"
+      },
+      {
+        "id": "blue-hour",
+        "task_dir": "games/openworld/ai/bench/tasks/content/blue-hour"
+      },
+      {
+        "id": "boneisle",
+        "task_dir": "games/openworld/ai/bench/tasks/content/boneisle"
+      },
+      {
+        "id": "borrowed-hour",
+        "task_dir": "games/openworld/ai/bench/tasks/content/borrowed-hour"
+      },
+      {
+        "id": "bridge-signal",
+        "task_dir": "games/openworld/ai/bench/tasks/content/bridge-signal"
+      },
+      {
+        "id": "cave-bloom",
+        "task_dir": "games/openworld/ai/bench/tasks/content/cave-bloom"
+      },
+      {
+        "id": "cinder-thaw",
+        "task_dir": "games/openworld/ai/bench/tasks/content/cinder-thaw"
+      },
+      {
+        "id": "clock-orchard",
+        "task_dir": "games/openworld/ai/bench/tasks/content/clock-orchard"
+      },
+      {
+        "id": "cloud-break",
+        "task_dir": "games/openworld/ai/bench/tasks/content/cloud-break"
+      },
+      {
+        "id": "cloud-nursery",
+        "task_dir": "games/openworld/ai/bench/tasks/content/cloud-nursery"
+      },
+      {
+        "id": "cloud-serpent",
+        "task_dir": "games/openworld/ai/bench/tasks/content/cloud-serpent"
+      },
+      {
+        "id": "coral-hound",
+        "task_dir": "games/openworld/ai/bench/tasks/content/coral-hound"
+      },
+      {
+        "id": "crop-blueberry",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-blueberry"
+      },
+      {
+        "id": "crop-cloudberry",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-cloudberry"
+      },
+      {
+        "id": "crop-gooseberry",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-gooseberry"
+      },
+      {
+        "id": "crop-kohlrabi",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-kohlrabi"
+      },
+      {
+        "id": "crop-parsnip",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-parsnip"
+      },
+      {
+        "id": "crop-potato",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-potato"
+      },
+      {
+        "id": "crop-pumpkin",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-pumpkin"
+      },
+      {
+        "id": "crop-sunchoke",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-sunchoke"
+      },
+      {
+        "id": "crop-taro",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-taro"
+      },
+      {
+        "id": "crop-tomato",
+        "task_dir": "games/openworld/ai/bench/tasks/content/crop-tomato"
+      },
+      {
+        "id": "dawn-relay",
+        "task_dir": "games/openworld/ai/bench/tasks/content/dawn-relay"
+      },
+      {
+        "id": "dew-of-days",
+        "task_dir": "games/openworld/ai/bench/tasks/content/dew-of-days"
+      },
+      {
+        "id": "diving-pair",
+        "task_dir": "games/openworld/ai/bench/tasks/content/diving-pair"
+      },
+      {
+        "id": "ember-dial",
+        "task_dir": "games/openworld/ai/bench/tasks/content/ember-dial"
+      },
+      {
+        "id": "ember-salve",
+        "task_dir": "games/openworld/ai/bench/tasks/content/ember-salve"
+      },
+      {
+        "id": "emberfall-smithy",
+        "task_dir": "games/openworld/ai/bench/tasks/content/emberfall-smithy"
+      },
+      {
+        "id": "fading-spectrum",
+        "task_dir": "games/openworld/ai/bench/tasks/content/fading-spectrum"
+      },
+      {
+        "id": "fairweight-granary",
+        "task_dir": "games/openworld/ai/bench/tasks/content/fairweight-granary"
+      },
+      {
+        "id": "ferry-queue",
+        "task_dir": "games/openworld/ai/bench/tasks/content/ferry-queue"
+      },
+      {
+        "id": "ferry-rope",
+        "task_dir": "games/openworld/ai/bench/tasks/content/ferry-rope"
+      },
+      {
+        "id": "final-vigil",
+        "task_dir": "games/openworld/ai/bench/tasks/content/final-vigil"
+      },
+      {
+        "id": "frost-apothecary",
+        "task_dir": "games/openworld/ai/bench/tasks/content/frost-apothecary"
+      },
+      {
+        "id": "garden-line",
+        "task_dir": "games/openworld/ai/bench/tasks/content/garden-line"
+      },
+      {
+        "id": "gatekeeper",
+        "task_dir": "games/openworld/ai/bench/tasks/content/gatekeeper"
+      },
+      {
+        "id": "ghost-lamp",
+        "task_dir": "games/openworld/ai/bench/tasks/content/ghost-lamp"
+      },
+      {
+        "id": "glacial-moth",
+        "task_dir": "games/openworld/ai/bench/tasks/content/glacial-moth"
+      },
+      {
+        "id": "glacier-lock",
+        "task_dir": "games/openworld/ai/bench/tasks/content/glacier-lock"
+      },
+      {
+        "id": "glass-blowers",
+        "task_dir": "games/openworld/ai/bench/tasks/content/glass-blowers"
+      },
+      {
+        "id": "guild-requests",
+        "task_dir": "games/openworld/ai/bench/tasks/content/guild-requests"
+      },
+      {
+        "id": "harvest-desk",
+        "task_dir": "games/openworld/ai/bench/tasks/content/harvest-desk"
+      },
+      {
+        "id": "haven-springs",
+        "task_dir": "games/openworld/ai/bench/tasks/content/haven-springs"
+      },
+      {
+        "id": "hollow-emperor",
+        "task_dir": "games/openworld/ai/bench/tasks/content/hollow-emperor"
+      },
+      {
+        "id": "holyhall-nave",
+        "task_dir": "games/openworld/ai/bench/tasks/content/holyhall-nave"
+      },
+      {
+        "id": "honey-vein",
+        "task_dir": "games/openworld/ai/bench/tasks/content/honey-vein"
+      },
+      {
+        "id": "lair",
+        "task_dir": "games/openworld/ai/bench/tasks/content/lair"
+      },
+      {
+        "id": "lantern-fair",
+        "task_dir": "games/openworld/ai/bench/tasks/content/lantern-fair"
+      },
+      {
+        "id": "lantern-skaters",
+        "task_dir": "games/openworld/ai/bench/tasks/content/lantern-skaters"
+      },
+      {
+        "id": "lantern-watch",
+        "task_dir": "games/openworld/ai/bench/tasks/content/lantern-watch"
+      },
+      {
+        "id": "last-round",
+        "task_dir": "games/openworld/ai/bench/tasks/content/last-round"
+      },
+      {
+        "id": "market-close",
+        "task_dir": "games/openworld/ai/bench/tasks/content/market-close"
+      },
+      {
+        "id": "marsh-wisp",
+        "task_dir": "games/openworld/ai/bench/tasks/content/marsh-wisp"
+      },
+      {
+        "id": "menders-row",
+        "task_dir": "games/openworld/ai/bench/tasks/content/menders-row"
+      },
+      {
+        "id": "midnight-braid",
+        "task_dir": "games/openworld/ai/bench/tasks/content/midnight-braid"
+      },
+      {
+        "id": "mine",
+        "task_dir": "games/openworld/ai/bench/tasks/content/mine"
+      },
+      {
+        "id": "mirror-moth",
+        "task_dir": "games/openworld/ai/bench/tasks/content/mirror-moth"
+      },
+      {
+        "id": "mirror-spring",
+        "task_dir": "games/openworld/ai/bench/tasks/content/mirror-spring"
+      },
+      {
+        "id": "monsoon-crown",
+        "task_dir": "games/openworld/ai/bench/tasks/content/monsoon-crown"
+      },
+      {
+        "id": "moon-harvester",
+        "task_dir": "games/openworld/ai/bench/tasks/content/moon-harvester"
+      },
+      {
+        "id": "moon-watch",
+        "task_dir": "games/openworld/ai/bench/tasks/content/moon-watch"
+      },
+      {
+        "id": "moss-colossus",
+        "task_dir": "games/openworld/ai/bench/tasks/content/moss-colossus"
+      },
+      {
+        "id": "night-watch",
+        "task_dir": "games/openworld/ai/bench/tasks/content/night-watch"
+      },
+      {
+        "id": "orchard-bells",
+        "task_dir": "games/openworld/ai/bench/tasks/content/orchard-bells"
+      },
+      {
+        "id": "orchard-dew",
+        "task_dir": "games/openworld/ai/bench/tasks/content/orchard-dew"
+      },
+      {
+        "id": "pasture",
+        "task_dir": "games/openworld/ai/bench/tasks/content/pasture"
+      },
+      {
+        "id": "phoenix-feast",
+        "task_dir": "games/openworld/ai/bench/tasks/content/phoenix-feast"
+      },
+      {
+        "id": "pilgrim-light",
+        "task_dir": "games/openworld/ai/bench/tasks/content/pilgrim-light"
+      },
+      {
+        "id": "potters-lane",
+        "task_dir": "games/openworld/ai/bench/tasks/content/potters-lane"
+      },
+      {
+        "id": "prism-watch",
+        "task_dir": "games/openworld/ai/bench/tasks/content/prism-watch"
+      },
+      {
+        "id": "quarry-echo",
+        "task_dir": "games/openworld/ai/bench/tasks/content/quarry-echo"
+      },
+      {
+        "id": "quiet-rift",
+        "task_dir": "games/openworld/ai/bench/tasks/content/quiet-rift"
+      },
+      {
+        "id": "reed-basket",
+        "task_dir": "games/openworld/ai/bench/tasks/content/reed-basket"
+      },
+      {
+        "id": "rime-gargoyle",
+        "task_dir": "games/openworld/ai/bench/tasks/content/rime-gargoyle"
+      },
+      {
+        "id": "river-orders",
+        "task_dir": "games/openworld/ai/bench/tasks/content/river-orders"
+      },
+      {
+        "id": "salt-caravan",
+        "task_dir": "games/openworld/ai/bench/tasks/content/salt-caravan"
+      },
+      {
+        "id": "sand-clock",
+        "task_dir": "games/openworld/ai/bench/tasks/content/sand-clock"
+      },
+      {
+        "id": "scribe-case",
+        "task_dir": "games/openworld/ai/bench/tasks/content/scribe-case"
+      },
+      {
+        "id": "seed-keeper",
+        "task_dir": "games/openworld/ai/bench/tasks/content/seed-keeper"
+      },
+      {
+        "id": "silent-road",
+        "task_dir": "games/openworld/ai/bench/tasks/content/silent-road"
+      },
+      {
+        "id": "smith-shift",
+        "task_dir": "games/openworld/ai/bench/tasks/content/smith-shift"
+      },
+      {
+        "id": "split-forge",
+        "task_dir": "games/openworld/ai/bench/tasks/content/split-forge"
+      },
+      {
+        "id": "storm-koi",
+        "task_dir": "games/openworld/ai/bench/tasks/content/storm-koi"
+      },
+      {
+        "id": "storm-relay",
+        "task_dir": "games/openworld/ai/bench/tasks/content/storm-relay"
+      },
+      {
+        "id": "stormglass",
+        "task_dir": "games/openworld/ai/bench/tasks/content/stormglass"
+      },
+      {
+        "id": "summer-haze",
+        "task_dir": "games/openworld/ai/bench/tasks/content/summer-haze"
+      },
+      {
+        "id": "sunken-choir",
+        "task_dir": "games/openworld/ai/bench/tasks/content/sunken-choir"
+      },
+      {
+        "id": "thaw-tea",
+        "task_dir": "games/openworld/ai/bench/tasks/content/thaw-tea"
+      },
+      {
+        "id": "twin-beacons",
+        "task_dir": "games/openworld/ai/bench/tasks/content/twin-beacons"
+      },
+      {
+        "id": "veil-of-mist",
+        "task_dir": "games/openworld/ai/bench/tasks/content/veil-of-mist"
+      },
+      {
+        "id": "village-fair",
+        "task_dir": "games/openworld/ai/bench/tasks/content/village-fair"
+      },
+      {
+        "id": "waystation",
+        "task_dir": "games/openworld/ai/bench/tasks/content/waystation"
+      },
+      {
+        "id": "wet-timber",
+        "task_dir": "games/openworld/ai/bench/tasks/content/wet-timber"
+      },
+      {
+        "id": "winter-camp",
+        "task_dir": "games/openworld/ai/bench/tasks/content/winter-camp"
+      },
+      {
+        "id": "winter-supplies",
+        "task_dir": "games/openworld/ai/bench/tasks/content/winter-supplies"
+      }
+    ]
+  }
+}

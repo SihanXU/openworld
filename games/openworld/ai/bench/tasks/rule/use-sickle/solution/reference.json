@@ -1,0 +1,80 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Cut {target}",
+    "zh": "割{target}"
+  },
+  "doc": "A sickle works what it is used on: a blow with a cut edge.",
+  "host": {
+    "tags": [
+      "tool:sickle"
+    ]
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "any": [
+        {
+          "same": [
+            "actor",
+            "target"
+          ]
+        },
+        {
+          "all": [
+            {
+              "is": {
+                "role": "target",
+                "sel": {
+                  "type": "actor/person"
+                }
+              }
+            },
+            {
+              "not": {
+                "has": {
+                  "role": "actor",
+                  "status": "drawn"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "then": "inherit",
+    "else": {
+      "do": [
+        {
+          "op": "emit",
+          "impulse": "strike",
+          "to": "target",
+          "params": {
+            "power": {
+              "param": "power"
+            },
+            "edge": "cut",
+            "bleed": {
+              "param": "bleed"
+            },
+            "drain": {
+              "param": "drain"
+            },
+            "afflict": {
+              "param": "afflict"
+            },
+            "afflictFor": {
+              "param": "afflictFor"
+            },
+            "ends": {
+              "param": "ends"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

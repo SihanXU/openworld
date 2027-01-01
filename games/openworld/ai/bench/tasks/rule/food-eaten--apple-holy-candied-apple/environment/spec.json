@@ -1,0 +1,278 @@
+{
+ "scenes": [
+  {
+   "tier": "medium",
+   "terrain": [
+    [
+     "grass",
+     "grass",
+     "grass",
+     "path",
+     "path",
+     "grass",
+     "grass"
+    ],
+    [
+     "grass",
+     "tree",
+     "tree",
+     "path",
+     "path",
+     "tree",
+     "pine"
+    ],
+    [
+     "pine",
+     "tree",
+     "tree",
+     "path",
+     "path",
+     "tree",
+     "tree"
+    ],
+    [
+     "tree",
+     "pine",
+     "tree",
+     "path",
+     "path",
+     "path",
+     "tree"
+    ],
+    [
+     "pine",
+     "tree",
+     "tree",
+     "path",
+     "path",
+     "path",
+     "tree"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ],
+    [
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall",
+     "wall"
+    ]
+   ],
+   "entities": [
+    {
+     "key": "actor",
+     "type": "actor/person/player",
+     "x": 3,
+     "y": 3,
+     "statuses": [
+      "hungry",
+      "wet"
+     ],
+     "props": {
+      "hp": 18,
+      "maxHp": 40,
+      "atk": 2,
+      "def": 0,
+      "speed": 2,
+      "hunger": 11,
+      "visited.summit": 1,
+      "visited.hollow": 1,
+      "visited.deadford": 1,
+      "visited.mine": 1,
+      "visited.holy.quarter-6.home-11": 1,
+      "visited.pasture": 1
+     }
+    },
+    {
+     "key": "instrument",
+     "type": "item/food/apple/holy_candied_apple",
+     "x": 3,
+     "y": 3,
+     "heldBy": "actor"
+    },
+    {
+     "key": "source",
+     "type": "actor/creature/undead/zombie",
+     "x": 3,
+     "y": 2,
+     "tags": [
+      "nightborn"
+     ],
+     "statuses": [
+      "wet"
+     ]
+    },
+    {
+     "key": "n1",
+     "type": "actor/creature/undead/zombie",
+     "x": 1,
+     "y": 0,
+     "tags": [
+      "nightborn"
+     ],
+     "statuses": [
+      "wet"
+     ]
+    },
+    {
+     "key": "n2",
+     "type": "fixture/nature/leaves",
+     "x": 6,
+     "y": 0
+    },
+    {
+     "key": "n3",
+     "type": "actor/companion/fairy",
+     "x": 2,
+     "y": 1,
+     "statuses": [
+      "wet"
+     ],
+     "props": {
+      "companion": "player",
+      "hp": 8
+     }
+    }
+   ],
+   "player": "actor",
+   "event": {
+    "kind": "impulse/notify",
+    "params": {
+     "what": "eaten"
+    },
+    "actor": "actor",
+    "instrument": "instrument",
+    "source": "source",
+    "host": "instrument"
+   },
+   "cells": [
+    {
+     "x": 1,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 2,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 5,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 6,
+     "y": 1,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 0,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 1,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 2,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 5,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 6,
+     "y": 2,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 0,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/grass"
+    },
+    {
+     "x": 1,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 2,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 6,
+     "y": 3,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 0,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 1,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 2,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/path"
+    },
+    {
+     "x": 6,
+     "y": 4,
+     "space": "floor",
+     "type": "tile/path"
+    }
+   ],
+   "residents": {
+    "story": {
+     "seen.arrival": true,
+     "seen.hollow_first": 4203,
+     "step.last": "pasture_first",
+     "world.experiments": 28,
+     "seen.dead_ford": 5401,
+     "seen.pasture_first": 9003
+    }
+   }
+  }
+ ],
+ "open": {
+  "rule": "core/notify",
+  "path": []
+ },
+ "heldOut": "food/eaten"
+}

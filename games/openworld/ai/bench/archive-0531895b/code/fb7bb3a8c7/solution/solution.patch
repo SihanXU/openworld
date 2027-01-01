@@ -1,0 +1,2220 @@
+diff --git a/games/openworld/client/src/catalog.ts b/games/openworld/client/src/catalog.ts
+index 5f3413e1..6ddf8c11 100644
+--- a/games/openworld/client/src/catalog.ts
++++ b/games/openworld/client/src/catalog.ts
+@@ -454,6 +454,8 @@ export const CATALOG: Catalog = {
+     // the slender statue (7, 15) is the waypoint's alone: nothing else may look like one
+     'fixture:sacred': { base: t(HOUSE, 5, 15, 2, 2) },
+     'fixture:altar': { base: px(HOUSE, 48, 240, 32, 32, 16, 32) },
++    // the Held Ground's heart: a longsword point down in a mound of earth (tools/src/art/planted-sword.ts)
++    'fixture:planted_sword': { base: px('lsw/Fixtures/PlantedSword.png', 0, 0, 16, 32, 8, 31) },
+     'fixture:statue': { base: t(HOUSE, 5, 15, 2, 2) },
+     'fixture:gravestone': { base: t(ELEM, 4, 2) },
+     // what a person leaves (docs/npc-sandbox.md §2.8): a body is drawn from its look, lying (scene.ts); bones, a skull
+diff --git a/games/openworld/client/src/game.ts b/games/openworld/client/src/game.ts
+index 1a34d041..1d11dd21 100644
+--- a/games/openworld/client/src/game.ts
++++ b/games/openworld/client/src/game.ts
+@@ -35,6 +35,9 @@ import {
+   migrateOverworld,
+   migrateWaypoints,
+   migrateSmithy,
++  migrateHaven,
++  migrateHavenHeart,
++  HAVEN_LAYOUT,
+   SMITHY_LAYOUT,
+   WAYPOINTS_LAYOUT,
+   OVERWORLD_LAYOUT,
+@@ -42,6 +45,7 @@ import {
+   skillsForProfession,
+   stationName,
+   SHOPS,
++  HAVEN_UPGRADES,
+   wildChunkFor,
+ } from '@openworld-game/content'
+ import { CATALOG } from './catalog.ts'
+@@ -91,10 +95,14 @@ export const CLIENT_GAME: ClientGame = {
+       const maps = await Promise.all(['meadow', 'haven'].map(chunk))
+       game.engine.author(() => migrateSmithy(game, maps))
+     }
++    // the Held Ground widens at its heart, no longer by errands
++    if (!w.fact(HAVEN_LAYOUT)) game.engine.author(() => migrateHaven(game))
++    // its heart is the planted sword, not an altar
++    game.engine.author(() => migrateHavenHeart(game))
+   },
+   fresh(game) {
+     const w = game.engine.world
+-    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true)))
++    game.engine.author(() => (w.setFact(FIRSTLIGHT_LAYOUT, true), w.setFact(BOSS_LAYOUT, true), w.setFact(COMPANION_LAYOUT, true), w.setFact(OVERWORLD_LAYOUT, true), w.setFact(WAYPOINTS_LAYOUT, true), w.setFact(SMITHY_LAYOUT, true), w.setFact(HAVEN_LAYOUT, true)))
+   },
+   summon(kit, at, id) {
+     const body = createBoss(kit, at, id)
+@@ -109,6 +117,8 @@ export const CLIENT_GAME: ClientGame = {
+     ],
+   },
+   items: { forms: FORM_BY_ID, materials: MATERIALS, relics: RELICS, coin: COIN },
++  // the Held Ground's growing (its steward's panel: the land, its grounds, its buildings, the stock; haven.ts)
++  homestead: { title: { en: 'The Held Ground', zh: '誓守之地 · 领地经营' }, steward: 'npc.alberic', size: 'haven.size', stock: 'haven.stock.', upgrades: HAVEN_UPGRADES },
+   crafting: { recipes: RECIPES, stationName, placements: PLACEMENTS, buildings: BUILDINGS, shops: SHOPS },
+   skills: {
+     all: SKILLS,
+diff --git a/games/openworld/content/src/haven.ts b/games/openworld/content/src/haven.ts
+index 003b0250..2309e3f9 100644
+--- a/games/openworld/content/src/haven.ts
++++ b/games/openworld/content/src/haven.ts
+@@ -1,13 +1,17 @@
+ // The Held Ground (誓守之地, docs/chapter-1.md §12): the White Knight's kingdom, kept in a single thorn. Felled, freed of
+ // the crown, Alberic keeps his vow another way — "I will hold until I am relieved": he gives the one who relieved him the
+ // Oath-Thorn, and holds for them a place they carry. Used on oneself it takes one there and back. It is the player's camp:
+-// build a home, farm, keep animals. At first a small field ringed in mist; Alberic, its steward, widens it for what is
+-// brought him (his errands, quests/side.ts): each widening sets the story's `haven.size`, and the banks of mist of that ring lift
+-// by themselves (each looks now and then whether the ground has grown past it).
++// build a home, farm, keep animals. Alberic, its steward, grows it three ways (his talk's "The Held Ground…", the haven
++// panel): the LAND (rings of mist lifted: the story's `haven.size`), new GROUNDS (places of their own beyond a way he
++// opens: a quarry, a timberland, a lake, hot springs — `haven.zone.<id>`), and BUILDINGS (a plot staked out at the
++// heart that becomes a workshop, a storehouse… — `haven.build.<id>`). What each asks is handed to him into the
++// ground's stock (`haven.stock.<type>`, kept on him, copied to the story for the panel); built, it is taken from there.
+ 
+-import type { Rule, Text } from '@openworld/engine'
++import type { Cond, Effect, Rule, Text, Tree } from '@openworld/engine'
+ 
+ const L = (en: string, zh: string): Text => ({ en, zh })
++/** Words in both languages, kept as such (to be quoted into others). */
++const W = (en: string, zh: string) => ({ en, zh })
+ 
+ /** The Held Ground's map and its places. */
+ export const HAVEN = {
+@@ -21,6 +25,157 @@ export const HAVEN = {
+   rings: [8.5, 12.5, 16.5] as const,
+ } as const
+ 
++/** One way the Held Ground grows. */
++export interface HavenUpgrade {
++  id: string
++  track: 'land' | 'zone' | 'building'
++  name: Text
++  /** What it opens or gives. */
++  unlocks: Text[]
++  needs: { type: string; count: number; text: Text }[]
++  /** The land it needs first (haven.size at least). */
++  land: number
++  /** The fact it sets, and to what. */
++  fact: string
++  value: number
++  coins: number
++  /** What Alberic says as it is done. */
++  done: { en: string; zh: string }
++  /** A ground: its map, and where one comes into it. */
++  map?: string
++  at?: [number, number]
++  /** A building: the plot staked out for it at the heart, and what it becomes. */
++  plot?: [number, number]
++  becomes?: string
++  /** A status it is built with (the hearth lit, the storehouse open). */
++  status?: string
++}
++
++const n = (type: string, count: number, en: string, zh: string) => ({ type, count, text: L(en, zh) })
++const LOG = 'item/material/log'
++const STONE = 'item/material/stone'
++const PLANK = 'item/material/plank'
++
++export const HAVEN_UPGRADES: HavenUpgrade[] = [
++  // the land: the rings of mist, one after another
++  { id: 'land1', track: 'land', name: L('The Grove', '林地'), land: 0, fact: 'haven.size', value: 1, coins: 20,
++    unlocks: [L('The first ring of mist lifts', '第一圈迷雾散去'), L('A grove of young trees, loose stone', '一片小树林和散落的石块'), L('Room to build round the sword', '长剑周围更多空地')],
++    needs: [n(LOG, 10, 'Logs', '木头'), n(STONE, 10, 'Stones', '石块')],
++    done: W('There. Do you see how far it goes now? A knight is only as wide as what he holds.', '好了。看见它现在延伸到多远了吗？一个骑士的分量，就是他守住的那片土地。') },
++  { id: 'land2', track: 'land', name: L('The Meadow', '草甸'), land: 1, fact: 'haven.size', value: 2, coins: 40,
++    unlocks: [L('The second ring of mist lifts', '第二圈迷雾散去'), L('A flowering meadow and water', '开花的草甸和水边'), L('Ground enough for a hall', '足够盖厅堂的土地')],
++    needs: [n(PLANK, 20, 'Planks', '木板'), n('item/material/iron_ore', 5, 'Iron ore', '铁矿石')],
++    done: W('More ground. I remember fields like this, once. Whose they were, I do not.', '又多了一片地。我记得从前也有过这样的田野。是谁的，我想不起来了。') },
++  { id: 'land3', track: 'land', name: L('The Old Bounds', '古老界石'), land: 2, fact: 'haven.size', value: 3, coins: 60,
++    unlocks: [L('The last ring of mist lifts', '最后一圈迷雾散去'), L('The old boundary stones, iron in the rock', '古老界石，岩石里的铁矿脉'), L('The whole of the ground', '整片土地')],
++    needs: [n(PLANK, 30, 'Planks', '木板'), n(STONE, 30, 'Stones', '石块'), n('item/material/gold_ore', 3, 'Gold ore', '金矿石')],
++    done: W('That is all the ground there is. ...It is more than I held before. And nobody kneels here.', '这就是全部的土地了。……比我从前守的还要多。而且在这里，没有人下跪。') },
++  // new grounds: places of their own, each with what its ground is good for
++  { id: 'quarry', track: 'zone', name: L('The Quarry', '采石场'), land: 1, fact: 'haven.zone.quarry', value: 1, coins: 0, map: 'haven.quarry', at: [16, 18],
++    unlocks: [L('Boulders to break for stone', '可以凿开的巨石'), L('Iron and coal veins, and one of gold', '铁矿脉、煤矿脉和一处金矿脉'), L('Stone underfoot that comes back', '地上会重新冒出石块')],
++    needs: [n(PLANK, 15, 'Planks', '木板'), n(STONE, 10, 'Stones', '石块')],
++    done: W('There was a quarry under the mist. Every kingdom has one; it is where its walls come from.', '迷雾底下原来有个采石场。每个王国都有一个；城墙就是从那里来的。') },
++  { id: 'timber', track: 'zone', name: L('The Timberland', '林场'), land: 1, fact: 'haven.zone.timber', value: 1, coins: 0, map: 'haven.timber', at: [16, 18],
++    unlocks: [L('Dense woods to fell, that grow back', '能砍、也会长回来的密林'), L('Mushrooms and berries under the trees', '树下的蘑菇和浆果'), L('Sticks and grass on the ground', '地上的树枝和干草')],
++    needs: [n(LOG, 15, 'Logs', '木头'), n(STONE, 5, 'Stones', '石块')],
++    done: W('Trees. Old ones. They were here before the crown, and they will be here after me.', '树。老树。荆棘冠出现之前它们就在这儿，我走了以后它们也还在。') },
++  { id: 'lake', track: 'zone', name: L('The Lakeside', '湖畔'), land: 2, fact: 'haven.zone.lake', value: 1, coins: 0, map: 'haven.lake', at: [16, 18],
++    unlocks: [L('A deep lake with pike, eels and carp', '一片深湖，有狗鱼、鳗鱼和鲤鱼'), L('Reeds and sand along the shore', '岸边的芦苇和沙滩'), L('Water for the fields', '浇地的水')],
++    needs: [n(STONE, 20, 'Stones', '石块'), n(PLANK, 10, 'Planks', '木板')],
++    done: W('Listen. Water. I had forgotten the sound of it with nobody kneeling beside it.', '听。是水声。没有人跪在它旁边时的水声，我都忘了。') },
++  { id: 'springs', track: 'zone', name: L('The Hot Springs', '温泉谷'), land: 3, fact: 'haven.zone.springs', value: 1, coins: 0, map: 'haven.springs', at: [16, 18],
++    unlocks: [L('Warm springs that mend whoever soaks in them', '泡进去就能疗伤的温泉'), L('Herbs and frostcap on the slopes', '山坡上的草药和霜盖菇'), L('A quiet place at the edge of the ground', '领地边缘一处安静的地方')],
++    needs: [n(STONE, 25, 'Stones', '石块'), n('item/material/iron_ingot', 2, 'Iron ingots', '铁锭')],
++    done: W('Warm water out of cold rock. Sit in it a while. I will keep watch.', '冷石头里流出来的暖水。去泡一会儿吧。我来守着。') },
++  // buildings: a plot staked out at the heart, built into what the ground needs
++  { id: 'workshop', track: 'building', name: L('Workshop', '工坊'), land: 0, fact: 'haven.build.workshop', value: 1, coins: 0, plot: [18, 18], becomes: 'fixture/craft/workbench',
++    unlocks: [L('A workbench: what is made at one is made here', '一张工作台：需要工作台的东西都能在这里做')],
++    needs: [n(LOG, 8, 'Logs', '木头'), n(STONE, 4, 'Stones', '石块')],
++    done: W('A bench, and room to work at it. Make what you need; I will not ask what it is for.', '一张工作台，还有干活的地方。需要什么就做什么；我不会问做来干什么。') },
++  { id: 'kitchen', track: 'building', name: L('Kitchen Hearth', '厨房灶台'), land: 0, fact: 'haven.build.kitchen', value: 1, coins: 0, plot: [22, 25], becomes: 'fixture/light/campfire', status: 'lit',
++    unlocks: [L('A hearth that is always lit: cook what you catch and grow', '一直燃着的灶台：做你钓到、种出的东西')],
++    needs: [n(STONE, 10, 'Stones', '石块'), n(LOG, 4, 'Logs', '木头')],
++    done: W('A fire that stays lit. Eat. A steward who lets his lord starve is no steward.', '一堆不会灭的火。吃点东西吧。让主人挨饿的管家，算不上管家。') },
++  { id: 'storehouse', track: 'building', name: L('Storehouse', '储物棚'), land: 1, fact: 'haven.build.storehouse', value: 1, coins: 0, plot: [24, 25], becomes: 'fixture/container/storehouse', status: 'open',
++    unlocks: [L('A storehouse of forty places for what you keep', '一个四十格的储物棚，放你攒下的东西')],
++    needs: [n(PLANK, 12, 'Planks', '木板'), n(LOG, 6, 'Logs', '木头')],
++    done: W('Walls and a roof for what you keep. Nothing in it will be taken; I sleep lightly.', '给你的东西搭了墙和顶。里面的东西不会丢；我睡得很浅。') },
++  { id: 'loom', track: 'building', name: L('Weaving Shed', '织坊'), land: 1, fact: 'haven.build.loom', value: 1, coins: 0, plot: [26, 25], becomes: 'fixture/craft/loom',
++    unlocks: [L('A loom for cloth', '一架织布机')],
++    needs: [n(PLANK, 8, 'Planks', '木板'), n('item/material/stick', 6, 'Sticks', '树枝')],
++    done: W('A loom. Someone used to weave the order\'s banners. I do not remember who. It does not matter now.', '一架织布机。从前有人给骑士团织旗帜。我记不得是谁了。现在也不要紧了。') },
++  { id: 'apothecary', track: 'building', name: L('Apothecary', '药房'), land: 2, fact: 'haven.build.apothecary', value: 1, coins: 0, plot: [18, 16], becomes: 'fixture/craft/cauldron',
++    unlocks: [L('A cauldron for brewing', '一口熬药的坩埚')],
++    needs: [n(STONE, 8, 'Stones', '石块'), n('item/material/herb', 6, 'Herbs', '草药')],
++    done: W('A pot for remedies. I have been wounded enough times to know which ones work.', '一口熬药的锅。我受过的伤够多，知道哪些药管用。') },
++]
++
++/** Every kind of thing an upgrade asks for: what the steward takes into the ground's stock. */
++export const HAVEN_MATERIALS = [...new Set(HAVEN_UPGRADES.flatMap((u) => u.needs.map((x) => x.type)))]
++/** The ground's stock of one thing (on the steward; the story keeps a copy under `haven.` for the panel). */
++export const stockKey = (type: string) => `haven.stock.${type}`
++/** The steward of the Held Ground (his talk's "The Held Ground…"). */
++export const HAVEN_STEWARD = { type: 'actor/person/steward', tag: 'haven-steward' } as const
++
++const STEWARD = { type: HAVEN_STEWARD.type, tags: [HAVEN_STEWARD.tag] }
++const param = (key: string, value: string): Cond => ({ param: { key, cmp: value } })
++const storyAtLeast = (key: string, v: number): Cond => ({ prop: { role: 'story', key, cmp: { gte: v }, default: 0 } })
++const hostAtLeast = (key: string, v: number): Cond => ({ prop: { role: 'host', key, cmp: { gte: v }, default: 0 } })
++const logLine = (en: string, zh: string): Effect => ({ op: 'log', text: L(en, zh) })
++/** The story keeps a copy of a count the steward keeps (for the panel). */
++const copy = (key: string): Effect => ({ op: 'emit', impulse: 'notify', to: 'story', params: { what: 'facts', [`fact.${key}`]: { prop: key, of: 'host' } } })
++
++/** Something handed to the steward: what an upgrade asks for goes into the ground's stock (the thing itself is used up). */
++const HANDED: Tree = HAVEN_MATERIALS.reduceRight<Tree>(
++  (rest, type) => ({
++    if: { is: { role: 'item', sel: { type } } },
++    then: {
++      do: [
++        { op: 'addProp', key: stockKey(type), delta: 1 },
++        copy(stockKey(type)),
++        { op: 'emit', impulse: 'notify', to: 'item', params: { what: 'consumed' } },
++      ],
++      label: L('Hand {instrument} to the ground\'s stock', '把{instrument}放进领地库存'),
++    },
++    else: rest,
++  }),
++  'inherit',
++)
++
++/** An upgrade asked for: built if its land is reached, it is not built yet, and the stock holds all it asks. */
++const BUILD: Tree = HAVEN_UPGRADES.reduceRight<Tree>((rest, u) => {
++  const ready: Cond = {
++    all: [
++      storyAtLeast('haven.size', u.land),
++      { not: storyAtLeast(u.fact, u.value) },
++      // the land's rings one after another
++      ...(u.track === 'land' ? [{ prop: { role: 'story', key: 'haven.size', cmp: u.value - 1, default: 0 } } as Cond] : []),
++      ...u.needs.map((x) => hostAtLeast(stockKey(x.type), x.count)),
++    ],
++  }
++  const build: Effect[] = [
++    ...u.needs.flatMap((x): Effect[] => [{ op: 'addProp', key: stockKey(x.type), delta: -x.count }, copy(stockKey(x.type))]),
++    { op: 'emit', impulse: 'notify', to: 'story', params: { what: 'facts', [`fact.${u.fact}`]: u.value } },
++    ...(u.coins ? [{ op: 'spawn', type: 'item/misc/thornmark', at: 'actor', into: 'contents', count: u.coins } as Effect] : []),
++    { op: 'say', text: L(u.done.en, u.done.zh) },
++  ]
++  return {
++    if: param('choice', `build:${u.id}`),
++    then: { if: ready, then: { do: build }, else: { do: [logLine('Not yet: the stock does not hold all of it, or the ground is not ready for it.', '还不行：库存的材料不够，或者领地还没到这一步。')] } },
++    else: rest,
++  }
++}, 'inherit')
++
++/** A ground opened, gone to: the steward sends one there (and a way at its edge leads back). */
++const GO: Tree = HAVEN_UPGRADES.filter((u) => u.map).reduceRight<Tree>(
++  (rest, u) => ({
++    if: param('choice', `go:${u.id}`),
++    then: { if: storyAtLeast(u.fact, u.value), then: { do: [{ op: 'emit', impulse: 'push', to: 'actor', params: { map: u.map!, x: u.at![0], y: u.at![1] } }] }, else: { do: [logLine('That ground is still under the mist.', '那片地方还在迷雾里。')] } },
++    else: rest,
++  }),
++  'inherit',
++)
++
+ const story = (r: Omit<Rule, 'source'>): Rule => ({ ...r, source: { origin: 'base', note: 'story' } })
+ 
+ export const HAVEN_RULES: Rule[] = [
+@@ -40,6 +195,38 @@ export const HAVEN_RULES: Rule[] = [
+       else: 'inherit',
+     },
+   }),
++  story({
++    id: 'haven/steward',
++    label: L('The Held Ground…', '领地扩建……'),
++    doc: 'The steward spoken to about the ground (his talk\'s "The Held Ground…"): its panel (the land, its grounds, its buildings, the stock); asked to build one (choice build:<id>), he builds it from the stock if the land is ready for it and the stock holds all it asks; asked to go to a ground (choice go:<id>), he sends one there once it is opened.',
++    host: STEWARD,
++    on: 'impulse/handle',
++    tree: { if: param('say', 'haven'), then: { if: { param: { key: 'choice', cmp: { ne: '' } } }, then: { if: { any: [...HAVEN_UPGRADES.map((u) => param('choice', `build:${u.id}`))] }, then: BUILD, else: GO }, else: { do: [{ op: 'panel', panel: 'haven' }] } }, else: 'inherit' },
++  }),
++  story({
++    id: 'haven/stock',
++    doc: 'Something handed to the steward that an upgrade of the ground asks for: it goes into the ground\'s stock (his count, the story\'s copy); anything else is a gift as to anyone.',
++    host: STEWARD,
++    on: 'impulse/offered',
++    tree: { if: { none: 'item' }, then: 'inherit', else: HANDED },
++  }),
++  story({
++    id: 'haven/consumed',
++    doc: 'A thing told it is used up (handed into the Held Ground\'s stock): it is gone.',
++    host: { type: 'item' },
++    on: 'impulse/notify',
++    tree: { if: param('what', 'consumed'), then: { do: [{ op: 'destroy' }] }, else: 'inherit' },
++  }),
++  // a building's plot at the heart: once built, it is what it was staked out for
++  ...HAVEN_UPGRADES.filter((u) => u.plot).map((u) =>
++    story({
++      id: `haven/plot-${u.id}`,
++      doc: `The plot staked out for the ${u.id}: once the steward has built it (${u.fact}), it becomes ${u.becomes}${u.status ? ` (${u.status})` : ''}.`,
++      host: { type: `fixture/build/plot/${u.id}` },
++      on: 'time/period',
++      tree: { if: storyAtLeast(u.fact, u.value), then: { do: [{ op: 'transform', into: u.becomes! }, ...(u.status ? [{ op: 'addStatus', status: u.status } as Effect] : []), { op: 'vfx', fx: 'sparkle' }] }, else: { do: [] } },
++    }),
++  ),
+   story({
+     id: 'haven/mist-lifts',
+     doc: 'A bank of mist at the Held Ground\'s edge looks now and then (its period) whether the ground has grown past it: when the story\'s haven.size reaches its ring, it lifts.',
+diff --git a/games/openworld/content/src/index.ts b/games/openworld/content/src/index.ts
+index 56ae0f0c..80431495 100644
+--- a/games/openworld/content/src/index.ts
++++ b/games/openworld/content/src/index.ts
+@@ -17,7 +17,9 @@ export * from './migrateCompanion.ts'
+ export * from './migrateOverworld.ts'
+ export * from './migrateWaypoints.ts'
+ export * from './migrateSmithy.ts'
++export * from './migrateHaven.ts'
+ export * from './village.ts'
++export * from './sets.ts'
+ export * from './boons.ts'
+ export * from './chapter1.ts'
+ export * from './wild.ts'
+diff --git a/games/openworld/content/src/items.ts b/games/openworld/content/src/items.ts
+index 1707192f..9ebe5547 100644
+--- a/games/openworld/content/src/items.ts
++++ b/games/openworld/content/src/items.ts
+@@ -183,6 +183,13 @@ export const FORMS: Form[] = [
+   // a hood drawn up hides the face: who sees a deed done under it remembers only the hood (docs/npc-sandbox.md §2.3)
+   W('item/clothing/hood', 'Hood', '兜帽', 'item:cloak', { tags: ['wearable'], props: { slot: 'head', look: 'hat.hood' }, materials: ['cloth', 'leather'], where: { shop: 0.5, home: 0.5 } }),
+   W('item/clothing/boots', 'Boots', '靴子', 'item:boots', { tags: ['wearable'], props: { slot: 'feet' }, materials: ['leather', 'cloth'], where: { home: 2, shop: 1 } }),
++  // what the four sets need beyond the old forms (sets.ts): a light body for those who move, a robe, and an off hand
++  // for each profession that had none (the warrior's is the shield)
++  W('item/armor/jerkin', 'Jerkin', '皮甲', 'item:armor', { tags: ['wearable'], props: { def: 2, slot: 'body' }, materials: ['leather'], where: {} }),
++  W('item/clothing/robe', 'Robe', '法袍', 'item:cloak', { tags: ['wearable'], props: { def: 1, slot: 'body' }, materials: ['cloth', 'silk'], where: {} }),
++  W('item/armor/parrying_dagger', 'Parrying Dagger', '格挡短刃', 'item:dagger', { tags: ['wearable', 'profession:assassin'], props: { def: 1, dodge: 0.03, slot: 'arm' }, materials: ['iron', 'steel'], where: {} }),
++  W('item/armor/quiver', 'Quiver', '箭袋', 'item:bow', { tags: ['wearable', 'profession:ranger'], props: { critChance: 0.03, slot: 'arm' }, materials: ['leather'], where: {} }),
++  W('item/armor/tome', 'Tome', '法典', 'item:book', { tags: ['wearable', 'profession:mage', 'paper'], props: { cdr: 0.05, slot: 'arm' }, materials: ['leather'], where: {} }),
+   W('item/clothing/gloves', 'Gloves', '手套', 'item:gloves', { tags: ['wearable'], props: { slot: 'hands' }, materials: ['leather', 'cloth', 'silk'], where: { home: 1, shop: 1, smithy: 1 } }),
+   // tools
+   W('item/tool/pickaxe', 'Pickaxe', '镐', 'item:pickaxe', { tags: ['tool:pickaxe'], props: { power: 3 }, materials: TOOL_METALS, where: { smithy: 2, dungeon: 1, farm: 0.5 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 2 }, { type: 'item/material/grass', count: 1 }], station: 'hands' }),
+@@ -261,8 +268,8 @@ export const FORMS: Form[] = [
+   W('item/material/frostcap', 'Frostcap', '霜盖菇', 'item:mushroom_blue', { tags: ['fungus', 'icy', 'reagent'], where: { wild: 0.8, dungeon: 0.5 } }),
+   W('item/material/feather', 'Feather', '羽毛', 'item:feather', { tags: ['lightweight', 'flammable'], where: { wild: 1, farm: 1 } }),
+   W('item/material/bone', 'Bone', '骨头', 'item:bone', { tags: ['bone'], where: { dungeon: 3, wild: 0.5 } }),
+-  W('item/material/cloth', 'Bolt of Cloth', '布匹', 'item:cloth', { tags: ['cloth', 'flammable'], where: { shop: 2, home: 0.5 } }),
+-  W('item/material/leather', 'Leather Hide', '皮革', 'item:leather', { tags: ['leather', 'flammable'], where: { shop: 1, farm: 0.5 } }),
++  W('item/material/cloth', 'Bolt of Cloth', '布匹', 'item:cloth', { tags: ['cloth', 'flammable'], props: { material: 'cloth' }, where: { shop: 2, home: 0.5 } }),
++  W('item/material/leather', 'Leather Hide', '皮革', 'item:leather', { tags: ['leather', 'flammable'], props: { material: 'leather' }, where: { shop: 1, farm: 0.5 } }),
+   W('item/material/wool', 'Wool', '羊毛', 'item:wool', { tags: ['cloth', 'flammable', 'soft'], where: { farm: 1.5 } }),
+   W('item/material/wax', 'Wax', '蜂蜡', 'item:wax', { tags: ['wax', 'flammable'], where: { temple: 1, farm: 0.5 } }),
+   W('item/material/salt', 'Salt', '盐', 'item:salt', { tags: ['mineral'], where: { inn: 1, shop: 1 } }),
+@@ -404,43 +411,170 @@ export const FORM_BY_ID: Record<string, Form> = Object.fromEntries(FORMS.map((f)
+ 
+ /** What a kind of thing is worth before its material and quality (the longest prefix that names it). */
+ const VALUES: [string, number][] = [
++  // What a kind of thing is worth (2026-10-11): a day's work is a few dozen Thornmarks (a villager's purse, a quest's
++  // reward); a merchant sells at the worth and a quarter, buys at half (social.ts). What the Held Ground's stall buys
++  // back is worth twice what it pays (so it pays what any merchant would), and what it sells is worth what it asks
++  // less the merchant's quarter. Material and quality multiply it (iron 1, wood 0.6, steel 1.6, gold 5).
+   ['item/relic', 400],
+   ['item/valuable/crown', 120],
++  ['item/valuable/ancient_ring_shard', 60],
++  ['item/valuable/goblet', 35],
++  ['item/valuable/band', 30],
+   ['item/valuable/coin_pouch', 20],
++  ['item/valuable/scallop', 15],
+   ['item/valuable', 40],
++  ['item/gem', 50],
++  // arms: a day's dagger, a week's sword, a smith's month in a warhammer
++  ['item/weapon/magic/staff', 50],
++  ['item/weapon/magic/wand', 40],
+   ['item/weapon/magic', 45],
+   ['item/weapon/ranged', 35],
+-  ['item/weapon/polearm', 35],
++  ['item/weapon/polearm/halberd', 50],
++  ['item/weapon/polearm', 30],
+   ['item/weapon/blade/dagger', 20],
+-  ['item/weapon/blade/axe', 15],
++  ['item/weapon/blade/axe', 18],
++  ['item/weapon/blade/scimitar', 40],
++  ['item/weapon/blade', 40],
++  ['item/weapon/blunt/club', 8],
++  ['item/weapon/blunt/warhammer', 55],
++  ['item/weapon/blunt', 35],
+   ['item/weapon', 30],
++  ['item/armor/breastplate', 60],
++  ['item/armor/jerkin', 30],
++  ['item/armor/tome', 30],
++  ['item/armor/parrying_dagger', 20],
++  ['item/armor/quiver', 15],
++  ['item/armor/pauldrons', 35],
++  ['item/armor/helmet', 30],
+   ['item/armor/shield', 25],
+   ['item/armor', 35],
++  ['item/clothing/robe', 25],
++  ['item/clothing/cloak', 18],
++  ['item/clothing/boots', 12],
++  ['item/clothing/hood', 10],
++  ['item/clothing/gloves', 8],
++  ['item/clothing/hat', 8],
++  ['item/clothing/belt', 6],
+   ['item/clothing', 10],
++  // tools: what a trade needs, priced as the stall and the store price them
++  ['item/tool/fishing_rod', 20],
++  ['item/tool/smith_hammer', 20],
++  ['item/tool/pickaxe', 18],
++  ['item/tool/shovel', 12],
++  ['item/tool/hoe', 12],
++  ['item/tool/sickle', 10],
++  ['item/tool/knife', 8],
+   ['item/tool/lockpick', 8],
+-  ['item/tool/rope', 4],
++  ['item/tool/rope', 6],
++  ['item/tool/broom', 4],
+   ['item/tool/flint', 3],
+   ['item/tool', 12],
+-  ['item/light', 6],
+-  ['item/vessel', 4],
+-  ['item/potion/mystery', 15],
+-  ['item/potion', 25],
+-  ['item/food/fish', 6],
+-  ['item/food/meat', 5],
+-  ['item/food/bread', 4],
+-  ['item/food', 3],
++  ['item/light/lantern', 20],
++  ['item/light/torch', 3],
++  ['item/light/candle', 2],
++  ['item/light', 5],
++  ['item/vessel/flask/holy_water', 25],
++  ['item/vessel/bucket/milk', 24],
++  ['item/vessel/bucket/oil', 15],
++  ['item/vessel/bucket', 6],
++  ['item/vessel/flask/oil', 6],
++  ['item/vessel/flask', 2],
++  ['item/vessel/waterskin', 4],
++  ['item/vessel/pot', 8],
++  ['item/vessel', 2],
++  ['item/potion/fire_resist', 25],
++  ['item/potion/healing', 20],
++  ['item/potion/antidote', 15],
++  ['item/potion/mystery', 12],
++  ['item/potion', 20],
++  // food: what the stall pays, twice; cooked dearer than raw
++  ['item/food/fish/dawnscale', 160],
++  ['item/food/fish/carp', 60],
++  ['item/food/fish/catfish', 40],
++  ['item/food/fish/eel', 36],
++  ['item/food/fish/pike', 32],
++  ['item/food/fish/perch', 16],
++  ['item/food/fish/sunfish', 12],
++  ['item/food/fish/cooked', 16],
++  ['item/food/fish', 12],
++  ['item/food/meat/cooked', 14],
++  ['item/food/meat', 10],
++  ['item/food/chicken/cooked', 12],
++  ['item/food/chicken', 8],
++  ['item/food/egg/boiled', 10],
++  ['item/food/egg', 8],
++  ['item/food/mushroom/roasted', 6],
++  ['item/food/mushroom', 4],
++  ['item/food/cheese', 28],
++  ['item/food/honey', 20],
++  ['item/food/wine', 18],
++  ['item/food/pie', 16],
++  ['item/food/bread', 6],
++  ['item/food/ale', 5],
++  ['item/food/apple', 3],
++  ['item/food/berries', 2],
++  ['item/food/melon', 44],
++  ['item/food/cauliflower', 36],
++  ['item/food/pumpkin', 28],
++  ['item/food/tomato', 12],
++  ['item/food/potato', 12],
++  ['item/food/strawberry', 12],
++  ['item/food/eggplant', 12],
++  ['item/food/carrot', 10],
++  ['item/food/radish', 10],
++  ['item/food/corn', 10],
++  ['item/food/turnip', 8],
++  ['item/food/parsnip', 8],
++  ['item/food/pepper', 8],
++  ['item/food/blueberry', 6],
++  ['item/food', 4],
++  // materials: ore smelts into a bar worth more than its ore and coal
++  ['item/material/steel_bar', 25],
+   ['item/material/iron_ingot', 15],
+   ['item/material/gold_ingot', 15],
+-  ['item/material/steel_bar', 25],
+-  ['item/material/iron_ore', 6],
+-  ['item/material/gold_ore', 20],
++  ['item/material/gold_ore', 24],
++  ['item/material/iron_ore', 8],
++  ['item/material/leather', 16],
++  ['item/material/cloth', 6],
++  ['item/material/fireweed', 6],
++  ['item/material/frostcap', 6],
++  ['item/material/herb', 6],
++  ['item/material/wheat', 6],
++  ['item/material/wool', 4],
++  ['item/material/wax', 4],
++  ['item/material/coal', 4],
++  ['item/material/fertilizer', 3],
++  ['item/material/salt', 3],
+   ['item/material/plank', 3],
+-  ['item/material', 2],
++  ['item/material/bone', 2],
++  ['item/material/feather', 2],
++  ['item/material/log', 2],
++  ['item/material', 1],
++  ['item/seed/acorn', 3],
+   ['item/seed', 1],
+   ['item/document/skillbook', 60],
+-  ['item/document', 8],
++  ['item/document/almanac', 30],
++  ['item/document/map', 20],
++  ['item/document/book', 10],
++  ['item/document/scroll', 10],
++  ['item/document', 1],
++  ['item/key', 5],
++  ['item/misc/crate_calf', 96],
++  ['item/misc/crate_hen', 32],
++  ['item/misc/lute', 40],
++  ['item/misc/bomb', 20],
++  ['item/misc/flute', 15],
++  ['item/misc/mirror', 15],
++  ['item/misc/firework', 10],
++  ['item/misc/bell', 8],
++  ['item/misc/doll', 6],
++  ['item/misc/ink', 4],
++  ['item/misc/feather_quill', 4],
++  ['item/misc/dice', 3],
++  ['item/misc/soap', 3],
++  ['item/misc/old_boot', 2],
++  ['item/misc/bait', 1],
+   ['item/misc/thornmark', 1],
+-  ['item/misc/old_boot', 1],
+   ['item/misc', 5],
+ ]
+ export function baseValue(type: string): number {
+diff --git a/games/openworld/content/src/life.ts b/games/openworld/content/src/life.ts
+index e6e7103d..a49cc5ab 100644
+--- a/games/openworld/content/src/life.ts
++++ b/games/openworld/content/src/life.ts
+@@ -93,6 +93,8 @@ export const LIFE_RECIPES: Recipe[] = [
+   // the smith's own stations, raised at home (Forge Builder)
+   { id: 'smith/forge', name: L("Smith's Forge", '铁匠炉'), sprite: 'fixture:forge', needs: needs([M.stone, 8], [M.coal, 2]), make: { type: 'fixture/craft/forge/smith', name: L("Smith's Forge", '铁匠炉') }, station: 'hands', skill: 'forge-builder' },
+   { id: 'smith/anvil', name: L("Smith's Anvil", '铁匠砧'), sprite: 'fixture:anvil', needs: needs([INGOTS.iron, 3]), make: { type: 'fixture/craft/anvil/smith', name: L("Smith's Anvil", '铁匠砧') }, station: 'forge', skill: 'forge-builder' },
++  // cloth woven at a loom from grass fibre (the village weaver's, the Held Ground's weaving shed)
++  { id: 'weave/cloth', name: formName('item/material/cloth'), sprite: sprite('item/material/cloth'), needs: needs(['item/material/grass', 4]), make: { type: 'item/material/cloth' }, station: 'loom' },
+   // leather gear (Leatherworker)
+   leather('item/clothing/gloves', 1),
+   leather('item/clothing/boots', 2),
+diff --git a/games/openworld/content/src/migrateHaven.ts b/games/openworld/content/src/migrateHaven.ts
+new file mode 100644
+index 00000000..360ab010
+--- /dev/null
++++ b/games/openworld/content/src/migrateHaven.ts
+@@ -0,0 +1,29 @@
++// Authored-content migration for the Held Ground's widenings (2026-10-11): they were Alberic's errands (quests haven1–3)
++// and are the planted sword's own now, its materials laid at it in its panel (haven.ts). An older save's widening
++// errands go — how far the ground goes (`haven.size`) stays, and what was carried toward one is still carried. It is
++// the author's, run on loading (the caller holds the author's hand: `engine.author`), never game code.
++import type { Game } from '@openworld/engine'
++
++/** Saves marked with it widen the Held Ground at its heart. */
++export const HAVEN_LAYOUT = 'content.haven-heart-v1'
++const ERRANDS = ['haven1', 'haven2', 'haven3']
++
++/** The heart was drawn as an altar; it is the planted sword it always was. */
++export function migrateHavenHeart(game: Game): void {
++  const heart = game.engine.world.get('haven.heart')
++  if (heart?.type === 'fixture/sacred/altar') game.engine.world.transform(heart, 'fixture/sacred/sword')
++}
++
++export function migrateHaven(game: Game): void {
++  const w = game.engine.world
++  if (w.fact(HAVEN_LAYOUT)) return
++  for (const q of ERRANDS) {
++    const e = w.get(`quest.${q}`)
++    if (e) w.destroy(e)
++    // the story's record of them (q.<id>, q.<id>.by …)
++    const story = w.story
++    if (story?.props) for (const k of Object.keys(story.props)) if (k === `q.${q}` || k.startsWith(`q.${q}.`)) w.setProp(story, k, undefined)
++    if (w.player.props?.track === `quest.${q}`) w.setProp(w.player, 'track', undefined)
++  }
++  w.setFact(HAVEN_LAYOUT, true)
++}
+diff --git a/games/openworld/content/src/ontology.ts b/games/openworld/content/src/ontology.ts
+index 40ad777c..e73f97dc 100644
+--- a/games/openworld/content/src/ontology.ts
++++ b/games/openworld/content/src/ontology.ts
+@@ -7,6 +7,7 @@ import { HUNGER_EFFECT_EVERY, HUNGER_EVERY, HUNGRY_BELOW, HUNGRY_PACE } from '@o
+ import '@openworld/modules'
+ import { LOOK_TABLE } from './looks.ts'
+ import { ELEMENT_NAMES, MATERIALS, MATERIAL_DEFS, QUALITIES, QUALITY_DEFS, itemTypes } from './items.ts'
++import { GEAR_SETS } from './sets.ts'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ import { BOSSES, BOSS_STATUSES, BOSS_TYPES } from './bosses.ts'
+ import { SKILL_PROFESSIONS } from './skills.ts'
+@@ -416,6 +417,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/container/crate', 'crate', '板条箱', ['wooden', 'flammable', 'breakable'], { solid: true, props: { capacity: 6, material: 'wood', maxHp: 1, hp: 1 }, makeup: [{ type: 'item/material/plank', count: 2 }] }),
+   F('fixture/container/pot', 'clay pot', '陶罐', ['clay', 'fragile', 'breakable'], { solid: true, props: { capacity: 2, material: 'clay', maxHp: 1, hp: 1 } }),
+   F('fixture/container/wardrobe', 'wardrobe', '衣柜', ['wooden', 'flammable'], { solid: true, props: { capacity: 12, material: 'wood', maxHp: 10, hp: 10 }, makeup: [{ type: 'item/material/plank', count: 4 }] }),
++  // the Held Ground's storehouse (built by its steward): forty places
++  F('fixture/container/storehouse', 'storehouse', '储物棚', ['wooden', 'flammable'], { solid: true, sprite: 'fixture:wardrobe', props: { capacity: 40, material: 'wood' } }),
+   F('fixture/container/shelf', 'shelf', '货架', ['wooden', 'flammable'], { solid: true, props: { capacity: 8, material: 'wood', maxHp: 6, hp: 6 }, makeup: [{ type: 'item/material/plank', count: 3 }] }),
+   F('fixture/container/bookshelf', 'bookshelf', '书架', ['wooden', 'flammable', 'paper'], { solid: true, props: { capacity: 8, material: 'wood', maxHp: 8, hp: 8 }, makeup: [{ type: 'item/material/plank', count: 3 }] }),
+   F('fixture/container/sack', 'sack', '麻袋', ['cloth', 'flammable'], { solid: false, props: { capacity: 4, material: 'cloth', maxHp: 3, hp: 3 }, makeup: [{ type: 'item/material/cloth', count: 1 }] }),
+@@ -463,12 +466,14 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/craft/forge', 'forge', '熔炉', ['stone', 'lightable', 'cookware', 'station:forge']),
+   F('fixture/craft/forge/smith', 'smith\'s forge', '铁匠炉', ['portable'], { sprite: 'fixture:forge' }),
+   F('fixture/craft/cauldron', 'cauldron', '坩埚', ['metal', 'conductive', 'lightable', 'cookware']),
+-  F('fixture/craft/loom', 'loom', '织布机', ['wooden', 'flammable']),
++  F('fixture/craft/loom', 'loom', '织布机', ['wooden', 'flammable', 'station:loom']),
+   // a station (world-model.md §6.4): what is made at a workbench is made beside one
+   // made by hand from planks, carried, and set down where one works (as a bed is)
+   F('fixture/craft/workbench', 'workbench', '工作台', ['wooden', 'flammable', 'surface', 'station:workbench', 'portable'], { makeup: [{ type: 'item/material/plank', count: 4 }], station: 'hands' }),
+   F('fixture/sacred', 'sacred place', '圣所', ['stone'], { solid: true }),
+   F('fixture/sacred/altar', 'altar', '祭坛', ['holy', 'surface']),
++  // the Held Ground's heart: Alberic's longsword, point down in the earth (tools/src/art/planted-sword.ts)
++  F('fixture/sacred/sword', 'planted sword', '插在地上的长剑', ['metal', 'conductive'], { sprite: 'fixture:planted_sword' }),
+   F('fixture/sacred/statue', 'statue', '雕像', []),
+   F('fixture/sacred/gravestone', 'gravestone', '墓碑', ['readable']),
+   // a wayside shrine of the Five Sufferings: five carved wounds, the first cracked and weeping black (docs/chapter-1.md)
+@@ -530,6 +535,9 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/build/stakes', 'stakes', '木桩', ['wooden', 'flammable', 'turns']),
+   F('fixture/build/post', 'sign post', '牌子立柱', ['wooden', 'flammable']),
+   F('fixture/build/ring', 'stone ring', '石圈', ['stone']),
++  // a plot staked out at the Held Ground's heart for a building the steward will build there (haven.ts HAVEN_UPGRADES)
++  F('fixture/build/plot', 'staked plot', '地基', ['wooden', 'flammable'], { solid: false, sprite: 'fixture:stakes' }),
++  ...([['workshop', 'workshop', '工坊'], ['kitchen', 'kitchen hearth', '厨房灶台'], ['storehouse', 'storehouse', '储物棚'], ['loom', 'weaving shed', '织坊'], ['apothecary', 'apothecary', '药房']] as const).map(([id, en, zh]) => F(`fixture/build/plot/${id}`, `plot for a ${en}`, `${zh}地基`, [])),
+   // a training dummy: knocked down it stands up again (train/dummy), for practising blows (the tutorial's)
+   F('fixture/dummy', 'training dummy', '训练假人', ['wooden', 'flammable', 'straw'], { solid: true, props: { material: 'wood', maxHp: 12, hp: 12 } }),
+   F('fixture/scarecrow', 'scarecrow', '稻草人', ['straw', 'cloth', 'wooden', 'flammable'], { solid: true }),
+@@ -571,6 +579,8 @@ export function buildOntology(): Ontology {
+     // what things are made of, and how well each instrument works on each (world-model.md §4.5, §6.1)
+     materials: MATERIAL_DEFS,
+     qualities: QUALITY_DEFS(),
++    // the four sets of gear and what each gives worn together (sets.ts)
++    sets: GEAR_SETS,
+     efficiency: EFFICIENCY,
+     params: { recovery: RECOVERY, safeFall: SAFE_FALL, fallDamage: FALL_DAMAGE, rainCost: RAIN_COST, storeys: STOREYS, roomSize: ROOM_SIZE, riseHour: 6, rest: 0.5, reach: 1, carry: 1, slotCount: { ring: 2 }, nightFact: 'night.shift' },
+     // what makes a room what it is: a bed a bedroom (a night there gives everything back), a cooking fire a
+@@ -590,6 +600,8 @@ export function buildOntology(): Ontology {
+       { name: 'weather', every: 60, host: 'world' },
+       // the Held Ground's mist looks now and then whether the ground has grown past it (haven.ts)
+       { name: 'mist', every: 30, host: { type: 'fixture/nature/mist' } },
++      // a plot staked at the Held Ground's heart looks whether its building has been built (haven.ts)
++      { name: 'plot', every: 30, host: { type: 'fixture/build/plot' } },
+       { name: 'storm', every: 300, host: 'world' },
+       // each morning one has one's purse again, and a merchant its stock (people/morning)
+       { name: 'morning', every: TICKS_PER_DAY, host: { type: 'actor/person' } },
+diff --git a/games/openworld/content/src/quests/side.ts b/games/openworld/content/src/quests/side.ts
+index 11ba56c3..53f5aa32 100644
+--- a/games/openworld/content/src/quests/side.ts
++++ b/games/openworld/content/src/quests/side.ts
+@@ -175,29 +175,5 @@ export const SIDE_QUESTS: QuestDef[] = [
+     asks: [{ id: 'band', text: L('The wedding band', '婚戒'), carry: { type: 'item/valuable/band' }, count: 1, where: 'eastroad:kingdom' }],
+     reward: { xp: 30, items: [{ type: 'item/food/egg/raw', count: 2 }, { type: 'item/food/bread', count: 1 }, gear('item/clothing/gloves', 'hands', "Edda's Work Gloves", '艾达的干活手套', 'fine', { def: 1 })], regard: { giver: 20 } },
+   }),
+-  // ------------------------------------------------------------------ the Held Ground (docs/chapter-1.md §12)
+-  ...([
+-    [1, [['item/material/log', 10, L('Logs', '原木')], ['item/material/stone', 10, L('Stones', '石头')]],
+-      L('The ground holds as far as I can hold it. Bring me ten logs and ten stones, and I will set a fence of them in the mist — and the mist will keep behind it.', '这片土地，我能守多远就有多远。给我十根原木、十块石头，我把它们在迷雾里立成一道篱笆——迷雾就会退到篱笆后面。'),
+-      L('There. Do you see how far it goes now? A knight is only as wide as what he holds.', '好了。看见它现在延伸到多远了吗？一个骑士的分量，就是他守住的那片土地。')],
+-    [2, [['item/material/plank', 20, L('Planks', '木板')], ['item/material/iron_ore', 5, L('Iron ore', '铁矿石')]],
+-      L('Twenty planks and five iron ore. Iron for the posts, planks for the walls — a hall needs room round it.', '二十块木板、五块铁矿石。铁做桩，木板做墙——一座厅堂周围要留出地方。'),
+-      L('More ground. I remember fields like this, once. Whose they were, I do not.', '又多了一片地。我记得从前也有过这样的田野。是谁的，我想不起来了。')],
+-    [3, [['item/material/plank', 30, L('Planks', '木板')], ['item/material/stone', 30, L('Stones', '石头')], ['item/material/gold_ore', 3, L('Gold ore', '金矿石')]],
+-      L('The last of it: thirty planks, thirty stones, three gold. Gold for the boundary stones — they are what a kingdom is.', '最后一次了：三十块木板、三十块石头、三块金矿石。金子用来做界石——一个王国就是由界石圈出来的。'),
+-      L('That is all the ground there is. ...It is more than I held before. And nobody kneels here.', '这就是全部的土地了。……比我从前守的还要多。而且在这里，没有人下跪。')],
+-  ] as const).map(([n, needs, offer, done]) =>
+-    errand({
+-      id: `haven${n}`,
+-      title: L(`Widen the Held Ground ${'I'.repeat(n)}`, `扩建誓守之地 ${'I'.repeat(n)}`),
+-      summary: L('Alberic, steward of the Held Ground, can push the mist back further — with what it takes to hold more ground.', '誓守之地的管家阿尔贝里克可以把迷雾再推远一些——只要有守住更多土地所需的东西。'),
+-      giver: 'npc.alberic',
+-      when: n === 1 ? { fact: { 'haven.met': { ne: 0 } } } : { done: `haven${n - 1}` },
+-      offer,
+-      waiting: L('Bring what I asked, and I will hold more ground for you.', '把我要的东西带来，我就为你守住更多的土地。'),
+-      done,
+-      asks: needs.map(([type, count, text], i) => ({ id: `n${i}`, text, carry: { type }, count })),
+-      reward: { xp: 30 * n, items: [{ type: 'item/misc/thornmark', count: 20 * n }], facts: { 'haven.size': n } },
+-    }),
+-  ),
++  // (the Held Ground's widenings are its heart's own now, not errands: haven.ts HAVEN_TIERS)
+ ]
+diff --git a/games/openworld/content/src/recipes.ts b/games/openworld/content/src/recipes.ts
+index 31b6491a..88d7d77e 100644
+--- a/games/openworld/content/src/recipes.ts
++++ b/games/openworld/content/src/recipes.ts
+@@ -8,8 +8,9 @@ import { buildOntology } from './ontology.ts'
+ import { SHOP_RECIPES } from './homestead.ts'
+ import { LIFE_RECIPES, LIFE_SELLS } from './life.ts'
+ import { VILLAGE_SHOP_RECIPES } from './village.ts'
++import { SET_RECIPES } from './sets.ts'
+ 
+ /** What is made, and (the homestead's stall) what is bought and sold there. */
+-export const RECIPES: Recipe[] = [...deriveRecipes(new OntologyIndex(buildOntology())), ...LIFE_RECIPES, ...SHOP_RECIPES, ...LIFE_SELLS, ...VILLAGE_SHOP_RECIPES]
++export const RECIPES: Recipe[] = [...deriveRecipes(new OntologyIndex(buildOntology())), ...LIFE_RECIPES, ...SHOP_RECIPES, ...LIFE_SELLS, ...VILLAGE_SHOP_RECIPES, ...SET_RECIPES]
+ 
+ export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]))
+diff --git a/games/openworld/content/src/sets.ts b/games/openworld/content/src/sets.ts
+new file mode 100644
+index 00000000..114e5dfb
+--- /dev/null
++++ b/games/openworld/content/src/sets.ts
+@@ -0,0 +1,157 @@
++// The four sets of gear (2026-10-11), one for each profession, each covering the whole body: head, ear, neck,
++// shoulders, body, hands, two rings, waist, feet, the main hand and the off hand — twelve pieces. Every piece is forged
++// at an anvil with a smith's hammer carried (life.ts: the smith's craft); its main ingredient gives its material, the
++// smith's level and craft its quality, the set its name and what it adds. Worn together, a set gives more at three,
++// six, nine and twelve pieces (World.stat reads `Ontology.sets`). Only the weapon and the off hand are a profession's
++// own (their forms' `profession:` tags); the rest anyone may wear, and a set's bonus counts whatever is worn.
++
++import type { GearSet, Recipe, Text } from '@openworld/engine'
++import { FORM_BY_ID } from './items.ts'
++
++const L = (en: string, zh: string): Text => ({ en, zh })
++
++const STEEL = 'item/material/steel_bar'
++const IRON = 'item/material/iron_ingot'
++const GOLD = 'item/material/gold_ingot'
++const LEATHER = 'item/material/leather'
++const CLOTH = 'item/material/cloth'
++const PLANK = 'item/material/plank'
++const FEATHER = 'item/material/feather'
++
++/** One piece of a set: the form it is, its name, what it takes (the first gives its material), what it adds. */
++interface Piece {
++  slot: string
++  type: string
++  en: string
++  zh: string
++  needs: [string, number][]
++  props?: Record<string, number>
++  /** A skill its making needs (jewellery: the Jeweler). */
++  skill?: string
++}
++
++interface SetDef {
++  id: string
++  profession: string
++  en: string
++  zh: string
++  /** How hard its pieces are to make (the quality a smith reaches against it). */
++  level: number
++  pieces: Piece[]
++  bonuses: GearSet['bonuses']
++}
++
++const P = (slot: string, type: string, en: string, zh: string, needs: [string, number][], props?: Record<string, number>, skill?: string): Piece => ({ slot, type, en, zh, needs, ...(props && { props }), ...(skill && { skill }) })
++/** The two rings of a set: the same piece, made twice. */
++const ring = (en: string, zh: string, props: Record<string, number>): Piece => P('ring', 'item/valuable/ring', en, zh, [[GOLD, 1]], props, 'jeweler')
++const pct = (n: number) => `${Math.round(n * 100)}%`
++
++export const SET_DEFS: SetDef[] = [
++  {
++    id: 'shadowfang', profession: 'assassin', en: 'Shadowfang', zh: '影刃', level: 3,
++    pieces: [
++      P('head', 'item/clothing/hood', 'Shadowfang Hood', '影刃兜帽', [[LEATHER, 2], [CLOTH, 1]], { stealth: 1 }),
++      P('ear', 'item/valuable/earring', 'Shadowfang Earring', '影刃耳坠', [[GOLD, 1]], { critChance: 0.01 }, 'jeweler'),
++      P('neck', 'item/valuable/amulet', 'Shadowfang Pendant', '影刃吊坠', [[GOLD, 1], [STEEL, 1]], { dodge: 0.01 }, 'jeweler'),
++      P('shoulders', 'item/clothing/cloak', 'Shadowfang Cloak', '影刃披风', [[CLOTH, 3], [LEATHER, 1]], { dodge: 0.02 }),
++      P('body', 'item/armor/jerkin', 'Shadowfang Jerkin', '影刃皮甲', [[LEATHER, 4], [STEEL, 1]], { dodge: 0.03 }),
++      P('hands', 'item/clothing/gloves', 'Shadowfang Gloves', '影刃手套', [[LEATHER, 2]], { critChance: 0.02 }),
++      ring('Shadowfang Ring', '影刃指环', { critDamage: 0.1 }),
++      P('waist', 'item/clothing/belt', 'Shadowfang Belt', '影刃腰带', [[LEATHER, 2], [IRON, 1]], { stealth: 1 }),
++      P('feet', 'item/clothing/boots', 'Shadowfang Boots', '影刃软靴', [[LEATHER, 3]], { dodge: 0.02 }),
++      P('weapon', 'item/weapon/blade/dagger', 'Shadowfang', '影刃', [[STEEL, 2], [LEATHER, 1]], { critChance: 0.03 }),
++      P('arm', 'item/armor/parrying_dagger', 'Shadowfang Parrier', '影刃格挡短刃', [[STEEL, 1], [LEATHER, 1]]),
++    ],
++    bonuses: [
++      { pieces: 3, props: { dodge: 0.05 }, text: L(`Dodge +${pct(0.05)}`, `闪避 +${pct(0.05)}`) },
++      { pieces: 6, props: { stealth: 2, critChance: 0.05 }, text: L(`Stealth +2, critical chance +${pct(0.05)}`, `潜行 +2，暴击率 +${pct(0.05)}`) },
++      { pieces: 9, props: { critDamage: 0.3 }, text: L(`Critical damage +${pct(0.3)}`, `暴击伤害 +${pct(0.3)}`) },
++      { pieces: 12, props: { lifesteal: 1, critChance: 0.05 }, text: L(`Each hit draws 1 health; critical chance +${pct(0.05)}`, `每次命中吸取 1 点生命，暴击率 +${pct(0.05)}`) },
++    ],
++  },
++  {
++    id: 'oathguard', profession: 'warrior', en: 'Oathguard', zh: '誓卫', level: 4,
++    pieces: [
++      P('head', 'item/armor/helmet', 'Oathguard Helm', '誓卫战盔', [[STEEL, 2]]),
++      P('ear', 'item/valuable/earring', 'Oathguard Earring', '誓卫耳坠', [[GOLD, 1]], { def: 1 }, 'jeweler'),
++      P('neck', 'item/valuable/amulet', 'Oathguard Gorget', '誓卫护喉', [[GOLD, 1], [STEEL, 1]], { def: 1 }, 'jeweler'),
++      P('shoulders', 'item/armor/pauldrons', 'Oathguard Pauldrons', '誓卫肩甲', [[STEEL, 2]]),
++      P('body', 'item/armor/breastplate', 'Oathguard Plate', '誓卫板甲', [[STEEL, 4], [LEATHER, 1]]),
++      P('hands', 'item/clothing/gloves', 'Oathguard Gauntlets', '誓卫护手', [[LEATHER, 1], [STEEL, 1]], { def: 1 }),
++      ring('Oathguard Signet', '誓卫印戒', { atk: 1 }),
++      P('waist', 'item/clothing/belt', 'Oathguard Girdle', '誓卫束带', [[LEATHER, 2], [STEEL, 1]], { def: 1 }),
++      P('feet', 'item/clothing/boots', 'Oathguard Greaves', '誓卫战靴', [[LEATHER, 2], [STEEL, 1]], { def: 1 }),
++      P('weapon', 'item/weapon/blade/sword', 'Oathguard Blade', '誓卫长剑', [[STEEL, 2], [LEATHER, 1]]),
++      P('arm', 'item/armor/shield', 'Oathguard Bulwark', '誓卫塔盾', [[STEEL, 3], [PLANK, 1]], { block: 0.1 }),
++    ],
++    bonuses: [
++      { pieces: 3, props: { def: 2 }, text: L('Defence +2', '防御 +2') },
++      { pieces: 6, props: { atk: 1, holdFast: 0.1 }, text: L(`Attack +1; ${pct(0.1)} less damage standing still`, `攻击 +1，站定不动时受到的伤害 -${pct(0.1)}`) },
++      { pieces: 9, props: { def: 3 }, text: L('Defence +3', '防御 +3') },
++      { pieces: 12, props: { atk: 2, lifesteal: 1 }, text: L('Attack +2; each hit draws 1 health', '攻击 +2，每次命中吸取 1 点生命') },
++    ],
++  },
++  {
++    id: 'windrunner', profession: 'ranger', en: 'Windrunner', zh: '风行', level: 3,
++    pieces: [
++      P('head', 'item/clothing/hood', 'Windrunner Hood', '风行兜帽', [[LEATHER, 2]], { critChance: 0.01 }),
++      P('ear', 'item/valuable/earring', 'Windrunner Earring', '风行耳坠', [[GOLD, 1]], { xpRate: 0.05 }, 'jeweler'),
++      P('neck', 'item/valuable/amulet', 'Windrunner Token', '风行信物', [[GOLD, 1], [IRON, 1]], { dodge: 0.01 }, 'jeweler'),
++      P('shoulders', 'item/clothing/cloak', 'Windrunner Mantle', '风行披肩', [[CLOTH, 3], [FEATHER, 4]], { dodge: 0.02 }),
++      P('body', 'item/armor/jerkin', 'Windrunner Jerkin', '风行皮甲', [[LEATHER, 4], [IRON, 1]]),
++      P('hands', 'item/clothing/gloves', 'Windrunner Bracers', '风行护腕', [[LEATHER, 2]], { atk: 1 }),
++      ring('Windrunner Ring', '风行指环', { critChance: 0.02 }),
++      P('waist', 'item/clothing/belt', 'Windrunner Belt', '风行腰带', [[LEATHER, 2]], { dodge: 0.01 }),
++      P('feet', 'item/clothing/boots', 'Windrunner Boots', '风行长靴', [[LEATHER, 3]], { dodge: 0.02 }),
++      P('weapon', 'item/weapon/ranged/bow', 'Windrunner Bow', '风行长弓', [[PLANK, 3], [LEATHER, 1], [IRON, 1]], { critChance: 0.03 }),
++      P('arm', 'item/armor/quiver', 'Windrunner Quiver', '风行箭袋', [[LEATHER, 3], [FEATHER, 6]]),
++    ],
++    bonuses: [
++      { pieces: 3, props: { dodge: 0.04 }, text: L(`Dodge +${pct(0.04)}`, `闪避 +${pct(0.04)}`) },
++      { pieces: 6, props: { atk: 2 }, text: L('Attack +2', '攻击 +2') },
++      { pieces: 9, props: { critChance: 0.06 }, text: L(`Critical chance +${pct(0.06)}`, `暴击率 +${pct(0.06)}`) },
++      { pieces: 12, props: { cdr: 0.15, critDamage: 0.2 }, text: L(`Skills rest ${pct(0.15)} less; critical damage +${pct(0.2)}`, `技能冷却 -${pct(0.15)}，暴击伤害 +${pct(0.2)}`) },
++    ],
++  },
++  {
++    id: 'starweave', profession: 'mage', en: 'Starweave', zh: '星辉', level: 3,
++    pieces: [
++      P('head', 'item/valuable/crown', 'Starweave Circlet', '星辉头环', [[GOLD, 1]], { cdr: 0.03 }, 'jeweler'),
++      P('ear', 'item/valuable/earring', 'Starweave Earring', '星辉耳坠', [[GOLD, 1]], { xpRate: 0.05 }, 'jeweler'),
++      P('neck', 'item/valuable/amulet', 'Starweave Amulet', '星辉护符', [[GOLD, 1], [IRON, 1]], { atk: 1 }, 'jeweler'),
++      P('shoulders', 'item/clothing/cloak', 'Starweave Mantle', '星辉披肩', [[CLOTH, 4]], { cdr: 0.02 }),
++      P('body', 'item/clothing/robe', 'Starweave Robe', '星辉法袍', [[CLOTH, 5], [GOLD, 1]], { cdr: 0.03 }),
++      P('hands', 'item/clothing/gloves', 'Starweave Gloves', '星辉手套', [[CLOTH, 2]], { atk: 1 }),
++      ring('Starweave Ring', '星辉指环', { atk: 1 }),
++      P('waist', 'item/clothing/belt', 'Starweave Sash', '星辉腰带', [[CLOTH, 2]], { xpRate: 0.03 }),
++      P('feet', 'item/clothing/boots', 'Starweave Slippers', '星辉便鞋', [[CLOTH, 2], [LEATHER, 1]], { cdr: 0.02 }),
++      P('weapon', 'item/weapon/magic/staff', 'Starweave Staff', '星辉法杖', [[PLANK, 2], [GOLD, 1]], { critChance: 0.03 }),
++      P('arm', 'item/armor/tome', 'Starweave Tome', '星辉法典', [[LEATHER, 1], [CLOTH, 2], [FEATHER, 2]]),
++    ],
++    bonuses: [
++      { pieces: 3, props: { xpRate: 0.1 }, text: L(`Experience +${pct(0.1)}`, `经验 +${pct(0.1)}`) },
++      { pieces: 6, props: { cdr: 0.1 }, text: L(`Skills rest ${pct(0.1)} less`, `技能冷却 -${pct(0.1)}`) },
++      { pieces: 9, props: { atk: 3 }, text: L('Attack +3', '攻击 +3') },
++      { pieces: 12, props: { critChance: 0.08, cdr: 0.1 }, text: L(`Critical chance +${pct(0.08)}; skills rest ${pct(0.1)} less`, `暴击率 +${pct(0.08)}，技能冷却 -${pct(0.1)}`) },
++    ],
++  },
++]
++
++/** The sets as the world knows them (Ontology.sets): twelve pieces each (the ring twice). */
++export const GEAR_SETS: GearSet[] = SET_DEFS.map((s) => ({ id: s.id, name: L(s.en, s.zh), pieces: s.pieces.length + 1, bonuses: s.bonuses }))
++
++/** Each piece, forged at an anvil with a hammer carried: named for its set, carrying the set and what it adds. */
++export const SET_RECIPES: Recipe[] = SET_DEFS.flatMap((s) =>
++  s.pieces.map((p): Recipe => ({
++    id: `set/${s.id}/${p.slot}`,
++    name: L(p.en, p.zh),
++    sprite: FORM_BY_ID[p.type]?.sprite ?? 'item:bag',
++    group: `set:${s.id}`,
++    needs: p.needs.map(([type, count]) => ({ type, count })),
++    make: { type: p.type, name: L(p.en, p.zh), props: { set: s.id, ...p.props } },
++    station: 'anvil',
++    tools: ['tool:hammer'],
++    level: s.level,
++    ...(p.skill && { skill: p.skill }),
++  })),
++)
+diff --git a/games/openworld/content/src/social.ts b/games/openworld/content/src/social.ts
+index 57052b72..32baf096 100644
+--- a/games/openworld/content/src/social.ts
++++ b/games/openworld/content/src/social.ts
+@@ -121,6 +121,8 @@ export const TALK: TalkVerb[] = [
+   { id: 'ask', label: L('What news?', '最近有什么事？') },
+   { id: 'trade', label: L("Let's trade.", '做点买卖吧。'), when: { is: { role: 'host', sel: MERCHANT } } },
+   { id: 'profession', label: L('About professions…', '关于职业……'), when: { is: { role: 'host', sel: { type: 'actor/person/trainer' } } } },
++  // the Held Ground's steward: its land, grounds and buildings (haven.ts)
++  { id: 'haven', label: L('The Held Ground…', '领地扩建……'), when: { is: { role: 'host', sel: { tags: ['haven-steward'] } } } },
+   { id: 'giveback', label: L('Give back what I took.', '把拿走的东西还回去。'), when: GRUDGE },
+   { id: 'apologise', label: L("I'm sorry.", '对不起。'), when: GRUDGE },
+   { id: 'turnin', label: L('I want to settle what I owe the watch ({bounty}).', '我要了结欠守卫队的账（{bounty}）。'), when: all({ is: { role: 'host', sel: WATCHMAN } }, WANTED) },
+diff --git a/games/openworld/content/src/village.ts b/games/openworld/content/src/village.ts
+index b35958c4..029aa08f 100644
+--- a/games/openworld/content/src/village.ts
++++ b/games/openworld/content/src/village.ts
+@@ -4,7 +4,7 @@
+ // A hand on the counter or the stand opens the shop panel on its shelves (`shop:<station>`).
+ 
+ import type { Recipe, Rule, Text } from '@openworld/engine'
+-import { FORM_BY_ID } from './items.ts'
++import { FORM_BY_ID, baseValue } from './items.ts'
+ import { COIN } from './homestead.ts'
+ import { ACTIVE_SKILLS, skillBook } from './skills.ts'
+ 
+@@ -28,39 +28,44 @@ export const SHOPS: ShopDef[] = [
+   { station: 'books', name: L('Church Bookstand', '教堂书架'), shelves: [['books', 'Skill Books', '技能书'], ['books-profession', 'Profession', '职业技能书']] },
+ ]
+ 
+-const buy = (station: string, group: string, type: string, count: number, price: number): Recipe => ({
++/** A merchant's price for so many of a thing: its worth and the merchant's quarter (social.ts markup), as any trader asks. */
++const priced = (type: string, count: number) => Math.max(1, Math.round(baseValue(type) * count * 1.25))
++/** What a shop pays for one: half its worth (social.ts markdown). */
++const paid = (type: string) => Math.max(1, Math.floor(baseValue(type) / 2))
++
++const buy = (station: string, group: string, type: string, count: number, price = priced(type, count)): Recipe => ({
+   id: `${station}/buy/${type.split('/').slice(1).join('-')}`, group, name: nameOf(type), sprite: spriteOf(type),
+   needs: [{ type: COIN, count: price }], make: { type }, station, count,
+ })
+-const sell = (station: string, type: string, price: number): Recipe => ({
++const sell = (station: string, type: string, price = paid(type)): Recipe => ({
+   id: `${station}/sell/${type.split('/').slice(1).join('-')}`, group: `${station}-sell`, name: nameOf(type), sprite: spriteOf(type),
+   needs: [{ type, count: 1 }], make: { type: COIN }, station, count: price,
+ })
+ 
+-/** The general store: what a traveller needs on the road, and what it buys back from the wild. */
++/** The general store: what a traveller needs on the road, and what it buys back from the wild — at any merchant's prices. */
+ const STORE: Recipe[] = [
+-  buy('store', 'supplies', 'item/light/torch', 1, 4),
+-  buy('store', 'supplies', 'item/light/candle', 2, 3),
+-  buy('store', 'supplies', 'item/light/lantern', 1, 25),
+-  buy('store', 'supplies', 'item/tool/rope', 1, 8),
+-  buy('store', 'supplies', 'item/tool/flint', 1, 6),
+-  buy('store', 'supplies', 'item/tool/knife', 1, 12),
+-  buy('store', 'supplies', 'item/vessel/flask/empty', 1, 3),
+-  buy('store', 'supplies', 'item/vessel/bucket/empty', 1, 6),
+-  buy('store', 'supplies', 'item/tool/fishing_rod', 1, 15),
+-  buy('store', 'supplies', 'item/misc/bait', 5, 5),
+-  buy('store', 'provisions', 'item/food/bread', 2, 4),
+-  buy('store', 'provisions', 'item/food/cheese', 1, 5),
+-  buy('store', 'provisions', 'item/food/apple', 3, 3),
+-  buy('store', 'provisions', 'item/food/ale', 1, 4),
+-  buy('store', 'provisions', 'item/potion/healing', 1, 20),
+-  buy('store', 'provisions', 'item/potion/antidote', 1, 15),
+-  sell('store', 'item/material/herb', 2),
+-  sell('store', 'item/food/berries', 1),
+-  sell('store', 'item/food/mushroom/raw', 2),
+-  sell('store', 'item/material/feather', 1),
+-  sell('store', 'item/material/leather', 4),
+-  sell('store', 'item/food/egg/raw', 2),
++  buy('store', 'supplies', 'item/light/torch', 1),
++  buy('store', 'supplies', 'item/light/candle', 2),
++  buy('store', 'supplies', 'item/light/lantern', 1),
++  buy('store', 'supplies', 'item/tool/rope', 1),
++  buy('store', 'supplies', 'item/tool/flint', 1),
++  buy('store', 'supplies', 'item/tool/knife', 1),
++  buy('store', 'supplies', 'item/vessel/flask/empty', 1),
++  buy('store', 'supplies', 'item/vessel/bucket/empty', 1),
++  buy('store', 'supplies', 'item/tool/fishing_rod', 1),
++  buy('store', 'supplies', 'item/misc/bait', 5),
++  buy('store', 'provisions', 'item/food/bread', 2),
++  buy('store', 'provisions', 'item/food/cheese', 1),
++  buy('store', 'provisions', 'item/food/apple', 3),
++  buy('store', 'provisions', 'item/food/ale', 1),
++  buy('store', 'provisions', 'item/potion/healing', 1),
++  buy('store', 'provisions', 'item/potion/antidote', 1),
++  sell('store', 'item/material/herb'),
++  sell('store', 'item/food/berries'),
++  sell('store', 'item/food/mushroom/raw'),
++  sell('store', 'item/material/feather'),
++  sell('store', 'item/material/leather'),
++  sell('store', 'item/food/egg/raw'),
+ ]
+ 
+ /**
+diff --git a/games/openworld/tools/src/art/planted-sword.ts b/games/openworld/tools/src/art/planted-sword.ts
+new file mode 100644
+index 00000000..bab4124f
+--- /dev/null
++++ b/games/openworld/tools/src/art/planted-sword.ts
+@@ -0,0 +1,49 @@
++// The Held Ground's heart (haven.ts): Alberic's longsword, point down in the earth, a little crooked — a knight's blade,
++// steel with a gold guard and a leather grip, in a small mound of turned earth with grass round it. 16x32, its foot on
++// the cell's bottom.
++//
++//   npx tsx games/openworld/tools/src/art/planted-sword.ts
++
++import { Raster, writeAtlas, type Palette } from './raster.ts'
++
++const PAL: Palette = {
++  k: [30, 24, 30, 255],
++  s: [214, 222, 232, 255], // blade, lit
++  S: [150, 160, 176, 255], // blade, shade
++  f: [246, 250, 255, 255], // the fuller's gleam
++  g: [232, 188, 74, 255], // guard and pommel
++  G: [168, 120, 40, 255],
++  l: [110, 66, 38, 255], // grip
++  L: [78, 44, 24, 255],
++  e: [120, 84, 50, 255], // earth
++  E: [92, 62, 38, 255],
++  h: [110, 168, 72, 255], // grass
++}
++
++const r = new Raster(16, 32)
++// the mound it stands in, and grass round it
++r.ellipse(8, 29.5, 6.5, 2.5, 'e')
++r.ellipse(9.5, 30, 4, 1.6, 'E')
++for (const [x, y] of [[2, 29], [3, 28], [13, 29], [12, 28], [5, 30], [11, 31]] as const) r.set(x, y, 'h')
++// the blade, leaning a pixel to the right as it goes down (a little crooked), into the earth
++for (let y = 12; y <= 28; y++) {
++  const x = 7 + (y > 20 ? 1 : 0)
++  r.set(x, y, 's')
++  r.set(x + 1, y, 'S')
++  if (y > 13 && y < 26) r.set(x, y, y % 5 === 0 ? 'f' : 's')
++}
++// the guard
++r.rect(3, 10, 10, 2, 'g')
++r.rect(3, 11, 10, 1, 'G')
++r.set(2, 10, 'G')
++r.set(13, 10, 'G')
++// the grip, wrapped
++for (let y = 4; y <= 9; y++) {
++  r.set(7, y, y % 2 ? 'l' : 'L')
++  r.set(8, y, y % 2 ? 'L' : 'l')
++}
++// the pommel
++r.rect(6, 1, 4, 3, 'g')
++r.rect(8, 2, 2, 2, 'G')
++r.outline('k', ['h'])
++writeAtlas('Fixtures/PlantedSword.png', [[r]], PAL)
+diff --git a/games/openworld/tools/src/demo/people/alberic.ts b/games/openworld/tools/src/demo/people/alberic.ts
+index baad15e9..ee0841ea 100644
+--- a/games/openworld/tools/src/demo/people/alberic.ts
++++ b/games/openworld/tools/src/demo/people/alberic.ts
+@@ -15,7 +15,7 @@ export const alberic: PersonDef = {
+   temperament: { personality: 'steadfast', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
+   ties: { 'npc.fennick': 'squire' },
+   // the Held Ground's smith too: a mark over his head (tag smith); he sells what the anvil needs
+-  tags: ['smith'],
++  tags: ['smith', 'haven-steward'],
+   trade: { stock: [['item/tool/smith_hammer', 1], ['item/material/coal', 6], ['item/material/iron_ingot', 4], ['item/material/steel_bar', 2]] },
+   purse: 30,
+   schedules: {
+diff --git a/games/openworld/tools/src/demo/people/anselm.ts b/games/openworld/tools/src/demo/people/anselm.ts
+index 0dbf702d..881d0eae 100644
+--- a/games/openworld/tools/src/demo/people/anselm.ts
++++ b/games/openworld/tools/src/demo/people/anselm.ts
+@@ -14,7 +14,9 @@ export const anselm: PersonDef = {
+   age: 68,
+   temperament: { personality: 'gentle', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
+   ties: { 'npc.ilse': 'the sister who keeps the Firstlight' },
+-  purse: 10,
++  purse: 30,
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/vessel/flask/holy_water', 2], ['item/light/candle', 6], ['item/document/book', 1], ['item/misc/feather_quill', 1]] },
+   schedules: {
+     default: [
+       [21, 6, 'meadow.church:priest.bed', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/bram.ts b/games/openworld/tools/src/demo/people/bram.ts
+index 9e6cdd7c..04f35aa0 100644
+--- a/games/openworld/tools/src/demo/people/bram.ts
++++ b/games/openworld/tools/src/demo/people/bram.ts
+@@ -18,8 +18,10 @@ export const bram: PersonDef = {
+   ties: { 'npc.tobin': 'the peddler who talks through his drills' },
+   // a trainer struck strikes back
+   fights: true,
+-  purse: 20,
++  purse: 60,
+   // he keeps the drill yard day and night, standing where anyone can find him (tag stationary)
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/weapon/blade/dagger', 1], ['item/weapon/blade/sword', 1], ['item/weapon/ranged/bow', 1], ['item/weapon/magic/staff', 1]] },
+   schedules: {
+     default: [[0, 24, 'meadow:drill.yard', 'keep the drill yard']],
+   },
+diff --git a/games/openworld/tools/src/demo/people/brin.ts b/games/openworld/tools/src/demo/people/brin.ts
+index 4a5cfc6b..385ad81b 100644
+--- a/games/openworld/tools/src/demo/people/brin.ts
++++ b/games/openworld/tools/src/demo/people/brin.ts
+@@ -14,6 +14,9 @@ export const brin: PersonDef = {
+   age: 24,
+   temperament: { personality: 'steady', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/food/egg/raw', 6], ['item/vessel/bucket/milk', 1], ['item/material/feather', 4], ['item/material/wool', 3]] },
++  purse: 25,
+   schedules: {
+     default: [
+       [21, 6, 'meadow:market.shelter', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/cass.ts b/games/openworld/tools/src/demo/people/cass.ts
+index 4a113d90..f67882b5 100644
+--- a/games/openworld/tools/src/demo/people/cass.ts
++++ b/games/openworld/tools/src/demo/people/cass.ts
+@@ -13,8 +13,10 @@ export const cass: PersonDef = {
+   age: 47,
+   temperament: { personality: 'kind', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
+   ties: { 'npc.gus': 'husband', 'npc.marta': 'friend' },
+-  purse: 14,
++  purse: 25,
+   items: [{ form: 'item/food/bread' }],
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/material/cloth', 4], ['item/clothing/cloak', 1], ['item/clothing/gloves', 1], ['item/clothing/hat', 1]] },
+   schedules: {
+     default: [
+       [21, 6, 'meadow:wood.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/courier.ts b/games/openworld/tools/src/demo/people/courier.ts
+index 5bb1d63c..f6d5b1f5 100644
+--- a/games/openworld/tools/src/demo/people/courier.ts
++++ b/games/openworld/tools/src/demo/people/courier.ts
+@@ -13,6 +13,9 @@ export const courier: PersonDef = {
+   age: 27,
+   temperament: { personality: 'formal', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/document/map', 1], ['item/vessel/waterskin/full', 1], ['item/food/bread', 2]] },
++  purse: 30,
+   schedules: {
+     default: [[0, 24, 'offstage:courier.hide', 'ride the roads']],
+   },
+diff --git a/games/openworld/tools/src/demo/people/edda.ts b/games/openworld/tools/src/demo/people/edda.ts
+index 4c1387ab..1f1e8829 100644
+--- a/games/openworld/tools/src/demo/people/edda.ts
++++ b/games/openworld/tools/src/demo/people/edda.ts
+@@ -14,6 +14,9 @@ export const edda: PersonDef = {
+   age: 44,
+   temperament: { personality: 'stubborn', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/food/potato', 4], ['item/food/carrot', 4], ['item/food/egg/raw', 4], ['item/seed/wheat', 5]] },
++  purse: 20,
+   schedules: {
+     default: [
+       [0, 24, 'eastroad:edda.barn', 'hide in the barn'],
+diff --git a/games/openworld/tools/src/demo/people/fennick.ts b/games/openworld/tools/src/demo/people/fennick.ts
+index e7507b99..e1a5b32f 100644
+--- a/games/openworld/tools/src/demo/people/fennick.ts
++++ b/games/openworld/tools/src/demo/people/fennick.ts
+@@ -16,7 +16,9 @@ export const fennick: PersonDef = {
+   // an old templar who still keeps the watch with Holt, and still fights
+   watch: 'firstlight',
+   fights: true,
+-  purse: 12,
++  purse: 40,
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/armor/helmet', 1], ['item/armor/shield', 1], ['item/clothing/boots', 1], ['item/weapon/polearm/spear', 1]] },
+   schedules: {
+     default: [
+       [22, 7, 'meadow:guard.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/garrick.ts b/games/openworld/tools/src/demo/people/garrick.ts
+index 57c7ba16..d69c4adb 100644
+--- a/games/openworld/tools/src/demo/people/garrick.ts
++++ b/games/openworld/tools/src/demo/people/garrick.ts
+@@ -19,7 +19,7 @@ export const garrick: PersonDef = {
+   fights: true,
+   // a mark over his head (tag smith)
+   tags: ['smith'],
+-  trade: { stock: [['item/tool/pickaxe', 1], ['item/tool/hoe', 1], ['item/weapon/blade/dagger', 1]] },
++  trade: { stock: [['item/tool/pickaxe', 1], ['item/tool/hoe', 1], ['item/weapon/blade/dagger', 1], ['item/weapon/blade/sword', 1], ['item/armor/helmet', 1], ['item/material/iron_ingot', 3]] },
+   purse: 60,
+   schedules: {
+     default: [
+diff --git a/games/openworld/tools/src/demo/people/greta.ts b/games/openworld/tools/src/demo/people/greta.ts
+index e0c4bb2f..5cc22fae 100644
+--- a/games/openworld/tools/src/demo/people/greta.ts
++++ b/games/openworld/tools/src/demo/people/greta.ts
+@@ -14,7 +14,9 @@ export const greta: PersonDef = {
+   age: 52,
+   temperament: { personality: 'warm', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
+   ties: { 'npc.marta': 'buys her bread for the shelf' },
+-  purse: 30,
++  purse: 60,
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/light/torch', 5], ['item/food/bread', 4], ['item/potion/healing', 2]] },
+   schedules: {
+     default: [
+       [21, 7, 'meadow.store:keeper.bed', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/gus.ts b/games/openworld/tools/src/demo/people/gus.ts
+index b7083f16..149e15b3 100644
+--- a/games/openworld/tools/src/demo/people/gus.ts
++++ b/games/openworld/tools/src/demo/people/gus.ts
+@@ -28,6 +28,9 @@ export const gus: PersonDef = {
+   ties: {},
+   tags: ['skill:woodcutter'],
+   items: [{ form: 'item/weapon/blade/axe', material: 'iron', quality: 'common', element: null }],
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/material/plank', 6], ['item/material/stick', 6], ['item/weapon/blade/axe', 1]] },
++  purse: 20,
+   schedules: {
+     default: [
+       [21, 6, 'meadow:wood.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/hesper.ts b/games/openworld/tools/src/demo/people/hesper.ts
+index c8b6d773..e39cb479 100644
+--- a/games/openworld/tools/src/demo/people/hesper.ts
++++ b/games/openworld/tools/src/demo/people/hesper.ts
+@@ -17,6 +17,9 @@ export const hesper: PersonDef = {
+   age: 64,
+   temperament: { personality: 'stubborn', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.tobin': 'owes her last autumn\'s fare' },
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/food/fish/raw', 3], ['item/food/fish/cooked', 2], ['item/tool/fishing_rod', 1], ['item/misc/bait', 6]] },
++  purse: 25,
+   schedules: {
+     default: [
+       [21, 5, 'camp.bed', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/holt.ts b/games/openworld/tools/src/demo/people/holt.ts
+index 72e5c240..6e972cd2 100644
+--- a/games/openworld/tools/src/demo/people/holt.ts
++++ b/games/openworld/tools/src/demo/people/holt.ts
+@@ -16,7 +16,9 @@ export const holt: PersonDef = {
+   // he keeps the village's watch (docs/npc-sandbox.md §2.7): he stops the wanted, and fights back
+   watch: 'firstlight',
+   fights: true,
+-  purse: 15,
++  purse: 25,
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/light/torch', 3], ['item/weapon/polearm/spear', 1], ['item/potion/healing', 1]] },
+   schedules: {
+     default: [
+       [23, 6, 'meadow:guard.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/ilse.ts b/games/openworld/tools/src/demo/people/ilse.ts
+index 5c332bb2..d420ce7e 100644
+--- a/games/openworld/tools/src/demo/people/ilse.ts
++++ b/games/openworld/tools/src/demo/people/ilse.ts
+@@ -13,6 +13,9 @@ export const ilse: PersonDef = {
+   age: 56,
+   temperament: { personality: 'serene', manner: 'polite', social: 'reserved', outlook: 'hopeful' },
+   ties: { 'npc.rowan': 'old friend', 'npc.severin': 'raised him' },
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/light/candle', 6], ['item/vessel/flask/holy_water', 1], ['item/food/bread', 2]] },
++  purse: 15,
+   schedules: {
+     default: [
+       [22, 6, 'meadow:ilse.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/joss.ts b/games/openworld/tools/src/demo/people/joss.ts
+index 7c70667f..8cdbb1fa 100644
+--- a/games/openworld/tools/src/demo/people/joss.ts
++++ b/games/openworld/tools/src/demo/people/joss.ts
+@@ -13,6 +13,9 @@ export const joss: PersonDef = {
+   age: 58,
+   temperament: { personality: 'precise', manner: 'rough', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.hesper': 'friend of her husband' },
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/material/plank', 8], ['item/tool/shovel', 1], ['item/tool/broom', 1], ['item/tool/hoe', 1]] },
++  purse: 25,
+   schedules: {
+     default: [
+       [21, 6, 'meadow:joss.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/lina.ts b/games/openworld/tools/src/demo/people/lina.ts
+index 43b1dccd..4c10bdbc 100644
+--- a/games/openworld/tools/src/demo/people/lina.ts
++++ b/games/openworld/tools/src/demo/people/lina.ts
+@@ -13,6 +13,9 @@ export const lina: PersonDef = {
+   age: 24,
+   temperament: { personality: 'brave', manner: 'polite', social: 'outgoing', outlook: 'hopeful' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/material/herb', 4], ['item/food/berries', 6], ['item/food/mushroom/raw', 4], ['item/material/fireweed', 2]] },
++  purse: 15,
+   schedules: {
+     default: [
+       [0, 24, 'barrow:cell.lina', 'wait to be found'],
+diff --git a/games/openworld/tools/src/demo/people/mara.ts b/games/openworld/tools/src/demo/people/mara.ts
+index 3de6fd12..acf19bf5 100644
+--- a/games/openworld/tools/src/demo/people/mara.ts
++++ b/games/openworld/tools/src/demo/people/mara.ts
+@@ -13,6 +13,9 @@ export const mara: PersonDef = {
+   age: 71,
+   temperament: { personality: 'steady', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.garrick': 'the smith she trusts with the village gate', 'npc.wren': 'the herbalist she taught her letters' },
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/document/map', 1], ['item/food/apple', 4], ['item/vessel/flask/oil', 2]] },
++  purse: 40,
+   schedules: {
+     default: [
+       [21, 7, 'emberfall:elder.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/marta.ts b/games/openworld/tools/src/demo/people/marta.ts
+index 028957bf..919ff003 100644
+--- a/games/openworld/tools/src/demo/people/marta.ts
++++ b/games/openworld/tools/src/demo/people/marta.ts
+@@ -14,7 +14,7 @@ export const marta: PersonDef = {
+   temperament: { personality: 'warm', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
+   ties: {},
+   // the village's meals are hers to sell (the hungry come to her)
+-  trade: { stock: [['item/food/bread', 6]] },
++  trade: { stock: [['item/food/bread', 6], ['item/food/pie', 2], ['item/food/meat/cooked', 2], ['item/food/ale', 3]] },
+   purse: 30,
+   schedules: {
+     default: [
+diff --git a/games/openworld/tools/src/demo/people/mia.ts b/games/openworld/tools/src/demo/people/mia.ts
+index b01b5b86..5a7c7fc1 100644
+--- a/games/openworld/tools/src/demo/people/mia.ts
++++ b/games/openworld/tools/src/demo/people/mia.ts
+@@ -13,6 +13,9 @@ export const mia: PersonDef = {
+   age: 9,
+   temperament: { personality: 'bright', manner: 'polite', social: 'outgoing', outlook: 'hopeful' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/food/berries', 4], ['item/food/egg/boiled', 2]] },
++  purse: 5,
+   schedules: {
+     default: [
+       [20, 7, 'meadow:cook.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/nessa.ts b/games/openworld/tools/src/demo/people/nessa.ts
+index de6c0d5b..98983090 100644
+--- a/games/openworld/tools/src/demo/people/nessa.ts
++++ b/games/openworld/tools/src/demo/people/nessa.ts
+@@ -13,6 +13,9 @@ export const nessa: PersonDef = {
+   age: 31,
+   temperament: { personality: 'restless', manner: 'polite', social: 'outgoing', outlook: 'wary' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/document/map', 1], ['item/document/scroll', 2], ['item/misc/ink', 2], ['item/misc/feather_quill', 1]] },
++  purse: 30,
+   schedules: {
+     default: [
+       [23, 6, 'meadow:market.shelter', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/oskar.ts b/games/openworld/tools/src/demo/people/oskar.ts
+index 858b6c1d..1ee40b8d 100644
+--- a/games/openworld/tools/src/demo/people/oskar.ts
++++ b/games/openworld/tools/src/demo/people/oskar.ts
+@@ -13,6 +13,9 @@ export const oskar: PersonDef = {
+   age: 63,
+   temperament: { personality: 'stubborn', manner: 'rough', social: 'reserved', outlook: 'wary' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/food/mushroom/raw', 4], ['item/material/herb', 3], ['item/material/feather', 3]] },
++  purse: 15,
+   schedules: {
+     default: [
+       [0, 24, 'ossuary:cell.oskar', 'wait to be found'],
+diff --git a/games/openworld/tools/src/demo/people/pell.ts b/games/openworld/tools/src/demo/people/pell.ts
+index 48570c1f..fe26b71f 100644
+--- a/games/openworld/tools/src/demo/people/pell.ts
++++ b/games/openworld/tools/src/demo/people/pell.ts
+@@ -13,6 +13,9 @@ export const pell: PersonDef = {
+   age: 9,
+   temperament: { personality: 'dreamy', manner: 'plain', social: 'outgoing', outlook: 'hopeful' },
+   ties: { 'npc.marta': 'aunt' },
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/document/scroll', 2], ['item/misc/dice', 1], ['item/material/feather', 3]] },
++  purse: 5,
+   schedules: {
+     default: [
+       [20, 7, 'meadow:cook.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/rowan.ts b/games/openworld/tools/src/demo/people/rowan.ts
+index 294311e6..870b1932 100644
+--- a/games/openworld/tools/src/demo/people/rowan.ts
++++ b/games/openworld/tools/src/demo/people/rowan.ts
+@@ -13,6 +13,9 @@ export const rowan: PersonDef = {
+   age: 67,
+   temperament: { personality: 'grave', manner: 'polite', social: 'reserved', outlook: 'wary' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/document/map', 1], ['item/food/apple', 4], ['item/food/wine', 1]] },
++  purse: 40,
+   schedules: {
+     default: [
+       [21, 7, 'meadow:elder.home', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/severin.ts b/games/openworld/tools/src/demo/people/severin.ts
+index 0d0f6353..8b3f779b 100644
+--- a/games/openworld/tools/src/demo/people/severin.ts
++++ b/games/openworld/tools/src/demo/people/severin.ts
+@@ -14,6 +14,9 @@ export const severin: PersonDef = {
+   age: 40,
+   temperament: { personality: 'grim', manner: 'plain', social: 'reserved', outlook: 'wary' },
+   ties: { 'npc.ilse': 'raised by her' },
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/potion/mystery', 2], ['item/vessel/flask/oil', 2], ['item/misc/bomb', 1], ['item/light/lantern', 1]] },
++  purse: 30,
+   schedules: {
+     // off the map until a scene places him (the story's `place`)
+     default: [[0, 24, 'offstage:severin.hide', 'keep out of sight']],
+diff --git a/games/openworld/tools/src/demo/people/tam.ts b/games/openworld/tools/src/demo/people/tam.ts
+index 740fbb7a..6357add9 100644
+--- a/games/openworld/tools/src/demo/people/tam.ts
++++ b/games/openworld/tools/src/demo/people/tam.ts
+@@ -12,6 +12,9 @@ export const tam: PersonDef = {
+   age: 52,
+   temperament: { personality: 'steady', manner: 'plain', social: 'outgoing', outlook: 'wary' },
+   ties: {},
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/material/wheat', 6], ['item/food/bread', 4], ['item/material/feed', 5]] },
++  purse: 30,
+   schedules: {
+     default: [
+       [21, 6, 'mill:mill.bed', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/tobin.ts b/games/openworld/tools/src/demo/people/tobin.ts
+index 2f360e4c..5b03980c 100644
+--- a/games/openworld/tools/src/demo/people/tobin.ts
++++ b/games/openworld/tools/src/demo/people/tobin.ts
+@@ -19,7 +19,7 @@ export const tobin: PersonDef = {
+   temperament: { personality: 'chatty', manner: 'polite', social: 'outgoing', outlook: 'hopeful' },
+   ties: { 'npc.hesper': 'the ferrykeeper he owes a fare' },
+   // a peddler sells his oddments, and asks no questions about what he is sold (a fence); he tells the watch nothing
+-  trade: { stock: [['item/vessel/flask/oil', 2], ['item/clothing/hood', 1], ['item/tool/lockpick', 2], ['item/misc/firework', 1]], fence: true },
++  trade: { stock: [['item/vessel/flask/oil', 2], ['item/clothing/hood', 1], ['item/tool/lockpick', 2], ['item/misc/firework', 2], ['item/misc/mirror', 1], ['item/misc/lute', 1]], fence: true },
+   purse: 40,
+   honesty: 0.5,
+   lawful: false,
+diff --git a/games/openworld/tools/src/demo/people/vigo.ts b/games/openworld/tools/src/demo/people/vigo.ts
+index 0c038ade..01241c39 100644
+--- a/games/openworld/tools/src/demo/people/vigo.ts
++++ b/games/openworld/tools/src/demo/people/vigo.ts
+@@ -20,6 +20,8 @@ export const vigo: PersonDef = {
+   fights: true,
+   // he came in on an empty stomach
+   props: { hunger: 8 },
++  // what they sell (fits who they are; content items.ts prices it)
++  trade: { stock: [['item/misc/old_boot', 1], ['item/misc/dice', 1], ['item/tool/knife', 1]], fence: true },
+   schedules: {
+     default: [
+       [22, 6, 'meadow:vigo.camp', 'sleep'],
+diff --git a/games/openworld/tools/src/demo/people/wren.ts b/games/openworld/tools/src/demo/people/wren.ts
+index ce2e17fa..ebe1f3cb 100644
+--- a/games/openworld/tools/src/demo/people/wren.ts
++++ b/games/openworld/tools/src/demo/people/wren.ts
+@@ -16,7 +16,7 @@ export const wren: PersonDef = {
+   temperament: { personality: 'curious', manner: 'polite', social: 'outgoing', outlook: 'hopeful' },
+   ties: { 'npc.mara': 'the elder who taught her letters' },
+   // her draughts are for sale
+-  trade: { stock: [['item/potion/healing', 3]] },
++  trade: { stock: [['item/potion/healing', 3], ['item/potion/antidote', 2], ['item/potion/fire_resist', 1], ['item/material/herb', 4]] },
+   purse: 40,
+   schedules: {
+     default: [
+diff --git a/games/openworld/tools/src/demo/quest/haven.ts b/games/openworld/tools/src/demo/quest/haven.ts
+index 97f9aaab..3877077d 100644
+--- a/games/openworld/tools/src/demo/quest/haven.ts
++++ b/games/openworld/tools/src/demo/quest/haven.ts
+@@ -1,14 +1,12 @@
+ // The Held Ground (誓守之地, docs/chapter-1.md §12; content haven.ts): the camp the Oath-Thorn opens. A field round a
+-// planted sword, Alberic's tent and post beside it, a little tilled earth, a pen with a cow and two hens, a pond — and
++// planted sword, Alberic's tent and post beside it, a little tilled earth (no beasts: they are bought, crated, at the stall), a pond — and
+ // three rings of mist, each lifting when the steward widens the ground. Beyond each ring there is more: a grove and
+ // stones, then a meadow and water, then the old boundary stones and iron in the rock. It lies nowhere on the overworld.
+ 
+-import { HAVEN } from '@openworld-game/content'
+-import type { AiData } from '@openworld/engine'
++import { HAVEN, HAVEN_UPGRADES } from '@openworld-game/content'
+ import { MapBuilder } from '../builder.ts'
+-import { L, GROUND_YIELD } from '../kit.ts'
++import { L, GROUND_YIELD, appears } from '../kit.ts'
+ 
+-const GRAZER: Omit<AiData, 'home'> = { behaviour: 'passive', temper: 'wary', sight: 4, leash: 4 }
+ 
+ export function buildHaven(): MapBuilder {
+   const m = new MapBuilder(HAVEN.map, L('The Held Ground', '誓守之地'), 'village', HAVEN.w, HAVEN.h, 'grass', 'village', 'outdoor', 'frostfang')
+@@ -31,7 +29,7 @@ export function buildHaven(): MapBuilder {
+   for (const [x, y] of [[hx - 19, hy - 8], [hx + 19, hy + 7], [hx - 17, hy + 12]] as const) m.fixture('fixture/nature/vein/iron', x, y)
+   for (const [x, y] of [[hx - 18, hy], [hx + 18, hy], [hx, hy - 17], [hx, hy + 16]] as const) m.fixture('fixture/sacred/gravestone', x, y, { name: L('A boundary stone', '界石'), props: { text: 'A boundary stone, its carving worn: a thorn ring, and inside it, nothing kneeling.', text_zh: '一块界石，刻纹已经磨损：一圈荆棘，圈里没有任何下跪的身影。' } })
+   // the heart: the knight's sword, planted point down, where the ground begins
+-  m.fixture('fixture/sacred/altar', hx, hy, {
++  m.fixture('fixture/sacred/sword', hx, hy, {
+     id: 'haven.heart',
+     name: L('The planted sword', '插在地上的长剑'),
+     tags: ['readable', 'haven-heart'],
+@@ -49,9 +47,7 @@ export function buildHaven(): MapBuilder {
+   m.fixture('fixture/container/chest', hx + 3, hy - 3, { id: 'haven.chest', statuses: { open: -1 }, name: L('The Held Ground\'s chest', '誓守之地的箱子') })
+   // a little tilled earth, ready to sow
+   for (let y = hy + 2; y < hy + 5; y++) for (let x = hx - 7; x < hx - 2; x++) m.set(x, y, 'farmland')
+-  // a pen: a cow and two hens to start a herd with
+-  for (const [x, y] of [[hx + 4, hy + 4], [hx + 6, hy + 3]] as const) m.creature('animal/chicken', x, y, { ...GRAZER })
+-  m.creature('animal/cow', hx + 5, hy + 5, { ...GRAZER })
++  // no beasts of its own: a cow, a calf, hens are bought crated at Alberic's stall and set down here
+   // the fish pond (homestead.ts): cast a line in it (a rod is made at hand; bait from the stall makes them bite);
+   // fish shadows glide in the water now and then, to say so
+   m.fish = true
+@@ -69,6 +65,83 @@ export function buildHaven(): MapBuilder {
+         if (m.get(x, y) !== 'grass' && m.get(x, y) !== 'flowers') m.set(x, y, 'grass')
+         m.fixture('fixture/nature/mist', x, y, { props: { ring: i + 1 } })
+       }
++  // the plots staked out at the heart for what the steward will build (haven.ts HAVEN_UPGRADES: each becomes its building)
++  for (const u of HAVEN_UPGRADES) if (u.plot) m.fixture(`fixture/build/plot/${u.id}`, u.plot[0], u.plot[1], { id: `haven.plot.${u.id}` })
+   m.appear = GROUND_YIELD
+   return m
+ }
++
++// ------------------------------------------------------------------ the Held Ground's grounds (opened by its steward)
++
++/** A ground of the Held Ground: a place of its own, ringed in old trees, a way back at its south edge. */
++function ground(id: string, en: string, zh: string, fill: string, music = 'field'): MapBuilder {
++  const m = new MapBuilder(id, L(en, zh), 'field', 32, 24, fill, music, 'outdoor', 'frostfang')
++  m.zone = 'peaceful'
++  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (Math.min(x, y, m.w - 1 - x, m.h - 1 - y) < 2) m.set(x, y, (x + y) % 3 ? 'tree' : 'pine')
++  // the way back to the heart: a gap in the south edge, a path up from it
++  for (let x = 15; x <= 17; x++) {
++    for (let y = m.h - 2; y < m.h; y++) m.set(x, y, 'path')
++    m.portal(x, m.h - 1, HAVEN.map, HAVEN.arrive[0] - 16 + x, HAVEN.arrive[1], L('The Held Ground', '誓守之地'))
++  }
++  m.path([[16, m.h - 2], [16, 17]], 'path', 2, { edge: 'dirt', edgeP: 0.2 })
++  m.anchor('arrive', 16, 18)
++  return m
++}
++
++/** The quarry: bare rock and gravel, boulders to break, veins of iron and coal and one of gold, stone that comes back. */
++function buildQuarry(): MapBuilder {
++  const m = ground('haven.quarry', 'The Quarry', '采石场', 'dirt')
++  m.organic(16, 9, 12, 6, 'gravel', { only: (t) => t === 'dirt' })
++  for (const [x, y, w, h] of [[3, 2, 9, 3], [21, 2, 9, 3], [2, 6, 3, 8], [27, 6, 3, 8]] as const) m.rect(x, y, w, h, 'rock')
++  for (const [x, y] of [[8, 9], [12, 6], [20, 7], [24, 11], [10, 14], [22, 15], [15, 11]] as const) m.fixture('fixture/nature/boulder', x, y)
++  for (const [x, y] of [[5, 5], [26, 5], [5, 15]] as const) m.fixture('fixture/nature/vein/iron', x, y)
++  for (const [x, y] of [[13, 4], [19, 4], [26, 15]] as const) m.fixture('fixture/nature/vein/coal', x, y)
++  m.fixture('fixture/nature/vein/gold', 16, 4)
++  m.fixture('fixture/sign', 14, 18, { props: { text: 'THE QUARRY — stone for the walls of a kingdom that kneels to nobody.', text_zh: '采石场——为一个不向任何人下跪的王国提供城墙的石头。' } })
++  m.appear = [appears('item/material/stone', ['dirt', 'gravel'], 10)]
++  return m
++}
++
++/** The timberland: dense old woods to fell (they grow back), mushrooms and berries under them. */
++function buildTimber(): MapBuilder {
++  const m = ground('haven.timber', 'The Timberland', '林场', 'grass', 'forest')
++  for (let y = 3; y < m.h - 4; y++) for (let x = 3; x < m.w - 3; x++) if (Math.abs(x - 16) > 2 && (x * 5 + y * 7) % 4 === 0) m.set(x, y, (x + y) % 2 ? 'tree' : 'pine')
++  m.fixture('fixture/nature/logpile', 13, 17)
++  m.fixture('fixture/nature/mushroom_ring', 22, 9)
++  for (const [x, y] of [[8, 8], [24, 14], [10, 15]] as const) m.item('item/food/berries', x, y)
++  m.fixture('fixture/sign', 14, 18, { props: { text: 'THE TIMBERLAND — fell what you need; the old woods grow back.', text_zh: '林场——需要多少就砍多少；老林子会长回来的。' } })
++  m.appear = [...GROUND_YIELD, appears('item/food/mushroom/raw', ['grass'], 4)]
++  return m
++}
++
++/** The lakeside: a deep lake with its fish, sand along the shore, reeds. */
++function buildLake(): MapBuilder {
++  const m = ground('haven.lake', 'The Lakeside', '湖畔', 'grass')
++  m.organic(16, 9, 11, 5.5, 'sand', { only: (t) => t === 'grass' })
++  m.organic(16, 9, 9.5, 4.5, 'water', { only: (t) => t === 'sand' })
++  m.organic(16, 8, 6, 2.6, 'deepwater', { only: (t) => t === 'water' })
++  m.fish = true
++  for (const [x, y] of [[6, 10], [26, 10], [9, 14], [23, 14], [7, 6]] as const) if (m.free(x, y) && m.get(x, y) === 'sand') m.fixture('fixture/nature/reeds', x, y)
++  m.fixture('fixture/sign', 14, 18, { props: { text: 'THE LAKESIDE — deep water: pike in the middle, eels at night, carp at dawn.', text_zh: '湖畔——深水：湖心有狗鱼，夜里有鳗鱼，清晨有鲤鱼。' } })
++  m.appear = GROUND_YIELD
++  return m
++}
++
++/** The hot springs: warm pools in cold rock that mend whoever soaks in them; herbs and frostcap on the slopes. */
++function buildSprings(): MapBuilder {
++  const m = ground('haven.springs', 'The Hot Springs', '温泉谷', 'snow')
++  for (const [x, y, w, h] of [[3, 2, 7, 4], [22, 2, 7, 4]] as const) m.rect(x, y, w, h, 'rock')
++  m.organic(16, 11, 8, 5, 'grass', { only: (t) => t === 'snow' })
++  for (const [x, y] of [[9, 8], [19, 7], [14, 12]] as const) m.scenery('spring', x, y)
++  m.regions.spring = [8, 6, 16, 10]
++  for (const [x, y] of [[6, 12], [25, 12], [7, 16]] as const) m.item('item/material/herb', x, y)
++  for (const [x, y] of [[24, 16], [5, 9]] as const) m.item('item/material/frostcap', x, y)
++  m.fixture('fixture/sign', 14, 18, { props: { text: 'THE HOT SPRINGS — sit a while, and it mends you.', text_zh: '温泉谷——泡一会儿，伤就好了。' } })
++  m.appear = [appears('item/material/herb', ['grass'], 4)]
++  return m
++}
++
++/** The Held Ground's grounds, each a place of its own its steward opens (HAVEN_UPGRADES' zones). */
++export function buildHavenGrounds(): MapBuilder[] {
++  return [buildQuarry(), buildTimber(), buildLake(), buildSprings()]
++}
+diff --git a/games/openworld/tools/src/demo/world.ts b/games/openworld/tools/src/demo/world.ts
+index ef1b7771..0010380c 100644
+--- a/games/openworld/tools/src/demo/world.ts
++++ b/games/openworld/tools/src/demo/world.ts
+@@ -21,7 +21,7 @@ import { BARROW, HOLLOW, buildBarrow, buildHollow, buildOssuary, buildSanctum }
+ import type { PersonDef, Slot } from './person.ts'
+ import { buildOverworld, placeCells, siteOf } from './overworld.ts'
+ import { HOUSEHOLDS, PEOPLE, householdOf } from './people.ts'
+-import { buildHaven } from './quest/haven.ts'
++import { buildHaven, buildHavenGrounds } from './quest/haven.ts'
+ import { villageInteriors, villageTown } from './village.ts'
+ import { VIGIL, buildChapel, buildDawnHill, buildMillCellar, buildMillbrook } from './quest/vigil.ts'
+ import { CHAPTER1_SCENES, CHAPTER1_STORY, HAVEN_STORY, buildOffstage, chapter1Barrow, chapter1EastRoad, chapter1Foot, chapter1Ford, chapter1Forest, chapter1Hollow, chapter1Pasture, chapter1Summit, chapter1Village } from './quest/chapter1.ts'
+@@ -299,6 +299,8 @@ function buildMeadow(): MapBuilder {
+   m.anchor('cells', 30, 4)
+   // Cass's loom by the square; where Vigo sleeps rough
+   m.anchor('cass.loom', 15, 14)
++  // her loom, by the square: anyone may weave cloth at it from grass fibre (life.ts weave/cloth)
++  m.fixture('fixture/craft/loom', 14, 13, { id: 'village.loom', props: { owner: 'npc.cass' } })
+   m.anchor('vigo.camp', 34, 15)
+   // a pond where the animals drink
+   m.organic(16, 22, 2.6, 1.7, 'water', { only: (t) => t === 'grass' })
+@@ -656,7 +658,9 @@ export function buildFord(): FordWorld {
+   const offstage = buildOffstage()
+   // the Held Ground the Oath-Thorn opens (docs/chapter-1.md §12): linked to nothing
+   const haven = buildHaven()
+-  const builders = [m, meadow, ...rooms.map((r) => r.map), pasture, forest, hollow, barrow, ossuary, sanctum, mill, millcellar, dawnhill, chapel, road, ember, mine, pass, lair, summit, foot, tutorial, offstage, haven]
++  // its grounds, opened by its steward: places of their own, a way back to the heart from each
++  const grounds = buildHavenGrounds()
++  const builders = [m, meadow, ...rooms.map((r) => r.map), pasture, forest, hollow, barrow, ossuary, sanctum, mill, millcellar, dawnhill, chapel, road, ember, mine, pass, lair, summit, foot, tutorial, offstage, haven, ...grounds]
+   const at = placeMaps(builders, m)
+   for (const b of builders)
+     for (const [name, [x, y]] of Object.entries(b.anchors)) {
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index c183e90f..528da8db 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -716,6 +716,20 @@ export class Controls {
+     this.sync()
+   }
+ 
++  /**
++   * A panel's offering (the home ground's widenings): up to `count` of a carried kind put into a thing, one act each,
++   * as the chest panel puts things into a chest; what the thing will not take stays carried.
++   */
++  offer(target: Id, item: Id, count: number): void {
++    const w = this.w
++    const p = w.player
++    const it = w.get(item)
++    if (!it || !w.get(target) || this.eng.busy(p)) return
++    const pool = this.carried(true).get(this.key(it)) ?? []
++    for (const e of pool.slice(0, Math.max(0, count))) this.eng.act('put', p.id, { e: target }, { instrument: { e: e.id } })
++    this.sync()
++  }
++
+   /**
+    * What is worn (the inventory's equipment): put a carried thing on oneself — an act, as using it on
+    * oneself is (`use/wear` → `body/wear`: a helmet on the head, a shield on the arm) — or take it off
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index e6051250..26aa89af 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -724,7 +724,9 @@ export class EffectRunner {
+         const lift = w.stat(host, `${station}:lift`)
+         if (beyond) quality = beyond.id
+         else if (quality && tiers.includes(quality) && lift > 0 && w.rand() < lift) quality = tiers[Math.min(tiers.length - 1, tiers.indexOf(quality) + 1)]
+-        const look = structuredClone(r.make.tags || r.make.name ? r.make : madeOf(w.onto.data, w.onto, r.make.type, material, quality))
++        // what it is made of and how well, and what the recipe names it and gives it beyond that (a set's piece)
++        const base = madeOf(w.onto.data, w.onto, r.make.type, material, quality)
++        const look = structuredClone(r.make.tags || r.make.name || r.make.props ? { ...base, ...r.make, tags: [...new Set([...(base.tags ?? []), ...(r.make.tags ?? [])])], props: { ...base.props, ...r.make.props } } : base)
+         // what the maker's hand adds to what it makes there (a weaponsmith's edge: `<station>:power`, `:def`, `:critChance`)
+         for (const key of ['power', 'def', 'critChance'] as const) {
+           const add = w.stat(host, `${station}:${key}`)
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index ca1163ce..8e7052a5 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -232,6 +232,11 @@ export interface Ontology {
+   materials?: Record<string, MaterialDef>
+   /** The qualities made things have. */
+   qualities?: QualityDef[]
++  /**
++   * Sets of gear (`props.set` on each piece): worn together, so many pieces give more (World.stat adds each bonus whose
++   * `pieces` the worn count reaches) — the sum of its `props`, read as any worn number is.
++   */
++  sets?: GearSet[]
+   /**
+    * How well an instrument works on a material category (world-model.md §6.1): rows are its
+    * capabilities (`tool:axe` …) and its edge (`edge:cut` …); an instrument takes its best row.
+@@ -1085,6 +1090,15 @@ export interface ActiveDef {
+ }
+ 
+ /** A recipe for the crafting panel: the carried items it uses up, and the item it makes. */
++/** A set of gear: its pieces carry `props.set: id`; worn together they give its bonuses. */
++export interface GearSet {
++  id: string
++  name: Text
++  /** How many pieces it has. */
++  pieces: number
++  bonuses: { pieces: number; props: Record<string, number>; text: Text }[]
++}
++
+ export interface Recipe {
+   id: string
+   name: Text
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 3d4246ba..f7373723 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -960,6 +960,16 @@ export class World {
+     const night = this.isNight()
+     // (a weapon kept in the main hand counts only when it is fought with: combat.ts reads it as the weapon)
+     for (const w of this.worn(e)) if (this.prop(w, 'slot') !== 'weapon') v += this.num(w, key) + (night ? this.num(w, `night:${key}`) : 0)
++    // a set worn together (the weapon among its pieces): each bonus its worn count reaches
++    const sets = this.onto.data.sets
++    if (sets?.length) {
++      const count = new Map<string, number>()
++      for (const w of this.worn(e)) {
++        const s = this.prop(w, 'set')
++        if (typeof s === 'string') count.set(s, (count.get(s) ?? 0) + 1)
++      }
++      for (const [id, n] of count) for (const b of sets.find((s) => s.id === id)?.bonuses ?? []) if (n >= b.pieces) v += b.props[key] ?? 0
++    }
+     // what the companions following it give their leader (boons.ts): their statuses' `lead:<key>`
+     const at = this.posOf(e)
+     if (at && e.place.on === 'tile')
+diff --git a/packages/format/schema/ontology.schema.json b/packages/format/schema/ontology.schema.json
+index c84ae961..eb425a94 100644
+--- a/packages/format/schema/ontology.schema.json
++++ b/packages/format/schema/ontology.schema.json
+@@ -154,6 +154,13 @@
+           },
+           "description": "The qualities made things have."
+         },
++        "sets": {
++          "type": "array",
++          "items": {
++            "$ref": "#/definitions/GearSet"
++          },
++          "description": "Sets of gear (`props.set` on each piece): worn together, so many pieces give more (World.stat adds each bonus whose `pieces` the worn count reaches) — the sum of its `props`, read as any worn number is."
++        },
+         "efficiency": {
+           "type": "object",
+           "additionalProperties": {
+@@ -1714,6 +1721,55 @@
+       "additionalProperties": false,
+       "description": "A quality a made thing can have (world-model.md §6.4): its tag, name and factor on power and defence (Elin's rarity), and from how far above a recipe's level its maker reaches it (none: not by making)."
+     },
++    "GearSet": {
++      "type": "object",
++      "properties": {
++        "id": {
++          "type": "string"
++        },
++        "name": {
++          "$ref": "#/definitions/Text"
++        },
++        "pieces": {
++          "type": "number",
++          "description": "How many pieces it has."
++        },
++        "bonuses": {
++          "type": "array",
++          "items": {
++            "type": "object",
++            "properties": {
++              "pieces": {
++                "type": "number"
++              },
++              "props": {
++                "type": "object",
++                "additionalProperties": {
++                  "type": "number"
++                }
++              },
++              "text": {
++                "$ref": "#/definitions/Text"
++              }
++            },
++            "required": [
++              "pieces",
++              "props",
++              "text"
++            ],
++            "additionalProperties": false
++          }
++        }
++      },
++      "required": [
++        "id",
++        "name",
++        "pieces",
++        "bonuses"
++      ],
++      "additionalProperties": false,
++      "description": "A set of gear: its pieces carry `props.set: id`; worn together they give its bonuses."
++    },
+     "WorldParams": {
+       "type": "object",
+       "properties": {
+diff --git a/packages/runtime/src/game.ts b/packages/runtime/src/game.ts
+index 54249d39..762a13f2 100644
+--- a/packages/runtime/src/game.ts
++++ b/packages/runtime/src/game.ts
+@@ -118,6 +118,19 @@ export interface ClientGame extends GameDef {
+     forProfession(profession: string): SkillDef[]
+   }
+   boons: Record<string, BoonInfo>
++  /**
++   * A home ground's widenings (the haven panel, opened by a rule's `panel: haven`): who widens it, and each widening —
++   * the quest that brings it, its name, what it opens, what it asks (the quest's objectives say how far one is).
++   */
++  homestead?: {
++    title: Text
++    /** Who keeps the ground: materials are handed to them, an upgrade asked of them (`say: haven`, choice `build:<id>`, `go:<id>`). */
++    steward: string
++    /** The fact of how far the land goes, and the stock's facts' prefix (`<stock><type>`). */
++    size: string
++    stock: string
++    upgrades: { id: string; track: 'land' | 'zone' | 'building'; name: Text; unlocks: Text[]; needs: { type: string; count: number; text: Text }[]; land: number; fact: string; value: number; coins: number; map?: string }[]
++  }
+   looks: {
+     table: LookTable
+     slots: readonly string[]
+diff --git a/packages/runtime/src/main.ts b/packages/runtime/src/main.ts
+index aef5c505..2e39dd6f 100644
+--- a/packages/runtime/src/main.ts
++++ b/packages/runtime/src/main.ts
+@@ -63,6 +63,8 @@ const menu = new Menu({
+   atlas: () => send({ t: 'atlas' }),
+   travel: (waypoint) => send({ t: 'travel', waypoint }),
+   profession: (id) => send({ t: 'profession', id }),
++  speak: (who, verb, choice) => send({ t: 'speak', who, verb, ...(choice && { choice }) }),
++  offer: (target, item, count) => send({ t: 'offer', target, item, count }),
+   track: (id) => send({ t: 'track', id }),
+   board: (who, ref) => send({ t: 'board', who, ref }),
+   boon: (id) => send({ t: 'boon', id }),
+@@ -83,6 +85,8 @@ const menu = new Menu({
+   devConsole: () => dev.toggle(true),
+   keyOnItem: (key, item) => send({ t: 'keyOnItem', key, item }),
+ })
++// (dev: the panels, for checking them by hand)
++if (import.meta.env.DEV) Object.assign((window as unknown as { lsw: object }).lsw, { menu })
+ 
+ const hud = new Hud(
+   {
+@@ -145,6 +149,7 @@ function toggleBuilding(): void {
+ const tooltip = new Tooltip(() => ({
+   atk: Number(lastFrame?.player.props.atk ?? 0),
+   profession: typeof lastFrame?.player.props.profession === 'string' ? lastFrame.player.props.profession : undefined,
++  sets: Object.values(lastFrame?.player.worn ?? {}).reduce<Record<string, number>>((n, it) => (typeof it.props.set === 'string' && (n[it.props.set] = (n[it.props.set] ?? 0) + 1), n), {}),
+   nameOf: (id) => {
+     const e = lastFrame?.entities.find((x) => x.id === id)
+     return e ? tx(e.name) : undefined
+@@ -320,6 +325,8 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       people.onFrame(m.frame)
+       // a rule opened one of the player's panels (a trainer: the choice of profession)
+       if (m.frame.fx.some((x) => x.t === 'panel' && x.panel === 'profession')) menu.openProfession()
++      // the home ground's heart: its widenings
++      if (m.frame.fx.some((x) => x.t === 'panel' && x.panel === 'haven')) menu.openHomestead()
+       // the commission board read (docs/quests.md §3): the favours on offer
+       const board = m.frame.fx.find((x) => x.t === 'panel' && x.panel === 'board')
+       if (board && board.t === 'panel' && board.by) menu.openBoard(board.by)
+diff --git a/packages/runtime/src/protocol.ts b/packages/runtime/src/protocol.ts
+index f91822b8..3b8db44a 100644
+--- a/packages/runtime/src/protocol.ts
++++ b/packages/runtime/src/protocol.ts
+@@ -51,6 +51,10 @@ export type ToWorker =
+   | { t: 'setSkill'; slot: number; id: string | null }
+   /** Take up (or change to) a profession at a trainer. */
+   | { t: 'profession'; id: string }
++  /** A word said to someone without the talk panel (the haven panel: a widening taken on, or handed in). */
++  | { t: 'speak'; who: string; verb: string; choice?: string }
++  /** Up to so many of a carried kind put into a thing (the haven panel: materials laid at the sword). */
++  | { t: 'offer'; target: string; item: string; count: number }
+   /** The companion carries another of its boons (only beside a woken waypoint). */
+   | { t: 'boon'; id: string }
+   /** The world map: what has been seen of the world (answered by `atlas`). */
+diff --git a/packages/runtime/src/ui/homestead.ts b/packages/runtime/src/ui/homestead.ts
+new file mode 100644
+index 00000000..4c7ad7b6
+--- /dev/null
++++ b/packages/runtime/src/ui/homestead.ts
+@@ -0,0 +1,276 @@
++// The home ground's panel (its steward's talk opens it: Alberic, "The Held Ground…"): how far the land holds, drawn as a
++// round chart beside the ground's stock, and three tabs of what it can grow into — the LAND (rings of mist lifted, one
++// after another), new GROUNDS (places of their own with what their ground is good for: a quarry, a timberland, a lake,
++// hot springs), BUILDINGS (a plot at the heart built into a workshop, a storehouse…). Materials are handed to the
++// steward into the stock: drag a stack from the pack beneath onto a card's slot (as many as it still lacks), or click a
++// stack (all of it that any upgrade asks for). An upgrade whose land is reached and whose needs the stock holds is built
++// with its button; an opened ground can be gone to from its card.
++
++import type { Frame, ItemInfo } from '@openworld/engine'
++import { game } from '../game.ts'
++import { esc, locale, tx } from './common.ts'
++
++type Home = NonNullable<ReturnType<typeof game>['homestead']>
++type Upgrade = Home['upgrades'][number]
++type Track = Upgrade['track']
++type State = 'done' | 'ready' | 'active' | 'locked'
++
++const ROMAN = ['I', 'II', 'III', 'IV', 'V']
++const TRACKS: [Track, string, string, string][] = [['land', 'Land', '土地', '⛰'], ['zone', 'Grounds', '新区域', '🗺'], ['building', 'Buildings', '建筑', '🏠']]
++
++export class HomesteadPanel {
++  private sig = ''
++  private track: Track = 'land'
++
++  constructor(
++    private host: HTMLElement,
++    private send: { say(who: string, verb: string, choice?: string): void; offer(target: string, item: string, count: number): void },
++    private close: () => void,
++    private paint: (items: ItemInfo[]) => void,
++  ) {}
++
++  get open(): boolean {
++    return !this.host.classList.contains('hidden')
++  }
++
++  show(f?: Frame): void {
++    this.host.classList.remove('hidden')
++    this.sig = ''
++    if (f) this.render(f)
++  }
++
++  render(f: Frame): void {
++    this.last = f
++    const home = game().homestead
++    if (!home) return
++    const zh = locale.value === 'zh'
++    const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0)
++    const size = num(f.facts[home.size])
++    const stock = (type: string) => num(f.facts[`${home.stock}${type}`])
++    // what is carried, by kind
++    const carried = new Map<string, { item: ItemInfo; count: number }>()
++    for (const s of f.player.slots) {
++      if (!s || s.worn) continue
++      const c = carried.get(s.item.type)
++      if (c) c.count += s.count
++      else carried.set(s.item.type, { item: s.item, count: s.count })
++    }
++    const materials = new Set(home.upgrades.flatMap((u) => u.needs.map((n) => n.type)))
++    const names = new Map(home.upgrades.flatMap((u) => u.needs.map((n) => [n.type, n.text] as const)))
++    const rows = home.upgrades.map((u) => {
++      const needs = u.needs.map((n) => ({ ...n, have: Math.min(n.count, stock(n.type)), carried: carried.get(n.type)?.count ?? 0 }))
++      const done = num(f.facts[u.fact]) >= u.value
++      const open = size >= u.land && (u.track !== 'land' || size === u.value - 1)
++      const state: State = done ? 'done' : !open ? 'locked' : needs.every((n) => n.have >= n.count) ? 'ready' : 'active'
++      return { u, state, needs }
++    })
++    const sig = JSON.stringify([locale.value, this.track, size, rows.map((r) => [r.state, r.needs.map((n) => [n.have, n.carried])]), [...carried].map(([t, c]) => t + c.count)])
++    if (sig === this.sig) return
++    this.sig = sig
++    const label: Record<State, string> = zh ? { done: '已完成', ready: '可建造', active: '收集中', locked: '未解锁' } : { done: 'Done', ready: 'Ready', active: 'Gathering', locked: 'Locked' }
++    const verb: Record<Track, string> = zh ? { land: '扩建！', zone: '开辟！', building: '建造！' } : { land: 'Widen!', zone: 'Open!', building: 'Build!' }
++    const list = rows.filter((r) => r.u.track === this.track)
++    const cards = list.map((r, i) => {
++      const needs = r.needs.map((n) => {
++        const pct = Math.round((100 * n.have) / n.count)
++        const full = n.have >= n.count
++        const live = r.state === 'active' || r.state === 'ready'
++        const slot = live
++          ? `<div class="hs-drop${full ? ' full' : ''}${!full && n.carried ? ' can' : ''}" data-type="${n.type}" data-lack="${n.count - n.have}" title="${zh ? (full ? '库存已够' : n.carried ? '拖入或点击放入库存' : '身上没有') : full ? 'Enough in stock' : n.carried ? 'Drop or click to stock it' : 'None carried'}"><span class="icon" data-icon="need:${n.type}"></span>${full ? '<i class="hs-tick">✓</i>' : ''}</div>`
++          : `<span class="icon" data-icon="need:${n.type}"></span>`
++        return `<div class="hs-need${full ? ' full' : ''}">
++          ${slot}
++          <div class="hs-need-mid"><span class="hs-need-name">${esc(tx(n.text))}${live && !full ? `<small>${zh ? '身上' : 'carried'} ${n.carried}</small>` : ''}</span><span class="hs-bar"><i style="width:${pct}%"></i></span></div>
++          <b>${n.have}/${n.count}</b></div>`
++      }).join('')
++      const req = r.state === 'locked' ? `<span class="hs-req">${r.u.track === 'land' ? (zh ? '先完成上一级' : 'The one before first') : zh ? `需要土地 ${ROMAN[r.u.land - 1] ?? r.u.land} 级` : `Needs land ${r.u.land}`}</span>` : ''
++      const act = r.state === 'ready'
++        ? `<button class="hs-btn go" data-build="${r.u.id}">${verb[r.u.track]}</button>`
++        : r.state === 'active'
++          ? `<button class="hs-btn" disabled>${zh ? '材料未齐' : 'Not all in stock'}</button>`
++          : r.state === 'done' && r.u.map
++            ? `<button class="hs-btn" data-go="${r.u.id}">${zh ? '前往 ➜' : 'Go ➜'}</button>`
++            : ''
++      const reward = r.u.coins ? `<span class="hs-reward">${zh ? '奖励' : 'Reward'}：<span class="icon" data-icon="need:${game().items.coin}"></span><b>${r.u.coins}</b></span>` : '<span></span>'
++      return `<div class="hs-card ${r.state}">
++        <div class="hs-badge">${r.u.track === 'land' ? ROMAN[i] ?? i + 1 : TRACKS.find((t) => t[0] === r.u.track)![3]}</div>
++        <div class="hs-main">
++          <div class="hs-top"><b>${esc(tx(r.u.name))}</b>${req}<span class="hs-chip ${r.state}">${label[r.state]}</span></div>
++          <ul class="hs-unlocks">${r.u.unlocks.map((u) => `<li>${esc(tx(u))}</li>`).join('')}</ul>
++          ${r.state === 'done' ? '' : `<div class="hs-needs">${needs}</div>`}
++          <div class="hs-foot">${reward}${act}</div>
++        </div>
++      </div>`
++    }).join('')
++    const tabs = TRACKS.map(([t, en, zh2, ic]) => {
++      const n = rows.filter((r) => r.u.track === t)
++      const ready = n.some((r) => r.state === 'ready')
++      return `<button class="cx-tab hs-tab${t === this.track ? ' on' : ''}" data-track="${t}">${ic} ${zh ? zh2 : en} <small>${n.filter((r) => r.state === 'done').length}/${n.length}</small>${ready ? '<i class="hs-dot"></i>' : ''}</button>`
++    }).join('')
++    const stockChips = [...materials].map((type) => `<span class="hs-stock-chip${stock(type) ? '' : ' none'}" title="${esc(tx(names.get(type)!))}"><span class="icon" data-icon="need:${type}"></span><b>${stock(type)}</b></span>`).join('')
++    const wanted = new Set(rows.filter((r) => r.state === 'active').flatMap((r) => r.needs.filter((n) => n.have < n.count).map((n) => n.type)))
++    const pack = [...carried.values()]
++      .sort((a, b) => Number(wanted.has(b.item.type)) - Number(wanted.has(a.item.type)))
++      .map((c) => `<div class="hs-item${materials.has(c.item.type) ? ' mat' : ''}${wanted.has(c.item.type) ? ' want' : ''}" data-drag="${c.item.id}" data-type="${c.item.type}" title="${esc(tx(c.item.name))}"><div class="icon" data-icon="${c.item.id}"></div>${c.count > 1 ? `<span class="count">${c.count}</span>` : ''}</div>`)
++      .join('')
++    const lands = rows.filter((r) => r.u.track === 'land').length
++    this.host.innerHTML = `<div class="sheet wood hs-sheet">
++      <div class="tabs-row"><b class="sheet-title">⚑ ${esc(tx(home.title))}</b><button class="x" id="hsClose">✕</button></div>
++      <div class="tab-body hs-body">
++        <div class="hs-left">
++          <canvas class="hs-chart" width="220" height="220"></canvas>
++          <div class="hs-level"><span>${zh ? '土地等级' : 'Land'}</span><b>${size}</b><small>/ ${lands}</small></div>
++          <div class="hs-pips">${rows.filter((r) => r.u.track === 'land').map((r) => `<i class="${r.state === 'done' ? 'on' : ''}"></i>`).join('')}</div>
++          <div class="hs-stock"><span class="hs-stock-title">${zh ? '领地库存' : 'Stock'}</span><div class="hs-stock-chips">${stockChips}</div></div>
++          <p class="hs-note">${zh ? '材料交给阿尔贝里克存进领地库存：把行囊里的材料拖到卡片的材料槽上，或直接点一下行囊里的材料。库存够了就能建造。' : 'Hand materials to Alberic into the stock: drag from the pack onto a card\'s slot, or click a stack in the pack. Build once the stock holds enough.'}</p>
++        </div>
++        <div class="hs-right">
++          <div class="cx-tabs hs-tabs">${tabs}</div>
++          <div class="hs-track">${cards}</div>
++          <div class="hs-pack"><span class="hs-pack-title">${zh ? '行囊' : 'Pack'}</span><div class="hs-pack-items">${pack || `<span class="muted small">${zh ? '身上没有东西' : 'Nothing carried'}</span>`}</div></div>
++        </div>
++      </div></div>`
++    this.chart(this.host.querySelector<HTMLCanvasElement>('.hs-chart')!, size, lands)
++    this.wire(home, carried, materials, rows)
++    this.paint([...carried.values()].map((c) => c.item))
++  }
++
++  private wire(home: Home, carried: Map<string, { item: ItemInfo; count: number }>, materials: Set<string>, rows: { u: Upgrade; state: State; needs: { type: string; count: number; have: number }[] }[]): void {
++    this.host.querySelector<HTMLElement>('#hsClose')!.onclick = () => this.close()
++    this.host.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((b) => (b.onclick = () => ((this.track = b.dataset.track as Track), (this.sig = ''), this.render(this.last!))))
++    this.host.querySelectorAll<HTMLButtonElement>('[data-build]').forEach((b) => (b.onclick = () => this.send.say(home.steward, 'haven', `build:${b.dataset.build}`)))
++    this.host.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => (b.onclick = () => (this.send.say(home.steward, 'haven', `go:${b.dataset.go}`), this.close())))
++    // what the open upgrades still lack of a kind, in all (a click on a stack hands that many)
++    const lacking = (type: string) => rows.filter((r) => r.state === 'active' || r.state === 'ready').reduce((n, r) => n + r.needs.filter((x) => x.type === type).reduce((m, x) => m + Math.max(0, x.count - x.have), 0), 0)
++    const hand = (type: string, n: number) => {
++      const c = carried.get(type)
++      const k = Math.min(c?.count ?? 0, n)
++      if (c && k > 0) this.send.offer(home.steward, c.item.id, k)
++    }
++    const drops = () => [...this.host.querySelectorAll<HTMLElement>('.hs-drop')]
++    this.host.querySelectorAll<HTMLElement>('[data-drag]').forEach((el) => {
++      el.addEventListener('pointerdown', (down) => {
++        if (down.button !== 0) return
++        const type = el.dataset.type!
++        let ghost: HTMLElement | undefined
++        const over = (x: number, y: number) => drops().find((d) => {
++          const r = d.getBoundingClientRect()
++          return d.dataset.type === type && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
++        })
++        const move = (e: PointerEvent) => {
++          if (!ghost && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 5) return
++          if (!ghost) {
++            ghost = el.cloneNode(true) as HTMLElement
++            ghost.classList.add('hs-ghost')
++            document.body.appendChild(ghost)
++            drops().forEach((d) => d.classList.toggle('hot', d.dataset.type === type && !d.classList.contains('full')))
++          }
++          ghost.style.left = `${e.clientX}px`
++          ghost.style.top = `${e.clientY}px`
++          drops().forEach((d) => d.classList.toggle('over', d === over(e.clientX, e.clientY)))
++        }
++        const up = (e: PointerEvent) => {
++          window.removeEventListener('pointermove', move)
++          window.removeEventListener('pointerup', up)
++          drops().forEach((d) => d.classList.remove('hot', 'over'))
++          if (ghost) {
++            ghost.remove()
++            const d = over(e.clientX, e.clientY)
++            if (d) hand(type, Number(d.dataset.lack) || 0)
++          } else if (materials.has(type)) hand(type, lacking(type))
++        }
++        window.addEventListener('pointermove', move)
++        window.addEventListener('pointerup', up)
++        down.preventDefault()
++      })
++    })
++    drops().forEach((d) => d.addEventListener('click', () => hand(d.dataset.type!, Number(d.dataset.lack) || 0)))
++  }
++
++  private last?: Frame
++
++  /** The ground as a round chart: the held field round the sword, the mist beyond each ring not yet lifted. */
++  private chart(c: HTMLCanvasElement, level: number, total: number): void {
++    const g = c.getContext('2d')!
++    const W = c.width
++    const cx = W / 2
++    const cy = W / 2
++    const r0 = Math.round(W * 0.12)
++    const step = (W / 2 - 12 - r0) / total
++    const radius = (n: number) => r0 + n * step
++    g.clearRect(0, 0, W, W)
++    // the mist: the whole ground, pale and grey
++    g.fillStyle = '#d9d4c6'
++    g.beginPath()
++    g.arc(cx, cy, radius(total), 0, Math.PI * 2)
++    g.fill()
++    // the held field: green out to the last ring lifted, each ring a shade lighter (what was won later)
++    const greens = ['#7fae54', '#8fbb5e', '#a1c76b', '#b3d27a', '#c2dc88']
++    for (let n = level; n >= 0; n--) {
++      g.fillStyle = greens[n] ?? greens[greens.length - 1]
++      g.beginPath()
++      g.arc(cx, cy, radius(n), 0, Math.PI * 2)
++      g.fill()
++    }
++    // trees and stones sprinkled in what is held, by a fixed pattern
++    for (let i = 0; i < 70; i++) {
++      const a = i * 2.39996
++      const d = r0 * 0.6 + (((i * 37) % 100) / 100) * (radius(level) - r0 * 0.6 - 6)
++      if (d > radius(level) - 6) continue
++      g.fillStyle = i % 3 === 0 ? '#9a9486' : '#4f7d36'
++      g.beginPath()
++      g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, i % 3 === 0 ? 2 : 3, 0, Math.PI * 2)
++      g.fill()
++    }
++    // the rings: lifted ones a thin gold line, the standing ones dashed mist
++    for (let n = 1; n <= total; n++) {
++      g.save()
++      g.beginPath()
++      g.arc(cx, cy, radius(n), 0, Math.PI * 2)
++      if (n <= level) {
++        g.strokeStyle = 'rgba(217, 164, 65, 0.9)'
++        g.lineWidth = 2
++      } else {
++        g.setLineDash([6, 5])
++        g.strokeStyle = 'rgba(110, 104, 92, 0.85)'
++        g.lineWidth = 3
++      }
++      g.stroke()
++      g.restore()
++      g.fillStyle = n <= level ? '#7a4a12' : '#6e685c'
++      g.font = '700 12px "Pixelify Sans", sans-serif'
++      g.textAlign = 'center'
++      g.fillText(ROMAN[n - 1] ?? String(n), cx, cy - radius(n) + 14)
++    }
++    g.strokeStyle = '#4a2a14'
++    g.lineWidth = 4
++    g.beginPath()
++    g.arc(cx, cy, radius(total) + 2, 0, Math.PI * 2)
++    g.stroke()
++    // the planted sword at the heart
++    g.save()
++    g.translate(cx, cy + 6)
++    g.fillStyle = '#e8e4da'
++    g.strokeStyle = '#3a2414'
++    g.lineWidth = 1.5
++    g.beginPath()
++    g.moveTo(-3, -6)
++    g.lineTo(3, -6)
++    g.lineTo(3, 14)
++    g.lineTo(0, 20)
++    g.lineTo(-3, 14)
++    g.closePath()
++    g.fill()
++    g.stroke()
++    g.fillStyle = '#d9a441'
++    g.fillRect(-10, -9, 20, 4)
++    g.strokeRect(-10, -9, 20, 4)
++    g.fillStyle = '#6b3d1c'
++    g.fillRect(-2, -20, 4, 11)
++    g.fillStyle = '#d9a441'
++    g.beginPath()
++    g.arc(0, -22, 3.5, 0, Math.PI * 2)
++    g.fill()
++    g.restore()
++  }
++}
+diff --git a/packages/runtime/src/ui/menu.ts b/packages/runtime/src/ui/menu.ts
+index 51bc35f1..5bffb603 100644
+--- a/packages/runtime/src/ui/menu.ts
++++ b/packages/runtime/src/ui/menu.ts
+@@ -12,6 +12,7 @@ import type { LibraryView } from '../protocol.ts'
+ import { SkillTree } from './skilltree.ts'
+ import { WorldMap } from './worldmap.ts'
+ import { ProfessionPanel } from './profession.ts'
++import { HomesteadPanel } from './homestead.ts'
+ import { BoonPanel } from './boons.ts'
+ import { QuestLog } from './questlog.ts'
+ import { SkillPanel } from './skillpanel.ts'
+@@ -134,6 +135,10 @@ export interface MenuSend {
+   travel(waypoint: string): void
+   /** Take up (or change to) a profession at a trainer. */
+   profession(id: string): void
++  /** A word said to someone without the talk panel (the haven panel's widenings). */
++  speak(who: string, verb: string, choice?: string): void
++  /** Up to so many of a carried kind put into a thing (the haven panel). */
++  offer(target: string, item: string, count: number): void
+   /** The companion carries another of its boons (beside a woken waypoint). */
+   boon(id: string): void
+   transfer(from: 'chest' | 'bag', item: string, all: boolean): void
+@@ -171,6 +176,8 @@ export class Menu {
+   worldmap: WorldMap
+   /** The trainer's choice of profession (opened by talking to a trainer). */
+   profession: ProfessionPanel
++  /** The home ground's widenings (opened at its heart). */
++  homestead: HomesteadPanel
+   boons: BoonPanel
+   /** The quest log (L). */
+   quests: QuestLog
+@@ -187,6 +194,7 @@ export class Menu {
+        <div id="skills" class="sk-page hidden"></div>
+        <div id="worldmap" class="sk-page wm-page hidden"></div>
+        <div id="profession" class="overlay hidden"></div>
++       <div id="homestead" class="overlay hidden"></div>
+        <div id="boons" class="overlay hidden"></div>
+        <div id="questlog" class="overlay hidden"></div>
+        <div id="skillpanel" class="overlay hidden"></div>`,
+@@ -198,6 +206,8 @@ export class Menu {
+     $('#skillpanel').addEventListener('mousedown', (e) => e.target === e.currentTarget && this.close())
+     this.profession = new ProfessionPanel($('#profession'), (id) => this.send.profession(id), () => this.close())
+     $('#profession').addEventListener('mousedown', (e) => e.target === e.currentTarget && this.close())
++    this.homestead = new HomesteadPanel($('#homestead'), { say: (who, verb, choice) => this.send.speak(who, verb, choice), offer: (target, item, count) => this.send.offer(target, item, count) }, () => this.close(), (items) => this.paintIcons?.([...craftInfos(), ...items]))
++    $('#homestead').addEventListener('mousedown', (e) => e.target === e.currentTarget && this.close())
+     this.boons = new BoonPanel($('#boons'), (id) => this.send.boon(id), () => this.close())
+     $('#boons').addEventListener('mousedown', (e) => e.target === e.currentTarget && this.close())
+     this.worldmap = new WorldMap($('#worldmap'), { atlas: () => this.send.atlas(), travel: (id) => (this.send.travel(id), this.close()), close: () => this.close() })
+@@ -228,7 +238,7 @@ export class Menu {
+     return !$('#skills').classList.contains('hidden')
+   }
+   get anyOpen(): boolean {
+-    return this.menuOpen || this.journalOpen || this.chestOpen || this.skillsOpen || this.worldmap.open || this.profession.open || this.boons.open || this.quests.open || this.skillPanel.open
++    return this.menuOpen || this.journalOpen || this.chestOpen || this.skillsOpen || this.worldmap.open || this.profession.open || this.homestead.open || this.boons.open || this.quests.open || this.skillPanel.open
+   }
+ 
+   /** Open the shop panel on a station's shelves (the first shelf, when it is another shop than the last). */
+@@ -278,7 +288,7 @@ export class Menu {
+ 
+   close(): void {
+     if (this.chestOpen) this.send.closePanel()
+-    for (const id of ['#menu', '#journal', '#chest', '#skills', '#worldmap', '#profession', '#boons', '#questlog', '#skillpanel']) $(id).classList.add('hidden')
++    for (const id of ['#menu', '#journal', '#chest', '#skills', '#worldmap', '#profession', '#homestead', '#boons', '#questlog', '#skillpanel']) $(id).classList.add('hidden')
+     this.picked = undefined
+   }
+ 
+@@ -292,6 +302,7 @@ export class Menu {
+     if (this.journalOpen && this.library && this.library.version !== this.journalLib) this.renderJournal()
+     if (this.skillsOpen) this.skills.render(f)
+     if (this.profession.open) this.profession.render(f)
++    if (this.homestead.open) this.homestead.render(f)
+     if (this.boons.open) this.boons.render(f)
+     if (this.quests.open) this.quests.render(f)
+     if (this.skillPanel.open) this.skillPanel.render(f)
+@@ -317,6 +328,12 @@ export class Menu {
+     this.quests.show(this.frame, who)
+   }
+ 
++  /** The home ground's heart opened its widenings. */
++  openHomestead(): void {
++    this.close()
++    this.homestead.show(this.frame)
++  }
++
+   /** A trainer opened the choice of profession. */
+   openProfession(): void {
+     this.close()
+@@ -723,7 +740,7 @@ export function setLearnedRecipes(recipes: Recipe[]): void {
+ const allRecipes = (): Recipe[] => [...game().crafting.recipes, ...LEARNED.filter((l) => !game().crafting.recipes.some((r) => r.id === l.id))]
+ 
+ /** The crafting panel's items (each recipe's result, each material), keyed `recipe:<id>` / `need:<type>`: for their icons and tooltips. */
+-function craftInfos(): ItemInfo[] {
++export function craftInfos(): ItemInfo[] {
+   const of = (id: string, type: string, extra: { name?: ItemInfo['name']; tags?: string[]; props?: ItemInfo['props']; sprite?: string } = {}): ItemInfo | undefined => {
+     const f = game().items.forms[type]
+     // what is not an item form (a wall, a door, a bed) shows the recipe's own picture
+diff --git a/packages/runtime/src/ui/tooltip.ts b/packages/runtime/src/ui/tooltip.ts
+index c13e5408..41f3cf4f 100644
+--- a/packages/runtime/src/ui/tooltip.ts
++++ b/packages/runtime/src/ui/tooltip.ts
+@@ -83,6 +83,8 @@ export interface TipContext {
+   nameOf: (id: string) => string | undefined
+   /** The player's profession: whether a profession weapon is theirs to fight with. */
+   profession?: string
++  /** How many pieces of each set the player wears (a set's bonuses lit as they are reached). */
++  sets?: Record<string, number>
+ }
+ 
+ /** The tooltip's lines for an item. */
+@@ -138,10 +140,21 @@ export function tooltipHtml(it: ItemInfo, ctx: TipContext): string {
+     trait(p.lifesteal, `+${p.lifesteal} Health per hit`, `每次命中吸取 ${p.lifesteal} 点生命`)
+   }
+   trait(p.dodge, `+${pctv(p.dodge)}% Dodge`, `闪避 +${pctv(p.dodge)}%`)
++  trait(p.critDamage, `+${pctv(p.critDamage)}% Critical Damage`, `暴击伤害 +${pctv(p.critDamage)}%`)
++  trait(p.cdr, `Skills rest ${pctv(p.cdr)}% less`, `技能冷却 -${pctv(p.cdr)}%`)
++  trait(p.stealth, `+${p.stealth} Stealth`, `潜行 +${p.stealth}`)
++  if (p.slot === 'arm' && p.critChance) trait(p.critChance, `+${pctv(p.critChance)}% Critical Chance`, `暴击率 +${pctv(p.critChance)}%`)
+   trait(p.moveHaste, `+${pctv(p.moveHaste)}% Movement Speed`, `移动速度 +${pctv(p.moveHaste)}%`)
+   if (typeof p.holdFast === 'number' && p.holdFast > 0) out.push(line(` ${L(`Standing your ground: ${pctv(p.holdFast)}% less damage while still`, `坚守：站定不动时受到的伤害 -${pctv(p.holdFast)}%`)}`, '#c77dff', 'lore'))
+   trait(p['night:def'], `+${p['night:def']} Defence at night`, `入夜后防御 +${p['night:def']}`)
+   trait(p['night:atk'], `+${p['night:atk']} Attack at night`, `入夜后攻击 +${p['night:atk']}`)
++  // a piece of a set: the set, how many of it are worn, and what it gives at three, six, nine, twelve (lit when reached)
++  const set = typeof p.set === 'string' ? ontology().sets?.find((s) => s.id === p.set) : undefined
++  if (set) {
++    const n = ctx.sets?.[set.id] ?? 0
++    out.push('<div class="gap"></div>', line(`◆ ${esc(tx(set.name))} ${L('Set', '套装')} (${n}/${set.pieces})`, '#ffd23f'))
++    for (const b of set.bonuses) out.push(line(` (${b.pieces}) ${esc(tx(b.text))}`, n >= b.pieces ? '#55ff55' : '#777777'))
++  }
+   // a Stigmatic piece's power: one of its kind in the world
+   const relic = typeof p.relic === 'string' ? game().items.relics[p.relic] : undefined
+   if (relic) {
+diff --git a/packages/runtime/src/worker.ts b/packages/runtime/src/worker.ts
+index ff0fc873..3b06c4ec 100644
+--- a/packages/runtime/src/worker.ts
++++ b/packages/runtime/src/worker.ts
+@@ -707,6 +707,12 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
+       case 'boon':
+         if (game) chooseBoon(game.engine, m.id)
+         break
++      case 'speak':
++        game?.engine.controls.talk(m.who, m.verb, m.choice)
++        break
++      case 'offer':
++        game?.engine.controls.offer(m.target, m.item, m.count)
++        break
+       case 'profession':
+         if (game) takeProfession(game.engine, professionById()[m.id], played().skills.all)
+         break

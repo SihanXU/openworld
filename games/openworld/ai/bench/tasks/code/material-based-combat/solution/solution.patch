@@ -1,0 +1,543 @@
+diff --git a/packages/client/src/ui/hud.ts b/packages/client/src/ui/hud.ts
+index cd135d99..5c7d41c1 100644
+--- a/packages/client/src/ui/hud.ts
++++ b/packages/client/src/ui/hud.ts
+@@ -276,14 +276,14 @@ export class Hud {
+     const me = this.screenOf(f.player.id)
+     const top = !!me && me.y > window.innerHeight * 0.78 && $('#sinBoss').classList.contains('hidden')
+     $('#hotbar').classList.toggle('top', top)
+-    const sig = `${f.player.selected}|${row.map((s) => (s ? `${s.item.id}:${s.count}` : '')).join(',')}`
++    const sig = `${f.player.selected}|${row.map((s) => (s ? `${s.item.id}:${s.count}${s.worn ? 'w' : ''}` : '')).join(',')}`
+     if (sig === this.barSig) return
+     this.barSig = sig
+     $('#toolbar').innerHTML = row
+       .map(
+         (s, i) =>
+           `<div class="slot${i === f.player.selected ? ' sel' : ''}" data-slot="${i}"${s ? ` data-item="${s.item.id}"` : ''}>` +
+-          `<span class="key">${SLOT_KEYS[i]}</span>${s ? `<div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}` : ''}</div>`,
++          `<span class="key">${SLOT_KEYS[i]}</span>${s ? `<div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}${s.worn ? '<span class="worn"></span>' : ''}` : ''}</div>`,
+       )
+       .join('')
+     $('#toolbar')
+diff --git a/packages/client/src/ui/menu.ts b/packages/client/src/ui/menu.ts
+index a5cee82d..07b04182 100644
+--- a/packages/client/src/ui/menu.ts
++++ b/packages/client/src/ui/menu.ts
+@@ -219,7 +219,7 @@ export class Menu {
+ 
+   private slotHtml(s: Frame['player']['slots'][number], i: number, extra = ''): string {
+     const key = i < ROW ? `<span class="key">${SLOT_KEYS[i]}</span>` : ''
+-    return `<div class="slot${extra}" data-i="${i}" ${s ? `data-item="${s.item.id}"` : ''}>${key}${s ? `<div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}` : ''}</div>`
++    return `<div class="slot${extra}" data-i="${i}" ${s ? `data-item="${s.item.id}"` : ''}>${key}${s ? `<div class="icon" data-icon="${s.item.id}"></div>${s.count > 1 ? `<span class="count">${s.count}</span>` : ''}${s.worn ? '<span class="worn"></span>' : ''}` : ''}</div>`
+   }
+ 
+   private inventoryHtml(f?: Frame): string {
+diff --git a/packages/content/src/items.ts b/packages/content/src/items.ts
+index c6cc82e7..daa00053 100644
+--- a/packages/content/src/items.ts
++++ b/packages/content/src/items.ts
+@@ -2,7 +2,7 @@
+ // material × quality × element, carried as tags and props, so type-level rules address
+ // whole classes while the world still holds tens of thousands of distinct items.
+ 
+-import type { Entity, MaterialDef, PropValue, QualityDef, Rng, TypeDef } from '@lsw/engine'
++import { gearProps, type Entity, type MaterialDef, type PropValue, type QualityDef, type Rng, type TypeDef } from '@lsw/engine'
+ import { VEGETABLE_CROPS } from './crops.ts'
+ 
+ export interface Form {
+@@ -31,7 +31,9 @@ export interface Material {
+   en: string
+   zh: string
+   tags: string[]
+-  power: number // weapon power bonus
++  /** What it makes of a weapon's power and a worn thing's defence: factors (world-model.md §6.8, Elin's material atk and pv). */
++  attack: number
++  defence: number
+   value: number // value multiplier
+   color: string
+   /** What tools work on (world-model.md §4.5): wood, plant, stone, ore, metal, soil, fibre, skin, bone, organic, flesh, crystal. */
+@@ -41,23 +43,23 @@ export interface Material {
+ }
+ 
+ export const MATERIALS: Record<string, Material> = {
+-  wood: { id: 'wood', en: 'Wooden', zh: '木', tags: ['wooden', 'flammable'], power: 0, value: 0.6, color: '#a0703c', category: 'wood', hardness: 1 },
+-  bronze: { id: 'bronze', en: 'Bronze', zh: '青铜', tags: ['metal', 'conductive'], power: 1, value: 0.9, color: '#b8783a', category: 'metal', hardness: 3 },
+-  iron: { id: 'iron', en: 'Iron', zh: '铁', tags: ['metal', 'conductive'], power: 2, value: 1, color: '#8a8f98', category: 'metal', hardness: 4 },
+-  steel: { id: 'steel', en: 'Steel', zh: '钢', tags: ['metal', 'conductive'], power: 3, value: 1.6, color: '#b9c2cc', category: 'metal', hardness: 5 },
+-  silver: { id: 'silver', en: 'Silver', zh: '银', tags: ['metal', 'conductive', 'holy'], power: 2, value: 2.5, color: '#dfe6ee', category: 'metal', hardness: 3 },
+-  gold: { id: 'gold', en: 'Golden', zh: '金', tags: ['metal', 'conductive', 'precious'], power: 1, value: 5, color: '#e9c24a', category: 'metal', hardness: 2 },
+-  bone: { id: 'bone', en: 'Bone', zh: '骨', tags: ['bone'], power: 1, value: 0.5, color: '#e8e0c8', category: 'bone', hardness: 2 },
+-  stone: { id: 'stone', en: 'Stone', zh: '石', tags: ['stone'], power: 1, value: 0.4, color: '#8d8a84', category: 'stone', hardness: 2 },
+-  crystal: { id: 'crystal', en: 'Crystal', zh: '水晶', tags: ['crystal', 'fragile', 'arcane'], power: 3, value: 3, color: '#9fe3f0', category: 'crystal', hardness: 4 },
+-  glass: { id: 'glass', en: 'Glass', zh: '玻璃', tags: ['glass', 'fragile'], power: 0, value: 0.8, color: '#cfeff7', category: 'crystal', hardness: 1 },
+-  clay: { id: 'clay', en: 'Clay', zh: '陶', tags: ['clay', 'fragile'], power: 0, value: 0.4, color: '#b86a44', category: 'soil', hardness: 0 },
+-  leather: { id: 'leather', en: 'Leather', zh: '皮', tags: ['leather', 'flammable'], power: 0, value: 0.8, color: '#7a4b2a', category: 'skin', hardness: 1 },
+-  cloth: { id: 'cloth', en: 'Cloth', zh: '布', tags: ['cloth', 'flammable'], power: 0, value: 0.5, color: '#c9b79c', category: 'fibre', hardness: 0 },
+-  silk: { id: 'silk', en: 'Silk', zh: '丝', tags: ['cloth', 'flammable', 'precious'], power: 0, value: 2.2, color: '#e7c6d8', category: 'fibre', hardness: 0 },
+-  obsidian: { id: 'obsidian', en: 'Obsidian', zh: '黑曜石', tags: ['stone', 'volcanic', 'fragile'], power: 4, value: 2.4, color: '#2d2438', category: 'stone', hardness: 4 },
+-  mithril: { id: 'mithril', en: 'Mithril', zh: '秘银', tags: ['metal', 'arcane'], power: 5, value: 6, color: '#bfe0ff', category: 'metal', hardness: 6 },
+-  ringsteel: { id: 'ringsteel', en: 'Ringsteel', zh: '环钢', tags: ['metal', 'ancient', 'runic', 'conductive'], power: 6, value: 8, color: '#9ad0c2', category: 'metal', hardness: 7 },
++  wood: { id: 'wood', en: 'Wooden', zh: '木', tags: ['wooden', 'flammable'], attack: 0.75, defence: 0.75, value: 0.6, color: '#a0703c', category: 'wood', hardness: 1 },
++  bronze: { id: 'bronze', en: 'Bronze', zh: '青铜', tags: ['metal', 'conductive'], attack: 1.25, defence: 1.25, value: 0.9, color: '#b8783a', category: 'metal', hardness: 3 },
++  iron: { id: 'iron', en: 'Iron', zh: '铁', tags: ['metal', 'conductive'], attack: 1.5, defence: 1.5, value: 1, color: '#8a8f98', category: 'metal', hardness: 4 },
++  steel: { id: 'steel', en: 'Steel', zh: '钢', tags: ['metal', 'conductive'], attack: 1.75, defence: 1.75, value: 1.6, color: '#b9c2cc', category: 'metal', hardness: 5 },
++  silver: { id: 'silver', en: 'Silver', zh: '银', tags: ['metal', 'conductive', 'holy'], attack: 1.5, defence: 1.25, value: 2.5, color: '#dfe6ee', category: 'metal', hardness: 3 },
++  gold: { id: 'gold', en: 'Golden', zh: '金', tags: ['metal', 'conductive', 'precious'], attack: 1.25, defence: 1, value: 5, color: '#e9c24a', category: 'metal', hardness: 2 },
++  bone: { id: 'bone', en: 'Bone', zh: '骨', tags: ['bone'], attack: 1.25, defence: 1, value: 0.5, color: '#e8e0c8', category: 'bone', hardness: 2 },
++  stone: { id: 'stone', en: 'Stone', zh: '石', tags: ['stone'], attack: 1.25, defence: 1, value: 0.4, color: '#8d8a84', category: 'stone', hardness: 2 },
++  crystal: { id: 'crystal', en: 'Crystal', zh: '水晶', tags: ['crystal', 'fragile', 'arcane'], attack: 1.75, defence: 1, value: 3, color: '#9fe3f0', category: 'crystal', hardness: 4 },
++  glass: { id: 'glass', en: 'Glass', zh: '玻璃', tags: ['glass', 'fragile'], attack: 1, defence: 0.5, value: 0.8, color: '#cfeff7', category: 'crystal', hardness: 1 },
++  clay: { id: 'clay', en: 'Clay', zh: '陶', tags: ['clay', 'fragile'], attack: 1, defence: 0.5, value: 0.4, color: '#b86a44', category: 'soil', hardness: 0 },
++  leather: { id: 'leather', en: 'Leather', zh: '皮', tags: ['leather', 'flammable'], attack: 1, defence: 1, value: 0.8, color: '#7a4b2a', category: 'skin', hardness: 1 },
++  cloth: { id: 'cloth', en: 'Cloth', zh: '布', tags: ['cloth', 'flammable'], attack: 1, defence: 0.5, value: 0.5, color: '#c9b79c', category: 'fibre', hardness: 0 },
++  silk: { id: 'silk', en: 'Silk', zh: '丝', tags: ['cloth', 'flammable', 'precious'], attack: 1, defence: 0.75, value: 2.2, color: '#e7c6d8', category: 'fibre', hardness: 0 },
++  obsidian: { id: 'obsidian', en: 'Obsidian', zh: '黑曜石', tags: ['stone', 'volcanic', 'fragile'], attack: 2, defence: 1.25, value: 2.4, color: '#2d2438', category: 'stone', hardness: 4 },
++  mithril: { id: 'mithril', en: 'Mithril', zh: '秘银', tags: ['metal', 'arcane'], attack: 2.25, defence: 2.25, value: 6, color: '#bfe0ff', category: 'metal', hardness: 6 },
++  ringsteel: { id: 'ringsteel', en: 'Ringsteel', zh: '环钢', tags: ['metal', 'ancient', 'runic', 'conductive'], attack: 2.5, defence: 2.5, value: 8, color: '#9ad0c2', category: 'metal', hardness: 7 },
+ }
+ 
+ /** What else things are made of (the world's own: bodies, plants, the ground) — never an item's material. */
+@@ -72,21 +74,22 @@ const NATURAL: MaterialDef[] = [
+ 
+ /** Every material, as the world reads it (world-model.md §4.5): its category and hardness. */
+ export const MATERIAL_DEFS: Record<string, MaterialDef> = Object.fromEntries([
+-  ...Object.values(MATERIALS).map((m) => ({ id: m.id, category: m.category, hardness: m.hardness, name: { en: m.en, zh: m.zh }, tags: m.tags, power: m.power })),
++  ...Object.values(MATERIALS).map((m) => ({ id: m.id, category: m.category, hardness: m.hardness, name: { en: m.en, zh: m.zh }, tags: m.tags, attack: m.attack, defence: m.defence })),
+   ...NATURAL,
+ ].map((m) => [m.id, m]))
+ 
+ /** The qualities as the world reads them: a maker reaches each by how far above the recipe's level they are (legendary: never by making). */
+ export const QUALITY_DEFS = (): QualityDef[] =>
+-  QUALITIES.map((q) => ({ id: q.id, tag: q.id === 'common' ? undefined : `quality:${q.id}`, name: q.en ? { en: q.en, zh: q.zh } : undefined, power: q.power, from: QUALITY_FROM[q.id] }))
++  QUALITIES.map((q) => ({ id: q.id, tag: q.id === 'common' ? undefined : `quality:${q.id}`, name: q.en ? { en: q.en, zh: q.zh } : undefined, factor: q.factor, from: QUALITY_FROM[q.id] }))
+ const QUALITY_FROM: Record<string, number | undefined> = { crude: -99, common: 0, fine: 3, masterwork: 6 }
+ 
+ export const QUALITIES = [
+-  { id: 'crude', en: 'Crude', zh: '粗制', power: -1, value: 0.5, w: 3 },
+-  { id: 'common', en: '', zh: '', power: 0, value: 1, w: 8 },
+-  { id: 'fine', en: 'Fine', zh: '精良', power: 1, value: 1.8, w: 3 },
+-  { id: 'masterwork', en: 'Masterwork', zh: '大师', power: 2, value: 3.5, w: 1 },
+-  { id: 'legendary', en: 'Legendary', zh: '传说', power: 4, value: 9, w: 0.15 },
++  // a quality's factor on power and defence (Elin's rarity: crude 120/150, superior 120/100, legendary 120/80)
++  { id: 'crude', en: 'Crude', zh: '粗制', factor: 0.8, value: 0.5, w: 3 },
++  { id: 'common', en: '', zh: '', factor: 1, value: 1, w: 8 },
++  { id: 'fine', en: 'Fine', zh: '精良', factor: 1.25, value: 1.8, w: 3 },
++  { id: 'masterwork', en: 'Masterwork', zh: '大师', factor: 1.5, value: 3.5, w: 1 },
++  { id: 'legendary', en: 'Legendary', zh: '传说', factor: 2, value: 9, w: 0.15 },
+ ]
+ 
+ export const ELEMENT_NAMES: Record<string, { en: string; zh: string }> = {
+@@ -118,14 +121,14 @@ export const FORMS: Form[] = [
+   W('item/weapon/ranged/bow', 'Bow', '弓', 'item:bow', { props: { power: 3, range: 6 }, materials: ['wood', 'bone'], elemental: true, where: { smithy: 1, wild: 0.3, dungeon: 1 }, makeup: [{ type: 'item/material/stick', count: 2 }, { type: 'item/material/grass', count: 3 }], station: 'workbench', craftLevel: 2 }),
+   W('item/weapon/magic/wand', 'Wand', '魔杖', 'item:wand', { tags: ['arcane'], props: { power: 3, range: 5 }, materials: ['wood', 'crystal', 'bone', 'silver'], elemental: true, where: { library: 3, temple: 1, dungeon: 2, shop: 0.5 } }),
+   W('item/weapon/magic/staff', 'Staff', '法杖', 'item:staff', { tags: ['arcane'], props: { power: 5, range: 4 }, materials: ['wood', 'crystal', 'bone', 'mithril'], elemental: true, where: { library: 1, dungeon: 1 } }),
+-  // armour & clothing (inert for now; rules may use them)
+-  W('item/armor/helmet', 'Helmet', '头盔', 'item:helmet', { props: { armor: 1 }, materials: ['iron', 'steel', 'bronze', 'leather', 'bone'], where: { smithy: 2, dungeon: 1 } }),
+-  W('item/armor/shield', 'Shield', '盾牌', 'item:shield', { props: { armor: 2 }, materials: ['wood', 'iron', 'steel', 'bronze'], where: { smithy: 2, dungeon: 1 }, makeup: [{ type: 'item/material/plank', count: 3 }, { type: 'item/material/stick', count: 1 }], station: 'workbench' }),
+-  W('item/armor/breastplate', 'Breastplate', '胸甲', 'item:armor', { props: { armor: 3 }, materials: ['iron', 'steel', 'leather', 'mithril'], where: { smithy: 1, dungeon: 0.5 } }),
+-  W('item/clothing/cloak', 'Cloak', '斗篷', 'item:cloak', { materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1 } }),
+-  W('item/clothing/hat', 'Hat', '帽子', 'item:hat', { materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1, npc: 0.3 } }),
+-  W('item/clothing/boots', 'Boots', '靴子', 'item:boots', { materials: ['leather', 'cloth'], where: { home: 2, shop: 1 } }),
+-  W('item/clothing/gloves', 'Gloves', '手套', 'item:gloves', { materials: ['leather', 'cloth', 'silk'], where: { home: 1, shop: 1, smithy: 1 } }),
++  // armour and clothing: put on oneself, worn in a slot (world-model.md §6.8); armour adds its defence
++  W('item/armor/helmet', 'Helmet', '头盔', 'item:helmet', { tags: ['wearable'], props: { def: 1, slot: 'head' }, materials: ['iron', 'steel', 'bronze', 'leather', 'bone'], where: { smithy: 2, dungeon: 1 } }),
++  W('item/armor/shield', 'Shield', '盾牌', 'item:shield', { tags: ['wearable'], props: { def: 2, slot: 'arm' }, materials: ['wood', 'iron', 'steel', 'bronze'], where: { smithy: 2, dungeon: 1 }, makeup: [{ type: 'item/material/plank', count: 3 }, { type: 'item/material/stick', count: 1 }], station: 'workbench' }),
++  W('item/armor/breastplate', 'Breastplate', '胸甲', 'item:armor', { tags: ['wearable'], props: { def: 3, slot: 'body' }, materials: ['iron', 'steel', 'leather', 'mithril'], where: { smithy: 1, dungeon: 0.5 } }),
++  W('item/clothing/cloak', 'Cloak', '斗篷', 'item:cloak', { tags: ['wearable'], props: { slot: 'back' }, materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1 } }),
++  W('item/clothing/hat', 'Hat', '帽子', 'item:hat', { tags: ['wearable'], props: { slot: 'head' }, materials: ['cloth', 'leather', 'silk'], where: { home: 2, shop: 1, npc: 0.3 } }),
++  W('item/clothing/boots', 'Boots', '靴子', 'item:boots', { tags: ['wearable'], props: { slot: 'feet' }, materials: ['leather', 'cloth'], where: { home: 2, shop: 1 } }),
++  W('item/clothing/gloves', 'Gloves', '手套', 'item:gloves', { tags: ['wearable'], props: { slot: 'hands' }, materials: ['leather', 'cloth', 'silk'], where: { home: 1, shop: 1, smithy: 1 } }),
+   // tools
+   W('item/tool/pickaxe', 'Pickaxe', '镐', 'item:pickaxe', { tags: ['tool:pickaxe'], props: { power: 3 }, materials: TOOL_METALS, where: { smithy: 2, dungeon: 1, farm: 0.5 }, makeup: [{ type: 'item/material/stone', count: 2 }, { type: 'item/material/stick', count: 2 }, { type: 'item/material/grass', count: 1 }], station: 'hands' }),
+   W('item/tool/shovel', 'Shovel', '铲子', 'item:shovel', { tags: ['tool:shovel'], props: { power: 2 }, materials: TOOL_METALS, where: { farm: 2, smithy: 1, home: 0.5 } }),
+@@ -298,8 +301,8 @@ export function makeItem(rng: Rng, form: Form, opts: { material?: string; qualit
+     tags.push(`material:${m.id}`, ...m.tags)
+     en = `${m.en} ${en}`
+     zh = `${m.zh}${zh}`
+-    if (typeof form.props?.power === 'number') props.power = (form.props.power as number) + m.power
+   }
++  let quality: string | undefined
+   const isGear = form.id.startsWith('item/weapon') || form.id.startsWith('item/armor') || form.id.startsWith('item/tool') || form.id.startsWith('item/valuable')
+   if (isGear) {
+     const q = opts.quality ? QUALITIES.find((x) => x.id === opts.quality)! : weighted(rng, QUALITIES)
+@@ -308,8 +311,10 @@ export function makeItem(rng: Rng, form: Form, opts: { material?: string; qualit
+       en = `${q.en} ${en}`
+       zh = `${q.zh}${zh}`
+     }
+-    if (typeof props.power === 'number') props.power = Math.max(1, (props.power as number) + q.power)
++    quality = q.id
+   }
++  // what the material and the quality make of its power and defence (world-model.md §6.8)
++  Object.assign(props, gearProps(form.props ?? {}, matId ? MATERIAL_DEFS[matId] : undefined, QUALITY_DEFS().find((x) => x.id === quality)))
+   const el = opts.element === null ? undefined : (opts.element ?? (form.elemental && rng.chance(0.28) ? rng.pick(Object.keys(ELEMENT_NAMES)) : undefined))
+   if (el && form.elemental) {
+     tags.push(`element:${el}`)
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 2b136d97..984d0e2b 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -179,7 +179,8 @@ export const STATUSES: StatusDef[] = [
+   { id: 'fertilized', name: { en: 'fertilized', zh: '施过肥' } },
+   // a stage's clock (world-model.md §6.5): when it runs out, the thing becomes what its stage says next
+   { id: 'stage', name: { en: 'growing', zh: '生长中' } },
+-  { id: 'fireproof', name: { en: 'fireproof', zh: '防火' }, duration: 3000, clears: ['burning'], wards: ['burning'] },
++  // the herbalist's draught: fire does a quarter of its harm while it lasts (a resistance, world-model.md §6.8)
++  { id: 'fireproof', name: { en: 'fireproof', zh: '防火' }, duration: 3000, clears: ['burning'], wards: ['burning'], props: { resFire: 75 } },
+   // ice that magic or a creature made: it thaws back to water
+   { id: 'chilled', name: { en: 'thin ice', zh: '薄冰' }, duration: 1500 },
+   // a mechanism that needs mending (the ferry winch whose rope snapped)
+@@ -290,11 +291,11 @@ const actorTypes: TypeDef[] = [
+   P('actor/companion/bird', 'bird', '鸟', { tags: ['bird', 'feathered'], sprite: 'creature:parrot' }),
+   // the meadow's animals: passive, they run when struck, and leave food behind (drop × drops)
+   P('actor/creature/animal', 'animal', '动物', { tags: ['animal'] }),
+-  P('actor/creature/animal/cow', 'cow', '牛', { tags: ['livestock', 'furry'], sprite: 'creature:cow', props: { hp: 10, maxHp: 10, atk: 0, speed: 7, drop: 'item/food/meat/raw', drops: 2 } }),
+-  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', stage: { lasts: LAYS_EVERY, yields: [{ type: 'item/food/egg/raw' }] }, props: { hp: 4, maxHp: 4, atk: 0, speed: 5, drop: 'item/food/chicken/raw', drops: 1 } }),
++  P('actor/creature/animal/cow', 'cow', '牛', { tags: ['livestock', 'furry'], sprite: 'creature:cow', props: { hp: 10, maxHp: 10, atk: 0, speed: 7, }, makeup: [{ type: 'item/food/meat/raw', count: 4 }] }),
++  P('actor/creature/animal/chicken', 'chicken', '鸡', { tags: ['bird', 'feathered', 'lays-eggs'], sprite: 'creature:chicken', stage: { lasts: LAYS_EVERY, yields: [{ type: 'item/food/egg/raw' }] }, props: { hp: 4, maxHp: 4, atk: 0, speed: 5, }, makeup: [{ type: 'item/food/chicken/raw', count: 2 }] }),
+   // the main quest's monsters (docs/main-quest.md)
+   P('actor/creature/spider', 'cave spider', '洞穴蜘蛛', { tags: ['spider', 'venomous'], sprite: 'creature:spider', props: { hp: 8, maxHp: 8, atk: 3, speed: 4 } }),
+-  P('actor/creature/cyclops', 'cyclops', '独眼巨人', { tags: ['boss', 'large'], sprite: 'boss:cyclops', props: { hp: 60, maxHp: 60, atk: 6, def: 2, speed: 9, drop: 'item/material/iron_ore', drops: 2 } }),
++  P('actor/creature/cyclops', 'cyclops', '独眼巨人', { tags: ['boss', 'large'], sprite: 'boss:cyclops', props: { hp: 60, maxHp: 60, atk: 6, def: 2, speed: 9 } }),
+   P('actor/creature/whelp', 'dragon whelp', '幼龙', { tags: ['fiery', 'dragon'], sprite: 'creature:whelp', props: { hp: 14, maxHp: 14, atk: 4, speed: 5, element: 'fire' } }),
+   P('actor/creature/dragon', 'the dragon of Cinder Peak', '烬峰魔龙', { tags: ['boss', 'large', 'fiery', 'dragon'], sprite: 'boss:dragon', props: { hp: 700, maxHp: 700, atk: 7, def: 3, speed: 8, element: 'fire', range: 4 } }),
+   P('actor/creature/crab', 'giant crab', '巨蟹', { tags: ['shelled', 'watery'], sprite: 'creature:crab', props: { hp: 20, maxHp: 20, atk: 4, def: 3, speed: 7 } }),
+@@ -483,6 +484,8 @@ export function buildOntology(): Ontology {
+       },
+     ],
+     elements: ELEMENTS,
++    // each element's resistance: a stat in percent (a status or a worn thing may add to it), world-model.md §6.8
++    resistances: { fire: 'resFire', water: 'resWater', ice: 'resIce', lightning: 'resLightning', wind: 'resWind', earth: 'resEarth' },
+     vfx: [...VFX, ...BOSSES.flatMap((b) => b.skills.map((s) => s.fx))],
+     instanceTags: [
+       ...new Set([
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 7b76e642..ee5b0532 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -222,18 +222,25 @@ const ACTOR: Selector = { type: 'actor' }
+ const ESSENTIAL: Selector = { type: 'actor', tags: ['essential'] }
+ 
+ const BODIES: Rule[] = [
++  rule({
++    id: 'body/wear',
++    doc: 'Something one wears, put on oneself: one puts it on (what was in its slot comes off), or takes it off if it is on (world-model.md §6.8).',
++    host: ACTOR,
++    on: 'impulse/offered',
++    tree: IF(all({ same: ['host', 'actor'] }, is('item', { tags: ['wearable'] })), DO({ op: 'wear' }), 'inherit'),
++  }),
+   rule({
+     id: 'combat/struck',
+-    doc: 'An actor struck loses health (a frozen one shatters under a blunt or earthen blow); the one who struck becomes its foe; the element of the blow reaches it.',
++    doc: 'An actor struck takes the blow as anything with durability does — as well as what struck works on what it is made of (world-model.md §6.1, §6.8; a frozen one shatters under a blunt or earthen blow); the one who struck becomes its foe; the element of the blow reaches it.',
+     host: ACTOR,
+     on: 'impulse/strike',
+     tree: IF(
+       all(has('host', 'frozen'), any(param('edge', 'blunt'), param('element', 'earth'))),
+-      DO(remove('frozen'), { op: 'hurt', amount: { param: 'power', mul: 1.5 } }, { op: 'foe' }, vfx('shatter')),
++      DO(remove('frozen'), { op: 'hurt', amount: { param: 'power', mul: 1.5 }, blow: true }, { op: 'foe' }, vfx('shatter')),
+       IF(
+         { param: { key: 'element', cmp: { ne: '' } } },
+-        DO({ op: 'hurt', amount: POWER }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
+-        DO({ op: 'hurt', amount: POWER }, { op: 'foe' }, vfx('hit')),
++        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit'), emit('element', 'host', { element: ELEMENT, power: POWER })),
++        DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'foe' }, vfx('hit')),
+       ),
+     ),
+   }),
+@@ -279,7 +286,7 @@ const BODIES: Rule[] = [
+   }),
+   rule({
+     id: 'combat/defeat',
+-    doc: 'At no health: the essential (people, the player) go down for a while (as anything essential); the rest are gone — they drop what they carried and what they leave behind, and the one who struck learns from it.',
++    doc: 'At no health: the essential (people, the player) go down for a while (as anything essential); the rest break down into what they are made of and spill what they carried (lying still: taken with F), and the one who struck learns from it (world-model.md §6.8, D9).',
+     host: ACTOR,
+     on: 'threshold/cross',
+     tree: IF(
+@@ -288,14 +295,12 @@ const BODIES: Rule[] = [
+         tag('host', 'essential'),
+         'inherit',
+         DO(
+-          { op: 'dropContents', still: true },
+-          { op: 'spawn', type: '@prop:host.drop', at: 'tileOf:host', count: { prop: 'drops', of: 'host' }, still: true },
+           emit('notify', 'actor', { what: 'defeat', xp: { prop: 'maxHp', of: 'host' } }),
+           // the story hears what fell, and to whom (quests count it)
+           emit('notify', 'story', { what: 'defeat', type: { typeOf: 'host' } }),
+           vfx('poof', 'tileOf:host'),
+           log('{host} is defeated.', '{host}被打倒了。'),
+-          { op: 'destroy' },
++          { op: 'breakdown', still: true },
+         ),
+       ),
+     ),
+diff --git a/packages/engine/src/effects.ts b/packages/engine/src/effects.ts
+index 493c4812..fbf98386 100644
+--- a/packages/engine/src/effects.ts
++++ b/packages/engine/src/effects.ts
+@@ -27,6 +27,7 @@ export const PRIMITIVES: Record<Effect['op'], string> = {
+   addTag: 'addTag {tag}',
+   removeTag: 'removeTag {tag}',
+   hurt: 'hurt {amount, element?, pierce?, blow?} — the host loses health, or durability (hp; its defence applies unless pierce); at none, threshold/cross "broken". blow: a strike\'s — times how well the instrument (what struck, else the striker\'s own body) works on the host\'s material (the efficiency table), and nothing if the instrument is softer than it ("too hard")',
++  wear: 'wear — the host (an actor) puts on the thing of its own it is offered (param item, by its slot prop: a helmet on the head), what was in that slot coming off; offered what it wears, it takes it off (world-model.md §6.8)',
+   sleep: 'sleep — the host sleeps until it is time to rise (time passes at once for the one at the keys), and wakes with what it was missing given back as its room says (a bedroom: all; elsewhere: half)',
+   fall: 'fall — with nothing under it on its storey, the host drops to the first floor below, struck by the drop beyond the safe height (the root of contact/end on)',
+   breakdown: 'breakdown — the host breaks into what it is made of (its makeup × the world\'s recovery rate, in its material), what it holds spills out, and it is gone (the root outcome of broken for anything with a makeup)',
+@@ -286,9 +287,25 @@ export class EffectRunner {
+       case 'removeTag':
+         if (host) w.removeTag(host, eff.tag)
+         return
+-      case 'hurt':
+-        if (host) eng.hurt(host, this.amount(ev, eff.amount), eff.element, eff.pierce, ev, eff.blow)
++      case 'hurt': {
++        // harm done in answer to an element is that element's (what resists it takes a share away)
++        const element = eff.element ?? (ev.kind === 'impulse/element' && typeof ev.params?.element === 'string' ? ev.params.element : undefined)
++        if (host) eng.hurt(host, this.amount(ev, eff.amount), element, eff.pierce, ev, eff.blow)
+         return
++      }
++      case 'wear': {
++        // one's own thing, put on oneself: worn in its slot (what was there comes off), or taken off when it is on
++        const item = ev.roles.item && 'e' in ev.roles.item ? w.get(ev.roles.item.e) : undefined
++        if (!host || !item || (item.place.on !== 'inside' && item.place.on !== 'hand') || item.place.holder !== host.id) return
++        const slot = w.prop(item, 'slot')
++        if (typeof slot !== 'string') return
++        const key = `wear:${slot}`
++        const on = w.prop(host, key) === item.id
++        if (on) w.setProp(host, key, undefined)
++        else eng.setProp(host, key, item.id, ev)
++        w.fx.push({ t: 'log', text: on ? { en: `You take off ${eng.nameOf({ e: item.id }, 'en')}.`, zh: `你脱下了${eng.nameOf({ e: item.id }, 'zh')}。` } : { en: `You put on ${eng.nameOf({ e: item.id }, 'en')}.`, zh: `你穿上了${eng.nameOf({ e: item.id }, 'zh')}。` } })
++        return
++      }
+       case 'sleep': {
+         // until it is time to rise; what a night gives back: as much as the best room it lies in says (a bedroom all)
+         if (!host) return
+@@ -329,8 +346,8 @@ export class EffectRunner {
+             for (let i = 0; i < n; i++) {
+               const made = w.create(part.type, { on: 'tile', map: at.map, x: at.x, y: at.y }, material && w.onto.resolve(part.type).tags.includes('portable') ? { tags: [material] } : {})
+               eng.touch({ e: made.id })
+-              // it pops out for the magnet, as anything a rule drops
+-              if (w.isPortable(made)) made.dropped = true
++              // it pops out for the magnet, as anything a rule drops (what a body leaves lies still: taken with F)
++              if (w.isPortable(made) && !eff.still) made.dropped = true
+             }
+           }
+         // what it held spills where it stood
+@@ -339,7 +356,7 @@ export class EffectRunner {
+           if (!c || !at) continue
+           w.place(c, { on: 'tile', map: at.map, x: at.x, y: at.y })
+           eng.touch({ e: c.id })
+-          c.dropped = true
++          if (!eff.still) c.dropped = true
+         }
+         eng.touch({ e: host.id }, true)
+         w.destroy(host)
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 18120a47..7560066a 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -352,7 +352,7 @@ export class Engine {
+     const inst = instrument && 'e' in instrument ? w.get(instrument.e) : undefined
+     const p: Record<string, PropValue> = { verb, ...params }
+     if (verb === 'use' && actor) {
+-      p.power ??= w.num(actor, 'atk', 1) + (inst ? w.num(inst, 'power', 0) : 0)
++      p.power ??= w.stat(actor, 'atk', 1) + (inst ? w.num(inst, 'power', 0) : 0)
+       const element = (inst && w.prop(inst, 'element')) || w.prop(actor, 'element')
+       if (typeof element === 'string' && p.element === undefined) p.element = element
+     }
+@@ -579,9 +579,12 @@ export class Engine {
+       const edge = by?.params?.edge
+       if (tool) amount *= w.efficiency(tool, typeof edge === 'string' ? edge : undefined, e)
+     }
+-    const def = pierce ? 0 : w.num(e, 'def')
+-    // fireproof (the herbalist's draught): fire does a quarter of its harm
+-    if (element === 'fire' && w.hasStatus({ e: e.id }, 'fireproof')) amount *= 0.25
++    // an element's harm, less what resists it (world-model.md §6.8: each element names its resistance; the
++    // herbalist's draught gives it while it lasts, a worn thing may): all of it, none; below none, more
++    const resist = element ? w.onto.data.resistances?.[element] : undefined
++    if (resist) amount *= 1 - Math.min(100, w.stat(e, resist)) / 100
++    if (amount <= 0) return
++    const def = pierce ? 0 : w.stat(e, 'def')
+     // the combat talents of the one struck (combat.ts): dodge, a guarded moment, reductions, the brink
+     const by_ = by?.roles.actor ?? (by?.cause ? { e: by.cause } : undefined)
+     const attacker = by_ && 'e' in by_ ? w.get(by_.e) : undefined
+@@ -1041,7 +1044,7 @@ export class Engine {
+       const onRay = cp.x - start.x === dx * d && cp.y - start.y === dy * d
+       if (onRay && d >= 1 && d <= Math.abs(last.x - start.x) + Math.abs(last.y - start.y)) (target = chosen), (last = cp)
+     }
+-    const base = w.num(a, 'atk', 1) + (weapon ? w.num(weapon, 'power', 0) : 0)
++    const base = w.stat(a, 'atk', 1) + (weapon ? w.num(weapon, 'power', 0) : 0)
+     if (!target) {
+       finishCombatStrike(w, a, undefined, { power: base, critical: false, charged: false, comboHits: 0, bleed: 0, drain: 0 }, 0, range, true)
+       return
+diff --git a/packages/engine/src/recipes.ts b/packages/engine/src/recipes.ts
+index ecf3a363..b2b2bac9 100644
+--- a/packages/engine/src/recipes.ts
++++ b/packages/engine/src/recipes.ts
+@@ -5,7 +5,7 @@
+ // the recipe's, and its power from its form, material and quality.
+ 
+ import type { OntologyIndex } from './ontology.ts'
+-import type { Entity, Ontology, PropValue, Recipe, Text } from './types.ts'
++import type { Entity, MaterialDef, Ontology, PropValue, QualityDef, Recipe, Text } from './types.ts'
+ 
+ /** Every recipe the types give: those with a station and a makeup. */
+ export function deriveRecipes(onto: OntologyIndex): Recipe[] {
+@@ -39,13 +39,25 @@ export function qualityFor(onto: Ontology, makerLevel: number, recipeLevel: numb
+  * A made thing's look as data: its type, its material's tags (and `material:<id>`), its quality's
+  * tag, its name (quality, material, form) and its power (form + material + quality).
+  */
++/**
++ * What a thing's material and quality make of its form's power and defence (world-model.md §6.8, after
++ * Elin's ApplyMaterial): the form's number times the material's factor and the quality's, whole, at least 1.
++ */
++export function gearProps(form: Record<string, PropValue>, m?: MaterialDef, q?: QualityDef): Record<string, number> {
++  const out: Record<string, number> = {}
++  const f = q?.factor ?? 1
++  if (typeof form.power === 'number') out.power = Math.max(1, Math.round(form.power * (m?.attack ?? 1) * f))
++  if (typeof form.def === 'number') out.def = Math.max(1, Math.round(form.def * (m?.defence ?? 1) * f))
++  return out
++}
++
+ export function madeOf(data: Ontology, onto: OntologyIndex, type: string, material?: string, quality?: string): Omit<Entity, 'id' | 'place'> {
+   const r = onto.resolve(type)
+   const m = material ? data.materials?.[material] : undefined
+   const q = quality ? data.qualities?.find((x) => x.id === quality) : undefined
+   const tags = [...(m ? [`material:${m.id}`, ...(m.tags ?? [])] : []), ...(q?.tag ? [q.tag] : [])]
+   const props: Record<string, PropValue> = {}
+-  if (typeof r.props.power === 'number') props.power = Math.max(1, r.props.power + (m?.power ?? 0) + (q?.power ?? 0))
++  Object.assign(props, gearProps(r.props, m, q))
+   const base = r.name ?? { en: type.split('/').pop()!, zh: type.split('/').pop()! }
+   const say = (x: Text | undefined, l: 'en' | 'zh') => (x === undefined ? '' : typeof x === 'string' ? x : (x[l] ?? x.en))
+   const en = [say(q?.name, 'en'), say(m?.name, 'en'), say(base, 'en')].filter(Boolean).join(' ')
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index 56f7325c..b061dcc6 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -91,7 +91,7 @@ export interface Frame {
+     held?: ItemInfo
+     inventory: ItemInfo[]
+     /** The bag's slots (row 1 is the toolbar): a stack each, or empty. */
+-    slots: ({ item: ItemInfo; count: number } | null)[]
++    slots: ({ item: ItemInfo; count: number; worn?: boolean } | null)[]
+     selected: number
+   }
+   /** A yes/no question waiting for the player (time is stopped). */
+@@ -223,11 +223,14 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+     const k = eng.controls.key(e)
+     carried.set(k, [...(carried.get(k) ?? []), id])
+   }
++  const wearing = new Set(w.worn(p).map((e) => e.id))
+   const slots = Array.from({ length: Math.max(SLOT_COUNT, p.slots?.length ?? 0) }, (_, i) => {
+     const k = p.slots?.[i]
+     const ids = k ? carried.get(k) : undefined
+     const first = ids && itemInfo(eng, ids[0])
+-    return first ? { item: first, count: ids!.length } : null
++    // what of the stack the player wears (world-model.md §6.8)
++    const worn = !!ids && ids.some((id) => wearing.has(id))
++    return first ? { item: first, count: ids!.length, ...(worn && { worn }) } : null
+   })
+   const fx = w.drainFx()
+   const sc = w.scene
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 3acc3b8b..f68c48cc 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -95,18 +95,20 @@ export interface MaterialDef {
+   id: string
+   category: string
+   hardness: number
+-  /** How a thing of it is named ("Stone" Axe, 石斧), what tags it gives, how much power it adds (a weapon, a tool). */
++  /** How a thing of it is named ("Stone" Axe, 石斧), what tags it gives. */
+   name?: Text
+   tags?: string[]
+-  power?: number
++  /** How much it makes of a weapon's or tool's power, and of a worn thing's defence (world-model.md §6.8, Elin's material atk/pv): factors, 1 when absent. */
++  attack?: number
++  defence?: number
+ }
+ 
+-/** A quality a made thing can have (world-model.md §6.4): its tag, name and power, and from how far above a recipe's level its maker reaches it (none: not by making). */
++/** A quality a made thing can have (world-model.md §6.4): its tag, name and factor on power and defence (Elin's rarity), and from how far above a recipe's level its maker reaches it (none: not by making). */
+ export interface QualityDef {
+   id: string
+   tag?: string
+   name?: Text
+-  power: number
++  factor: number
+   from?: number
+ }
+ 
+@@ -149,6 +151,8 @@ export interface StatusDef {
+   every?: number
+   /** Render hint for the client overlay. */
+   overlay?: string
++  /** What it adds to its holder's stats while held (world-model.md §6.8): fireproof's resistance to fire. */
++  props?: Record<string, number>
+ }
+ 
+ export interface TerrainDef {
+@@ -176,6 +180,8 @@ export interface Ontology {
+   statuses: Record<string, StatusDef>
+   terrains: Record<string, TerrainDef>
+   elements: string[]
++  /** Each element's resistance: the stat that takes a share of its harm away (percent; below 0, more harm), world-model.md §6.8. */
++  resistances?: Record<string, string>
+   vfx: string[]
+   /** Tags an instance may carry beyond its type's (materials, qualities…); used by conflict checks. */
+   instanceTags?: string[]
+@@ -951,7 +957,9 @@ export type Effect =
+   | { op: 'removeTag'; tag: string }
+   | { op: 'hurt'; amount: Amount; element?: string; pierce?: boolean; blow?: boolean }
+   /** The host breaks into what it is made of (its makeup × the recovery rate, in its material), spills what it holds, and is gone. */
+-  | { op: 'breakdown' }
++  | { op: 'breakdown'; still?: boolean }
++  /** The host (an actor) puts on what it is offered of its own (param item), or takes it off when it is on: one thing to a slot (world-model.md §6.8). */
++  | { op: 'wear' }
+   /** With nothing under it on its storey, the host drops to the first floor below (and is struck by the drop). */
+   | { op: 'fall' }
+   /** The host sleeps until it is time to rise (time passes at once for the one at the keys); it wakes with health back as its room gives (a bedroom's `rest`). */
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 003987c8..5ae02bc1 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -816,6 +816,28 @@ export class World {
+     return typeof v === 'number' ? v : dflt
+   }
+ 
++  /**
++   * A stat as it stands now (world-model.md §6.8): the thing's own number, what its statuses add
++   * while they last, and what the things it wears add (a helmet's defence, a cloak's resistance).
++   */
++  stat(e: Entity, key: string, dflt = 0): number {
++    let v = this.num(e, key, dflt)
++    for (const id of Object.keys(e.statuses ?? {})) v += this.onto.status(id)?.props?.[key] ?? 0
++    for (const w of this.worn(e)) v += this.num(w, key)
++    return v
++  }
++
++  /** What a thing wears: what each of its `wear:<slot>` props names, while it still has it (in its bag or its hand). */
++  worn(e: Entity): Entity[] {
++    const out: Entity[] = []
++    for (const [k, id] of Object.entries(e.props ?? {})) {
++      if (!k.startsWith('wear:') || typeof id !== 'string') continue
++      const w = this.get(id)
++      if (w && (w.place.on === 'inside' || w.place.on === 'hand') && w.place.holder === e.id) out.push(w)
++    }
++    return out
++  }
++
+   hasTag(e: Entity, tag: string): boolean {
+     return (e.tags?.includes(tag) ?? false) || this.onto.resolve(e.type).tags.includes(tag)
+   }
+diff --git a/packages/tools/src/demo/quest/maps.ts b/packages/tools/src/demo/quest/maps.ts
+index fa118edb..ab786683 100644
+--- a/packages/tools/src/demo/quest/maps.ts
++++ b/packages/tools/src/demo/quest/maps.ts
+@@ -132,7 +132,8 @@ export function buildMine(): MapBuilder {
+   for (const [x, y] of [[8, 11], [31, 11]] as const) m.creature('beast/bat', x, y, { sight: 5 })
+   for (const [x, y] of [[12, 21], [29, 20], [7, 15]] as const) m.creature('spider', x, y, { sight: 4 })
+   m.creature('undead/skeleton', 20, 14, { sight: 5 })
+-  m.creature('cyclops', DEEP.x, DEEP.y, { id: 'mine.cyclops', sight: 5, leash: 6 })
++  // it has hoarded ore from the vein: what it carries spills when it falls
++  m.creature('cyclops', DEEP.x, DEEP.y, { id: 'mine.cyclops', sight: 5, leash: 6, loot: ['item/material/iron_ore', 'item/material/iron_ore'] })
+   m.regions = { deep: [14, 1, 13, 7] }
+   // the mine gives back slowly: veins in the galleries, and what hunts there
+   m.appear = [

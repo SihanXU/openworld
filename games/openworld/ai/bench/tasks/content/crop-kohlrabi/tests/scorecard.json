@@ -1,0 +1,48 @@
+{
+  "split": "crop",
+  "crop": "kohlrabi",
+  "name": {
+    "en": "Kohlrabi",
+    "zh": "\u7403\u830e\u7518\u84dd"
+  },
+  "seed": "item/seed/kohlrabi",
+  "produce": "item/food/kohlrabi",
+  "plant": "fixture/crop/kohlrabi",
+  "perennial": false,
+  "waterings": [
+    2,
+    2
+  ],
+  "hours": [
+    1,
+    3
+  ],
+  "harvest": {
+    "produce": [
+      2,
+      2
+    ],
+    "seeds": [
+      2,
+      2
+    ]
+  },
+  "food": [
+    4,
+    6
+  ],
+  "worth": {
+    "perHour": [
+      0.75,
+      5.5
+    ],
+    "seed": [
+      0.8,
+      6.4
+    ]
+  },
+  "tools": {
+    "water": "item/vessel/bucket/water",
+    "sickle": "item/tool/sickle"
+  }
+}

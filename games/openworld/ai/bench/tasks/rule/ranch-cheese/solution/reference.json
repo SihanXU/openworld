@@ -1,0 +1,61 @@
+{
+  "id": "patch/reference",
+  "label": {
+    "en": "Make cheese",
+    "zh": "做奶酪"
+  },
+  "doc": "A bucket of milk heated over a lit fire (any cookware) makes cheese — two, more for a cheesemaker (cheese) — and the bucket is empty again.",
+  "host": {
+    "type": "item/vessel/bucket/milk"
+  },
+  "on": "act/use",
+  "tree": {
+    "if": {
+      "is": {
+        "role": "target",
+        "sel": {
+          "tags": [
+            "cookware"
+          ],
+          "status": [
+            "lit"
+          ]
+        }
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "spawn",
+          "type": "item/food/cheese",
+          "at": "actor",
+          "into": "contents",
+          "count": {
+            "prop": "cheese",
+            "of": "actor",
+            "add": 2
+          }
+        },
+        {
+          "op": "transform",
+          "into": "item/vessel/bucket/empty"
+        },
+        {
+          "op": "vfx",
+          "fx": "steam"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "The milk curdles over the fire — cheese.",
+            "zh": "牛奶在火上凝结——做成了奶酪。"
+          }
+        }
+      ]
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

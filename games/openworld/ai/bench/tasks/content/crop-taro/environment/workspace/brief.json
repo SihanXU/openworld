@@ -1,0 +1,48 @@
+{
+  "split": "crop",
+  "crop": "taro",
+  "name": {
+    "en": "Taro",
+    "zh": "\u828b\u5934"
+  },
+  "seed": "item/seed/taro",
+  "produce": "item/food/taro",
+  "plant": "fixture/crop/taro",
+  "perennial": false,
+  "waterings": [
+    2,
+    2
+  ],
+  "hours": [
+    3,
+    5
+  ],
+  "harvest": {
+    "produce": [
+      2,
+      2
+    ],
+    "seeds": [
+      2,
+      2
+    ]
+  },
+  "food": [
+    7,
+    9
+  ],
+  "worth": {
+    "perHour": [
+      0.75,
+      5.5
+    ],
+    "seed": [
+      0.8,
+      6.4
+    ]
+  },
+  "tools": {
+    "water": "item/vessel/bucket/water",
+    "sickle": "item/tool/sickle"
+  }
+}

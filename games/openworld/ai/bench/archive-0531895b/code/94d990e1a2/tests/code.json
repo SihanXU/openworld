@@ -1,0 +1,10 @@
+{
+ "tests": [
+  "packages/agent/test/claude-code.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/agent/test/claude-code.test.ts::the Claude Code backend (claude -p) is chosen by LSW_MODEL_BACKEND, Opus 5.5 at low effort by default"
+ ],
+ "PASS_TO_PASS": []
+}

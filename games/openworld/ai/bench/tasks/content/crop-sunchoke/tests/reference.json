@@ -1,0 +1,10 @@
+{
+ "artifacts": [
+  {"kind":"type","type":{"id":"fixture/crop/potato","name":{"en":"potato","zh":"土豆"},"tags":["crop:root"],"sprite":"fixture:potato","props":{"yieldType":"item/food/potato","seedType":"item/seed/potato","growHours":2}}},
+  {"kind":"type","type":{"id":"fixture/crop/potato/sprout","name":{"en":"potato sprout","zh":"土豆嫩芽"},"tags":["growing"],"sprite":"fixture:potato_sprout","stage":{"into":"fixture/crop/potato/young","lasts":1200,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/potato/young","name":{"en":"young potato","zh":"土豆幼株"},"tags":["growing","ripening"],"sprite":"fixture:potato_young","stage":{"into":"fixture/crop/potato/ripe","lasts":1200,"needs":{"all":[{"outdoors":true},{"has":{"role":"host","status":"watered"}}]},"wait":600,"fx":"leaves"}}},
+  {"kind":"type","type":{"id":"fixture/crop/potato/ripe","name":{"en":"ripe potato","zh":"成熟的土豆"},"tags":["ripe"],"sprite":"fixture:potato_ripe"}},
+  {"kind":"type","type":{"id":"item/food/potato","name":{"en":"Potato","zh":"土豆"},"sprite":"item:potato","tags":["edible","plant","vegetable"],"props":{"value":12,"heal":2,"food":4}}},
+  {"kind":"type","type":{"id":"item/seed/potato","name":{"en":"Potato Seeds","zh":"土豆种子"},"sprite":"item:potato_seed","tags":["plantable"],"props":{"value":1.6,"cropType":"fixture/crop/potato/sprout","growHours":2}}}
+ ]
+}

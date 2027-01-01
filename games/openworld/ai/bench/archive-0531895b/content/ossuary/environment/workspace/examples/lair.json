@@ -1,0 +1,50 @@
+{
+ "map": {
+  "id": "lair",
+  "name": {"en":"The Cinderpeak Lair","zh":"烬峰龙巢"},
+  "kind": "dungeon",
+  "region": "frostfang",
+  "width": 30,
+  "height": 24,
+  "portals": [],
+  "zone": "combat",
+  "light": "dark",
+  "music": "cave",
+  "rows": [
+   "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+   "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+   "OOOOOOOOOOOOoooooooOOOOOOOOOOO",
+   "OOOOOOOOOooooooooooooOOOOOOOOO",
+   "OOOOOOOOoooooooooooooooOOOOOOO",
+   "OOOOOOOoooooooaaaaoooooROOOOOO",
+   "OOOOOOOoooaaaaaaaaaaooooROOOOO",
+   "OOOOOOooooaaaaaaaaaaooooooOOOO",
+   "OOOOooooooaaaaaaaaaoooooooOOOO",
+   "OOOooooooooaaaaaaaaoooooooOOOO",
+   "OOooooooooooaaaaaaaoooooooOOOO",
+   "OOooooooooooooooooooooooooOOOO",
+   "OOooooooooooooooooooooooooOOOO",
+   "OOOooooooooooooooooooooooooOOO",
+   "OOOOoRRooooooooooooooooRRooOOO",
+   "OOOOORRRoooooooooooooooRRooOOO",
+   "OOOOOOooooooooooooooooooooOOOO",
+   "OOOOOOOoooooooooooooooooOOOOOO",
+   "OOOOOOOOOoOoooooooooOoOOOOOOOO",
+   "OOOOOOOOOOOOOOoooOOOOOOOOOOOOO",
+   "OOOOOOOOOOOOOOoooOOOOOOOOOOOOO",
+   "OOOOOOOOOOOOOOoooOOOOOOOOOOOOO",
+   "OOOOOOOOOOOOOOoooOOOOOOOOOOOOO",
+   "OOOOOOOOOOOOOOoooOOOOOOOOOOOOO"
+  ]
+ },
+ "entities": [
+  {"id":"lair~1","type":"fixture/light/brazier","place":{"on":"tile","map":"lair","x":9,"y":18}},
+  {"id":"lair~2","type":"fixture/light/brazier","place":{"on":"tile","map":"lair","x":21,"y":18}},
+  {"id":"lair~3","type":"fixture/light/brazier","place":{"on":"tile","map":"lair","x":8,"y":4}},
+  {"id":"lair~4","type":"fixture/light/brazier","place":{"on":"tile","map":"lair","x":22,"y":4}},
+  {"id":"lair.dragon","type":"actor/creature/dragon","place":{"on":"tile","map":"lair","x":15,"y":7}},
+  {"id":"lair~5","type":"fixture/container/chest","name":{"en":"The dragon's hoard","zh":"龙的宝藏"},"place":{"on":"tile","map":"lair","x":10,"y":9}},
+  {"id":"lair~7","type":"fixture/container/chest","name":{"en":"The dragon's hoard","zh":"龙的宝藏"},"place":{"on":"tile","map":"lair","x":20,"y":6}},
+  {"id":"lair~9","type":"fixture/container/chest","name":{"en":"The dragon's hoard","zh":"龙的宝藏"},"place":{"on":"tile","map":"lair","x":17,"y":11}}
+ ]
+}

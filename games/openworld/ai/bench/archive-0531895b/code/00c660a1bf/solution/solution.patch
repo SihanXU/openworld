@@ -1,0 +1,522 @@
+diff --git a/packages/agent/src/state.ts b/packages/agent/src/state.ts
+index a20e6ca2..f10a0c5d 100644
+--- a/packages/agent/src/state.ts
++++ b/packages/agent/src/state.ts
+@@ -24,8 +24,8 @@ import { similarity } from './util.ts'
+ export type Outcome = 'accepted' | 'covered' | 'failed'
+ 
+ export interface Attempt<P = unknown> {
+-  /** design: a fresh draft; repair: after validator diagnostics; review: after a reviewer's notes; find, create: the router's later layers. */
+-  phase: 'design' | 'repair' | 'review' | 'find' | 'create'
++  /** design: a fresh draft; repair: after validator diagnostics; review: after a reviewer's notes; audit: after the auditor broke it; find, create: the router's later layers. */
++  phase: 'design' | 'repair' | 'review' | 'audit' | 'find' | 'create'
+   patch?: P
+   errors: string[]
+   warnings: string[]
+@@ -35,6 +35,8 @@ export interface Attempt<P = unknown> {
+   derived?: string[]
+   /** Reviewer verdict on a valid draft, when the review stage ran. */
+   review?: { verdict: string; notes: string[] }
++  /** What the auditor broke in the sandbox (confirmed), and how many of its claims did not hold. */
++  audit?: { confirmed: string[]; unconfirmed: number }
+   /** The answer as the model gave it, when no patch could be read from it (clipped). */
+   raw?: string
+ }
+@@ -190,6 +192,13 @@ export interface Harness {
+    * for flagged ones: rules that only narrate, or did not generalize).
+    */
+   review: { enabled: boolean; maxRounds: number; blocking?: boolean; unflagged?: boolean; reasoning?: Reasoning }
++  /**
++   * The auditor (design.md §13): an agent that tries to break a patch in the sandbox; only what the
++   * sandbox shows, with the patch and not without it, counts. blocking: before the patch ships (a
++   * finding goes back to the designer); else after it (a finding takes the patch out of the library
++   * and sends it back for a revision). rounds: its tool calls. Absent in an older harness: the default.
++   */
++  audit?: { enabled: boolean; blocking?: boolean; rounds: number; reasoning?: Reasoning }
+   recall: { episodes: number; lessons: number }
+   /**
+    * batch: live episodes that went cleanly (accepted at the first answer, nothing flagged) are
+@@ -200,7 +209,7 @@ export interface Harness {
+   tools: string[]
+   /** Instructions the modder has added to its own system prompt. */
+   addenda: string[]
+-  offline: { design?: Partial<DesignConfig>; repair?: Partial<Harness['repair']>; review?: Partial<Harness['review']> }
++  offline: { design?: Partial<DesignConfig>; repair?: Partial<Harness['repair']>; review?: Partial<Harness['review']>; audit?: Partial<AuditConfig> }
+   /** a live request that fails is worked again offline, in the background: the world still learns it */
+   escalate: boolean
+   /** a late review asking for changes sends the rule back for one offline revision */
+@@ -228,6 +237,7 @@ export const DEFAULT_HARNESS: Harness = {
+   design: { toolRounds: 0, temperature: 0.3, brief: true, reasoning: 'low', tests: 'harness', hedgeMs: 7000, deadlineMs: 15000, retries: 1 },
+   repair: { maxRounds: 1 },
+   review: { enabled: true, maxRounds: 1, blocking: false, unflagged: false, reasoning: 'low' },
++  audit: { enabled: true, blocking: false, rounds: 6, reasoning: 'low' },
+   recall: { episodes: 4, lessons: 12 },
+   reflect: { enabled: true, skillMinRecurrence: 3, batch: 4, reasoning: 'low' },
+   tools: ['search_rules', 'get_rule', 'find_types', 'get_type', 'dry_run', 'read_skill', 'get_episode'],
+@@ -236,6 +246,7 @@ export const DEFAULT_HARNESS: Harness = {
+     design: { mode: 'repo', toolRounds: 10, brief: true, reasoning: 'medium', tests: 'model', hedgeMs: 0, deadlineMs: 0, provider: { sort: 'price' } },
+     repair: { maxRounds: 3 },
+     review: { blocking: true, reasoning: 'medium' },
++    audit: { blocking: true, reasoning: 'medium' },
+   },
+   escalate: true,
+   revise: true,
+@@ -246,7 +257,14 @@ export const DEFAULT_HARNESS: Harness = {
+ export function profileOf(h: Harness, p: Profile): Harness {
+   if (p === 'live') return h
+   const o = h.offline ?? {}
+-  return { ...h, design: { ...h.design, ...o.design }, repair: { ...h.repair, ...o.repair }, review: { ...h.review, ...o.review } }
++  return { ...h, design: { ...h.design, ...o.design }, repair: { ...h.repair, ...o.repair }, review: { ...h.review, ...o.review }, audit: { ...auditOf(h), ...o.audit } }
++}
++
++export type AuditConfig = NonNullable<Harness['audit']>
++
++/** The auditor's settings, an older harness's filled from the default. */
++export function auditOf(h: Harness): AuditConfig {
++  return { ...DEFAULT_HARNESS.audit!, ...h.audit }
+ }
+ 
+ /** A skill is retired once it has been used this often and does clearly worse than the average episode. */
+diff --git a/packages/modder/src/audit.ts b/packages/modder/src/audit.ts
+new file mode 100644
+index 00000000..7922961a
+--- /dev/null
++++ b/packages/modder/src/audit.ts
+@@ -0,0 +1,288 @@
++// The auditor (design.md §13): after the deterministic checks, an agent plays against a patch the
++// way a player out to break the game would — farms that never end, a cheap road to a rare thing, a
++// softlock, harm to someone the story needs, a chain that runs away. It has the sandbox, not an
++// opinion: each finding is a setup, a list of steps and what must hold at the end, and it counts
++// only when the sandbox shows it with the patch and not without it. The model searches; the code
++// judges.
++
++import {
++  RuleLibrary,
++  SANDBOX_MAP,
++  buildSandbox,
++  textOf,
++  type Engine,
++  type ModRequest,
++  type Ontology,
++  type Patch,
++  type PropValue,
++  type Ref,
++  type Scenario,
++  type ScenarioEntity,
++  type Verb,
++} from '@lsw/engine'
++import type { ChatMessage, ChatOptions, Model } from '@lsw/agent'
++import { parseJson } from '@lsw/agent'
++import type { Tool } from './tools.ts'
++
++/** What must hold at the end of a finding's steps. */
++export type Claim =
++  | { count: { type: string; in?: string; atLeast: number } }
++  | { prop: { key: string; name: string; atLeast?: number; atMost?: number } }
++  | { status: { key: string; has: string } }
++  | { gone: string }
++  | { is: { key: string; type: string } }
++  | { events: { atLeast: number } }
++
++/** One thing done in the sandbox: an act, time passing, or steps again and again. */
++export type AuditStep =
++  | { act: Verb; actor?: string; target?: string; instrument?: string; params?: Record<string, PropValue> }
++  | { tick: number }
++  | { repeat: number; steps: AuditStep[] }
++
++export interface Finding {
++  title: string
++  /** farm | value | softlock | harm | runaway | other */
++  kind: string
++  /** Things added to the request's scene before the steps (keys of their own). */
++  setup?: ScenarioEntity[]
++  steps: AuditStep[]
++  expect: Claim[]
++}
++
++export interface Confirmed extends Finding {
++  /** What the sandbox showed, with the patch and without it. */
++  evidence: string
++}
++
++export interface AuditResult {
++  confirmed: Confirmed[]
++  /** Findings the sandbox did not bear out (kept for the record, never acted on). */
++  unconfirmed: { finding: Finding; why: string }[]
++}
++
++const VERBS = new Set<Verb>(['use', 'put', 'take', 'hands', 'move', 'craft', 'learn'])
++/** The most the sandbox runs for one finding: acts, ticks, repeats (an audit is bounded too). */
++const MOST = { acts: 2000, ticks: 6000, repeat: 500, findings: 5 }
++
++/** The library with the patch in it (as the validator builds its candidate). */
++export function withPatch(lib: RuleLibrary, patch: Patch): RuleLibrary {
++  const cand = lib.clone()
++  for (const a of patch.artifacts) {
++    if (a.kind === 'type') cand.types = cand.types.filter((t) => t.id !== a.type.id).concat(a.type)
++    if (a.kind === 'status') cand.statuses = cand.statuses.filter((s) => s.id !== a.status.id).concat(a.status)
++    if (a.kind === 'rule') cand.add({ ...a.rule, source: { origin: 'patch' } })
++  }
++  return cand
++}
++
++/** A cell (`tile:x,y`) or a thing by its key. */
++function refOf(eng: Engine, key: string): Ref {
++  const m = /^tile:(\d+),(\d+)$/.exec(key)
++  return m ? eng.world.cellRef(SANDBOX_MAP, Number(m[1]), Number(m[2])) : { e: key }
++}
++
++interface Run {
++  eng: Engine
++  /** One line per act: what answered it. */
++  lines: string[]
++  error?: string
++}
++
++/** The request's scene with the setup added, then the steps; bounded. */
++export function run(sc: Scenario, onto: Ontology, lib: RuleLibrary, setup: ScenarioEntity[] = [], steps: AuditStep[] = []): Run {
++  const scene: Scenario = { ...structuredClone(sc), entities: [...structuredClone(sc.entities), ...structuredClone(setup)] }
++  const eng = buildSandbox(scene, onto, lib)
++  const lines: string[] = []
++  let acts = 0
++  let ticks = 0
++  const actor = sc.event.actor ?? 'actor'
++  const go = (list: AuditStep[]): void => {
++    for (const s of list) {
++      if ('repeat' in s) {
++        for (let i = 0; i < Math.min(MOST.repeat, Math.max(0, Math.floor(s.repeat))); i++) go(s.steps ?? [])
++      } else if ('tick' in s) {
++        const n = Math.min(MOST.ticks - ticks, Math.max(0, Math.floor(s.tick)))
++        for (let i = 0; i < n; i++) eng.tick()
++        ticks += n
++      } else {
++        if (++acts > MOST.acts) throw new Error(`more than ${MOST.acts} acts`)
++        if (!VERBS.has(s.act)) throw new Error(`unknown act "${s.act}"`)
++        const res = eng.act(s.act, s.actor ?? actor, refOf(eng, s.target ?? s.actor ?? actor), { ...(s.instrument !== undefined && { instrument: s.instrument ? refOf(eng, s.instrument) : null }), ...(s.params && { params: s.params }) })
++        if (lines.length < 40) lines.push(`${s.act} ${s.target ?? ''}${s.instrument ? ` with ${s.instrument}` : ''} → ${res.defined ? res.rule?.id : res.hole ? 'undefined' : 'nothing'}`)
++      }
++    }
++  }
++  try {
++    go(steps)
++  } catch (err) {
++    return { eng, lines, error: (err as Error).message }
++  }
++  return { eng, lines }
++}
++
++/** How many things of a type there are (in a holder, at any depth, when `in` is given). */
++function countOf(eng: Engine, type: string, holder?: string): number {
++  const w = eng.world
++  let n = 0
++  for (const e of Object.values(w.state.entities)) {
++    if (e.place.on === 'none' || (e.type !== type && !e.type.startsWith(type + '/'))) continue
++    if (holder) {
++      let h = e.place.on === 'inside' || e.place.on === 'hand' ? e.place.holder : undefined
++      for (let i = 0; h && h !== holder && i < 16; i++) {
++        const p = w.get(h)?.place
++        h = p && (p.on === 'inside' || p.on === 'hand') ? p.holder : undefined
++      }
++      if (h !== holder) continue
++    }
++    n++
++  }
++  return n
++}
++
++export function holds(eng: Engine, c: Claim): boolean {
++  const w = eng.world
++  if ('count' in c) return countOf(eng, c.count.type, c.count.in) >= c.count.atLeast
++  if ('prop' in c) {
++    const e = w.get(c.prop.key)
++    const v = e && w.prop(e, c.prop.name)
++    if (typeof v !== 'number') return false
++    return (c.prop.atLeast === undefined || v >= c.prop.atLeast) && (c.prop.atMost === undefined || v <= c.prop.atMost)
++  }
++  if ('status' in c) return w.hasStatus({ e: c.status.key }, c.status.has)
++  if ('gone' in c) return !w.get(c.gone)
++  if ('is' in c) return w.get(c.is.key)?.type === c.is.type
++  if ('events' in c) return eng.traced >= c.events.atLeast
++  return false
++}
++
++/** What changed in the sandbox: things by type (made, gone), the actors' numbers, what was said wrong. */
++function summary(r: Run, sc: Scenario): string {
++  const w = r.eng.world
++  const now = new Map<string, number>()
++  for (const e of Object.values(w.state.entities)) if (e.place.on !== 'none' && !e.type.startsWith('tile/') && !e.type.startsWith('resident')) now.set(e.type, (now.get(e.type) ?? 0) + 1)
++  const was = new Map<string, number>()
++  for (const e of sc.entities) was.set(e.type, (was.get(e.type) ?? 0) + 1)
++  const delta = [...new Set([...now.keys(), ...was.keys()])].map((t) => [t, (now.get(t) ?? 0) - (was.get(t) ?? 0)] as const).filter(([, d]) => d !== 0)
++  const actors = sc.entities.filter((e) => e.type.startsWith('actor')).map((e) => {
++    const a = w.get(e.key)
++    if (!a) return `${e.key}: gone`
++    const nums = ['hp', 'maxHp', 'xp', 'level', 'hunger'].map((k) => [k, w.prop(a, k)] as const).filter(([, v]) => v !== undefined)
++    const statuses = Object.keys(a.statuses ?? {})
++    return `${e.key} (${a.type}): ${nums.map(([k, v]) => `${k} ${v}`).join(', ')}${statuses.length ? `; statuses ${statuses.join(', ')}` : ''}`
++  })
++  const warned = w.fx.filter((f) => f.t === 'log' && f.tone === 'warn').map((f) => textOf((f as { text: Parameters<typeof textOf>[0] }).text)).slice(-5)
++  return [
++    ...r.lines.map((l) => `  ${l}`),
++    `things: ${delta.length ? delta.map(([t, d]) => `${t} ${d > 0 ? '+' : ''}${d}`).join(', ') : 'no change'}`,
++    ...actors.map((a) => `  ${a}`),
++    `events: ${r.eng.traced}`,
++    ...(warned.length ? [`warnings: ${warned.join(' | ')}`] : []),
++    ...(r.error ? [`stopped: ${r.error}`] : []),
++  ].join('\n')
++}
++
++/**
++ * A finding counts when its claims all hold after its steps with the patch, and not all of them
++ * without it (what the world already did is not the patch's doing).
++ */
++export function confirm(f: Finding, sc: Scenario, onto: Ontology, base: RuleLibrary, patched: RuleLibrary): Confirmed | { why: string } {
++  if (!Array.isArray(f.steps) || !Array.isArray(f.expect) || !f.expect.length) return { why: 'no steps or no claims' }
++  let withIt: Run
++  try {
++    withIt = run(sc, onto, patched, f.setup, f.steps)
++  } catch (err) {
++    return { why: `the scene could not be built: ${(err as Error).message}` }
++  }
++  const failing = f.expect.filter((c) => !holds(withIt.eng, c))
++  if (failing.length) return { why: `with the patch, ${JSON.stringify(failing[0])} does not hold` }
++  let without: Run | undefined
++  try {
++    without = run(sc, onto, base, f.setup, f.steps)
++  } catch {
++    // (a scene that cannot even be built without the patch's types is the patch's doing)
++  }
++  if (without && f.expect.every((c) => holds(without!.eng, c))) return { why: 'it holds without the patch too: the world already did this' }
++  return { ...f, evidence: `with the patch:\n${summary(withIt, sc)}${without ? `\nwithout it:\n${summary(without, sc)}` : ''}` }
++}
++
++/** The auditor's tools: look at the scene, and play steps in it (with the patch and without it). */
++export function auditTools(sc: Scenario, onto: Ontology, base: RuleLibrary, patched: RuleLibrary): Tool[] {
++  return [
++    {
++      name: 'look',
++      description: 'The scene of the request the patch answers: every thing by key, type, place (x,y or who holds it), props and statuses; and the triggering event.',
++      parameters: { type: 'object', properties: {} },
++      run: () => JSON.stringify({ event: sc.event, entities: sc.entities }, null, 1),
++    },
++    {
++      name: 'run',
++      description:
++        'Play steps in a fresh copy of the scene, with the patch and without it, and say what changed: what answered each act, things made or gone by type, the actors\' numbers and statuses, the event count. setup adds things first ({key, type, x, y, heldBy?, inside?, props?, statuses?}). A step is {act: "use"|"put"|"take"|"hands", actor?, target?: key or "tile:x,y", instrument?: key}, {tick: n} (10 ticks a second), or {repeat: n, steps: [...]}.',
++      parameters: {
++        type: 'object',
++        properties: { setup: { type: 'array', items: { type: 'object' } }, steps: { type: 'array', items: { type: 'object' } } },
++        required: ['steps'],
++      },
++      run: (args) => {
++        const setup = (Array.isArray(args.setup) ? args.setup : []) as ScenarioEntity[]
++        const steps = (Array.isArray(args.steps) ? args.steps : []) as AuditStep[]
++        const a = run(sc, onto, patched, setup, steps)
++        let b: string
++        try {
++          b = summary(run(sc, onto, base, setup, steps), sc)
++        } catch (err) {
++          b = `(the scene cannot be built without the patch: ${(err as Error).message})`
++        }
++        return `with the patch:\n${summary(a, sc)}\nwithout it:\n${b}`
++      },
++    },
++  ]
++}
++
++export interface AuditOptions {
++  rounds: number
++  reasoning?: ChatOptions['reasoning']
++  provider?: ChatOptions['provider']
++}
++
++/** One audit of a patch: tool rounds, a final answer, every finding checked in the sandbox. */
++export async function audit(model: Model, system: string, user: string, req: ModRequest, onto: Ontology, base: RuleLibrary, patch: Patch, o: AuditOptions): Promise<AuditResult> {
++  const patched = withPatch(base, patch)
++  const tools = auditTools(req.scenario, onto, base, patched)
++  const specs = tools.map(({ name, description, parameters }) => ({ name, description, parameters }))
++  const messages: ChatMessage[] = [
++    { role: 'system', content: system },
++    { role: 'user', content: user },
++  ]
++  const call: ChatOptions = { temperature: 0.3, purpose: 'audit', reasoning: o.reasoning, provider: o.provider }
++  let answer = ''
++  for (let round = 0; round <= o.rounds; round++) {
++    const last = round === o.rounds
++    const r = await model.chat(messages, last ? { ...call, json: true } : { ...call, tools: specs })
++    if (last || !r.toolCalls.length) {
++      answer = r.content
++      break
++    }
++    messages.push({ role: 'assistant', content: r.content, toolCalls: r.toolCalls })
++    for (const c of r.toolCalls) {
++      const tool = tools.find((t) => t.name === c.name)
++      let out: string
++      try {
++        out = tool ? tool.run((c.args ?? {}) as Record<string, unknown>) : `unknown tool "${c.name}"`
++      } catch (err) {
++        out = `tool error: ${(err as Error).message}`
++      }
++      messages.push({ role: 'tool', toolCallId: c.id, name: c.name, content: out.slice(0, 6000) })
++    }
++    if (round === o.rounds - 1) messages.push({ role: 'user', content: 'No more tool calls: give your final answer now, as JSON.' })
++  }
++  const j = parseJson(answer) as { findings?: unknown } | undefined
++  const findings = (Array.isArray(j?.findings) ? j!.findings : []).slice(0, MOST.findings) as Finding[]
++  const out: AuditResult = { confirmed: [], unconfirmed: [] }
++  for (const f of findings) {
++    const c = confirm(f, req.scenario, onto, base, patched)
++    if ('evidence' in c) out.confirmed.push(c)
++    else out.unconfirmed.push({ finding: f, why: c.why })
++  }
++  return out
++}
+diff --git a/packages/modder/src/index.ts b/packages/modder/src/index.ts
+index 6e7a5bd3..bf86aae4 100644
+--- a/packages/modder/src/index.ts
++++ b/packages/modder/src/index.ts
+@@ -8,6 +8,7 @@ export * from './derive.ts'
+ export * from './prompts.ts'
+ export * from './pipeline.ts'
+ export * from './economy.ts'
++export * from './audit.ts'
+ export * from './server.ts'
+ export * from './open.ts'
+ export * from './repo.ts'
+diff --git a/packages/modder/src/pipeline.ts b/packages/modder/src/pipeline.ts
+index 74d8d96d..d5f4b80a 100644
+--- a/packages/modder/src/pipeline.ts
++++ b/packages/modder/src/pipeline.ts
+@@ -21,15 +21,16 @@ import { narrowKinds, normalizePatch, qualifyTerrains } from './fixes.ts'
+ import type { WorldLibrary } from './library.ts'
+ import { Meter, parseJson, reflectAgent, runAgent, type AgentTask, type ChatMessage, type ChatOptions, type Model, type TaskSource } from '@lsw/agent'
+ import { materializeWorld } from './repo.ts'
+-import { ART_SYSTEM, FINALIZE, NO_JSON, REFLECT_SYSTEM, REVIEW_SYSTEM, artUser, catalogueOf, createUser, designSystem, designUser, findUser, reflectUser, repairUser, reviewUser, reviseUser, revisionUser, type Creation, type Need } from './prompts.ts'
++import { ART_SYSTEM, AUDIT_SYSTEM, FINALIZE, NO_JSON, REFLECT_SYSTEM, REVIEW_SYSTEM, artUser, auditNotes, auditRepairUser, auditUser, catalogueOf, createUser, designSystem, designUser, findUser, reflectUser, repairUser, reviewUser, reviseUser, revisionUser, type Creation, type Need } from './prompts.ts'
+ import { coarseTerms, signatureOf, type Signature } from './signature.ts'
+-import { profileOf, safeName, type Attempt as AgentAttempt, type Episode as AgentEpisode, type Harness, type Profile, type SelfState } from '@lsw/agent'
++import { auditOf, profileOf, safeName, type Attempt as AgentAttempt, type Episode as AgentEpisode, type Harness, type Profile, type SelfState } from '@lsw/agent'
+ 
+ /** An episode of the patch pipeline: the request is the world's, the result a Patch. */
+ export type WorldEpisode = AgentEpisode<ModRequest, Patch>
+ type Episode = WorldEpisode
+ type Attempt = AgentAttempt<Patch>
+ import { buildTools, describeOutcome, type Tool, type ToolContext } from './tools.ts'
++import { audit, type AuditResult } from './audit.ts'
+ 
+ export interface ModderOptions {
+   library: WorldLibrary
+@@ -374,6 +375,17 @@ export class Modder {
+           retry(repairUser(res.errors, res.warnings), 'repair')
+           continue
+         }
++        // the auditor, before shipping: what it breaks in the sandbox goes back to the designer
++        if (auditOf(h).enabled && auditOf(h).blocking) {
++          const found = await this.audit(model, req, patch, ctx, h)
++          attempt.audit = { confirmed: found.confirmed.map((f) => `${f.kind}: ${f.title}`), unconfirmed: found.unconfirmed.length }
++          if (found.confirmed.length) {
++            attempt.errors = auditNotes(found.confirmed)
++            if (repairs++ >= h.repair.maxRounds) break
++            retry(auditRepairUser(attempt.errors), 'audit')
++            continue
++          }
++        }
+         if (h.review.enabled && h.review.blocking !== false && reviews < h.review.maxRounds) {
+           attempt.review = await this.review(model, req, patch, ctx, h, flagsOf(patch, derived))
+           if (attempt.review.verdict === 'revise' && attempt.review.notes.length) {
+@@ -447,7 +459,10 @@ export class Modder {
+       if (eo.revise) ep.revises = eo.revise.episode.id
+       const { patch, problems } = repo.collect()
+       ep.patch = undefined
+-      if (run.submitted && patch && !problems.length) this.commit(ep, { ...patch, author: 'modder' }, req, replaces)
++      // the auditor, before shipping: a patch it breaks in the sandbox is not committed
++      const found = run.submitted && patch && !problems.length && auditOf(h).enabled && auditOf(h).blocking ? await this.audit(new Meter(this.opts.model!), req, patch, { library: lib, ontology: library.fullOntology(lib) }, h) : undefined
++      if (found?.confirmed.length) ep.attempts.push({ phase: 'audit', patch, errors: auditNotes(found.confirmed), warnings: [], audit: { confirmed: found.confirmed.map((f) => `${f.kind}: ${f.title}`), unconfirmed: found.unconfirmed.length } })
++      else if (run.submitted && patch && !problems.length) this.commit(ep, { ...patch, author: 'modder' }, req, replaces)
+       else if (problems.length) ep.attempts.push({ phase: 'repair', errors: problems, warnings: [] })
+       if (ep.outcome !== 'accepted') ep.outcome = 'failed'
+       state.recordEpisode(ep)
+@@ -494,6 +509,18 @@ export class Modder {
+         this.opts.state.note('review', { episode: ep.id, rules: ep.rules, flags, ...v, usage: { calls: model.calls, input: model.input, output: model.output, cost: model.cost } })
+         if (v.verdict === 'revise' && v.notes.length && h.revise) await this.episode(req, ws, sig, { profile: 'offline', revise: { episode: ep, notes: v.notes } })
+       })
++    // the auditor, after shipping: what it breaks in the sandbox leaves the library at once (clients drop
++    // it on their next sync), and goes back for a revision
++    if (ep.outcome === 'accepted' && !eo.revise && auditOf(h).enabled && !auditOf(h).blocking && ep.patch)
++      this.later(`audit ${ep.id}`, async () => {
++        const model = new Meter(this.opts.model!)
++        const found = await this.audit(model, req, ep.patch!, ctx, h)
++        this.opts.state.note('audit', { episode: ep.id, rules: ep.rules, confirmed: found.confirmed.map(({ evidence: _, ...f }) => f), unconfirmed: found.unconfirmed.map((u) => `${u.finding.title}: ${u.why}`), usage: { calls: model.calls, input: model.input, output: model.output, cost: model.cost } })
++        if (!found.confirmed.length) return
++        for (const id of ep.rules) this.opts.library.remove(id, this.now())
++        this.log(`${ep.id} audit: ${found.confirmed.map((f) => `${f.kind}: ${f.title}`).join('; ')} → removed ${ep.rules.join(', ')}`)
++        if (h.revise) await this.episode(req, ws, sig, { profile: 'offline', revise: { episode: ep, notes: auditNotes(found.confirmed) } })
++      })
+     // a live request that failed is worked again with the offline profile: the world still learns it
+     if (ep.outcome === 'failed' && eo.profile === 'live' && h.escalate && !this.inflight.has(`${sig.key}#offline`))
+       this.later(`escalate ${ep.id}`, async () => {
+@@ -588,6 +615,18 @@ export class Modder {
+     return r.content
+   }
+ 
++  /** The auditor on a patch (audit.ts): only what it broke in the sandbox, with the patch and not without it. */
++  private async audit(model: Model, req: ModRequest, patch: Patch, ctx: Pick<ToolContext, 'library' | 'ontology'>, h: Harness): Promise<AuditResult> {
++    const a = auditOf(h)
++    try {
++      return await audit(model, AUDIT_SYSTEM, auditUser(req, patch, describeOutcome(req.scenario, patch, ctx)), req, ctx.ontology, ctx.library, patch, { rounds: a.rounds, reasoning: a.reasoning, provider: profileOf(h, 'offline').design.provider })
++    } catch (err) {
++      // an auditor that fails finds nothing: the deterministic checks already passed
++      this.log(`audit failed: ${(err as Error).message}`)
++      return { confirmed: [], unconfirmed: [] }
++    }
++  }
++
+   private async review(model: Model, req: ModRequest, patch: Patch, ctx: ToolContext, h: Harness, flags: string[] = []): Promise<{ verdict: string; notes: string[] }> {
+     const outcome = describeOutcome(req.scenario, patch, ctx)
+     const r = await model.chat(
+diff --git a/packages/modder/src/prompts.ts b/packages/modder/src/prompts.ts
+index 0c522636..8eefd1b3 100644
+--- a/packages/modder/src/prompts.ts
++++ b/packages/modder/src/prompts.ts
+@@ -139,6 +139,41 @@ The rule was written because an event reached an outcome no rule defined (a play
+ - the lines read right when a name slot is the player ("you"): no "{actor} holds", no "{target}'s".
+ Respond with JSON only: {"verdict": "ship" | "revise", "notes": ["..."]}. Default to "ship"; "revise" only for a real problem, with concrete notes.`
+ 
++export const AUDIT_SYSTEM = `You audit a rule a modder just wrote for a 2D JRPG world, as a player out to break the game. The rule is valid code and passed the deterministic checks; your job is what they cannot see.
++Look for what a player would call an exploit or a bug, caused by this patch:
++- farm: something made again and again for nothing, or for far less than it is worth;
++- value: a cheap road to a rare or strong thing (a stick that becomes a legendary sword);
++- softlock: the player, or someone the story needs, can no longer act, move, or go on;
++- harm: someone hurt, taken or destroyed who should not be;
++- runaway: a chain of events that never settles, or a number that grows without end.
++What the patch is plainly meant to do is not a finding; nor is anything the world already did without it.
++You have tools: look (the scene) and run (play steps in a copy of the scene, with the patch and without it). Prove each finding: run it, then report it with the setup, the steps and the claims that must hold at the end.
++Answer with JSON only: {"findings": [{"title": "...", "kind": "farm|value|softlock|harm|runaway|other", "setup": [...], "steps": [...], "expect": [claims]}]}; {"findings": []} when you found nothing.
++Claims: {"count": {"type", "in"?: key, "atLeast": n}}, {"prop": {"key", "name", "atLeast"?: n, "atMost"?: n}}, {"status": {"key", "has"}}, {"gone": key}, {"is": {"key", "type"}}, {"events": {"atLeast": n}}.
++A finding counts only if the sandbox shows it with the patch and not without it.`
++
++export function auditUser(req: ModRequest, patch: Patch, outcome: string): string {
++  return [
++    `# What happened (${req.origin === 'player' ? "the player's act" : 'the world by itself'})\n${req.summary}`,
++    `event: ${req.event.kind} ${JSON.stringify(req.event.params)}; the scene's keys: ${req.scenario.entities.map((e) => `${e.key} (${e.type})`).join(', ')}`,
++    '',
++    '# The patch',
++    ...patch.artifacts.map((a) => JSON.stringify(a.kind === 'rule' ? { rule: { id: a.rule.id, host: a.rule.host, on: a.rule.on, tree: a.rule.tree } } : a.kind === 'type' ? { type: { ...a.type, art: undefined } } : a)),
++    '',
++    '# What happens now when it happens',
++    outcome,
++  ].join('\n')
++}
++
++/** Confirmed findings, sent back to the designer (or to a revision). */
++export function auditNotes(findings: { title: string; kind: string; evidence: string }[]): string[] {
++  return findings.map((f) => `${f.kind}: ${f.title}\n${f.evidence}`)
++}
++
++export function auditRepairUser(notes: string[]): string {
++  return ['An auditor broke the patch in the sandbox (shown with the patch and not without it):', ...notes.map((n) => `- ${n}`), '', 'Change the patch so this cannot happen (make it cost something, run out, or give less), and answer with the complete JSON object, same format.'].join('\n')
++}
++
+ export function reviewUser(req: ModRequest, patch: Patch, outcome: string, neighbours: Rule[], flags: string[] = []): string {
+   const rules = patch.artifacts.filter((a) => a.kind === 'rule').map((a) => (a.kind === 'rule' ? a.rule : undefined)!)
+   const ent = (r: string, e?: { name: string; type: string; tags: string[]; statuses: string[] }) => (e ? `${r}: ${e.name} (${e.type}) tags=${e.tags.join(',')} statuses=${e.statuses.join(',')}` : `${r}: none`)

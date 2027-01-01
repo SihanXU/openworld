@@ -1,0 +1,78 @@
+{
+ "split": "map",
+ "map": "meadow.church",
+ "name": "Firstlight Chapel",
+ "kind": "interior",
+ "bounds": {
+  "width": [
+   19,
+   32
+  ],
+  "height": [
+   18,
+   30
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bench",
+   "name": "bench",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bed",
+   "name": "bed",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/candles",
+   "name": "candles",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/nature/plant",
+   "name": "potted plant",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/furniture/bookstand",
+   "name": "bookstand",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "floor_stone",
+   "name": "stone floor",
+   "min": 54
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 28
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.68
+  },
+  {
+   "id": "empty",
+   "limit": 0.55
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "floors",
+   "limit": 2
+  }
+ ]
+}

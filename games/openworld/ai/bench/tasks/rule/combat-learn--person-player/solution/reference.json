@@ -1,0 +1,171 @@
+{
+  "id": "patch/reference",
+  "doc": "Whoever defeated a foe gains experience as much as its full health, and may find the foe kind's own piece of gear in their bag (a chance each felling, sure at the fiftieth: the trophy primitive) (and is rewarded with experience when a quest is handed in; told of a deed's weight, what = karma or faith, its karma or faith moves by delta). A mage felling a foe with a staff mends 3 (Arcane Recovery); an assassin felling one with a dagger mends a tenth of their health (Shadow Recovery): a profession's talents answer its own weapons only (profession.ts).",
+  "host": {
+    "type": "actor"
+  },
+  "on": "impulse/notify",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "what",
+        "cmp": "defeat"
+      }
+    },
+    "then": {
+      "if": {
+        "all": [
+          {
+            "has": {
+              "role": "host",
+              "tag": "skill:arcane-recovery"
+            }
+          },
+          {
+            "is": {
+              "role": "instrument",
+              "sel": {
+                "tags": [
+                  "profession:mage"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "do": [
+          {
+            "op": "gainXp",
+            "amount": {
+              "param": "xp"
+            }
+          },
+          {
+            "op": "trophy"
+          },
+          {
+            "op": "heal",
+            "amount": 3
+          }
+        ]
+      },
+      "else": {
+        "if": {
+          "all": [
+            {
+              "has": {
+                "role": "host",
+                "tag": "skill:shadow-recovery"
+              }
+            },
+            {
+              "is": {
+                "role": "instrument",
+                "sel": {
+                  "tags": [
+                    "profession:assassin"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "then": {
+          "do": [
+            {
+              "op": "gainXp",
+              "amount": {
+                "param": "xp"
+              }
+            },
+            {
+              "op": "trophy"
+            },
+            {
+              "op": "heal",
+              "amount": {
+                "prop": "maxHp",
+                "of": "host",
+                "mul": 0.1
+              }
+            }
+          ]
+        },
+        "else": {
+          "do": [
+            {
+              "op": "gainXp",
+              "amount": {
+                "param": "xp"
+              }
+            },
+            {
+              "op": "trophy"
+            }
+          ]
+        }
+      }
+    },
+    "else": {
+      "if": {
+        "param": {
+          "key": "what",
+          "cmp": "reward"
+        }
+      },
+      "then": {
+        "do": [
+          {
+            "op": "gainXp",
+            "amount": {
+              "param": "xp"
+            }
+          }
+        ]
+      },
+      "else": {
+        "if": {
+          "param": {
+            "key": "what",
+            "cmp": "karma"
+          }
+        },
+        "then": {
+          "do": [
+            {
+              "op": "moral",
+              "key": "karma",
+              "delta": {
+                "param": "delta"
+              }
+            }
+          ]
+        },
+        "else": {
+          "if": {
+            "param": {
+              "key": "what",
+              "cmp": "faith"
+            }
+          },
+          "then": {
+            "do": [
+              {
+                "op": "moral",
+                "key": "faith",
+                "delta": {
+                  "param": "delta"
+                }
+              }
+            ]
+          },
+          "else": "inherit"
+        }
+      }
+    }
+  },
+  "source": {
+    "origin": "base"
+  }
+}

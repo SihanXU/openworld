@@ -1,0 +1,9 @@
+{
+  "element": "lightning",
+  "tags": [
+    "construct",
+    "flammable",
+    "spectral"
+  ],
+  "hp": 65
+}

@@ -1,0 +1,26 @@
+{
+ "cells": [
+  {
+   "hand": "",
+   "target": "fixture/furniture/chair",
+   "verb": "hands",
+   "rule": "furniture/sit-chair",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/fishing_rod",
+   "target": "fixture/furniture/chair",
+   "verb": "use",
+   "rule": "furniture/sit-chair",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/tool/lockpick",
+   "target": "fixture/furniture/chair",
+   "verb": "use",
+   "rule": "furniture/sit-chair",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "furniture/sit-chair"
+}

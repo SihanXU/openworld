@@ -1,0 +1,47 @@
+{
+ "tests": [
+  "games/openworld/tools/test/kits.test.ts",
+  "packages/engine/test/ai-guards.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "packages/engine/test/ai-guards.test.ts::an effect refused in the replay fails validation (V2) accepts an explicit emitted actor role and rejects an unknown role"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/kits.test.ts::creature kits a Hollow Clerk weighing takes no hurt from a blow and gives its own weight back to the one who struck",
+  "games/openworld/tools/test/kits.test.ts::creature kits a boar that charges into nothing but a wall is stunned itself",
+  "games/openworld/tools/test/kits.test.ts::creature kits a bog wisp beckons one down its row to its side and burns the cells round it",
+  "games/openworld/tools/test/kits.test.ts::creature kits a clerk's reflected blow respects the player's guard",
+  "games/openworld/tools/test/kits.test.ts::creature kits a crab, hurt, shells up",
+  "games/openworld/tools/test/kits.test.ts::creature kits a hurt wolf howls: the beasts near are frenzied, itself too",
+  "games/openworld/tools/test/kits.test.ts::creature kits a skill is wound up on marked cells the frame shows, then lands: a skeleton's bone hits from five cells off",
+  "games/openworld/tools/test/kits.test.ts::creature kits a slime hops onto the player's side",
+  "games/openworld/tools/test/kits.test.ts::creature kits a spider's web leaves the player webbed, wading slowly",
+  "games/openworld/tools/test/kits.test.ts::creature kits a spider's web stays on the ground: who wades into a cobweb is webbed; a blow tears it; it sags away in its while",
+  "games/openworld/tools/test/kits.test.ts::creature kits a sporecap's Spore Cloud poisons those round it",
+  "games/openworld/tools/test/kits.test.ts::creature kits a wolf lunges along the row to the player, bites and opens a bleed",
+  "games/openworld/tools/test/kits.test.ts::creature kits every kit belongs to a kind of the world, and every skill of it has its kind's rule to answer it",
+  "games/openworld/tools/test/kits.test.ts::creature kits stepping off the marked cells dodges it",
+  "games/openworld/tools/test/kits.test.ts::creature kits stunned in its wind-up, it loses the skill",
+  "games/openworld/tools/test/kits.test.ts::creature kits tactics: a wolf badly hurt runs from its foe",
+  "games/openworld/tools/test/kits.test.ts::creature kits tactics: a wolf badly hurt with nowhere to run (its leash) turns and fights",
+  "games/openworld/tools/test/kits.test.ts::creature kits tactics: an imp come too close steps back to where its fire reaches",
+  "games/openworld/tools/test/kits.test.ts::creature kits tactics: two wolves of a pack come at their foe from both sides",
+  "games/openworld/tools/test/kits.test.ts::creature kits the Restless robe the hurt dead round them, who mend; the living are not robed",
+  "games/openworld/tools/test/kits.test.ts::creature kits the cells a skill marks: a line ahead, a disk around its aim that spares itself when it is its own",
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the Slime King, hurt, splits off two green slimes, once",
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the barrow warden's Shield Charge is followed at once by its Vigil Sweep",
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the cyclops's aftershock comes only after its stomp",
+  "packages/engine/test/ai-guards.test.ts::a revision keeps what grew below it through a copy and a save (V3) the child stays placed live, in a clone, and in a restored save",
+  "packages/engine/test/ai-guards.test.ts::a rule set aside at run time is not served again (C1) the same answer to the question its open leaf raises is refused: the default runs, the question is not asked again",
+  "packages/engine/test/ai-guards.test.ts::a rule set aside at run time keeps its place (V6) its own cases are open again, and the answer below it keeps answering, live, in a copy and after a save",
+  "packages/engine/test/ai-guards.test.ts::a save's learned kinds and statuses are checked as they come back (V4) one learned under older checks comes back as it was (a save keeps its things); one with no place in the tree is left out",
+  "packages/engine/test/ai-guards.test.ts::a save's learned kinds and statuses are checked as they come back (V4) one with a game's own id is left out and reported: it never changes what the game defines",
+  "packages/engine/test/ai-guards.test.ts::an effect refused in the replay fails validation (V2) a spawn past the most, or an amount past what a number holds, is a replay error; the line stays a developer's",
+  "packages/engine/test/ai-guards.test.ts::only the story's own rules write its protected facts, whoever started the chain (V1) a fact of its own is still the patch's to keep",
+  "packages/engine/test/ai-guards.test.ts::only the story's own rules write its protected facts, whoever started the chain (V1) a player-started chain may not set or raise a protected fact",
+  "packages/engine/test/ai-guards.test.ts::the repeat check counts any participant's number that rises (D4e) a stone used on a tree that grows its own power every time is an endless yield; one that tops out is not",
+  "packages/engine/test/ai-guards.test.ts::the validator is total over malformed conditions, and a learned tree never throws out of resolution (V5) a condition of the wrong shape is refused, never thrown, in a patch and in a save",
+  "packages/engine/test/ai-guards.test.ts::the validator is total over malformed conditions, and a learned tree never throws out of resolution (V5) a learned rule whose condition throws as it runs is set aside, and the hole's default runs"
+ ]
+}

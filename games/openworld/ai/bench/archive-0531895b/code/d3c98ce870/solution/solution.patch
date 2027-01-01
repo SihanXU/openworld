@@ -1,0 +1,2329 @@
+diff --git a/.claude/launch.json b/.claude/launch.json
+index 11d17090..6381c060 100644
+--- a/.claude/launch.json
++++ b/.claude/launch.json
+@@ -27,9 +27,11 @@
+       "name": "modder",
+       "runtimeExecutable": "npm",
+       "runtimeArgs": [
+-        "run",
+-        "modder",
++        "exec",
+         "--",
++        "tsx",
++        "watch",
++        "packages/modder/src/cli.ts",
+         "serve"
+       ],
+       "port": 8787
+diff --git a/package.json b/package.json
+index 59451f03..220c134f 100644
+--- a/package.json
++++ b/package.json
+@@ -11,7 +11,6 @@
+     "build": "npm run gen:world && npm run build -w @lsw/client",
+     "gen:world": "tsx packages/tools/src/demo/world.ts",
+     "check:world": "tsx packages/tools/src/demo/check.ts",
+-    "gen:saenvar": "tsx packages/tools/src/genWorld.ts",
+     "assets": "tsx packages/tools/src/copyAssets.ts",
+     "coverage": "tsx packages/tools/src/coverage.ts",
+     "modder": "tsx packages/modder/src/cli.ts",
+diff --git a/packages/client/src/assets/catalog.ts b/packages/client/src/assets/catalog.ts
+index d1b6c9b1..33be20ce 100644
+--- a/packages/client/src/assets/catalog.ts
++++ b/packages/client/src/assets/catalog.ts
+@@ -245,57 +245,6 @@ export const CATALOG: Catalog = {
+     leaves: [t(DETAIL, 0, 0), t(DETAIL, 1, 0), t(NATURE, 12, 11), t(NATURE, 13, 12)],
+   },
+ 
+-  // -------------------------------------------------------------------------------------------
+-  // Decor: the detail layer the map author places by hand or by mask (purely visual).
+-  // -------------------------------------------------------------------------------------------
+-  decor: {
+-    // lying on the ground
+-    pebbles: { sprites: [t(NATURE, 15, 18), t(NATURE, 16, 18), t(NATURE, 17, 18), t(DETAIL, 9, 0)] },
+-    twigs: { sprites: [t(DETAIL, 5, 0), t(DETAIL, 6, 0), t(DETAIL, 7, 0), t(DETAIL, 8, 0)] },
+-    leaves: { sprites: [t(DETAIL, 0, 0), t(DETAIL, 1, 0), t(NATURE, 12, 11), t(NATURE, 13, 12)] },
+-    petals: { sprites: [t(DETAIL, 2, 0), t(DETAIL, 3, 0)] },
+-    flowers: { sprites: [t(DETAIL, 5, 2), t(NATURE, 6, 11), t(NATURE, 3, 11), t(DETAIL, 2, 0)] },
+-    sunflowers: { sorted: true, sprites: [t(NATURE, 0, 11), t(NATURE, 1, 11)] },
+-    tufts: { sprites: [t(NATURE, 4, 10), t(NATURE, 5, 10), t(NATURE, 7, 10), t(NATURE, 8, 10), t(NATURE, 10, 10), t(DETAIL, 0, 2), t(DETAIL, 3, 2)] },
+-    ferns: { sprites: [t(NATURE, 4, 11), t(NATURE, 5, 11), t(NATURE, 8, 11), t(NATURE, 9, 11)] },
+-    clover: { sprites: [t(DETAIL, 7, 2), t(DETAIL, 6, 2), t(NATURE, 2, 11)] },
+-    puddle: { sprites: [t(DETAIL, 0, 1)] },
+-    shells: { sprites: [t(DETAIL, 11, 0), t(DETAIL, 15, 0)] },
+-    // standing (y-sorted)
+-    rocks: { sorted: true, sprites: [t(NATURE, 17, 17), t(NATURE, 18, 17), t(NATURE, 19, 17), t(NATURE, 18, 13), t(NATURE, 19, 13)] },
+-    stump: { sorted: true, sprites: [t(NATURE, 12, 13), t(NATURE, 13, 13), t(NATURE, 14, 18)] },
+-    log: { sorted: true, sprites: [t(CAMP, 0, 0, 2, 1), t(CAMP, 2, 0, 2, 1)] },
+-    log_v: { sorted: true, sprites: [t(NATURE, 12, 14, 1, 2), t(NATURE, 13, 14, 1, 2)] },
+-    logs: { sorted: true, sprites: [t(CAMP, 0, 1, 1, 2), t(CAMP, 3, 1, 1, 2)] },
+-    planks: { sorted: true, sprites: [t(ELEM, 10, 2), t(ELEM, 9, 2)] },
+-    baskets: { sorted: true, sprites: [t(HOUSE, 16, 13), t(HOUSE, 17, 13), t(HOUSE, 18, 13)] },
+-    produce: { sorted: true, sprites: [t(HOUSE, 19, 14), t(HOUSE, 20, 14)] },
+-    bucket: { sorted: true, sprites: [t(ELEM, 4, 0), t(ELEM, 5, 0)] },
+-    sack: { sorted: true, sprites: [t(ELEM, 0, 5, 1, 2), t(CAMP, 4, 5)] },
+-    jar: { sorted: true, sprites: [t(ELEM, 2, 9), t(ELEM, 1, 0)] },
+-    potted: { sorted: true, sprites: [t(ELEM, 0, 7, 1, 2)] },
+-    sheaf: { sorted: true, sprites: [t(ELEM, 12, 4, 1, 2)] },
+-    tools: { sorted: true, sprites: [t(HOUSE, 14, 18, 1, 2)] },
+-    workbench: { sorted: true, sprites: [t(HOUSE, 29, 8, 2, 1)] },
+-    rope: { sprites: [t(CAMP, 10, 7, 2, 2)] },
+-    tub: { sorted: true, sprites: [t(CAMP, 7, 3), t(CAMP, 7, 4)] },
+-    lantern_post: { sorted: true, sprites: [t(CAMP, 6, 5, 1, 2), t(CAMP, 7, 5, 1, 2)] },
+-    // the camp: a log bench (3 wide), a cooking rack, a stump table, a straw mat, firewood
+-    bench: { sorted: true, sprites: [t(CAMP, 0, 7, 3, 1)] },
+-    rack: { sorted: true, sprites: [t(CAMP, 8, 3, 2, 2)] },
+-    stump_table: { sorted: true, sprites: [t(CAMP, 1, 5, 2, 2)] },
+-    mat: { sprites: [t(CAMP, 10, 5, 2, 2)] },
+-    blanket: { sprites: [t(CAMP, 8, 5, 2, 2)] },
+-    rope_coil: { sprites: [t(CAMP, 10, 7, 2, 2)] },
+-    // the wild: reeds by water, bones at the hollow's mouth, moss
+-    reeds: { sorted: true, sprites: [t(NATURE, 7, 10), t(NATURE, 4, 10), t(NATURE, 9, 10), t(NATURE, 8, 11)] },
+-    bones: { sprites: [t(DETAIL, 13, 0), t(DETAIL, 14, 0)] },
+-    signpost: { sorted: true, sprites: [t(ELEM, 0, 2)] },
+-    moss: { sprites: [t(CAMP, 0, 8), t(CAMP, 3, 8)] },
+-    // an orchard's fruit trees: one kind, planted in rows (2x2, trunk on the tile)
+-    fruit_tree: { sorted: true, sprites: [t(NATURE, 16, 0, 2, 2, 16, 31), t(NATURE, 18, 0, 2, 2, 16, 31)] },
+-  },
+-
+   // -------------------------------------------------------------------------------------------
+   // Terrain objects (one per tile; overhang upwards). All from TilesetNature unless noted.
+   // -------------------------------------------------------------------------------------------
+@@ -439,6 +388,21 @@ export const CATALOG: Catalog = {
+     'fixture:chair': { base: t(ELEM, 0, 9) },
+     'fixture:bed': { base: t(BED, 5, 3, 1, 2) },
+     'fixture:bench': { base: t(CAMP, 3, 7) },
++    // the camp's things: a log bench three wide, a cooking rack, the chopping stump, firewood, a lantern post, the tent
++    'fixture:log_bench': { base: t(CAMP, 0, 7, 3, 1) },
++    'fixture:rack': { base: t(CAMP, 8, 3, 2, 2) },
++    'fixture:stump': { base: t(CAMP, 1, 5, 2, 2) },
++    'fixture:firewood': { base: t(CAMP, 0, 1, 1, 2) },
++    'fixture:lantern': { base: t(CAMP, 6, 5, 1, 2) },
++    'fixture:tent': { base: t(CAMP, 7, 0, 3, 3) },
++    // small things of the ground, scattered by mask: each a thing (pick a flower, burn the reeds)
++    'fixture:flowers': { base: t(DETAIL, 5, 2), variants: [t(DETAIL, 5, 2), t(NATURE, 6, 11), t(NATURE, 3, 11), t(DETAIL, 2, 0)], ground: true, loose: true },
++    'fixture:reeds': { base: t(NATURE, 7, 10), variants: [t(NATURE, 7, 10), t(NATURE, 4, 10), t(NATURE, 9, 10), t(NATURE, 8, 11)], loose: true },
++    'fixture:ferns': { base: t(NATURE, 4, 11), variants: [t(NATURE, 4, 11), t(NATURE, 5, 11), t(NATURE, 8, 11), t(NATURE, 9, 11)], loose: true },
++    'fixture:leaves': { base: t(DETAIL, 0, 0), variants: [t(DETAIL, 0, 0), t(DETAIL, 1, 0), t(NATURE, 12, 11), t(NATURE, 13, 12)], ground: true, loose: true },
++    'fixture:pebbles': { base: t(NATURE, 15, 18), variants: [t(NATURE, 15, 18), t(NATURE, 16, 18), t(NATURE, 17, 18), t(DETAIL, 9, 0)], ground: true, loose: true },
++    'fixture:tuft': { base: t(NATURE, 4, 10), variants: [t(NATURE, 4, 10), t(NATURE, 5, 10), t(NATURE, 7, 10), t(NATURE, 8, 10), t(NATURE, 10, 10), t(DETAIL, 0, 2), t(DETAIL, 3, 2)], loose: true },
++    'fixture:moss': { base: t(CAMP, 0, 8), variants: [t(CAMP, 0, 8), t(CAMP, 3, 8)], ground: true },
+     'fixture:counter': { base: t(ELEM, 14, 0) },
+     'fixture:stall': { base: t(ELEM, 7, 1, 1, 2) },
+     'fixture:light': { base: px(ELEM, 96, 48, 16, 32, 8, 29) },
+diff --git a/packages/client/src/assets/types.ts b/packages/client/src/assets/types.ts
+index eae24c56..15e5cc3f 100644
+--- a/packages/client/src/assets/types.ts
++++ b/packages/client/src/assets/types.ts
+@@ -85,13 +85,7 @@ export interface Catalog {
+    * The renderer picks a variant per position.
+    */
+   terrainObjects: Record<string, SpriteDef[]>
+-  /**
+-   * The detail layer (MapData.decor): purely visual sprites the map author places — stones at a
+-   * cliff's foot, tufts along a path, baskets by a stall. A group's variant is picked per position;
+-   * `sorted` groups stand up and are y-sorted with actors, the others lie on the ground.
+-   */
+-  decor: Record<string, { sorted?: boolean; sprites: SpriteDef[] }>
+-  /** Buildings and big decorations stamped by the map author. */
++  /** Buildings and cliffs stamped by the map author: the look of the terrain under them. */
+   prefabs: Record<string, PrefabDef>
+   /**
+    * Room wall frames for interiors, drawn nine-slice style: a square block of `size` x `size`
+@@ -100,7 +94,11 @@ export interface Catalog {
+    */
+   rooms: Record<string, { img: string; col: number; row: number; size: number }>
+   /** Fixture sprite keys used by the ontology ('fixture:chest', …) -> states. */
+-  fixtures: Record<string, { base: SpriteDef; open?: SpriteDef; lit?: SpriteDef }>
++  /**
++   * Fixtures by sprite key. `variants`: looks picked per thing (by its id); `ground`: drawn flat
++   * on the ground, under whatever stands there; `loose`: set a little off the grid, never in rows.
++   */
++  fixtures: Record<string, { base: SpriteDef; open?: SpriteDef; lit?: SpriteDef; variants?: SpriteDef[]; ground?: boolean; loose?: boolean }>
+   /** Item sprite keys used by the ontology ('item:sword', …) -> 16x16 icon. */
+   items: Record<string, SpriteDef>
+   /** Character looks for NPCs and the player: key -> sheet. */
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 1aaee1f6..14d0d1fc 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -16,9 +16,8 @@ import { Menu, type Tab } from './ui/menu.ts'
+ import './styles.css'
+ import './ui/game.css'
+ 
+-// ?world=saenvar loads the 460-map generated world instead of the hand-crafted demo
+ const PARAMS = new URLSearchParams(location.search)
+-const WORLD = PARAMS.get('world') === 'saenvar' ? 'world-saenvar' : 'world'
++const WORLD = 'world'
+ /** The modder service: ?modder=<url> (or =off), else VITE_MODDER_URL, else a local one in development. */
+ const MODDER = PARAMS.get('modder') === 'off' ? undefined : PARAMS.get('modder') || import.meta.env.VITE_MODDER_URL || (import.meta.env.DEV ? 'http://localhost:8787' : undefined)
+ const scene = new WorldScene()
+@@ -169,6 +168,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+       break
+     case 'frame':
+       scene.applyFrame(m.frame)
++      reaim()
+       dev.setPerf(m.perf, fps)
+       break
+     case 'records':
+@@ -258,8 +258,8 @@ const typing = () => {
+ }
+ 
+ // The four inputs (design.md §5.2): E hands, F take, left click use, right click put. A short
+-// press acts on the default layer of the aimed tile; a long press opens the chooser of every
+-// layer there (people, things, items, the ground, oneself), so every event is reachable.
++// press acts on the top of what is drawn where the pointer is; a long press opens the chooser
++// of all of it (people, things, items, the ground, oneself), so every event is reachable.
+ const LONG_MS = 380
+ const KEY_OF: Record<string, Key> = { KeyE: 'hands', KeyF: 'take' }
+ const KEY_NAME: Record<Key, string> = { hands: 'E', take: 'F', use: 'L', put: 'R' }
+@@ -363,15 +363,22 @@ document.addEventListener('visibilitychange', () => {
+ // ------------------------------------------------------------------ mouse: aim at the own or a neighbour tile; left = use, right = put
+ 
+ let mouseTile: Tile | undefined
++/** The pointer's screen point while it is over the world. */
++let mouseAt: { x: number; y: number } | undefined
++const aimSig = (a?: Tile) => (a ? `${a.x},${a.y}|${(a.stack ?? []).map((r) => ('e' in r ? r.e : `${r.tile.x},${r.tile.y}`)).join(' ')}` : '')
++/** Aim at what is drawn under the pointer: it changes as things move, not only as the mouse does. */
++function reaim(): void {
++  const a = mouseAt ? scene.aimAtScreen(mouseAt.x, mouseAt.y) : undefined
++  if (aimSig(a) === aimSig(mouseTile)) return
++  mouseTile = a
++  send({ t: 'aim', tile: a })
++}
+ const gameEl = document.getElementById('game')!
+ window.addEventListener('mousemove', (e) => {
+   // only over the world itself (the HUD's own panels take their own clicks)
+   const over = e.target === gameEl || gameEl.contains(e.target as Node) || (e.target as HTMLElement).id === 'hud' || (e.target as HTMLElement).id === 'labels'
+-  const tile = over ? scene.tileAtScreen(e.clientX, e.clientY) : undefined
+-  if (tile?.x !== mouseTile?.x || tile?.y !== mouseTile?.y) {
+-    mouseTile = tile
+-    send({ t: 'aim', tile })
+-  }
++  mouseAt = over ? { x: e.clientX, y: e.clientY } : undefined
++  reaim()
+ })
+ gameEl.addEventListener('contextmenu', (e) => e.preventDefault())
+ gameEl.addEventListener('mousedown', (e) => {
+@@ -379,7 +386,7 @@ gameEl.addEventListener('mousedown', (e) => {
+   if (hud.questionShown) return
+   if (hud.dialogOpen) return hud.advanceDialog()
+   if (menu.anyOpen || dev.open) return
+-  const tile = scene.tileAtScreen(e.clientX, e.clientY)
++  const tile = scene.aimAtScreen(e.clientX, e.clientY)
+   if (e.button === 0) press('use', tile)
+   if (e.button === 2) press('put', tile)
+ })
+diff --git a/packages/client/src/protocol.ts b/packages/client/src/protocol.ts
+index 45cbadc5..2ce7cd27 100644
+--- a/packages/client/src/protocol.ts
++++ b/packages/client/src/protocol.ts
+@@ -1,9 +1,9 @@
+ // Messages between the main thread (render + UI) and the engine Worker.
+ 
+-import type { Dir, Frame, Key, LibraryData, MapData, ModSpec, Patch, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
++import type { Aim, Dir, Frame, Key, LibraryData, MapData, ModSpec, Patch, Rule, SaveData, Text, UndefinedRecord, ValidationResult, WorldIndex } from '@lsw/engine'
+ 
+-/** A tile the mouse points at (the keys aim there when it is next to the player). */
+-export type Tile = { x: number; y: number }
++/** Where the mouse points: its tile, and what is drawn at the point, top first (the keys act there when it is next to the player). */
++export type Tile = Aim
+ 
+ export type ToWorker =
+   | { t: 'init'; base: string; save?: SaveData; library?: LibraryData; /** the modder service, if any */ modder?: string }
+diff --git a/packages/client/src/render/assets.ts b/packages/client/src/render/assets.ts
+index 909c43f3..34b35400 100644
+--- a/packages/client/src/render/assets.ts
++++ b/packages/client/src/render/assets.ts
+@@ -14,10 +14,9 @@ export function imagePaths(c: Catalog): string[] {
+   for (const list of Object.values(c.plain)) for (const [img] of list) s.add(img)
+   for (const list of Object.values(c.decals)) list.forEach(sd)
+   for (const list of Object.values(c.terrainObjects)) list.forEach(sd)
+-  for (const g of Object.values(c.decor)) g.sprites.forEach(sd)
+   for (const p of Object.values(c.prefabs)) s.add(p.img)
+   for (const r of Object.values(c.rooms)) s.add(r.img)
+-  for (const f of Object.values(c.fixtures)) (sd(f.base), sd(f.open), sd(f.lit))
++  for (const f of Object.values(c.fixtures)) (sd(f.base), sd(f.open), sd(f.lit), f.variants?.forEach(sd))
+   for (const i of Object.values(c.items)) sd(i)
+   for (const a of [...Object.values(c.characters), ...Object.values(c.creatures)]) {
+     s.add(`${a.dir}/${a.sheet}`)
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index 938c7940..bc5ff494 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -3,7 +3,7 @@
+ // status overlays, VFX and day/night. It only renders engine snapshots.
+ 
+ import Phaser from 'phaser'
+-import type { Dir, EntitySnap, Frame, FxEvent, MapData, Text } from '@lsw/engine'
++import type { Aim, Dir, EntitySnap, Frame, FxEvent, MapData, Ref, Text } from '@lsw/engine'
+ import { CATALOG } from '../assets/catalog.ts'
+ import { GroundAtlas, T, groundTile, hash2 } from '../assets/ground.ts'
+ import type { SpriteDef } from '../assets/types.ts'
+@@ -44,10 +44,16 @@ const STEP: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [
+ 
+ /** Terrain objects and decor groups that grow loose: drawn a few pixels off the tile grid. */
+ const LOOSE = new Set(['drygrass', 'flowers', 'bush'])
+-const LOOSE_DECOR = new Set(['reeds', 'ferns', 'tufts', 'flowers', 'clover', 'pebbles', 'leaves', 'puddle'])
+ const TINT_OF: Record<string, number> ={ frozen: 0xbfe9ff, burning: 0xffc9a0, wet: 0xc8dcff, electrified: 0xfff6a0, oiled: 0xb9b29a }
+ const ELEMENT_COLOR: Record<string, number> = { fire: 0xff7a1a, ice: 0x9fe8ff, lightning: 0xfff27a, water: 0x4aa0ff, wind: 0xe8fff4, earth: 0xb08850, none: 0xffffff }
+ 
++/** A stable hash of a string (an entity's id), salted. */
++function hashStr(s: string, salt = 0): number {
++  let h = 2166136261 ^ salt
++  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
++  return h >>> 0
++}
++
+ export class WorldScene extends Phaser.Scene {
+   hooks!: SceneHooks
+   private atlas!: GroundAtlas
+@@ -191,7 +197,6 @@ export class WorldScene extends Phaser.Scene {
+         const t = map.terrain[y * map.width + x]
+         if ((t === 'grass' || t === 'flowers') && hash2(x, y, 7) % 100 < (t === 'flowers' ? 70 : 9)) this.decal(x, y, t)
+       }
+-    for (const d of map.decor ?? []) this.decor(d.k, d.x, d.y)
+     for (const s of map.stamps ?? []) this.stamp(s.key, s.x, s.y)
+     for (const r of map.rooms ?? []) this.roomFrame(r.style, r.x, r.y, r.w, r.h)
+     this.fitBounds()
+@@ -213,17 +218,6 @@ export class WorldScene extends Phaser.Scene {
+     this.statics.push(img)
+   }
+ 
+-  /** The detail layer: a variant of the decor group, on the ground or y-sorted. */
+-  private decor(k: string, x: number, y: number): void {
+-    const g = CATALOG.decor[k]
+-    if (!g?.sprites.length) return
+-    const i = hash2(x, y, 5) % g.sprites.length
+-    const img = this.addSprite(`decor:${k}:${i}`, g.sprites[i], x, y)
+-    img.setDepth(g.sorted ? (y + 1) * T - 1 : -45)
+-    if (LOOSE_DECOR.has(k)) img.setPosition(img.x + (hash2(x, y, 23) % 9) - 4, img.y + (hash2(x, y, 29) % 5) - 2)
+-    this.statics.push(img)
+-  }
+-
+   /** Place a SpriteDef so its anchor sits at the bottom-centre of tile (x,y). */
+   private addSprite(key: string, d: SpriteDef, x: number, y: number): Phaser.GameObjects.Image {
+     const [frame] = spriteFrames(this, key, d)
+@@ -331,11 +325,35 @@ export class WorldScene extends Phaser.Scene {
+     this.focus.lineStyle(1, unknown ? 0xf0b85a : 0xffffff, 0.6).strokeRoundedRect(tx * T + 0.5, ty * T + 0.5, T - 1, T - 1, 2)
+   }
+ 
+-  /** The tile under a screen point (for mouse aiming). */
+-  tileAtScreen(sx: number, sy: number): { x: number; y: number } | undefined {
++  /**
++   * Where a screen point aims: its tile, and everything drawn at the point, top first — things
++   * by id, trees and tall grass by their own tile (a canopy reaches over the tile behind it). The
++   * test is the picture's own pixels, so a thing is met wherever it shows and nowhere else.
++   */
++  aimAtScreen(sx: number, sy: number): Aim | undefined {
+     if (!this.base) return undefined
+     const cam = this.cameras.main
+-    return { x: Math.floor((cam.worldView.x + sx / cam.zoom) / T), y: Math.floor((cam.worldView.y + sy / cam.zoom) / T) }
++    const wx = cam.worldView.x + sx / cam.zoom
++    const wy = cam.worldView.y + sy / cam.zoom
++    const hits: { ref: Ref; depth: number }[] = []
++    for (const v of this.views.values()) if (this.drawnAt(v.body, wx, wy)) hits.push({ ref: { e: v.snap.id }, depth: v.root.depth })
++    for (const [k, img] of this.objects) {
++      if (!this.drawnAt(img, wx, wy)) continue
++      const [x, y] = k.split(',').map(Number)
++      hits.push({ ref: { tile: { map: this.base.id, x, y } }, depth: img.depth })
++    }
++    hits.sort((a, b) => b.depth - a.depth)
++    return { x: Math.floor(wx / T), y: Math.floor(wy / T), stack: hits.map((h) => h.ref) }
++  }
++
++  /** Is a picture's own (not transparent) pixel at this world point? */
++  private drawnAt(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, wx: number, wy: number): boolean {
++    if (!o.visible || !o.frame) return false
++    const p = o.getWorldTransformMatrix().applyInverse(wx, wy)
++    const fx = Math.floor(p.x + o.displayOriginX)
++    const fy = Math.floor(p.y + o.displayOriginY)
++    if (fx < 0 || fy < 0 || fx >= o.frame.width || fy >= o.frame.height) return false
++    return this.textures.getPixelAlpha(o.flipX ? o.frame.width - 1 - fx : fx, o.flipY ? o.frame.height - 1 - fy : fy, o.texture.key, o.frame.name) > 0
+   }
+ 
+   /** The map on screen (for the menu's map tab). */
+@@ -427,10 +445,12 @@ export class WorldScene extends Phaser.Scene {
+       }
+     }
+     if (e.kind === 'fixture') {
+-      const f = CATALOG.fixtures[e.sprite] ?? CATALOG.fixtures[`fixture:${e.type.split('/')[1]}`] ?? CATALOG.fixtures['fixture:fixture']
++      const f = this.fixtureDef(e)
+       if (f) {
+-        const d = (e.statuses.includes('lit') && f.lit) || (e.open && f.open) || f.base
+-        const [frame] = spriteFrames(this, `fix:${e.sprite}:${d === f.lit ? 'lit' : d === f.open ? 'open' : 'base'}`, d)
++        // a look of its own among the type's variants, kept for its life
++        const v = f.variants?.length ? hashStr(e.id) % f.variants.length : -1
++        const d = (e.statuses.includes('lit') && f.lit) || (e.open && f.open) || (v >= 0 ? f.variants![v] : f.base)
++        const [frame] = spriteFrames(this, `fix:${e.sprite}:${d === f.lit ? 'lit' : d === f.open ? 'open' : v >= 0 ? `v${v}` : 'base'}`, d)
+         return { img: d.img, frame, ax: d.ax, ay: d.ay }
+       }
+     }
+@@ -439,6 +459,10 @@ export class WorldScene extends Phaser.Scene {
+     return { img: d.img, frame, ax: d.w / 2, ay: d.h - 2 }
+   }
+ 
++  private fixtureDef(e: EntitySnap): (typeof CATALOG.fixtures)[string] | undefined {
++    return CATALOG.fixtures[e.sprite] ?? CATALOG.fixtures[`fixture:${e.type.split('/')[1]}`] ?? CATALOG.fixtures['fixture:fixture']
++  }
++
+   private makeView(e: EntitySnap): EView {
+     const t = this.textureFor(e)
+     const root = this.add.container(e.x * T + T / 2, (e.y + 1) * T)
+@@ -450,6 +474,8 @@ export class WorldScene extends Phaser.Scene {
+     const body = this.add.sprite(0, 0, t.img, t.frame)
+     body.setOrigin(t.ax / body.width, t.ay / body.height)
+     if (e.kind === 'item') body.setScale(0.8)
++    // small growth and litter sit a little off the grid, never in rows
++    if (e.kind === 'fixture' && this.fixtureDef(e)?.loose) body.setPosition((hashStr(e.id, 23) % 9) - 4, (hashStr(e.id, 29) % 5) - 2)
+     const hp = this.add.graphics()
+     root.add([body, hp])
+     const v: EView = { snap: e, root, body, shadow, hp, key: `${t.img}|${t.frame}`, movingUntil: 0, phase: Math.random() * 1000, actor: t.actor }
+@@ -490,7 +516,8 @@ export class WorldScene extends Phaser.Scene {
+       v.body.setTexture(t.img, t.frame)
+     }
+     // items lie on top of the fixture sharing their tile (a table, a counter), under actors
+-    v.root.setDepth(py + (e.kind === 'actor' ? 2 : e.kind === 'item' ? 1 : 0))
++    // what lies flat on the ground (moss, leaves, pebbles) is under all that stands
++    v.root.setDepth(e.kind === 'fixture' && this.fixtureDef(e)?.ground ? -45 : py + (e.kind === 'actor' ? 2 : e.kind === 'item' ? 1 : 0))
+     // status overlay + tint
+     const top = OVERLAY_OF.find(([s]) => e.statuses.includes(s))
+     const want = top?.[1]
+diff --git a/packages/client/src/ui/common.ts b/packages/client/src/ui/common.ts
+index 602657b3..826ee0aa 100644
+--- a/packages/client/src/ui/common.ts
++++ b/packages/client/src/ui/common.ts
+@@ -97,7 +97,7 @@ export function controlsTable(dev: boolean): string {
+     ['F', 'take: pick up, take down, take out', '拿：捡起、取下、取出'],
+     ['left click', 'use the held thing on it (click yourself: eat, drink); weapons strike', '用手上的东西作用于它（点自己：吃、喝）；武器就是攻击'],
+     ['right click', 'put the held thing there: place, store, hand it over', '把手上的东西放过去：放下、放进、交给别人'],
+-    ['hold any of these', 'choose which thing on the tile', '长按以上任一：选这一格里的哪一样'],
++    ['hold any of these', 'choose which of the things drawn there', '长按以上任一：选那个位置叠着的哪一样'],
+     ['1–0 · wheel', 'choose what to hold', '选择拿在手里的东西'],
+     ['Esc · I · J', 'menu · inventory · Threadbook', '菜单 · 背包 · 织线簿'],
+   ]
+diff --git a/packages/content/src/chunk.ts b/packages/content/src/chunk.ts
+index 1f7f198e..f6609010 100644
+--- a/packages/content/src/chunk.ts
++++ b/packages/content/src/chunk.ts
+@@ -14,7 +14,6 @@ export interface RawMap {
+   portals: Portal[]
+   stamps?: MapData['stamps']
+   rooms?: MapData['rooms']
+-  decor?: MapData['decor']
+   music?: string
+   light?: MapData['light']
+   solid?: number[]
+@@ -41,7 +40,6 @@ export function decodeMap(m: RawMap): MapData {
+     portals: m.portals,
+     stamps: m.stamps,
+     rooms: m.rooms,
+-    decor: m.decor,
+     music: m.music,
+     light: m.light,
+     solid: m.solid,
+diff --git a/packages/content/src/ontology.ts b/packages/content/src/ontology.ts
+index 6fd5f990..882e41d2 100644
+--- a/packages/content/src/ontology.ts
++++ b/packages/content/src/ontology.ts
+@@ -1,4 +1,4 @@
+-// Base ontology of Saenvar: terrains, statuses, elements, visual effects and the type tree
++// Base ontology: terrains, statuses, elements, visual effects and the type tree
+ // for actors and fixtures. Item types come from the catalogue in items.ts.
+ 
+ import type { Ontology, StatusDef, TerrainDef, TypeDef } from '@lsw/engine'
+@@ -228,6 +228,8 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/furniture/chair', 'chair', '椅子', [], { solid: false }),
+   F('fixture/furniture/bed', 'bed', '床', ['cloth'], { solid: false }),
+   F('fixture/furniture/bench', 'bench', '长椅', ['surface'], { solid: false }),
++  F('fixture/furniture/bench/log', 'log bench', '原木长凳', [], { solid: true, sprite: 'fixture:log_bench' }),
++  F('fixture/furniture/rack', 'cooking rack', '炊架', ['surface']),
+   F('fixture/furniture/counter', 'counter', '柜台', ['surface']),
+   F('fixture/furniture/stall', 'market stall', '市集摊位', ['cloth', 'surface']),
+   F('fixture/furniture/washing_line', 'washing line', '晾衣绳', ['cloth', 'flammable']),
+@@ -238,12 +240,14 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/light/brazier', 'brazier', '火盆', ['lightable', 'metal', 'conductive'], { solid: true }),
+   F('fixture/light/lamppost', 'lamp post', '路灯', ['lightable', 'metal', 'conductive'], { solid: true }),
+   F('fixture/light/candles', 'candles', '烛台', ['lightable'], { solid: true }),
++  F('fixture/light/lantern', 'lantern post', '灯笼柱', ['lightable', 'wooden', 'flammable'], { solid: true }),
+   F('fixture/light/fireplace', 'fireplace', '壁炉', ['lightable', 'stone', 'cookware'], { solid: true }),
+   F('fixture/water', 'water source', '水源', ['water-source', 'stone'], { solid: true }),
+   F('fixture/water/well', 'well', '水井', []),
+   F('fixture/water/fountain', 'fountain', '喷泉', []),
+   F('fixture/water/trough', 'trough', '水槽', ['wooden']),
+   F('fixture/sign', 'sign', '告示牌', ['wooden', 'flammable', 'readable'], { solid: true }),
++  F('fixture/tent', 'tent', '帐篷', ['cloth', 'flammable', 'shelter'], { solid: false }),
+   F('fixture/sign/noticeboard', 'notice board', '布告栏', ['paper']),
+   F('fixture/craft', 'workstation', '工作台', [], { solid: true }),
+   F('fixture/craft/anvil', 'anvil', '铁砧', ['metal', 'conductive', 'surface']),
+@@ -260,6 +264,16 @@ const fixtureTypes: TypeDef[] = [
+   F('fixture/nature/boulder', 'boulder', '巨石', ['stone', 'rock', 'mineable']),
+   F('fixture/nature/haystack', 'haystack', '干草垛', ['plant', 'flammable', 'dry']),
+   F('fixture/nature/logpile', 'log pile', '柴堆', ['wooden', 'flammable']),
++  F('fixture/nature/logpile/stack', 'firewood', '柴垛', [], { sprite: 'fixture:firewood' }),
++  F('fixture/nature/stump', 'stump', '树墩', ['wooden', 'flammable', 'surface']),
++  // the small things of the ground: each a thing, never a picture
++  F('fixture/nature/flowers', 'wildflowers', '野花', ['plant', 'flower', 'flammable'], { solid: false }),
++  F('fixture/nature/reeds', 'reeds', '芦苇', ['plant', 'flammable'], { solid: false }),
++  F('fixture/nature/ferns', 'ferns', '蕨草', ['plant', 'flammable'], { solid: false }),
++  F('fixture/nature/tuft', 'grass tuft', '草丛', ['plant', 'flammable'], { solid: false }),
++  F('fixture/nature/leaves', 'fallen leaves', '落叶', ['plant', 'dry', 'flammable'], { solid: false }),
++  F('fixture/nature/pebbles', 'pebbles', '卵石', ['stone'], { solid: false }),
++  F('fixture/nature/moss', 'moss', '苔藓', ['plant'], { solid: false }),
+   F('fixture/nature/mushroom_ring', 'mushroom ring', '蘑菇圈', ['plant', 'fungus'], { solid: false }),
+   F('fixture/nature/beehive', 'beehive', '蜂巢', ['wooden', 'flammable', 'bees']),
+   F('fixture/nature/dead_tree', 'dead tree', '枯树', ['wooden', 'flammable', 'dry', 'tall', 'tree'], { props: { cuts: 0 } }),
+diff --git a/packages/engine/src/controls.ts b/packages/engine/src/controls.ts
+index e6ce386d..0170e5f1 100644
+--- a/packages/engine/src/controls.ts
++++ b/packages/engine/src/controls.ts
+@@ -5,14 +5,17 @@
+ // - left click, **use**: the held thing on the target (tools, blows, eating when aimed at oneself,
+ //   and the player's experiments);
+ // - right click, **put**: the held thing onto or into the target (place, store, sow, give).
+-// The target is a layer of the aimed tile (people, fixtures, items, the ground, oneself): by
+-// default the first the key's verb is defined for, and any layer through the chooser.
++// An input points at a spot on the map. Whatever is drawn there is a layer of it, top first (a
++// person, a thing on a table, the table, the canopy of a tree behind them, the ground): a press
++// acts on the top one, a long press (the chooser) on any of them. Only the view knows what is
++// drawn where, so it hands the stack over with the aim; without one (the keyboard, a test), the
++// stack is what stands on the tile.
+ // Also here: the inventory's slots (row 1 is the toolbar, the selected slot is what is held),
+ // the magnet that pulls dropped items in, and the yes/no question asked before sleeping or
+ // eating (the host stops time while it is open).
+ 
+ import type { Engine, Resolution } from './engine.ts'
+-import type { Dir, Entity, GameEvent, Id, Plan, Pos, Ref, Text, Verb } from './types.ts'
++import type { Aim, Dir, Entity, GameEvent, Id, Plan, Pos, Ref, Text, Verb } from './types.ts'
+ 
+ /** The four inputs (design.md §5.2). */
+ export type Key = Plan['key']
+@@ -28,9 +31,6 @@ const TOOL_PREFIXES = ['item/weapon/', 'item/tool/', 'item/light/', 'item/vessel
+ export const isTool = (type: string) => TOOL_PREFIXES.some((p) => type.startsWith(p))
+ const isWeapon = (type: string) => type.startsWith('item/weapon/')
+ 
+-/** Ground and walls that hold nothing of interest: a bare hand or a placed object has nothing to do there. */
+-const BARE = new Set(['grass', 'flowers', 'path', 'dirt', 'cobble', 'sand', 'gravel', 'floor_wood', 'floor_stone', 'carpet', 'cave_floor', 'snow', 'bridge', 'mud', 'ash', 'wall', 'woodwall', 'roof', 'void', 'door'])
+-
+ /** Labels by rule (prefix) — what the HUD says a key will do. */
+ const LABELS: [string, Text][] = [
+   ['core/talk', { en: 'Talk to {target}', zh: '和{target}说话' }],
+@@ -92,14 +92,18 @@ export class Controls {
+ 
+   // ---------------------------------------------------------------- aiming
+ 
+-  /** The tile a key aims at: the given tile when it is the player's own or one of their 8 neighbours, else the tile in front. */
+-  aim(at?: { x: number; y: number }): Pos | undefined {
++  /**
++   * Where a key acts: the pointed spot when its tile is the player's own or one of their 8
++   * neighbours (with what is drawn there), else the tile in front.
++   */
++  aim(at?: Aim): { at: Pos; stack?: Ref[] } | undefined {
+     const w = this.w
+     const p = w.player
+     const pos = w.posOf(p)
+     if (!pos) return undefined
+-    if (at && Math.max(Math.abs(at.x - pos.x), Math.abs(at.y - pos.y)) <= 1) return { map: pos.map, x: at.x, y: at.y }
+-    return w.front(p)
++    if (at && Math.max(Math.abs(at.x - pos.x), Math.abs(at.y - pos.y)) <= 1) return { at: { map: pos.map, x: at.x, y: at.y }, stack: at.stack }
++    const front = w.front(p)
++    return front && { at: front }
+   }
+ 
+   /** Turn the player toward a tile (the general direction). */
+@@ -118,19 +122,25 @@ export class Controls {
+   // ---------------------------------------------------------------- the layers of a tile
+ 
+   /**
+-   * Everything a key can act on at a tile, top first: people and creatures, fixtures, items
+-   * (the top of a pile first), the ground — and the player, when the aim is their own tile.
++   * Everything drawn at a spot, top first, the ground under it last. `stack` is the view's (what
++   * is drawn at the point: the things, the tiles whose growth reaches there); without it, what
++   * stands on the tile, as it is drawn — people and creatures, items (the top of a pile first), fixtures.
+    */
+-  layers(at: Pos): Ref[] {
++  layers(at: Pos, stack?: Ref[]): Ref[] {
+     const w = this.w
+-    const p = w.player
+-    const es = w.entitiesAt(at.map, at.x, at.y).filter((e) => e.id !== p.id)
+-    const of = (k: string) => es.filter((e) => w.kindOf(e) === k)
+-    const out: Ref[] = [...of('actor'), ...of('fixture'), ...of('item').reverse()].map((e) => ({ e: e.id }))
+-    out.push({ tile: at })
+-    const here = w.posOf(p)
+-    if (here && here.map === at.map && here.x === at.x && here.y === at.y) out.push({ e: p.id })
+-    return out
++    const ok = (r: Ref) => ('e' in r ? w.posOf(w.get(r.e))?.map === at.map : r.tile.map === at.map && w.inBounds(r.tile.map, r.tile.x, r.tile.y))
++    const sig = (r: Ref) => ('e' in r ? r.e : `${r.tile.x},${r.tile.y}`)
++    let out: Ref[]
++    if (stack) out = stack.filter(ok)
++    else {
++      const es = w.entitiesAt(at.map, at.x, at.y)
++      const of = (k: string) => es.filter((e) => w.kindOf(e) === k)
++      // in the order they are drawn: people and creatures over items, items over the fixture they lie on
++      out = [...of('actor'), ...of('item').reverse(), ...of('fixture')].map((e) => ({ e: e.id }))
++    }
++    out.push({ tile: { map: at.map, x: at.x, y: at.y } })
++    const seen = new Set<string>()
++    return out.filter((r) => !seen.has(sig(r)) && !!seen.add(sig(r)))
+   }
+ 
+   // ---------------------------------------------------------------- planning
+@@ -150,7 +160,7 @@ export class Controls {
+ 
+   private isPerson(r: Ref): boolean {
+     const e = this.entity(r)
+-    return !!e && e.type.startsWith('actor/person') && e.id !== this.w.state.player
++    return !!e && e.type.startsWith('actor/person')
+   }
+ 
+   private isCreature(r: Ref): boolean {
+@@ -158,13 +168,6 @@ export class Controls {
+     return !!e && e.type.startsWith('actor/creature')
+   }
+ 
+-  /** Bare ground or a wall: nothing there unless the player picks it on purpose (the layer chooser). */
+-  private isBare(r: Ref): boolean {
+-    if (!('tile' in r)) return false
+-    const { map, x, y } = r.tile
+-    const st = this.w.tileState(map, x, y)?.statuses
+-    return !(st && Object.keys(st).length) && BARE.has(this.w.terrainAt(map, x, y))
+-  }
+ 
+   /** "Give {instrument} to {target}" with the names filled in. */
+   private label(t: Text, target: Ref, instrument?: Ref): Text {
+@@ -219,39 +222,22 @@ export class Controls {
+   }
+ 
+   /**
+-   * A key's plan at the aim: on the chosen layer when the player picked one (the chooser), else
+-   * on the first layer where the rule library answers (placing on open ground, tilling it), else
+-   * on the first layer it reaches (top down, the ground last) as an experiment: undefined, so it
+-   * goes to the Mod port. Every layer is reachable through the chooser, so the default never
+-   * hides an event (design.md §5.2, completeness).
++   * A key's plan at the aim: on the top layer, or on the one the player picked (the chooser).
++   * What the rule library does not define there is an experiment, and goes to the Mod port.
++   * Every layer is reachable through the chooser (design.md §5.2, completeness).
+    */
+-  plan(key: Key, aim?: { x: number; y: number }, layer?: number): Plan | undefined {
+-    const at = this.aim(aim)
+-    if (!at) return undefined
+-    const ls = this.layers(at)
+-    if (layer !== undefined) return ls[layer] ? this.planOn(key, at, ls[layer]) : undefined
+-    let experiment: Plan | undefined
+-    let swing: Plan | undefined
+-    for (const ref of ls) {
+-      if ('e' in ref && ref.e === this.w.state.player && key !== 'use') continue
+-      const pl = this.planOn(key, at, ref)
+-      if (!pl) continue
+-      if (pl.attack) {
+-        if (!this.isBare(ref)) return pl
+-        swing ??= pl // a swing at the open air, if nothing else is there
+-        continue
+-      }
+-      if (!pl.unknown) return pl
+-      experiment ??= pl // undefined: the modder decides what it does
+-    }
+-    return experiment ?? swing
++  plan(key: Key, aim?: Aim, layer = 0): Plan | undefined {
++    const a = this.aim(aim)
++    if (!a) return undefined
++    const ref = this.layers(a.at, a.stack)[layer]
++    return ref ? this.planOn(key, a.at, ref) : undefined
+   }
+ 
+   /** The chooser's list: every layer at the aim, with what the key would do there. */
+-  choices(key: Key, aim?: { x: number; y: number }): { layer: number; name: Text; plan?: Plan }[] {
+-    const at = this.aim(aim)
+-    if (!at) return []
+-    return this.layers(at).map((ref, layer) => ({ layer, name: this.label('{target}', ref), plan: this.planOn(key, at, ref) }))
++  choices(key: Key, aim?: Aim): { layer: number; name: Text; plan?: Plan }[] {
++    const a = this.aim(aim)
++    if (!a) return []
++    return this.layers(a.at, a.stack).map((ref, layer) => ({ layer, name: this.label('{target}', ref), plan: this.planOn(key, a.at, ref) }))
+   }
+ 
+   // ---------------------------------------------------------------- running
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 70fce494..d4ecfcdd 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -299,6 +299,16 @@ export interface AiData {
+   night?: Pos
+ }
+ 
++/**
++ * Where an input points: the tile under the pointer, and what the view draws at that point, top
++ * first (things by id, a tree or tall grass by its own tile). The ground of the tile comes last.
++ */
++export interface Aim {
++  x: number
++  y: number
++  stack?: Ref[]
++}
++
+ export interface MapData {
+   id: string
+   name: Text
+@@ -312,8 +322,6 @@ export interface MapData {
+   /** Render hints (the engine ignores them): prefab stamps, room wall frames, music, light. */
+   stamps?: { key: string; x: number; y: number }[]
+   rooms?: { style: string; x: number; y: number; w: number; h: number }[]
+-  /** The detail layer: purely visual sprites (catalog decor groups) — stones, tufts, baskets. */
+-  decor?: { k: string; x: number; y: number }[]
+   music?: string
+   light?: 'outdoor' | 'indoor' | 'dark'
+   /** The collision layer: tile indices (y * width + x) that block movement whatever the terrain. */
+diff --git a/packages/engine/src/world.ts b/packages/engine/src/world.ts
+index 18895e4a..940f4472 100644
+--- a/packages/engine/src/world.ts
++++ b/packages/engine/src/world.ts
+@@ -195,7 +195,7 @@ export class World {
+   }
+ 
+   private collision = new Map<string, Set<number>>()
+-  /** Blocked by the ground: solid terrain, or the map's collision layer (under decor and buildings). */
++  /** Blocked by the ground: solid terrain, or the map's collision layer (under big things and buildings). */
+   blocked(map: string, x: number, y: number): boolean {
+     if (this.isSolidTerrain(this.terrainAt(map, x, y))) return true
+     const m = this.state.maps[map]
+diff --git a/packages/tools/src/copyAssets.ts b/packages/tools/src/copyAssets.ts
+index 3f0aa745..d4e78665 100644
+--- a/packages/tools/src/copyAssets.ts
++++ b/packages/tools/src/copyAssets.ts
+@@ -19,10 +19,10 @@ export function catalogPaths(): string[] {
+   const c = CATALOG
+   for (const b of Object.values(c.blobs)) paths.add(b.img)
+   for (const tiles of Object.values(c.plain)) for (const [img] of tiles) paths.add(img)
+-  for (const list of [...Object.values(c.decals), ...Object.values(c.terrainObjects), ...Object.values(c.decor).map((g) => g.sprites)]) for (const s of list) paths.add(s.img)
++  for (const list of [...Object.values(c.decals), ...Object.values(c.terrainObjects)]) for (const s of list) paths.add(s.img)
+   for (const p of Object.values(c.prefabs)) paths.add(p.img)
+   for (const r of Object.values(c.rooms)) paths.add(r.img)
+-  for (const f of Object.values(c.fixtures)) for (const s of [f.base, f.open, f.lit]) if (s) paths.add(s.img)
++  for (const f of Object.values(c.fixtures)) for (const s of [f.base, f.open, f.lit, ...(f.variants ?? [])]) if (s) paths.add(s.img)
+   for (const s of [...Object.values(c.items), ...Object.values(c.ui)]) paths.add(s.img)
+   for (const a of [...Object.values(c.characters), ...Object.values(c.creatures)]) {
+     paths.add(`${a.dir}/${a.sheet}`)
+diff --git a/packages/tools/src/demo/builder.ts b/packages/tools/src/demo/builder.ts
+index 969806a9..e065640c 100644
+--- a/packages/tools/src/demo/builder.ts
++++ b/packages/tools/src/demo/builder.ts
+@@ -1,8 +1,8 @@
+ // A small authoring DSL for hand-crafted maps: terrain painting, prefab stamps (houses),
+ // room frames, fixtures, items, creatures and portals — emitted as engine chunks — and the
+ // tools of composition (docs/game-design.md §8.7): curved paths with soft edges, organic
+-// shapes, fences and yards, the detail layer (decor) with mask-driven scattering, the
+-// collision layer and named anchors.
++// shapes, fences and yards, mask-driven scattering of small things, the collision layer and
++// named anchors. There is no picture without a thing: what the map shows is terrain or an entity.
+ 
+ import type { AiData, Entity, Portal, PropValue, Text } from '@lsw/engine'
+ import { CHAR_OF, FORM_BY_ID, makeItem, type RawChunk } from '@lsw/content'
+@@ -27,9 +27,7 @@ export class MapBuilder {
+   private seq = 0
+   /** Door tiles of stamped prefabs, by a name the author chooses. */
+   doors: Record<string, [number, number]> = {}
+-  /** The detail layer and the collision layer (see MapData.decor / MapData.solid). */
+-  decorList: { k: string; x: number; y: number }[] = []
+-  private decorAt = new Set<number>()
++  /** The collision layer (see MapData.solid). */
+   solid = new Set<number>()
+   anchors: Record<string, [number, number]> = {}
+   /** Named areas [x, y, w, h] (the goal's far bank). */
+@@ -105,20 +103,11 @@ export class MapBuilder {
+     if (this.in(x, y)) this.solid.add(y * this.w + x)
+   }
+ 
+-  /** A detail-layer sprite (catalog decor group); `solid` also blocks the tile. */
+-  decor(k: string, x: number, y: number, solid = false) {
+-    if (!CATALOG.decor[k]) throw new Error(`decor group ${k} not in catalog`)
+-    if (!this.in(x, y) || SOLID_TERRAIN.has(this.get(x, y))) return
+-    this.decorList.push({ k, x, y })
+-    this.decorAt.add(y * this.w + x)
+-    if (solid) this.block(x, y)
+-  }
+-
+-  /** Is the tile open ground: walkable terrain, not blocked, no decor, no entity? */
++  /** Is the tile open ground: walkable terrain, not blocked, no entity? */
+   free(x: number, y: number): boolean {
+     if (!this.in(x, y)) return false
+     const i = y * this.w + x
+-    if (this.solid.has(i) || this.decorAt.has(i)) return false
++    if (this.solid.has(i)) return false
+     if (SOLID_TERRAIN.has(this.get(x, y)) || this.get(x, y) === 'door') return false
+     return !this.entities.some((e) => e.place.on === 'tile' && e.place.x === x && e.place.y === y)
+   }
+@@ -250,13 +239,13 @@ export class MapBuilder {
+   }
+ 
+   /**
+-   * Detail by mask: on each free cell of the rect passing `where`, place decor `k` with
+-   * probability p. Masks put things where they belong (stones at a cliff's foot, flowers along
+-   * a path, leaves under trees), never as uniform noise.
++   * Small things by mask: on each free cell of the rect passing `where`, a fixture of `type`
++   * with probability p. Masks put things where they belong (stones at a cliff's foot, flowers
++   * along a path, leaves under trees), never as uniform noise.
+    */
+-  sprinkle(k: string, p: number, where: (x: number, y: number, t: string) => boolean, rect: [number, number, number, number] = [0, 0, this.w, this.h]) {
++  sprinkle(type: string, p: number, where: (x: number, y: number, t: string) => boolean, rect: [number, number, number, number] = [0, 0, this.w, this.h]) {
+     const [rx, ry, rw, rh] = rect
+-    for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) if (this.free(x, y) && where(x, y, this.get(x, y)) && rng.chance(p)) this.decor(k, x, y)
++    for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) if (this.free(x, y) && where(x, y, this.get(x, y)) && rng.chance(p)) this.fixture(type, x, y)
+   }
+ 
+   /** An interior partition: a wall ring inside the room with doorways (drawn as a room frame). */
+@@ -380,7 +369,6 @@ export class MapBuilder {
+         portals: this.portals,
+         stamps: this.stamps,
+         rooms: this.rooms,
+-        decor: this.decorList.length ? this.decorList : undefined,
+         solid: this.solid.size ? [...this.solid].sort((a, b) => a - b) : undefined,
+         anchors: Object.keys(this.anchors).length ? this.anchors : undefined,
+         regions: Object.keys(this.regions).length ? this.regions : undefined,
+diff --git a/packages/tools/src/demo/world.ts b/packages/tools/src/demo/world.ts
+index 9840d18b..61a2bdf0 100644
+--- a/packages/tools/src/demo/world.ts
++++ b/packages/tools/src/demo/world.ts
+@@ -17,7 +17,7 @@ import type { PersonDef, Slot } from './person.ts'
+ import { PEOPLE } from './people.ts'
+ 
+ const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../../client/public/world')
+-export const VERSION = 'ford-1'
++export const VERSION = 'ford-3'
+ export const START_HOUR = 13
+ const L = (en: string, zh: string): Text => ({ en, zh })
+ const SOLID = new Set(['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'])
+@@ -36,7 +36,8 @@ export const FAR_BANK = 32
+ export const AT = {
+   spawn: [14, 17],
+   campfire: [14, 16],
+-  tent: [9, 12],
++  /** the tent's mouth: the tent stands three by three behind it */
++  tent: [10, 14],
+   chest: [12, 14],
+   cart: [20, 14],
+   haystack: [9, 10],
+@@ -99,11 +100,11 @@ function buildMap(): MapBuilder {
+   // the hollow: a rock mound with a cave mouth, bare trodden earth before it, bones and stones
+   m.organic(5.5, 5.6, 3.2, 1.8, 'dirt', { only: grass })
+   for (const [x, y] of [[4, 2], [5, 2], [6, 2], [4, 3], [5, 3], [6, 3], [4, 4], [6, 4]] as const) m.block(x, y)
+-  m.decor('bones', 3, 6)
+-  m.decor('bones', 7, 7)
+-  m.decor('rocks', 2, 4, true)
+-  m.decor('rocks', 8, 4, true)
+-  m.decor('moss', 3, 4)
++  m.item('item/material/bone', 3, 6)
++  m.item('item/material/bone', 7, 7)
++  m.fixture('fixture/nature/boulder', 2, 4)
++  m.fixture('fixture/nature/boulder', 8, 4)
++  m.fixture('fixture/nature/moss', 3, 4)
+   // ------------------------------------------------------------ the woods: west and south, in clumps with depth, the road's gap open
+   for (let y = 3; y < m.h; y++) for (let x = 0; x < 3; x++) if (!(y >= 18 && y <= 20) && (x < 2 || rng.chance(0.55))) m.set(x, y, rng.chance(0.25) ? 'pine' : 'tree')
+   for (const [cx, cy, r, p] of [[2.5, 7, 2.4, 0.7], [3, 13, 2, 0.55], [8.5, 26, 3, 0.75], [3, 25, 3, 0.8], [14, 28.5, 2.2, 0.8], [21, 29, 2, 0.75], [26, 28, 1.4, 0.6], [17.5, 4, 1.4, 0.5]] as const) clump(m, cx, cy, r, p)
+@@ -126,26 +127,29 @@ function buildMap(): MapBuilder {
+   // the landing and the far one: a short pier out into the pool on each side, the gap the ferry crossed
+   for (const [x, y] of [[26, 16], [27, 16], [31, 16], [32, 16]] as const) m.set(x, y, 'bridge')
+   // ------------------------------------------------------------ the camp
+-  m.scenery('tent_patched', AT.tent[0], AT.tent[1], 'tent')
++  // the tent is a thing, not a stamp: drawn three by three over its mouth, its walls in the way
++  m.fixture('fixture/tent', ...AT.tent, { id: 'ford.tent' })
++  for (let dy = -2; dy <= 0; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) m.block(AT.tent[0] + dx, AT.tent[1] + dy)
+   m.fixture('fixture/light/campfire', ...AT.campfire, { id: 'ford.campfire', statuses: { lit: -1 } })
+   m.fixture('fixture/container/chest', ...AT.chest, { id: 'ford.chest', props: { owner: 'npc.hesper', capacity: 8 } }, [
+     { form: 'item/tool/rope', props: { owner: '' } },
+     { form: 'item/food/bread', props: { owner: 'npc.hesper' } },
+   ])
+   // around the fire: a log bench to sit on, a rack for the pot; the woodpile and the chopping stump by the tent
+-  m.decor('bench', 14, 18)
+-  for (const x of [13, 14, 15]) m.block(x, 18)
+-  m.decor('rack', 17, 15, true)
+-  m.decor('logs', 8, 15, true)
+-  m.decor('stump_table', 6, 16, true)
++  // anything that looks like a thing is one: every input reaches it (requirement F11)
++  m.fixture('fixture/furniture/bench/log', 14, 18)
++  for (const x of [13, 15]) m.block(x, 18)
++  m.fixture('fixture/furniture/rack', 17, 15)
++  m.fixture('fixture/nature/logpile/stack', 8, 15)
++  m.fixture('fixture/nature/stump', 6, 16)
+   m.item({ form: 'item/weapon/blade/axe', material: 'iron', name: L('Old Axe', '旧斧头') }, ...AT.axe)
+   m.item('item/light/torch', ...AT.torch)
+-  m.decor('lantern_post', 16, 21, true)
++  m.fixture('fixture/light/lantern', 16, 21)
+   // the open slope between the meadow and the river: a few boulders and bushes to break it up
+-  for (const [x, y] of [[20, 5], [21, 4], [17, 9]] as const) m.decor('rocks', x, y, true)
++  for (const [x, y] of [[20, 5], [21, 4], [17, 9]] as const) m.fixture('fixture/nature/boulder', x, y)
+   clump(m, 22, 8, 1.2, 0.7)
+   // where the road east leaves the far bank, a signpost to nowhere yet
+-  m.decor('signpost', 35, 14, true)
++  m.fixture('fixture/sign', 35, 14, { props: { text: '→ ?' } })
+   m.fixture('fixture/nature/haystack', ...AT.haystack)
+   // the peddler's cart by the road, his wares on it, his mat beside it
+   m.fixture('fixture/furniture/cart', ...AT.cart, { id: 'ford.cart', props: { owner: 'npc.tobin' } })
+@@ -173,21 +177,21 @@ function buildMap(): MapBuilder {
+   m.anchor('landing.edge', 25, 13)
+   m.anchor('far.landing', ...AT.farLanding)
+   m.regions = { far_bank: [FAR_BANK, 0, m.w - FAR_BANK, m.h] }
+-  // ------------------------------------------------------------ detail, by masks: where things belong, never uniform noise
++  // ------------------------------------------------------------ small things, by masks: where they belong, never uniform noise
+   const by = (x: number, y: number, what: (t: string) => boolean) => m.near(x, y, what)
+   const water = (t: string) => t === 'water'
+   const tree = (t: string) => t === 'tree' || t === 'pine'
+   const road = (t: string) => t === 'path' || t === 'dirt'
+   const marsh = (x: number, y: number) => y >= 20 && y <= 27 && x >= 15 && x <= 26
+-  m.sprinkle('reeds', 0.22, (x, y, t) => grass(t) && marsh(x, y) && by(x, y, water))
+-  m.sprinkle('ferns', 0.22, (x, y, t) => grass(t) && marsh(x, y))
+-  m.sprinkle('reeds', 0.08, (x, y, t) => grass(t) && by(x, y, water) && (y < 9 || y > 21))
+-  m.sprinkle('flowers', 0.12, (x, y, t) => grass(t) && by(x, y, road))
+-  m.sprinkle('flowers', 0.1, (x, y, t) => grass(t) && x > FAR_BANK)
+-  m.sprinkle('leaves', 0.16, (x, y, t) => grass(t) && by(x, y, tree))
+-  m.sprinkle('pebbles', 0.15, (x, y, t) => grass(t) && by(x, y, water) && y >= 10 && y <= 20)
+-  m.sprinkle('rocks', 0.12, (x, y, t) => grass(t) && y === 3 && x < 22, [0, 0, m.w, m.h])
+-  m.sprinkle('tufts', 0.05, (_x, _y, t) => grass(t))
++  m.sprinkle('fixture/nature/reeds', 0.22, (x, y, t) => grass(t) && marsh(x, y) && by(x, y, water))
++  m.sprinkle('fixture/nature/ferns', 0.22, (x, y, t) => grass(t) && marsh(x, y))
++  m.sprinkle('fixture/nature/reeds', 0.08, (x, y, t) => grass(t) && by(x, y, water) && (y < 9 || y > 21))
++  m.sprinkle('fixture/nature/flowers', 0.12, (x, y, t) => grass(t) && by(x, y, road))
++  m.sprinkle('fixture/nature/flowers', 0.1, (x, y, t) => grass(t) && x > FAR_BANK)
++  m.sprinkle('fixture/nature/leaves', 0.16, (x, y, t) => grass(t) && by(x, y, tree))
++  m.sprinkle('fixture/nature/pebbles', 0.15, (x, y, t) => grass(t) && by(x, y, water) && y >= 10 && y <= 20)
++  m.sprinkle('fixture/nature/boulder', 0.12, (x, y, t) => grass(t) && y === 3 && x < 22)
++  m.sprinkle('fixture/nature/tuft', 0.05, (_x, _y, t) => grass(t))
+   return m
+ }
+ 
+diff --git a/packages/tools/src/dev.ts b/packages/tools/src/dev.ts
+index 9fafe867..680963e6 100644
+--- a/packages/tools/src/dev.ts
++++ b/packages/tools/src/dev.ts
+@@ -41,5 +41,6 @@ async function modderAnswers(): Promise<boolean> {
+ process.on('SIGINT', stop)
+ process.on('SIGTERM', stop)
+ if (await modderAnswers()) console.log(`[dev] a modder already answers on :${PORT}`)
+-else run('modder', ['run', 'modder', '--', 'serve', String(PORT)])
++// watched: the modder validates against the content it loaded, so it restarts when the content changes
++else run('modder', ['exec', '--', 'tsx', 'watch', 'packages/modder/src/cli.ts', 'serve', String(PORT)])
+ run('client', ['run', 'dev', '-w', '@lsw/client'])
+diff --git a/packages/tools/src/genWorld.ts b/packages/tools/src/genWorld.ts
+deleted file mode 100644
+index e12e3c1b..00000000
+--- a/packages/tools/src/genWorld.ts
++++ /dev/null
+@@ -1,1078 +0,0 @@
+-// World generator: builds Saenvar at full scale from the ontology and writes the static
+-// world files the web client streams (index.json + one chunk per map).
+-//
+-//   npm run gen:world            (writes packages/client/public/world/)
+-
+-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+-import { dirname, join } from 'node:path'
+-import { fileURLToPath } from 'node:url'
+-import { Rng, type AiData, type Appearance, type Entity, type MapMeta, type Portal, type Pos, type ScheduleEntry, type Text, type WorldIndex } from '@lsw/engine'
+-import { FORM_BY_ID, TERRAIN_CHARS, makeItem, pickForm, type Context, type RawChunk } from '@lsw/content'
+-import { Grid, noise2, type Exit, type Side } from './grid.ts'
+-import { linesFor, personName } from './names.ts'
+-
+-const SEED = 20260930
+-/** Bump when content changes shape (types, map layout): old saves are then discarded. */
+-const WORLD_VERSION = `saenvar-3-${SEED}`
+-const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../client/public/world-saenvar')
+-
+-// ------------------------------------------------------------------ world plan
+-
+-interface Biome {
+-  ground: string
+-  alt: string // secondary ground
+-  accent: string // flowers etc.
+-  tree: string
+-  water: string
+-  road: string
+-  wall: string // building walls
+-}
+-
+-interface Region {
+-  id: string
+-  name: Text
+-  hub: Text
+-  villages: [Text, Text]
+-  wilds: [Text, Text, Text]
+-  dungeon: Text
+-  biome: Biome
+-  wildCreatures: string[]
+-  dungeonCreatures: string[]
+-  lore: Text
+-}
+-
+-const L = (en: string, zh: string): Text => ({ en, zh })
+-
+-const REGIONS: Region[] = [
+-  {
+-    id: 'frostfang',
+-    name: L('Frostfang Hold', '霜牙领'),
+-    hub: L('Snowbridge', '雪桥城'),
+-    villages: [L('Rimeholm', '凛霜村'), L('Wolfden', '狼窝村')],
+-    wilds: [L('Frozen Pass', '冰封山口'), L('Pinewatch Woods', '望松林'), L('Barrow Moor', '古墓荒原')],
+-    dungeon: L('Frost Seal Barrow', '霜印古墓'),
+-    biome: { ground: 'n', alt: '.', accent: ',', tree: 'P', water: '~', road: '=', wall: 'H' },
+-    wildCreatures: ['slime/frost_slime', 'beast/frost_wolf', 'beast/wolf', 'slime/green_slime'],
+-    dungeonCreatures: ['undead/skeleton', 'undead/ghost', 'golem/ice_golem', 'slime/frost_slime'],
+-    lore: L('The clans still sing of the Frost War.', '部族至今还在传唱霜战的歌。'),
+-  },
+-  {
+-    id: 'crownlands',
+-    name: L('Argent Crownlands', '银冠京畿'),
+-    hub: L('Argent City', '银冠城'),
+-    villages: [L('Millbrook', '磨溪村'), L('Oakfold', '橡栏村')],
+-    wilds: [L('King\'s Road', '王道'), L('Golden Fields', '金色麦田'), L('Legion Heath', '军团荒地')],
+-    dungeon: L('Old Legion Catacombs', '旧军团墓穴'),
+-    biome: { ground: '.', alt: ',', accent: '*', tree: 'T', water: '~', road: '=', wall: 'X' },
+-    wildCreatures: ['slime/green_slime', 'beast/boar', 'beast/wolf', 'slime/spark_slime'],
+-    dungeonCreatures: ['undead/skeleton', 'undead/ghost', 'golem/stone_golem', 'beast/bat'],
+-    lore: L('The Emperor has not been seen in public for a year.', '皇帝已经一年没在人前露面了。'),
+-  },
+-  {
+-    id: 'tidewatch',
+-    name: L('Tidewatch', '潮汐湾'),
+-    hub: L('Saltport', '盐港'),
+-    villages: [L('Gullrock', '鸥岩村'), L('Brinewick', '咸水村')],
+-    wilds: [L('Salt Flats', '盐滩'), L('Wreck Coast', '沉船海岸'), L('Dune Path', '沙丘小径')],
+-    dungeon: L('The Drowned Isle', '沉岛'),
+-    biome: { ground: '.', alt: 's', accent: '*', tree: 'T', water: '~', road: '=', wall: 'H' },
+-    wildCreatures: ['slime/water_slime', 'crab', 'slime/spark_slime', 'slime/green_slime'],
+-    dungeonCreatures: ['crab', 'undead/ghost', 'slime/water_slime', 'undead/skeleton'],
+-    lore: L('Smugglers use the old sea caves.', '走私贩子在用那些老海蚀洞。'),
+-  },
+-  {
+-    id: 'verdant',
+-    name: L('Verdant Reach', '苍翠林域'),
+-    hub: L('Canopy', '林冠镇'),
+-    villages: [L('Mossbank', '苔岸村'), L('Thornwick', '荆棘村')],
+-    wilds: [L('Elderwood', '古木林'), L('Standing Stones', '立石阵'), L('Fern Hollow', '蕨谷')],
+-    dungeon: L('Witch Hollow', '女巫谷'),
+-    biome: { ground: '.', alt: '*', accent: ',', tree: 'T', water: '~', road: '=', wall: 'H' },
+-    wildCreatures: ['slime/green_slime', 'beast/wolf', 'beast/boar', 'wisp/storm_wisp'],
+-    dungeonCreatures: ['wisp/storm_wisp', 'beast/bat', 'undead/ghost', 'slime/spark_slime'],
+-    lore: L('The Dawn College keeps its spire lit all night.', '晨曦学院的尖塔彻夜长明。'),
+-  },
+-  {
+-    id: 'ashen',
+-    name: L('Ashen Waste', '灰烬荒原'),
+-    hub: L('Cindergate', '焦门'),
+-    villages: [L('Slagfield', '渣原村'), L('Emberwell', '余烬井')],
+-    wilds: [L('Smoking Plain', '冒烟平原'), L('Obsidian Scar', '黑曜裂谷'), L('Exiles\' Road', '流放者之路')],
+-    dungeon: L('Ash Seal Ruin', '灰印遗迹'),
+-    biome: { ground: 'a', alt: ',', accent: 'g', tree: 't', water: 'L', road: 'g', wall: 'X' },
+-    wildCreatures: ['slime/fire_slime', 'imp/fire_imp', 'beast/boar', 'slime/green_slime'],
+-    dungeonCreatures: ['imp/fire_imp', 'golem/stone_golem', 'slime/fire_slime', 'undead/skeleton'],
+-    lore: L('The ground here is warm even in winter.', '这里的地面连冬天都是暖的。'),
+-  },
+-  {
+-    id: 'ringed',
+-    name: L('the Ringed Ruins', '环冠遗墟'),
+-    hub: L('Ringwatch Camp', '守环营地'),
+-    villages: [L('Shardfall', '碎环村'), L('Gatekeep', '守门村')],
+-    wilds: [L('Ring-road Remnant', '环道残段'), L('Fallen Colonnade', '倾颓柱廊'), L('Gate of Echoes', '回音之门')],
+-    dungeon: L('The Seal Vault', '封印库'),
+-    biome: { ground: 'g', alt: '.', accent: '#', tree: 'T', water: '~', road: '#', wall: 'X' },
+-    wildCreatures: ['golem/stone_golem', 'undead/skeleton', 'wisp/storm_wisp', 'slime/spark_slime'],
+-    dungeonCreatures: ['golem/stone_golem', 'undead/ghost', 'wisp/storm_wisp', 'undead/skeleton'],
+-    lore: L('The ring-stones answer to Ancient blood.', '环石只回应先民的血脉。'),
+-  },
+-]
+-
+-// ------------------------------------------------------------------ generated map
+-
+-interface Building {
+-  x: number
+-  y: number
+-  w: number
+-  h: number
+-  door: [number, number]
+-  kind: string
+-  interior?: GenMap
+-}
+-
+-interface GenMap {
+-  id: string
+-  name: Text
+-  region: string
+-  kind: string
+-  grid: Grid
+-  portals: Portal[]
+-  entities: Entity[]
+-  exits: Partial<Record<Side, Exit>>
+-  buildings: Building[]
+-  /** Outdoor spots for schedules. */
+-  spots: Record<string, [number, number][]>
+-  settlement?: string // id of the settlement map an interior belongs to
+-}
+-
+-const rng = new Rng(SEED)
+-const maps: GenMap[] = []
+-let entitySeq = 0
+-const eid = (m: string) => `${m}~${(++entitySeq).toString(36)}`
+-
+-function newMap(id: string, name: Text, region: string, kind: string, w: number, h: number, fill: string): GenMap {
+-  const m: GenMap = { id, name, region, kind, grid: new Grid(w, h, fill), portals: [], entities: [], exits: {}, buildings: [], spots: {} }
+-  maps.push(m)
+-  return m
+-}
+-
+-const walkableChar = (c: string) => {
+-  const t = TERRAIN_CHARS[c]
+-  return !['water', 'deepwater', 'tree', 'pine', 'bush', 'rock', 'wall', 'woodwall', 'roof', 'cave_wall', 'lava', 'charred_tree', 'void'].includes(t)
+-}
+-
+-function occupied(m: GenMap, x: number, y: number): boolean {
+-  return m.entities.some((e) => e.place.on === 'tile' && e.place.x === x && e.place.y === y)
+-}
+-
+-function freeTile(m: GenMap, x: number, y: number): boolean {
+-  return m.grid.in(x, y) && walkableChar(m.grid.get(x, y)) && !occupied(m, x, y) && !m.portals.some((p) => p.x === x && p.y === y)
+-}
+-
+-function randomFree(m: GenMap, filter?: (x: number, y: number) => boolean, tries = 400): [number, number] | undefined {
+-  for (let i = 0; i < tries; i++) {
+-    const x = rng.int(1, m.grid.w - 2)
+-    const y = rng.int(1, m.grid.h - 2)
+-    if (freeTile(m, x, y) && (!filter || filter(x, y))) return [x, y]
+-  }
+-  return undefined
+-}
+-
+-function addFixture(m: GenMap, type: string, x: number, y: number, extra: Partial<Entity> = {}): Entity {
+-  const e: Entity = { id: eid(m.id), type, place: { on: 'tile', map: m.id, x, y }, ...extra }
+-  m.entities.push(e)
+-  return e
+-}
+-
+-/** One crop per field, at mixed stages, with a few rows left bare. */
+-function sowField(m: GenMap, fx: number, fy: number, fw: number, fh: number, skip: [number, number]) {
+-  const plant = rng.pick(['wheat', 'wheat', 'wheat', 'herb', 'berry'])
+-  for (let y = fy; y < fy + fh; y++)
+-    for (let x = fx; x < fx + fw; x++) {
+-      if (x === skip[0] && y === skip[1]) continue
+-      const stage = rng.pick(['sprout', 'young', 'young', 'ripe', 'ripe', 'bare'])
+-      if (stage !== 'bare') addFixture(m, `fixture/crop/${plant}/${stage}`, x, y)
+-    }
+-}
+-
+-function fillContainer(m: GenMap, c: Entity, ctx: Context, n: number) {
+-  for (let i = 0; i < n; i++) {
+-    const it = makeItem(rng, pickForm(rng, ctx))
+-    m.entities.push({ id: eid(m.id), ...it, place: { on: 'inside', holder: c.id } })
+-  }
+-}
+-
+-function dropItem(m: GenMap, ctx: Context, x: number, y: number) {
+-  const it = makeItem(rng, pickForm(rng, ctx))
+-  m.entities.push({ id: eid(m.id), ...it, place: { on: 'tile', map: m.id, x, y } })
+-}
+-
+-// ------------------------------------------------------------------ exits & links
+-
+-function planExit(m: GenMap, side: Side, len = 3): Exit {
+-  const along = side === 'N' || side === 'S' ? m.grid.w : m.grid.h
+-  const at = Math.floor(along / 2) - 1 + rng.int(-3, 3)
+-  const e: Exit = { side, at, len }
+-  m.exits[side] = e
+-  return e
+-}
+-
+-function link(a: GenMap, sa: Side, b: GenMap, sb: Side) {
+-  const ea = a.exits[sa]!
+-  const eb = b.exits[sb]!
+-  const n = Math.min(ea.len, eb.len)
+-  const ca = a.grid.exitCells(ea)
+-  const cb = b.grid.exitCells(eb)
+-  for (let i = 0; i < n; i++) {
+-    const [tx, ty] = b.grid.inward(eb, i)
+-    a.portals.push({ x: ca[i][0], y: ca[i][1], to: b.id, tx, ty, label: b.name })
+-    const [ux, uy] = a.grid.inward(ea, i)
+-    b.portals.push({ x: cb[i][0], y: cb[i][1], to: a.id, tx: ux, ty: uy, label: a.name })
+-  }
+-}
+-
+-function linkStairs(a: GenMap, ax: number, ay: number, b: GenMap, bx: number, by: number) {
+-  const arrive = (m: GenMap, x: number, y: number): [number, number] => {
+-    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (walkableChar(m.grid.get(x + dx, y + dy))) return [x + dx, y + dy]
+-    return [x, y + 1]
+-  }
+-  const [bx2, by2] = arrive(b, bx, by)
+-  const [ax2, ay2] = arrive(a, ax, ay)
+-  a.portals.push({ x: ax, y: ay, to: b.id, tx: bx2, ty: by2, label: b.name })
+-  b.portals.push({ x: bx, y: by, to: a.id, tx: ax2, ty: ay2, label: a.name })
+-}
+-
+-// ------------------------------------------------------------------ towns
+-
+-const HUB_SPECIAL = ['inn', 'shop', 'smithy', 'temple', 'library', 'barracks', 'shop', 'inn']
+-const VILLAGE_SPECIAL = ['inn', 'shop']
+-
+-function genTown(id: string, name: Text, region: Region, kind: 'hub' | 'village', sides: Side[]): GenMap {
+-  const hub = kind === 'hub'
+-  const [W, H] = hub ? [96, 72] : [60, 44]
+-  const b = region.biome
+-  const m = newMap(id, name, region.id, kind, W, H, b.ground)
+-  const g = m.grid
+-  const seed = rng.int(1, 1e9)
+-  for (let y = 0; y < H; y++)
+-    for (let x = 0; x < W; x++) {
+-      const n = noise2(seed, x, y, 7)
+-      if (n > 0.72) g.set(x, y, b.alt)
+-      else if (n < 0.14) g.set(x, y, b.accent)
+-    }
+-  g.border(b.tree, 2)
+-  const cx = Math.floor(W / 2)
+-  const cy = Math.floor(H / 2)
+-  const road = hub ? '#' : b.road
+-  // plaza
+-  const pw = hub ? 14 : 8
+-  const ph = hub ? 10 : 6
+-  g.rect(cx - pw / 2, cy - ph / 2, pw, ph, road)
+-  // exits + roads to the plaza
+-  for (const s of sides) {
+-    const e = planExit(m, s, 3)
+-    const { sx, sy } = g.openExit(e, road, cx, cy)
+-    g.road(sx, sy, cx, cy, road, hub ? 3 : 2, rng)
+-  }
+-  // ring street in hubs
+-  if (hub) g.frame(cx - 30, cy - 22, 60, 44, road)
+-  // buildings
+-  const specials = [...(hub ? HUB_SPECIAL : VILLAGE_SPECIAL)]
+-  const target = hub ? 36 : 16
+-  const isGround = (c: string) => c === b.ground || c === b.alt || c === b.accent
+-  for (let tries = 0; tries < 6000 && m.buildings.length < target; tries++) {
+-    const w = rng.int(5, specials.length ? 9 : 7)
+-    const h = rng.int(4, 5)
+-    const x = rng.int(3, W - w - 3)
+-    const y = rng.int(3, H - h - 4)
+-    let ok = true
+-    for (let j = y - 1; j <= y + h + 1 && ok; j++) for (let i = x - 1; i <= x + w; i++) if (!isGround(g.get(i, j))) ok = false
+-    if (!ok) continue
+-    // the door's street tile must be within reach of a road
+-    const dx = x + Math.floor(w / 2)
+-    const dy = y + h - 1
+-    let near: [number, number] | undefined
+-    for (let r = 1; r < 10 && !near; r++)
+-      for (const [ox, oy] of [[0, r], [r, 0], [-r, 0], [0, -r]]) if (g.get(dx + ox, dy + 1 + oy) === road) near = [dx + ox, dy + 1 + oy]
+-    if (!near) continue
+-    g.rect(x, y, w, h - 2, 'r')
+-    g.rect(x, y + h - 2, w, 2, b.wall)
+-    g.set(dx, dy, 'D')
+-    g.road(dx, dy + 1, near[0], near[1], hub ? '#' : b.road, 1, undefined, (c) => isGround(c) || c === road)
+-    const kind2 = specials.length ? specials.shift()! : 'house'
+-    m.buildings.push({ x, y, w, h, door: [dx, dy], kind: kind2 })
+-  }
+-  // decor
+-  const decor = hub ? 70 : 30
+-  for (let i = 0; i < decor; i++) {
+-    const p = randomFree(m, (x, y) => isGround(g.get(x, y)) && !nearDoor(m, x, y))
+-    if (!p) continue
+-    const r = rng.next()
+-    if (r < 0.45) g.set(p[0], p[1], rng.chance(0.7) ? b.tree : 'b')
+-    else if (r < 0.6) addFixture(m, 'fixture/container/barrel', p[0], p[1])
+-    else if (r < 0.7) fillContainerAt(m, 'fixture/container/crate', p, 'home', rng.int(1, 3))
+-    else if (r < 0.78) addFixture(m, 'fixture/nature/logpile', p[0], p[1])
+-    else if (r < 0.85) addFixture(m, 'fixture/furniture/bench', p[0], p[1])
+-    else g.set(p[0], p[1], b.accent)
+-  }
+-  // plaza centrepiece and stalls
+-  addFixture(m, hub ? 'fixture/water/fountain' : 'fixture/water/well', cx, cy)
+-  if (hub) {
+-    for (let i = 0; i < 8; i++) {
+-      const sx = cx - pw / 2 + 1 + (i % 4) * 3
+-      const sy = i < 4 ? cy - ph / 2 + 1 : cy + ph / 2 - 2
+-      const stall = addFixture(m, 'fixture/furniture/stall', sx, sy)
+-      stall.contents = []
+-      m.spots.stall = [...(m.spots.stall ?? []), [sx, sy + (i < 4 ? 1 : -1)]]
+-    }
+-    // lamp posts along the ring street
+-    for (let i = 0; i < 24; i++) {
+-      const p = randomFree(m, (x, y) => isGround(g.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => g.get(x + a, y + c) === road))
+-      if (p) addFixture(m, 'fixture/light/lamppost', p[0], p[1], { statuses: { lit: -1 } })
+-    }
+-    addFixture(m, 'fixture/dummy', cx + 9, cy + 7)
+-    addFixture(m, 'fixture/dummy', cx + 11, cy + 7)
+-  } else {
+-    // up to three fields with fences and haystacks, wherever they fit
+-    for (let tries = 0, fields = 0; tries < 60 && fields < 3; tries++) {
+-      const fw = rng.int(6, 10)
+-      const fh = rng.int(4, 6)
+-      const fx = rng.int(4, W - fw - 4)
+-      const fy = rng.int(4, H - fh - 4)
+-      let ok = true
+-      for (let j = fy - 1; j <= fy + fh && ok; j++) for (let i = fx - 1; i <= fx + fw && ok; i++) if (!isGround(g.get(i, j)) || occupied(m, i, j)) ok = false
+-      if (!ok) continue
+-      fields++
+-      g.rect(fx, fy, fw, fh, 'm')
+-      for (let i = fx - 1; i <= fx + fw; i++) addFixture(m, 'fixture/fence', i, fy - 1)
+-      addFixture(m, 'fixture/nature/haystack', fx + fw - 1, fy + fh - 1)
+-      sowField(m, fx, fy, fw, fh, [fx + fw - 1, fy + fh - 1])
+-      m.spots.field = [...(m.spots.field ?? []), [fx + 1, fy + 1], [fx + fw - 2, fy + 1]]
+-    }
+-  }
+-  // signs at the exits
+-  for (const s of sides) {
+-    const e = m.exits[s]!
+-    const [ix, iy] = g.inward(e, 0)
+-    const sx = s === 'N' || s === 'S' ? ix - 1 : ix + (s === 'W' ? 2 : -2)
+-    const sy = s === 'N' || s === 'S' ? iy + (s === 'N' ? 2 : -2) : iy - 1
+-    if (freeTile(m, sx, sy) && isGround(g.get(sx, sy))) addFixture(m, 'fixture/sign', sx, sy, { props: { text: `${nameOf(name)} — ${s}` } })
+-  }
+-  m.spots.plaza = []
+-  for (let j = cy - ph / 2; j < cy + ph / 2; j++) for (let i = cx - pw / 2; i < cx + pw / 2; i++) if (freeTile(m, i, j)) m.spots.plaza.push([i, j])
+-  m.spots.gate = sides.map((s) => g.inward(m.exits[s]!, 1))
+-  m.spots.ground = []
+-  for (let k = 0; k < (hub ? 160 : 60); k++) {
+-    const p = randomFree(m, (x, y) => isGround(g.get(x, y)) && !nearDoor(m, x, y))
+-    if (p) m.spots.ground.push(p)
+-  }
+-  m.spots.street = []
+-  for (let k = 0; k < 60; k++) {
+-    const p = randomFree(m, (x, y) => g.get(x, y) === road && !nearDoor(m, x, y))
+-    if (p) m.spots.street.push(p)
+-  }
+-  // interiors
+-  for (const bld of m.buildings) bld.interior = genInterior(m, bld, region)
+-  return m
+-}
+-
+-function nearDoor(m: GenMap, x: number, y: number) {
+-  return m.buildings.some((b) => Math.abs(b.door[0] - x) <= 1 && y >= b.door[1] && y <= b.door[1] + 2)
+-}
+-
+-function fillContainerAt(m: GenMap, type: string, p: [number, number], ctx: Context, n: number, extra: Partial<Entity> = {}) {
+-  const c = addFixture(m, type, p[0], p[1], extra)
+-  fillContainer(m, c, ctx, n)
+-  return c
+-}
+-
+-const nameOf = (t: Text) => (typeof t === 'string' ? t : t.en)
+-
+-// ------------------------------------------------------------------ interiors
+-
+-const INTERIOR: Record<string, { w: number; h: number; floor: string; name: [string, string] }> = {
+-  house: { w: 12, h: 9, floor: 'f', name: ['House', '民居'] },
+-  inn: { w: 18, h: 12, floor: 'f', name: ['Inn', '旅店'] },
+-  shop: { w: 14, h: 10, floor: 'f', name: ['General Store', '杂货铺'] },
+-  smithy: { w: 14, h: 10, floor: 'F', name: ['Smithy', '铁匠铺'] },
+-  temple: { w: 16, h: 12, floor: 'F', name: ['Temple', '神殿'] },
+-  library: { w: 16, h: 12, floor: 'c', name: ['Library', '书院'] },
+-  barracks: { w: 18, h: 10, floor: 'F', name: ['Barracks', '兵营'] },
+-}
+-
+-function genInterior(town: GenMap, bld: Building, region: Region): GenMap {
+-  const spec = INTERIOR[bld.kind]
+-  const id = `${town.id}.${bld.kind}${town.buildings.indexOf(bld)}`
+-  const nm = L(`${nameOf(town.name)} ${spec.name[0]}`, `${typeof town.name === 'string' ? town.name : town.name.zh}·${spec.name[1]}`)
+-  const m = newMap(id, nm, region.id, 'interior', spec.w, spec.h, spec.floor)
+-  m.settlement = town.id
+-  const g = m.grid
+-  const wall = bld.kind === 'house' || bld.kind === 'inn' ? 'H' : 'X'
+-  g.border(wall)
+-  g.rect(0, 0, spec.w, 2, wall)
+-  const dx = Math.floor(spec.w / 2)
+-  g.set(dx, spec.h - 1, 'D')
+-  if (bld.kind === 'temple' || bld.kind === 'library') g.rect(dx - 1, 2, 3, spec.h - 3, 'c')
+-  // portals: town door <-> interior door
+-  town.portals.push({ x: bld.door[0], y: bld.door[1], to: id, tx: dx, ty: spec.h - 2, label: nm })
+-  m.portals.push({ x: dx, y: spec.h - 1, to: town.id, tx: bld.door[0], ty: bld.door[1] + 1, label: town.name })
+-  const put = (type: string, x: number, y: number, extra: Partial<Entity> = {}) => (freeTile(m, x, y) && !(x === dx && y >= spec.h - 3) ? addFixture(m, type, x, y, extra) : undefined)
+-  const shelfRow = (type: string, ctx: Context, n: [number, number], every = 2) => {
+-    for (let x = 1; x < spec.w - 1; x += every) {
+-      if (Math.abs(x - dx) <= 1) continue
+-      const c = put(type, x, 2)
+-      if (c) fillContainer(m, c, ctx, rng.int(n[0], n[1]))
+-    }
+-  }
+-  m.spots.bed = []
+-  m.spots.work = []
+-  switch (bld.kind) {
+-    case 'house': {
+-      shelfRow(rng.pick(['fixture/container/wardrobe', 'fixture/container/shelf']), 'home', [5, 10], 3)
+-      const c = put('fixture/container/chest', spec.w - 2, 3, rng.chance(0.2) ? { tags: ['locked'] } : {})
+-      if (c) fillContainer(m, c, 'home', rng.int(5, 11))
+-      put('fixture/light/fireplace', 1, 3, rng.chance(0.5) ? { statuses: { lit: -1 } } : {})
+-      put('fixture/furniture/table', dx - 2, 5)
+-      put('fixture/furniture/chair', dx - 3, 5)
+-      put('fixture/furniture/chair', dx - 1, 5)
+-      for (const [x, y] of [[1, 5], [1, 6], [spec.w - 2, 5], [spec.w - 2, 6]] as [number, number][]) {
+-        if (put('fixture/furniture/bed', x, y)) m.spots.bed.push([x, y])
+-      }
+-      const bar = put('fixture/container/barrel', spec.w - 3, 3)
+-      if (bar) fillContainer(m, bar, 'home', rng.int(3, 7))
+-      break
+-    }
+-    case 'inn': {
+-      put('fixture/furniture/counter', 3, 3)
+-      put('fixture/furniture/counter', 4, 3)
+-      put('fixture/furniture/counter', 5, 3)
+-      m.spots.work.push([4, 4])
+-      shelfRow('fixture/container/barrel', 'inn', [4, 9], 2)
+-      put('fixture/light/fireplace', spec.w - 2, 3, { statuses: { lit: -1 } })
+-      for (let t = 0; t < 4; t++) {
+-        const tx = 3 + (t % 2) * 6
+-        const ty = 5 + Math.floor(t / 2) * 3
+-        put('fixture/furniture/table', tx, ty)
+-        put('fixture/furniture/chair', tx - 1, ty)
+-        put('fixture/furniture/chair', tx + 1, ty)
+-      }
+-      for (let y = 4; y < spec.h - 2; y++) if (put('fixture/furniture/bed', spec.w - 2, y)) m.spots.bed.push([spec.w - 2, y])
+-      break
+-    }
+-    case 'shop': {
+-      shelfRow('fixture/container/shelf', 'shop', [12, 20], 2)
+-      for (let x = 3; x < spec.w - 3; x++) if (Math.abs(x - dx) > 1) put('fixture/furniture/counter', x, 5)
+-      m.spots.work.push([dx + 3, 4], [dx - 3, 4])
+-      for (let y = 6; y < spec.h - 2; y += 2) {
+-        const c = put('fixture/container/crate', 1, y)
+-        if (c) fillContainer(m, c, 'shop', rng.int(4, 9))
+-      }
+-      break
+-    }
+-    case 'smithy': {
+-      put('fixture/craft/forge', 2, 3, { statuses: { lit: -1 } })
+-      put('fixture/craft/anvil', 4, 4)
+-      put('fixture/water/trough', 2, 5)
+-      m.spots.work.push([5, 4], [3, 4])
+-      shelfRow('fixture/container/shelf', 'smithy', [6, 12], 3)
+-      for (let y = 4; y < spec.h - 2; y += 2) {
+-        const c = put('fixture/container/crate', spec.w - 2, y)
+-        if (c) fillContainer(m, c, 'smithy', rng.int(3, 8))
+-      }
+-      break
+-    }
+-    case 'temple': {
+-      put('fixture/sacred/altar', dx, 3)
+-      put('fixture/sacred/statue', dx - 3, 2)
+-      put('fixture/sacred/statue', dx + 3, 2)
+-      put('fixture/light/candles', dx - 2, 3, { statuses: { lit: -1 } })
+-      put('fixture/light/candles', dx + 2, 3, { statuses: { lit: -1 } })
+-      m.spots.work.push([dx, 4])
+-      for (let y = 6; y < spec.h - 2; y += 2) for (const x of [dx - 4, dx - 3, dx + 3, dx + 4]) put('fixture/furniture/bench', x, y)
+-      const c = put('fixture/container/chest', 1, 3)
+-      if (c) fillContainer(m, c, 'temple', rng.int(5, 10))
+-      break
+-    }
+-    case 'library': {
+-      shelfRow('fixture/container/bookshelf', 'library', [10, 20], 1)
+-      for (let y = 5; y < spec.h - 3; y += 3) {
+-        for (const x of [3, spec.w - 4]) {
+-          put('fixture/furniture/table', x, y)
+-          put('fixture/furniture/chair', x, y + 1)
+-          put('fixture/light/candles', x + 1, y, { statuses: { lit: -1 } })
+-        }
+-      }
+-      m.spots.work.push([dx, 4], [3, 7], [spec.w - 4, 7])
+-      break
+-    }
+-    case 'barracks': {
+-      for (let x = 1; x < spec.w - 1; x++) if (Math.abs(x - dx) > 1 && put('fixture/furniture/bed', x, 3)) m.spots.bed.push([x, 3])
+-      for (let x = 1; x < spec.w - 1; x++) if (Math.abs(x - dx) > 1 && x % 2 === 0 && put('fixture/furniture/bed', x, 5)) m.spots.bed.push([x, 5])
+-      const rack = put('fixture/container/shelf', 1, 7)
+-      if (rack) fillContainer(m, rack, 'smithy', rng.int(6, 10))
+-      put('fixture/furniture/table', spec.w - 4, 7)
+-      m.spots.work.push([spec.w - 5, 7])
+-      break
+-    }
+-  }
+-  const floor: [number, number][] = []
+-  // keep the doorway lane clear: nobody idles in front of the door
+-  for (let y = 2; y < spec.h - 1; y++) for (let x = 1; x < spec.w - 1; x++) if (freeTile(m, x, y) && !(Math.abs(x - dx) <= 1 && y >= spec.h - 3)) floor.push([x, y])
+-  m.spots.floor = floor
+-  if (!m.spots.bed.length) m.spots.bed = floor.slice(0, 4)
+-  if (!m.spots.work.length) m.spots.work = floor.slice(0, 3)
+-  return m
+-}
+-
+-// ------------------------------------------------------------------ wilds
+-
+-function genWild(id: string, name: Text, region: Region, sides: Side[], withStairs: boolean): GenMap & { stairs?: [number, number] } {
+-  const [W, H] = [64, 48]
+-  const b = region.biome
+-  const m: GenMap & { stairs?: [number, number] } = newMap(id, name, region.id, 'wild', W, H, b.ground)
+-  const g = m.grid
+-  const s1 = rng.int(1, 1e9)
+-  const s2 = rng.int(1, 1e9)
+-  for (let y = 0; y < H; y++)
+-    for (let x = 0; x < W; x++) {
+-      const n = noise2(s1, x, y, 9)
+-      const t = noise2(s2, x, y, 5)
+-      if (n > 0.68) g.set(x, y, b.tree)
+-      else if (n > 0.62) g.set(x, y, 'b')
+-      else if (t > 0.7) g.set(x, y, b.alt)
+-      else if (t < 0.18) g.set(x, y, b.accent)
+-    }
+-  // ponds (or lava pools in the waste)
+-  for (let p = 0; p < rng.int(1, 3); p++) {
+-    const px = rng.int(8, W - 12)
+-    const py = rng.int(8, H - 12)
+-    const r = rng.int(2, 4)
+-    for (let y = -r - 1; y <= r + 1; y++)
+-      for (let x = -r - 2; x <= r + 2; x++) {
+-        const d = (x * x) / ((r + 1.5) * (r + 1.5)) + (y * y) / (r * r)
+-        if (d < 1) g.set(px + x, py + y, d < 0.35 && b.water === '~' ? 'W' : b.water)
+-      }
+-    if (region.id === 'frostfang' && rng.chance(0.6)) {
+-      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (g.get(px + x, py + y) === '~' && rng.chance(0.5)) g.set(px + x, py + y, 'i')
+-    }
+-  }
+-  // coast: sea on one side
+-  if (region.id === 'tidewatch') {
+-    for (let y = 0; y < H; y++) {
+-      const edge = W - 14 + Math.round(3 * Math.sin(y / 5))
+-      for (let x = edge; x < W; x++) g.set(x, y, x > edge + 4 ? 'W' : x > edge ? '~' : 's')
+-      for (let x = edge - 3; x < edge; x++) g.set(x, y, 's')
+-    }
+-  }
+-  // rocks
+-  for (let i = 0; i < 25; i++) g.set(rng.int(2, W - 3), rng.int(2, H - 3), 'R')
+-  g.border(b.tree, 2)
+-  const cx = Math.floor(W / 2)
+-  const cy = Math.floor(H / 2)
+-  for (const s of sides) {
+-    const e = planExit(m, s, 3)
+-    const { sx, sy } = g.openExit(e, b.road, cx, cy)
+-    g.road(sx, sy, cx, cy, b.road, 2, rng)
+-  }
+-  if (region.id === 'ringed') {
+-    // ruined colonnades
+-    for (let k = 0; k < 10; k++) {
+-      const rx = rng.int(4, W - 12)
+-      const ry = rng.int(4, H - 10)
+-      g.rect(rx, ry, rng.int(4, 8), rng.int(3, 6), '#')
+-      for (let i = 0; i < 6; i++) g.set(rx + rng.int(0, 7), ry + rng.int(0, 5), 'X')
+-    }
+-    addFixture(m, 'fixture/sacred/seal_stone', cx + 3, cy + 3)
+-  }
+-  if (withStairs) {
+-    let sx = cx + rng.int(-14, 14)
+-    let sy = cy + rng.int(-10, 10)
+-    sx = Math.max(4, Math.min(W - 5, sx))
+-    sy = Math.max(4, Math.min(H - 5, sy))
+-    g.rect(sx - 2, sy - 2, 5, 3, 'R')
+-    g.set(sx, sy, '>')
+-    g.set(sx, sy + 1, b.road)
+-    g.road(sx, sy + 1, cx, cy, b.road, 1, rng)
+-    m.stairs = [sx, sy]
+-  }
+-  // a camp
+-  const camp = randomFree(m, (x, y) => walkableChar(g.get(x, y)) && g.get(x, y) !== b.road)
+-  if (camp) {
+-    addFixture(m, 'fixture/light/campfire', camp[0], camp[1])
+-    const s = randomFree(m, (x, y) => Math.abs(x - camp[0]) + Math.abs(y - camp[1]) <= 3)
+-    if (s) fillContainerAt(m, 'fixture/container/sack', s, 'wild', rng.int(2, 4))
+-    const l = randomFree(m, (x, y) => Math.abs(x - camp[0]) + Math.abs(y - camp[1]) <= 3)
+-    if (l) addFixture(m, 'fixture/nature/logpile', l[0], l[1])
+-  }
+-  for (let i = 0; i < 8; i++) {
+-    const p = randomFree(m)
+-    if (!p) continue
+-    const t = rng.pick(['fixture/nature/boulder', 'fixture/nature/mushroom_ring', 'fixture/nature/beehive', 'fixture/nature/haystack', 'fixture/container/pot'])
+-    if (t === 'fixture/container/pot') fillContainerAt(m, t, p, 'wild', rng.int(1, 3))
+-    else addFixture(m, t, p[0], p[1])
+-  }
+-  for (let i = 0; i < 90; i++) {
+-    const p = randomFree(m)
+-    if (p) dropItem(m, 'wild', p[0], p[1])
+-  }
+-  m.spots.field = []
+-  for (let k = 0; k < 40; k++) {
+-    const p = randomFree(m)
+-    if (p) m.spots.field.push(p)
+-  }
+-  populateCreatures(m, region.wildCreatures, rng.int(18, 26))
+-  return m
+-}
+-
+-// ------------------------------------------------------------------ dungeons
+-
+-function genDungeon(id: string, name: Text, region: Region, floor: number): GenMap & { up: [number, number]; down?: [number, number] } {
+-  const [W, H] = [48, 36]
+-  const stone = region.id === 'frostfang' || region.id === 'ringed' || region.id === 'crownlands'
+-  const floorC = stone ? 'F' : 'o'
+-  const wallC = 'O' // dark cave walls read clearly against any floor
+-  const m = newMap(id, name, region.id, 'dungeon', W, H, wallC) as GenMap & { up: [number, number]; down?: [number, number] }
+-  const g = m.grid
+-  const rooms: [number, number, number, number][] = []
+-  for (let t = 0; t < 300 && rooms.length < 9; t++) {
+-    const w = rng.int(5, 10)
+-    const h = rng.int(4, 8)
+-    const x = rng.int(2, W - w - 2)
+-    const y = rng.int(2, H - h - 2)
+-    if (rooms.some(([a, b, c, d]) => x < a + c + 2 && x + w + 2 > a && y < b + d + 2 && y + h + 2 > b)) continue
+-    rooms.push([x, y, w, h])
+-    g.rect(x, y, w, h, floorC)
+-  }
+-  rooms.sort((a, b) => a[0] - b[0])
+-  for (let i = 1; i < rooms.length; i++) {
+-    const [ax, ay, aw, ah] = rooms[i - 1]
+-    const [bx, by, bw, bh] = rooms[i]
+-    g.road(ax + (aw >> 1), ay + (ah >> 1), bx + (bw >> 1), by + (bh >> 1), floorC, 2, rng)
+-  }
+-  const [fx, fy, fw] = rooms[0]
+-  m.up = [fx + (fw >> 1), fy]
+-  g.set(m.up[0], m.up[1], '<')
+-  if (floor === 1) {
+-    const [lx, ly, lw, lh] = rooms[rooms.length - 1]
+-    m.down = [lx + (lw >> 1), ly + lh - 1]
+-    g.set(m.down[0], m.down[1], '>')
+-  }
+-  if (region.id === 'ashen') for (let i = 0; i < 3; i++) {
+-    const [rx, ry, rw, rh] = rng.pick(rooms.slice(1))
+-    g.rect(rx + 1, ry + 1, Math.max(1, rw - 4), Math.max(1, rh - 4), 'L')
+-  }
+-  if (region.id === 'tidewatch') for (let i = 0; i < 3; i++) {
+-    const [rx, ry, rw, rh] = rng.pick(rooms.slice(1))
+-    g.rect(rx + 1, ry + 1, Math.max(1, rw - 4), Math.max(1, rh - 4), '~')
+-  }
+-  for (const [rx, ry, rw, rh] of rooms.slice(1)) {
+-    const inRoom = (x: number, y: number) => x >= rx && x < rx + rw && y >= ry && y < ry + rh
+-    const c = randomFree(m, inRoom)
+-    if (c) fillContainerAt(m, 'fixture/container/chest', c, 'dungeon', rng.int(2, 6), rng.chance(0.4) ? { tags: ['locked'] } : {})
+-    for (let k = 0; k < rng.int(1, 3); k++) {
+-      const p = randomFree(m, inRoom)
+-      if (p) fillContainerAt(m, rng.pick(['fixture/container/pot', 'fixture/container/crate', 'fixture/container/barrel']), p, 'dungeon', rng.int(0, 3))
+-    }
+-    const br = randomFree(m, inRoom)
+-    if (br && rng.chance(0.5)) addFixture(m, 'fixture/light/brazier', br[0], br[1], rng.chance(0.6) ? { statuses: { lit: -1 } } : {})
+-    for (let k = 0; k < rng.int(2, 5); k++) {
+-      const p = randomFree(m, inRoom)
+-      if (p) dropItem(m, 'dungeon', p[0], p[1])
+-    }
+-  }
+-  populateCreatures(m, region.dungeonCreatures, rng.int(20, 28))
+-  return m
+-}
+-
+-// ------------------------------------------------------------------ creatures
+-
+-const RANGED = new Set(['imp/fire_imp', 'wisp/storm_wisp', 'undead/ghost'])
+-const PASSIVE = new Set(['slime/green_slime', 'slime/water_slime', 'crab'])
+-const LOOT: Record<string, string[]> = {
+-  beast: ['item/food/meat/raw', 'item/material/leather', 'item/material/bone'],
+-  undead: ['item/material/bone', 'item/misc/skull', 'item/valuable/coin_pouch'],
+-  golem: ['item/material/stone', 'item/material/iron_ore', 'item/gem'],
+-  slime: ['item/material/herb', 'item/food/berries'],
+-  imp: ['item/material/coal', 'item/material/fireweed'],
+-  wisp: ['item/gem', 'item/material/feather'],
+-  crab: ['item/food/fish/raw', 'item/material/salt'],
+-}
+-
+-function populateCreatures(m: GenMap, kinds: string[], n: number) {
+-  for (let i = 0; i < n; i++) {
+-    const p = randomFree(m, (x, y) => !m.portals.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) < 6) && !Object.values(m.exits).some((e) => e && m.grid.exitCells(e).some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < 8)))
+-    if (!p) continue
+-    const k = rng.pick(kinds)
+-    const type = `actor/creature/${k}`
+-    const ai: AiData = {
+-      behaviour: RANGED.has(k) ? 'ranged' : 'melee',
+-      temper: PASSIVE.has(k) ? 'wary' : 'aggressive',
+-      sight: RANGED.has(k) ? 7 : 6,
+-      home: { map: m.id, x: p[0], y: p[1] },
+-    }
+-    const c: Entity = { id: eid(m.id), type, place: { on: 'tile', map: m.id, x: p[0], y: p[1] }, ai, facing: 'down' }
+-    m.entities.push(c)
+-    const loot = LOOT[k.split('/')[0]] ?? []
+-    if (loot.length && rng.chance(0.7)) {
+-      const form = FORM_BY_ID[rng.pick(loot)]
+-      if (form) m.entities.push({ id: eid(m.id), ...makeItem(rng, form), place: { on: 'inside', holder: c.id } })
+-    }
+-  }
+-}
+-
+-// ------------------------------------------------------------------ people
+-
+-interface Settlement {
+-  town: GenMap
+-  region: Region
+-  wilds: GenMap[]
+-}
+-
+-const npcs: (Entity & { _items?: Entity[] })[] = []
+-
+-function look(): Appearance {
+-  return { skin: rng.int(0, 7), hair: rng.int(0, 11), hairStyle: rng.int(0, 7), top: rng.int(0, 19), bottom: rng.int(0, 19) }
+-}
+-
+-function spotIn(m: GenMap, key: string): [number, number] {
+-  const list = m.spots[key]?.length ? m.spots[key] : m.spots.floor?.length ? m.spots.floor : m.spots.plaza?.length ? m.spots.plaza : m.spots.field
+-  return list ? rng.pick(list) : [Math.floor(m.grid.w / 2), Math.floor(m.grid.h / 2)]
+-}
+-
+-const at = (m: GenMap, key: string) => {
+-  const [x, y] = spotIn(m, key)
+-  return { map: m.id, x, y }
+-}
+-
+-function makeNpc(role: string, home: Pos, schedule: ScheduleEntry[], region: Region, settlementId: string): Entity {
+-  const id = `npc.${(npcs.length + 1).toString(36)}`
+-  const items: Entity[] = []
+-  for (let i = 0; i < rng.int(2, 5); i++) items.push({ id: `${id}~${i}`, ...makeItem(rng, pickForm(rng, 'npc')), place: { on: 'inside', holder: id } })
+-  const first = schedule.find((s) => s.from <= 8 && s.to > 8) ?? schedule[0]
+-  const e: Entity & { _items?: Entity[] } = {
+-    id,
+-    type: `actor/person/${role}`,
+-    name: personName(rng),
+-    place: { on: 'tile', map: first.map, x: first.x, y: first.y },
+-    facing: 'down',
+-    npc: { role, home, schedule, appearance: look(), lines: linesFor(role, rng, region.lore), faction: settlementId },
+-    _items: items,
+-  }
+-  npcs.push(e)
+-  return e
+-}
+-
+-function day(home: Pos, morning: Pos, work: Pos, lunch: Pos, evening: Pos): ScheduleEntry[] {
+-  const s = (from: number, to: number, p: Pos, activity: string): ScheduleEntry => ({ from, to, map: p.map, x: p.x, y: p.y, activity })
+-  return [s(22, 6, home, 'sleep'), s(6, 8, morning, 'morning'), s(8, 12, work, 'work'), s(12, 13, lunch, 'lunch'), s(13, 18, work, 'work'), s(18, 22, evening, 'leisure')]
+-}
+-
+-const HUB_ROLES = ['villager', 'villager', 'merchant', 'noble', 'child', 'child', 'scholar', 'bard', 'beggar', 'soldier', 'guard', 'mage', 'herbalist', 'hunter', 'miner', 'traveler']
+-const VILLAGE_ROLES = ['farmer', 'farmer', 'farmer', 'villager', 'child', 'child', 'herbalist', 'hunter', 'fisher', 'miner']
+-
+-function populateSettlement(s: Settlement) {
+-  const { town, region } = s
+-  const hub = town.kind === 'hub'
+-  const by = (k: string) => town.buildings.filter((b) => b.kind === k).map((b) => b.interior!)
+-  const inns = by('inn')
+-  const shops = by('shop')
+-  const outdoorWork = (role: string): Pos => {
+-    switch (role) {
+-      case 'farmer':
+-        return town.spots.field?.length ? at(town, 'field') : at(rng.pick(s.wilds), 'field')
+-      case 'hunter':
+-      case 'miner':
+-      case 'herbalist':
+-        return at(rng.pick(s.wilds), 'field')
+-      case 'guard':
+-      case 'soldier':
+-        return at(town, 'gate')
+-      case 'merchant':
+-        return town.spots.stall?.length ? at(town, 'stall') : at(shops.length ? rng.pick(shops) : town, 'work')
+-      case 'fisher':
+-      case 'sailor':
+-        return at(rng.pick(s.wilds), 'field')
+-      case 'scholar':
+-      case 'mage': {
+-        const lib = by('library')
+-        return lib.length ? at(rng.pick(lib), 'work') : at(town, 'plaza')
+-      }
+-      case 'child':
+-      case 'beggar':
+-      case 'bard':
+-        return at(town, 'plaza')
+-      default:
+-        return at(town, rng.pick(['street', 'street', 'ground', 'plaza']))
+-    }
+-  }
+-  const outside = (): Pos => at(town, rng.pick(['street', 'ground', 'ground', 'plaza']))
+-  const leisure = (home: Pos): Pos => {
+-    const r = rng.next()
+-    if (r < 0.45) return home
+-    if (r < 0.75 && inns.length) return at(rng.pick(inns), 'floor')
+-    return outside()
+-  }
+-  const lunch = (home: Pos): Pos => {
+-    const r = rng.next()
+-    if (r < 0.4 && inns.length) return at(rng.pick(inns), 'floor')
+-    if (r < 0.7) return home
+-    return outside()
+-  }
+-  // workers who live where they work
+-  for (const b of town.buildings) {
+-    const m = b.interior!
+-    const staff: Record<string, [string, number]> = { inn: ['innkeeper', 2], shop: ['merchant', 2], smithy: ['smith', 2], temple: ['priest', 3], library: ['scholar', 2], barracks: ['guard', 12] }
+-    const st = staff[b.kind]
+-    if (!st) continue
+-    for (let i = 0; i < st[1]; i++) {
+-      const home = at(m, 'bed')
+-      const work = st[0] === 'guard' && i % 2 ? at(town, 'gate') : at(m, 'work')
+-      makeNpc(st[0], home, day(home, at(m, 'floor'), work, at(m, 'floor'), rng.chance(0.5) ? leisure(home) : work), region, town.id)
+-    }
+-  }
+-  // residents
+-  for (const b of town.buildings.filter((b) => b.kind === 'house')) {
+-    const m = b.interior!
+-    const n = rng.int(hub ? 5 : 4, hub ? 7 : 6)
+-    for (let i = 0; i < n; i++) {
+-      const role = rng.pick(hub ? HUB_ROLES : VILLAGE_ROLES)
+-      const home = at(m, 'bed')
+-      const morning = rng.chance(0.7) ? at(m, 'floor') : outside()
+-      makeNpc(role, home, day(home, morning, outdoorWork(role), lunch(at(m, 'floor')), leisure(at(m, 'floor'))), region, town.id)
+-    }
+-  }
+-}
+-
+-function populateTravelers(region: Region, hub: GenMap, villages: GenMap[], wilds: GenMap[], n: number) {
+-  const inns = hub.buildings.filter((b) => b.kind === 'inn').map((b) => b.interior!)
+-  for (let i = 0; i < n; i++) {
+-    const home = at(rng.pick(inns), 'floor')
+-    const v = rng.pick(villages)
+-    const w = rng.pick(wilds)
+-    const s = (from: number, to: number, p: Pos, activity: string): ScheduleEntry => ({ from, to, map: p.map, x: p.x, y: p.y, activity })
+-    makeNpc(rng.pick(['traveler', 'traveler', 'merchant', 'bard', 'soldier', 'sailor']), home, [
+-      s(22, 7, home, 'sleep'),
+-      s(7, 10, at(hub, rng.pick(['street', 'ground', 'plaza'])), 'market'),
+-      s(10, 13, at(w, 'field'), 'travel'),
+-      s(13, 17, at(v, 'plaza'), 'visit'),
+-      s(17, 20, at(w, 'field'), 'travel'),
+-      s(20, 22, at(rng.pick(inns), 'floor'), 'evening'),
+-    ], region, hub.id)
+-  }
+-}
+-
+-// ------------------------------------------------------------------ the starting valley
+-
+-function genStart(): GenMap {
+-  const W = 46
+-  const H = 34
+-  const m = newMap('hearthvale', L('Hearthvale', '炉谷'), 'frostfang', 'village', W, H, '.')
+-  const g = m.grid
+-  const seed = 77
+-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (noise2(seed, x, y, 6) < 0.15) g.set(x, y, '*')
+-  g.border('T', 2)
+-  // dry field in the north-east (the fire lesson)
+-  g.rect(26, 3, 17, 10, ',')
+-  for (let x = 25; x <= 42; x++) addFixture(m, 'fixture/fence', x, 13)
+-  addFixture(m, 'fixture/nature/haystack', 30, 6)
+-  addFixture(m, 'fixture/nature/haystack', 36, 9)
+-  addFixture(m, 'fixture/nature/haystack', 40, 5)
+-  // pond in the south-east with a little bridge
+-  for (let y = 22; y <= 30; y++)
+-    for (let x = 28; x <= 42; x++) {
+-      const d = ((x - 35) * (x - 35)) / 49 + ((y - 26) * (y - 26)) / 16
+-      if (d < 1) g.set(x, y, d < 0.3 ? 'W' : '~')
+-    }
+-  // road west to Rimeholm, and village lanes
+-  const e = planExit(m, 'W', 3)
+-  e.at = 15
+-  g.openExit(e, '=', 20, 16)
+-  g.road(1, 16, 22, 16, '=', 2)
+-  g.road(22, 16, 22, 31, '=', 1)
+-  g.road(22, 16, 22, 4, '=', 1)
+-  // three houses
+-  const houses: [number, number, number, string][] = [
+-    [6, 5, 7, 'house'],
+-    [14, 5, 7, 'shop'],
+-    [6, 21, 8, 'house'],
+-  ]
+-  for (const [x, y, w, kind] of houses) {
+-    g.rect(x, y, w, 3, 'r')
+-    g.rect(x, y + 3, w, 2, 'H')
+-    const dx = x + Math.floor(w / 2)
+-    g.set(dx, y + 4, 'D')
+-    g.road(dx, y + 5, dx, 16, '=', 1)
+-    m.buildings.push({ x, y, w, h: 5, door: [dx, y + 4], kind })
+-  }
+-  const frost = REGIONS[0]
+-  for (const b of m.buildings) b.interior = genInterior(m, b, frost)
+-  // village square: well, campfire, training dummy, notice board
+-  addFixture(m, 'fixture/water/well', 18, 18)
+-  // a small plot beside the well, ready to sow
+-  g.rect(19, 18, 3, 2, 'm')
+-  addFixture(m, 'fixture/light/campfire', 25, 19)
+-  addFixture(m, 'fixture/nature/logpile', 26, 20)
+-  addFixture(m, 'fixture/dummy', 12, 18)
+-  addFixture(m, 'fixture/sign/noticeboard', 20, 14, { props: { text: 'Hearthvale notice: slimes in the south meadow. Keep fire away from the hay field. — Elder Maren' } })
+-  addFixture(m, 'fixture/sign', 4, 14, { props: { text: '← Rimeholm · Snowbridge' } })
+-  const chest = addFixture(m, 'fixture/container/chest', 15, 19, { tags: ['locked'] })
+-  for (const f of ['item/weapon/magic/wand', 'item/potion/healing', 'item/gem'])
+-    m.entities.push({ id: eid(m.id), ...makeItem(rng, FORM_BY_ID[f], { element: f.includes('wand') ? 'lightning' : null, material: f.includes('wand') ? 'crystal' : undefined }), place: { on: 'inside', holder: chest.id } })
+-  const crate = addFixture(m, 'fixture/container/crate', 27, 19)
+-  fillContainer(m, crate, 'home', 3)
+-  const barrel = addFixture(m, 'fixture/container/barrel', 17, 19)
+-  fillContainer(m, barrel, 'inn', 2)
+-  // a starter kit laid out around the square
+-  const kit: [string, number, number, Parameters<typeof makeItem>[2]?][] = [
+-    ['item/vessel/bucket/empty', 19, 20],
+-    ['item/vessel/bucket/water', 20, 20],
+-    ['item/light/torch', 23, 18],
+-    ['item/vessel/flask/oil', 24, 21],
+-    ['item/weapon/magic/wand', 21, 21, { element: 'fire', material: 'wood', quality: 'common' }],
+-    ['item/weapon/magic/wand', 22, 21, { element: 'ice', material: 'bone', quality: 'common' }],
+-    ['item/weapon/magic/staff', 23, 22, { element: 'wind', material: 'wood', quality: 'common' }],
+-    ['item/weapon/blade/sword', 13, 17, { material: 'iron', quality: 'common', element: null }],
+-    ['item/weapon/blade/axe', 24, 13, { material: 'iron', quality: 'common', element: null }],
+-    ['item/tool/pickaxe', 25, 13, { material: 'iron', quality: 'common' }],
+-    ['item/tool/smith_hammer', 23, 13, { material: 'iron', quality: 'common' }],
+-    ['item/tool/rope', 20, 22],
+-    ['item/food/fish/raw', 26, 18],
+-    ['item/food/apple', 19, 17],
+-    ['item/key', 10, 11, { material: 'iron', quality: 'common' }],
+-    ['item/vessel/flask/empty', 14, 12],
+-    ['item/tool/hoe', 18, 20, { material: 'iron', quality: 'common' }],
+-    ['item/tool/sickle', 18, 21, { material: 'iron', quality: 'common' }],
+-    ...Array.from({ length: 4 }, (): [string, number, number] => ['item/seed/wheat', 17, 21]),
+-  ]
+-  for (const [f, x, y, opts] of kit) m.entities.push({ id: eid(m.id), ...makeItem(rng, FORM_BY_ID[f], opts ?? {}), place: { on: 'tile', map: m.id, x, y } })
+-  m.entities.push({ id: 'start~bread', ...makeItem(rng, FORM_BY_ID['item/food/bread']), place: { on: 'inside', holder: 'player' } })
+-  // creatures in the south meadow and by the pond
+-  const slimes: [string, number, number, boolean][] = [
+-    ['slime/green_slime', 10, 28, false],
+-    ['slime/green_slime', 14, 30, false],
+-    ['slime/fire_slime', 17, 27, false],
+-    ['slime/spark_slime', 26, 29, false],
+-    ['slime/water_slime', 30, 21, false],
+-    ['slime/frost_slime', 42, 20, false],
+-    ['beast/boar', 38, 15, false],
+-  ]
+-  for (const [k, x, y, hostile] of slimes)
+-    m.entities.push({ id: eid(m.id), type: `actor/creature/${k}`, place: { on: 'tile', map: m.id, x, y }, facing: 'down', ai: { behaviour: 'melee', temper: hostile ? 'aggressive' : 'wary', sight: 5, home: { map: m.id, x, y } } })
+-  m.spots.plaza = [[17, 17], [19, 16], [21, 18], [24, 17], [16, 20], [20, 19]]
+-  m.spots.field = [[30, 11], [34, 11], [38, 11], [27, 8]]
+-  m.spots.street = [[22, 10], [22, 24], [12, 16], [8, 16]]
+-  return m
+-}
+-
+-// ------------------------------------------------------------------ assemble
+-
+-function main() {
+-  const start = genStart()
+-  const regionMaps: { hub: GenMap; wilds: GenMap[]; villages: GenMap[]; dungeons: GenMap[] }[] = []
+-  for (const [ri, region] of REGIONS.entries()) {
+-    const id = region.id
+-    const wildA = genWild(`${id}.wildA`, region.wilds[0], region, ['W', 'E'], false)
+-    const wildB = genWild(`${id}.wildB`, region.wilds[1], region, ['N', 'S'], false)
+-    const wildC = genWild(`${id}.wildC`, region.wilds[2], region, ['E', 'W'], true)
+-    const hub = genTown(`${id}.hub`, region.hub, region, 'hub', ['N', 'E', 'S', 'W'])
+-    const villageA = genTown(`${id}.villageA`, region.villages[0], region, 'village', ri === 0 ? ['W', 'E'] : ['W'])
+-    const villageB = genTown(`${id}.villageB`, region.villages[1], region, 'village', ['N'])
+-    const d1 = genDungeon(`${id}.dungeon1`, L(`${nameOf(region.dungeon)} I`, `${(region.dungeon as { zh: string }).zh}·上层`), region, 1)
+-    const d2 = genDungeon(`${id}.dungeon2`, L(`${nameOf(region.dungeon)} II`, `${(region.dungeon as { zh: string }).zh}·下层`), region, 2)
+-    link(hub, 'E', wildA, 'W')
+-    link(wildA, 'E', villageA, 'W')
+-    link(hub, 'S', wildB, 'N')
+-    link(wildB, 'S', villageB, 'N')
+-    link(hub, 'W', wildC, 'E')
+-    linkStairs(wildC, wildC.stairs![0], wildC.stairs![1], d1, d1.up[0], d1.up[1])
+-    linkStairs(d1, d1.down![0], d1.down![1], d2, d2.up[0], d2.up[1])
+-    if (ri === 0) link(villageA, 'E', start, 'W')
+-    regionMaps.push({ hub, wilds: [wildA, wildB, wildC], villages: [villageA, villageB], dungeons: [d1, d2] })
+-  }
+-  // ring of regions: hub N <-> next region's wildC W
+-  for (let i = 0; i < REGIONS.length; i++) {
+-    const a = regionMaps[i].hub
+-    const b = regionMaps[(i + 1) % REGIONS.length].wilds[2]
+-    link(a, 'N', b, 'W')
+-  }
+-  // people
+-  for (const [ri, region] of REGIONS.entries()) {
+-    const r = regionMaps[ri]
+-    populateSettlement({ town: r.hub, region, wilds: r.wilds })
+-    for (const v of r.villages) populateSettlement({ town: v, region, wilds: r.wilds })
+-    populateTravelers(region, r.hub, r.villages, r.wilds, 60)
+-  }
+-  populateSettlement({ town: start, region: REGIONS[0], wilds: [regionMaps[0].wilds[0]] })
+-
+-  // write
+-  rmSync(OUT, { recursive: true, force: true })
+-  mkdirSync(join(OUT, 'maps'), { recursive: true })
+-  let items = 0
+-  let fixtures = 0
+-  let creatures = 0
+-  const kinds = new Set<string>()
+-  const metas: MapMeta[] = []
+-  for (const m of maps) {
+-    for (const e of m.entities) {
+-      if (e.type.startsWith('item/')) {
+-        items++
+-        kinds.add(`${e.type}|${(e.tags ?? []).join(',')}`)
+-      } else if (e.type.startsWith('fixture/')) fixtures++
+-      else if (e.type.startsWith('actor/creature')) creatures++
+-    }
+-    const raw: RawChunk = {
+-      map: { id: m.id, name: m.name, region: m.region, kind: m.kind, width: m.grid.w, height: m.grid.h, rows: m.grid.rows(), portals: m.portals },
+-      entities: m.entities,
+-    }
+-    writeFileSync(join(OUT, 'maps', `${m.id}.json`), JSON.stringify(raw))
+-    metas.push({
+-      id: m.id,
+-      name: m.name,
+-      kind: m.kind,
+-      region: m.region,
+-      width: m.grid.w,
+-      height: m.grid.h,
+-      portals: m.portals,
+-      npcs: npcs.filter((n) => n.place.on === 'tile' && n.place.map === m.id).length,
+-      items: m.entities.filter((e) => e.type.startsWith('item/')).length,
+-    })
+-  }
+-  for (const n of npcs)
+-    for (const it of n._items ?? []) {
+-      items++
+-      kinds.add(`${it.type}|${(it.tags ?? []).join(',')}`)
+-    }
+-  const player: Entity = {
+-    id: 'player',
+-    type: 'actor/person/player',
+-    name: L('You', '你'),
+-    place: { on: 'none' },
+-    facing: 'down',
+-    props: { hp: 40, maxHp: 40, atk: 2, def: 0, speed: 2, energy: 100, maxEnergy: 100 },
+-  }
+-  const index: WorldIndex = {
+-    name: L('Saenvar', '赛恩瓦尔'),
+-    version: WORLD_VERSION,
+-    seed: SEED,
+-    start: { map: 'hearthvale', x: 19, y: 18 },
+-    maps: metas,
+-    npcs,
+-    player,
+-    stats: {
+-      maps: maps.length,
+-      npcs: npcs.length,
+-      creatures,
+-      items,
+-      itemKinds: kinds.size,
+-      fixtures,
+-    },
+-  }
+-  writeFileSync(join(OUT, 'index.json'), JSON.stringify(index))
+-  const ext = maps.filter((m) => m.kind !== 'interior').length
+-  console.log(
+-    `Saenvar: ${maps.length} maps (${ext} exterior, ${maps.length - ext} interiors), ${npcs.length} NPCs, ${creatures} creatures, ` +
+-      `${items} items (${kinds.size} distinct kinds), ${fixtures} fixtures → ${OUT}`,
+-  )
+-}
+-
+-main()
+diff --git a/packages/tools/src/grid.ts b/packages/tools/src/grid.ts
+deleted file mode 100644
+index 41d4edc1..00000000
+--- a/packages/tools/src/grid.ts
++++ /dev/null
+@@ -1,129 +0,0 @@
+-// A mutable char grid for map generation (one char per terrain, see TERRAIN_CHARS).
+-
+-import type { Rng } from '@lsw/engine'
+-
+-export type Side = 'N' | 'E' | 'S' | 'W'
+-
+-export interface Exit {
+-  side: Side
+-  /** First tile of the opening along the side. */
+-  at: number
+-  len: number
+-  to?: string // destination map id
+-}
+-
+-export class Grid {
+-  cells: string[][]
+-  constructor(
+-    public w: number,
+-    public h: number,
+-    fill: string,
+-  ) {
+-    this.cells = Array.from({ length: h }, () => Array(w).fill(fill))
+-  }
+-  in(x: number, y: number) {
+-    return x >= 0 && y >= 0 && x < this.w && y < this.h
+-  }
+-  get(x: number, y: number) {
+-    return this.in(x, y) ? this.cells[y][x] : 'V'
+-  }
+-  set(x: number, y: number, c: string) {
+-    if (this.in(x, y)) this.cells[y][x] = c
+-  }
+-  rect(x: number, y: number, w: number, h: number, c: string) {
+-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.set(i, j, c)
+-  }
+-  frame(x: number, y: number, w: number, h: number, c: string) {
+-    for (let i = x; i < x + w; i++) (this.set(i, y, c), this.set(i, y + h - 1, c))
+-    for (let j = y; j < y + h; j++) (this.set(x, j, c), this.set(x + w - 1, j, c))
+-  }
+-  border(c: string, thick = 1) {
+-    for (let t = 0; t < thick; t++) this.frame(t, t, this.w - 2 * t, this.h - 2 * t, c)
+-  }
+-  count(c: string) {
+-    let n = 0
+-    for (const row of this.cells) for (const x of row) if (x === c) n++
+-    return n
+-  }
+-  rows(): string[] {
+-    return this.cells.map((r) => r.join(''))
+-  }
+-  /** L-shaped road between two points (width w), only over cells `over` allows. */
+-  road(ax: number, ay: number, bx: number, by: number, c: string, w = 1, rng?: Rng, over?: (ch: string) => boolean) {
+-    const put = (x: number, y: number) => {
+-      for (let d = 0; d < w; d++)
+-        for (const [px, py] of [[x + d, y], [x, y + d]]) if (!over || over(this.get(px, py))) this.set(px, py, c)
+-    }
+-    const horizFirst = rng ? rng.chance(0.5) : true
+-    let x = ax
+-    let y = ay
+-    const stepX = () => {
+-      while (x !== bx) {
+-        put(x, y)
+-        x += Math.sign(bx - x)
+-      }
+-    }
+-    const stepY = () => {
+-      while (y !== by) {
+-        put(x, y)
+-        y += Math.sign(by - y)
+-      }
+-    }
+-    if (horizFirst) (stepX(), stepY())
+-    else (stepY(), stepX())
+-    put(bx, by)
+-  }
+-  /** Cells of an opening on a side. */
+-  exitCells(e: Exit): [number, number][] {
+-    const out: [number, number][] = []
+-    for (let i = 0; i < e.len; i++) {
+-      const k = e.at + i
+-      if (e.side === 'N') out.push([k, 0])
+-      if (e.side === 'S') out.push([k, this.h - 1])
+-      if (e.side === 'W') out.push([0, k])
+-      if (e.side === 'E') out.push([this.w - 1, k])
+-    }
+-    return out
+-  }
+-  /** The tile just inside an exit cell (arrival point). */
+-  inward(e: Exit, i: number): [number, number] {
+-    const [x, y] = this.exitCells(e)[i]
+-    if (e.side === 'N') return [x, y + 1]
+-    if (e.side === 'S') return [x, y - 1]
+-    if (e.side === 'W') return [x + 1, y]
+-    return [x - 1, y]
+-  }
+-  /** Carve an opening through the border and a road from it toward (cx, cy). */
+-  openExit(e: Exit, road: string, cx: number, cy: number, depth = 3) {
+-    for (const [x, y] of this.exitCells(e)) {
+-      for (let d = 0; d < depth; d++) {
+-        const px = e.side === 'W' ? x + d : e.side === 'E' ? x - d : x
+-        const py = e.side === 'N' ? y + d : e.side === 'S' ? y - d : y
+-        this.set(px, py, road)
+-      }
+-    }
+-    const [sx, sy] = this.inward(e, Math.floor(e.len / 2))
+-    return { sx, sy, cx, cy }
+-  }
+-}
+-
+-/** Cheap value noise in [0,1) for organic shapes. */
+-export function noise2(seed: number, x: number, y: number, scale: number): number {
+-  const xf = x / scale
+-  const yf = y / scale
+-  const x0 = Math.floor(xf)
+-  const y0 = Math.floor(yf)
+-  const fx = xf - x0
+-  const fy = yf - y0
+-  const h = (i: number, j: number) => {
+-    let n = (i * 374761393 + j * 668265263 + seed * 1442695041) | 0
+-    n = Math.imul(n ^ (n >>> 13), 1274126177)
+-    return ((n ^ (n >>> 16)) >>> 0) / 4294967296
+-  }
+-  const s = (t: number) => t * t * (3 - 2 * t)
+-  const a = h(x0, y0)
+-  const b = h(x0 + 1, y0)
+-  const c = h(x0, y0 + 1)
+-  const d = h(x0 + 1, y0 + 1)
+-  return a + (b - a) * s(fx) + (c - a) * s(fy) + (a - b - c + d) * s(fx) * s(fy)
+-}
+diff --git a/packages/tools/src/names.ts b/packages/tools/src/names.ts
+deleted file mode 100644
+index 53049c5e..00000000
+--- a/packages/tools/src/names.ts
++++ /dev/null
+@@ -1,71 +0,0 @@
+-// Bilingual name and dialogue generation for thousands of NPCs.
+-
+-import type { Rng, Text } from '@lsw/engine'
+-
+-const SYL: [string, string][] = [
+-  ['al', '阿'], ['bran', '布兰'], ['cor', '科'], ['da', '达'], ['el', '艾'], ['fen', '芬'], ['gar', '加'], ['hal', '哈'],
+-  ['is', '伊'], ['jor', '约'], ['kel', '凯'], ['lin', '林'], ['mar', '马'], ['nes', '内'], ['or', '奥'], ['per', '佩'],
+-  ['quin', '昆'], ['ros', '罗'], ['sel', '塞'], ['tor', '托'], ['ul', '乌'], ['ven', '文'], ['wen', '温'], ['yr', '伊尔'],
+-  ['ber', '贝'], ['dra', '德拉'], ['eth', '埃斯'], ['gwen', '格温'], ['hild', '希尔'], ['ka', '卡'], ['lor', '洛'], ['mira', '米拉'],
+-  ['nor', '诺'], ['ril', '里尔'], ['sten', '斯坦'], ['thal', '萨尔'], ['val', '瓦尔'], ['wyn', '温'], ['ash', '艾什'], ['bryn', '布琳'],
+-]
+-const END: [string, string][] = [
+-  ['', ''], ['a', '娅'], ['ric', '里克'], ['wyn', '温'], ['en', '恩'], ['is', '丝'], ['or', '尔'], ['ette', '特'], ['us', '斯'], ['ia', '娅'],
+-  ['mund', '蒙德'], ['ard', '德'], ['elle', '艾尔'], ['o', '奥'], ['ren', '伦'],
+-]
+-const SURNAME: [string, string][] = [
+-  ['Frost', '霜'], ['Ashford', '灰津'], ['Millbrook', '磨溪'], ['Saltwind', '盐风'], ['Greenleaf', '青叶'], ['Stone', '石'],
+-  ['Hollow', '空谷'], ['Ember', '余烬'], ['Ringborn', '环生'], ['Tidewell', '潮井'], ['Oakheart', '橡心'], ['Crowe', '鸦'],
+-  ['Silver', '银'], ['Hearth', '炉'], ['Wolfe', '狼'], ['Brightwater', '明水'], ['Thorne', '荆'], ['Reed', '芦'],
+-]
+-
+-export function personName(rng: Rng): Text {
+-  const n = rng.int(1, 2)
+-  let en = ''
+-  let zh = ''
+-  for (let i = 0; i < n; i++) {
+-    const [e, z] = rng.pick(SYL)
+-    en += e
+-    zh += z
+-  }
+-  const [e2, z2] = rng.pick(END)
+-  en = (en + e2).replace(/^./, (c) => c.toUpperCase())
+-  zh += z2
+-  if (rng.chance(0.55)) {
+-    const [se, sz] = rng.pick(SURNAME)
+-    return { en: `${en} ${se}`, zh: `${sz}·${zh}` }
+-  }
+-  return { en, zh }
+-}
+-
+-const L = (en: string, zh: string): Text => ({ en, zh })
+-
+-const ROLE_LINES: Record<string, Text[]> = {
+-  villager: [L('Fine weather, if the wind holds.', '天气不错，就看风向了。'), L('My cousin swears the old seal-stones hum at night.', '我表哥发誓说，古封印石夜里会嗡嗡作响。'), L('Keep your torch away from the haystacks, stranger.', '外乡人，火把离干草垛远点。')],
+-  farmer: [L('Dry season. One spark and the whole field goes up.', '旱季啊，一个火星子整片地都得烧光。'), L('Slimes got into the turnips again.', '史莱姆又钻进萝卜地了。'), L('Rain would be a mercy.', '要是下场雨就好了。')],
+-  merchant: [L('Everything has a price, friend.', '朋友，万物皆有价。'), L('Lamp oil sells well this far north.', '在北边，灯油最好卖。'), L('Browse, but break it and you buy it.', '随便看，打碎了可得赔。')],
+-  guard: [L('Move along.', '走你的路。'), L('No trouble in my streets.', '我的街上不许闹事。'), L('The Legion is stretched thin these days.', '军团这些年人手吃紧。')],
+-  smith: [L('Steel remembers every strike.', '钢铁记得每一次锤击。'), L('Bring ore and I will make you something honest.', '带矿石来，我给你打件实在的。'), L('Keep water by the forge. Always.', '熔炉边永远要备着水。')],
+-  innkeeper: [L('Warm bed, warmer stew.', '床是暖的，炖菜更暖。'), L('Travellers bring the best rumours.', '旅人带来的传闻最有意思。'), L('Mind the fireplace, it spits.', '小心壁炉，它会迸火星。')],
+-  priest: [L('The Ancients bound the wyrms; we keep the vigil.', '先民封印了古龙，我们守着这份誓约。'), L('Holy water, freely given.', '圣水，无偿奉上。'), L('Light a candle for the seals.', '为封印点一支蜡烛吧。')],
+-  scholar: [L('The Ring-roads were never meant for carts.', '环道从来不是给马车修的。'), L('Fire and water, ice and storm — all obey rules. Mostly.', '火与水，冰与雷——都守规则。大体上。'), L('Do not touch the manuscripts.', '别碰那些手稿。')],
+-  noble: [L('Do I know you?', '我认识你吗？'), L('The Crown will endure. It must.', '王冠必将长存。它必须如此。'), L('How quaint.', '真是别致。')],
+-  child: [L('Wanna see me catch a slime?', '想看我抓史莱姆吗？'), L('Mama says not to play with fire.', '妈妈说不许玩火。'), L('Tag! You are it!', '抓到你了！换你来抓！')],
+-  fisher: [L('The fish bite best at dawn.', '黎明时鱼最爱咬钩。'), L('Something big moves under the ice.', '冰面下有个大家伙在动。'), L('Salt and patience.', '盐和耐心，缺一不可。')],
+-  hunter: [L('Wolves come down from the pass when it snows.', '一下雪，狼就从山口下来了。'), L('Frost wolves hate fire.', '霜狼怕火。'), L('Tracks everywhere this morning.', '今早到处是脚印。')],
+-  miner: [L('The deep tunnels breathe warm air.', '深处的坑道会吐热气。'), L('Found a ring-shard once. Sold it for a song.', '挖到过一块环冠碎片，贱卖了。'), L('Pickaxe, lamp, luck.', '镐、灯、运气。')],
+-  bard: [L('♪ Three seals to bind the Throat of the World… ♪', '♪ 三道封印，锁住世界之喉…… ♪'), L('A coin for a song?', '赏个铜板听首歌？'), L('Every tavern has a story. Most are lies.', '每家酒馆都有故事，大多是瞎编的。')],
+-  beggar: [L('Spare a crust?', '能给口吃的吗？'), L('I was a soldier once.', '我曾经也是个兵。'), L('Bless you, bless you.', '好人有好报。')],
+-  soldier: [L('Frostfang will not rise again. Not on my watch.', '霜牙别想再造反，有我在就不行。'), L('Drills at dawn, drills at dusk.', '清晨操练，黄昏还操练。'), L('Seen any cultists?', '见过断罪教团的人吗？')],
+-  mage: [L('Water conducts. Remember that and live longer.', '水能导电。记住这点能活得久些。'), L('Oil and fire: a crude but effective spell.', '油加火：粗糙，但有效。'), L('The College is always recruiting.', '学院一直在招人。')],
+-  herbalist: [L('Herbs mend what steel breaks.', '钢铁打伤的，草药来医。'), L('Frostcap grows where the cold bites.', '霜盖菇长在寒气咬人的地方。'), L('Never eat a mushroom you cannot name.', '叫不出名字的蘑菇千万别吃。')],
+-  sailor: [L('The drowned isle glows on moonless nights.', '没月亮的夜里，沉岛会发光。'), L('Tides wait for no one.', '潮水不等人。'), L('Ever seen a crab the size of a cart?', '见过马车那么大的螃蟹吗？')],
+-  traveler: [L('The road from Saltport is long.', '从盐港过来的路可真长。'), L('Stay clear of the Ashen Waste.', '离灰烬荒原远点。'), L('Just passing through.', '只是路过。')],
+-}
+-
+-export function linesFor(role: string, rng: Rng, regionLine?: Text): Text[] {
+-  const pool = ROLE_LINES[role] ?? ROLE_LINES.villager
+-  const out = rng.shuffle([...pool]).slice(0, 2 + (rng.chance(0.5) ? 1 : 0))
+-  if (regionLine && rng.chance(0.6)) out.push(regionLine)
+-  return out
+-}
+diff --git a/packages/tools/src/scope.ts b/packages/tools/src/scope.ts
+index 49c52cea..80580bb4 100644
+--- a/packages/tools/src/scope.ts
++++ b/packages/tools/src/scope.ts
+@@ -1,5 +1,5 @@
+-// A world's own interaction space. The coverage sweep is over the whole content catalogue (the
+-// 460-map world's); the demo (the Ford) holds a small part of it. The scope lists what a world actually
++// A world's own interaction space. The coverage sweep is over the whole content catalogue; the
++// demo (the Ford) holds a small part of it. The scope lists what a world actually
+ // contains — item forms, fixtures in the states they appear in, terrains, people, creatures —
+ // and how often a player meets each, so the curriculum spends its budget where players are.
+ 
+diff --git a/packages/tools/src/stress.ts b/packages/tools/src/stress.ts
+deleted file mode 100644
+index 138512c7..00000000
+--- a/packages/tools/src/stress.ts
++++ /dev/null
+@@ -1,110 +0,0 @@
+-// Stress test at full scale: load EVERY map chunk into one engine, simulate game-hours,
+-// walk the player through portals, and check invariants + timing.
+-//
+-//   npx tsx packages/tools/src/stress.ts [hours]
+-
+-import { readFileSync } from 'node:fs'
+-import { dirname, join } from 'node:path'
+-import { fileURLToPath } from 'node:url'
+-import { Game, RuleLibrary, snapshot, type WorldIndex } from '@lsw/engine'
+-import { BASE_RULES, buildOntology, decodeChunk, type RawChunk } from '@lsw/content'
+-
+-const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../client/public/world-saenvar')
+-const hours = Number(process.argv[2] ?? 6)
+-
+-const t0 = performance.now()
+-const index = JSON.parse(readFileSync(join(DIR, 'index.json'), 'utf8')) as WorldIndex
+-const game = Game.create(index, buildOntology(), new RuleLibrary(BASE_RULES))
+-const eng = game.engine
+-for (const m of index.maps) {
+-  const raw = JSON.parse(readFileSync(join(DIR, 'maps', `${m.id}.json`), 'utf8')) as RawChunk
+-  game.loadChunk(decodeChunk(raw))
+-}
+-const tLoad = performance.now() - t0
+-const w = eng.world
+-const count = (p: string) => Object.values(w.state.entities).filter((e) => e.type.startsWith(p)).length
+-console.log(`loaded ${index.maps.length} maps in ${tLoad.toFixed(0)} ms: ${Object.keys(w.state.entities).length} entities (${count('actor/person')} people, ${count('actor/creature')} creatures, ${count('item/')} items, ${count('fixture/')} fixtures)`)
+-
+-// invariants
+-function check(label: string) {
+-  let bad = 0
+-  for (const e of Object.values(w.state.entities)) {
+-    const p = e.place
+-    if (p.on === 'inside') {
+-      const h = w.get(p.holder)
+-      if (!h || !h.contents?.includes(e.id)) bad++
+-    } else if (p.on === 'hand') {
+-      const h = w.get(p.holder)
+-      if (!h || h.held !== e.id) bad++
+-    } else if (p.on === 'tile') {
+-      if (!w.entitiesAt(p.map, p.x, p.y).includes(e)) bad++
+-    }
+-  }
+-  console.log(`[${label}] placement invariant violations: ${bad}`)
+-  if (bad) process.exitCode = 1
+-}
+-check('after load')
+-
+-// simulate with the player standing in the capital, then touring through portals
+-const hub = 'crownlands.hub'
+-eng.teleport(w.player, { map: hub, x: 48, y: 36 })
+-const ticks = hours * 600
+-let worst = 0
+-let total = 0
+-let moved = 0
+-const npcPos = new Map<string, string>()
+-for (const e of w.entitiesOnMap(hub)) if (e.npc && e.place.on === 'tile') npcPos.set(e.id, `${e.place.x},${e.place.y}`)
+-for (let i = 0; i < ticks; i++) {
+-  const a = performance.now()
+-  eng.tick()
+-  snapshot(eng)
+-  const dt = performance.now() - a
+-  total += dt
+-  worst = Math.max(worst, dt)
+-}
+-for (const e of w.entitiesOnMap(hub)) if (e.npc && e.place.on === 'tile' && npcPos.get(e.id) !== `${e.place.x},${e.place.y}`) moved++
+-console.log(`simulated ${hours} game-hours (${ticks} ticks) in ${hub}: ${(total / ticks).toFixed(3)} ms/tick avg, ${worst.toFixed(1)} ms worst; ${w.entitiesOnMap(hub).filter((e) => e.npc).length} NPCs on map now, ${moved} of the original moved`)
+-
+-// portal tour: step onto portals of successive maps
+-let hops = 0
+-let cur = hub
+-const seen = new Set<string>([cur])
+-for (let k = 0; k < 40; k++) {
+-  const m = w.map(cur)!
+-  const p = m.portals.find((q) => !seen.has(q.to)) ?? m.portals[0]
+-  if (!p) break
+-  // stand next to the portal and step in
+-  const dirs: [number, number, 'up' | 'down' | 'left' | 'right'][] = [[0, 1, 'up'], [0, -1, 'down'], [1, 0, 'left'], [-1, 0, 'right']]
+-  let entered = false
+-  for (const [dx, dy, d] of dirs) {
+-    if (!w.walkable(cur, p.x + dx, p.y + dy, w.state.player)) continue
+-    w.place(w.player, { on: 'tile', map: cur, x: p.x + dx, y: p.y + dy })
+-    eng.step(w.player, d)
+-    if (w.posOf(w.player)!.map !== cur) {
+-      entered = true
+-      break
+-    }
+-  }
+-  if (!entered) {
+-    if (k < 3) console.log('  could not enter', p, 'player', w.posOf(w.player), 'busy', eng.busy(w.player), 'statuses', w.player.statuses)
+-    continue
+-  }
+-  cur = w.posOf(w.player)!.map
+-  seen.add(cur)
+-  hops++
+-  for (let i = 0; i < 50; i++) eng.tick()
+-}
+-console.log(`portal tour: ${hops} hops across ${seen.size} maps`)
+-check('after simulation')
+-
+-// the undefined-interaction path at scale
+-const nearby = w.entitiesOnMap(cur).find((e) => e.ai || e.npc)
+-if (nearby) {
+-  const before = game.mods.records.length
+-  const rope = w.create('item/tool/rope', { on: 'hand', holder: w.state.player })
+-  const r = eng.interact('interact', w.state.player, { e: nearby.id })
+-  console.log(`interact rope → ${nearby.type}: ${r.defined ? `defined by ${r.rule?.id}` : 'UNDEFINED → Mod port'} (records ${before} → ${game.mods.records.length})`)
+-  w.destroy(rope)
+-}
+-const json = JSON.stringify(game.save())
+-console.log(`save size: ${(json.length / 1e6).toFixed(1)} MB (all maps loaded)`)

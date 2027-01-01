@@ -1,0 +1,40 @@
+{
+  "id": "patch/reference",
+  "doc": "The fireproof draught's coat: fire does a quarter of its harm for five minutes.",
+  "host": {
+    "type": "actor"
+  },
+  "on": "impulse/coat",
+  "tree": {
+    "if": {
+      "param": {
+        "key": "substance",
+        "cmp": "fireproof"
+      }
+    },
+    "then": {
+      "do": [
+        {
+          "op": "addStatus",
+          "status": "fireproof",
+          "duration": 3000
+        },
+        {
+          "op": "vfx",
+          "fx": "sparkle"
+        },
+        {
+          "op": "log",
+          "text": {
+            "en": "A cool calm spreads under your skin: fire will hardly touch you now.",
+            "zh": "一股清凉在皮肤下散开：火现在几乎伤不到你了。"
+          }
+        }
+      ]
+    },
+    "else": "inherit"
+  },
+  "source": {
+    "origin": "base"
+  }
+}

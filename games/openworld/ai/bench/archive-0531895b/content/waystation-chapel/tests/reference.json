@@ -1,0 +1,45 @@
+{
+ "map": {
+  "id": "waystation.chapel",
+  "name": {"en":"Chapel of the Five","zh":"五伤礼拜堂"},
+  "kind": "interior",
+  "region": "frostfang",
+  "width": 21,
+  "height": 20,
+  "portals": [],
+  "zone": "peaceful",
+  "light": "indoor",
+  "music": "temple",
+  "rows": [
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VVVVVVVVVVVVVVVVVVVVV",
+   "VXXXXXXXXXXXXXVVVVVVV",
+   "VXFFFFFFFFFFFXXXXXXXV",
+   "VXFFFFcccFFFFXXXFFFXV",
+   "VXFFFFcccFFFFXFFFFFXV",
+   "VXFFFFcccFFFFFFFFFFXV",
+   "VXFFFFcccFFFFXFFFFFXV",
+   "VXFFFFcccFFFFXFFFFFXV",
+   "VXFFFFcccFFFFXFFFFFXV",
+   "VXFFFFcccFFFFXXXXXXXV",
+   "VXFFFFcccFFFFXVVVVVVV",
+   "VXXXXXFFFXXXXXVVVVVVV",
+   "VVVVVXXDXXVVVVVVVVVVV"
+  ]
+ },
+ "entities": [
+  {"id":"waystation.altar","type":"fixture/sacred/altar","name":{"en":"The altar of the five wounds","zh":"五伤祭坛"},"place":{"on":"tile","map":"waystation.chapel","x":7,"y":9}},
+  {"id":"waystation.chapel~1","type":"fixture/light/candles","place":{"on":"tile","map":"waystation.chapel","x":4,"y":9}},
+  {"id":"waystation.chapel~2","type":"fixture/light/candles","place":{"on":"tile","map":"waystation.chapel","x":10,"y":9}},
+  {"id":"waystation.chapel~3","type":"fixture/furniture/bookstand","name":{"en":"The Litany of the Five","zh":"五苦祷文"},"place":{"on":"tile","map":"waystation.chapel","x":3,"y":12}},
+  {"id":"waystation.chapel~4","type":"fixture/furniture/bench","place":{"on":"tile","map":"waystation.chapel","x":4,"y":15}},
+  {"id":"waystation.chapel~5","type":"fixture/furniture/bench","place":{"on":"tile","map":"waystation.chapel","x":10,"y":15}},
+  {"id":"waystation.chapel~6","type":"fixture/furniture/bed","name":{"en":"The priest's cot","zh":"司铎的小床"},"place":{"on":"tile","map":"waystation.chapel","x":17,"y":11}}
+ ]
+}

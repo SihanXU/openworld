@@ -1,0 +1,77 @@
+{
+  "forge": 63,
+  "trials": [
+    {
+      "times": [
+        3,
+        4,
+        5,
+        17,
+        37,
+        38,
+        47,
+        65,
+        73
+      ],
+      "weak": [
+        "fire",
+        "lightning",
+        "fire",
+        "ice",
+        "fire",
+        "lightning",
+        "lightning",
+        "fire",
+        "lightning"
+      ],
+      "limit": 175
+    },
+    {
+      "times": [
+        13,
+        21,
+        27,
+        51,
+        56,
+        57,
+        58,
+        61,
+        72
+      ],
+      "weak": [
+        "fire",
+        "ice",
+        "lightning",
+        "fire",
+        "ice",
+        "fire",
+        "lightning",
+        "fire",
+        "fire"
+      ],
+      "limit": 115
+    },
+    {
+      "times": [
+        4,
+        28,
+        35,
+        46,
+        49,
+        61,
+        64
+      ],
+      "weak": [
+        "lightning",
+        "fire",
+        "ice",
+        "ice",
+        "fire",
+        "fire",
+        "lightning"
+      ],
+      "limit": 115
+    }
+  ],
+  "kind": "enchant"
+}

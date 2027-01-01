@@ -1,0 +1,353 @@
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 97abb641..9bc78f04 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -67,6 +67,7 @@ const menu = new Menu({
+   toggleLocale: () => {
+     locale.set(locale.value === 'en' ? 'zh' : 'en')
+     hud.relabel()
++    minimap.relabel()
+   },
+   toggleSound: () => hud.toggleSound(),
+   devConsole: () => dev.toggle(true),
+@@ -161,7 +162,8 @@ menu.facesetOf = faceset
+ 
+ const paintIcons = (items: ItemInfo[]) => {
+   for (const it of items) {
+-    const d = it.sprite.startsWith('art:') && scene.textures.exists(it.sprite) ? { img: it.sprite, x: 0, y: 0, w: 16, h: 16 } : CATALOG.items[it.sprite]
++    // an item's own icon, else (a thing that is built: a workbench, a bed) the picture it stands as
++    const d = it.sprite.startsWith('art:') && scene.textures.exists(it.sprite) ? { img: it.sprite, x: 0, y: 0, w: 16, h: 16 } : (CATALOG.items[it.sprite] ?? CATALOG.fixtures[it.sprite]?.base)
+     if (!d) continue
+     const c = crop(d.img, d.x, d.y, d.w, d.h)
+     if (!c) continue
+@@ -303,6 +305,7 @@ const cover = new Cover(WORLD, {
+   toggleLocale: () => {
+     locale.set(locale.value === 'en' ? 'zh' : 'en')
+     hud.relabel()
++    minimap.relabel()
+   },
+ })
+ void cover.show()
+diff --git a/packages/client/src/render/scene.ts b/packages/client/src/render/scene.ts
+index e2158149..06a518dd 100644
+--- a/packages/client/src/render/scene.ts
++++ b/packages/client/src/render/scene.ts
+@@ -62,13 +62,20 @@ const FLOOR_LIP = 16
+ const DRAGON_GAP = 11
+ const DRAGON_SEGMENTS = 5
+ 
+-const OVERLAY_OF: [string, string][] = [
+-  ['burning', 'ovl:burning'],
+-  ['frozen', 'ovl:frozen'],
+-  ['electrified', 'ovl:electrified'],
++/**
++ * The pictures statuses draw over a thing, by the overlay their data names (the engine's OVERLAYS),
++ * most telling first: any status that names one shows it, a learned one too.
++ */
++const OVERLAY_FX: [string, string][] = [
++  ['fire', 'ovl:burning'],
++  ['ice', 'ovl:frozen'],
++  ['spark', 'ovl:electrified'],
+   ['wet', 'ovl:wet'],
+-  ['oiled', 'ovl:oiled'],
++  ['oil', 'ovl:oiled'],
++  ['flame', 'ovl:lit'],
+ ]
++/** A cell carries its statuses by name only: the overlay each of the base statuses names (ontology.ts). */
++const CELL_OVERLAY: Record<string, string> = { burning: 'fire', frozen: 'ice', electrified: 'spark', wet: 'wet', oiled: 'oil', lit: 'flame' }
+ // The engine's DIRS, kept here so the main thread does not bundle the engine.
+ const STEP: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+ 
+@@ -511,8 +518,9 @@ export class WorldScene extends Phaser.Scene {
+       cur?.sprites.forEach((s) => s.destroy())
+       const [x, y] = k.split(',').map(Number)
+       const sprites: Phaser.GameObjects.GameObject[] = []
+-      for (const [st, ov] of OVERLAY_OF) {
+-        if (!list.includes(st)) continue
++      for (const [o, ov] of OVERLAY_FX) {
++        const st = list.find((s) => CELL_OVERLAY[s] === o)
++        if (!st) continue
+         const s = this.overlaySprite(ov, x * T + T / 2, (y + 1) * T)
+         if (s) {
+           s.setDepth((y + 1) * T + (st === 'burning' ? 3 : -30)).setAlpha(st === 'wet' ? 0.7 : 1)
+@@ -932,7 +940,8 @@ export class WorldScene extends Phaser.Scene {
+     const me = this.playerAt
+     v.root.setVisible(!(!!me && (e.z ?? 0) > me.z && (this.ceilingOverlay || this.underRoof.has(`${e.x},${e.y}`))))
+     // status overlay + tint
+-    const top = OVERLAY_OF.find(([s]) => e.statuses.includes(s))
++    // (a thing with a lit picture of its own, a brazier, shows that, not a flame over it)
++    const top = OVERLAY_FX.find(([o]) => e.overlays?.includes(o) && !(o === 'flame' && CATALOG.fixtures[e.sprite]?.lit))
+     const want = top?.[1]
+     if (want !== v.overlayName) {
+       v.overlay?.destroy()
+@@ -972,7 +981,9 @@ export class WorldScene extends Phaser.Scene {
+       const w = 14
+       const top2 = -v.body.displayHeight - 3
+       v.hp.fillStyle(0x000000, 0.6).fillRect(-w / 2, top2, w, 2)
+-      v.hp.fillStyle(e.hostile ? 0xe04848 : e.tags.includes('agent') ? 0x6ad06a : 0xd8b060, 1).fillRect(-w / 2, top2, Math.max(1, (w * e.hp) / e.maxHp), 2)
++      // red: would attack you; green: a person or a companion; amber: anything else (a creature at peace, a thing)
++      const friend = e.tags.includes('person') || e.tags.includes('companion')
++      v.hp.fillStyle(e.hostile ? 0xe04848 : friend ? 0x6ad06a : 0xd8b060, 1).fillRect(-w / 2, top2, Math.max(1, (w * e.hp) / e.maxHp), 2)
+     }
+   }
+ 
+diff --git a/packages/client/src/ui/worldmap.ts b/packages/client/src/ui/worldmap.ts
+index 495b2e4a..1afbfdfc 100644
+--- a/packages/client/src/ui/worldmap.ts
++++ b/packages/client/src/ui/worldmap.ts
+@@ -178,7 +178,12 @@ export class Minimap {
+     // peaceful or combat (monsters come out at night there)
+     const zone = m.zone ?? 'combat'
+     $('#mmZone').className = `mm-zone ${zone}`
+-    $('#mmZone').textContent = t(zone === 'peaceful' ? 'zonePeaceful' : 'zoneCombat')
++    this.relabel()
++  }
++
++  /** The zone's words in the language now chosen (they are set again when it changes). */
++  relabel(): void {
++    $('#mmZone').textContent = t((this.map?.zone ?? 'combat') === 'peaceful' ? 'zonePeaceful' : 'zoneCombat')
+   }
+ 
+   onFrame(f: Frame): void {
+diff --git a/packages/client/src/worker.ts b/packages/client/src/worker.ts
+index 465107f9..e7eb817a 100644
+--- a/packages/client/src/worker.ts
++++ b/packages/client/src/worker.ts
+@@ -342,12 +342,23 @@ function doSave(): void {
+   post({ t: 'saved', save, library: game.engine.lib.toJSON(), summary })
+ }
+ 
++/** How long the world stands still for the player's own question, in real seconds: an answer, a thing being made. */
++const ASK_MS = 20_000
++const MAKE_MS = 120_000
++let asked: { id: string; since: number } | undefined
++
+ function loop(): void {
+   if (!game) return
+   const t0 = performance.now()
+   const eng = game.engine
++  // the player's act waits for the world to learn its outcome: the world pauses with it (nothing
++  // walks up to a player who cannot move), for so long, then the hole's default runs and it goes on
++  const asking = game.mods.asking
++  if (asking && asked?.id !== asking.id) asked = { id: asking.id, since: t0 }
++  if (!asking) asked = undefined
++  else if (t0 - asked!.since > (asking.deadline === Number.POSITIVE_INFINITY ? MAKE_MS : ASK_MS)) game.mods.fallback(asking.id)
+   // time stops while a menu, a dialogue or a yes/no question is open (Stardew, single player)
+-  const stopped = paused || !!eng.world.state.question || !!panel
++  const stopped = paused || !!eng.world.state.question || !!panel || !!game.mods.asking
+   if (!stopped) {
+     if (moveDir) eng.movePlayer(moveDir, walk)
+     if (attacking) eng.controls.strike()
+diff --git a/packages/content/src/rules.ts b/packages/content/src/rules.ts
+index 0c0c5736..d9be3e58 100644
+--- a/packages/content/src/rules.ts
++++ b/packages/content/src/rules.ts
+@@ -1296,6 +1296,13 @@ const JOURNEY: Rule[] = [
+     on: 'impulse/handle',
+     tree: IF({ param: { key: 'boon', cmp: { ne: '' } } }, DO({ op: 'boon' }), DO({ op: 'say', text: '@guide' })),
+   }),
++  rule({
++    id: 'companion/struck',
++    doc: 'A companion struck by the one it follows takes the blow as any blow, and says so: it is no silent target. A blow from anyone else is a blow.',
++    host: COMPANION,
++    on: 'impulse/strike',
++    tree: IF({ leads: ['actor', 'host'] }, DO({ op: 'hurt', amount: POWER, blow: true }, { op: 'emote', mood: 'surprised' }, { op: 'say', text: L('Ow! It is me — watch where you swing!', '哎哟！是我呀——看着点再挥！') }), 'inherit'),
++  }),
+   rule({
+     id: 'companion/boon',
+     doc: 'A companion told it is given a boon (notify what = boon, param unlock: its id) keeps it, and carries it if it carries none (boons.ts).',
+diff --git a/packages/engine/src/mod.ts b/packages/engine/src/mod.ts
+index 3bf25719..3d1fec5f 100644
+--- a/packages/engine/src/mod.ts
++++ b/packages/engine/src/mod.ts
+@@ -5,7 +5,7 @@
+ //   the base outcome is undefined → the held event replays.
+ // The engine is the trust boundary: patches are untrusted data until validated.
+ 
+-import { EVENT_KINDS } from './types.ts'
++import { EVENT_KINDS, OVERLAYS } from './types.ts'
+ import { PRIMITIVES, RESIDENT_ONLY } from './effects.ts'
+ import type { Engine, Resolution, UndefinedSink } from './engine.ts'
+ import { STORY, textOf } from './engine.ts'
+@@ -175,7 +175,7 @@ const AUTHORING_RULES = [
+   'Write the CLASS, not the instance: select the host by the most general type/tags/statuses that make the outcome plausible. Never use `id` unless the behaviour truly belongs to one unique thing.',
+   'Name the host: a rule with an empty host is a root rule and is not allowed in a patch.',
+   'Conditions narrow the cases (the other role\'s tags, a param like element or how). Cases you do not want to answer: leave them to `inherit` (an `if` without `else` inherits).',
+-  'Use only the listed event kinds, impulses, primitives, statuses, terrains, types and vfx. If you need a new type or status, add a `type`/`status` artifact to the same patch.',
++  `Use only the listed event kinds, impulses, primitives, statuses, terrains, types and vfx. If you need a new type or status, add a \`type\`/\`status\` artifact to the same patch; a status draws over what has it with \`overlay\`: one of ${OVERLAYS.join(', ')}.`,
+   'Every rule should carry at least one test (a small scenario + expectations). The triggering event is replayed automatically.',
+   'Combat talents are evaluated by the engine for any actor carrying skill:<id>. Actor props profession, moveHaste, attackHaste and critChance control eligibility/cadence/critical chance. Attack hit.power already includes offensive talents; do not apply them again in a hit rule. Direct combat damage reductions and Last Stand are handled by damage. Timed talent state lives in Entity.combat and is saved.',
+   'Give the player feedback: a `vfx` and/or a `say`/`log` line, so the outcome is visible.',
+@@ -264,6 +264,7 @@ export function buildModSpec(onto: Ontology, lib?: Pick<RuleLibrary, 'types' | '
+       '{is:{role, sel: Selector}} — a role is filled and matches (roles: host, actor, target, instrument, other, item, source)',
+       '{none: role} — a role is empty (an empty hand)',
+       '{same:[roleA, roleB]} — the same thing (food used on oneself: same [actor, target])',
++      '{leads:[roleA, roleB]} — roleA leads roleB: roleB is its companion (a blow from the one it follows: leads [actor, host])',
+       '{has:{role, status?, tag?}}',
+       "{prop:{role, key, cmp?, bounds?, default?}} — role may also be story or world (anyone may read them; the story's facts are its props: {prop:{role:'story', key:'mq.ore', cmp:{gte:5}, default:0}}); default is read when the prop is missing. bounds: {eq|gt|gte|lt|lte: number | {prop, of: role, mul?} | {param, mul?}}",
+       '{param:{key, cmp}} — an event parameter (element, how, edge, verb, status, name, …)',
+@@ -470,6 +471,15 @@ export class ModPort implements UndefinedSink {
+     for (const r of this.records) if (r.status === 'pending' && t >= r.deadline) this.fallback(r.id)
+   }
+ 
++  /**
++   * The player's own act waiting for its answer, if one is: the host stops the world's clock while
++   * it waits ("the world pauses"), so nothing walks up to a player who cannot move. The world's own
++   * questions do not stop it. The host times the wait in its own seconds (the clock stands still).
++   */
++  get asking(): UndefinedRecord | undefined {
++    return this.records.find((r) => r.status === 'pending' && r.origin === 'player')
++  }
++
+   /**
+    * The modder is making things the world does not have yet: the outcome waits for them, past the
+    * time-out, until the patch comes (or the asking fails, which runs the default as ever).
+@@ -949,6 +959,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+       }
+     } else if (a?.kind === 'status') {
+       if (!a.status?.id) errors.push(`${where}: status.id required`)
++      else if (a.status.overlay !== undefined && !(OVERLAYS as readonly string[]).includes(a.status.overlay)) errors.push(`${where}: overlay "${a.status.overlay}" is not one the world can draw: one of ${OVERLAYS.join(', ')}`)
+       else if (statuses.some((s) => s.id === a.status.id && statusDefinition(s) !== statusDefinition(a.status))) errors.push(`${where}: status "${a.status.id}" already exists with a different definition`)
+       else {
+         onto.statuses[a.status.id] = a.status
+@@ -988,6 +999,7 @@ export function validatePatch(patch: Patch, ctx: ValidateCtx): ValidationResult
+     if ('makeup' in c) return role(c.makeup, `${where}.makeup`)
+     if ('rel' in c) return role(c.rel.role, `${where}.rel.role`)
+     if ('same' in c) return c.same.forEach((r, i) => role(r, `${where}.same[${i}]`))
++    if ('leads' in c) return c.leads.forEach((r, i) => role(r, `${where}.leads[${i}]`))
+     if ('has' in c) {
+       role(c.has.role, `${where}.has.role`)
+       if (c.has.status && !(c.has.status in onto.statuses)) errors.push(`${where}: unknown status "${c.has.status}"`)
+diff --git a/packages/engine/src/recipes.ts b/packages/engine/src/recipes.ts
+index 1690f279..6c61240f 100644
+--- a/packages/engine/src/recipes.ts
++++ b/packages/engine/src/recipes.ts
+@@ -63,8 +63,10 @@ export function madeOf(data: Ontology, onto: OntologyIndex, type: string, materi
+   Object.assign(props, gearProps(r.props, m, q))
+   const base = r.name ?? { en: type.split('/').pop()!, zh: type.split('/').pop()! }
+   const say = (x: Text | undefined, l: 'en' | 'zh') => (x === undefined ? '' : typeof x === 'string' ? x : (x[l] ?? x.en))
+-  const en = [say(q?.name, 'en'), say(m?.name, 'en'), say(base, 'en')].filter(Boolean).join(' ')
+-  const zh = [say(q?.name, 'zh'), say(m?.name, 'zh'), say(base, 'zh')].filter(Boolean).join('')
++  // nor when its name already begins with it (a 木桶 of wood is not a 木木桶)
++  const of = (l: 'en' | 'zh') => { const mn = say(m?.name, l); return mn && say(base, l).toLowerCase().startsWith(mn.toLowerCase()) ? '' : mn }
++  const en = [say(q?.name, 'en'), of('en'), say(base, 'en')].filter(Boolean).join(' ')
++  const zh = [say(q?.name, 'zh'), of('zh'), say(base, 'zh')].filter(Boolean).join('')
+   const named = !!(m?.name || say(q?.name, 'en'))
+   return { type, ...(named && { name: { en, zh } as Text }), ...(tags.length && { tags }), ...(Object.keys(props).length && { props }) }
+ }
+diff --git a/packages/engine/src/rules.ts b/packages/engine/src/rules.ts
+index df7bf0c1..70f74ebf 100644
+--- a/packages/engine/src/rules.ts
++++ b/packages/engine/src/rules.ts
+@@ -58,6 +58,10 @@ export function evalCond(c: Cond | undefined, roles: Roles, world: World, ev?: G
+     const [a, b] = c.same.map((r) => roles[r])
+     return !!a && !!b && sameRef(a, b)
+   }
++  if ('leads' in c) {
++    const [leader, follower] = c.leads.map((r) => roles[r])
++    return !!leader && !!follower && 'e' in leader.ref && follower.props.companion === leader.ref.e
++  }
+   if ('has' in c) {
+     const v = roles[c.has.role]
+     if (!v) return false
+diff --git a/packages/engine/src/snapshot.ts b/packages/engine/src/snapshot.ts
+index ff1c2766..1ebaaf7a 100644
+--- a/packages/engine/src/snapshot.ts
++++ b/packages/engine/src/snapshot.ts
+@@ -33,6 +33,8 @@ export interface EntitySnap {
+   spaces?: string[]
+   facing: Dir
+   statuses: string[]
++  /** What its statuses draw over it (their `overlay`, OVERLAYS), in the order it has them. */
++  overlays?: string[]
+   tags: string[]
+   name: Text
+   hp?: number
+@@ -233,13 +235,16 @@ export function snapshot(eng: Engine, opts: { panel?: Id } = {}): Frame {
+       ...(w.spacesOf(e).some((s) => s !== 'body') && { spaces: w.spacesOf(e) }),
+       facing: e.facing ?? 'down',
+       statuses: Object.keys(e.statuses ?? {}),
++      ...((o) => o.length && { overlays: o })(Object.keys(e.statuses ?? {}).flatMap((s) => w.onto.status(s)?.overlay ?? [])),
+       tags: [...r.tags, ...(e.tags ?? [])],
+       name: e.name ?? r.name ?? e.type.split('/').pop()!,
+       hp: w.prop(e, 'maxHp') !== undefined ? w.num(e, 'hp') : undefined,
+       maxHp: w.prop(e, 'maxHp') !== undefined ? w.num(e, 'maxHp', 1) : undefined,
+       appearance: e.npc?.appearance ?? (e.id === w.state.player ? PLAYER_LOOK : e.npc ? PLAYER_LOOK : undefined),
+       look: e.look ?? e.npc?.look,
+-      hostile: e.ai ? e.ai.state === 'chase' : undefined,
++      // whether it would set on the one at the keys (its factions, temper, foes): not whether it is chasing
++      // this moment (a bat that wheels away is no friend)
++      hostile: e.ai ? eng.hostileTo(e, w.player) : undefined,
+       frozen: !!e.frozenBy,
+       element: (w.prop(e, 'element') as string | undefined) ?? undefined,
+       open: !!e.statuses?.open,
+diff --git a/packages/engine/src/types.ts b/packages/engine/src/types.ts
+index 21afebea..022da323 100644
+--- a/packages/engine/src/types.ts
++++ b/packages/engine/src/types.ts
+@@ -146,6 +146,12 @@ export interface WorldParams {
+ /** The spaces of a cell (world-model.md §5.2): what one stands on, what fills it, what roots in it, a body. */
+ export type Space = 'floor' | 'soil' | 'volume' | 'body'
+ 
++/**
++ * The pictures a status may draw over what has it (the client's vocabulary): a status the content or a
++ * patch defines picks one, and whatever it is, it shows.
++ */
++export const OVERLAYS = ['fire', 'flame', 'ice', 'spark', 'wet', 'oil'] as const
++
+ export interface StatusDef {
+   id: string
+   name?: Text
+@@ -161,7 +167,7 @@ export interface StatusDef {
+   moveDelay?: number
+   /** Ticks between the status's time/period events (default 5): a bleed pulses once a second. */
+   every?: number
+-  /** Render hint for the client overlay. */
++  /** What the client draws over a thing that has it: one of OVERLAYS (an unknown one draws nothing). */
+   overlay?: string
+   /** What it adds to its holder's stats while held (world-model.md §6.8): fireproof's resistance to fire. */
+   props?: Record<string, number>
+@@ -1019,6 +1025,8 @@ export type Cond =
+   | { none: RoleName }
+   /** Two roles are the same thing (food used on oneself). */
+   | { same: [RoleName, RoleName] }
++  /** The first role leads the second: the second follows it (a companion's own `companion` prop names it). */
++  | { leads: [RoleName, RoleName] }
+   | { has: { role: RoleName; status?: string; tag?: string } }
+   /** A role's prop compared to a value, or bounded by other numbers. A missing prop is false. */
+   /** `default` is read when the prop is missing (a fact the story has not set reads 0 with `default: 0`). */
+diff --git a/packages/modder/src/library.ts b/packages/modder/src/library.ts
+index ce9af7c4..01cbc7f8 100644
+--- a/packages/modder/src/library.ts
++++ b/packages/modder/src/library.ts
+@@ -281,11 +281,12 @@ export class WorldLibrary {
+   /**
+    * The patches the validator, as it is now, no longer takes (it grew stricter; the content came to
+    * answer their hole itself): each live patch, in the log's order, judged in the scene it answered
+-   * against the library without it, and rolled back when it fails. Every client would refuse them on
++   * against what came before it and still holds, and rolled back when it fails. Every client would refuse them on
+    * sync, one rejection each; the library holds only what holds. Returns what was rolled back, and why.
+    */
+   prune(now = new Date()): { rules: string[]; reason: string }[] {
+     const out: { rules: string[]; reason: string }[] = []
++    const gone = new Set<number>()
+     for (const e of [...this.log]) {
+       if ('remove' in e) continue
+       const live = e.rules.filter((id) => this.lib.rules.get(id)?.source?.origin === 'patch')
+@@ -293,12 +294,14 @@ export class WorldLibrary {
+       const req = e.scenario ? ({ scenario: e.scenario, origin: e.patch.trigger ?? 'player' } as ModRequest) : undefined
+       let res: ValidationResult
+       try {
+-        // judged against the library without this entry: its rules and the types it brought both
+-        res = this.fork((o) => o !== e).validate(e.patch, req)
++        // judged as it was taken: against what came before it and still holds (its own rules and
++        // the types it brought are not there yet; what came after was judged with it in place)
++        res = this.fork((o) => o.seq < e.seq && !gone.has(o.seq)).validate(e.patch, req)
+       } catch (err) {
+         res = { ok: false, errors: [(err as Error).message], warnings: [], overrides: [] }
+       }
+       if (res.ok) continue
++      gone.add(e.seq)
+       for (const id of live) this.remove(id, now)
+       out.push({ rules: live, reason: res.errors[0] ?? 'no longer valid' })
+     }

@@ -1,0 +1,82 @@
+{
+ "split": "map",
+ "map": "scourgehouse",
+ "name": "The Scourging House",
+ "kind": "village",
+ "bounds": {
+  "width": [
+   30,
+   50
+  ],
+  "height": [
+   21,
+   35
+  ]
+ },
+ "requires": [
+  {
+   "kind": "object",
+   "id": "fixture/sacred/whipping_post",
+   "name": "whipping post",
+   "min": 3
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sacred/tomb",
+   "name": "tomb",
+   "min": 2
+  },
+  {
+   "kind": "object",
+   "id": "fixture/light/brazier",
+   "name": "brazier",
+   "min": 1
+  },
+  {
+   "kind": "object",
+   "id": "fixture/sign",
+   "name": "sign",
+   "min": 1
+  },
+  {
+   "kind": "terrain",
+   "id": "dirt",
+   "name": "dirt",
+   "min": 156
+  },
+  {
+   "kind": "terrain",
+   "id": "rock",
+   "name": "rock",
+   "min": 57
+  },
+  {
+   "kind": "terrain",
+   "id": "wall",
+   "name": "stone wall",
+   "min": 51
+  }
+ ],
+ "layout": [
+  {
+   "id": "line",
+   "limit": 0.48
+  },
+  {
+   "id": "empty",
+   "limit": 0.5
+  },
+  {
+   "id": "parts",
+   "limit": 3
+  },
+  {
+   "id": "doorways",
+   "limit": 6
+  },
+  {
+   "id": "floors",
+   "limit": 3
+  }
+ ]
+}

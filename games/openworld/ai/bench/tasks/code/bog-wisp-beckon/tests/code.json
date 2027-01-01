@@ -1,0 +1,33 @@
+{
+ "tests": [
+  "games/openworld/tools/test/kits.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/kits.test.ts::creature kits a bog wisp beckons one down its row to its side and burns the cells round it"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/kits.test.ts::creature kits a Hollow Clerk weighing takes no hurt from a blow and gives its own weight back to the one who struck",
+  "games/openworld/tools/test/kits.test.ts::creature kits a boar that charges into nothing but a wall is stunned itself",
+  "games/openworld/tools/test/kits.test.ts::creature kits a crab, hurt, shells up",
+  "games/openworld/tools/test/kits.test.ts::creature kits a hurt wolf howls: the beasts near are frenzied, itself too",
+  "games/openworld/tools/test/kits.test.ts::creature kits a skill is wound up on marked cells the frame shows, then lands: a skeleton's bone hits from five cells off",
+  "games/openworld/tools/test/kits.test.ts::creature kits a slime hops onto the player's side",
+  "games/openworld/tools/test/kits.test.ts::creature kits a spider's web leaves the player webbed, wading slowly",
+  "games/openworld/tools/test/kits.test.ts::creature kits a spider's web stays on the ground: who wades into a cobweb is webbed; a blow tears it; it sags away in its while",
+  "games/openworld/tools/test/kits.test.ts::creature kits a sporecap's Spore Cloud poisons those round it",
+  "games/openworld/tools/test/kits.test.ts::creature kits a wolf lunges along the row to the player, bites and opens a bleed",
+  "games/openworld/tools/test/kits.test.ts::creature kits every kit belongs to a kind of the world, and every skill of it has its kind's rule to answer it",
+  "games/openworld/tools/test/kits.test.ts::creature kits stepping off the marked cells dodges it",
+  "games/openworld/tools/test/kits.test.ts::creature kits stunned in its wind-up, it loses the skill",
+  "games/openworld/tools/test/kits.test.ts::creature kits tactics: a wolf badly hurt runs from its foe",
+  "games/openworld/tools/test/kits.test.ts::creature kits tactics: a wolf badly hurt with nowhere to run (its leash) turns and fights",
+  "games/openworld/tools/test/kits.test.ts::creature kits tactics: an imp come too close steps back to where its fire reaches",
+  "games/openworld/tools/test/kits.test.ts::creature kits tactics: two wolves of a pack come at their foe from both sides",
+  "games/openworld/tools/test/kits.test.ts::creature kits the Restless robe the hurt dead round them, who mend; the living are not robed",
+  "games/openworld/tools/test/kits.test.ts::creature kits the cells a skill marks: a line ahead, a disk around its aim that spares itself when it is its own",
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the Slime King, hurt, splits off two green slimes, once",
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the barrow warden's Shield Charge is followed at once by its Vigil Sweep",
+  "games/openworld/tools/test/kits.test.ts::creature kits the elites: the cyclops's aftershock comes only after its stomp"
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "tests": [
+  "games/openworld/tools/test/assets-keep.test.ts",
+  "games/openworld/tools/test/music.test.ts",
+  "packages/runtime/test/music.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/music.test.ts::music chooses the original dry-weather daytime cues and the selected night themes in every weather",
+  "games/openworld/tools/test/music.test.ts::music plays Firstlight’s own daytime theme in all weather and keeps its evening cue",
+  "games/openworld/tools/test/music.test.ts::music shares a looping track 26 across all three barrow floors",
+  "games/openworld/tools/test/music.test.ts::music suppresses crickets only on the three maps with track 23",
+  "games/openworld/tools/test/music.test.ts::music suppresses ordinary fight music only in the selected areas",
+  "packages/runtime/test/music.test.ts::the music director clears the fight music hold on entry to a map that disables it",
+  "packages/runtime/test/music.test.ts::the music director crossfades to a night theme marked for immediate entry before the daytime piece ends",
+  "packages/runtime/test/music.test.ts::the music director keeps a looping track when the map and time change together to the same cue",
+  "packages/runtime/test/music.test.ts::the music director keeps the place track in a map with ordinary fight music disabled",
+  "packages/runtime/test/music.test.ts::the music director rests between the wilds' pieces, and changes to the night's version at the end of the piece playing"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/assets-keep.test.ts::the copied pack subset only requests pack files from the pack",
+  "games/openworld/tools/test/music.test.ts::music every map plays a cue the client has, whatever the hour and the weather",
+  "games/openworld/tools/test/music.test.ts::music gives the dragon Battle Thrill without replacing the other bosses or ordinary fights",
+  "games/openworld/tools/test/music.test.ts::music has every cue the runtime and the scenes ask for",
+  "games/openworld/tools/test/music.test.ts::music keeps the mill’s weather music outside the selected areas",
+  "games/openworld/tools/test/music.test.ts::music names only cues there are in its likes and versions, and every cue has pieces",
+  "packages/runtime/test/music.test.ts::cues pick their versions by the weather first, then the hour (the night that lengthens moves dusk)",
+  "packages/runtime/test/music.test.ts::the music director brings every piece to one loudness: a loud file down, a quiet one up (never by more than the cap)",
+  "packages/runtime/test/music.test.ts::the music director continues the same piece and its rest when a shop shares the outdoor mood",
+  "packages/runtime/test/music.test.ts::the music director falls silent while one lies fallen",
+  "packages/runtime/test/music.test.ts::the music director plays a boss's own music and its later phase's",
+  "packages/runtime/test/music.test.ts::the music director plays a fight's night version by night",
+  "packages/runtime/test/music.test.ts::the music director plays a scene's music over everything but the title, and its silence",
+  "packages/runtime/test/music.test.ts::the music director plays the place, and the title over it while the cover is up",
+  "packages/runtime/test/music.test.ts::the music director takes a fight up at once, holds it past the fight, and takes the place up again where it was"
+ ]
+}

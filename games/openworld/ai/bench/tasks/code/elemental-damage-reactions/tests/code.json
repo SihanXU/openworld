@@ -1,0 +1,14 @@
+{
+ "tests": [
+  "games/openworld/tools/test/affinities.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/tools/test/affinities.test.ts::elemental affinities a reaction is weighed once: water on a fire slime, lightning on a golem, each by its resistance alone"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/tools/test/affinities.test.ts::elemental affinities a weakness takes half again, a resistance less, an immunity nothing; the frame says which",
+  "games/openworld/tools/test/affinities.test.ts::elemental affinities every minor kind is immune to its own element and to no more than two, weak to at most two, and some to none",
+  "games/openworld/tools/test/affinities.test.ts::elemental affinities the keys reach it: a fire wand cast at a wolf finds its weakness, at a fire slime nothing"
+ ]
+}

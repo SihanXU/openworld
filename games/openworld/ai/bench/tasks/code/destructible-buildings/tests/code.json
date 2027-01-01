@@ -1,0 +1,23 @@
+{
+ "tests": [
+  "games/openworld/content/test/buildings.test.ts",
+  "games/openworld/tools/test/buildings.test.ts",
+  "packages/runtime/test/pieces.test.ts"
+ ],
+ "deleted": [],
+ "FAIL_TO_PASS": [
+  "games/openworld/content/test/buildings.test.ts::a house wall is a thing of the world (docs/building.md §10) every wall a building is made of breaks into what it is made of: canvas, thatch, snow",
+  "games/openworld/tools/test/buildings.test.ts::the buildings on the maps (docs/building.md §10) Rowan sees his house broken into: vandalism against his household; a wall cannot be handed back, so he does not come asking for it",
+  "games/openworld/tools/test/buildings.test.ts::the buildings on the maps (docs/building.md §10) a Firstlight wall broken through the keys: cracked, then a hole in the picture where one walks in, its pieces as the frame tells them",
+  "games/openworld/tools/test/buildings.test.ts::the buildings on the maps (docs/building.md §10) every house whose door leads into someone's rooms has its walls theirs: the Ford's and the backdrop's",
+  "packages/runtime/test/pieces.test.ts::a building drawn as pieces (pieces.ts) cracks by thirds of the durability lost",
+  "packages/runtime/test/pieces.test.ts::a building drawn as pieces (pieces.ts) cuts its picture into a piece per cell: each solid one bound to the wall the file has there, the door and what draws over nothing free",
+  "packages/runtime/test/pieces.test.ts::a building drawn as pieces (pieces.ts) shows its wall as the state has it: whole, cracked by thirds, blackened, gone",
+  "packages/runtime/test/pieces.test.ts::a building drawn as pieces (pieces.ts) whole, drawn at its last solid row; opened, row by row: one standing in a hole is behind the rows south of it and in front of those north"
+ ],
+ "PASS_TO_PASS": [
+  "games/openworld/content/test/buildings.test.ts::a house wall is a thing of the world (docs/building.md §10) a wooden wall gives to an axe: each blow its own outcome, the frame telling its durability; broken, its planks lie in the opening one walks into",
+  "games/openworld/content/test/buildings.test.ts::a house wall is a thing of the world (docs/building.md §10) breaking into someone's house is vandalism against its household, seen by the neighbour; a wall nobody owns is nobody's business",
+  "games/openworld/content/test/buildings.test.ts::a house wall is a thing of the world (docs/building.md §10) stone needs a pick: an axe hardly marks it, a pickaxe breaks it into its stones"
+ ]
+}

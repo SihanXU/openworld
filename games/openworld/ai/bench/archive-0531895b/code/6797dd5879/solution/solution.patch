@@ -1,0 +1,684 @@
+diff --git a/packages/editor/src/app/context.ts b/packages/editor/src/app/context.ts
+index 66b1680e..ffd8ea53 100644
+--- a/packages/editor/src/app/context.ts
++++ b/packages/editor/src/app/context.ts
+@@ -33,6 +33,8 @@ export interface Mode {
+   label: string
+   /** Draw its tools (left) and its inspector (right). */
+   render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void
++  /** A mode that needs the middle of the window (the rules, the story, the quests) draws there instead of the canvas. */
++  main?(ctx: Ctx, el: HTMLElement): void
+   /** The canvas's cell under the tool. */
+   cell?(ctx: Ctx, c: { x: number; y: number }, ev: CellEvent): void
+   overlay?(ctx: Ctx): Overlay | undefined
+diff --git a/packages/editor/src/app/databaseMode.ts b/packages/editor/src/app/databaseMode.ts
+new file mode 100644
+index 00000000..9e079e7f
+--- /dev/null
++++ b/packages/editor/src/app/databaseMode.ts
+@@ -0,0 +1,123 @@
++// The database (docs/engine-split.md §6, RPG Maker's database): the type tree — every kind of thing, item, actor
++// and fixture, each inheriting its parent's tags and props —, the statuses, the terrains with the character a
++// map writes them by, and the recipes the types' makeup gives. A type the project does not write is the
++// standard library's; changing it writes the project's own over it.
++
++import { OntologyIndex, deriveRecipes, type StatusDef, type TerrainDef, type TypeDef } from '@openworld/engine'
++import type { Ctx, Mode } from './context.ts'
++import { entryFile, removeEntry, setEntry, type Section } from './ontologyFiles.ts'
++import { enOf, esc, parseValue, textOf, toast, tx, zhOf } from './ui.ts'
++
++type Tab = 'types' | 'statuses' | 'terrains' | 'recipes'
++
++/** The fields each kind of entry is edited by (the rest in its JSON). */
++const FIELDS: Record<Section, [key: string, hint: string][]> = {
++  types: [['tags', 'tags, comma separated'], ['props', 'props (JSON: {"hp": 10})'], ['sprite', 'sprite key (item:axe)'], ['solid', 'solid (true/false)'], ['makeup', 'makeup (JSON: [{"type": "item/material/log", "count": 2}])'], ['station', 'made at (hands, or a station)'], ['tools', 'tools its making needs (comma separated)'], ['yields', 'how many one making gives'], ['stage', 'stage (JSON: {"into": "…", "lasts": 9600})']],
++  statuses: [['duration', 'ticks (none: until removed)'], ['clears', 'statuses it clears (comma separated)'], ['wards', 'statuses it wards off'], ['immobilize', 'holds still (true/false)'], ['moveDelay', 'step slower by (×)'], ['every', 'ticks between its periods'], ['overlay', 'picture drawn over it (fire, wet, ice …)'], ['props', 'what it adds to its holder (JSON)']],
++  terrains: [['tags', 'tags, comma separated'], ['solid', 'solid (true/false)'], ['liquid', 'liquid (true/false)'], ['space', 'its space (floor, soil, volume)'], ['color', 'colour (#rrggbb)'], ['props', 'props (JSON)'], ['makeup', 'makeup (JSON)'], ['stage', 'stage (JSON)']],
++}
++const LISTS = new Set(['tags', 'clears', 'wards', 'tools'])
++
++export class DatabaseMode implements Mode {
++  id = 'database'
++  label = 'Database'
++  private tab: Tab = 'types'
++  private sel?: string
++  private filter = ''
++
++  main(ctx: Ctx, el: HTMLElement): void {
++    const onto = ctx.onto()
++    if (this.tab === 'recipes') {
++      const recipes = deriveRecipes(new OntologyIndex(onto))
++      el.innerHTML = `<h3>Recipes</h3><p class="muted">What the types' makeup gives (a type made at a station from what it is made of): change one in its type.</p>
++        <table class="sched"><tr><th>makes</th><th>from</th><th>at</th></tr>${recipes.map((r) => `<tr><td><a data-type="${esc(r.make.type)}">${esc(r.make.type)}</a>${(r.count ?? 1) > 1 ? ` ×${r.count}` : ''}</td><td>${esc(r.needs.map((n) => `${n.count} ${n.type}`).join(', '))}</td><td>${esc(r.station)}</td></tr>`).join('') || '<tr><td class="muted">No type has a makeup and a station yet.</td></tr>'}</table>`
++      el.querySelectorAll<HTMLElement>('[data-type]').forEach((a) => (a.onclick = () => ((this.tab = 'types'), (this.sel = a.dataset.type), ctx.refresh())))
++      return
++    }
++    const section = this.tab
++    const all = onto[section] as Record<string, TypeDef | StatusDef | TerrainDef>
++    const def = this.sel ? all[this.sel] : undefined
++    if (!def) return void (el.innerHTML = `<p class="muted">Choose one on the left, or make a new one.</p>`)
++    const file = entryFile(ctx.store, section, def.id)
++    const own = { ...def } as Record<string, unknown>
++    const resolved = section === 'types' ? new OntologyIndex(onto).resolve(def.id) : undefined
++    const chars = Object.entries(ctx.store.game.terrainChars).filter(([, t]) => t === def.id).map(([c]) => c)
++    el.innerHTML = `<h3>${esc(def.id)}</h3>
++      <p class="muted">${file ? `written in <code>${esc(file)}</code>` : 'the standard library\'s: a change writes the project\'s own over it'}</p>
++      <div class="cols"><div>
++        <label>name <input data-f="en" value="${esc(enOf(def.name))}"> <input data-f="zh" value="${esc(zhOf(def.name))}"></label>
++        ${FIELDS[section].map(([k, hint]) => `<label>${esc(hint)} <input data-f="${k}" value="${esc(fieldText(own[k], LISTS.has(k)))}"></label>`).join('')}
++        ${section === 'terrains' ? `<label>map character <input data-f="char" maxlength="1" value="${esc(chars[0] ?? '')}"></label>` : ''}
++        <button id="dbDel" class="danger" ${file ? '' : 'disabled'}>Remove ${esc(def.id)}${file ? '' : ' (the library\'s)'}</button>
++      </div><div>
++        <h3>JSON</h3><textarea id="dbJson" rows="16">${esc(JSON.stringify(def, null, 2))}</textarea><button id="dbApply">Apply the JSON</button>
++        ${resolved ? `<h3>As the world sees it</h3><p class="muted">tags</p><p>${esc([...resolved.tags].join(', ') || '—')}</p><p class="muted">props</p><p><code>${esc(JSON.stringify(resolved.props))}</code></p>` : ''}
++        <h3>Rules on it</h3><ul class="things">${ctx.store.compiled().bundle.rules.filter((r) => r.host?.type && (r.host.type === def.id || def.id.startsWith(r.host.type + '/'))).map((r) => `<li><a data-rule="${esc(r.id)}">${esc(r.id)}</a> <small>${esc(r.on)}${r.host?.type === def.id ? '' : ` · ${esc(r.host?.type)}'s`}</small></li>`).join('') || '<li class="muted">none of its own</li>'}</ul>
++      </div></div>`
++    const write = (d: Record<string, unknown>, why: string) => setEntry(ctx.store, section, d as never, why)
++    el.querySelectorAll<HTMLInputElement>('[data-f]').forEach((inp) => (inp.onchange = () => {
++      const k = inp.dataset.f!
++      const d = structuredClone(def) as unknown as Record<string, unknown>
++      if (k === 'en' || k === 'zh') d.name = textOf(k === 'en' ? inp.value : enOf(def.name), k === 'zh' ? inp.value : zhOf(def.name))
++      else if (k === 'char') {
++        const c = inp.value
++        if (c.length !== 1) return toast('A map writes a terrain by one character.', 'warn')
++        const taken = ctx.store.game.terrainChars[c]
++        if (taken && taken !== def.id) return toast(`"${c}" is ${taken}'s already.`, 'warn')
++        return ctx.store.change('game.json', `${def.id} is "${c}"`, (g: { terrainChars: Record<string, string> }) => { for (const [x, t] of Object.entries(g.terrainChars)) if (t === def.id) delete g.terrainChars[x]; g.terrainChars[c] = def.id })
++      } else {
++        const v = LISTS.has(k) ? inp.value.split(',').map((t) => t.trim()).filter(Boolean) : parseValue(inp.value)
++        if (v === undefined || (Array.isArray(v) && !v.length)) delete d[k]
++        else d[k] = v
++      }
++      write(d, `${def.id}: ${k}`)
++    }))
++    el.querySelector<HTMLButtonElement>('#dbApply')!.onclick = () => {
++      try {
++        const d = JSON.parse(el.querySelector<HTMLTextAreaElement>('#dbJson')!.value) as Record<string, unknown>
++        if (d.id !== def.id) return toast('The JSON keeps its id (make a new one for another).', 'warn')
++        write(d, `${def.id}: its JSON`)
++      } catch (e) {
++        toast(`Not JSON: ${(e as Error).message}`, 'error')
++      }
++    }
++    el.querySelector<HTMLButtonElement>('#dbDel')!.onclick = () => (removeEntry(ctx.store, section, def.id, `remove ${def.id}`), (this.sel = undefined))
++    el.querySelectorAll<HTMLElement>('[data-rule]').forEach((a) => (a.onclick = () => ctx.open('rules', undefined, a.dataset.rule)))
++  }
++
++  render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void {
++    const onto = ctx.onto()
++    const tabs: [Tab, string][] = [['types', 'Types'], ['statuses', 'Statuses'], ['terrains', 'Terrains'], ['recipes', 'Recipes']]
++    const ids = this.tab === 'recipes' ? [] : Object.keys(onto[this.tab]).sort()
++    const shown = ids.filter((id) => !this.filter || id.includes(this.filter) || tx((onto[this.tab as Section] as Record<string, { name?: never }>)[id]?.name).toLowerCase().includes(this.filter.toLowerCase()))
++    const depth = (id: string) => (this.tab === 'types' ? id.split('/').length - 1 : 0)
++    left.innerHTML = `<div class="tools">${tabs.map(([t, n]) => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${n}</button>`).join('')}</div>
++      ${this.tab === 'recipes' ? '' : `<input id="dbFilter" placeholder="filter" value="${esc(this.filter)}">
++      <div class="palette list" style="max-height:60vh">${shown.map((id) => `<div class="tree-row ${id === this.sel ? 'on' : ''}" data-id="${esc(id)}" style="padding-left:${depth(id) * 10 + 3}px">${esc(this.tab === 'types' ? id.split('/').pop() : id)}<small>${esc(tx((onto[this.tab as Section] as Record<string, { name?: never }>)[id]?.name))}${entryFile(ctx.store, this.tab as Section, id) ? '' : ' · library'}</small></div>`).join('')}</div>
++      <details><summary>New ${this.tab === 'types' ? 'type' : this.tab === 'statuses' ? 'status' : 'terrain'}</summary>
++        <label>id <input id="dbNewId" value="${esc(this.tab === 'types' && this.sel ? this.sel + '/' : '')}"></label>
++        <label>name <input id="dbNewEn"> <input id="dbNewZh"></label>
++        <button id="dbNew">Make it</button></details>`}`
++    left.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => (b.onclick = () => ((this.tab = b.dataset.tab as Tab), (this.sel = undefined), ctx.refresh())))
++    left.querySelectorAll<HTMLElement>('[data-id]').forEach((r) => (r.onclick = () => ((this.sel = r.dataset.id), ctx.refresh())))
++    const f = left.querySelector<HTMLInputElement>('#dbFilter')
++    if (f) f.oninput = () => { this.filter = f.value; ctx.refresh(); const g = document.querySelector<HTMLInputElement>('#dbFilter'); g?.focus(); g?.setSelectionRange(f.value.length, f.value.length) }
++    left.querySelector<HTMLButtonElement>('#dbNew')?.addEventListener('click', () => {
++      const id = left.querySelector<HTMLInputElement>('#dbNewId')!.value.trim().replace(/\/+$/, '')
++      if (!/^[a-z][a-z0-9_]*(\/[a-z0-9_]+)*$/.test(id)) return toast('An id: lower case words, a type\'s path by "/" (item/food/apple).', 'warn')
++      const section = this.tab as Section
++      if ((onto[section] as Record<string, unknown>)[id]) return toast(`There is ${id} already.`, 'warn')
++      const name = textOf(left.querySelector<HTMLInputElement>('#dbNewEn')!.value || id.split('/').pop()!, left.querySelector<HTMLInputElement>('#dbNewZh')!.value)
++      // (chosen first: the edit draws the panels again)
++      this.sel = id
++      setEntry(ctx.store, section, { id, name } as never, `a new ${section.slice(0, -1)} ${id}`)
++    })
++    right.innerHTML = `<h3>${this.tab === 'types' ? 'The type tree' : this.tab}</h3><p class="muted">${this.tab === 'types' ? 'A type inherits its parent\'s tags and props (item/food/apple is an item/food, an item). Rules are written for types, never for one thing.' : this.tab === 'statuses' ? 'A status is held for a while; rules answer its gaining, losing and periods.' : this.tab === 'terrains' ? 'A cell\'s ground: a map writes it by its character (game.json terrainChars). Its things are tile/<id> to the rules.' : 'Recipes come from the types: a type with a makeup and a station is made there.'}</p>`
++  }
++
++  focus(_ctx: Ctx, _file: string, at?: string): void {
++    if (at) this.sel = at
++  }
++}
++
++const fieldText = (v: unknown, list: boolean): string => (v === undefined ? '' : list && Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v : JSON.stringify(v))
+diff --git a/packages/editor/src/app/main.ts b/packages/editor/src/app/main.ts
+index 328306ed..69ff4e10 100644
+--- a/packages/editor/src/app/main.ts
++++ b/packages/editor/src/app/main.ts
+@@ -54,7 +54,7 @@ async function openProject(id: string): Promise<void> {
+     <header><a href="./" class="home-link">OpenWorld Editor</a> <b>${esc(tx(store.game.name))}</b> <nav id="modes"></nav>
+       <span class="grow"></span><span id="status" class="muted"></span>
+       <button id="undo" title="Ctrl+Z">Undo</button><button id="save" title="Ctrl+S">Save</button><button id="play" title="Save, and play from the start (or the selected cell)">▶ Playtest</button></header>
+-    <aside id="left"></aside><main id="canvas"></main><aside id="right"></aside>
++    <aside id="left"></aside><main id="canvas"></main><main id="center" class="hidden"></main><aside id="right"></aside>
+     <footer id="problems"></footer><div id="toasts"></div></div>`
+   const canvas = new Canvas($('#canvas'))
+   const modes: Mode[] = [new MapMode(), new PeopleMode(), ...MORE]
+@@ -90,6 +90,11 @@ async function openProject(id: string): Promise<void> {
+   function refresh(): void {
+     $('#modes').innerHTML = modes.map((m) => `<button data-mode="${m.id}" class="${m === mode ? 'on' : ''}">${esc(m.label)}</button>`).join('')
+     document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => (b.onclick = () => ctx.open(b.dataset.mode!)))
++    // a mode with a middle of its own draws there; the canvas waits (and keeps its place) behind it
++    const center = $('#center')
++    $('#canvas').classList.toggle('hidden', !!mode.main)
++    center.classList.toggle('hidden', !mode.main)
++    if (mode.main) mode.main(ctx, center)
+     mode.render(ctx, $('#left'), $('#right'))
+     canvas.setOverlay(mode.overlay?.(ctx))
+     const n = store.unsaved()
+diff --git a/packages/editor/src/app/modes.ts b/packages/editor/src/app/modes.ts
+index 392dea12..6855ff6b 100644
+--- a/packages/editor/src/app/modes.ts
++++ b/packages/editor/src/app/modes.ts
+@@ -2,5 +2,8 @@
+ // holes with the AI as co-author (P6).
+ 
+ import type { Mode } from './context.ts'
++import { DatabaseMode } from './databaseMode.ts'
++import { RulesMode } from './rulesMode.ts'
++import { QuestsMode, StoryMode } from './storyMode.ts'
+ 
+-export const MODES: Mode[] = []
++export const MODES: Mode[] = [new DatabaseMode(), new RulesMode(), new StoryMode(), new QuestsMode()]
+diff --git a/packages/editor/src/app/ontologyFiles.ts b/packages/editor/src/app/ontologyFiles.ts
+new file mode 100644
+index 00000000..c0bc5796
+--- /dev/null
++++ b/packages/editor/src/app/ontologyFiles.ts
+@@ -0,0 +1,47 @@
++// Where an entry of the ontology (a type, a status, a terrain) is written in the project: in which file, as an
++// item of a list or a key of a record (an ontology file may hold either, format/src/project.ts). An entry the
++// project does not write is the standard library's; changing it writes the project's own over it.
++
++import type { OntologyPart } from '@openworld/format'
++import type { Store } from './store.ts'
++
++export type Section = 'types' | 'statuses' | 'terrains'
++type Entry = { id: string }
++
++/** The project file that writes this entry, if any. */
++export function entryFile(store: Store, section: Section, id: string): string | undefined {
++  for (const f of store.list<OntologyPart>('ontology')) {
++    const v = f.data[section] as Entry[] | Record<string, Entry> | undefined
++    if (Array.isArray(v) ? v.some((x) => x.id === id) : v && id in v) return f.file
++  }
++  return undefined
++}
++
++/** The file new entries of a section go in: the first that has the section, else `ontology/<section>.json`. */
++function homeOf(store: Store, section: Section): string {
++  return store.list<OntologyPart>('ontology').find((f) => f.data[section])?.file ?? `ontology/${section}.json`
++}
++
++/** Write an entry (its whole definition) where it is written, or where its section's new ones go. */
++export function setEntry(store: Store, section: Section, def: Entry, why: string): void {
++  const file = entryFile(store, section, def.id) ?? homeOf(store, section)
++  if (!store.get(file)) store.add(file, { [section]: [] }, `a new file ${file}`)
++  store.change<OntologyPart>(file, why, (part) => {
++    const v = (part[section] ??= [] as never) as Entry[] | Record<string, Entry>
++    if (Array.isArray(v)) {
++      const i = v.findIndex((x) => x.id === def.id)
++      if (i >= 0) v[i] = def
++      else v.push(def)
++    } else v[def.id] = def
++  })
++}
++
++export function removeEntry(store: Store, section: Section, id: string, why: string): void {
++  const file = entryFile(store, section, id)
++  if (!file) return
++  store.change<OntologyPart>(file, why, (part) => {
++    const v = part[section] as Entry[] | Record<string, Entry>
++    if (Array.isArray(v)) v.splice(v.findIndex((x) => x.id === id), 1)
++    else delete v[id]
++  })
++}
+diff --git a/packages/editor/src/app/rulesMode.ts b/packages/editor/src/app/rulesMode.ts
+new file mode 100644
+index 00000000..1b7ab573
+--- /dev/null
++++ b/packages/editor/src/app/rulesMode.ts
+@@ -0,0 +1,239 @@
++// The rules (docs/engine-split.md §6: event pages become a type's rules — host × event kind → condition tree). A
++// rule is shown as its tree and written as JSON, checked as it is typed: the patch validator's checks that hold
++// for base rules, and the ties with every other rule (design.md §5.6). "Which rule answers here" puts an act
++// in a sandbox — who does it, to what, with what in hand — and says which rule decides, where in its tree, and
++// what the chain did; the sandbox replays any scenario.
++
++import { RuleLibrary, buildModSpec, buildSandbox, scenarioEvent, type Cond, type Effect, type Rule, type Scenario, type Tree } from '@openworld/engine'
++import { ruleProblems } from '@openworld/format'
++import { STDLIB_RULES } from '@openworld/stdlib'
++import type { Ctx, Mode } from './context.ts'
++import { esc, toast, tx } from './ui.ts'
++
++const VERBS: [string, string][] = [['use', 'use (left click)'], ['hands', 'hands (E)'], ['take', 'take (F)'], ['put', 'put (G)'], ['self', 'use on oneself (right click)']]
++
++export class RulesMode implements Mode {
++  id = 'rules'
++  label = 'Rules'
++  private sel?: string
++  private filter = ''
++  private draft?: string
++  private ask = { actor: 'actor/person/player', verb: 'use', target: '', instrument: '' }
++  private answer?: string
++  private scenario?: string
++  private replayed?: string
++
++  /** Where each rule is: its project file, or the standard library. */
++  private where(ctx: Ctx): Map<string, { file?: string; rule: Rule }> {
++    const out = new Map<string, { file?: string; rule: Rule }>()
++    if (ctx.store.game.stdlib !== false) for (const r of STDLIB_RULES) out.set(r.id, { rule: r })
++    for (const f of ctx.store.list<Rule[]>('rules')) for (const r of f.data) out.set(r.id, { file: f.file, rule: r })
++    return out
++  }
++
++  render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void {
++    const all = [...this.where(ctx).values()]
++    const shown = all.filter(({ rule: r }) => !this.filter || [r.id, r.on, r.host?.type ?? '', ...(r.host?.tags ?? [])].some((s) => s.includes(this.filter)))
++    const files = ctx.store.list<Rule[]>('rules').map((f) => f.file)
++    const groups = [...new Set(shown.map((x) => x.file ?? 'the standard library'))]
++    left.innerHTML = `<input id="ruFilter" placeholder="filter by id, kind, host" value="${esc(this.filter)}">
++      <div class="palette list" style="max-height:62vh">${groups.map((g) => `<h3>${esc(g)}</h3>${shown.filter((x) => (x.file ?? 'the standard library') === g).map(({ rule: r }) => `<div class="tree-row ${r.id === this.sel ? 'on' : ''}" data-rule="${esc(r.id)}">${esc(r.id)}<small>${esc(r.on)}</small></div>`).join('')}`).join('')}</div>
++      <details><summary>New rule</summary>
++        <label>id <input id="ruNewId" placeholder="apple/eat"></label>
++        <label>in <select id="ruNewFile">${[...files, 'rules/rules.json'].filter((f, i, a) => a.indexOf(f) === i).map((f) => `<option>${esc(f)}</option>`).join('')}</select></label>
++        <button id="ruNew">Make it</button></details>`
++    const f = left.querySelector<HTMLInputElement>('#ruFilter')!
++    f.oninput = () => { this.filter = f.value; ctx.refresh(); const g = document.querySelector<HTMLInputElement>('#ruFilter'); g?.focus(); g?.setSelectionRange(f.value.length, f.value.length) }
++    left.querySelectorAll<HTMLElement>('[data-rule]').forEach((r) => (r.onclick = () => ((this.sel = r.dataset.rule), (this.draft = undefined), ctx.refresh())))
++    left.querySelector<HTMLButtonElement>('#ruNew')!.onclick = () => {
++      const id = left.querySelector<HTMLInputElement>('#ruNewId')!.value.trim()
++      if (!/^[a-z0-9][a-z0-9_./-]*$/.test(id)) return toast('A rule\'s id: lower case, "/" between its parts (apple/eat).', 'warn')
++      if (this.where(ctx).has(id)) return toast(`There is a rule ${id} already.`, 'warn')
++      const file = left.querySelector<HTMLSelectElement>('#ruNewFile')!.value
++      this.sel = id
++      this.draft = undefined
++      const rule: Rule = { id, doc: 'What it is, in words.', host: { type: 'item' }, on: 'act/use', tree: { if: { same: ['actor', 'target'] }, then: { do: [{ op: 'log', text: { en: 'Nothing happens.', zh: '什么也没有发生。' } }] }, else: 'inherit' } }
++      if (!ctx.store.get(file)) ctx.store.add(file, [rule], `a new rule ${id}`)
++      else ctx.store.change<Rule[]>(file, `a new rule ${id}`, (rs) => rs.push(rule))
++    }
++    // the reference: what a rule may use (the ModSpec the AI is given, for this game)
++    const spec = buildModSpec(ctx.onto())
++    right.innerHTML = `<h3>What a rule may use</h3><p class="muted">The ModSpec of this game: its event kinds, primitives and conditions (its modules' among them).</p>
++      <details><summary>Event kinds (${Object.keys(spec.events).length})</summary><ul class="things">${Object.entries(spec.events).map(([k, d]) => `<li><code>${esc(k)}</code> <small>${esc(d)}</small></li>`).join('')}</ul></details>
++      <details><summary>Impulses (${Object.keys(spec.impulses).length})</summary><ul class="things">${Object.entries(spec.impulses).map(([k, d]) => `<li><code>${esc(k)}</code> <small>${esc(d)}</small></li>`).join('')}</ul></details>
++      <details><summary>Primitives (${Object.keys(spec.primitives).length})</summary><ul class="things">${Object.entries(spec.primitives).map(([k, d]) => `<li><code>${esc(k)}</code> <small>${esc(d)}</small></li>`).join('')}</ul></details>
++      <details><summary>Conditions (${spec.conditions.length})</summary><ul class="things">${spec.conditions.map((c) => `<li><small>${esc(c)}</small></li>`).join('')}</ul></details>
++      <details><summary>The tree</summary><ul class="things">${Object.entries(spec.tree).map(([k, d]) => `<li><code>${esc(k)}</code> <small>${esc(d)}</small></li>`).join('')}</ul></details>`
++  }
++
++  main(ctx: Ctx, el: HTMLElement): void {
++    const where = this.where(ctx)
++    const at = this.sel ? where.get(this.sel) : undefined
++    const onto = ctx.onto()
++    const types = Object.keys(onto.types).sort()
++    const targets = [...types, ...Object.keys(onto.terrains).map((t) => `tile/${t}`)]
++    const parts: string[] = []
++    if (at) {
++      const r = at.rule
++      const text = this.draft ?? JSON.stringify(r, null, 2)
++      parts.push(`<h3>${esc(r.id)}</h3><p class="muted">${at.file ? `in <code>${esc(at.file)}</code>` : 'the standard library\'s — <button id="ruOverride">Write the project\'s own over it</button>'} · host <code>${esc(JSON.stringify(r.host ?? {}))}</code> · on <code>${esc(r.on)}</code></p>
++        ${r.doc ? `<p>${esc(r.doc)}</p>` : ''}
++        <div class="cols"><div class="box outline">${outline(r.tree)}</div>
++        <div><textarea id="ruJson" rows="18" ${at.file ? '' : 'readonly'}>${esc(text)}</textarea>
++          <div id="ruCheck"></div>
++          ${at.file ? '<button id="ruApply">Apply</button> <button id="ruDel" class="danger">Remove the rule</button>' : ''}</div></div>`)
++    } else parts.push('<p class="muted">Choose a rule on the left, or make one.</p>')
++    parts.push(`<div class="box"><h3>Which rule answers here?</h3>
++      <label>who <input id="aActor" list="dlTypes" value="${esc(this.ask.actor)}"></label>
++      <label>does <select id="aVerb">${VERBS.map(([v, n]) => `<option value="${v}" ${v === this.ask.verb ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
++      <label>to <input id="aTarget" list="dlTargets" value="${esc(this.ask.target)}" placeholder="a type, or tile/<terrain>"></label>
++      <label>with in hand <input id="aInstrument" list="dlTypes" value="${esc(this.ask.instrument)}" placeholder="nothing"></label>
++      <button id="aGo">Ask</button>
++      <datalist id="dlTypes">${types.map((t) => `<option value="${esc(t)}">`).join('')}</datalist><datalist id="dlTargets">${targets.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
++      ${this.answer ? `<div class="outline">${this.answer}</div>` : ''}</div>
++      <div class="box"><h3>Sandbox</h3><p class="muted">A scenario: the cells, the things, one event (roles by key), ticks after it. Ask above to start from one.</p>
++      <textarea id="sbJson" rows="10">${esc(this.scenario ?? '')}</textarea><button id="sbGo">Replay</button>
++      ${this.replayed ? `<div class="outline">${this.replayed}</div>` : ''}</div>`)
++    el.innerHTML = parts.join('')
++
++    // live: the rule as typed, checked against the rest of the library
++    const json = el.querySelector<HTMLTextAreaElement>('#ruJson')
++    const check = el.querySelector<HTMLElement>('#ruCheck')
++    const live = () => {
++      if (!json || !check || !at) return
++      this.draft = json.value
++      let r: Rule
++      try {
++        r = JSON.parse(json.value) as Rule
++      } catch (e) {
++        return void (check.innerHTML = `<ul class="problems-inline"><li>Not JSON: ${esc((e as Error).message)}</li></ul>`)
++      }
++      const rules = [...ctx.store.compiled().bundle.rules.filter((x) => x.id !== at.rule.id), { ...r, source: { origin: 'base' as const } }]
++      const found = ruleProblems(rules, structuredClone(onto), new Set([r.id]))
++      check.innerHTML = found.length ? `<ul class="problems-inline">${found.map((p) => `<li class="${p.level}">${esc(p.message)}</li>`).join('')}</ul>` : '<p class="ok">The validator and the tie check find nothing.</p>'
++    }
++    if (json) json.oninput = () => live()
++    live()
++    el.querySelector<HTMLButtonElement>('#ruApply')?.addEventListener('click', () => {
++      try {
++        const r = JSON.parse(json!.value) as Rule
++        this.sel = r.id
++        this.draft = undefined
++        ctx.store.change<Rule[]>(at!.file!, `rule ${r.id}`, (rs) => { const i = rs.findIndex((x) => x.id === at!.rule.id); rs[i] = r })
++      } catch (e) {
++        toast(`Not JSON: ${(e as Error).message}`, 'error')
++      }
++    })
++    el.querySelector<HTMLButtonElement>('#ruDel')?.addEventListener('click', () => {
++      if (!confirm(`Remove ${at!.rule.id}?`)) return
++      ctx.store.change<Rule[]>(at!.file!, `remove ${at!.rule.id}`, (rs) => rs.splice(rs.findIndex((x) => x.id === at!.rule.id), 1))
++      this.sel = undefined
++    })
++    el.querySelector<HTMLButtonElement>('#ruOverride')?.addEventListener('click', () => {
++      const file = ctx.store.list<Rule[]>('rules')[0]?.file ?? 'rules/rules.json'
++      const r = structuredClone(at!.rule)
++      if (!ctx.store.get(file)) ctx.store.add(file, [r], `the project's own ${r.id}`)
++      else ctx.store.change<Rule[]>(file, `the project's own ${r.id}`, (rs) => rs.push(r))
++    })
++    el.querySelector<HTMLButtonElement>('#aGo')!.onclick = () => {
++      const v = (id: string) => el.querySelector<HTMLInputElement | HTMLSelectElement>(id)!.value.trim()
++      this.ask = { actor: v('#aActor') || 'actor/person/player', verb: v('#aVerb'), target: v('#aTarget'), instrument: v('#aInstrument') }
++      const sc = scenarioFor(this.ask)
++      this.scenario = JSON.stringify(sc, null, 1)
++      this.answer = answer(ctx, sc)
++      this.replayed = replayed(ctx, sc)
++      ctx.refresh()
++    }
++    el.querySelector<HTMLButtonElement>('#sbGo')!.onclick = () => {
++      this.scenario = el.querySelector<HTMLTextAreaElement>('#sbJson')!.value
++      try {
++        this.replayed = replayed(ctx, JSON.parse(this.scenario) as Scenario)
++      } catch (e) {
++        this.replayed = `<span class="h">${esc((e as Error).message)}</span>`
++      }
++      ctx.refresh()
++    }
++  }
++
++  focus(_ctx: Ctx, _file: string, at?: string): void {
++    if (at) (this.sel = at), (this.draft = undefined)
++  }
++}
++
++// ---------------------------------------------------------------- a tree in words
++
++const cond = (c: Cond): string => `<span class="c">${esc(JSON.stringify(c))}</span>`
++const effect = (e: Effect): string => { const { op, ...rest } = e as Effect & Record<string, unknown>; return `<span class="e">${esc(op)}</span> ${esc(Object.keys(rest).length ? JSON.stringify(rest) : '')}` }
++
++/** A rule's tree, indented: IF / THEN / ELSE, the effects of each leaf, the holes the AI answers. */
++export function outline(t: Tree, depth = 0): string {
++  const pad = '&nbsp;'.repeat(depth * 2)
++  if (t === 'inherit') return `${pad}<span class="i">inherit — the next rule up answers</span><br>`
++  if ('if' in t) return `${pad}<span class="k">IF</span> ${cond(t.if)}<br>${outline(t.then, depth + 1)}${t.else !== undefined ? `${pad}<span class="k">ELSE</span><br>${outline(t.else, depth + 1)}` : `${pad}<span class="i">(else: nothing)</span><br>`}`
++  if ('undefined' in t) return `${pad}<span class="h">UNDEFINED — the AI answers</span>${t.default?.length ? `; meanwhile ${t.default.map(effect).join('; ')}` : ''}<br>`
++  const label = t.label ? ` <span class="i">“${esc(tx(t.label))}”</span>` : ''
++  return `${pad}<span class="k">DO</span>${label} ${t.do.length ? t.do.map(effect).join('; ') : '<span class="i">nothing</span>'}<br>`
++}
++
++// ---------------------------------------------------------------- which rule answers here
++
++/** A scenario of one act: the actor in the middle, the target before it (or a cell), the instrument in its hand. */
++function scenarioFor(a: { actor: string; verb: string; target: string; instrument: string }): Scenario {
++  const tile = a.target.startsWith('tile/')
++  const entities: Scenario['entities'] = [{ key: 'actor', type: a.actor, x: 2, y: 2 }]
++  if (a.target && !tile && a.verb !== 'self') entities.push({ key: 'target', type: a.target, x: 2, y: 1 })
++  if (a.instrument) entities.push({ key: 'instrument', type: a.instrument, x: 2, y: 2, heldBy: 'actor' })
++  const kind = a.verb === 'self' ? 'act/use' : `act/${a.verb}`
++  const target = a.verb === 'self' ? 'actor' : tile ? 'tile:2,1' : a.target ? 'target' : 'tile:2,1'
++  return {
++    ...(tile && { cells: [{ x: 2, y: 1, type: a.target }] }),
++    entities,
++    event: { kind: kind as never, actor: 'actor', target, ...(a.instrument && { instrument: 'instrument' }) },
++  }
++}
++
++function sandbox(ctx: Ctx, sc: Scenario) {
++  const c = ctx.store.compiled()
++  return buildSandbox(sc, structuredClone(c.bundle.ontology), new RuleLibrary(c.bundle.rules))
++}
++
++/** Which rule decides the scenario's event, where in its tree, and whether it is a hole. */
++function answer(ctx: Ctx, sc: Scenario): string {
++  try {
++    const eng = sandbox(ctx, sc)
++    const res = eng.resolveEvent(scenarioEvent(sc, eng))
++    const r = res.rule
++    const hole = res.hole ? `<br><span class="h">a hole</span> in <b>${esc(res.hole.rule.id)}</b> at ${esc(res.hole.path.join(' › ') || 'its root')}: undefined — the AI answers here${res.hole.default.length ? `; meanwhile ${res.hole.default.map(effect).join('; ')}` : ''}` : ''
++    return `<b>${esc(r?.id ?? '—')}</b> decides ${res.defined ? '' : '<span class="h">(undefined)</span>'}${r?.doc ? `<br><span class="i">${esc(r.doc)}</span>` : ''}${res.leaf ? `<br>${outline(res.leaf)}` : ''}${hole}`
++  } catch (e) {
++    return `<span class="h">${esc((e as Error).message)}</span>`
++  }
++}
++
++/** The scenario replayed: every rule the chain reached, what was said and shown, what changed. */
++function replayed(ctx: Ctx, sc: Scenario): string {
++  try {
++    const eng = sandbox(ctx, sc)
++    const w = eng.world
++    const before = JSON.stringify(w.state.entities)
++    const snap = new Map(Object.values(w.state.entities).map((e) => [e.id, JSON.stringify({ type: e.type, statuses: e.statuses, props: e.props, place: e.place })]))
++    eng.trace = []
++    const ev = scenarioEvent(sc, eng)
++    const a = ev.kind.startsWith('act/') && ev.roles.actor && 'e' in ev.roles.actor ? ev.roles.actor.e : undefined
++    if (a) eng.act(ev.kind.slice(4) as never, a, ev.roles.target!, { instrument: ev.roles.instrument ?? null, params: ev.params, reach: Infinity })
++    else eng.queue(ev)
++    for (let i = 0; i < (sc.ticks ?? 0); i++) eng.tick()
++    const chain = eng.trace.map((t) => `${esc(t.ev.kind)} → <b>${esc(t.rule ?? '—')}</b>${t.defined ? '' : ' <span class="h">undefined</span>'}`)
++    const said = w.fx.flatMap((f) => (f.t === "log" || f.t === "say" ? [`“${esc(tx(f.text))}”`] : []))
++    const changed: string[] = []
++    for (const e of Object.values(w.state.entities)) {
++      const now = JSON.stringify({ type: e.type, statuses: e.statuses, props: e.props, place: e.place })
++      if (!snap.has(e.id)) changed.push(`+ ${esc(e.id)} (${esc(e.type)})`)
++      else if (snap.get(e.id) !== now) changed.push(`~ ${esc(e.id)} ${esc(now)}`)
++    }
++    for (const id of snap.keys()) if (!w.state.entities[id]) changed.push(`− ${esc(id)}`)
++    return `<b>The chain</b><br>${chain.join('<br>') || '—'}<br><b>Said and shown</b><br>${said.join('<br>') || '—'}<br><b>Changed</b><br>${changed.join('<br>') || (JSON.stringify(w.state.entities) === before ? 'nothing' : '—')}`
++  } catch (e) {
++    return `<span class="h">${esc((e as Error).message)}</span>`
++  }
++}
+diff --git a/packages/editor/src/app/storyMode.ts b/packages/editor/src/app/storyMode.ts
+new file mode 100644
+index 00000000..bcd8e7f2
+--- /dev/null
++++ b/packages/editor/src/app/storyMode.ts
+@@ -0,0 +1,199 @@
++// The story (docs/engine-split.md §6: RPG Maker's event commands, the nearest thing being a scene's commands) and
++// the quests. The story is one script of steps (world-model.md §6.12): each with the trigger it waits on; a scene
++// takes control and plays its commands, a beat does not. A quest is Bethesda's: aliases, objectives, stages
++// (docs/quests.md). Both are data the compiler checks; a field that is not a line of words is written as JSON.
++
++import type { QuestDef, SceneCmd, StepDef } from '@openworld/engine'
++import type { StoryFile } from '@openworld/format'
++import type { Ctx, Mode } from './context.ts'
++import { enOf, esc, textOf, toast, tx, zhOf } from './ui.ts'
++
++/** A scene's command kinds (types.ts SceneCmd), each by the key that names it, with an example to start from. */
++const CMDS: Record<string, SceneCmd> = {
++  say: { say: 'player', text: { en: '…', zh: '……' } },
++  move: { move: 'player', x: 0, y: 0 },
++  face: { face: 'player', dir: 'down' },
++  emote: { emote: 'player', mood: 'happy' },
++  wait: { wait: 10 },
++  fade: { fade: 'out' },
++  place: { place: 'npc.someone', map: 'map', x: 0, y: 0 },
++  fact: { fact: 'story.fact', value: 1 },
++  topic: { topic: 'news' },
++  give: { give: 'item/kind', count: 1 },
++  warp: { warp: 'map', x: 0, y: 0 },
++  status: { status: 'thing.id', add: 'lit' },
++  stage: { stage: 'quest.id', n: 10 },
++  tell: { tell: 'thing.id', params: { what: 'news' } },
++  card: { card: { en: 'The end.', zh: '完。' } },
++}
++const kindOf = (c: SceneCmd): string => Object.keys(CMDS).find((k) => k in c) ?? '?'
++
++/** A JSON field: its text, read back on change (and said so when it is not JSON). */
++function jsonField(label: string, key: string, value: unknown, rows = 3): string {
++  return `<label>${esc(label)} <textarea data-json="${esc(key)}" rows="${rows}">${esc(value === undefined ? '' : JSON.stringify(value))}</textarea></label>`
++}
++function readJson(el: HTMLTextAreaElement): { ok: true; value: unknown } | { ok: false } {
++  const t = el.value.trim()
++  if (!t) return { ok: true, value: undefined }
++  try {
++    return { ok: true, value: JSON.parse(t) }
++  } catch (e) {
++    toast(`${el.dataset.json}: not JSON — ${(e as Error).message}`, 'error')
++    return { ok: false }
++  }
++}
++const set = (o: Record<string, unknown>, k: string, v: unknown) => (v === undefined || v === '' || (Array.isArray(v) && !v.length) ? delete o[k] : (o[k] = v))
++
++export class StoryMode implements Mode {
++  id = 'story'
++  label = 'Story'
++  private sel?: string
++
++  private steps(ctx: Ctx): { file: string; step: StepDef }[] {
++    return ctx.store.list<StoryFile>('story').flatMap((f) => (f.data.steps ?? []).map((step) => ({ file: f.file, step })))
++  }
++  private edit(ctx: Ctx, file: string, why: string, fn: (s: StepDef) => void): void {
++    ctx.store.change<StoryFile>(file, why, (sf) => { const s = sf.steps?.find((x) => x.id === this.sel); if (s) fn(s) })
++  }
++
++  render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void {
++    const steps = this.steps(ctx)
++    left.innerHTML = `<h3>The story's steps</h3>
++      <div class="palette list" style="max-height:60vh">${steps.map(({ step }) => `<div class="tree-row ${step.id === this.sel ? 'on' : ''}" data-step="${esc(step.id)}">${esc(step.id)}<small>${step.script ? 'scene' : 'beat'}${step.manual ? ' · manual' : ''}</small></div>`).join('') || '<p class="muted">No steps yet.</p>'}</div>
++      <details><summary>New step</summary><label>id <input id="stNewId" placeholder="meet_mira"></label><button id="stNew">Make a scene</button></details>`
++    left.querySelectorAll<HTMLElement>('[data-step]').forEach((r) => (r.onclick = () => ((this.sel = r.dataset.step), ctx.refresh())))
++    left.querySelector<HTMLButtonElement>('#stNew')!.onclick = () => {
++      const id = left.querySelector<HTMLInputElement>('#stNewId')!.value.trim()
++      if (!/^[a-z0-9_]+$/.test(id)) return toast('A step\'s id: lower case, digits and _.', 'warn')
++      if (steps.some((s) => s.step.id === id)) return toast(`There is a step ${id} already.`, 'warn')
++      const file = ctx.store.list<StoryFile>('story')[0]?.file ?? 'story/story.json'
++      this.sel = id
++      const step: StepDef = { id, when: { map: ctx.map }, script: [{ say: 'player', text: { en: '…', zh: '……' } }] }
++      if (!ctx.store.get(file)) ctx.store.add(file, { steps: [step] }, `a new step ${id}`)
++      else ctx.store.change<StoryFile>(file, `a new step ${id}`, (sf) => (sf.steps ??= []).push(step))
++    }
++    const sf = ctx.store.list<StoryFile>('story')[0]
++    right.innerHTML = `<h3>The story as a whole</h3><p class="muted">What it keeps true, the facts only it may change, the weather it fixes${sf ? ` (in <code>${esc(sf.file)}</code>)` : ''}.</p>
++      ${sf ? `${jsonField('invariants', 'invariants', sf.data.invariants, 5)}${jsonField('protected fact prefixes', 'protectedFacts', sf.data.protectedFacts, 2)}${jsonField('weather spans', 'weather', sf.data.weather, 3)}` : ''}`
++    if (sf) right.querySelectorAll<HTMLTextAreaElement>('[data-json]').forEach((t) => (t.onchange = () => { const r = readJson(t); if (r.ok) ctx.store.change<StoryFile>(sf.file, `the story's ${t.dataset.json}`, (x) => set(x as Record<string, unknown>, t.dataset.json!, r.value)) }))
++  }
++
++  main(ctx: Ctx, el: HTMLElement): void {
++    const at = this.steps(ctx).find((s) => s.step.id === this.sel)
++    if (!at) return void (el.innerHTML = '<p class="muted">Choose a step on the left, or make one. A scene takes control and plays its commands in order; a beat only says, sets facts, and waits on its trigger.</p>')
++    const s = at.step
++    const script = s.script ?? []
++    el.innerHTML = `<h3>${esc(s.id)}</h3><p class="muted">in <code>${esc(at.file)}</code></p>
++      <div class="cols"><div>
++        ${jsonField('when (its trigger: map, region, quest stages, facts, carrying …)', 'when', s.when, 3)}
++        <label class="inline"><input type="checkbox" data-flag="manual" ${s.manual ? 'checked' : ''}> only when started (a scene effect)</label>
++        <label class="inline"><input type="checkbox" data-flag="repeat" ${s.repeat ? 'checked' : ''}> again each day</label>
++        <label>said by the companion <input data-t="say.en" value="${esc(enOf(s.say))}"> <input data-t="say.zh" value="${esc(zhOf(s.say))}"></label>
++        <label>its hint <input data-t="hint.en" value="${esc(enOf(s.hint))}"> <input data-t="hint.zh" value="${esc(zhOf(s.hint))}"></label>
++        ${jsonField('facts it sets', 'facts', s.facts, 2)}
++        <button id="stDel" class="danger">Remove the step</button>
++      </div><div>
++        <h3>Its scene (${script.length} command${script.length === 1 ? '' : 's'})</h3>
++        ${script.map((c, i) => `<div class="cmd" data-cmd="${i}"><select data-c="kind">${Object.keys(CMDS).map((k) => `<option ${k === kindOf(c) ? 'selected' : ''}>${k}</option>`).join('')}</select><input data-c="json" value="${esc(JSON.stringify(c))}"><a data-c="up">↑</a><a data-c="down">↓</a><a data-c="del" class="x">✕</a></div>`).join('')}
++        <button id="cmdAdd">Add a command</button>
++        <p class="muted">A command each line: say (who, text, mood), move, face, emote, wait (ticks), fade, place, fact, topic, give, warp, status, stage (a quest's), tell, card.</p>
++      </div></div>`
++    const edit = (why: string, fn: (s: StepDef) => void) => this.edit(ctx, at.file, why, fn)
++    el.querySelectorAll<HTMLTextAreaElement>('[data-json]').forEach((t) => (t.onchange = () => { const r = readJson(t); if (r.ok) edit(`${s.id}: ${t.dataset.json}`, (x) => set(x as unknown as Record<string, unknown>, t.dataset.json!, r.value)) }))
++    el.querySelectorAll<HTMLInputElement>('[data-flag]').forEach((c) => (c.onchange = () => edit(`${s.id}: ${c.dataset.flag}`, (x) => set(x as unknown as Record<string, unknown>, c.dataset.flag!, c.checked || undefined))))
++    el.querySelectorAll<HTMLInputElement>('[data-t]').forEach((inp) => (inp.onchange = () => {
++      const [k, lang] = inp.dataset.t!.split('.') as ['say' | 'hint', 'en' | 'zh']
++      edit(`${s.id}: ${k}`, (x) => { const en = lang === 'en' ? inp.value : enOf(x[k]), zh = lang === 'zh' ? inp.value : zhOf(x[k]); set(x as unknown as Record<string, unknown>, k, en ? textOf(en, zh) : undefined) })
++    }))
++    el.querySelectorAll<HTMLElement>('[data-cmd]').forEach((row) => {
++      const i = Number(row.dataset.cmd)
++      const field = row.querySelector<HTMLInputElement>('[data-c="json"]')!
++      row.querySelector<HTMLSelectElement>('[data-c="kind"]')!.onchange = (e) => edit(`${s.id}: a command`, (x) => (x.script![i] = structuredClone(CMDS[(e.target as HTMLSelectElement).value])))
++      field.onchange = () => { try { const c = JSON.parse(field.value) as SceneCmd; edit(`${s.id}: a command`, (x) => (x.script![i] = c)) } catch (err) { toast(`Not JSON: ${(err as Error).message}`, 'error') } }
++      row.querySelector<HTMLElement>('[data-c="up"]')!.onclick = () => i > 0 && edit(`${s.id}: the order`, (x) => x.script!.splice(i - 1, 0, ...x.script!.splice(i, 1)))
++      row.querySelector<HTMLElement>('[data-c="down"]')!.onclick = () => edit(`${s.id}: the order`, (x) => { if (i < x.script!.length - 1) x.script!.splice(i + 1, 0, ...x.script!.splice(i, 1)) })
++      row.querySelector<HTMLElement>('[data-c="del"]')!.onclick = () => edit(`${s.id}: a command`, (x) => { x.script!.splice(i, 1); if (!x.script!.length) delete x.script })
++    })
++    el.querySelector<HTMLButtonElement>('#cmdAdd')!.onclick = () => edit(`${s.id}: a command`, (x) => (x.script ??= []).push(structuredClone(CMDS.say)))
++    el.querySelector<HTMLButtonElement>('#stDel')!.onclick = () => {
++      if (!confirm(`Remove the step ${s.id}?`)) return
++      ctx.store.change<StoryFile>(at.file, `remove ${s.id}`, (sf) => sf.steps!.splice(sf.steps!.findIndex((x) => x.id === s.id), 1))
++      this.sel = undefined
++    }
++  }
++
++  focus(ctx: Ctx, file: string): void {
++    this.sel ??= ctx.store.get<StoryFile>(file)?.steps?.[0]?.id
++  }
++}
++
++export class QuestsMode implements Mode {
++  id = 'quests'
++  label = 'Quests'
++  private sel?: string
++
++  private file(ctx: Ctx): string | undefined {
++    return ctx.store.list<QuestDef>('quests').find((q) => q.data.id === this.sel)?.file
++  }
++
++  render(ctx: Ctx, left: HTMLElement, right: HTMLElement): void {
++    const quests = ctx.store.list<QuestDef>('quests')
++    left.innerHTML = `<h3>Quests</h3>
++      <div class="palette list" style="max-height:60vh">${quests.map((q) => `<div class="tree-row ${q.data.id === this.sel ? 'on' : ''}" data-quest="${esc(q.data.id)}">${esc(tx(q.data.title))}<small>${esc(q.data.id)} · ${esc(q.data.kind)}</small></div>`).join('') || '<p class="muted">No quests yet.</p>'}</div>
++      <details><summary>New quest</summary><label>id <input id="qNewId" placeholder="lost_ring"></label><label>given by <select id="qNewGiver">${ctx.store.list<{ id: string }>('people').map((p) => `<option>${esc(p.data.id)}</option>`).join('')}</select></label><button id="qNew">Make a favour</button></details>`
++    left.querySelectorAll<HTMLElement>('[data-quest]').forEach((r) => (r.onclick = () => ((this.sel = r.dataset.quest), ctx.refresh())))
++    left.querySelector<HTMLButtonElement>('#qNew')!.onclick = () => {
++      const id = left.querySelector<HTMLInputElement>('#qNewId')!.value.trim()
++      if (!/^[a-z0-9_]+$/.test(id)) return toast('A quest\'s id: lower case, digits and _.', 'warn')
++      if (quests.some((q) => q.data.id === id)) return toast(`There is a quest ${id} already.`, 'warn')
++      const giver = left.querySelector<HTMLSelectElement>('#qNewGiver')!.value
++      const q: QuestDef = {
++        id, kind: 'side', title: { en: 'A Favour', zh: '一个忙' }, summary: { en: '{giver} asks a favour.', zh: '{giver}请你帮个忙。' },
++        aliases: giver ? { giver: { id: giver, essential: true } } : {},
++        objectives: [{ id: 'back', text: { en: 'Back to {giver}', zh: '回去找{giver}' }, target: 'giver', talk: true }],
++        stages: [{ n: 10, log: { en: '{giver} asks a favour.', zh: '{giver}请你帮个忙。' }, show: ['back'] }, { n: 100, on: { talk: 'giver' }, done: ['back'], complete: true, reward: { xp: 10 }, log: { en: 'Done.', zh: '完成了。' } }],
++        start: giver ? { auto: { talk: 'giver' } } : { manual: true },
++      }
++      this.sel = id
++      ctx.store.add(`quests/${id}.json`, q, `a new quest ${id}`)
++    }
++    right.innerHTML = `<h3>Quests</h3><p class="muted">A quest under way is a thing whose props are its state: its aliases filled as it begins, its objectives counted, its stages reached by their triggers (docs/quests.md). {alias} names an alias in its words.</p>`
++  }
++
++  main(ctx: Ctx, el: HTMLElement): void {
++    const file = this.file(ctx)
++    const q = file ? ctx.store.get<QuestDef>(file) : undefined
++    if (!q || !file) return void (el.innerHTML = '<p class="muted">Choose a quest on the left, or make one.</p>')
++    const lines = ['offer', 'accepted', 'declined', 'waiting'] as const
++    el.innerHTML = `<h3>${esc(q.id)}</h3><p class="muted">in <code>${esc(file)}</code></p>
++      <div class="cols"><div>
++        <label>kind <select data-v="kind">${['main', 'side', 'favor'].map((k) => `<option ${k === q.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
++        <label>title <input data-t="title.en" value="${esc(enOf(q.title))}"> <input data-t="title.zh" value="${esc(zhOf(q.title))}"></label>
++        <label>summary <input data-t="summary.en" value="${esc(enOf(q.summary))}"> <input data-t="summary.zh" value="${esc(zhOf(q.summary))}"></label>
++        ${lines.map((k) => `<label>${k} line <input data-t="${k}.en" value="${esc(enOf(q[k]))}"> <input data-t="${k}.zh" value="${esc(zhOf(q[k]))}"></label>`).join('')}
++        <label>repeat <select data-v="repeat"><option value="">once</option>${['daily', 'always'].map((k) => `<option ${k === q.repeat ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
++        ${jsonField('how it begins (auto, offer, news, manual)', 'start', q.start, 2)}
++        ${jsonField('aliases', 'aliases', q.aliases, 4)}
++        <button id="qDel" class="danger">Remove the quest</button>
++      </div><div>
++        ${jsonField('objectives', 'objectives', q.objectives, 8)}
++        <h3>Stages</h3>
++        ${q.stages.map((s, i) => `<label>stage ${s.n} <textarea data-stage="${i}" rows="4">${esc(JSON.stringify(s))}</textarea></label>`).join('')}
++        <button id="stageAdd">Add a stage</button>
++      </div></div>`
++    const edit = (why: string, fn: (q: QuestDef) => void) => ctx.store.change<QuestDef>(file, why, fn)
++    el.querySelectorAll<HTMLSelectElement>('[data-v]').forEach((s) => (s.onchange = () => edit(`${q.id}: ${s.dataset.v}`, (x) => set(x as unknown as Record<string, unknown>, s.dataset.v!, s.value || undefined))))
++    el.querySelectorAll<HTMLInputElement>('[data-t]').forEach((inp) => (inp.onchange = () => {
++      const [k, lang] = inp.dataset.t!.split('.') as [keyof QuestDef, 'en' | 'zh']
++      edit(`${q.id}: ${k}`, (x) => { const cur = x[k] as never; const en = lang === 'en' ? inp.value : enOf(cur), zh = lang === 'zh' ? inp.value : zhOf(cur); set(x as unknown as Record<string, unknown>, k, en ? textOf(en, zh) : undefined) })
++    }))
++    el.querySelectorAll<HTMLTextAreaElement>('[data-json]').forEach((t) => (t.onchange = () => { const r = readJson(t); if (r.ok) edit(`${q.id}: ${t.dataset.json}`, (x) => set(x as unknown as Record<string, unknown>, t.dataset.json!, r.value)) }))
++    el.querySelectorAll<HTMLTextAreaElement>('[data-stage]').forEach((t) => (t.onchange = () => { try { const s = JSON.parse(t.value); edit(`${q.id}: a stage`, (x) => (x.stages[Number(t.dataset.stage)] = s)) } catch (e) { toast(`Not JSON: ${(e as Error).message}`, 'error') } }))
++    el.querySelector<HTMLButtonElement>('#stageAdd')!.onclick = () => edit(`${q.id}: a stage`, (x) => x.stages.push({ n: (x.stages[x.stages.length - 1]?.n ?? 0) + 10, log: { en: '…', zh: '……' } }))
++    el.querySelector<HTMLButtonElement>('#qDel')!.onclick = () => { if (confirm(`Remove the quest ${q.id}?`)) (ctx.store.remove(file, `remove ${q.id}`), (this.sel = undefined)) }
++  }
++
++  focus(ctx: Ctx, file: string): void {
++    this.sel = ctx.store.get<QuestDef>(file)?.id ?? this.sel
++  }
++}

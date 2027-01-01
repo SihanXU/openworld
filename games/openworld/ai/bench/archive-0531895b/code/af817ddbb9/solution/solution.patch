@@ -1,0 +1,86 @@
+diff --git a/packages/agent/src/model.ts b/packages/agent/src/model.ts
+index bc757f33..78a6c1aa 100644
+--- a/packages/agent/src/model.ts
++++ b/packages/agent/src/model.ts
+@@ -517,17 +517,19 @@ export class Meter implements Model {
+  *   pin by measurement (npm run latency): OpenRouter's own throughput sort picked the slowest one.
+  *   LSW_MODEL_SORT=throughput|latency|price lets OpenRouter choose instead.
+  * - `claude-code`: `claude -p`, signed in as the user. LSW_CLAUDE_MODEL (default claude-opus-5-5),
+- *   LSW_CLAUDE_EFFORT (default low), LSW_CLAUDE_BIN (default `claude`). `claude-code-fast` (or
+- *   LSW_CLAUDE_FAST=1) asks for fast mode.
++ *   LSW_CLAUDE_EFFORT (default low), LSW_CLAUDE_BIN (default `claude`). LSW_CLAUDE_FAST=1 (`--fast`)
++ *   asks for fast mode; it applies to this backend only.
+  * - `none`: no model; the modder answers from the shared library only.
+  */
+ export function modelFromEnv(env: Record<string, string | undefined> = process.env): Model | undefined {
+   if (env.LSW_MODEL_SCRIPT) return scriptFromFile(env.LSW_MODEL_SCRIPT)
+   const backend = env.LSW_MODEL_BACKEND || 'openrouter'
++  const fast = env.LSW_CLAUDE_FAST === '1'
++  if (!['openrouter', 'claude-code', 'none'].includes(backend)) throw new Error(`LSW_MODEL_BACKEND: unknown backend "${backend}" (openrouter | claude-code | none)`)
++  if (fast && backend !== 'claude-code') throw new Error(`--fast (LSW_CLAUDE_FAST=1) applies to the claude-code backend only, not "${backend}"`)
+   if (backend === 'none') return undefined
+-  if (backend === 'claude-code' || backend === 'claude-code-fast')
+-    return new ClaudeCodeModel({ model: env.LSW_CLAUDE_MODEL || 'claude-opus-5-5', effort: env.LSW_CLAUDE_EFFORT || 'low', fast: backend === 'claude-code-fast' || env.LSW_CLAUDE_FAST === '1', bin: env.LSW_CLAUDE_BIN })
+-  if (backend !== 'openrouter') throw new Error(`LSW_MODEL_BACKEND: unknown backend "${backend}" (openrouter | claude-code | claude-code-fast | none)`)
++  if (backend === 'claude-code')
++    return new ClaudeCodeModel({ model: env.LSW_CLAUDE_MODEL || 'claude-opus-5-5', effort: env.LSW_CLAUDE_EFFORT || 'low', fast, bin: env.LSW_CLAUDE_BIN })
+   if (!env.LSW_MODEL_KEY || !env.LSW_MODEL) return undefined
+   const extra: Record<string, unknown> = env.LSW_MODEL_EXTRA ? JSON.parse(env.LSW_MODEL_EXTRA) : {}
+   if (env.LSW_MODEL_SORT) extra.provider = { ...(extra.provider as object), sort: env.LSW_MODEL_SORT }
+diff --git a/packages/modder/src/cli.ts b/packages/modder/src/cli.ts
+index 0595340a..1beeacdd 100644
+--- a/packages/modder/src/cli.ts
++++ b/packages/modder/src/cli.ts
+@@ -6,8 +6,8 @@
+ //   library                   list the patch rules in the shared library
+ //   library remove <rule-id>  roll a patch rule back
+ // Data: --data <dir> or $LSW_DATA (default <repo>/var). Model: LSW_MODEL_URL + LSW_MODEL_KEY +
+-// LSW_MODEL (OpenAI-compatible), --backend claude-code | claude-code-fast (claude -p; LSW_CLAUDE_MODEL,
+-// LSW_CLAUDE_EFFORT), --backend none, or --script <file> / LSW_MODEL_SCRIPT (scripted, no network). See modelFromEnv.
++// LSW_MODEL (OpenAI-compatible), --backend claude-code (claude -p; LSW_CLAUDE_MODEL, LSW_CLAUDE_EFFORT;
++// --fast for fast mode), --backend none, or --script <file> / LSW_MODEL_SCRIPT (scripted, no network). See modelFromEnv.
+ 
+ import { existsSync, readFileSync } from 'node:fs'
+ import { join, resolve } from 'node:path'
+@@ -23,6 +23,7 @@ const flag = (name: string): string | undefined => {
+ const script = flag('script')
+ const backend = flag('backend')
+ if (backend) process.env.LSW_MODEL_BACKEND = backend
++if (argv.includes('--fast')) (argv.splice(argv.indexOf('--fast'), 1), (process.env.LSW_CLAUDE_FAST = '1'))
+ const data = flag('data')
+ const [cmd = 'serve', ...args] = argv
+ const stamp = () => new Date().toISOString().slice(11, 19)
+diff --git a/packages/tools/src/dev.ts b/packages/tools/src/dev.ts
+index 719c612d..b9b1f256 100644
+--- a/packages/tools/src/dev.ts
++++ b/packages/tools/src/dev.ts
+@@ -3,8 +3,8 @@
+ // Client only: npm run dev:client.
+ //
+ // The modder's model is asked for at start (in a terminal), or given:
+-//   npm run dev -- --backend openrouter | claude-code | claude-code-fast | none
+-//   (or LSW_MODEL_BACKEND in the environment / .env)
++//   npm run dev -- --backend openrouter | claude-code | none   [--fast: claude-code's fast mode]
++//   (or LSW_MODEL_BACKEND and LSW_CLAUDE_FAST=1 in the environment / .env)
+ 
+ import { spawn, type ChildProcess } from 'node:child_process'
+ import { existsSync } from 'node:fs'
+@@ -16,7 +16,6 @@ const kids: ChildProcess[] = []
+ const BACKENDS = [
+   ['openrouter', 'OpenRouter (LSW_MODEL from .env)'],
+   ['claude-code', 'Claude Code: claude -p, Opus 5.5, effort low (signed in as you; no API key)'],
+-  ['claude-code-fast', 'Claude Code, fast mode (needs extra usage on the account)'],
+   ['none', 'none: answer from the shared library only'],
+ ] as const
+ 
+@@ -73,5 +72,9 @@ process.on('SIGTERM', stop)
+ if (existsSync('.env')) process.loadEnvFile('.env')
+ if (await modderAnswers()) console.log(`[dev] a modder already answers on :${PORT}`)
+ // watched: the modder validates against the content it loaded, so it restarts when the content changes
+-else run('modder', ['exec', '--', 'tsx', 'watch', 'packages/modder/src/cli.ts', 'serve', String(PORT)], { ...process.env, LSW_MODEL_BACKEND: await chooseBackend() })
++else {
++  // --fast asks claude-code for fast mode (the account must allow it: extra usage on)
++  const fast = process.argv.includes('--fast') ? { LSW_CLAUDE_FAST: '1' } : {}
++  run('modder', ['exec', '--', 'tsx', 'watch', 'packages/modder/src/cli.ts', 'serve', String(PORT)], { ...process.env, LSW_MODEL_BACKEND: await chooseBackend(), ...fast })
++}
+ run('client', ['run', 'dev', '-w', '@lsw/client'])

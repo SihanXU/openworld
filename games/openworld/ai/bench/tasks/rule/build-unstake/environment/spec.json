@@ -1,0 +1,19 @@
+{
+ "cells": [
+  {
+   "hand": "item/weapon/blade/axe",
+   "target": "fixture/build/stakes",
+   "verb": "use",
+   "rule": "build/unstake",
+   "outcome": "specific"
+  },
+  {
+   "hand": "item/weapon/blade/axe/frostfang_bearded_axe",
+   "target": "fixture/build/stakes",
+   "verb": "use",
+   "rule": "build/unstake",
+   "outcome": "specific"
+  }
+ ],
+ "heldOut": "build/unstake"
+}
