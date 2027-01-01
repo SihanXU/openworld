@@ -13,7 +13,7 @@
 // made by programs from data, not drawn by hand: they are not candidates.
 
 import { RuleLibrary, buildSandbox, textOf, trialCreationMap, type Ontology, type RawChunk } from '@openworld/engine'
-import { REGIONS, TERRAIN_CHARS, buildOntology } from '@openworld-game/content'
+import { REGIONS, TERRAIN_CHARS, TRIAL, buildOntology } from '@openworld-game/content'
 import { buildFord } from '../../../../tools/src/demo/world.ts'
 import { IN_IMAGE, agentStage, baseStage, solveSh, writeTask, type TaskMeta } from '../task.ts'
 import type { BuildOptions, BuildReport } from '../harness.ts'
@@ -287,7 +287,8 @@ export function buildMaps(o: BuildOptions, room: number, only?: string[]): Part 
   const worldJson = JSON.stringify({ chars: TERRAIN_CHARS, ontology: onto } satisfies MapWorld)
   const world = JSON.parse(worldJson) as MapWorld
   const booted = { world, eng: buildSandbox({ entities: [{ key: 'actor', type: 'actor/person/player', x: 2, y: 2 }], event: {} }, world.ontology, new RuleLibrary([])) }
-  const authored = buildFord({ overworld: false }).chunks
+  // Exclude the Trial Grounds: an isolated paved testing arena outside the world (docs/trial.md), not an authored world place.
+  const authored = buildFord({ overworld: false }).chunks.filter((c) => c.map.id !== TRIAL.map)
   const byId = new Map(authored.map((c) => [c.map.id, c]))
   const nameOf = new Map(authored.map((c) => [c.map.id, textOf(c.map.name)]))
   const dropped: Record<string, string> = {}
