@@ -4,6 +4,12 @@
 
 The current report uses saved submissions. The revised tests cover three Code tasks and two Rule tasks. GPT-6.1 Terra High reviewed the eligible submissions for eight Art tasks and five maps with additional task context. Unaffected scores carry forward. `Gemini 4 Neon`, `Gemini Helium`, `Gemini 4 Hydrogen`, and `Gemini 4 Carbon` (Medium, Antigravity CLI) each cover all 294 active tasks with single-attempt offline workspaces and GPT-6.1 Terra High visual review on all 103 visual tasks. The six Claude configurations have reported aggregates only and were not rescored. Each partial Qwen mean covers only the tasks with recorded scores. Run `python results/current/check.py` from the benchmark directory to check the tables and prompts.
 
+## DeepSeek V4.1 Flash (High)
+
+The Custom Bash run scored **70.48/100** on all 294 tasks. It used DeepSeek's Chat Completions API (`deepseek-flash`, build 1214, high reasoning) and one submission per task at `dfeb8818`. The runner followed the benchmark chat adapter's prompt and Bash interface. It used separate offline Linux Docker containers for solving and verification, each with 2 vCPUs and 4 GiB of memory. Each task allowed 900 seconds and 24 Bash calls, with 60 seconds and 24,000 returned characters per call and 32,768 output tokens per completion. The 18 tasks affected by the verifier update were regraded from saved submissions at `24fc8f5e`.
+
+Of 103 visual tasks, 34 failed the program checks and scored zero. GPT-6.1 Terra High reviewed the other 63 Art submissions and 6 maps in separate ephemeral, read-only sessions. The Windows transport used Codex CLI 0.177.4 with process limits and the repository's prompt, images and schema. An offline request check found an empty top-level tools list, while `additional_tools` still named the functions and collaboration namespaces. The runner rejected tool events and recorded none in the 69 completed reviews.
+
 ## Archived results
 
 [Evaluation protocol](../../../../../docs/bench.md) · [Task snapshot](https://github.com/SihanXU/openworld/tree/5d1c71e43f22aefa36b567613447ec4d11a2e43c/games/openworld/ai/bench/tasks)
