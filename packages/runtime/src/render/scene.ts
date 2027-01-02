@@ -1978,10 +1978,7 @@ export class WorldScene extends Phaser.Scene {
     // The local figure's carried weapon is composed after the walk frame has been selected.
     // lights glow at night
     const lit = e.statuses.includes('lit') || e.statuses.includes('burning') || e.statuses.includes('attuned') || (e.id === this.playerId && e.heldTags?.includes('light'))
-    // (a thing's glow at its flame, the top of its picture: a tall candelabrum's, a lamp post's, not their foot; one who
-    // carries a light, a little above their feet)
-    const glowAt = e.tags.includes('agent') ? 8 : Math.max(8, v.body.displayOriginY - 6)
-    if (lit && !v.glow) v.glow = this.add.image(px, py - glowAt, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 + 1).setTint(0xffb050)
+    if (lit && !v.glow) v.glow = this.add.image(px, py - this.glowLift(v), 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 + 1).setTint(0xffb050)
     if (!lit && v.glow) (v.glow.destroy(), (v.glow = undefined))
     this.drawHp(v)
   }
@@ -2357,7 +2354,7 @@ export class WorldScene extends Phaser.Scene {
       if (e.id === this.playerId) this.weapons.draw(e.facing)
       if (v.loot) this.shimmer(v, time)
       this.positionHeadMarks(v)
-      if (v.glow) v.glow.setPosition(v.root.x, v.root.y - 8).setAlpha(this.darkness * 1.4 * (0.85 + 0.15 * Math.sin((time + v.phase) / 120)))
+      if (v.glow) v.glow.setPosition(v.root.x, v.root.y - this.glowLift(v)).setAlpha(this.darkness * 1.4 * (0.85 + 0.15 * Math.sin((time + v.phase) / 120)))
     }
     for (const t of this.tileFx.values())
       for (const s of t.sprites) if (s instanceof Phaser.GameObjects.Image && s.texture.key === 'glow') s.setAlpha(this.darkness * 1.2)
@@ -2809,6 +2806,15 @@ export class WorldScene extends Phaser.Scene {
     for (const [d, a] of [[1, 1], [2, 0.75], [3, 0.4], [4, 0.15]] as const) for (const [x, y] of [[4 + d, 4], [4 - d, 4], [4, 4 + d], [4, 4 - d]]) dot(x, y, a)
     for (const [x, y] of [[3, 3], [5, 3], [3, 5], [5, 5]]) dot(x, y, 0.35)
     this.textures.addCanvas('glint', c)
+  }
+
+  /**
+   * How far above its foot a thing's glow sits: a lamp's at its flame, the top of its picture as large as it is drawn (a
+   * candelabrum's, a lamp post's); a hearth's, a statue's and that of one who carries a light, a little above the foot.
+   */
+  private glowLift(v: EView): number {
+    if (!v.snap.tags.includes('lightable') || v.snap.tags.includes('stone')) return 8
+    return Math.max(8, v.body.displayOriginY * v.body.scaleY - 6)
   }
 
   private makeGlowTexture(): void {
