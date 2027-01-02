@@ -114,6 +114,14 @@ export const TERRAIN_CHARS: Record<string, string> = {
   v: 'salt',
   // an irrigation ditch (docs/logs/0019)
   _: 'ditch',
+  // the crypts' kit (tools/src/art/crypt_kit.py): the dark flags of a vault, the pale ones of its aisle
+  x: 'crypt_floor',
+  '&': 'crypt_aisle',
+  // the Reliquary's (tools/src/art/boneisle-reliquary.py): the Fens' cold slate, the apse's white marble
+  $: 'crypt_slate',
+  '+': 'crypt_marble',
+  // the Holiest's (tools/src/art/holiest.py): its white marble tiles
+  '^': 'holy_marble',
 }
 export const CHAR_OF: Record<string, string> = Object.fromEntries(Object.entries(TERRAIN_CHARS).map(([c, t]) => [t, c]))
 
@@ -210,6 +218,14 @@ export const TERRAINS: TerrainDef[] = [
   T('parquet', '人字拼木地板', 'parquet', ['floor', 'wooden', 'flammable', 'indoor'], { color: '#a3754e' }),
   T('carpet_royal', '金边红毯', 'crimson carpet', ['floor', 'cloth', 'flammable', 'indoor'], { color: '#a72f39' }),
   T('runner', '蓝色长毯', 'blue runner', ['floor', 'cloth', 'flammable', 'indoor'], { color: '#2f5aa6' }),
+  // the crypts' kit (tools/src/art/crypt_kit.py): a vault's dark flags, and the pale ones of the aisle down its middle
+  T('crypt_floor', '墓室石板地', 'crypt flags', ['floor', 'stone', 'indoor'], { color: '#5e4e47' }),
+  T('crypt_aisle', '墓室甬道', 'crypt aisle', ['floor', 'stone', 'indoor'], { color: '#a3836c' }),
+  // the Reliquary's (tools/src/art/boneisle-reliquary.py): its nave's cold slate flags, its apse's veined marble
+  T('crypt_slate', '墓室青石板', 'crypt slate', ['floor', 'stone', 'indoor'], { color: '#4a4b5f' }),
+  T('crypt_marble', '墓室大理石', 'crypt marble', ['floor', 'stone', 'indoor'], { color: '#dad3de' }),
+  // the Holiest's (tools/src/art/holiest.py): white marble tiles, faintly veined, a dark joint between them
+  T('holy_marble', '至圣所白石砖', 'holy marble', ['floor', 'stone', 'indoor'], { color: '#efedeb' }),
   T('sand', '沙地', 'sand', ['ground', 'diggable'], { color: '#e3cf8f' }),
   T('snow', '雪地', 'snow', ['ground', 'cold', 'diggable'], { color: '#eef3f6' }),
   // ice that froze from water (thin: `chilled`) thaws back to water when that runs out; the ice a map is made with does not

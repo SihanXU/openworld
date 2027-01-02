@@ -19,6 +19,7 @@ import { linkStair } from '../showcase/rooms.ts'
 import { pave } from '../showcase/street.ts'
 import { noise, seal, ways } from './country.ts'
 import { spot } from './chapter2.ts'
+import BENEATH from '../../../../client/src/beneath-altar.json'
 
 /** Edge openings: the road in from Nailgate (east, at the foot), up to the abbey (the stair's north edge, the abbey's south). */
 export const HEIGHTS = {
@@ -236,6 +237,14 @@ export function buildCatacombs(): MapBuilder {
   const { m, P } = altarHall('catacombs', 'catacombs', 'The Catacombs of the Witnesses', '万证墓窟', 'floor_stone', { music: 'crypt', light: 'dark', outside: false, floors: [['tombW', 'marble'], ['tombE', 'marble']] })
   m.gearLevel = 18
   m.zone = 'combat'
+  // the crypt's own picture, drawn as ground (tools/src/art/catacombs.py, the user's sheet and mock-up) in place of the
+  // hall's walls: no wall stands higher than its own rows, so nothing hides the galleries or the tombs
+  m.stamps = m.stamps.filter((s) => !s.key.startsWith('catacombs_shell'))
+  m.building('catacombs_crypt', 0, 0)
+  const candle = (x: number, y: number, up: number) => {
+    m.lights.push({ x, y: y - up, w: 2, h: 1.8, color: '#ffc46b', shape: 'glow', when: 'always', strength: 0.35, aboveScenery: true })
+    glow(m, x, y + 0.1, 3.6, 2.8, '#ffb35c', 0.32)
+  }
   const No = P.north
   const So = P.south
   const We = P.west
@@ -257,12 +266,17 @@ export function buildCatacombs(): MapBuilder {
     id: 'catacombs.second',
     props: { for: 'second', text: 'The oldest niche, its chalk gone yellow. It is empty. The plate is worn almost smooth: LU—, THE SECOND. SHE TOOK UP THE FIVE IN THE FOURTH YEAR OF THE FIVE AND BORE THEM A NIGHT AND A DAY. THE NIGHT WENT OUT OF HER, AND SHE WENT SMALL.', text_zh: '最古老的一个壁龛，白垩已经发黄。龛里是空的。铭牌几乎磨平了：露——，第二位。她于五苦四年承受五苦，承受了一夜一日。原夜从她身上退去，她变小了。' },
   })
-  for (const x of [T.x, T.x + 4]) m.fixture('fixture/light/candles', x, T.y, lit)
-  glow(m, T.x + 2.5, T.y + 1.5, 5, 3, '#ffe2a0', 0.45)
+  for (const x of [T.x, T.x + 4]) {
+    m.fixture('fixture/light/candles', x, T.y, lit)
+    candle(x, T.y, 0.9)
+  }
+  glow(m, T.x + 2, T.y + 1, 5, 3, '#ffe2a0', 0.35)
+  // (the oldest niche and the sarcophagus are three cells across)
+  for (const x of [T.x + 1, T.x + 3, P.tombW.x + 1, P.tombW.x + 3]) m.set(x, T.y, 'wall')
   m.fixture('fixture/sacred/tomb', P.tombW.x + 2, P.tombW.y, { props: { text: 'A plain stone box. Carved on it: THE FIRST OF WHITEVEIL, WHO WAS TOLD TO KEEP THEM.', text_zh: '一具素面石棺。上面刻着：白纱修道院的第一人，受命看守他们。' } })
   for (const [x, y] of [[No.x, No.y + 1], [No.x + No.w - 1, No.y + 1], [So.x, So.y], [So.x + So.w - 1, So.y]] as Cell[]) {
     m.fixture('fixture/light/candles', x, y, lit)
-    glow(m, x + 0.5, y + 0.5, 4, 3, '#ffb35c', 0.35)
+    candle(x, y, 0.5)
   }
   // the fog at the head of the north gallery: beneath the altar
   const fogs: Cell[] = [[No.x + 11, No.y], [No.x + 12, No.y]]
@@ -292,21 +306,39 @@ export function buildBeneathAltar(): MapBuilder {
   const P = HEIGHTS.floor
   const m = new MapBuilder('beneathaltar', L('Beneath the Altar', '坛下'), 'field', P.w, P.h, 'marble', 'ruins', 'dark', 'altar')
   m.gearLevel = 18
+  // (the user's sheet and mock-up of 2026-12-04, tools/src/art/beneath-altar.py): the rock of the Heights round it, the
+  // north wall an arcade of blind arches standing on its first four rows; one comes in through the south rock
   for (let y = 0; y < P.h; y++)
     for (let x = 0; x < P.w; x++) {
-      if (x < 2 || y < 2 || x >= P.w - 2 || y >= P.h - 1) m.set(x, y, 'cave_wall')
-      else if (Math.hypot(x + 0.5 - 15, y + 0.5 - 6) < 3.2) m.set(x, y, 'carpet_royal')
+      if (x < 2 || y < 1 || x >= P.w - 2 || y >= P.h - 2) m.set(x, y, 'cave_wall')
+      else if (y < 4) m.set(x, y, 'wall')
     }
+  // the vault's own picture, drawn as ground: the arcade, the rock, the floor's curb and cut lines, the sign in its
+  // middle, the rug under the altar, the door's pillars
+  m.building('beneath_vault', 0, 0)
   const [ax, ay] = CH5_AT.floor.altar
   m.fixture(LANCE_ALTAR, ax, ay, { id: 'beneathaltar.altar' })
-  for (const [x, y] of [[ax - 2, ay], [ax + 3, ay], [4, 4], [P.w - 5, 4], [4, P.h - 5], [P.w - 5, P.h - 5]] as Cell[]) m.fixture('fixture/light/candelabrum', x, y, lit)
-  glow(m, ax + 1, ay + 1, 10, 6, '#fff0c0', 0.5)
+  const CANDELABRA = [[ax - 2, ay], [ax + 3, ay], [4, 4], [P.w - 5, 4], [4, P.h - 5], [P.w - 5, P.h - 5]] as Cell[]
+  for (const [x, y] of CANDELABRA) m.fixture('fixture/light/candelabrum', x, y, lit)
+  // the light: white-gold about the altar, the ring over the Lance; at each candelabrum a glow about its flames, two cells
+  // up, drawn over the scenery, and none at its foot (a light is drawn at its cell's middle: the
+  // vault's middle, x 15.0, is ax + 0.5)
+  glow(m, ax + 0.5, ay + 0.5, 10, 6, '#fff0c0', 0.5)
+  m.lights.push({ x: BENEATH.ring[0] - 0.5, y: BENEATH.ring[1] - 0.5, w: 1.8, h: 1.8, color: '#fff0c0', shape: 'glow', when: 'always', strength: 0.45, aboveScenery: true })
+  for (const [x, y] of CANDELABRA) {
+    m.lights.push({ x, y: y - 1.6, w: 2.2, h: 1.8, color: '#ffc46b', shape: 'glow', when: 'always', strength: 0.4, aboveScenery: true })
+  }
   // the white-robed heaped round the walls and the altar, leaving the floor between
   for (let y = 3; y < P.h - 3; y++)
     for (let x = 3; x < P.w - 3; x++) {
       const edge = Math.min(x - 3, y - 3, P.w - 4 - x, P.h - 4 - y)
       const d = Math.hypot(x + 0.5 - 15, y + 0.5 - 6)
-      if ((edge <= 1 || (d > 3.2 && d < 6)) && m.free(x, y) && rng.chance(edge === 0 || d < 5 ? 0.9 : 0.55) && !(x >= 12 && x <= 17 && y >= 21)) m.fixture(rng.chance(0.3) ? ROBED_KNEELING : ROBED_SLEEPER, x, y)
+      if ((edge <= 1 || (d > 3.2 && d < 6)) && m.free(x, y) && rng.chance(edge === 0 || d < 5 ? 0.9 : 0.55) && !(x >= 12 && x <= 17 && y >= 21)) {
+        const kneeling = rng.chance(0.3)
+        // (one lying is longer than its cell: none lies against another in its row, so none lies over another)
+        if (!kneeling && m.entities.some((e) => e.type === ROBED_SLEEPER && e.place.on === 'tile' && e.place.x === x - 1 && e.place.y === y)) continue
+        m.fixture(kneeling ? ROBED_KNEELING : ROBED_SLEEPER, x, y)
+      }
     }
   // the Witnesses (the campaign's body: content chapter5.ts)
   const [wx, wy] = CH5_AT.floor.witnesses

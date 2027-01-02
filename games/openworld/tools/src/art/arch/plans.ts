@@ -181,5 +181,8 @@ export const HALLS = {
   // the priors' tomb behind its fog at the crypt's head (docs/boss-rooms.md): Prior Wendel's room, its dais and its bones
   abtomb: hallPlan(24, 15, 6, { tomb: [3, 2, 18, 9], dais: [8, 1, 8, 1], entry: [10, 11, 4, 2] }, [[11, 13]]),
   erfarm: hallPlan(20, 11, 6, { kitchen: [2, 2, 9, 7], bedroom: [12, 3, 6, 5], arch: [11, 5, 1, 1], entry: [5, 9, 3, 1] }, [[6, 10]]),
+  // the reliquary on the Isle of Bones (chapter4.ts buildReliquary): the ossuary's plan, its own walls dressed in the
+  // crypts' kit from the user's sheet and mock-up (tools/src/art/boneisle-reliquary.py)
+  fenreliq: hallPlan(22, 16, 6, { nave: [3, 3, 16, 10], apse: [8, 1, 6, 2], entry: [9, 13, 4, 2] }, [[10, 15]]),
   catacombs: hallPlan(30, 20, 5, { north: [3, 2, 24, 3], south: [3, 13, 24, 3], west: [3, 5, 3, 8], east: [24, 5, 3, 8], spine: [13, 5, 4, 8], tombW: [7, 7, 5, 4], passW: [6, 8, 1, 2], tombE: [18, 7, 5, 4], passE: [23, 8, 1, 2], entry: [13, 16, 4, 3] }, []),
 }

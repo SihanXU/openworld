@@ -4761,6 +4761,18 @@ req('CH5', "Chapter 5, the Fifth Seal (docs/chapter-5.md), offline: the road wes
   expect(wit.type).toBe(BOSS_BY_ID.witnesses.type)
   expect(w.num(wit, 'maxHp')).toBeLessThan(BOSS_BY_ID.witnesses.hp)
   expect(onMap(f, 'fixture/remains/robed', 'beneathaltar').length + onMap(f, 'fixture/remains/robed/kneeling', 'beneathaltar').length).toBeGreaterThan(40)
+  // a hand on one of them, lying or kneeling, hears them, and does not search them
+  for (const type of ['fixture/remains/robed', 'fixture/remains/robed/kneeling']) {
+    const robed = onMap(f, type, 'beneathaltar').find((e) => e.type === type)!
+    const { x, y } = robed.place as { x: number; y: number }
+    go('beneathaltar', x, y)
+    const hear = f.eng.controls.plan('hands', { x, y, stack: [{ e: robed.id }] })!
+    expect(hear.rule).toBe('ch5/robed-read')
+    w.fx.length = 0
+    f.eng.controls.run(hear, true)
+    expect(JSON.stringify(w.fx)).toContain('还要多久')
+    expect(w.hasStatus({ e: robed.id }, 'open')).toBe(false)
+  }
   f.eng.damage(wit, 10000, undefined, true, { e: 'player' })
   expect(w.fact('sins.defeated.witnesses')).toBe(1)
   // the Lance, the fairy's fifth power, the flame white, a longer night

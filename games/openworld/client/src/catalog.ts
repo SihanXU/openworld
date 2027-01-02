@@ -15,6 +15,19 @@ import { SIN_ACTORS, SIN_FX } from '@openworld/runtime/src/assets/bosses.ts'
 import { SLATE, type ReliefPalette } from '@openworld/runtime/src/assets/relief.ts'
 import FACES from './faces.json'
 import BUILDINGS_JSON from './buildings.json'
+import ABBEY_CRYPT_JSON from './abbey-crypt.json'
+import ABBEY_TOMB_JSON from './abbey-tomb.json'
+import RELIQUARY_JSON from './boneisle-reliquary.json'
+import BENEATH_JSON from './beneath-altar.json'
+import HOLIEST_JSON from './holiest.json'
+import SANCTUM_JSON from './sanctum.json'
+import OSSUARY_JSON from './ossuary.json'
+import BARROW_JSON from './barrow.json'
+import CATACOMBS_JSON from './catacombs.json'
+import BONEISLE_JSON from './boneisle.json'
+import FIRSTLIGHT_CHAPEL_JSON from './firstlight-chapel.json'
+import LIGHTS_JSON from './lights.json'
+import GENERIC_PROPS_JSON from './generic-props.json'
 import LOUDNESS from './loudness.json'
 import { ITEM_ICONS } from './itemIcons.ts'
 import { weaponSamples } from '@openworld/runtime/src/render/fx/weapon-sound.ts'
@@ -68,6 +81,108 @@ function icon(img: string, w: number, h: number): SpriteDef {
 }
 /** A common piece of gear's icon, the project's own (tools/src/art/gear-icons.ts). */
 const gear = (name: string): SpriteDef => icon(`lsw/Items/Gear/${name}.png`, 16, 16)
+/** A piece of one of the art packs cut by tools/src/art/*.py (`{img, scale, pieces}`), drawn at its `scale`. */
+function packPiece(pack: { img: string }, piece: string): SpriteDef {
+  const p = (pack as unknown as { pieces: Record<string, { x: number; y: number; w: number; h: number; ax: number; ay: number }> }).pieces[piece]
+  if (!p) throw new Error(`no piece ${piece} in ${pack.img}`)
+  return px(pack.img, p.x, p.y, p.w, p.h, p.ax, p.ay)
+}
+const light = (piece: string) => packPiece(LIGHTS_JSON, piece)
+/**
+ * The crypts' things, each map's its own theme (tools/src/art: a script and the user's sheets to a map), at their packs'
+ * scales; the candles and the braziers the lights' (lights.py), cold and lit.
+ */
+const CRYPT_THEMES: NonNullable<Catalog['fixtureThemes']> = (() => {
+  const looks: NonNullable<Catalog['fixtureThemes']>['looks'] = Object.fromEntries(['candles', 'candelabrum', 'bones', 'brazier', 'altar', 'red_channel'].map((k) => [`fixture:${k}`, {}]))
+  const candles = (n: string) => ({ sprite: light(n), lit: light(`${n}_lit`), scale: LIGHTS_JSON.scale })
+  const chapelCandles = { sprite: packPiece(FIRSTLIGHT_CHAPEL_JSON, 'candles_cold'), lit: packPiece(FIRSTLIGHT_CHAPEL_JSON, 'candles'), scale: FIRSTLIGHT_CHAPEL_JSON.scale }
+  // the Abbey Crypt (tools/src/art/abbey-crypt.py): Firstlight's chapel's candles on its floor; its priors' niches
+  // their pictures the wall's, the readable things on the wall's cells under them drawn by nothing
+  looks['fixture:candles'].abcrypt = chapelCandles
+  // the Priors' Tomb's candle by its dais, the same (tools/src/art/abbey-tomb.py)
+  looks['fixture:candles'].abtomb = chapelCandles
+  ;(looks['fixture:gravestone'] ??= {}).abcrypt = { sprite: packPiece(ABBEY_CRYPT_JSON, 'nothing'), scale: ABBEY_CRYPT_JSON.scale }
+  // the Reliquary on the Isle of Bones (tools/src/art/boneisle-reliquary.py): the Most Holy Hall's candelabra and
+  // candles, lit; the Shroud under glass on its altar (the altar's cell under it drawn by nothing), the effigies on the
+  // sarcophagi, skulls and bones in the corners (the keepers' bones and their chest by their ids: placedSprites)
+  const reliq = (piece: string) => ({ sprite: packPiece(RELIQUARY_JSON, piece), lit: packPiece(RELIQUARY_JSON, piece), scale: RELIQUARY_JSON.scale })
+  looks['fixture:candelabrum'].fenreliq = reliq('candelabrum')
+  looks['fixture:candles'].fenreliq = reliq('candles')
+  ;(looks['fixture:shroud'] ??= {}).fenreliq = reliq('shroud')
+  ;(looks['fixture:altar'] ??= {}).fenreliq = reliq('nothing')
+  ;(looks['fixture:sarcophagus'] ??= {}).fenreliq = reliq('sarcophagus')
+  ;(looks['fixture:bones'] ??= {}).fenreliq = reliq('skulls')
+  // Beneath the Altar (tools/src/art/beneath-altar.py): the Most Holy Hall's candelabra, lit; the altar with the Lance in
+  // it under its ring of light; the dead beneath the altar, a robe over bones (the white-robed: their types' own looks)
+  const beneath = (piece: string) => ({ sprite: packPiece(BENEATH_JSON, piece), lit: packPiece(BENEATH_JSON, piece), scale: BENEATH_JSON.scale })
+  looks['fixture:candelabrum'].beneath = beneath('candelabrum')
+  ;(looks['fixture:lance_altar'] ??= {}).beneath = beneath('altar')
+  looks['fixture:bones'].beneath = beneath('dead')
+  // the Holiest (tools/src/art/holiest.py): the user's white bier; the instruments' niches and the five channels drawn by
+  // the crypt's picture, their own looks nothing
+  const holiest = (piece: string) => ({ sprite: packPiece(HOLIEST_JSON, piece), scale: HOLIEST_JSON.scale })
+  ;(looks['fixture:bier'] ??= {}).holiest = holiest('bier')
+  for (const k of ['instrument_niche', 'channel_white', 'channel_dust', 'channel_black', 'channel_thorn']) (looks[`fixture:${k}`] ??= {}).holiest = holiest('nothing')
+  looks['fixture:red_channel'].holiest = holiest('nothing')
+  // (its candles the lights' rich ones, one of the two)
+  looks['fixture:candles'].holiest = [candles('candles_rich'), candles('candelabrum')]
+  // the Warden's Sanctum (tools/src/art/sanctum.py): the user's tomb of the vow; the candles the library's #02, the
+  // braziers the plain ones a size larger
+  ;(looks['fixture:altar'] ??= {}).sanctum = { sprite: packPiece(SANCTUM_JSON, 'tomb'), scale: SANCTUM_JSON.scale }
+  looks['fixture:candles'].sanctum = candles('candles_rich')
+  looks['fixture:brazier'].sanctum = { sprite: light('brazier_plain'), lit: light('brazier_plain_lit'), scale: LIGHTS_JSON.scale * 1.3 }
+  // the Ossuary of the Thorn (tools/src/art/ossuary.py): the roll, the open book on the user's altar slab; the bones in
+  // the niches drawn by the crypt's picture, their own look nothing (the gravestones their crosses, as the mock-up's);
+  // the candles and the braziers as the sanctum's
+  const ossuary = (piece: string) => ({ sprite: packPiece(OSSUARY_JSON, piece), scale: OSSUARY_JSON.scale })
+  looks['fixture:altar'].ossuary = ossuary('altar')
+  looks['fixture:bones'].ossuary = ossuary('nothing')
+  looks['fixture:candles'].ossuary = looks['fixture:candles'].sanctum
+  looks['fixture:brazier'].ossuary = looks['fixture:brazier'].sanctum
+  // Longsleep Barrow (tools/src/art/barrow.py): the user's boulder (the ossuary's fallen passage's too), Pell's drawing
+  // and the bones in their niches drawn by the crypt's picture; the candle the library's #01, the braziers as below
+  const barrow = (piece: string) => ({ sprite: packPiece(BARROW_JSON, piece), scale: BARROW_JSON.scale })
+  ;(looks['fixture:boulder'] ??= {}).barrow = barrow('boulder')
+  looks['fixture:boulder'].ossuary = barrow('boulder')
+  ;(looks['fixture:chalk_door'] ??= {}).barrow = barrow('nothing')
+  looks['fixture:bones'].barrow = barrow('nothing')
+  looks['fixture:candles'].barrow = candles('candles_plain')
+  looks['fixture:brazier'].barrow = looks['fixture:brazier'].sanctum
+  // the Catacombs of the Witnesses (tools/src/art/catacombs.py): the user's sarcophagus and robed bones, the
+  // candles the library's #11; the niches drawn by the crypt's picture (the oldest, its candles and
+  // the fog by their ids: placedSprites)
+  const catacombs = (piece: string) => ({ sprite: packPiece(CATACOMBS_JSON, piece), lit: packPiece(CATACOMBS_JSON, piece), scale: CATACOMBS_JSON.scale })
+  for (const [key, piece] of [['tomb', 'sarcophagus'], ['bones', 'bones'], ['candles', 'candles'], ['niche', 'nothing'], ['niche_empty', 'nothing']] as const)
+    (looks[`fixture:${key}`] ??= {}).catacombs = catacombs(piece)
+  // the Isle of Bones (tools/src/art/boneisle.py): the user's gravestone with its nail and leaning cross, the braziers as
+  // above (the bones and the fog by their ids: placedSprites)
+  for (const [key, piece] of [['gravestone', 'gravestone'], ['standing_cross', 'cross']] as const)
+    (looks[`fixture:${key}`] ??= {}).boneisle = { sprite: packPiece(BONEISLE_JSON, piece), scale: BONEISLE_JSON.scale }
+  looks['fixture:brazier'].boneisle = looks['fixture:brazier'].sanctum
+  // what a crypt has no picture of its own for: the lights' plain brazier and candles, the props' stone cross on a grave
+  const cross = { sprite: packPiece(GENERIC_PROPS_JSON, 'cross'), scale: GENERIC_PROPS_JSON.scale }
+  const brazier = { sprite: light('brazier_plain'), lit: light('brazier_plain_lit'), scale: LIGHTS_JSON.scale }
+  for (const theme of ['abcrypt', 'abtomb', 'fenreliq', 'beneath', 'holiest', 'sanctum', 'ossuary', 'barrow', 'catacombs', 'boneisle']) {
+    ;(looks['fixture:gravestone'] ??= {})[theme] ??= cross
+    looks['fixture:brazier'][theme] ??= brazier
+    looks['fixture:candles'][theme] ??= candles('candles_plain')
+  }
+  return {
+    rules: [
+      { match: '^abbey\\.crypt$', theme: 'abcrypt' },
+      { match: '^abbey\\.tomb$', theme: 'abtomb' },
+      { match: '^boneisle\\.reliquary$', theme: 'fenreliq' },
+      { match: '^beneathaltar$', theme: 'beneath' },
+      { match: '^holiest$', theme: 'holiest' },
+      { match: '^sanctum$', theme: 'sanctum' },
+      { match: '^ossuary$', theme: 'ossuary' },
+      { match: '^barrow$', theme: 'barrow' },
+      { match: '^catacombs$', theme: 'catacombs' },
+      { match: '^boneisle$', theme: 'boneisle' },
+    ],
+    looks,
+  }
+})()
 /** UI piece: whole image, anchored top-left. */
 function ui(img: string, w: number, h: number, extra: Partial<SpriteDef> = {}): SpriteDef {
   return { img, x: 0, y: 0, w, h, ax: 0, ay: 0, ...extra }
@@ -162,7 +277,53 @@ function pf(img: string, c: number, r: number, grid: string[], terrain?: string)
  * row, standing on the row's cells and drawn at the row's depth, so whoever stands beside the building is drawn before
  * what is north of them and behind what is south. A map lays a building with `MapBuilder.building`.
  */
-export const BUILDINGS: Record<string, { img: string; w: number; d: number; doors: [number, number][]; ground?: boolean; terrain?: string; shadow?: { x: number; y: number; tw: number; th: number; dx: number; dy: number }; cover?: string[]; slices: { row: number; col: number; tw: number; th: number; x: number; y: number; grid: string[] }[] }> = (BUILDINGS_JSON as unknown as { buildings: never }).buildings
+const generatedBuildings: Record<string, { img: string; w: number; d: number; doors: [number, number][]; ground?: boolean; terrain?: string; pixelsPerTile?: number; shadow?: { x: number; y: number; tw: number; th: number; dx: number; dy: number }; cover?: string[]; slices: { row: number; col: number; tw: number; th: number; x: number; y: number; grid: string[] }[] }> = (BUILDINGS_JSON as unknown as { buildings: never }).buildings
+
+export const BUILDINGS: typeof generatedBuildings = {
+  ...generatedBuildings,
+  // the Abbey Crypt's walls in the crypts' kit — brick, coping, plinth, pilasters — with the priors' niches, the candles
+  // and the arch of thorns; its pedestals, the thorns set into its aisle, a rusted flag (tools/src/art/abbey-crypt.py)
+  abcrypt_shell: { ...generatedBuildings.abcrypt_shell, ...ABBEY_CRYPT_JSON.walls },
+  abcrypt_pedestal: ABBEY_CRYPT_JSON.pedestal,
+  abcrypt_thorns: ABBEY_CRYPT_JSON.thorns,
+  abcrypt_rust: ABBEY_CRYPT_JSON.rust,
+  // the Priors' Tomb's walls in the crypts' kit — the bone niches and the closed arch over the dais, the Order's banners,
+  // the priors' niches, the torches — its dais, its old runner and the priors' sarcophagi (tools/src/art/abbey-tomb.py)
+  abtomb_shell: { ...generatedBuildings.abtomb_shell, ...ABBEY_TOMB_JSON.walls },
+  ...Object.fromEntries(Object.entries(ABBEY_TOMB_JSON.buildings).map(([k, b]) => [`abtomb_${k}`, b])),
+  // the Reliquary's walls in the crypts' kit, in the Fens' grey — the pointed niche with its cloth, the skull and bone
+  // niches, the frieze, the wall candles — and its runner in its channel of steps (tools/src/art/boneisle-reliquary.py)
+  fenreliq_shell: { ...generatedBuildings.fenreliq_shell, ...RELIQUARY_JSON.walls },
+  fenreliq_runner: RELIQUARY_JSON.runner,
+  // Beneath the Altar's vault, drawn as ground over the whole map: the arcade of the north wall, the rock round it, the
+  // floor's curb and its cut lines, the sign in its middle, the rug under the altar, the door's pillars
+  // (tools/src/art/beneath-altar.py)
+  beneath_vault: BENEATH_JSON.vault,
+  // the Holiest drawn as ground over the whole map: the rock, its walls and their ledge, the north arcade, the niches,
+  // the five channels into the bier, the medallion of the Five, the spandrels (tools/src/art/holiest.py)
+  holiest_crypt: HOLIEST_JSON.crypt,
+  // the Warden's Sanctum drawn as ground over the whole map: its flagstones and kerb, the user's walls and capstones,
+  // the thorns carved in them, the knights in their niches, the columns, the stair's arch, the ring of thorns
+  // (tools/src/art/sanctum.py)
+  sanctum_crypt: SANCTUM_JSON.crypt,
+  // the Ossuary of the Thorn drawn as ground over the whole map, and its columns and knights in their rows' depth
+  // (tools/src/art/ossuary.py)
+  ossuary_crypt: OSSUARY_JSON.crypt,
+  ossuary_pillar: OSSUARY_JSON.pillar,
+  ossuary_knight: OSSUARY_JSON.knight,
+  // Longsleep Barrow the same, and the stones that lie about it (tools/src/art/barrow.py)
+  barrow_crypt: BARROW_JSON.crypt,
+  // the Catacombs of the Witnesses drawn as ground over the whole map (tools/src/art/catacombs.py)
+  catacombs_crypt: CATACOMBS_JSON.crypt,
+  // the Isle of Bones: its ground over the whole map, the chapel (what its roof hides, as the old one's), the arch
+  // (tools/src/art/boneisle.py)
+  boneisle_ground: BONEISLE_JSON.ground,
+  boneisle_chapel: { ...BONEISLE_JSON.chapel, doors: [[3, 5]], cover: generatedBuildings.fen_ossuary.cover },
+  boneisle_arch: BONEISLE_JSON.arch,
+  barrow_pillar: BARROW_JSON.pillar,
+  barrow_knight: BARROW_JSON.knight,
+  barrow_stones: BARROW_JSON.stones,
+}
 
 /** The showcase's furniture pictures (the props' sheet), as the fixtures' sprites: `fixture:<name>`; a tomb's two looks. */
 function propFixtures(): Catalog['fixtures'] {
@@ -183,12 +344,13 @@ function buildingPrefabs(): Record<string, PrefabDef> {
       if (s.grid[s.th - 1].includes('.')) p.front = true
       // a building laid as ground (a bridge's deck, a quay's steps): under whoever stands on it
       if (b.ground) p.ground = true
+      if (b.pixelsPerTile) p.pixelsPerTile = b.pixelsPerTile
       if (b.terrain) p.terrain = b.terrain
       out[`${name}@${s.row}`] = p
     }
   // its shadow, laid as ground (under all that stands), no cell of it changed
   for (const [name, b] of Object.entries(BUILDINGS))
-    if (b.shadow) out[`${name}@shadow`] = { img: b.img, x: b.shadow.x, y: b.shadow.y, tw: b.shadow.tw, th: b.shadow.th, grid: Array(b.shadow.th).fill(' '.repeat(b.shadow.tw)), ground: true }
+    if (b.shadow) out[`${name}@shadow`] = { img: b.img, x: b.shadow.x, y: b.shadow.y, tw: b.shadow.tw, th: b.shadow.th, grid: Array(b.shadow.th).fill(' '.repeat(b.shadow.tw)), ground: true, ...(b.pixelsPerTile && { pixelsPerTile: b.pixelsPerTile }) }
   return out
 }
 
@@ -244,6 +406,28 @@ const LOESS: ReliefPalette = { ...SLATE, outline: 0x3a2f1c, deep: 0x6b5a3a, dark
 const PEAT: ReliefPalette = { ...SLATE, outline: 0x131714, deep: 0x262d28, dark: 0x37403a, mid: 0x4b564d, light: 0x637062, lit: 0x7f8c7c, grass: 0x5f7350, grassShade: 0x3b4a34 }
 
 export const CATALOG: Catalog = {
+  placedSprites: {
+    // the keeper's fog in the Abbey Crypt's arch, drawn taller to fill its opening (tools/src/art/abbey-crypt.py)
+    // Beneath the Altar's kneeling white-robed, each turned toward the vault's middle (tools/src/art/beneath-altar.py)
+    ...Object.fromEntries(Object.entries(BENEATH_JSON.placed).map(([id, [x, y, piece]]) => [id, { map: 'beneathaltar', x: x as number, y: y as number, sprite: packPiece(BENEATH_JSON, piece as string), scale: BENEATH_JSON.scale }])),
+    // the catacombs' oldest niche, the candles by it, the fog in its arch (tools/src/art/catacombs.py)
+    ...Object.fromEntries(Object.entries(CATACOMBS_JSON.placed).map(([id, [x, y, piece]]) => {
+      const sprite = packPiece(CATACOMBS_JSON, piece as string)
+      return [id, { map: 'catacombs', x: x as number, y: y as number, sprite, statuses: { lit: sprite }, scale: CATACOMBS_JSON.scale }]
+    })),
+    // the Isle of Bones' dead lying where they fell, the fog in its arch (tools/src/art/boneisle.py)
+    ...Object.fromEntries(Object.entries(BONEISLE_JSON.placed).map(([id, [x, y, piece]]) => [id, { map: 'boneisle', x: x as number, y: y as number, sprite: packPiece(BONEISLE_JSON, piece as string), scale: BONEISLE_JSON.scale }])),
+    // the Reliquary's keepers lying where they fell and their chest (tools/src/art/boneisle-reliquary.py)
+    ...Object.fromEntries(Object.entries(RELIQUARY_JSON.placed).map(([id, [x, y, piece]]) => [id, { map: 'boneisle.reliquary', x: x as number, y: y as number, sprite: packPiece(RELIQUARY_JSON, piece as string), scale: RELIQUARY_JSON.scale }])),
+    ...Object.fromEntries(Object.entries(ABBEY_CRYPT_JSON.fogs).map(([piece, [x, y]]) => [`abbey.crypt.${piece}`, { map: 'abbey.crypt', x, y, sprite: packPiece(ABBEY_CRYPT_JSON, piece), scale: ABBEY_CRYPT_JSON.scale }])),
+  },
+  fixtureThemes: CRYPT_THEMES,
+  groundLooks: {
+    // the way down under the Abbey Crypt's arch of thorns: its aisle's flags (tools/src/art/abbey-crypt.py)
+    'abbey.crypt': Object.fromEntries([13, 14].map((x) => [`${x},11`, { terrain: 'door', as: 'crypt_aisle' }])),
+    // the door back down from the Priors' Tomb under its fog: the tomb's flags (tools/src/art/abbey-tomb.py)
+    'abbey.tomb': { '11,19': { terrain: 'door', as: 'crypt_floor' } },
+  },
   composites: {
     'composite:garden_pavilion': (() => {
       const b = BUILDINGS.manor_gazebo
@@ -299,6 +483,14 @@ export const CATALOG: Catalog = {
     runner: { img: FLOORS, col: 11, row: 0 },
     plaza: { img: FLOORS, col: 22, row: 0 },
     flowerbed: { img: FLOORS, col: 33, row: 0 },
+    // the crypts' kit (tools/src/art/crypt_kit.py): whole cells of flagstones that lie against anything (their joints
+    // along each cell's top and west), so laid with no edge (`edgeOn: []`): a cell one of five, each as often
+    crypt_floor: { img: ABBEY_CRYPT_JSON.floors.img, col: ABBEY_CRYPT_JSON.floors.crypt_floor[0], row: ABBEY_CRYPT_JSON.floors.crypt_floor[1], edgeOn: [], fills: 4 },
+    crypt_aisle: { img: ABBEY_CRYPT_JSON.floors.img, col: ABBEY_CRYPT_JSON.floors.crypt_aisle[0], row: ABBEY_CRYPT_JSON.floors.crypt_aisle[1], edgeOn: [], fills: 4 },
+    // the Reliquary's slate and marble, laid the same way (tools/src/art/boneisle-reliquary.py)
+    crypt_slate: { img: RELIQUARY_JSON.floors.img, col: RELIQUARY_JSON.floors.crypt_slate[0], row: RELIQUARY_JSON.floors.crypt_slate[1], edgeOn: [], fills: 4 },
+    holy_marble: { img: HOLIEST_JSON.floors.img, col: HOLIEST_JSON.floors.holy_marble[0], row: HOLIEST_JSON.floors.holy_marble[1], edgeOn: [], fills: 4 },
+    crypt_marble: { img: RELIQUARY_JSON.floors.img, col: RELIQUARY_JSON.floors.crypt_marble[0], row: RELIQUARY_JSON.floors.crypt_marble[1], edgeOn: [], fills: 4 },
     // White snow drifts. Outside: TRANSPARENT — whatever the renderer draws under the tile
     // (grass, dirt…) shows around the drift edges.
     snow: { img: FLOORB, col: 0, row: 0 },
@@ -733,8 +925,9 @@ export const CATALOG: Catalog = {
     'fixture:niche': { base: px('lsw/Fixtures/Niche.png', 0, 0, 16, 16, 8, 15) },
     'fixture:niche_empty': { base: px('lsw/Fixtures/NicheEmpty.png', 0, 0, 16, 16, 8, 15) },
     'fixture:lance_altar': { base: px('lsw/Fixtures/LanceAltar.png', 0, 0, 32, 56, 8, 56) },
-    'fixture:robed_sleeper': { base: px('lsw/Fixtures/RobedSleeper.png', 0, 0, 16, 16, 8, 15) },
-    'fixture:robed_kneeling': { base: px('lsw/Fixtures/RobedKneeling.png', 0, 0, 16, 24, 8, 23) },
+    // the white-robed beneath the altar, as the user drew them (tools/src/art/beneath-altar.py), each turned either way
+    'fixture:robed_sleeper': { base: packPiece(BENEATH_JSON, 'lying_w'), variants: [packPiece(BENEATH_JSON, 'lying_w'), packPiece(BENEATH_JSON, 'lying_e')], scale: BENEATH_JSON.scale },
+    'fixture:robed_kneeling': { base: packPiece(BENEATH_JSON, 'kneeling_w'), variants: [packPiece(BENEATH_JSON, 'kneeling_w'), packPiece(BENEATH_JSON, 'kneeling_e')], scale: BENEATH_JSON.scale },
     'fixture:sewing_frame': { base: px('lsw/Fixtures/SewingFrame.png', 0, 0, 16, 24, 8, 23) },
     // the finale's (tools/src/art/finale.py): Astra's bier (three cells, drawn from its middle one like the great scale), an
     // instrument's niche in the Holiest's wall, the Confluence's other four channels (the red channel recoloured), a

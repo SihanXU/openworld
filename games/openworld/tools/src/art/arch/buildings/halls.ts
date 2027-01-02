@@ -26,6 +26,8 @@ interface Style {
   /** The head face's feature. */
   feature: 'hearth' | 'canopy' | 'window' | 'books' | 'ossuary' | 'gate' | 'none'
   pilasters?: string
+  /** No sconces between the bays: the walls are hung with pictures of their own (boneisle-reliquary.py). */
+  bare?: boolean
   /** Roofless: every wall broken off at a ragged height, ivy up it, moss in its courses, the rain's stains. */
   ruined?: boolean
 }
@@ -235,7 +237,7 @@ function dresser(st: Style, plan: HallPlan): (f: Face) => Dress {
         } else orn.push(window(10, 14, true, hash(seed, c) < 0.3).at(cx - 7, y, wz))
       }
       hangAt(st.hang[(k + Math.floor(seed / 7)) % st.hang.length], cx, k)
-      if (k % 2 && cx + S < x1) orn.push(sconce().at(cx + S - 3, y, Math.round(h * 0.36)))
+      if (k % 2 && cx + S < x1 && !st.bare) orn.push(sconce().at(cx + S - 3, y, Math.round(h * 0.36)))
       k++
     }
     if (st.ruined) {
@@ -319,6 +321,8 @@ const STYLES: Record<keyof typeof HALLS, Style> = {
   abcrypt: { wall: 'graniteRough', trim: 'graniteRough', h: 72, windows: 'none', hang: ['niches', 'niches', 'none'], feature: 'none', pilasters: 'graniteRough' },
   abtomb: { wall: 'graniteRough', trim: 'graniteRough', h: 88, windows: 'none', hang: ['niches', 'niches', 'banner'], feature: 'ossuary', pilasters: 'graniteRough' },
   erfarm: { wall: 'charred', trim: 'darkwood', h: 64, windows: 'rect', hang: ['none', 'tools', 'none'], feature: 'hearth' },
+  // the reliquary on the Isle of Bones: bare, its faces dressed in the crypts' kit (tools/src/art/boneisle-reliquary.py)
+  fenreliq: { wall: 'stone', trim: 'stone', h: 80, windows: 'none', hang: ['none'], feature: 'none', bare: true },
   catacombs: { wall: 'whiteStone', trim: 'whiteStone', h: 64, windows: 'none', hang: ['niches', 'niches', 'none'], feature: 'ossuary', pilasters: 'whiteStone' },
 }
 

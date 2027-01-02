@@ -34,7 +34,7 @@ export const FIN_AT = {
   primate: { primate: [17, 22] as Cell },
   confluence: { severin: [22, 9] as Cell },
   // (one comes in out of Astra's sight)
-  holiest: { arrive: [14, 26] as Cell, bier: [14, 5] as Cell, astra: [14, 15] as Cell, severin: [12, 25] as Cell, gate: [[14, 28], [15, 28]] as Cell[] },
+  holiest: { arrive: [14, 26] as Cell, bier: [14, 7] as Cell, astra: [14, 15] as Cell, severin: [12, 25] as Cell, gate: [[14, 28], [15, 28]] as Cell[] },
 } as const
 
 const say = (who: string, en: string, zh: string, mood?: 'neutral' | 'happy' | 'sad' | 'angry' | 'surprised' | 'shy') => ({ say: who, text: L(en, zh), ...(mood && { mood }) })
@@ -224,20 +224,37 @@ export function buildHoliest(): MapBuilder {
   const P = HOLY.holiest
   const m = new MapBuilder('holiest', L('The Holiest', '至圣所'), 'field', P.w, P.h, 'cave_wall', 'crypt', 'dark', 'holy')
   m.gearLevel = 20
+  // (the user's sheets and mock-up of 2026-12-04, tools/src/art/holiest.py, which draws the crypt over these cells): the
+  // floor of white stone, each row as wide as the mock-up has it — the raised floor of the bier under the north arcade
+  // (rows 4-8), the round of the crypt below it stepping in toward its foot — and the way down to the door; round it two
+  // cells of wall, the arcade along the north; the rock beyond
+  const SPAN: Record<number, [number, number]> = { 4: [8, 21], 5: [6, 23], 6: [5, 24], 7: [5, 24], 20: [5, 24], 21: [6, 23], 22: [7, 22], 23: [8, 21], 24: [9, 20], 25: [10, 19] }
+  for (let y = 4; y <= 25; y++) {
+    const [a, b] = SPAN[y] ?? [4, 25]
+    for (let x = a; x <= b; x++) m.set(x, y, 'holy_marble')
+  }
+  m.rect(13, 26, 4, P.h - 26, 'holy_marble')
   for (let y = 0; y < P.h; y++)
     for (let x = 0; x < P.w; x++) {
-      const d = Math.hypot(x + 0.5 - 15, y + 0.5 - 14)
-      if (d < 12.5) m.set(x, y, d > 11.4 ? 'flags' : 'marble')
+      if (m.get(x, y) === 'holy_marble') continue
+      let near = false
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) near ||= m.in(x + dx, y + dy) && m.get(x + dx, y + dy) === 'holy_marble'
+      if (near || (y < 4 && x >= 6 && x <= 23)) m.set(x, y, 'wall')
     }
-  m.rect(13, 25, 4, P.h - 25, 'marble')
+  // the crypt's own picture, drawn as ground over it all
+  m.building('holiest_crypt', 0, 0)
   const [bx, by] = FIN_AT.holiest.bier
   m.fixture(BIER, bx, by, { id: 'holiest.bier' })
-  // the five channels into its sides
-  for (const [t, pts] of [[RED_CHANNEL, [[4, 5], [12, 5]]], [CHANNELS.white, [[4, 7], [12, 7], [12, 6]]], [CHANNELS.dust, [[25, 5], [17, 5]]], [CHANNELS.black, [[25, 7], [17, 7], [17, 6]]], [CHANNELS.thorn, [[15, 2], [15, 4]]]] as [string, Cell[]][]) channelRun(m, t, pts)
-  // the five niches round the wall
-  for (const [x, y] of [[8, 3], [21, 3], [26, 11], [3, 11], [11, 2]] as Cell[]) m.fixture(INSTRUMENT_NICHE, ...spot(m, x, y))
-  for (const [x, y] of [[9, 7], [20, 7], [7, 18], [22, 18]] as Cell[]) m.fixture('fixture/light/candles', ...spot(m, x, y), lit)
-  glow(m, bx + 0.5, by + 1, 8, 4, '#c8b8ff', 0.35)
+  // the five channels into its sides, drawn on the floor by the crypt's picture: the red and the white from the west, the
+  // dust and the black from the east, the thorns through the bier from the north
+  for (const [t, pts] of [[RED_CHANNEL, [[5, 6], [12, 6]]], [CHANNELS.white, [[4, 8], [12, 8]]], [CHANNELS.dust, [[24, 6], [17, 6]]], [CHANNELS.black, [[25, 8], [17, 8]]], [CHANNELS.thorn, [[14, 4], [14, 4]]], [CHANNELS.thorn, [[14, 8], [14, 8]]]] as [string, Cell[]][]) channelRun(m, t, pts)
+  // the five niches round the wall, each on the wall's cell under its picture, beside the floor
+  for (const [x, y] of [[8, 3], [21, 3], [26, 11], [3, 11], [14, 3]] as Cell[]) m.fixture(INSTRUMENT_NICHE, x, y)
+  for (const [x, y] of [[8, 9], [21, 9], [7, 18], [22, 18]] as Cell[]) m.fixture('fixture/light/candles', ...spot(m, x, y), lit)
+  // the bier's pale violet, on the floor about it and over it (a light is drawn at its cell's middle: the crypt's middle,
+  // x 15.0, is bx + 0.5)
+  glow(m, bx + 0.5, by - 0.5, 8, 4, '#c8b8ff', 0.35)
+  m.lights.push({ x: bx + 0.5, y: by - 2, w: 5, h: 3.2, color: '#b9a2ff', shape: 'glow', when: 'always', strength: 0.35, aboveScenery: true })
   // the First Martyr, risen from his bier (the campaign's body: content finale.ts)
   const [ax, ay] = FIN_AT.holiest.astra
   const k = createBoss('astra', { map: m.id, x: ax, y: ay }, ASTRA_ID)

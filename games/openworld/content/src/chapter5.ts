@@ -143,6 +143,14 @@ export const CH5_RULES: Rule[] = [
     },
   }),
   rule({
+    id: 'ch5/robed-read',
+    label: L('Read {target}', '查看{target}'),
+    doc: 'A hand on one of the white-robed beneath the altar: they are not a body to search (`remains/search`) and carry nothing; one hears what they murmur.',
+    host: { type: ROBED_SLEEPER },
+    on: 'impulse/handle',
+    tree: DO({ op: 'say', text: '@line' }),
+  }),
+  rule({
     id: 'ch5/story',
     doc: 'The story keeps that Cassian is brought (docs/chapter-5.md §10).',
     host: { type: 'resident/story' },
