@@ -511,7 +511,7 @@ export function itemInfo(eng: Engine, id: Id): ItemInfo | undefined {
   return {
     id,
     type: e.type,
-    sprite: r.sprite ?? e.type,
+    sprite: w.spriteOf(e),
     name: e.name ?? r.name ?? e.type.split('/').pop()!,
     stackKey: eng.controls.key(e),
     tags: [...r.tags, ...(e.tags ?? [])],
@@ -578,7 +578,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id; view?: FrameView } = {
     entities.push({
       id: e.id,
       type: e.type,
-      sprite: inner ? (w.onto.resolve(inner.type).sprite ?? inner.type) : (r.sprite ?? e.type),
+      sprite: w.spriteOf(inner ?? e),
       ...(inner && { loose: true }),
       x: e.place.x,
       y: e.place.y,
@@ -603,7 +603,7 @@ export function snapshot(eng: Engine, opts: { panel?: Id; view?: FrameView } = {
       element: (w.prop(e, 'element') as string | undefined) ?? undefined,
       open: !!e.statuses?.open,
       ...(e.contents?.length && { hasContents: true }),
-      held: held ? (w.onto.resolve(held.type).sprite ?? held.type) : undefined,
+      held: held ? w.spriteOf(held) : undefined,
       heldTags: held ? [...w.onto.resolve(held.type).tags, ...(held.tags ?? [])] : undefined,
     })
   }

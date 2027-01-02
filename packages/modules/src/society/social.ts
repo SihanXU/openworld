@@ -899,6 +899,17 @@ export class Social {
     return out
   }
 
+  /** Room for a new, unstackable gift. Equipped gear is outside the player's bag. */
+  bagRoom(): boolean {
+    const controls = this.eng.controls
+    const carried = controls.carried(true)
+    // A player can split a stack across several physical slots. Also reserve room for
+    // new kinds received since the last sync, before they have a slot of their own.
+    const occupied = this.w.player.slots?.filter(k => k && carried.has(k)) ?? []
+    const split = occupied.length - new Set(occupied).size
+    return carried.size + split < controls.slotCount()
+  }
+
   /** The one the talk is with, as the panel shows them: their regard word, what they hold against the speaker, what the speaker owes here, the verbs. */
   talkView(person: Entity, speaker: Entity, arrest = false): { who: Id; regard: Text; affection: number; grudge?: Text; bounty?: number; arrest?: boolean; verbs: TalkOption[] } {
     const g = this.grudge(person, speaker.id)

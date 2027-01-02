@@ -169,16 +169,23 @@ const BASE_FORMS: Form[] = [
   W('item/weapon/polearm/spear', 'Spear', '长矛', 'item:spear', { props: { power: 4, range: 2 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 2, dungeon: 1, npc: 0.5 } }),
   W('item/weapon/polearm/halberd', 'Halberd', '戟', 'item:spear', { props: { power: 5, range: 2 }, materials: WEAPON_METALS, elemental: true, where: { smithy: 1, dungeon: 1 } }),
   W('item/weapon/ranged/bow', 'Bow', '弓', 'item:bow', { tags: ['profession:ranger'], props: { power: 3, range: 6 }, materials: ['wood', 'bone'], elemental: true, where: { smithy: 1, wild: 0.3, dungeon: 1 }, makeup: [{ type: 'item/material/stick', count: 2 }, { type: 'item/material/grass', count: 3 }], station: 'hands', unlockedBy: unlockedBy('workshop'), craftLevel: 2 }),
+  // Ranger commissions. Like other chapter gear they come at their own level. One projectile even for the three barrels.
+  W('item/weapon/ranged/handcannon/bronze', 'Bronze Hand Cannon', '铜手铳', 'arm:bronze', { tags: ['profession:ranger', 'material:bronze', ...MATERIALS.bronze.tags], props: { ...leveled({ power: 3 }, 'common', 8, 'bronze'), range: 6, missile: 'pellet' }, where: {} }),
+  W('item/weapon/ranged/handcannon/three_eye', 'Three-Eyed Hand Cannon', '三眼铳', 'arm:three_eye', { tags: ['profession:ranger', 'material:iron', ...MATERIALS.iron.tags], props: { ...leveled({ power: 3 }, 'common', 11, 'iron'), range: 6, missile: 'pellet' }, where: {} }),
   W('item/weapon/magic/wand', 'Wand', '魔杖', 'item:wand', { tags: ['arcane'], props: { power: 3, range: 5 }, materials: ['wood', 'crystal', 'bone', 'silver'], elemental: true, where: { library: 3, temple: 1, dungeon: 2, shop: 0.5 } }),
   W('item/weapon/magic/staff', 'Staff', '法杖', 'item:staff', { tags: ['arcane', 'profession:mage'], props: { power: 5, range: 4 }, materials: ['wood', 'crystal', 'bone', 'mithril'], elemental: true, where: { library: 1, dungeon: 1 } }),
   // the professions' legendary arms, two each (LEGENDARY_ARMS): kin of their family, never found
   // lying about; a fallen sin leaves one for the profession of whoever felled it (bosses.ts)
-  W('item/weapon/blade/dagger/nightfang', 'Nightfang', '夜牙', 'item:dagger', { tags: ['quality:legendary', 'legend'], props: stigmatic({ power: 2 }, { relic: 'nightfang', critChance: 0.15 }), where: {} }),
-  W('item/weapon/blade/dagger/mirrorshard', 'Mirrorshard', '镜中刃', 'item:dagger', { tags: ['quality:legendary', 'legend', 'glass'], props: stigmatic({ power: 2 }, { relic: 'mirrorshard', lifesteal: 1 }), where: {} }),
-  W('item/weapon/ranged/bow/galestring', 'Galestring', '疾风之弦', 'item:bow', { tags: ['quality:legendary', 'legend', 'element:wind'], props: stigmatic({ power: 3 }, { relic: 'galestring', range: 7, element: 'wind', attackHaste: 0.2 }), where: {} }),
+  W('item/weapon/blade/katana/black_lacquer', 'Black Lacquer Katana', '黑漆太刀', 'arm:black_lacquer', { tags: ['quality:legendary', 'legend'], props: stigmatic({ power: 4 }, { relic: 'black_lacquer', critChance: 0.1 }), where: {} }),
+  W('item/weapon/blade/katana/hengdao', 'Lacquer-Sheathed Hengdao', '漆鞘横刀', 'arm:hengdao', { tags: ['quality:legendary', 'legend'], props: stigmatic({ power: 4 }, { relic: 'hengdao', attackHaste: 0.15 }), where: {} }),
+  W('item/weapon/blunt/cross/starburst', 'Starburst Cross', '星芒十字架', 'arm:starburst', { tags: ['quality:legendary', 'legend'], props: stigmatic({ power: 4 }, { relic: 'starburst', critChance: 0.05, attackHaste: 0.1 }), where: {} }),
+  W('item/weapon/blunt/cross/winged', 'Winged Cross', '翼形十字架', 'arm:winged', { tags: ['quality:legendary', 'legend'], props: stigmatic({ power: 4 }, { relic: 'winged', lifesteal: 1 }), where: {} }),
+  W('item/weapon/blade/dagger/nightfang', 'Nightfang', '夜牙', 'arm:nightfang', { tags: ['quality:legendary', 'legend'], props: stigmatic({ power: 2 }, { relic: 'nightfang', critChance: 0.15 }), where: {} }),
+  W('item/weapon/blade/dagger/mirrorshard', 'Mirrorshard', '镜中刃', 'arm:mirrorshard', { tags: ['quality:legendary', 'legend', 'glass'], props: stigmatic({ power: 2 }, { relic: 'mirrorshard', lifesteal: 1 }), where: {} }),
+  W('item/weapon/ranged/bow/galestring', 'Galestring', '疾风之弦', 'arm:galestring', { tags: ['quality:legendary', 'legend', 'element:wind'], props: stigmatic({ power: 3 }, { relic: 'galestring', range: 7, element: 'wind', attackHaste: 0.2 }), where: {} }),
   W('item/weapon/ranged/bow/starfall', 'Starfall', '坠星', 'item:bow', { tags: ['quality:legendary', 'legend'], props: stigmatic({ power: 3 }, { relic: 'starfall', range: 8, critChance: 0.1 }), where: {} }),
-  W('item/weapon/magic/staff/emberheart', 'Emberheart', '烬心法杖', 'item:staff', { tags: ['quality:legendary', 'legend', 'element:fire'], props: stigmatic({ power: 5 }, { relic: 'emberheart', range: 5, element: 'fire' }), where: {} }),
-  W('item/weapon/magic/staff/rimecrown', 'Rimecrown', '霜冠法杖', 'item:staff', { tags: ['quality:legendary', 'legend', 'element:ice', 'crystal'], props: stigmatic({ power: 5 }, { relic: 'rimecrown', range: 6, element: 'ice', critChance: 0.1 }), where: {} }),
+  W('item/weapon/magic/staff/emberheart', 'Emberheart', '烬心法杖', 'arm:emberheart', { tags: ['quality:legendary', 'legend', 'element:fire'], props: stigmatic({ power: 5 }, { relic: 'emberheart', range: 5, element: 'fire' }), where: {} }),
+  W('item/weapon/magic/staff/rimecrown', 'Rimecrown', '霜冠法杖', 'arm:rimecrown', { tags: ['quality:legendary', 'legend', 'element:ice', 'crystal'], props: stigmatic({ power: 5 }, { relic: 'rimecrown', range: 6, element: 'ice', critChance: 0.1 }), where: {} }),
   // armour and clothing: put on oneself, worn in a slot (world-model.md §6.8); armour adds its defence — and every
   // piece of clothing a little (2026-10-12: gloves, boots, hats, hoods and cloaks gave nothing but their rolled extras)
   W('item/armor/helmet', 'Helmet', '头盔', 'item:helmet', { tags: ['wearable'], props: { def: 1, slot: 'head', look: 'hat.helm' }, materials: ['iron', 'steel', 'bronze', 'leather', 'bone'], where: { smithy: 2, dungeon: 1 } }),
@@ -644,7 +651,12 @@ export const LEGENDARY_ARMS: Record<string, string[]> = {
   assassin: ['item/weapon/blade/dagger/nightfang', 'item/weapon/blade/dagger/mirrorshard'],
   ranger: ['item/weapon/ranged/bow/galestring', 'item/weapon/ranged/bow/starfall'],
   mage: ['item/weapon/magic/staff/emberheart', 'item/weapon/magic/staff/rimecrown'],
+  swordsman: ['item/weapon/blade/katana/black_lacquer', 'item/weapon/blade/katana/hengdao'],
+  cleric: ['item/weapon/blunt/cross/starburst', 'item/weapon/blunt/cross/winged'],
 }
+
+/** World-wide from the moment it falls, even if never picked up. */
+export const legendFact = (type: string) => `legend.${type.split('/').pop()}`
 
 /**
  * Instantiate an item: material × quality × element (× level, for gear), with a composed bilingual name. A piece

@@ -72,7 +72,7 @@ with a power (`props.offhand`, its words `OFFHANDS` in powers.ts, the tooltip's 
 | Piece | Profession | Stats | Power |
 | --- | --- | --- | --- |
 | **Parrying Dagger** 格挡短刃 | assassin | def 1, dodge 3%, block 5% | **Two Blades** 双刃: with a dagger, a blow cuts again one time in four (a chance), half as hard |
-| **Quiver** 箭袋 (of an element, now and then) | ranger | critical 3% | **Fletching** 箭羽: with a bow, reach +1; a quiver of an element lends it to the arrows (and its chance to leave its status) |
+| **Quiver** 箭袋 (of an element, now and then) | ranger | critical 3% | **Fletching** 箭羽: bows and [hand cannons](profession-arms.md) gain 1 reach and take the quiver's element and status chance |
 | **Tome** 法典 (of an element, now and then) | mage | cooldowns −5% | **The Written Word** 秘典: skills +10%; a tome of an element, that element's skills +15% again |
 | **Scabbard** 刀鞘 | swordsman | attack speed 4% | **The Draw** 拔刀: with a katana, the first cut after 3 s without one +50% |
 | **Rosary** 念珠 (2026-11-12) | cleric | def 1 | **The Litany** 祷文: with a cross, one's mending +20%, and a blow that lands mends 2 one time in four |

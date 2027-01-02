@@ -932,6 +932,19 @@
         {
           "type": "object",
           "properties": {
+            "bagRoom": {
+              "type": "string",
+              "const": "actor"
+            }
+          },
+          "required": [
+            "bagRoom"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
             "residentWorkFeed": {
               "type": "string",
               "const": "actor"

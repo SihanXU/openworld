@@ -1067,7 +1067,8 @@ export class Menu {
           const form = toolForm(tag)
           return form ? `<span class="need tool${tool(tag) ? '' : ' short'}" data-item="need:${form}" title="${esc(t('toolKept'))}"><span class="icon" data-icon="need:${form}"></span>${tool(tag) ? '✓' : '✗'}</span>` : ''
         }).join('')
-      const unlock = r.unlockedBy ? ` <span class="station${unlocked ? '' : ' short'}">${esc(t('unlockNeeds').replace('{name}', tx(r.unlockedBy.name)))}</span>` : ''
+      const gate = r.unlockedBy && tx(r.unlockedBy.name)
+      const unlock = gate ? ` <span class="station${unlocked ? '' : ' short'}">${esc(unlocked ? '✓ ' + gate : t('unlockNeeds').replace('{name}', gate))}</span>` : ''
       const skill = r.skill ? ` <span class="station${knows ? '' : ' short'}">${esc(tx({ en: `skill: ${tx(game().skills.all.find((d) => d.id === r.skill)?.name)}`, zh: `需学会${tx(game().skills.all.find((d) => d.id === r.skill)?.name)}` }))}</span>` : ''
       const why = !taught ? tx({ en: 'Follow the current crafting lesson first.', zh: '先按当前教学要求制作。' }) : !here ? t('shopAway').replace('{station}', tx(game().crafting.stationName(this.shopStation))) : !unlocked ? t('unlockNeeds').replace('{name}', tx(r.unlockedBy!.name)) : t('needMore')
       return `<div class="recipe${ok ? '' : ' off'}">
@@ -1161,7 +1162,8 @@ export class Menu {
   private codexGrid(list: CodexEntry[]): string {
     const card = (e: CodexEntry) => {
       const person = !e.group && !e.stats && !e.sprite?.startsWith('creature:')
-      const icon = catalog().itemIcons?.[e.id] ? e.id : e.sprite
+      const key = e.group && e.sprite ? game().itemIconKey?.({ type: e.id, name: e.name, sprite: e.sprite }) : undefined
+      const icon = key ?? (catalog().itemIcons?.[e.id] ? e.id : e.sprite)
       const pic = person && typeof e.look === 'object' ? `data-cx-fig="${esc(JSON.stringify(e.look))}"` : person ? `data-cx-look="${esc(personLook(e.id, e.type ?? '', typeof e.look === 'string' ? e.look : undefined))}"` : e.group ? `data-cx-item="${esc(icon ?? '')}"` : `data-cx-actor="${esc(actorKey(e))}"`
       const name = e.known ? esc(tx(e.name)) : '???'
       const extra = !e.known ? '' : e.stats ? `<div class="cx-sub">❤ ${e.stats.hp} · ⚔ ${e.stats.atk} · 🛡 ${e.stats.def}</div>` : e.where ? `<div class="cx-sub">${esc(tx(e.where))}</div>` : ''
@@ -1266,7 +1268,7 @@ export function craftInfos(): ItemInfo[] {
     const f = game().items.forms[type]
     // what is not an item form (a wall, a door, a bed) shows the recipe's own picture
     if (!f) return extra.sprite && extra.name ? { id, type, sprite: extra.sprite, name: extra.name, tags: [...(extra.tags ?? [])], statuses: [], props: { ...(extra.props ?? {}) } } : undefined
-    return { id, type, sprite: f.sprite, name: extra.name ?? { en: f.en, zh: f.zh }, tags: [...(f.tags ?? []), ...(extra.tags ?? [])], statuses: [], props: { ...(f.props ?? {}), ...(extra.props ?? {}) } }
+    return { id, type, sprite: extra.sprite ?? f.sprite, name: extra.name ?? { en: f.en, zh: f.zh }, tags: [...(f.tags ?? []), ...(extra.tags ?? [])], statuses: [], props: { ...(f.props ?? {}), ...(extra.props ?? {}) } }
   }
   const recipes = allRecipes()
   const needs = [...new Set([...recipes.flatMap((r) => r.needs.map((n) => n.type)), ...recipes.flatMap((r) => (r.tools ?? []).map(toolForm)).filter((x): x is string => !!x)])]

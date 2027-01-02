@@ -1194,6 +1194,12 @@ export class World {
     }
   }
 
+  /** An individual piece can have its own drawing while sharing a type, materials and rules. */
+  spriteOf(e: Entity): string {
+    const def = this.onto.resolve(e.type)
+    return typeof e.props?.itemSprite === 'string' && def.tags.includes('portable') ? e.props.itemSprite : def.sprite ?? e.type
+  }
+
   prop(e: Entity, key: string): PropValue | undefined {
     return e.props?.[key] ?? this.onto.resolve(e.type).props[key]
   }

@@ -6,7 +6,9 @@
 // kits are kits.ts; what both share (the helpers, the colours, what clings) is afflictions.ts.
 import type { Effect, EncounterDef, Entity, KitSkill, Pos, Rule, Text, Tree, TypeDef } from '@openworld/engine'
 import { CALL, CLING, DO, HARM, POWER, kitRule, skill, unleash } from './afflictions.ts'
-import { LEGENDARY_ARMS } from './items.ts'
+import { LEGENDARY_ARMS, legendFact } from './items.ts'
+import { CANNONS } from './armClaims.ts'
+import { TRIAL } from './trial.ts'
 import { BOSS_ROOMS } from './bossrooms.ts'
 import { GRAVE_HANDS } from './chapter4.ts'
 import { NIGHT_POOL } from './finale.ts'
@@ -444,9 +446,6 @@ const LEFT_RULES: Rule[] = [
 /** The bosses' skills, answered (base rules: what lands is the boss's own outcome), and what they leave. */
 export const BOSS_KIT_RULES: Rule[] = [...ALBERIC_RULES, ...DRAGON_RULES, ...MATTHIAS_RULES, ...ELE_RULES, ...NACHT_RULES, ...WITNESSES_RULES, ...ASTRA_RULES, ...SINS.flatMap((s) => s.rules), ...LEFT_RULES]
 
-/** The fact a legendary's handing over sets: each exists once in a world. */
-const legendFact = (type: string) => `legend.${type.split('/').pop()}`
-
 /**
  * What a fallen sin leaves: its reward, and for whoever felled it the first of their profession's
  * legendary arms (LEGENDARY_ARMS) the world has not yet seen. No profession, or both seen: none.
@@ -467,11 +466,12 @@ function sinReward(b: BossDef): Tree {
     { op: 'emit', impulse: 'notify', to: 'story', params: { what: legendFact(type) } },
     { op: 'log', text: L('A legendary weapon falls from {host}!', '{host}掉落了一件传说武器！') },
   ]
-  return Object.entries(LEGENDARY_ARMS).reduceRight<Tree>((rest, [profession, arms]) => ({
+  const reward = Object.entries(LEGENDARY_ARMS).reduceRight<Tree>((rest, [profession, arms]) => ({
     if: { is: { role: 'actor', sel: { props: { profession } } } },
     then: arms.reduceRight<Tree>((next, type) => ({ if: { prop: { role: 'story', key: legendFact(type), cmp: 0, default: 0 } }, then: { do: legend(type) }, else: next }), { do: base }),
     else: rest,
   }), { do: base })
+  return { if: { prop: { role: 'actor', key: TRIAL.mark, cmp: 1 } }, then: { do: base }, else: reward }
 }
 
 /** Rewards happen once, then the death animation has two seconds before removal. */
@@ -493,6 +493,7 @@ export const BOSS_RULES: Rule[] = [
     on: 'impulse/notify',
     tree: [
       ...SIN_BOSSES.map((b) => [`sin.${b.id}`, `sins.defeated.${b.id}`]),
+      ...CANNONS.map(({ fact }) => [fact, fact]),
       ...Object.values(LEGENDARY_ARMS).flat().map((type) => [legendFact(type), legendFact(type)]),
     ].reduceRight<Rule['tree']>(
       (rest, [what, key]) => ({ if: { param: { key: 'what', cmp: what } }, then: { do: [{ op: 'setProp', key, value: 1 }] }, else: rest }),

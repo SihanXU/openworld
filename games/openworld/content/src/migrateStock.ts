@@ -6,8 +6,8 @@
 // never game code.
 import type { Game, WorldIndex } from '@openworld/engine'
 
-/** Saves marked with it have the people's stock as the world has it now (v3, 2026-11-26: entries that wait for a story fact, docs/logs/0023). */
-export const STOCK_LAYOUT = 'content.stock-v3'
+/** The two smiths' revised stock and the abbot's story-gated crozier. */
+export const STOCK_LAYOUT = 'content.stock-v4'
 
 /** "type*count" or "type*count@fact" → keyed by the type and its fact, so a gated entry stays gated. */
 const parse = (s: string): Map<string, number> => new Map(s.split('|').filter(Boolean).map((part) => {
@@ -29,6 +29,14 @@ export function migrateStock(game: Game, index: WorldIndex): void {
     const kept = e?.props?.stock
     if (!e || typeof now !== 'string' || typeof kept !== 'string' || kept === now) continue
     const goods = parse(kept)
+    // Retire a single ungated dagger. A save may have expanded that line or
+    // added other gated stock of the same type.
+    if (n.id === 'npc.garrick') {
+      const dagger = 'item/weapon/blade/dagger'
+      const old = goods.get(dagger) ?? 0
+      if (old > 1) goods.set(dagger, old - 1)
+      else goods.delete(dagger)
+    }
     for (const [type, count] of parse(now)) goods.set(type, Math.max(count, goods.get(type) ?? 0))
     w.setProp(e, 'stock', [...goods].map(([key, count]) => format(key, count)).join('|'))
   }

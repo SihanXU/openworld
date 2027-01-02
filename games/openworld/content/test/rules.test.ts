@@ -98,12 +98,15 @@ describe('base library', () => {
     expect(disabled.errors.some((e) => e.includes('fishingMap') && e.includes('unknown condition'))).toBe(true)
   })
 
-  it('validates resident feed conditions as a society-only actor condition', () => {
+  it.each([
+    ['residentWorkFeed', 'resident work feed condition'],
+    ['bagRoom', 'bag space condition'],
+  ])('validates %s as a society-only actor condition', (key, description) => {
     const patchFor = (condition: unknown): Patch => ({
       artifacts: [{
         kind: 'rule',
         rule: {
-          id: 'test/resident-feed-condition',
+          id: 'test/society-actor-condition',
           host: { type: 'actor/person/player' },
           on: 'act/use',
           hole: 'test/hole',
@@ -111,19 +114,19 @@ describe('base library', () => {
         } as Rule,
       }],
     })
-    const valid = validatePatch(patchFor({ residentWorkFeed: 'actor' }), { ontology: onto, library: new RuleLibrary() })
-    expect(valid.errors.some((e) => e.includes('residentWorkFeed'))).toBe(false)
+    const valid = validatePatch(patchFor({ [key]: 'actor' }), { ontology: onto, library: new RuleLibrary() })
+    expect(valid.errors.some((e) => e.includes(key))).toBe(false)
 
-    const wrongRole = validatePatch(patchFor({ residentWorkFeed: 'host' }), { ontology: onto, library: new RuleLibrary() })
-    expect(wrongRole.errors.some((e) => e.includes('residentWorkFeed') && e.includes('actor'))).toBe(true)
+    const wrongRole = validatePatch(patchFor({ [key]: 'host' }), { ontology: onto, library: new RuleLibrary() })
+    expect(wrongRole.errors.some((e) => e.includes(key) && e.includes('actor'))).toBe(true)
 
-    const mixed = validatePatch(patchFor({ residentWorkFeed: 'actor', extra: true }), { ontology: onto, library: new RuleLibrary() })
-    expect(mixed.errors.some((e) => e.includes('resident work feed condition') && e.includes('alone'))).toBe(true)
+    const mixed = validatePatch(patchFor({ [key]: 'actor', extra: true }), { ontology: onto, library: new RuleLibrary() })
+    expect(mixed.errors.some((e) => e.includes(description) && e.includes('alone'))).toBe(true)
 
     const withoutSociety = structuredClone(onto)
     withoutSociety.modules = withoutSociety.modules?.filter((module) => module !== 'society')
-    const disabled = validatePatch(patchFor({ residentWorkFeed: 'actor' }), { ontology: withoutSociety, library: new RuleLibrary() })
-    expect(disabled.errors.some((e) => e.includes('residentWorkFeed') && e.includes('unknown condition'))).toBe(true)
+    const disabled = validatePatch(patchFor({ [key]: 'actor' }), { ontology: withoutSociety, library: new RuleLibrary() })
+    expect(disabled.errors.some((e) => e.includes(key) && e.includes('unknown condition'))).toBe(true)
   })
 
   it('validates spawn ownership role references and forbids choosing two sources', () => {

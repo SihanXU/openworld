@@ -58,12 +58,16 @@ const smelt = (metal: string, n: [string, number][], extra: Partial<Recipe> = {}
  * material), and a quality from the smith's craft. `INGOT` in the needs stands for the metal's bar.
  */
 const forge = (type: string, n: [string, number][], level: number, skill?: string, metals = ['iron', 'steel']): Recipe[] =>
-  metals.map((metal) => ({
-    id: `smith/${type.split('/').pop()}-${metal}`, name: L(`${MATERIALS[metal].en} ${FORM_BY_ID[type]?.en ?? type}`, `${MATERIALS[metal].zh}${FORM_BY_ID[type]?.zh ?? type}`), sprite: sprite(type),
-    needs: needs(...n.map(([t, c]): [string, number] => [t === INGOT ? INGOTS[metal] : t, c])), make: { type }, station: 'anvil', tools: ['tool:hammer'], level, ...(skill && { skill }),
-    // what a skill teaches is forged once the Held Ground's smithy has its bellows (haven.ts smithy1); the plain pieces anywhere an anvil is
-    ...(skill && { unlockedBy: unlockedBy('smithy1') }),
-  }))
+  metals.map((metal) => {
+    const itemSprite = type === 'item/weapon/blunt/cross' && metal === 'steel' ? 'arm:steel_cross' : undefined
+    return {
+      id: `smith/${type.split('/').pop()}-${metal}`, name: L(`${MATERIALS[metal].en} ${FORM_BY_ID[type]?.en ?? type}`, `${MATERIALS[metal].zh}${FORM_BY_ID[type]?.zh ?? type}`), sprite: itemSprite ?? sprite(type),
+      needs: needs(...n.map(([t, c]): [string, number] => [t === INGOT ? INGOTS[metal] : t, c])),
+      make: { type, ...(itemSprite && { props: { itemSprite } }) }, ...(itemSprite && { madeOf: true }), station: 'anvil', tools: ['tool:hammer'], level, ...(skill && { skill }),
+      // what a skill teaches is forged once the Held Ground's smithy has its bellows (haven.ts smithy1); the plain pieces anywhere an anvil is
+      ...(skill && { unlockedBy: unlockedBy('smithy1') }),
+    }
+  })
 /** Leather sewn by a Leatherworker (made anywhere once the Held Ground's weaving shed stands: haven.ts `recipes`). */
 const leather = (type: string, count: number): Recipe => ({
   id: `leather/${type.split('/').pop()}`, name: formName(type), sprite: sprite(type), needs: needs([M.leather, count]), make: { type }, station: 'hands', skill: 'leatherworker', level: 1,

@@ -63,21 +63,20 @@ points, cooldowns, hit counters, offhand, inventory identity and skill bar.
 
 These are working labels and art references for the Trial Grounds. The
 `sample` number belongs to the panel and its trial operation only. It has no
-equipment stat, upgrade cost, unlock gate or save field. A profession can
-gain a campaign weapon when an encounter, craft or reward calls for it,
-independently of this list. Each profession uses its base power throughout. Test pieces have independent IDs and inherit no relic or set powers
+equipment stat, upgrade cost, unlock gate or save field. See [campaign arms](profession-arms.md)
+for the rewards and crafts using these drawings. In the trial each profession
+uses its base power throughout. Test pieces have independent IDs and inherit no relic or set powers
 from their display names. The two hand cannons share the bow's test power and
 range. A single ammunition slot serves all three. The ice and fire staves retain
 their own elements. See [skill-tree.md](skill-tree.md) for the shared node rules.
 
-`client/src/trial-weapons.ts` maps the two 5 by 5 sheets in the same order as
-this table. Each inventory and hand cell is 16 by 16. The worker registers the
-selected type in the trial world's private ontology. The page overlays the art
-only while playing a trial. Title, tutorial and campaign use the original item
-catalogue. A weapon change transforms
-only the held trial item. Invalid indices and cross-profession requests are rejected
-before any write. Ordinary character creation, loot, trainers and recipes stay on
-the existing equipment tables. Use `tools/test/trial.test.ts` for regression checks.
+`client/src/profession-arms.ts` pairs the two 5 by 5 sheets in the order of
+this table. Each inventory and hand cell is 16 by 16. The campaign uses stable
+art keys. Only `client/src/trial-weapons.ts` assigns the sample labels and
+numbers. The worker registers a selected sample type in the trial world's
+private ontology. Switching transforms only the held trial item. Invalid
+indices and cross-profession requests are rejected before any write. A trial
+victory skips campaign profession drops. See `tools/test/trial.test.ts`.
 
 ## 4. Carrying and firing
 

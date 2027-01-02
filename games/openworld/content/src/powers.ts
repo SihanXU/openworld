@@ -8,6 +8,10 @@
  */
 export const RELICS: Record<string, { en: string; zh: string; text: { en: string; zh: string } }> = {
   crown: { en: 'None Cross That Do Not Kneel', zh: '不跪者不得过', text: { en: 'Your blows have a 20% chance to force the struck to their knees (1 second, unable to move).', zh: '你的攻击有 20% 几率令目标跪地（1 秒内无法移动）。' } },
+  black_lacquer: { en: 'Keen Edge', zh: '锐刃', text: { en: 'The keen edge makes critical hits more likely.', zh: '刀锋锐利，出刀时更容易暴击。' } },
+  hengdao: { en: 'Light Blade', zh: '轻锋', text: { en: 'The light blade shortens the pause between blows.', zh: '刀身轻快，普攻之间的间隔更短。' } },
+  starburst: { en: 'Radiance', zh: '光辉', text: { en: 'Place seals faster and land critical hits more often.', zh: '普攻施印更快，暴击机会更高。' } },
+  winged: { en: 'Solace', zh: '抚慰', text: { en: 'Health gained on hit stacks with Faith.', zh: '命中吸取的生命可与信仰叠加。' } },
   nightfang: { en: 'Tooth of the Night', zh: '夜之牙', text: { en: '+25% critical chance at night.', zh: '入夜后暴击率 +25%。' } },
   mirrorshard: { en: 'Stolen Face', zh: '窃面', text: { en: 'A critical hit draws back 3 more health.', zh: '暴击时额外吸取 3 点生命。' } },
   galestring: { en: 'Running Wind', zh: '逐风', text: { en: 'Each hit: +30% movement speed for 2 seconds.', zh: '每次命中：2 秒内移动速度 +30%。' } },

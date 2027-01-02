@@ -196,10 +196,10 @@ export const SET_RECIPES: Recipe[] = SET_DEFS.flatMap((s) =>
   s.pieces.map((p): Recipe => ({
     id: `set/${s.id}/${p.slot}`,
     name: L(p.en, p.zh),
-    sprite: FORM_BY_ID[p.type]?.sprite ?? 'item:bag',
+    sprite: p.slot === 'weapon' ? `arm:${s.id}` : FORM_BY_ID[p.type]?.sprite ?? 'item:bag',
     group: `set:${s.id}`,
     needs: p.needs.map(([type, count]) => ({ type, count })),
-    make: { type: p.type, name: L(p.en, p.zh), props: { ...(setOfSlot(s.id, p.slot) && { set: setOfSlot(s.id, p.slot) }), ...p.props } },
+    make: { type: p.type, name: L(p.en, p.zh), props: { ...(p.slot === 'weapon' && { itemSprite: `arm:${s.id}` }), ...(setOfSlot(s.id, p.slot) && { set: setOfSlot(s.id, p.slot) }), ...p.props } },
     // of the metal it took and as well as its smith forges, under the set's name (Recipe.madeOf)
     madeOf: true,
     station: 'anvil',

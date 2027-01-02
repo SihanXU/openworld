@@ -2,6 +2,7 @@ import '../../client/src/register.ts'
 import { describe, expect, it } from 'vitest'
 import { FORMS, FORM_BY_ID, RECIPES, SET_RECIPES } from '@openworld-game/content'
 import { itemIconFor, itemPicture } from '@openworld/runtime/src/game.ts'
+import { ARM_PICTURES } from '../../client/src/profession-arms.ts'
 import { CATALOG } from '../../client/src/catalog.ts'
 import rows from '../../client/src/itemIconRows.json'
 import { readPng } from '../src/art/png.ts'
@@ -50,12 +51,14 @@ describe('OpenWorld item pixel art', () => {
     const cells = new Set<string>()
     for (const f of FORMS) {
       const d = itemIconFor({ id: f.id, type: f.id, name: f.en, sprite: f.sprite, props: f.props ?? {}, tags: f.tags ?? [], statuses: [] })
-      expect(d.img, f.id).toBe(atlas)
+      const arm = ARM_PICTURES[f.sprite]
+      expect(d.img, f.id).toBe(arm ? 'lsw/Items/TrialWeapons.png' : atlas)
+      if (arm) expect(d, f.id).toBe(arm)
       expect(itemPicture({ type: f.id, name: f.en, sprite: f.sprite }), f.id).toBe(d)
       if (f.base) {
-        expect(d, f.id).toBe(icons[f.base] ?? icons[f.sprite])
+        expect(d, f.id).toBe(arm ?? icons[f.base] ?? icons[f.sprite])
       } else {
-        const cell = `${d.x},${d.y}`
+        const cell = `${d.img}:${d.x},${d.y}`
         expect(cells.has(cell), f.id).toBe(false)
         cells.add(cell)
       }
@@ -66,10 +69,11 @@ describe('OpenWorld item pixel art', () => {
     for (const r of SET_RECIPES) {
       const { type, props, name } = r.make
       const f = FORM_BY_ID[type]
-      const item = { type, name: name!, sprite: f.sprite, props: { ...f.props, ...props }, tags: [], statuses: [] }
-      expect(itemIconFor({ ...item, id: `recipe:${r.id}` }), r.id).toBe(icons[r.id])
-      expect(itemIconFor({ ...item, id: 'carried' }), r.id).toBe(icons[r.id])
-      expect(itemPicture({ type, name: name!, sprite: f.sprite }), r.id).toBe(icons[r.id])
+      const expected = ARM_PICTURES[r.sprite] ?? icons[r.id]
+      const item = { type, name: name!, sprite: r.sprite, props: { ...f.props, ...props }, tags: [], statuses: [] }
+      expect(itemIconFor({ ...item, id: `recipe:${r.id}` }), r.id).toBe(expected)
+      expect(itemIconFor({ ...item, id: 'carried' }), r.id).toBe(expected)
+      expect(itemPicture({ type, name: name!, sprite: f.sprite }), r.id).toBe(expected)
       expect(CATALOG.items[f.sprite].img).not.toBe(atlas)
     }
   })

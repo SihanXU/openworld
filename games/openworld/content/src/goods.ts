@@ -65,7 +65,7 @@ export const REGION_GOODS: Record<string, RegionGoods> = {
     materials: ['iron', 'bone', 'wood', 'leather', 'cloth', 'silver', 'bronze'],
     kinds: `
       sword: Fjord Broadsword|峡湾阔剑; Ford-Warden's Sword|渡守之剑; Thornguard Blade|棘卫剑 *
-      dagger: Briar Dirk|荆棘短剑; Rime Stiletto|凇刺匕首
+      dagger: Briar Dirk|荆棘短剑 @arm:briar; Rime Stiletto|凇刺匕首
       axe: Pinecutter Axe|伐松斧; Bearded Axe|胡须斧
       club: Driftwood Cudgel|浮木短棍 =wood
       mace: Thorn-Knot Mace|棘结钉锤
@@ -422,7 +422,7 @@ export const REGION_GOODS: Record<string, RegionGoods> = {
       halberd: Abbey Halberd|修院长戟
       bow: Cliff Bow|崖弓
       wand: Alabaster Wand|雪花石魔杖 =crystal
-      staff: Abbot's Crozier|院长权杖 * [silver,mithril]; Goatherd's Crook|牧羊曲杖 =wood
+      staff: Abbot's Crozier|院长权杖 * [silver,mithril] @arm:crozier; Goatherd's Crook|牧羊曲杖 =wood
       helmet: White Helm|白盔
       breastplate: White Plate|白甲 =steel; Reliquary Cuirass|圣髑胸甲 * [steel,mithril]
       pauldrons: Snow-Goat Spaulders|雪羊护肩 =leather

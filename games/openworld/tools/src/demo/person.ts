@@ -6,6 +6,10 @@ import type { LineDef, Mood, PropValue, Selector, Text, WorkDef } from '@openwor
 import type { LookPins } from '@openworld-game/content'
 import type { ItemSpec } from './builder.ts'
 
+/** A shop line: type, count, optional story gate, and any particular finish.
+ * A material can be fixed or rolled from the form. */
+export type StockLine = [type: string, count: number, after?: string, gear?: { sprite?: string; material?: string | true }]
+
 /**
  * [fromHour, toHour, anchor, activity, needs?]: hours 0..24, may wrap past midnight (21 → 5).
  * `needs` names the thing the activity uses (an entity id) and what it must be (a selector):
@@ -45,7 +49,7 @@ export interface PersonDef {
    * from the morning after it is set, docs/logs/0023), the level of the gear they stock (1, world-model.md §6.8), and
    * whether they take what is not the seller's (a fence).
    */
-  trade?: { stock: [string, number, string?][]; level?: number; fence?: boolean }
+  trade?: { stock: StockLine[]; level?: number; fence?: boolean }
   /** Coin carried, made up each morning (a day's wage); default by role. */
   purse?: number
   /** Their conscience, 0..1 (default 1): the hungry with no coin and little conscience take a meal; and whether they tell the watch what they see (default true). */
